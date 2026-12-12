@@ -1,4 +1,4 @@
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber/legacy';
 import { useCallback, useRef, useState } from 'react';
 import {
     HoverOutline,
@@ -75,7 +75,6 @@ export function HoverOutlineCacheFixture({
             </button>
             <div style={{ height: 240, width: 360 }}>
                 <Canvas
-                    flat
                     orthographic
                     camera={{
                         far: 100,
@@ -89,6 +88,7 @@ export function HoverOutlineCacheFixture({
                         alpha: false,
                         antialias: false,
                         preserveDrawingBuffer: true,
+                        toneMapping: 0, // NoToneMapping
                     }}
                 >
                     <color attach="background" args={['#171b24']} />
@@ -158,7 +158,6 @@ export function HoverOutlineVisualFixture() {
             }}
         >
             <Canvas
-                flat
                 orthographic
                 camera={{
                     far: 100,
@@ -172,6 +171,7 @@ export function HoverOutlineVisualFixture() {
                     alpha: false,
                     antialias: false,
                     preserveDrawingBuffer: true,
+                    toneMapping: 0, // NoToneMapping
                 }}
             >
                 <color attach="background" args={['#171b24']} />

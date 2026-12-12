@@ -2,7 +2,7 @@ import {
     operationCompletedNotificationType,
     raisedBedPhotoCompletedNotificationType,
 } from '@gredice/js/notifications';
-import { Canvas } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber/legacy';
 import { useState } from 'react';
 import {
     RaisedBedNotificationBubble,

@@ -21,6 +21,7 @@ import {
 import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import { useGameState } from '../useGameState';
 import { getMoonVisualPhase } from './moonPhase';
+import { isWebGpuRenderer } from './sceneRenderer';
 import {
     createSkyCameraProjectionSnapshot,
     createSkyViewBasis,
@@ -41,6 +42,11 @@ import {
     timeOfDayToDate,
 } from './sunPosition';
 import { visualDayNightTimes } from './visualDayNight';
+import {
+    createNativeMoon,
+    createNativeSolarEclipse,
+    createNativeSun,
+} from './webgpu/nativeCelestialMaterials';
 
 // World-space size of the billboard planes. The visible disc is a fraction of
 // this (see shader), leaving room around the disc for the soft glow to fade to
@@ -206,6 +212,9 @@ export function SunMoon({
     const gameCamera = useGameState((state) => state.gameCamera);
     const gardenAvatarView = useGameState((state) => state.gardenAvatarView);
     const camera = useThree((state) => state.camera);
+    const nativeRenderer = useThree((state) =>
+        isWebGpuRenderer(state.renderer),
+    );
     const { width: viewportWidth, height: viewportHeight } = useThree(
         (state) => state.size,
     );
@@ -216,59 +225,62 @@ export function SunMoon({
     const moonMesh = useRef<Mesh>(null);
     const solarEclipseMesh = useRef<Mesh>(null);
 
-    const sunMaterial = useMemo(
-        () =>
-            new ShaderMaterial({
-                vertexShader: bodyVertex,
-                fragmentShader: sunFragment,
-                transparent: true,
-                depthWrite: false,
-                side: DoubleSide,
-                blending: AdditiveBlending,
-                uniforms: {
-                    uColor: { value: new Color('#fff2c4') },
-                    uGlowScale: { value: 1 },
-                    uOpacity: { value: 0 },
-                },
-            }),
-        [],
-    );
+    const sunMaterial = useMemo(() => {
+        const uniforms = {
+            uColor: { value: new Color('#fff2c4') },
+            uGlowScale: { value: 1 },
+            uOpacity: { value: 0 },
+        };
+        return nativeRenderer
+            ? createNativeSun(uniforms)
+            : new ShaderMaterial({
+                  vertexShader: bodyVertex,
+                  fragmentShader: sunFragment,
+                  transparent: true,
+                  depthWrite: false,
+                  side: DoubleSide,
+                  blending: AdditiveBlending,
+                  uniforms,
+              });
+    }, [nativeRenderer]);
 
-    const moonMaterial = useMemo(
-        () =>
-            new ShaderMaterial({
-                vertexShader: bodyVertex,
-                fragmentShader: moonFragment,
-                transparent: true,
-                depthWrite: false,
-                side: DoubleSide,
-                uniforms: {
-                    uPhase: { value: 0 },
-                    uBrightLimbAngle: { value: 0 },
-                    uColor: { value: MOON_NIGHT_COLOR.clone() },
-                    uOpacity: { value: 0 },
-                },
-            }),
-        [],
-    );
+    const moonMaterial = useMemo(() => {
+        const uniforms = {
+            uPhase: { value: 0 },
+            uBrightLimbAngle: { value: 0 },
+            uColor: { value: MOON_NIGHT_COLOR.clone() },
+            uOpacity: { value: 0 },
+        };
+        return nativeRenderer
+            ? createNativeMoon(uniforms)
+            : new ShaderMaterial({
+                  vertexShader: bodyVertex,
+                  fragmentShader: moonFragment,
+                  transparent: true,
+                  depthWrite: false,
+                  side: DoubleSide,
+                  uniforms,
+              });
+    }, [nativeRenderer]);
 
-    const solarEclipseMaterial = useMemo(
-        () =>
-            new ShaderMaterial({
-                vertexShader: bodyVertex,
-                fragmentShader: solarEclipseFragment,
-                transparent: true,
-                depthTest: true,
-                depthWrite: false,
-                side: DoubleSide,
-                uniforms: {
-                    uMoonCenter: { value: new Vector2() },
-                    uMoonRadius: { value: SUN_DISC_RADIUS },
-                    uOpacity: { value: 0 },
-                },
-            }),
-        [],
-    );
+    const solarEclipseMaterial = useMemo(() => {
+        const uniforms = {
+            uMoonCenter: { value: new Vector2() },
+            uMoonRadius: { value: SUN_DISC_RADIUS },
+            uOpacity: { value: 0 },
+        };
+        return nativeRenderer
+            ? createNativeSolarEclipse(uniforms)
+            : new ShaderMaterial({
+                  vertexShader: bodyVertex,
+                  fragmentShader: solarEclipseFragment,
+                  transparent: true,
+                  depthTest: true,
+                  depthWrite: false,
+                  side: DoubleSide,
+                  uniforms,
+              });
+    }, [nativeRenderer]);
 
     useEffect(
         () => () => {

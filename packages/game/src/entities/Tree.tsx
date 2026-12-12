@@ -1,4 +1,3 @@
-import { MeshDistortMaterial, MeshWobbleMaterial } from '@react-three/drei';
 import { useRef } from 'react';
 import type { Group } from 'three';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
@@ -17,6 +16,10 @@ import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
+import {
+    MeshDistortMaterial,
+    MeshWobbleMaterial,
+} from './helpers/AnimatedSurfaceMaterial';
 import {
     resolveTimeDrivenMaterialSpeed,
     useTimeDrivenMaterialAnimation,

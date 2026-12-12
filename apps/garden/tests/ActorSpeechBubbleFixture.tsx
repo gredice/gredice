@@ -1,4 +1,4 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber/legacy';
 import { useRef, useState } from 'react';
 import {
     type ActorSpeechAnchor,

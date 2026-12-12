@@ -573,6 +573,7 @@ export function StaticEnvironment({
     return (
         <>
             <ShadowMapController
+                directionalLightRef={directionalLightRef}
                 enabled={qualityProfile.shadows}
                 invalidationKey={shadowInvalidationKey}
             />
@@ -939,6 +940,7 @@ export function Environment({
             />
             <ShadowMapController
                 activePlacementCount={activePlacementCount}
+                directionalLightRef={directionalLightRef}
                 enabled={qualityProfile.shadows}
                 geometryKey={shadowGeometryKey}
                 invalidationKey={shadowInvalidationKey}

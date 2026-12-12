@@ -161,6 +161,7 @@ export type PublicGardenCapture = {
     output?: PublicGardenCaptureOutput;
     phase?: PublicGardenCapturePhase;
     processPixels?: PublicGardenCaptureProcessor;
+    renderer?: 'webgl' | 'webgpu';
     transparent?: boolean;
     dayNightCycleDisabled?: boolean;
     winterMode?: 'summer' | 'winter' | 'holiday';
@@ -612,6 +613,7 @@ function PublicGardenScene({
                               )
                             : undefined
                     }
+                    nativeWebGpu={capture?.renderer === 'webgpu'}
                     position={initialView.cameraPosition}
                     quality={qualityProfile}
                     onContextLost={onSceneContextLost}

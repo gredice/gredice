@@ -1,11 +1,12 @@
-import { MeshDistortMaterial } from '@react-three/drei';
-import { type ElementRef, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { DoubleSide, type MeshStandardMaterial } from 'three';
+import type { GardenEmissiveMaterial } from '../scene/GardenLightProvider';
 import { animated } from '../scene/sceneSpring';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
+import { MeshDistortMaterial } from './helpers/AnimatedSurfaceMaterial';
 import { GardenNightLight } from './helpers/GardenNightLight';
 import {
     resolveTimeDrivenMaterialSpeed,
@@ -39,8 +40,7 @@ export function MoonRainBarrel({
     const { materials, nodes } = useGameGLTF('MoonRainBarrel');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
-    const waterMaterialRef =
-        useRef<ElementRef<typeof MeshDistortMaterial>>(null);
+    const waterMaterialRef = useRef<GardenEmissiveMaterial>(null);
     const moonStoneMaterialRef = useRef<MeshStandardMaterial>(null);
     const emissiveMaterialRefs = useMemo(
         () => [waterMaterialRef, moonStoneMaterialRef],

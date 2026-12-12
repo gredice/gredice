@@ -1,9 +1,11 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import React, { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import CSM from 'three-custom-shader-material';
+import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { usePlantSway } from '../hooks/usePlantSway';
 import type {
     PackedPlantBounds,
@@ -30,6 +32,7 @@ import {
     type VegetableData,
     vegetableMaterialProps,
 } from '../lib/vegetableRenderMetadata';
+import { NativePlantPartMaterial } from './NativePlantPartMaterial';
 
 interface VegetablesProps {
     bounds?: PackedPlantBounds;
@@ -737,6 +740,7 @@ export function Vegetables({
     castShadow,
 }: VegetablesProps) {
     const shouldCastShadow = resolvePlantPartCastShadow(castShadow);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const swayUniforms = usePlantSway(`${seed}-vegetables`, {
         breathSeed: seed,
         amplitude: 0.08,
@@ -935,15 +939,28 @@ export function Vegetables({
                     args={[group.geometry, undefined, group.count]}
                     castShadow={shouldCastShadow}
                 >
-                    <CSM
-                        baseMaterial={THREE.MeshStandardMaterial}
-                        fragmentShader={vegetableColorFragmentShader}
-                        vertexShader={vegetableColorVertexShader}
-                        uniforms={swayUniforms}
-                        color="#ffffff"
-                        roughness={vegetableMaterialProps[group.type].roughness}
-                        metalness={0}
-                    />
+                    {native ? (
+                        <NativePlantPartMaterial
+                            produce
+                            color="#fff"
+                            roughness={
+                                vegetableMaterialProps[group.type].roughness
+                            }
+                            uniforms={swayUniforms}
+                        />
+                    ) : (
+                        <CSM
+                            baseMaterial={THREE.MeshStandardMaterial}
+                            fragmentShader={vegetableColorFragmentShader}
+                            vertexShader={vegetableColorVertexShader}
+                            uniforms={swayUniforms}
+                            color="#ffffff"
+                            roughness={
+                                vegetableMaterialProps[group.type].roughness
+                            }
+                            metalness={0}
+                        />
+                    )}
                 </instancedMesh>
             ))}
         </group>

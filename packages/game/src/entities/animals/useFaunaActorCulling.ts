@@ -1,6 +1,7 @@
 import { useThree } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useMemo } from 'react';
 import type { Object3D } from 'three';
+import { useSceneFrameElapsedTimeReader } from '../../scene/SceneTime';
 import {
     previewActorMeshes,
     registerPreviewFauna,
@@ -29,7 +30,7 @@ export function useFaunaActorCulling(
     } = {},
 ) {
     const faunaWorld = useGameState((state) => state.faunaWorld);
-    const clock = useThree((state) => state.clock);
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const scene = useThree((state) => state.scene);
     const project = useGardenProjectionEnabled();
     const meshes = useMemo(
@@ -57,7 +58,7 @@ export function useFaunaActorCulling(
 
     return useCallback(() => {
         const rendered = culling.consumeRendered();
-        faunaWorld.recordActorPose(rendered, clock.elapsedTime);
+        faunaWorld.recordActorPose(rendered, readFrameElapsedSeconds());
         return rendered;
-    }, [clock, culling, faunaWorld]);
+    }, [culling, faunaWorld, readFrameElapsedSeconds]);
 }

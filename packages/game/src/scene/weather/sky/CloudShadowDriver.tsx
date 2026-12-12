@@ -21,6 +21,8 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../SceneTime';
+import { isWebGpuRenderer, type SceneRenderer } from '../../sceneRenderer';
+import { getNativeCloudShadowUniforms } from '../../webgpu/nativeCloudShadow';
 import {
     isWeatherLayerHidden,
     useWeatherFrame,
@@ -50,6 +52,12 @@ import {
 
 function reportShadowCount(count: number) {
     updateGameProfileMetadata({ cloudProjectedShadowCount: count });
+}
+
+function getCloudShadowUniforms(renderer: SceneRenderer) {
+    return isWebGpuRenderer(renderer)
+        ? getNativeCloudShadowUniforms(renderer)
+        : getCloudShadowAttenuationMaterialUniforms();
 }
 
 /**
@@ -109,10 +117,11 @@ export function CloudShadowDriver({
 }
 
 function CloudShadowsOff() {
+    const renderer = useThree((state) => state.renderer);
     useEffect(() => {
-        getCloudShadowAttenuationMaterialUniforms().strength.value = 0;
+        getCloudShadowUniforms(renderer).strength.value = 0;
         reportShadowCount(0);
-    }, []);
+    }, [renderer]);
     return null;
 }
 
@@ -126,9 +135,10 @@ function CloudShadowEllipses({
     frame: WeatherFrame;
 }) {
     const scene = useThree((state) => state.scene);
+    const renderer = useThree((state) => state.renderer);
     const timeUniform = useSceneTimeUniform();
     const fixedTimeSeconds = useSceneFixedTimeSeconds();
-    const uniforms = getCloudShadowAttenuationMaterialUniforms();
+    const uniforms = getCloudShadowUniforms(renderer);
     const keyLightCache = useMemo(createSceneKeyLightCache, []);
     const keyDirection = useMemo(() => new Vector3(0.4, 0.8, -0.45), []);
     const frameRef = useRef(frame);

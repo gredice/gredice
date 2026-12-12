@@ -474,13 +474,13 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         return true;
     }
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
 
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
@@ -740,11 +740,11 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         }
     }, groupRef);
 
-    useFaunaFrame(({ clock }) => {
+    useFaunaFrame(({ elapsed: frameElapsed }) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         if (
             now - lastPresenceUpdateRef.current >=
             animalPresenceUpdateIntervalSeconds
@@ -767,13 +767,13 @@ function Frog({ candidate }: { candidate: FrogSpawnCandidate }) {
         }
     });
 
-    useFaunaRenderFrame(({ clock }) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) {
             return;
         }
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
 
         if (updateActorGroundingShadow) {
             updateActorGroundingShadow({

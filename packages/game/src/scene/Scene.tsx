@@ -1,13 +1,16 @@
 'use client';
 
+import { ErrorBoundary, Canvas as WebGpuCanvas } from '@react-three/fiber';
+
 import {
-    Canvas,
+    type Dpr,
     type Vector3 as FiberVector3,
     type Frameloop,
     useFrame,
     useStore,
     useThree,
-} from '@react-three/fiber';
+    Canvas as WebGlCanvas,
+} from '@react-three/fiber/legacy';
 import {
     type HTMLAttributes,
     type PropsWithChildren,
@@ -16,6 +19,7 @@ import {
     useLayoutEffect,
     useMemo,
     useRef,
+    useState,
 } from 'react';
 import {
     Material,
@@ -67,6 +71,9 @@ import { SteamSourcesProvider } from './SteamSources';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 import { installSkyRimShaderChunk } from './skyRimShaderChunk';
 import { WeatherSurfaceUniformProvider } from './WeatherSurfaceUniformProvider';
+import { NativeWebGpuSceneAudit } from './webgpu/NativeWebGpuSceneAudit';
+import { configureNativeGardenLighting } from './webgpu/nativeGardenLighting';
+import { configureNativeGardenToneMapping } from './webgpu/nativeGardenToneMapping';
 
 // Shared shader chunks must change before any garden material compiles.
 installSkyRimShaderChunk();
@@ -93,6 +100,7 @@ export type SceneProps = HTMLAttributes<HTMLDivElement> &
         onAdaptiveHighProfileChange?: (
             profile: AdaptiveHighQualityLevelProfile,
         ) => void;
+        nativeWebGpu?: boolean;
         onContextLost?: () => void;
         pixelRatio?: number;
         position: FiberVector3;
@@ -241,7 +249,7 @@ function RendererStatsReporter() {
         };
     }, [requestRender, runtime]);
 
-    useFrame(({ gl }) => {
+    useFrame(({ renderer }) => {
         const now = performance.now();
         if (
             !receiptRequestedRef.current &&
@@ -253,7 +261,7 @@ function RendererStatsReporter() {
 
         receiptRequestedRef.current = false;
         lastUpdateRef.current = now;
-        publisherRef.current?.schedule(gl);
+        publisherRef.current?.schedule(renderer);
     });
 
     return null;
@@ -345,6 +353,7 @@ export function Scene({
     frameloop = 'demand',
     gpuFramePacing,
     onAdaptiveHighProfileChange,
+    nativeWebGpu: requestWebGpu = false,
     onContextLost,
     pixelRatio,
     position,
@@ -356,6 +365,13 @@ export function Scene({
     zoom,
     ...rest
 }: SceneProps) {
+    const [webGpuStatus, setWebGpuStatus] = useState<
+        'pending' | 'ready' | 'failed'
+    >('pending');
+    const nativeWebGpu =
+        requestWebGpu &&
+        webGpuStatus !== 'failed' &&
+        Boolean(globalThis.navigator?.gpu);
     const contextLossCallbackRef = useRef(onContextLost);
     const contextLossCleanupRef = useRef<(() => void) | null>(null);
     const handleCanvasRef = useCallback((canvas: HTMLCanvasElement | null) => {
@@ -382,12 +398,17 @@ export function Scene({
         contextLossCallbackRef.current = onContextLost;
     }, [onContextLost]);
 
-    // Passing toneMapping stops react-three-fiber from applying ACES filmic.
-    const glProps = useMemo(
-        () => ({ ...rendererOptions, toneMapping: gameToneMapping }),
-        [rendererOptions],
-    );
     const qualityProfile = quality ?? resolveGameQualityProfile();
+    const glProps = useMemo(
+        () => ({
+            ...rendererOptions,
+            toneMapping: gameToneMapping,
+            shadows: qualityProfile.shadows
+                ? { type: PCFShadowMap, enabled: true }
+                : false,
+        }),
+        [qualityProfile.shadows, rendererOptions],
+    );
     const adaptiveHighActive =
         adaptiveHighEnabled && qualityProfile.tier === 'high';
     const effectiveDprCap = adaptiveHighActive
@@ -449,120 +470,153 @@ export function Scene({
         };
     }, [runtimeFrameLoop]);
 
-    return (
-        <Canvas
-            orthographic
-            dpr={pixelRatio ?? [1, effectiveDprCap]}
-            gl={glProps}
-            shadows={
-                qualityProfile.shadows
-                    ? {
-                          type: PCFShadowMap,
-                          enabled: true,
-                      }
-                    : false
-            }
-            camera={{
-                position,
-                zoom,
-                far: 10000,
-                near: 0.01,
-            }}
-            {...rest}
-            frameloop="never"
-            ref={handleCanvasRef}
+    const canvasProps = {
+        orthographic: true,
+        dpr: (pixelRatio ?? [1, effectiveDprCap]) satisfies Dpr,
+        camera: { position, zoom, far: 10000, near: 0.01 },
+        ...rest,
+        ref: handleCanvasRef,
+    };
+    const content = (
+        <SceneTimeProvider
+            animateSprings={animateSprings}
+            ambientFramesPerSecond={ambientFramesPerSecond}
+            // An explicit override retains the compatibility heartbeat for
+            // isolated consumers. Normal scenes are semantic-owner only.
+            baseFramesPerSecond={baseFramesPerSecond ?? 0}
+            continuousRenderLeasesEnabled={continuousRenderLeasesEnabled}
+            fixedTimeSeconds={fixedTimeSeconds}
+            gpuFramePacing={gpuFramePacing && !nativeWebGpu}
+            manualFrameloop={frameloop === 'never'}
+            runtimeFrameLoop={runtimeFrameLoop}
+            suspendWhenOffscreen={suspendWhenOffscreen}
         >
-            <SceneTimeProvider
-                animateSprings={animateSprings}
-                ambientFramesPerSecond={ambientFramesPerSecond}
-                // An explicit override retains the compatibility heartbeat for
-                // isolated consumers. Normal scenes are semantic-owner only.
-                baseFramesPerSecond={baseFramesPerSecond ?? 0}
-                continuousRenderLeasesEnabled={continuousRenderLeasesEnabled}
-                fixedTimeSeconds={fixedTimeSeconds}
-                gpuFramePacing={gpuFramePacing}
-                manualFrameloop={frameloop === 'never'}
-                runtimeFrameLoop={runtimeFrameLoop}
-                suspendWhenOffscreen={suspendWhenOffscreen}
-            >
-                <GardenPacketMaterialRoot />
-                <GardenLightProvider qualityTier={qualityProfile.tier}>
-                    <AdaptiveHighQualityController
-                        effectiveDprCeiling={qualityProfile.dpr}
-                        enabled={adaptiveHighActive}
-                        interactionActive={adaptiveHighInteractionActive}
-                        onProfileChange={
-                            onAdaptiveHighProfileChange ?? (() => undefined)
-                        }
-                        profileControlEnabled={
-                            adaptiveHighActive &&
-                            adaptiveHighProfileControlEnabled
-                        }
-                    />
-                    <WeatherSurfaceUniformProvider>
-                        {/* Capability, device memory, and measured benefit gate
+            <GardenPacketMaterialRoot />
+            <GardenLightProvider qualityTier={qualityProfile.tier}>
+                <AdaptiveHighQualityController
+                    effectiveDprCeiling={qualityProfile.dpr}
+                    enabled={adaptiveHighActive}
+                    interactionActive={adaptiveHighInteractionActive}
+                    onProfileChange={
+                        onAdaptiveHighProfileChange ?? (() => undefined)
+                    }
+                    profileControlEnabled={
+                        adaptiveHighActive && adaptiveHighProfileControlEnabled
+                    }
+                />
+                <WeatherSurfaceUniformProvider>
+                    {/* Capability, device memory, and measured benefit gate
                             the cache at runtime for every quality tier. */}
-                        <StaticOpaqueSceneCacheProvider
-                            enabled={
-                                staticOpaqueCacheEnabled &&
-                                !modelLodDebugVisible
-                            }
-                            interactionActive={adaptiveHighInteractionActive}
-                            qualityKey={staticOpaqueCacheQualityKey}
-                            wireframe={Boolean(
-                                debugStats && wireframeDebugVisible,
-                            )}
-                        >
-                            {/* Contact blobs ground animals on every tier,
+                    <StaticOpaqueSceneCacheProvider
+                        enabled={
+                            !nativeWebGpu &&
+                            staticOpaqueCacheEnabled &&
+                            !modelLodDebugVisible
+                        }
+                        interactionActive={adaptiveHighInteractionActive}
+                        qualityKey={staticOpaqueCacheQualityKey}
+                        wireframe={Boolean(debugStats && wireframeDebugVisible)}
+                    >
+                        {/* Contact blobs ground animals on every tier,
                                 including the one without shadow maps. */}
-                            <ActorGroundingShadowProvider enabled>
-                                <FaunaRuntimeProvider>
-                                    <HoverOutlineProvider>
-                                        <SceneDebugName />
-                                        {gpuFramePacing ? (
-                                            <DeferredContextLoss />
-                                        ) : null}
-                                        {(debugStats || profileStats) && (
-                                            <RendererStatsReporter />
+                        <ActorGroundingShadowProvider enabled>
+                            <FaunaRuntimeProvider>
+                                <HoverOutlineProvider>
+                                    <SceneDebugName />
+                                    {gpuFramePacing && !nativeWebGpu ? (
+                                        <DeferredContextLoss />
+                                    ) : null}
+                                    {(debugStats || profileStats) && (
+                                        <RendererStatsReporter />
+                                    )}
+                                    <SceneWireframeMode
+                                        enabled={Boolean(
+                                            debugStats && wireframeDebugVisible,
                                         )}
-                                        <SceneWireframeMode
-                                            enabled={Boolean(
-                                                debugStats &&
-                                                    wireframeDebugVisible,
-                                            )}
-                                        />
-                                        <AutumnSourcesProvider>
-                                            <AutumnPartsProvider>
-                                                <AutumnPropWindProvider
-                                                    tier={qualityProfile.tier}
-                                                >
-                                                    <BreathSourcesProvider>
-                                                        <SteamSourcesProvider>
-                                                            <WarmPropSourcesProvider>
-                                                                <ModelLodProvider
-                                                                    debugVisible={
-                                                                        modelLodDebugVisible
-                                                                    }
-                                                                    detailScale={
-                                                                        modelDetailScale
-                                                                    }
-                                                                >
-                                                                    {children}
-                                                                </ModelLodProvider>
-                                                            </WarmPropSourcesProvider>
-                                                        </SteamSourcesProvider>
-                                                    </BreathSourcesProvider>
-                                                </AutumnPropWindProvider>
-                                            </AutumnPartsProvider>
-                                        </AutumnSourcesProvider>
-                                        <HoverOutlineEffect />
-                                    </HoverOutlineProvider>
-                                </FaunaRuntimeProvider>
-                            </ActorGroundingShadowProvider>
-                        </StaticOpaqueSceneCacheProvider>
-                    </WeatherSurfaceUniformProvider>
-                </GardenLightProvider>
-            </SceneTimeProvider>
-        </Canvas>
+                                    />
+                                    <AutumnSourcesProvider>
+                                        <AutumnPartsProvider>
+                                            <AutumnPropWindProvider
+                                                tier={qualityProfile.tier}
+                                            >
+                                                <BreathSourcesProvider>
+                                                    <SteamSourcesProvider>
+                                                        <WarmPropSourcesProvider>
+                                                            <ModelLodProvider
+                                                                debugVisible={
+                                                                    modelLodDebugVisible
+                                                                }
+                                                                detailScale={
+                                                                    modelDetailScale
+                                                                }
+                                                            >
+                                                                {children}
+                                                            </ModelLodProvider>
+                                                        </WarmPropSourcesProvider>
+                                                    </SteamSourcesProvider>
+                                                </BreathSourcesProvider>
+                                            </AutumnPropWindProvider>
+                                        </AutumnPartsProvider>
+                                    </AutumnSourcesProvider>
+                                    <HoverOutlineEffect />
+                                    {nativeWebGpu && <NativeWebGpuSceneAudit />}
+                                </HoverOutlineProvider>
+                            </FaunaRuntimeProvider>
+                        </ActorGroundingShadowProvider>
+                    </StaticOpaqueSceneCacheProvider>
+                </WeatherSurfaceUniformProvider>
+            </GardenLightProvider>
+        </SceneTimeProvider>
+    );
+    if (nativeWebGpu) {
+        return (
+            <ErrorBoundary set={() => setWebGpuStatus('failed')}>
+                <WebGpuCanvas
+                    {...canvasProps}
+                    frameloop="never"
+                    onCreated={({ renderer, scene }) => {
+                        // Three can initialize a WebGL backend inside its WebGPU
+                        // renderer. It cannot compile our WGSL, so mount the
+                        // legacy canvas before any native materials are created.
+                        if (
+                            !('isWebGPUBackend' in renderer.backend) ||
+                            !renderer.backend.isWebGPUBackend
+                        ) {
+                            setWebGpuStatus('failed');
+                            return;
+                        }
+                        const onDeviceLost = renderer.onDeviceLost;
+                        renderer.onDeviceLost = (info) => {
+                            onDeviceLost.call(renderer, info);
+                            setWebGpuStatus('failed');
+                        };
+                        configureNativeGardenToneMapping(renderer);
+                        configureNativeGardenLighting(renderer, scene);
+                        setWebGpuStatus('ready');
+                    }}
+                    renderer={{
+                        alpha: rendererOptions?.alpha,
+                        antialias: rendererOptions?.antialias,
+                        shadows: qualityProfile.shadows,
+                    }}
+                >
+                    {webGpuStatus === 'ready' && content}
+                </WebGpuCanvas>
+            </ErrorBoundary>
+        );
+    }
+    return (
+        <WebGlCanvas
+            {...canvasProps}
+            frameloop="never"
+            gl={glProps}
+            onCreated={({ renderer }) => {
+                renderer.domElement.dataset.gardenNativeRenderer = requestWebGpu
+                    ? 'webgl-fallback'
+                    : 'webgl2';
+            }}
+        >
+            {content}
+        </WebGlCanvas>
     );
 }

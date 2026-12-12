@@ -1,5 +1,5 @@
 import type { BlockData } from '@gredice/client';
-import { type ThreeEvent, useThree } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     type Group,
@@ -16,6 +16,7 @@ import { useWeatherNow } from '../../hooks/useWeatherNow';
 import { useBreathSource } from '../../scene/cold/BreathSources';
 import {
     sceneFrameRates,
+    useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
 import type { Block } from '../../types/Block';
@@ -1814,7 +1815,7 @@ function FarmAnimal({
 }) {
     const gltf = useGameGLTF(config.assetName);
     const { enableDebugHudFlag = false } = useGameFlags();
-    const clock = useThree((state) => state.clock);
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const gameStateStore = useGameStateStore();
     const groupRef = useRef<Group>(null);
     const poseWalkDistance = useFaunaWalkDistance();
@@ -2051,7 +2052,7 @@ function FarmAnimal({
         if (!group) {
             return;
         }
-        const now = clock.getElapsedTime();
+        const now = readFrameElapsedSeconds();
         const target = flockAwareTarget(
             chooseNextFarmAnimalTarget({
                 habitat,
@@ -2064,12 +2065,12 @@ function FarmAnimal({
         planMovement(group.position, target, now, 'interaction');
     }
 
-    useFaunaFrame(({ clock: frameClock }, delta) => {
+    useFaunaFrame(({ elapsed: frameClock }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
-        const now = frameClock.elapsedTime;
+        const now = frameClock;
         pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
@@ -2402,11 +2403,11 @@ function FarmAnimal({
         poseWalkDistance.set(walkDistance, poseSnapped);
     }, groupRef);
 
-    useFaunaFrame(({ clock: frameClock }) => {
+    useFaunaFrame(({ elapsed: frameClock }) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) return;
-        const now = frameClock.elapsedTime;
+        const now = frameClock;
         if (
             now - lastPresenceUpdateRef.current >=
             animalPresenceUpdateIntervalSeconds
@@ -2422,13 +2423,13 @@ function FarmAnimal({
         }
     });
 
-    useFaunaRenderFrame(({ clock: frameClock }, delta) => {
+    useFaunaRenderFrame(({ elapsed: frameClock }, delta) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) {
             return;
         }
-        const now = frameClock.elapsedTime;
+        const now = frameClock;
         const presentation = poseSample.get(delta);
         if (presentation && shouldPoseFarmAnimal()) {
             if (habitat.species === 'Chicken') {

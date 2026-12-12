@@ -1,5 +1,9 @@
-import { useGLTF } from '@react-three/drei';
+import { buildGraph } from '@react-three/fiber';
+import { clear, suspend } from 'suspend-react';
 import { BufferGeometry, Material, type Object3D, Texture } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { updateGameProfileMetadata } from '../gameProfileMetadata';
 import { GameResourceCache } from './gameResourceCache';
 import { registerResidentGardenMaterial } from './gardenMaterialOrigins';
@@ -167,7 +171,7 @@ export function trackGameGLTF(url: string, gltf: unknown) {
             dispose: () => {
                 // Drop the loader cache entry first so the next consumer
                 // decodes a fresh copy instead of reusing disposed objects.
-                useGLTF.clear(url);
+                clear([GLTFLoader, url]);
                 registration.release();
                 if (materialRegistrations.get(url) === registration)
                     materialRegistrations.delete(url);
@@ -186,9 +190,26 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
     );
 }
 
-// drei's GLTF reader is a plain suspense-cache lookup (no React hooks). It
-// returns the cached value, throws the pending promise, or throws the error.
-const readGLTFCache: (url: string) => unknown = useGLTF;
+let gameGLTFLoader: GLTFLoader | undefined;
+
+function loadGLTFWithDecoders(url: string) {
+    if (!gameGLTFLoader) {
+        const draco = new DRACOLoader().setDecoderPath(
+            'https://www.gstatic.com/draco/versioned/decoders/1.5.5/',
+        );
+        gameGLTFLoader = new GLTFLoader()
+            .setDRACOLoader(draco)
+            .setMeshoptDecoder(MeshoptDecoder);
+    }
+    return gameGLTFLoader
+        .loadAsync(url)
+        .then((gltf) => Object.assign(gltf, buildGraph(gltf.scene)));
+}
+
+/** A shared suspense read usable both in React and during imperative prefetch. */
+export function readGameGLTF(url: string) {
+    return suspend(() => loadGLTFWithDecoders(url), [GLTFLoader, url]);
+}
 
 /**
  * Loads through the same suspense cache `useGameGLTF` reads, so a prefetch
@@ -197,7 +218,7 @@ const readGLTFCache: (url: string) => unknown = useGLTF;
 export async function loadGameGLTF(url: string) {
     for (;;) {
         try {
-            const gltf = readGLTFCache(url);
+            const gltf = readGameGLTF(url);
             trackGameGLTF(url, gltf);
             return gltf;
         } catch (thrown) {
@@ -214,7 +235,7 @@ export async function loadGameGLTF(url: string) {
 export function forgetFailedGameGLTF(url: string) {
     // A tracked entry holds a loaded GLTF that consumers may be showing.
     if (!getGameResourceCache().has(url)) {
-        useGLTF.clear(url);
+        clear([GLTFLoader, url]);
     }
 }
 

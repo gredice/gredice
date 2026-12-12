@@ -201,6 +201,7 @@ overrides:
 packageExtensionsChecksum: sha256-qWkcBa8jPNAY7PnBE5NXpAqAhDuTcPSBWOqZGeKNI9M=
 
 patchedDependencies:
+  detect-gpu@5.0.70: 9290a012ab18b2133fd65468408e0deb3dd7fe05e1f8e7885b15b5375bd2c43a
   openapi-typescript@7.13.0: fab737196e4bf943943c70c0e6955e385055ef06f3d8ad61ffb53c4b41c6d419
   plist@3.1.0: de821f6f9078ce712eb4ef1dc955ccd63e682bf2dfc6a7d135dc82b69466395e
   web-push@4.0.0: 0bbc6e5dc0abaf2c703642d580b2beab66a907606d16cc2d129705f96690a597
@@ -873,8 +874,8 @@ importers:
         specifier: 1.62.1
         version: 1.62.1
       '@react-three/fiber':
-        specifier: 9.8.2
-        version: 9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+        specifier: 10.0.0-beta.1
+        version: 10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -1525,16 +1526,16 @@ importers:
         version: 10.1.2(react@19.3.1)
       '@react-spring/three':
         specifier: 10.1.2
-        version: 10.1.2(@react-three/fiber@9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 10.1.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       '@react-spring/web':
         specifier: 10.1.2
         version: 10.1.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@react-three/drei':
-        specifier: 10.7.9
-        version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.3)(@types/three@0.187.0)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+        specifier: 11.0.0-alpha.8
+        version: 11.0.0-alpha.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.3)(@types/three@0.187.0)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       '@react-three/fiber':
-        specifier: 9.8.2
-        version: 9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+        specifier: 10.0.0-beta.1
+        version: 10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       '@tailwindcss/typography':
         specifier: 0.5.20
         version: 0.5.20(tailwindcss@4.3.5)
@@ -1592,6 +1593,9 @@ importers:
       suncalc:
         specifier: 2.1.4
         version: 2.1.4
+      suspend-react:
+        specifier: 0.1.3
+        version: 0.1.3(react@19.3.1)
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -1603,7 +1607,7 @@ importers:
         version: 0.187.0
       three-custom-shader-material:
         specifier: 6.4.0
-        version: 6.4.0(@react-three/fiber@9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
+        version: 6.4.0(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)
       three-stdlib:
         specifier: 2.36.1
         version: 2.36.1(three@0.187.0)
@@ -4216,6 +4220,17 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  '@pmndrs/scheduler@0.3.1':
+    resolution: {integrity: sha512-DjdsWF650hqpalvEoxAKM8OYwh1gsJhpeKunySIJb4a2AtN/hOaghliAo9XtlQPwZ7PT74ctA9m27qjlgLteJA==}
+    peerDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
+
   '@posthog/browser-common@0.15.5':
     resolution: {integrity: sha512-Dvh6Tr4mHyGxHr7DYjvrJA1tdMx2Eg2SZplzTzAtslLWuU3+/AjE1xUs6EVCeEO19OPQtG7C7P18p2kSCgILUA==}
 
@@ -4679,40 +4694,25 @@ packages:
       react: 19.3.1
       react-dom: 19.3.1
 
-  '@react-three/drei@10.7.9':
-    resolution: {integrity: sha512-wP4Y6o58KFi+hT1zCfjJarRtPCT6WW/lo53WMiA/aCORuUvBzW916XsCtadnIB1KB+3IQNcDU5JeVh/gYb8MYw==}
+  '@react-three/drei@11.0.0-alpha.8':
+    resolution: {integrity: sha512-CCgnJLoGUYR7kM9f7sRbmHJGDE6lSozrde18hCKMlo1+5JZuG746dTezFIhLuQd9Klg4vE/80T27BbwNpfKB3g==}
     peerDependencies:
-      '@react-three/fiber': ^9.0.0
+      '@react-three/fiber': '>=10.0.0-alpha.6'
       react: 19.3.1
       react-dom: 19.3.1
-      three: '>=0.159'
+      three: '>=0.185'
     peerDependenciesMeta:
       react-dom:
         optional: true
 
-  '@react-three/fiber@9.8.2':
-    resolution: {integrity: sha512-6s0ejw0bT1myQ/aLLugcil8/zBmNnnHw/AISWF1yfDLOxfX3yYaTS+0IkpJITEnm/SSMLtxje6CJDt0i5Wu1Sw==}
+  '@react-three/fiber@10.0.0-beta.1':
+    resolution: {integrity: sha512-Hoy2ISqVcD7ksnXY4Kxk0lfXYNLViCflxNj1FJUPf9OpgI6UIR3j2ogaA9nHnDhILlB0wGYpingD3L/qlmuRxw==}
     peerDependencies:
-      expo: '>=43.0'
-      expo-asset: '>=8.4'
-      expo-file-system: '>=11.0'
-      expo-gl: '>=11.0'
       react: 19.3.1
       react-dom: 19.3.1
-      react-native: '>=0.78'
-      three: '>=0.156'
+      three: '>=0.185.0'
     peerDependenciesMeta:
-      expo:
-        optional: true
-      expo-asset:
-        optional: true
-      expo-file-system:
-        optional: true
-      expo-gl:
-        optional: true
       react-dom:
-        optional: true
-      react-native:
         optional: true
 
   '@redocly/ajv@8.11.2':
@@ -6282,9 +6282,6 @@ packages:
   buffer-from@1.1.2:
     resolution: {integrity: sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==}
 
-  buffer@6.0.3:
-    resolution: {integrity: sha512-FTiCpNxtwiZZHEZbcbTIcZjERVICn9yq/pDFkTl95/AxzD1naBctN7YO68riM/gLSDY7sdrMby8hofADYuuqOA==}
-
   builder-util-runtime@9.7.0:
     resolution: {integrity: sha512-g/kR520giAFYkSXTzcmF3kqQq7wi8F6N6SzeDgZrqTBN+VHdmgWOyTdD1yD7AATDId/yXLvuP34CxW46/BwCdw==}
     engines: {node: '>=12.0.0'}
@@ -7480,9 +7477,6 @@ packages:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
 
-  ieee754@1.2.1:
-    resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
-
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
 
@@ -8003,11 +7997,6 @@ packages:
   merge2@1.4.1:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
     engines: {node: '>= 8'}
-
-  meshline@3.3.1:
-    resolution: {integrity: sha512-/TQj+JdZkeSUOl5Mk2J7eLcYTLiQm2IDzmlSvYm7ov15anEcDJ92GHqqazxTSreeNgfnYu24kiEvvv0WlbCdFQ==}
-    peerDependencies:
-      three: '>=0.137'
 
   meshoptimizer@1.1.1:
     resolution: {integrity: sha512-oRFNWJRDA/WTrVj7NWvqa5HqE1t9MYDj2VaWirQCzCCrAd2GHrqR/sQezCxiWATPNlKTcRaPRHPJwIRoPBAp5g==}
@@ -9232,11 +9221,13 @@ packages:
     resolution: {integrity: sha512-jH9EhtKIjuXZ2cWxmXS8ZP80XyC3iasQxMDV8jzhNJpfDb7VbQLVW4Wvsxz9QZvzV+G4YoSfBUVKDOyxLzi/sg==}
     engines: {node: '>= 6'}
 
-  stats-gl@2.4.2:
-    resolution: {integrity: sha512-g5O9B0hm9CvnM36+v7SFl39T7hmAlv541tU81ME8YeSb3i1CIP5/QdDeSB3A0la0bKNHpxpwxOVRo2wFTYEosQ==}
+  stats-gl@4.2.3:
+    resolution: {integrity: sha512-XxDFKl4kpB9siOTQ5szzT095uvJjj6Q3KLd7AbaceH8lJzRTnFARhBt4AnqKOpdY37iJGK+2H8W9bntMIUghYw==}
     peerDependencies:
-      '@types/three': '*'
       three: '*'
+    peerDependenciesMeta:
+      three:
+        optional: true
 
   stats.js@0.17.0:
     resolution: {integrity: sha512-hNKz8phvYLPEcRkeG1rsGmV5ChMjKDAWU7/OJJdDErPBNChQXxCo3WZurGpnWc6gZhAzEPFad1aVgyOANH1sMw==}
@@ -9442,8 +9433,8 @@ packages:
       react:
         optional: true
 
-  three-mesh-bvh@0.8.3:
-    resolution: {integrity: sha512-4G5lBaF+g2auKX3P0yqx+MJC6oVt6sB5k+CchS6Ob0qvH0YIhuUk1eYr7ktsIpY+albCqE80/FVQGV190PmiAg==}
+  three-mesh-bvh@0.9.18:
+    resolution: {integrity: sha512-S76hOBnsSG4jsuEyCu98K63klONG4NwJANabPY1LUD5l7oUgu2xtKC0IwnX/XyPzo4YZ1D7ZU+gHVA479UdQmA==}
     peerDependencies:
       three: '>= 0.159.0'
 
@@ -12438,6 +12429,11 @@ snapshots:
     dependencies:
       playwright: 1.65.2
 
+  '@pmndrs/scheduler@0.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
   '@posthog/browser-common@0.15.5':
     dependencies:
       '@posthog/core': 1.71.5
@@ -12920,13 +12916,13 @@ snapshots:
       '@react-spring/types': 10.1.2
       react: 19.3.1
 
-  '@react-spring/three@10.1.2(@react-three/fiber@9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
+  '@react-spring/three@10.1.2(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0)':
     dependencies:
       '@react-spring/animated': 10.1.2(react@19.3.1)
       '@react-spring/core': 10.1.2(react@19.3.1)
       '@react-spring/shared': 10.1.2(react@19.3.1)
       '@react-spring/types': 10.1.2
-      '@react-three/fiber': 9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
       three: 0.187.0
 
@@ -12942,27 +12938,25 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@react-three/drei@10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.3)(@types/three@0.187.0)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
+  '@react-three/drei@11.0.0-alpha.8(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.3)(@types/three@0.187.0)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
     dependencies:
       '@babel/runtime': 7.29.7
       '@mediapipe/tasks-vision': 0.10.17
       '@monogrid/gainmap-js': 3.4.0(three@0.187.0)
-      '@react-three/fiber': 9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       '@use-gesture/react': 10.3.1(react@19.3.1)
       camera-controls: 3.1.2(three@0.187.0)
       cross-env: 7.0.3
-      detect-gpu: 5.0.70
+      detect-gpu: 5.0.70(patch_hash=9290a012ab18b2133fd65468408e0deb3dd7fe05e1f8e7885b15b5375bd2c43a)
       glsl-noise: 0.0.0
       hls.js: 1.7.3
       maath: 0.10.8(@types/three@0.187.0)(three@0.187.0)
-      meshline: 3.3.1(three@0.187.0)
       react: 19.3.1
-      stats-gl: 2.4.2(@types/three@0.187.0)(three@0.187.0)
+      stats-gl: 4.2.3(three@0.187.0)
       stats.js: 0.17.0
       suspend-react: 0.1.3(react@19.3.1)
       three: 0.187.0
-      three-mesh-bvh: 0.8.3(three@0.187.0)
-      three-stdlib: 2.36.1(three@0.187.0)
+      three-mesh-bvh: 0.9.18(three@0.187.0)
       troika-three-text: 0.52.5(three@0.187.0)
       tunnel-rat: 0.1.2(@types/react@19.3.3)(immer@11.1.18)(react@19.3.1)
       use-sync-external-store: 1.7.0(react@19.3.1)
@@ -12975,12 +12969,11 @@ snapshots:
       - '@types/three'
       - immer
 
-  '@react-three/fiber@9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
+  '@react-three/fiber@10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)':
     dependencies:
       '@babel/runtime': 7.29.7
-      '@types/webxr': 0.5.24
-      base64-js: 1.5.1
-      buffer: 6.0.3
+      '@pmndrs/scheduler': 0.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dequal: 2.0.3
       its-fine: 2.1.1(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
       react-use-measure: 2.1.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -14809,11 +14802,6 @@ snapshots:
 
   buffer-from@1.1.2: {}
 
-  buffer@6.0.3:
-    dependencies:
-      base64-js: 1.5.1
-      ieee754: 1.2.1
-
   builder-util-runtime@9.7.0(supports-color@10.2.2):
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
@@ -15191,7 +15179,7 @@ snapshots:
       inherits: 2.0.4
       minimalistic-assert: 1.0.1
 
-  detect-gpu@5.0.70:
+  detect-gpu@5.0.70(patch_hash=9290a012ab18b2133fd65468408e0deb3dd7fe05e1f8e7885b15b5375bd2c43a):
     dependencies:
       webgl-constants: 1.1.1
 
@@ -16198,8 +16186,6 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
-  ieee754@1.2.1: {}
-
   immediate@3.0.6: {}
 
   immer@11.1.18: {}
@@ -16737,10 +16723,6 @@ snapshots:
   merge-stream@2.0.0: {}
 
   merge2@1.4.1: {}
-
-  meshline@3.3.1(three@0.187.0):
-    dependencies:
-      three: 0.187.0
 
   meshoptimizer@1.1.1: {}
 
@@ -18268,9 +18250,8 @@ snapshots:
 
   stat-mode@1.0.0: {}
 
-  stats-gl@2.4.2(@types/three@0.187.0)(three@0.187.0):
-    dependencies:
-      '@types/three': 0.187.0
+  stats-gl@4.2.3(three@0.187.0):
+    optionalDependencies:
       three: 0.187.0
 
   stats.js@0.17.0: {}
@@ -18471,14 +18452,14 @@ snapshots:
     transitivePeerDependencies:
       - react-native-b4a
 
-  three-custom-shader-material@6.4.0(@react-three/fiber@9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0):
+  three-custom-shader-material@6.4.0(@react-three/fiber@10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(react@19.3.1)(three@0.187.0):
     dependencies:
       three: 0.187.0
     optionalDependencies:
-      '@react-three/fiber': 9.8.2(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@react-three/fiber': 10.0.0-beta.1(@types/react@19.3.3)(immer@11.1.18)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
       react: 19.3.1
 
-  three-mesh-bvh@0.8.3(three@0.187.0):
+  three-mesh-bvh@0.9.18(three@0.187.0):
     dependencies:
       three: 0.187.0
 

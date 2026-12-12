@@ -8,13 +8,14 @@ import {
     registerGardenTerrainShaderLinks,
 } from './gardenStartupShaderPrewarm';
 import { useSceneRenderRequest } from './SceneTime';
+import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 
 // The R3F Canvas bridges this context from the surrounding Garden root.
 export const GardenStartupShaderPrewarmContext = createContext(false);
 
 export function useGardenStartupShaderPrewarm(enabled: boolean) {
-    const gl = useThree((state) => state.gl);
+    const gl = useThree((state): SceneRenderer => state.renderer);
     const scene = useThree((state) => state.scene);
     const camera = useThree((state) => state.camera);
     const requestRender = useSceneRenderRequest();
@@ -28,7 +29,11 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
     > | null>(null);
 
     useLayoutEffect(() => {
-        if (!enabled || !gl.extensions.has('KHR_parallel_shader_compile'))
+        if (
+            !enabled ||
+            isWebGpuRenderer(gl) ||
+            !gl.extensions.has('KHR_parallel_shader_compile')
+        )
             return;
         let startupReveal = displayedReveal.current;
         const stager = createGardenStartupShaderPrewarm({
@@ -69,6 +74,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
 
     return (now: number) => {
         if (
+            isWebGpuRenderer(gl) ||
             gl.xr.isPresenting ||
             scene.overrideMaterial !== null ||
             gl.getRenderTarget() !== null
@@ -94,13 +100,16 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
 
 export function GardenStartupShaderLiveRenderer() {
     const prepare = useGardenStartupShaderPrewarm(true);
-    useFrame(({ camera, gl, scene }) => {
-        const restore = prepare(performance.now())?.();
-        try {
-            gl.render(scene, camera);
-        } finally {
-            restore?.();
-        }
-    }, 1);
+    useFrame(
+        ({ camera, renderer, scene }) => {
+            const restore = prepare(performance.now())?.();
+            try {
+                renderer.render(scene, camera);
+            } finally {
+                restore?.();
+            }
+        },
+        { phase: 'render', priority: -1 },
+    );
     return null;
 }

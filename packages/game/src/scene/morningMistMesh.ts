@@ -11,12 +11,52 @@ import {
     UniformsUtils,
     Vector3,
 } from 'three';
+import { attribute, uniform, uv, varying, wgslFn } from 'three/tsl';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { MorningMistAnchor } from './morningMistState';
+
+const nativeMistWisp = wgslFn(`
+fn grediceMorningMist(coords: vec2f, phase: f32, time: f32, motion: f32,
+    density: f32, opacity: f32, color: vec3f) -> vec4f {
+    let edge = 1.0 - smoothstep(0.2, 1.0, length(coords));
+    let wisps = 0.7 + 0.3 * sin(coords.x * 5.0 + coords.y * 3.0 + phase + time * 0.12 * motion);
+    let alpha = edge * edge * wisps * density * opacity;
+    if (alpha < 0.001) { discard; }
+    return vec4f(color, alpha);
+}`);
+
+function createMistUniforms(time: IUniform<number>) {
+    return {
+        uTime: time,
+        uDensity: { value: 0 },
+        uColor: { value: new Color(0.78, 0.83, 0.85) },
+        uAlpha: { value: 0.16 },
+        uMotion: { value: 1 },
+    };
+}
+
+type MistUniforms = ReturnType<typeof createMistUniforms>;
 
 export function createMorningMistMesh(
     anchors: readonly MorningMistAnchor[],
     time: IUniform<number>,
-) {
+): InstancedMesh<PlaneGeometry, ShaderMaterial & { uniforms: MistUniforms }>;
+export function createMorningMistMesh(
+    anchors: readonly MorningMistAnchor[],
+    time: IUniform<number>,
+    nativeWebGpu: boolean,
+): InstancedMesh<
+    PlaneGeometry,
+    (ShaderMaterial | MeshBasicNodeMaterial) & { uniforms: MistUniforms }
+>;
+export function createMorningMistMesh(
+    anchors: readonly MorningMistAnchor[],
+    time: IUniform<number>,
+    nativeWebGpu = false,
+): InstancedMesh<
+    PlaneGeometry,
+    (ShaderMaterial | MeshBasicNodeMaterial) & { uniforms: MistUniforms }
+> {
     const geometry = new PlaneGeometry(2, 2);
     geometry.setAttribute(
         'mistPhase',
@@ -25,7 +65,8 @@ export function createMorningMistMesh(
             1,
         ),
     );
-    const material = new ShaderMaterial({
+    const uniforms = createMistUniforms(time);
+    const options = {
         transparent: true,
         side: DoubleSide,
         forceSinglePass: true,
@@ -33,17 +74,13 @@ export function createMorningMistMesh(
         depthWrite: false,
         fog: true,
         toneMapped: false,
-        uniforms: {
-            ...UniformsUtils.clone(UniformsLib.fog),
-            uTime: time,
-            uDensity: { value: 0 },
-            // The component copies the mist role in.
-            uColor: { value: new Color(0.78, 0.83, 0.85) },
-            uAlpha: { value: 0.16 },
-            // 0 under reduced motion: wisps stand still.
-            uMotion: { value: 1 },
-        },
-        vertexShader: `
+    };
+    const material = nativeWebGpu
+        ? Object.assign(new MeshBasicNodeMaterial(options), { uniforms })
+        : Object.assign(
+              new ShaderMaterial({
+                  ...options,
+                  vertexShader: `
             attribute float mistPhase;
             varying vec2 vUv;
             varying float vPhase;
@@ -56,7 +93,7 @@ export function createMorningMistMesh(
                 #include <fog_vertex>
             }
         `,
-        fragmentShader: `
+                  fragmentShader: `
             uniform float uTime;
             uniform float uDensity;
             uniform vec3 uColor;
@@ -75,7 +112,27 @@ export function createMorningMistMesh(
                 #include <colorspace_fragment>
             }
         `,
-    });
+              }),
+              {
+                  uniforms: {
+                      ...UniformsUtils.clone(UniformsLib.fog),
+                      ...uniforms,
+                  },
+              },
+          );
+    if (material instanceof MeshBasicNodeMaterial) {
+        const live = (value: IUniform<number>) =>
+            uniform(value.value).onRenderUpdate(() => value.value);
+        material.fragmentNode = nativeMistWisp({
+            coords: uv().mul(2).sub(1),
+            phase: varying(attribute('mistPhase', 'float')).mul(6.283185),
+            time: live(uniforms.uTime),
+            motion: live(uniforms.uMotion),
+            density: live(uniforms.uDensity),
+            opacity: live(uniforms.uAlpha),
+            color: uniform(uniforms.uColor.value),
+        });
+    }
     const mesh = new InstancedMesh(geometry, material, anchors.length);
     mesh.name = 'Weather:MorningMist';
     mesh.renderOrder = 2; // Water is order 1; mist still tests its depth.

@@ -13,7 +13,7 @@ import {
     useState,
     useSyncExternalStore,
 } from 'react';
-import type { IUniform, WebGLRenderer } from 'three';
+import type { IUniform } from 'three';
 import {
     type GameRuntimeDeadline,
     type GameRuntimeFixedStep,
@@ -28,6 +28,11 @@ import {
     createScenePostRenderDispatcher,
     type ScenePostRenderListener,
 } from './scenePostRenderDispatcher';
+import {
+    isWebGpuRenderer,
+    readSceneRenderCount,
+    type SceneRenderer,
+} from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 import { registerGameSceneRuntimeActivity } from './sceneRuntimeActivity';
 import { useSceneAfterFrame } from './useSceneAfterFrame';
@@ -37,7 +42,7 @@ export const sceneFrameRates = {
     interactive: 60,
 } as const;
 
-const sceneTimeFramePriority = -1_000;
+const sceneTimeFramePriority = 1_000;
 
 type SceneTimeContextValue = {
     acquireContinuousRender: (
@@ -77,13 +82,14 @@ type SceneTimeContextValue = {
     flushSubmittedFrame: (timestampMs: number) => boolean;
     timeUniform: IUniform<number>;
     readElapsedTimeSeconds: () => number;
+    readFrameElapsedSeconds: () => number;
     readWallClockSeconds: () => number;
 };
 
 const SceneTimeContext = createContext<SceneTimeContextValue | null>(null);
 
-function readRendererContextAvailable(gl: WebGLRenderer) {
-    return !gl.getContext().isContextLost();
+function readRendererContextAvailable(gl: SceneRenderer) {
+    return isWebGpuRenderer(gl) || !gl.getContext().isContextLost();
 }
 
 function readCanvasViewportVisible(canvas: HTMLCanvasElement) {
@@ -140,9 +146,14 @@ export function SceneTimeProvider({
     );
     const rootStore = useStore();
     const rootRuntime = getSceneRootRuntime(rootStore);
-    const gl = useThree((state) => state.gl);
+    const gl = useThree((state): SceneRenderer => state.renderer);
     const visibilityReadyRef = useRef(false);
     const frameStartRef = useRef<number | null>(null);
+    const frameElapsedRef = useRef(0);
+    const readFrameElapsedSeconds = useCallback(
+        () => frameElapsedRef.current,
+        [],
+    );
     // Dedicated diagnostics install the observer before this root mounts.
     // Normal profiling and production retain no callback or event history.
     const unexpectedWakeupObserver: unknown = runtimeFrameLoop
@@ -299,6 +310,14 @@ export function SceneTimeProvider({
         const handleContextLost = () => {
             updateVisibility({ contextAvailable: false });
         };
+        const webGpu = isWebGpuRenderer(gl) ? gl : null;
+        const previousDeviceLoss = webGpu?.onDeviceLost;
+        if (webGpu && previousDeviceLoss) {
+            webGpu.onDeviceLost = (info) => {
+                previousDeviceLoss.call(webGpu, info);
+                handleContextLost();
+            };
+        }
         const handleContextRestored = () => {
             updateVisibility({
                 contextAvailable: readRendererContextAvailable(gl),
@@ -336,6 +355,8 @@ export function SceneTimeProvider({
         return () => {
             active = false;
             visibilityReadyRef.current = false;
+            if (webGpu && previousDeviceLoss)
+                webGpu.onDeviceLost = previousDeviceLoss;
             observer?.disconnect();
             document.removeEventListener(
                 'visibilitychange',
@@ -351,11 +372,15 @@ export function SceneTimeProvider({
         };
     }, [gl, scheduler, suspendWhenOffscreen]);
 
-    useFrame(({ clock: sceneClock }) => {
-        frameStartRef.current = gl.info.render.frame;
-        timeUniform.value = fixedTime ?? sceneClock.elapsedTime;
-        postRenderDispatcher.markRenderedFrame();
-    }, sceneTimeFramePriority);
+    useFrame(
+        ({ elapsed }) => {
+            frameElapsedRef.current = elapsed;
+            frameStartRef.current = readSceneRenderCount(gl);
+            timeUniform.value = fixedTime ?? elapsed;
+            postRenderDispatcher.markRenderedFrame();
+        },
+        { priority: sceneTimeFramePriority },
+    );
 
     const contextValue = useMemo<SceneTimeContextValue>(
         () => ({
@@ -368,7 +393,7 @@ export function SceneTimeProvider({
             flushScenePostRender: (timestampMs) => {
                 if (
                     frameStartRef.current === null ||
-                    gl.info.render.frame <= frameStartRef.current ||
+                    readSceneRenderCount(gl) <= frameStartRef.current ||
                     !postRenderDispatcher.hasRenderedFramePending()
                 ) {
                     return false;
@@ -384,6 +409,7 @@ export function SceneTimeProvider({
             flushSubmittedFrame: postRenderDispatcher.flushRenderedFrame,
             getRuntimeVisible: () => scheduler.getEffectiveVisibility(),
             readContinuousRender: () => scheduler.isRenderingContinuously(),
+            readFrameElapsedSeconds,
             requestRender: (reason, frames) =>
                 scheduler.requestRender(reason, frames),
             scheduleDeadline: (owner, absoluteTimeMs, callback) =>
@@ -406,6 +432,7 @@ export function SceneTimeProvider({
             fixedTime,
             gl,
             postRenderDispatcher,
+            readFrameElapsedSeconds,
             rootRuntime,
             scheduler,
             timeUniform,
@@ -439,6 +466,11 @@ export function useSceneTimeUniform() {
 /** Rare semantic events share provider lifetime time, including idle/hidden elapsed periods. */
 export function useSceneElapsedTimeReader() {
     return useSceneTimeContext().readElapsedTimeSeconds;
+}
+
+/** Reads the last Fiber frame time from outside a frame callback. */
+export function useSceneFrameElapsedTimeReader() {
+    return useSceneTimeContext().readFrameElapsedSeconds;
 }
 
 /** Monotonic time since the scene provider mounted, including in frozen scenes. */

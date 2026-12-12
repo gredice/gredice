@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import type {
     BufferGeometry,
@@ -18,11 +18,13 @@ import {
     useAutumnPropWindOverlay,
     useAutumnPropWindOverlayGeometry,
 } from '../scene/AutumnPropWindMaterial';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { seasonalRoles } from '../scene/seasonalRoles';
 import { useSnowSurfaceAmountUniform } from '../scene/WeatherSurfaceUniformProvider';
 import { weatherSnowSunlitGain } from '../scene/weatherSurfaceMaterial';
 import { useGameState } from '../useGameState';
 import { createSnowOverlayGeometry } from './createSnowOverlayGeometry';
+import { createNativeSnowOverlay } from './nativeSnowOverlay';
 import {
     resolveSnowSettleAmountRange,
     snowCoverRules,
@@ -53,6 +55,8 @@ const fallbackBounds = {
 };
 
 export type SnowMaterialOptions = {
+    bakedTileSpace?: boolean;
+    instanced?: boolean;
     coverageMultiplier?: number;
     maxThickness?: number;
     slopeExponent?: number;
@@ -137,6 +141,8 @@ function resolveColorKey(
 }
 
 export function useSnowMaterial({
+    bakedTileSpace = false,
+    instanced = false,
     coverageMultiplier = 1,
     maxThickness = 0.18,
     slopeExponent = 2.4,
@@ -150,6 +156,7 @@ export function useSnowMaterial({
     settleCm,
     weatherSnow = true,
 }: SnowMaterialOptions = {}) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const snowAmountUniform = useSnowSurfaceAmountUniform({
         coverageMultiplier,
         overrideSnow,
@@ -166,44 +173,53 @@ export function useSnowMaterial({
         : [-1, 0];
 
     const material = useMemo(() => {
+        const uniforms = {
+            uSnowAmount: snowAmountUniform,
+            uSnowWeather: { value: 1 },
+            uSnowLocalMultiplier: { value: coverageMultiplier },
+            uMaxThickness: { value: maxThickness },
+            uSlopeExponent: { value: slopeExponent },
+            uNoiseScale: { value: noiseScale },
+            uNoiseAmplitude: { value: noiseAmplitude },
+            uSnowColor: { value: snowColor.clone() },
+            uNoiseInfluence: { value: noiseInfluence },
+            uSnowBlend: { value: 1 },
+            uBoundsMin: {
+                value: new Vector3(...resolvedBounds.min),
+            },
+            uBoundsMax: {
+                value: new Vector3(...resolvedBounds.max),
+            },
+            uSlopeRange: {
+                value: new Vector3(
+                    slopeRangeFrom,
+                    slopeRangeTo,
+                    slopeRangeEnabled,
+                ),
+            },
+            uSnowSettle: {
+                value: new Vector2(settleFrom, settleTo),
+            },
+        };
+        if (native)
+            return createNativeSnowOverlay(
+                uniforms,
+                localSnowCoverUniforms,
+                instanced,
+                bakedTileSpace,
+            );
         const mat = new ShaderMaterial({
             transparent: true,
             fog: true,
             depthWrite: true,
             depthTest: true,
             lights: true,
+            defines: bakedTileSpace ? { SNOW_BAKED_TILE_SPACE: 1 } : {},
             uniforms: UniformsUtils.merge([
                 UniformsLib.common,
                 UniformsLib.lights,
                 UniformsLib.fog,
-                {
-                    uSnowAmount: { value: 0 },
-                    uSnowWeather: { value: 1 },
-                    uSnowLocalMultiplier: { value: coverageMultiplier },
-                    uMaxThickness: { value: maxThickness },
-                    uSlopeExponent: { value: slopeExponent },
-                    uNoiseScale: { value: noiseScale },
-                    uNoiseAmplitude: { value: noiseAmplitude },
-                    uSnowColor: { value: snowColor.clone() },
-                    uNoiseInfluence: { value: noiseInfluence },
-                    uSnowBlend: { value: 1 },
-                    uBoundsMin: {
-                        value: new Vector3(...resolvedBounds.min),
-                    },
-                    uBoundsMax: {
-                        value: new Vector3(...resolvedBounds.max),
-                    },
-                    uSlopeRange: {
-                        value: new Vector3(
-                            slopeRangeFrom,
-                            slopeRangeTo,
-                            slopeRangeEnabled,
-                        ),
-                    },
-                    uSnowSettle: {
-                        value: new Vector2(settleFrom, settleTo),
-                    },
-                },
+                uniforms,
             ]),
             vertexShader: snowOverlayVertexShader,
             fragmentShader: snowOverlayFragmentShader,
@@ -216,8 +232,11 @@ export function useSnowMaterial({
         mat.polygonOffsetUnits = 1;
         return mat;
     }, [
+        bakedTileSpace,
         coverageMultiplier,
+        instanced,
         localSnowCoverUniforms,
+        native,
         maxThickness,
         noiseAmplitude,
         noiseInfluence,

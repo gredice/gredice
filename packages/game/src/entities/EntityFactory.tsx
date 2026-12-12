@@ -1,5 +1,6 @@
-import { Edges } from '@react-three/drei';
+import { Edges } from '@react-three/drei/legacy';
 import { type ComponentType, memo, type PropsWithChildren } from 'react';
+import { EntityDebugEdgesLine } from '../controls/EntityDebugEdgesLine';
 import { useEntityInteractionActions } from '../controls/EntityInteractionActions';
 import { PickableGroup } from '../controls/PickableGroup';
 import { RotatableGroup } from '../controls/RotatableGroup';
@@ -65,7 +66,7 @@ function EntityRenderModeDebugOverlay({
                         ? instancedRenderModeDebugColor
                         : componentRenderModeDebugColor
                 }
-                renderOrder={10_001}
+                LineComponent={EntityDebugEdgesLine}
                 threshold={1}
             />
         </mesh>

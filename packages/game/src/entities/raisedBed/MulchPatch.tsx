@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import {
     memo,
     Suspense,
@@ -11,6 +12,7 @@ import {
 import { type BufferGeometry, DoubleSide, MeshStandardMaterial } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import type { GLTFResult } from '../../models/GameAssets';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { countGeometryTriangles } from '../../scene/weatherSurfaceGeometry';
 import { registerWeatherSurfaceRenderEntry } from '../../scene/weatherSurfaceRenderRegistry';
 import {
@@ -56,6 +58,7 @@ import {
     mulchBlockNames,
     resolveMulchPatchConnectionMask,
 } from './mulchPatchGeometry';
+import { createNativeMulchPatchMaterial } from './nativeMulchPatchMaterial';
 
 const mulchModelNodes = {
     MulchCoconut: 'Mulch_Coconut',
@@ -163,14 +166,19 @@ type StackMulchPatchTarget = MulchPatchTarget & {
     stackZ: number;
 };
 
-function createMulchPatchMaterial(bakedTileSpace: boolean) {
+function createMulchPatchMaterial(bakedTileSpace: boolean, native: boolean) {
     // The bed and every piece bring their colour per vertex.
-    const material = new MeshStandardMaterial({
+    const material = native
+        ? createNativeMulchPatchMaterial(bakedTileSpace)
+        : new MeshStandardMaterial();
+    material.setValues({
         metalness: 0,
         roughness: 0.8,
         side: DoubleSide,
         vertexColors: true,
     });
+
+    if (native) return material;
 
     material.onBeforeCompile = (shader) => {
         const vertexParameters = bakedTileSpace
@@ -207,9 +215,10 @@ export function MulchPatchMaterial({
 }: {
     bakedTileSpace?: boolean;
 }) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const material = useMemo(
-        () => createMulchPatchMaterial(bakedTileSpace),
-        [bakedTileSpace],
+        () => createMulchPatchMaterial(bakedTileSpace, native),
+        [bakedTileSpace, native],
     );
 
     useEffect(() => () => material.dispose(), [material]);
@@ -580,14 +589,11 @@ function MergedGroundMulchBatch({
 }
 
 function GroundMulchSnowMaterial({ weatherSnow }: { weatherSnow: boolean }) {
-    const snowMaterial = useSnowMaterial({
+    const material = useSnowMaterial({
         ...snowPresets.mulch,
+        bakedTileSpace: true,
         weatherSnow,
     });
-    const material = useMemo(() => {
-        snowMaterial.defines.SNOW_BAKED_TILE_SPACE = 1;
-        return snowMaterial;
-    }, [snowMaterial]);
     return <primitive attach="material" object={material} />;
 }
 

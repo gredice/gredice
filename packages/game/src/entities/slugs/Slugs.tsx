@@ -1,4 +1,5 @@
 import type { BlockData } from '@gredice/client';
+import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Group, Material } from 'three';
 import { MathUtils, Vector3 } from 'three';
@@ -12,6 +13,7 @@ import {
     useSceneRenderRequest,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import type { Stack } from '../../types/Stack';
 import {
     type AnimalDebugEntry,
@@ -338,6 +340,7 @@ function SlugActor({
     habitat: SlugHabitatCandidate[];
 }) {
     const gltf = useGameGLTF('Slug');
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const { enableDebugHudFlag = false } = useGameFlags();
     const groupRef = useRef<Group>(null);
     const runtimeRef = useRef<SlugRuntimeState | null>(null);
@@ -360,7 +363,7 @@ function SlugActor({
         const visibility: SlugVisibility = { value: 1 };
         const { primaryCasterCount } = configureActorMeshShadows(
             scene,
-            (mesh) => prepareSlugMesh(mesh, materials, visibility),
+            (mesh) => prepareSlugMesh(mesh, materials, visibility, webgpu),
         );
         return {
             materials,
@@ -369,7 +372,7 @@ function SlugActor({
             scene,
             visibility,
         };
-    }, [gltf.scene]);
+    }, [gltf.scene, webgpu]);
     useFaunaActorCulling(model.scene);
     const updateGroundingShadow = useActorGroundingShadow({
         id: entry.spawn.id,
@@ -418,9 +421,9 @@ function SlugActor({
         runtimeRef.current = state;
     }
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         pathTask.apply(now);
         let runtime = runtimeRef.current;
         if (!group || !runtime) {
@@ -560,11 +563,11 @@ function SlugActor({
         }
     }, groupRef);
 
-    useFaunaRenderFrame(({ clock }, delta) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         updateRig({
             behavior: runtime.behavior,
             blend: animationBlendRef.current,

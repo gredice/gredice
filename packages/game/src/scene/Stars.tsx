@@ -1,9 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+} from 'react';
 import {
     AdditiveBlending,
+    InstancedBufferAttribute,
+    InstancedBufferGeometry,
+    type Object3D,
     type OrthographicCamera,
-    type Points,
+    PlaneGeometry,
     Vector3,
 } from 'three';
 import { defaultGameCameraZoom } from '../gameCamera';
@@ -13,6 +22,8 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from './SceneTime';
+import { isWebGpuRenderer } from './sceneRenderer';
+import { createNativeStars } from './webgpu/nativeCelestialMaterials';
 
 const STAR_VISIBILITY = {
     min: 0,
@@ -78,7 +89,11 @@ type StarsProps = {
 };
 
 export function Stars({ visibility = 1 }: StarsProps) {
-    const pointsRef = useRef<Points>(null);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const fieldRef = useRef<Object3D>(null);
+    const setField = useCallback((field: Object3D | null) => {
+        fieldRef.current = field;
+    }, []);
     const camera = useThree((state) => state.camera);
     const pixelRatio = useThree((state) => state.viewport.dpr);
     const gameCamera = useGameState((state) => state.gameCamera);
@@ -274,44 +289,92 @@ export function Stars({ visibility = 1 }: StarsProps) {
     );
     const starUniforms = useMemo(
         () => ({
-            uOpacity: {
-                value:
-                    STAR_TWINKLE.opacityBase +
-                    clampedVisibility * STAR_TWINKLE.opacityVisibilityFactor,
-            },
-            uPointSize: { value: STAR_RENDERING.pointSize * pixelRatio },
+            uOpacity: { value: 0 },
+            uPointSize: { value: 0 },
             uTime: timeUniform,
-            uVisibility: { value: clampedVisibility },
+            uVisibility: { value: 0 },
         }),
-        [clampedVisibility, pixelRatio, timeUniform],
+        [timeUniform],
     );
+    // Fiber copies JSX uniform values. Pass the original uniforms to the
+    // constructor so both renderers read the live clock and visibility.
+    const shaderParameters = useMemo(
+        () => ({ uniforms: starUniforms }),
+        [starUniforms],
+    );
+    const nativeGeometry = useMemo(() => {
+        if (!native) return null;
+        const plane = new PlaneGeometry(1, 1);
+        const geometry = new InstancedBufferGeometry();
+        geometry.index = plane.index;
+        geometry.setAttribute('position', plane.getAttribute('position'));
+        const centers =
+            gardenAvatarView === 'overview'
+                ? starField.positions
+                : starField.worldPositions;
+        for (const [name, data] of Object.entries({
+            starCenter: centers,
+            starColor: starField.colors,
+            twinkleColor: starField.twinkleColors,
+            twinkleParams: starField.twinkleParams,
+        })) {
+            geometry.setAttribute(
+                name,
+                new InstancedBufferAttribute(
+                    data,
+                    STAR_RENDERING.positionStride,
+                ),
+            );
+        }
+        return geometry;
+    }, [native, gardenAvatarView, starField]);
+    const nativeMaterial = useMemo(
+        () => (native ? createNativeStars(starUniforms) : null),
+        [native, starUniforms],
+    );
+    useEffect(() => () => nativeGeometry?.dispose(), [nativeGeometry]);
+    useEffect(() => () => nativeMaterial?.dispose(), [nativeMaterial]);
+    useLayoutEffect(() => {
+        starUniforms.uOpacity.value =
+            STAR_TWINKLE.opacityBase +
+            clampedVisibility * STAR_TWINKLE.opacityVisibilityFactor;
+        starUniforms.uPointSize.value = STAR_RENDERING.pointSize * pixelRatio;
+        starUniforms.uVisibility.value = clampedVisibility;
+        if (nativeGeometry) nativeGeometry.instanceCount = visibleCount;
+    }, [
+        clampedVisibility,
+        pixelRatio,
+        starUniforms,
+        nativeGeometry,
+        visibleCount,
+    ]);
 
     const updateCameraFacing = useCallback(() => {
-        if (!pointsRef.current) {
+        if (!fieldRef.current) {
             return;
         }
 
         if (gardenAvatarView !== 'overview') {
-            pointsRef.current.scale.setScalar(1);
-            pointsRef.current.position.copy(camera.position);
-            pointsRef.current.quaternion.identity();
+            fieldRef.current.scale.setScalar(1);
+            fieldRef.current.position.copy(camera.position);
+            fieldRef.current.quaternion.identity();
             return;
         }
 
         const orthographic = camera as OrthographicCamera;
-        pointsRef.current.scale.setScalar(
+        fieldRef.current.scale.setScalar(
             orthographic.isOrthographicCamera
                 ? defaultGameCameraZoom / orthographic.zoom
                 : 1,
         );
         camera.getWorldDirection(cameraForwardRef.current);
-        pointsRef.current.position
+        fieldRef.current.position
             .copy(camera.position)
             .addScaledVector(
                 cameraForwardRef.current,
                 STAR_FIELD.radiusBase + STAR_FIELD.radiusRange,
             );
-        pointsRef.current.quaternion.copy(camera.quaternion);
+        fieldRef.current.quaternion.copy(camera.quaternion);
     }, [camera, gardenAvatarView]);
 
     useLayoutEffect(() => {
@@ -329,9 +392,23 @@ export function Stars({ visibility = 1 }: StarsProps) {
         }
     });
 
+    if (nativeGeometry && nativeMaterial) {
+        return (
+            <mesh
+                ref={setField}
+                name={`Environment:Stars:count:${visibleCount}`}
+                frustumCulled={false}
+                geometry={nativeGeometry}
+                material={nativeMaterial}
+                renderOrder={STAR_RENDERING.renderOrder}
+                visible={visibleCount > 0}
+            />
+        );
+    }
+
     return (
         <points
-            ref={pointsRef}
+            ref={setField}
             name={`Environment:Stars:count:${visibleCount}`}
             frustumCulled={false}
             renderOrder={STAR_RENDERING.renderOrder}
@@ -360,7 +437,7 @@ export function Stars({ visibility = 1 }: StarsProps) {
                 />
             </bufferGeometry>
             <shaderMaterial
-                uniforms={starUniforms}
+                args={[shaderParameters]}
                 vertexShader={
                     /* glsl */ `
                     attribute vec3 color;

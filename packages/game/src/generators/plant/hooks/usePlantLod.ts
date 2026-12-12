@@ -174,19 +174,22 @@ export function usePlantLodState(
         return gameCamera.subscribe(() => updateLod());
     }, [gameCamera, updateLod]);
 
-    useFrame(() => {
-        // Overview changes already publish through the camera subscription.
-        // Avatar movement writes the camera directly and needs this fallback.
-        if (gameCamera && gardenAvatarView === 'overview') return;
-        const frame = readCameraFrame();
-        if (
-            gameCamera &&
-            evaluatedFrameRef.current?.frame === frame &&
-            evaluatedFrameRef.current.version === frame.version
-        )
-            return;
-        updateLod();
-    }, -90);
+    useFrame(
+        () => {
+            // Overview changes already publish through the camera subscription.
+            // Avatar movement writes the camera directly and needs this fallback.
+            if (gameCamera && gardenAvatarView === 'overview') return;
+            const frame = readCameraFrame();
+            if (
+                gameCamera &&
+                evaluatedFrameRef.current?.frame === frame &&
+                evaluatedFrameRef.current.version === frame.version
+            )
+                return;
+            updateLod();
+        },
+        { priority: 90 },
+    );
 
     return lodState;
 }

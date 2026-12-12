@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useEntityBlockInstances } from '../entities/EntityInstancesBlock';
 import { isWaterBlockName } from '../entities/waterBlockNames';
@@ -10,6 +11,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import {
     useRainSurfaceIntensityUniform,
     useRainSurfacePuddleStrengthUniform,
@@ -115,16 +117,18 @@ export function RainRipples({
             }),
         [blockData, instances, coveredCells, gardenId, tier, groundActive],
     );
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const mesh = useMemo(
         () =>
             createRainRippleMesh({
                 anchors,
+                native,
                 time,
                 rain,
                 wetness: wetnessUniform,
                 puddleStrength,
             }),
-        [anchors, time, rain, wetnessUniform, puddleStrength],
+        [anchors, native, time, rain, wetnessUniform, puddleStrength],
     );
     const showing =
         allowed &&

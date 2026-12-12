@@ -18,6 +18,7 @@ import { useOptionalGameState } from '../useGameState';
 import type { FrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from './SceneTime';
+import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import {
     type RainSurfaceUniformOptions,
     type SnowSurfaceUniformOptions,
@@ -66,7 +67,7 @@ function useWeatherSurfaceUniformRegistry() {
 }
 
 export function WeatherSurfaceUniformProvider({ children }: PropsWithChildren) {
-    const gl = useThree((state) => state.gl);
+    const gl = useThree((state): SceneRenderer => state.renderer);
     const [integratedSurfaceAvailable, setIntegratedSurfaceAvailable] =
         useState(true);
     const pendingStatsRef = useRef<WeatherSurfaceUniformStats | null>(null);
@@ -98,6 +99,7 @@ export function WeatherSurfaceUniformProvider({ children }: PropsWithChildren) {
     );
 
     useLayoutEffect(() => {
+        if (isWebGpuRenderer(gl)) return;
         const previous = gl.debug.onShaderError;
         const onShaderError: NonNullable<typeof previous> = (
             context,

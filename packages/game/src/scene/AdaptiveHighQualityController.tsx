@@ -22,6 +22,7 @@ import {
     useSceneResume,
     useSceneTimeInvalidation,
 } from './SceneTime';
+import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 
 const governorSampleIntervalMs = 250;
 const interactiveGpuBudgetMs = 1_000 / 60;
@@ -301,7 +302,7 @@ export function AdaptiveHighQualityController({
     onProfileChange: (profile: AdaptiveHighQualityLevelProfile) => void;
     profileControlEnabled: boolean;
 }) {
-    const gl = useThree((state) => state.gl);
+    const gl = useThree((state): SceneRenderer => state.renderer);
     const governorStateRef = useRef<AdaptiveHighQualityState>(
         createAdaptiveHighQualityState({ effectiveDprCeiling }),
     );
@@ -683,7 +684,7 @@ export function AdaptiveHighQualityController({
 
         const timer = gpuTimerRef.current;
         pollGpuQueries(timer, nowMs);
-        beginGpuQuery(timer, gl.getContext(), nowMs);
+        if (!isWebGpuRenderer(gl)) beginGpuQuery(timer, gl.getContext(), nowMs);
 
         if (
             nowMs - lastGovernorSampleAtMsRef.current <

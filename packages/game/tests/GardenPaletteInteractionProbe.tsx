@@ -28,6 +28,7 @@ import { readChunkCompilerMetrics } from '../src/scene/compiler/chunkCompilerMet
 import { useStaticRenderPacketRegistry } from '../src/scene/compiler/StaticRenderPacketBatch';
 import { readStaticRenderPacketMetrics } from '../src/scene/compiler/staticRenderPackets';
 import {
+    useSceneFrameElapsedTimeReader,
     useSceneFrameReceiptSubscription,
     useSceneTimeUniform,
 } from '../src/scene/SceneTime';
@@ -187,7 +188,7 @@ export function GardenPaletteInteractionProbe({
     const scene = useThree((state) => state.scene);
     const gl = useThree((state) => state.gl);
     const camera = useThree((state) => state.camera);
-    const clock = useThree((state) => state.clock);
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const time = useSceneTimeUniform();
     const runtime = getSceneRootRuntime(useStore());
     const subscribeFrameReceipt = useSceneFrameReceiptSubscription();
@@ -411,7 +412,7 @@ export function GardenPaletteInteractionProbe({
             renderedTiming.current = {
                 performanceNow: performance.now(),
                 dateNow: Date.now(),
-                elapsedTime: clock.elapsedTime,
+                elapsedTime: readFrameElapsedSeconds(),
                 delta: lastDelta.current,
             };
             // Rain draws no wet overlay copy since 2026-11-25, so weather
@@ -452,7 +453,7 @@ export function GardenPaletteInteractionProbe({
                     frameInputReceipt:
                         window.gardenPaletteFrameInput?.activeReceipt(runtime),
                 };
-        }, [clock, phase, snapshot, gl, store, runtime]),
+        }, [readFrameElapsedSeconds, phase, snapshot, gl, store, runtime]),
     );
     useLayoutEffect(() => {
         const witness = {

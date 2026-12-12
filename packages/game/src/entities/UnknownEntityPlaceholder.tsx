@@ -1,4 +1,4 @@
-import { Edges } from '@react-three/drei';
+import { Edges } from '@react-three/drei/legacy';
 import { useEffect } from 'react';
 import { useBlockData } from '../hooks/useBlockData';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';

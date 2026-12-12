@@ -7,6 +7,7 @@ import {
     recordGeneratedPlantProfileShaderPrewarm,
 } from '../../scene/generatedPlantProfileMetrics';
 import { useSceneRuntimeVisible } from '../../scene/SceneTime';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import {
     GENERATED_PLANT_SHADER_PREWARM_COMPILE_TIMEOUT_MS,
     type GeneratedPlantShaderPrewarmLifecycleStatus,
@@ -39,10 +40,12 @@ export function PlantShaderPrewarm({
     const camera = useThree((state) => state.camera);
     const gl = useThree((state) => state.gl);
     const scene = useThree((state) => state.scene);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const runtimeVisible = useSceneRuntimeVisible();
     const runtimeEnabled = enabled && runtimeVisible;
 
     useEffect(() => {
+        if (native) return;
         let active = true;
         let activeAttemptController: AbortController | null = null;
         let attemptId = 0;
@@ -186,6 +189,7 @@ export function PlantShaderPrewarm({
         gl,
         onComplete,
         onStatusChange,
+        native,
         runtimeEnabled,
         scene,
         variantKey,

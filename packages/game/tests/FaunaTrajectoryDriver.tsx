@@ -54,6 +54,7 @@ export function FaunaTrajectoryDriver({
             },
         );
         let manual = false;
+        let elapsedSeconds = 0;
         let frameIndex = -1;
         let automaticHiddenAdvances = 0;
         let hiddenObserved = false;
@@ -162,7 +163,7 @@ export function FaunaTrajectoryDriver({
             });
             return {
                 index: frameIndex,
-                time: state.clock.elapsedTime,
+                time: elapsedSeconds,
                 counts,
                 actors: actors.sort((left, right) =>
                     left.id.localeCompare(right.id),
@@ -215,15 +216,12 @@ export function FaunaTrajectoryDriver({
                 }
                 const state = root.getState();
                 snapshot();
-                poseOracle.beginFrame(
-                    state.clock.elapsedTime + delta,
-                    delta,
-                    hiddenObserved,
-                );
+                elapsedSeconds += delta;
+                poseOracle.beginFrame(elapsedSeconds, delta, hiddenObserved);
                 hiddenObserved = false;
                 manual = true;
                 try {
-                    state.advance(state.clock.elapsedTime + delta, false);
+                    state.advance(elapsedSeconds * 1000);
                     flushPostRender(globalThis.performance.now());
                     frameIndex += 1;
                 } finally {

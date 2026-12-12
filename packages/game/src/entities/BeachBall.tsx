@@ -236,7 +236,7 @@ export function BeachBall({
         [block.id, faunaWorld],
     );
 
-    useFaunaFrame(({ clock }, deltaSeconds) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, deltaSeconds) => {
         const motionGroup = motionGroupRef.current;
         const rollingGroup = rollingGroupRef.current;
         if (!motionGroup || !rollingGroup) {
@@ -246,8 +246,8 @@ export function BeachBall({
         const currentState = bounceStateRef.current;
         const visualBounce = visualBounceRef.current;
 
-        if (clock.elapsedTime - lastPresenceUpdateRef.current >= 0.2) {
-            lastPresenceUpdateRef.current = clock.elapsedTime;
+        if (frameElapsed - lastPresenceUpdateRef.current >= 0.2) {
+            lastPresenceUpdateRef.current = frameElapsed;
             faunaWorld.reportPresence({
                 behavior: currentState.active ? 'rolling' : 'idle',
                 id: `beach-ball:${block.id}`,
@@ -257,7 +257,7 @@ export function BeachBall({
                     z: stack.position.z + currentState.offsetZ,
                 },
                 species: 'BeachBall',
-                updatedAt: clock.elapsedTime,
+                updatedAt: frameElapsed,
             });
         }
 

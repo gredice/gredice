@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     Color,
@@ -42,6 +42,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from './SceneTime';
+import { isWebGpuRenderer } from './sceneRenderer';
 import { useWeatherReducedMotion } from './weather/useWeatherReducedMotion';
 import { resolveWindClass, resolveWindVector } from './weather/windClass';
 
@@ -128,7 +129,11 @@ export function AutumnLeaves({
         windSpeed,
         enabled,
     );
-    const leafMesh = useMemo(() => createAutumnLeafMesh(capacity), [capacity]);
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
+    const leafMesh = useMemo(
+        () => createAutumnLeafMesh(capacity, webgpu),
+        [capacity, webgpu],
+    );
     const { mesh } = leafMesh;
     useLayoutEffect(() => {
         const wind = resolveWindVector(

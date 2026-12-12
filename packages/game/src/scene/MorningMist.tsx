@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { Color } from 'three';
 import { useEntityBlockInstances } from '../entities/EntityInstancesBlock';
@@ -21,6 +21,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from './SceneTime';
+import { isWebGpuRenderer } from './sceneRenderer';
 import { weatherRoleSets } from './weather/weatherRoles';
 import type { EnvironmentWeather } from './weatherBlend';
 
@@ -101,6 +102,7 @@ export function MorningMist({
     const visible = useSceneRuntimeVisible();
     const fixedTime = useSceneFixedTimeSeconds();
     const time = useSceneTimeUniform();
+    const nativeWebGpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const requestRender = useSceneRenderRequest();
     const anchors = useMemo(
         () =>
@@ -113,8 +115,8 @@ export function MorningMist({
         [blockData, instances, gardenId, tier],
     );
     const mesh = useMemo(
-        () => createMorningMistMesh(anchors, time),
-        [anchors, time],
+        () => createMorningMistMesh(anchors, time, nativeWebGpu),
+        [anchors, time, nativeWebGpu],
     );
     // Reduced motion keeps the wisps, standing still.
     const allowed = enabled && visible && !dragging && anchors.length > 0;

@@ -16,15 +16,21 @@ import {
     UniformsUtils,
     Vector3,
 } from 'three';
+import {
+    createNativeRainRipple,
+    createNativeRainSplash,
+} from './nativeRainSurfaces';
 import type { RainRippleAnchor, RainSplashCell } from './rainRippleState';
 
 export function createRainRippleMesh({
     anchors,
+    native = false,
     time,
     rain,
     wetness,
     puddleStrength,
 }: {
+    native?: boolean;
     anchors: readonly RainRippleAnchor[];
     time: IUniform<number>;
     rain: IUniform<number>;
@@ -45,20 +51,22 @@ export function createRainRippleMesh({
         'rippleSurface',
         new InstancedBufferAttribute(surfaces, 2),
     );
-    const material = new ShaderMaterial({
-        transparent: true,
-        fog: true,
-        depthWrite: false,
-        depthTest: true,
-        toneMapped: false,
-        uniforms: {
-            ...UniformsUtils.clone(UniformsLib.fog),
-            uTime: time,
-            uRain: rain,
-            uWetness: wetness,
-            uPuddleStrength: puddleStrength,
-        },
-        vertexShader: `
+    const material = native
+        ? createNativeRainRipple(time, rain, wetness, puddleStrength)
+        : new ShaderMaterial({
+              transparent: true,
+              fog: true,
+              depthWrite: false,
+              depthTest: true,
+              toneMapped: false,
+              uniforms: {
+                  ...UniformsUtils.clone(UniformsLib.fog),
+                  uTime: time,
+                  uRain: rain,
+                  uWetness: wetness,
+                  uPuddleStrength: puddleStrength,
+              },
+              vertexShader: `
             uniform float uTime;
             attribute vec2 rippleSeed;
             attribute vec2 rippleSurface;
@@ -75,7 +83,7 @@ export function createRainRippleMesh({
                 #include <fog_vertex>
             }
         `,
-        fragmentShader: `
+              fragmentShader: `
             uniform float uWetness;
             uniform float uRain;
             uniform float uPuddleStrength;
@@ -98,7 +106,7 @@ export function createRainRippleMesh({
                 #include <colorspace_fragment>
             }
         `,
-    });
+          });
     const mesh = new InstancedMesh(geometry, material, anchors.length);
     mesh.name = 'Weather:RainRipples';
     // Water is transparent at renderOrder 1 and must render before its rings.
@@ -240,6 +248,7 @@ export function createRainSplashMesh({
     capacity,
     cells,
     lifeSeconds,
+    native = false,
     radius,
     time,
     uniforms,
@@ -247,6 +256,7 @@ export function createRainSplashMesh({
     capacity: number;
     cells: ReturnType<typeof createRainSplashCellTexture>;
     lifeSeconds: number;
+    native?: boolean;
     radius: number;
     time: IUniform<number>;
     uniforms: RainSplashUniforms;
@@ -265,25 +275,27 @@ export function createRainSplashMesh({
     }
     geometry.setAttribute('aSeed', new InstancedBufferAttribute(seeds, 2));
     geometry.instanceCount = 0;
-    const material = new ShaderMaterial({
-        depthTest: true,
-        depthWrite: false,
-        fragmentShader: splashFragmentShader,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-        transparent: true,
-        uniforms: {
-            ...uniforms,
-            uCells: { value: cells.texture },
-            uCellCount: { value: cells.count },
-            uCellWidth: { value: cells.width },
-            uLife: { value: lifeSeconds },
-            uRadius: { value: radius },
-            uTime: time,
-        },
-        vertexShader: splashVertexShader,
-    });
+    const material = native
+        ? createNativeRainSplash(cells, lifeSeconds, radius, time, uniforms)
+        : new ShaderMaterial({
+              depthTest: true,
+              depthWrite: false,
+              fragmentShader: splashFragmentShader,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2,
+              transparent: true,
+              uniforms: {
+                  ...uniforms,
+                  uCells: { value: cells.texture },
+                  uCellCount: { value: cells.count },
+                  uCellWidth: { value: cells.width },
+                  uLife: { value: lifeSeconds },
+                  uRadius: { value: radius },
+                  uTime: time,
+              },
+              vertexShader: splashVertexShader,
+          });
     const mesh = new Mesh(geometry, material);
     mesh.name = 'Weather:RainSplashes';
     mesh.frustumCulled = false;

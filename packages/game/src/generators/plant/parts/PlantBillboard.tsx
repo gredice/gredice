@@ -4,15 +4,21 @@ import { useFrame, useThree } from '@react-three/fiber';
 import {
     type PropsWithChildren,
     useCallback,
+    useEffect,
     useLayoutEffect,
     useMemo,
     useRef,
 } from 'react';
 import * as THREE from 'three';
 import CSM from 'three-custom-shader-material';
+import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { useGameState } from '../../../useGameState';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
+import {
+    createNativePlantCard,
+    type PlantCardUniforms,
+} from '../lib/nativePlantBillboardMaterial';
 import {
     createStaticInstancedBufferAttribute,
     finalizeStaticInstanceMatrixUpload,
@@ -113,10 +119,42 @@ const plantCardPassMaterialProps = [
 ] as const;
 
 function PlantCardMaterials({
+    instanced = false,
     uniforms,
 }: {
-    uniforms: Record<string, THREE.IUniform>;
+    instanced?: boolean;
+    uniforms: PlantCardUniforms;
 }) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const materials = useMemo(
+        () =>
+            native
+                ? [
+                      createNativePlantCard(uniforms, instanced, false),
+                      createNativePlantCard(uniforms, instanced, true),
+                  ]
+                : null,
+        [instanced, native, uniforms],
+    );
+    useEffect(
+        () => () => {
+            for (const material of materials ?? []) material.dispose();
+        },
+        [materials],
+    );
+    if (materials) {
+        return (
+            <>
+                {materials.map((material, pass) => (
+                    <primitive
+                        key={material.name}
+                        attach={`material-${pass}`}
+                        object={material}
+                    />
+                ))}
+            </>
+        );
+    }
     return (
         <>
             {plantCardPassMaterialProps.map((props, pass) => (
@@ -152,11 +190,14 @@ function CameraFacingBillboard({ children }: PropsWithChildren) {
         return gameCamera.subscribe(() => updateCameraFacing());
     }, [gameCamera, updateCameraFacing]);
 
-    useFrame(() => {
-        if (gardenAvatarView !== 'overview') {
-            updateCameraFacing();
-        }
-    }, -90);
+    useFrame(
+        () => {
+            if (gardenAvatarView !== 'overview') {
+                updateCameraFacing();
+            }
+        },
+        { priority: 90 },
+    );
 
     return <group ref={groupRef}>{children}</group>;
 }
@@ -340,7 +381,7 @@ function BillboardInstanceMesh({
             args={[geometry, undefined, instanceCapacity]}
             frustumCulled={false}
         >
-            <PlantCardMaterials uniforms={uniforms} />
+            <PlantCardMaterials instanced uniforms={uniforms} />
         </instancedMesh>
     );
 }

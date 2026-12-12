@@ -53,7 +53,7 @@ export function SceneRootIsolationProbe({
             counters.current.frames += 1;
             counters.current.deltas.push(delta);
         },
-        skipDraw ? 1 : 0,
+        skipDraw ? { phase: 'render' } : undefined,
     );
     useSceneAfterFrame(
         useCallback(() => {

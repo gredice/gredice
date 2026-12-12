@@ -4,7 +4,7 @@ import {
     gardenPreviewLayoutHeight,
     gardenPreviewLayoutWidth,
 } from '@gredice/js/gardenPreviews';
-import { Canvas } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber/legacy';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRuntimeFrameLoopProfileTelemetry } from '../../../packages/game/src/scene/gameProfileMetadata';
@@ -256,7 +256,11 @@ async function inspectCapturedPreview(blob: Blob) {
     }
 }
 
-export function GardenPreviewCaptureStory() {
+export function GardenPreviewCaptureStory({
+    nativeWebGpu = false,
+}: {
+    nativeWebGpu?: boolean;
+}) {
     const [activeRootMounted, setActiveRootMounted] = useState(false);
     const [result, setResult] = useState<CaptureResult>({
         count: 0,
@@ -389,6 +393,7 @@ export function GardenPreviewCaptureStory() {
                         key: 'playwright-real-capture',
                         onCapture: handleCapture,
                         onError: handleError,
+                        renderer: nativeWebGpu ? 'webgpu' : 'webgl',
                     }}
                     className="size-full"
                     deferDetails={false}

@@ -14,8 +14,14 @@ import {
 } from '../gardenPreview';
 import { useScenePostRenderFlush } from '../scene/SceneTime';
 import {
+    isWebGpuRenderer,
+    readSceneDrawCalls,
+    type SceneRenderer,
+} from '../scene/sceneRenderer';
+import {
     flipCapturePixelRows,
     type PublicGardenCaptureFrame,
+    reverseCapturePixelRows,
 } from './publicGardenCapturePixels';
 
 const minimumWarmupMs = 1500;
@@ -39,7 +45,7 @@ export type PublicGardenCaptureOutput = {
     width?: number;
 };
 
-/** Optional processing after WebGL readback. The fallback can re-read transferred pixels. */
+/** Optional processing after framebuffer readback. The fallback can re-read transferred pixels. */
 export type PublicGardenCaptureProcessor = (
     frame: PublicGardenCaptureFrame,
     encodeScene: (returnedPixels?: Uint8Array<ArrayBuffer>) => Promise<Blob>,
@@ -276,7 +282,7 @@ export function createCaptureRootAdvanceScheduler({
 }
 
 function validateSourceCanvas(
-    sourceCanvas: HTMLCanvasElement,
+    sourceCanvas: HTMLCanvasElement | OffscreenCanvas,
     output: ResolvedCaptureOutput,
 ) {
     if (
@@ -629,32 +635,18 @@ async function encodeCaptureOnMainThread(
 }
 
 async function encodeCapture(
-    sourceCanvas: HTMLCanvasElement,
-    context: WebGL2RenderingContext,
+    readPixels: () => Promise<Uint8Array<ArrayBuffer>>,
+    unpremultiplyAlpha: boolean,
     output: ResolvedCaptureOutput,
     processPixels: PublicGardenCaptureProcessor | undefined,
     signal: AbortSignal,
 ) {
-    validateSourceCanvas(sourceCanvas, output);
     const { height, width } = output;
-    const unpremultiplyAlpha = resolveCaptureContextUnpremultiplyAlpha(
-        context.getContextAttributes(),
-    );
-    const readPixels = () =>
-        withTimeout(
-            (timeoutSignal) =>
-                readCapturePixels(context, width, height, timeoutSignal),
-            snapshotTimeoutMs,
-            'Garden preview snapshot timed out.',
-            signal,
-        );
     const pixels = await readPixels();
     signal.throwIfAborted();
     const frame = { height, pixels, unpremultiplyAlpha, width };
     const encodeScene = async (returnedPixels?: Uint8Array<ArrayBuffer>) => {
         signal.throwIfAborted();
-        // A worker can hand the bytes back for fallback. If it crashed after
-        // transfer, read once more from this capture's preserved framebuffer.
         return encodeCaptureOnMainThread(
             {
                 ...frame,
@@ -671,6 +663,98 @@ async function encodeCapture(
               output,
           )
         : encodeScene();
+}
+
+async function encodeWebGpuCapture(
+    source: HTMLCanvasElement | OffscreenCanvas,
+    output: ResolvedCaptureOutput,
+    processPixels: PublicGardenCaptureProcessor | undefined,
+    signal: AbortSignal,
+) {
+    validateSourceCanvas(source, output);
+    // Capture the submitted frame before the browser presents and recycles the
+    // WebGPU swapchain texture. Keep the immutable copy for encoder fallback.
+    const snapshot = createImageBitmap(source);
+    let bitmap: ImageBitmap;
+    try {
+        bitmap = await withTimeout(
+            () => snapshot,
+            snapshotTimeoutMs,
+            'Garden preview snapshot timed out.',
+            signal,
+        );
+    } catch (error) {
+        void snapshot.then(
+            (image) => image.close(),
+            () => undefined,
+        );
+        throw error;
+    }
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = output.width;
+        canvas.height = output.height;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (!context)
+            throw new Error('Garden preview pixel reader is unavailable.');
+        context.drawImage(bitmap, 0, 0);
+        return await encodeCapture(
+            async () => {
+                signal.throwIfAborted();
+                const { data } = context.getImageData(
+                    0,
+                    0,
+                    output.width,
+                    output.height,
+                );
+                return reverseCapturePixelRows(
+                    data,
+                    output.width,
+                    output.height,
+                );
+            },
+            false,
+            output,
+            processPixels,
+            signal,
+        );
+    } finally {
+        bitmap.close();
+    }
+}
+
+async function encodeWebGlCapture(
+    renderer: Exclude<SceneRenderer, { isWebGPURenderer: boolean }>,
+    output: ResolvedCaptureOutput,
+    processPixels: PublicGardenCaptureProcessor | undefined,
+    signal: AbortSignal,
+) {
+    validateSourceCanvas(renderer.domElement, output);
+    const context = renderer.getContext();
+    if (!isWebGl2CaptureContext(context)) {
+        throw new Error(
+            'Garden preview capture requires WebGL 2 asynchronous readback.',
+        );
+    }
+    return encodeCapture(
+        () =>
+            withTimeout(
+                (timeoutSignal) =>
+                    readCapturePixels(
+                        context,
+                        output.width,
+                        output.height,
+                        timeoutSignal,
+                    ),
+                snapshotTimeoutMs,
+                'Garden preview snapshot timed out.',
+                signal,
+            ),
+        resolveCaptureContextUnpremultiplyAlpha(context.getContextAttributes()),
+        output,
+        processPixels,
+        signal,
+    );
 }
 
 export function PublicGardenCaptureProbe({
@@ -699,6 +783,7 @@ export function PublicGardenCaptureProbe({
     const onErrorRef = useRef(onError);
     const resolvedOutput = resolveCaptureOutput(output);
     const advance = useThree((state) => state.advance);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const flushPostRender = useScenePostRenderFlush();
     captureAdvanceEnabledRef.current = enabled && queriesIdle;
     const captureRootAdvanceScheduler = useMemo(
@@ -765,187 +850,200 @@ export function PublicGardenCaptureProbe({
         resetCaptureStabilityState(stabilityRef.current);
     }, [captureRootAdvanceScheduler, enabled, queriesIdle]);
 
-    useFrame(({ camera, gl, scene }) => {
-        if (attemptedRef.current) {
-            return;
-        }
-
-        const assetsLoading = useProgress.getState().active;
-        const now = performance.now();
-        const resetStability = () => {
-            if (stabilityTimerRef.current !== null) {
-                window.clearTimeout(stabilityTimerRef.current);
-                stabilityTimerRef.current = null;
-            }
-            nextStabilityFrameAtRef.current = null;
-            resetCaptureStabilityState(stabilityRef.current);
-        };
-        const keepHardGateFrameTrainAlive = () => {
-            resetStability();
-            captureRootAdvanceScheduler.request();
-        };
-        if (!enabled || !queriesIdle) {
-            resetStability();
-            return;
-        }
-
-        // Capture roots never join R3F's global demand loop. Queue only this
-        // root's manual frames while hard gates settle, then wait until the
-        // next readiness deadline so readback has less queued GPU work.
-        if (assetsLoading) {
-            keepHardGateFrameTrainAlive();
-            return;
-        }
-
-        if (fitSceneObjectName && camera instanceof OrthographicCamera) {
-            const target = scene.getObjectByName(fitSceneObjectName);
-            if (!target) {
-                keepHardGateFrameTrainAlive();
+    const renderer = useThree<SceneRenderer>((state) => state.renderer);
+    useFrame(
+        ({ camera, scene }) => {
+            if (attemptedRef.current) {
                 return;
             }
 
-            const box = fitBoxRef.current.setFromObject(target, true);
-            if (box.isEmpty()) {
-                keepHardGateFrameTrainAlive();
-                return;
-            }
-
-            camera.updateMatrixWorld(true);
-            const viewBounds = {
-                bottom: Number.POSITIVE_INFINITY,
-                left: Number.POSITIVE_INFINITY,
-                right: Number.NEGATIVE_INFINITY,
-                top: Number.NEGATIVE_INFINITY,
+            const assetsLoading = useProgress.getState().active;
+            const now = performance.now();
+            const resetStability = () => {
+                if (stabilityTimerRef.current !== null) {
+                    window.clearTimeout(stabilityTimerRef.current);
+                    stabilityTimerRef.current = null;
+                }
+                nextStabilityFrameAtRef.current = null;
+                resetCaptureStabilityState(stabilityRef.current);
             };
-            const point = fitPointRef.current;
-            for (const x of [box.min.x, box.max.x]) {
-                for (const y of [box.min.y, box.max.y]) {
-                    for (const z of [box.min.z, box.max.z]) {
-                        point
-                            .set(x, y, z)
-                            .applyMatrix4(camera.matrixWorldInverse);
-                        viewBounds.left = Math.min(viewBounds.left, point.x);
-                        viewBounds.right = Math.max(viewBounds.right, point.x);
-                        viewBounds.bottom = Math.min(
-                            viewBounds.bottom,
-                            point.y,
-                        );
-                        viewBounds.top = Math.max(viewBounds.top, point.y);
+            const keepHardGateFrameTrainAlive = () => {
+                resetStability();
+                captureRootAdvanceScheduler.request();
+            };
+            if (!enabled || !queriesIdle) {
+                resetStability();
+                return;
+            }
+
+            // Capture roots never join R3F's global demand loop. Queue only this
+            // root's manual frames while hard gates settle, then wait until the
+            // next readiness deadline so readback has less queued GPU work.
+            if (assetsLoading) {
+                keepHardGateFrameTrainAlive();
+                return;
+            }
+
+            if (fitSceneObjectName && camera instanceof OrthographicCamera) {
+                const target = scene.getObjectByName(fitSceneObjectName);
+                if (!target) {
+                    keepHardGateFrameTrainAlive();
+                    return;
+                }
+
+                const box = fitBoxRef.current.setFromObject(target, true);
+                if (box.isEmpty()) {
+                    keepHardGateFrameTrainAlive();
+                    return;
+                }
+
+                camera.updateMatrixWorld(true);
+                const viewBounds = {
+                    bottom: Number.POSITIVE_INFINITY,
+                    left: Number.POSITIVE_INFINITY,
+                    right: Number.NEGATIVE_INFINITY,
+                    top: Number.NEGATIVE_INFINITY,
+                };
+                const point = fitPointRef.current;
+                for (const x of [box.min.x, box.max.x]) {
+                    for (const y of [box.min.y, box.max.y]) {
+                        for (const z of [box.min.z, box.max.z]) {
+                            point
+                                .set(x, y, z)
+                                .applyMatrix4(camera.matrixWorldInverse);
+                            viewBounds.left = Math.min(
+                                viewBounds.left,
+                                point.x,
+                            );
+                            viewBounds.right = Math.max(
+                                viewBounds.right,
+                                point.x,
+                            );
+                            viewBounds.bottom = Math.min(
+                                viewBounds.bottom,
+                                point.y,
+                            );
+                            viewBounds.top = Math.max(viewBounds.top, point.y);
+                        }
                     }
                 }
+
+                const fitSignature = viewBoundsSignature(viewBounds);
+                if (fitBoundsSignatureRef.current !== fitSignature) {
+                    fitBoundsSignatureRef.current = fitSignature;
+                    const zoom = resolveCaptureCameraZoom({
+                        bounds: viewBounds,
+                        cameraHeight: camera.top - camera.bottom,
+                        cameraWidth: camera.right - camera.left,
+                        padding: fitScenePadding,
+                    });
+                    if (zoom !== null) {
+                        camera.zoom = Math.max(24, Math.min(500, zoom));
+                        camera.updateProjectionMatrix();
+                    }
+                    keepHardGateFrameTrainAlive();
+                    return;
+                }
             }
 
-            const fitSignature = viewBoundsSignature(viewBounds);
-            if (fitBoundsSignatureRef.current !== fitSignature) {
-                fitBoundsSignatureRef.current = fitSignature;
-                const zoom = resolveCaptureCameraZoom({
-                    bounds: viewBounds,
-                    cameraHeight: camera.top - camera.bottom,
-                    cameraWidth: camera.right - camera.left,
-                    padding: fitScenePadding,
-                });
-                if (zoom !== null) {
-                    camera.zoom = Math.max(24, Math.min(500, zoom));
-                    camera.updateProjectionMatrix();
-                }
+            if (
+                readSceneDrawCalls(renderer) < 1 ||
+                renderer.info.render.triangles < 1 ||
+                renderer.info.memory.geometries < 1
+            ) {
                 keepHardGateFrameTrainAlive();
                 return;
             }
-        }
-
-        if (
-            gl.info.render.calls < 1 ||
-            gl.info.render.triangles < 1 ||
-            gl.info.memory.geometries < 1
-        ) {
-            keepHardGateFrameTrainAlive();
-            return;
-        }
-        const signature = frameSignature({
-            calls: gl.info.render.calls,
-            geometries: gl.info.memory.geometries,
-            points: gl.info.render.points,
-            textures: gl.info.memory.textures,
-            triangles: gl.info.render.triangles,
-        });
-        const signatureChanged =
-            stabilityRef.current.signature !== null &&
-            stabilityRef.current.signature !== signature;
-        if (
-            nextStabilityFrameAtRef.current !== null &&
-            now < nextStabilityFrameAtRef.current &&
-            !signatureChanged
-        ) {
-            return;
-        }
-        nextStabilityFrameAtRef.current = null;
-        if (
-            !observeCaptureStability(stabilityRef.current, { now, signature })
-        ) {
-            if (stabilityTimerRef.current !== null) {
-                window.clearTimeout(stabilityTimerRef.current);
-            }
-            const nextFrameDelay = getNextCaptureStabilityFrameDelay(
-                stabilityRef.current,
-                now,
-            );
-            stabilityTimerRef.current = window.setTimeout(() => {
-                stabilityTimerRef.current = null;
-                if (mountedRef.current && !attemptedRef.current) {
-                    captureRootAdvanceScheduler.request();
-                }
-            }, nextFrameDelay);
-            nextStabilityFrameAtRef.current = now + nextFrameDelay;
-            return;
-        }
-
-        if (stabilityTimerRef.current !== null) {
-            window.clearTimeout(stabilityTimerRef.current);
-            stabilityTimerRef.current = null;
-        }
-        attemptedRef.current = true;
-        captureRootAdvanceScheduler.cancel();
-        firstFrameRef.current = window.requestAnimationFrame(() => {
-            firstFrameRef.current = null;
-            if (!mountedRef.current) {
+            const signature = frameSignature({
+                calls: readSceneDrawCalls(renderer),
+                geometries: renderer.info.memory.geometries,
+                points: renderer.info.render.points,
+                textures: renderer.info.memory.textures,
+                triangles: renderer.info.render.triangles,
+            });
+            const signatureChanged =
+                stabilityRef.current.signature !== null &&
+                stabilityRef.current.signature !== signature;
+            if (
+                nextStabilityFrameAtRef.current !== null &&
+                now < nextStabilityFrameAtRef.current &&
+                !signatureChanged
+            ) {
                 return;
             }
-            secondFrameRef.current = window.requestAnimationFrame(() => {
-                secondFrameRef.current = null;
-                if (!mountedRef.current) {
-                    return;
+            nextStabilityFrameAtRef.current = null;
+            if (
+                !observeCaptureStability(stabilityRef.current, {
+                    now,
+                    signature,
+                })
+            ) {
+                if (stabilityTimerRef.current !== null) {
+                    window.clearTimeout(stabilityTimerRef.current);
                 }
-                const context = gl.getContext();
-                if (!isWebGl2CaptureContext(context)) {
-                    onErrorRef.current(
-                        new Error(
-                            'Garden preview capture requires WebGL 2 asynchronous readback.',
-                        ),
-                    );
-                    return;
-                }
+                const nextFrameDelay = getNextCaptureStabilityFrameDelay(
+                    stabilityRef.current,
+                    now,
+                );
+                stabilityTimerRef.current = window.setTimeout(() => {
+                    stabilityTimerRef.current = null;
+                    if (mountedRef.current && !attemptedRef.current) {
+                        captureRootAdvanceScheduler.request();
+                    }
+                }, nextFrameDelay);
+                nextStabilityFrameAtRef.current = now + nextFrameDelay;
+                return;
+            }
+
+            if (stabilityTimerRef.current !== null) {
+                window.clearTimeout(stabilityTimerRef.current);
+                stabilityTimerRef.current = null;
+            }
+            attemptedRef.current = true;
+            captureRootAdvanceScheduler.cancel();
+            const startCapture = () => {
+                if (!mountedRef.current) return;
                 const processing = new AbortController();
                 processingRef.current = processing;
-                void encodeCapture(
-                    gl.domElement,
-                    context,
-                    resolvedOutput,
-                    processPixels,
-                    processing.signal,
-                )
+                const capture = isWebGpuRenderer(renderer)
+                    ? encodeWebGpuCapture(
+                          renderer.domElement,
+                          resolvedOutput,
+                          processPixels,
+                          processing.signal,
+                      )
+                    : encodeWebGlCapture(
+                          renderer,
+                          resolvedOutput,
+                          processPixels,
+                          processing.signal,
+                      );
+                void capture
                     .then((blob) => {
-                        if (mountedRef.current) {
-                            onCaptureRef.current(blob);
-                        }
+                        if (mountedRef.current) onCaptureRef.current(blob);
                     })
                     .catch((error) => {
-                        if (mountedRef.current) {
+                        if (mountedRef.current)
                             onErrorRef.current(toError(error));
-                        }
                     });
-            });
-        });
-    });
+            };
+            if (native) {
+                startCapture();
+            } else {
+                firstFrameRef.current = window.requestAnimationFrame(() => {
+                    firstFrameRef.current = null;
+                    if (!mountedRef.current) return;
+                    secondFrameRef.current = window.requestAnimationFrame(
+                        () => {
+                            secondFrameRef.current = null;
+                            startCapture();
+                        },
+                    );
+                });
+            }
+        },
+        native ? { phase: 'finish' } : undefined,
+    );
 
     return null;
 }

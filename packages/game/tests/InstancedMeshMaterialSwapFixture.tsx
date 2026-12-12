@@ -1,6 +1,6 @@
 'use client';
 
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber/legacy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     BoxGeometry,

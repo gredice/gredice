@@ -59,6 +59,7 @@ import {
 } from '../../scene/generatedPlantProfileMetrics';
 import { registerGeneratedPlantRenderBatch } from '../../scene/generatedPlantRenderRegistry';
 import { useSceneDeadline } from '../../scene/SceneTime';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import { getGeneratedPlantBatchReadiness } from './generatedPlantBatchReadiness';
 import { RaisedBedPlantShadowProxy } from './RaisedBedPlantShadowProxy';
@@ -221,8 +222,9 @@ export function RaisedBedGeneratedPlantBatch({
 }: RaisedBedGeneratedPlantBatchProps) {
     const gl = useThree((state) => state.gl);
     const renderDetailedGeometry = lodLevel === 'near';
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const prewarmRequired =
-        renderDetailedGeometry && taskPriority === 'focused';
+        !native && renderDetailedGeometry && taskPriority === 'focused';
     const subscribeToPrewarm = useCallback(
         (listener: () => void) =>
             subscribeToGeneratedPlantShaderPrewarmLifecycle({

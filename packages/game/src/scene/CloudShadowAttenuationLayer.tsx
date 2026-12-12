@@ -10,6 +10,7 @@ import {
     syncCloudShadowAttenuationMaterials,
 } from './cloudShadowAttenuation';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
+import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 
 const materialScanMs = 1_000;
 
@@ -33,13 +34,14 @@ export function CloudShadowAttenuation({
     enabled: boolean;
 }) {
     const scene = useThree((state) => state.scene);
-    const gl = useThree((state) => state.gl);
+    const gl = useThree((state): SceneRenderer => state.renderer);
     const leasesRef = useRef<CloudShadowMaterialLeaseMap>(new Map());
     const nextMaterialScanAtRef = useRef(0);
     const materialCandidateRevisionRef = useRef(-1);
     const uniforms = getCloudShadowAttenuationMaterialUniforms();
 
     useLayoutEffect(() => {
+        if (isWebGpuRenderer(gl)) return;
         const leases = leasesRef.current;
         const materialCount = syncCloudShadowAttenuationMaterials({
             enabled,
@@ -63,7 +65,8 @@ export function CloudShadowAttenuation({
             });
         };
     }, [enabled, gl, scene, uniforms]);
-    const shadowsActive = enabled && (active ?? enabled);
+    const shadowsActive =
+        !isWebGpuRenderer(gl) && enabled && (active ?? enabled);
     // Runs after the patch effect above (and again whenever it re-runs, as
     // its cleanup turns the flag off).
     // biome-ignore lint/correctness/useExhaustiveDependencies: gl and scene re-run the patch effect, whose cleanup clears the flag.
@@ -72,7 +75,7 @@ export function CloudShadowAttenuation({
     }, [enabled, gl, scene, shadowsActive, uniforms]);
 
     useFrame(() => {
-        if (!enabled) {
+        if (!enabled || isWebGpuRenderer(gl)) {
             return;
         }
         const now = performance.now();

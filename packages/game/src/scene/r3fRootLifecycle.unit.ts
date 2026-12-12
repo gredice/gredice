@@ -18,8 +18,8 @@ function createTestRoot(frameloop: RootState['frameloop'] = 'demand') {
         clock,
         frameloop,
         internal: { frames: 0 },
-        setFrameloop: (nextFrameloop: RootState['frameloop']) => {
-            clock.elapsedTime = 0;
+        setFrameloop: (nextFrameloop: RootState['frameloop'] = 'always') => {
+            if (nextFrameloop !== 'demand') state.internal.frames = 0;
             store.setState({ frameloop: nextFrameloop });
         },
     };
@@ -131,7 +131,7 @@ describe('R3F root visibility lifecycle', () => {
         root.unsubscribeR3F();
     });
 
-    it('preserves Three clock time when Canvas reasserts its prop while hidden', async () => {
+    it('preserves frame time when Canvas reasserts its prop while hidden', async () => {
         const root = createTestRoot();
         const lifecycle = installVisibility(root);
 
@@ -163,7 +163,7 @@ describe('R3F root visibility lifecycle', () => {
 
         root.state.setFrameloop('never');
         assert.equal(root.state.frameloop, 'never');
-        assert.equal(root.clock.elapsedTime, 0);
+        assert.equal(root.clock.elapsedTime, 42);
         root.clock.elapsedTime = 42;
 
         lifecycle.setVisible(false);

@@ -79,6 +79,25 @@ function MarkFixtureReady({
     return null;
 }
 
+// Read the submitted frame before WebGPU presents it. A browser screenshot
+// includes the page background and cannot verify destination alpha.
+function CaptureEclipseFrame() {
+    const frames = useRef(0);
+    useFrame(
+        ({ renderer }) => {
+            if (
+                ++frames.current === 40 &&
+                renderer.domElement instanceof HTMLCanvasElement
+            ) {
+                renderer.domElement.dataset.eclipseFrame =
+                    renderer.domElement.toDataURL();
+            }
+        },
+        { phase: 'finish' },
+    );
+    return null;
+}
+
 function EnvironmentLightProbe() {
     return (
         <group name="EnvironmentLightProbe">
@@ -124,12 +143,14 @@ export function SolarEclipseVisualFixture({
     dayNightCycleDisabled = false,
     foregroundOcclusionProbe = false,
     lightingProbe = false,
+    nativeWebGpu = false,
     noBackground = false,
     time,
 }: {
     dayNightCycleDisabled?: boolean;
     foregroundOcclusionProbe?: boolean;
     lightingProbe?: boolean;
+    nativeWebGpu?: boolean;
     noBackground?: boolean;
     time: string;
 }) {
@@ -180,6 +201,7 @@ export function SolarEclipseVisualFixture({
             <QueryClientProvider client={queryClient}>
                 <GameStateContext.Provider value={gameStore}>
                     <Scene
+                        nativeWebGpu={nativeWebGpu}
                         fixedTimeSeconds={1}
                         position={[-100, 100, -100]}
                         rendererOptions={{
@@ -190,6 +212,9 @@ export function SolarEclipseVisualFixture({
                         zoom={90}
                     >
                         <AimCamera />
+                        {nativeWebGpu && noBackground && (
+                            <CaptureEclipseFrame />
+                        )}
                         <Environment
                             noBackground={noBackground}
                             noSound

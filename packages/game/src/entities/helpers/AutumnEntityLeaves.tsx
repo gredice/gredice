@@ -92,71 +92,74 @@ export function AutumnEntityLeaves({
         openGardenBoxBlockId,
     ]);
     const sampledDensity = useRef<string | null>(null);
-    useFrame(() => {
-        const position = new Vector3();
-        const trees = sources.map(({ id, object }) => {
-            object.updateWorldMatrix(true, false);
-            object.getWorldPosition(position);
-            return { id, x: position.x, z: position.z };
-        });
-        const amount = disabled ? 0 : autumn.settledLeafAmount;
-        const signature = [
-            ...(instances ?? []).map((instance) => {
-                const surfaces = autumnLeafSurfaces[instance.block.name];
-                if (
-                    !surfaces ||
-                    instance.stack.blocks
-                        .slice(instance.blockIndex + 1)
-                        .some((above) => above.name.startsWith('Block_'))
-                )
-                    return `${instance.block.id}:0`;
-                const offsets =
-                    instance.block.name === 'Raised_Bed'
-                        ? getRaisedBedFootprintSegments(instance.rotation).map(
-                              (segment) => segment.offset,
-                          )
-                        : [{ x: 0, z: 0 }];
-                return `${instance.block.id}:${offsets
-                    .map((offset) =>
-                        getAutumnVisibleSurfaceCount(
-                            surfaces.length,
-                            instance.position[0] + offset.x,
-                            instance.position[2] + offset.z,
-                            trees,
-                            amount,
-                            snow,
-                        ),
+    useFrame(
+        () => {
+            const position = new Vector3();
+            const trees = sources.map(({ id, object }) => {
+                object.updateWorldMatrix(true, false);
+                object.getWorldPosition(position);
+                return { id, x: position.x, z: position.z };
+            });
+            const amount = disabled ? 0 : autumn.settledLeafAmount;
+            const signature = [
+                ...(instances ?? []).map((instance) => {
+                    const surfaces = autumnLeafSurfaces[instance.block.name];
+                    if (
+                        !surfaces ||
+                        instance.stack.blocks
+                            .slice(instance.blockIndex + 1)
+                            .some((above) => above.name.startsWith('Block_'))
                     )
-                    .join(',')}`;
-            }),
-            ...registeredParts.map((part) => {
-                if (!part.eligible || part.covered)
-                    return `${part.blockId}:${part.partId}:0`;
-                part.object.updateWorldMatrix(true, false);
-                const origin = position.setFromMatrixPosition(
-                    part.object.matrixWorld,
-                );
-                return `${part.blockId}:${part.partId}:${getAutumnVisibleSurfaceCount(
-                    part.surfaces.length,
-                    origin.x,
-                    origin.z,
-                    trees,
-                    amount,
-                    snow,
-                )}`;
-            }),
-            ...boxCandidates.map((part) => {
-                const origin = position.setFromMatrixPosition(part.matrix);
-                return `${part.blockId}:${part.partId}:${part.eligible && !part.covered ? getAutumnVisibleSurfaceCount(part.surfaces.length, origin.x, origin.z, trees, amount, snow) : 0}`;
-            }),
-        ].join('|');
-        if (
-            sampledDensity.current !== null &&
-            sampledDensity.current !== signature
-        )
-            setDensityRevision((value) => value + 1);
-        sampledDensity.current = signature;
-    }, -2);
+                        return `${instance.block.id}:0`;
+                    const offsets =
+                        instance.block.name === 'Raised_Bed'
+                            ? getRaisedBedFootprintSegments(
+                                  instance.rotation,
+                              ).map((segment) => segment.offset)
+                            : [{ x: 0, z: 0 }];
+                    return `${instance.block.id}:${offsets
+                        .map((offset) =>
+                            getAutumnVisibleSurfaceCount(
+                                surfaces.length,
+                                instance.position[0] + offset.x,
+                                instance.position[2] + offset.z,
+                                trees,
+                                amount,
+                                snow,
+                            ),
+                        )
+                        .join(',')}`;
+                }),
+                ...registeredParts.map((part) => {
+                    if (!part.eligible || part.covered)
+                        return `${part.blockId}:${part.partId}:0`;
+                    part.object.updateWorldMatrix(true, false);
+                    const origin = position.setFromMatrixPosition(
+                        part.object.matrixWorld,
+                    );
+                    return `${part.blockId}:${part.partId}:${getAutumnVisibleSurfaceCount(
+                        part.surfaces.length,
+                        origin.x,
+                        origin.z,
+                        trees,
+                        amount,
+                        snow,
+                    )}`;
+                }),
+                ...boxCandidates.map((part) => {
+                    const origin = position.setFromMatrixPosition(part.matrix);
+                    return `${part.blockId}:${part.partId}:${part.eligible && !part.covered ? getAutumnVisibleSurfaceCount(part.surfaces.length, origin.x, origin.z, trees, amount, snow) : 0}`;
+                }),
+            ].join('|');
+            if (
+                sampledDensity.current !== null &&
+                sampledDensity.current !== signature
+            )
+                setDensityRevision((value) => value + 1);
+            sampledDensity.current = signature;
+        },
+        { priority: 2 },
+    );
     const allocation = useMemo(() => {
         const position = new Vector3();
         const trees = sources.map(({ id, object }) => {

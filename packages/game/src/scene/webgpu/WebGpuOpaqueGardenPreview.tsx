@@ -221,140 +221,150 @@ export default function WebGpuOpaqueGardenPreview({
         };
     }, [config, gl, requestRender]);
 
-    useFrame(({ camera, scene }) => {
-        const active = session.current;
-        if (active) {
-            try {
-                const topology = config.readTopologyRevision();
-                const geometry = runtime.geometryUpdates.revision;
-                // Draw to the sRGB canvas in display values, as WebGL does.
-                // Texture backgrounds use Three's normal linear composition.
-                const displayOutput =
-                    active.backend === 'webgpu' &&
-                    gl.toneMapping === gameToneMapping &&
-                    gl.outputColorSpace === SRGBColorSpace &&
-                    (scene.background === null ||
-                        scene.background instanceof Color);
-                if (
-                    active.topology !== topology ||
-                    active.geometry !== geometry ||
-                    active.projection?.displayOutput !== displayOutput
-                ) {
-                    if (active.projection) {
-                        active.projection.dispose();
-                        active.projection = undefined;
-                        active.waitForProjection();
-                    }
-                    if (runtime.geometryUpdates.pendingCount === 0) {
-                        const projection = createOpaquePreviewScene(
-                            scene,
-                            active.backend,
-                            displayOutput,
-                        );
-                        if (projection.meshCount > 0) {
-                            active.topology = topology;
-                            active.geometry = geometry;
-                            active.revision++;
-                            active.projection = projection;
-                            let lights = 0;
-                            let shadowLights = 0;
-                            projection.scene.traverse((object) => {
-                                if (!(object instanceof Light)) return;
-                                lights++;
-                                if (object.castShadow) shadowLights++;
-                            });
-                            const dataset = gl.domElement.dataset;
-                            dataset.gardenOpaqueMeshes = String(
-                                projection.meshCount,
-                            );
-                            dataset.gardenOpaqueRevision = String(
-                                active.revision,
-                            );
-                            dataset.gardenOpaqueCensus = JSON.stringify(
-                                projection.stats,
-                            );
-                            dataset.gardenOpaqueLights = String(lights);
-                            dataset.gardenOpaqueShadowLights =
-                                String(shadowLights);
-                        } else {
-                            projection.dispose();
+    useFrame(
+        ({ camera, scene }) => {
+            const active = session.current;
+            if (active) {
+                try {
+                    const topology = config.readTopologyRevision();
+                    const geometry = runtime.geometryUpdates.revision;
+                    // Draw to the sRGB canvas in display values, as WebGL does.
+                    // Texture backgrounds use Three's normal linear composition.
+                    const displayOutput =
+                        active.backend === 'webgpu' &&
+                        gl.toneMapping === gameToneMapping &&
+                        gl.outputColorSpace === SRGBColorSpace &&
+                        (scene.background === null ||
+                            scene.background instanceof Color);
+                    if (
+                        active.topology !== topology ||
+                        active.geometry !== geometry ||
+                        active.projection?.displayOutput !== displayOutput
+                    ) {
+                        if (active.projection) {
+                            active.projection.dispose();
+                            active.projection = undefined;
+                            active.waitForProjection();
                         }
-                    }
-                }
-                if (active.projection) {
-                    const { x, y } = gl.getDrawingBufferSize(size.current);
-                    if (x > 0 && y > 0) {
-                        // Picking still uses the live R3F scene, which would
-                        // normally have its world matrices updated by WebGL.
-                        scene.updateMatrixWorld();
-                        camera.updateWorldMatrix(true, false);
-                        if (!active.camera || active.sourceCamera !== camera) {
-                            active.sourceCamera = camera;
-                            active.camera = camera.clone();
-                            active.camera.clear();
-                        }
-                        // WebGPURenderer changes the clip-space convention on its
-                        // camera. Keep the live camera on WebGL for CPU raycasts.
-                        const renderCamera = active.camera.copy(camera, false);
-                        renderCamera.matrixAutoUpdate = false;
-                        renderCamera.matrix.copy(camera.matrixWorld);
-                        renderCamera.matrixWorldNeedsUpdate = true;
-                        active.projection.update();
-                        if (active.backend === 'webgpu') {
-                            const { canvas, renderer } = active;
-                            renderer.outputColorSpace = displayOutput
-                                ? LinearSRGBColorSpace
-                                : gl.outputColorSpace;
-                            renderer.toneMapping = displayOutput
-                                ? NoToneMapping
-                                : gl.toneMapping;
-                            renderer.toneMappingExposure =
-                                gl.toneMappingExposure;
-                            if (!scene.background) {
-                                gl.getClearColor(clearColor.current);
-                                if (displayOutput)
-                                    clearColor.current.convertLinearToSRGB();
-                                renderer.setClearColor(
-                                    clearColor.current,
-                                    gl.getClearAlpha(),
+                        if (runtime.geometryUpdates.pendingCount === 0) {
+                            const projection = createOpaquePreviewScene(
+                                scene,
+                                active.backend,
+                                displayOutput,
+                            );
+                            if (projection.meshCount > 0) {
+                                active.topology = topology;
+                                active.geometry = geometry;
+                                active.revision++;
+                                active.projection = projection;
+                                let lights = 0;
+                                let shadowLights = 0;
+                                projection.scene.traverse((object) => {
+                                    if (!(object instanceof Light)) return;
+                                    lights++;
+                                    if (object.castShadow) shadowLights++;
+                                });
+                                const dataset = gl.domElement.dataset;
+                                dataset.gardenOpaqueMeshes = String(
+                                    projection.meshCount,
                                 );
+                                dataset.gardenOpaqueRevision = String(
+                                    active.revision,
+                                );
+                                dataset.gardenOpaqueCensus = JSON.stringify(
+                                    projection.stats,
+                                );
+                                dataset.gardenOpaqueLights = String(lights);
+                                dataset.gardenOpaqueShadowLights =
+                                    String(shadowLights);
+                            } else {
+                                projection.dispose();
                             }
-                            if (canvas.width !== x || canvas.height !== y)
-                                renderer.setSize(x, y, false);
-                            renderer.shadowMap.enabled = gl.shadowMap.enabled;
-                            renderer.shadowMap.type = gl.shadowMap.type;
-                            renderer.render(
-                                active.projection.scene,
-                                renderCamera,
+                        }
+                    }
+                    if (active.projection) {
+                        const { x, y } = gl.getDrawingBufferSize(size.current);
+                        if (x > 0 && y > 0) {
+                            // Picking still uses the live R3F scene, which would
+                            // normally have its world matrices updated by WebGL.
+                            scene.updateMatrixWorld();
+                            camera.updateWorldMatrix(true, false);
+                            if (
+                                !active.camera ||
+                                active.sourceCamera !== camera
+                            ) {
+                                active.sourceCamera = camera;
+                                active.camera = camera.clone();
+                                active.camera.clear();
+                            }
+                            // WebGPURenderer changes the clip-space convention on its
+                            // camera. Keep the live camera on WebGL for CPU raycasts.
+                            const renderCamera = active.camera.copy(
+                                camera,
+                                false,
                             );
-                            if (session.current === active)
-                                submitted.current = true;
-                        } else {
-                            const autoUpdate = gl.shadowMap.autoUpdate;
-                            try {
-                                // The projection's lights decide when to refresh
-                                // without changing the source scene's shadow policy.
-                                gl.shadowMap.autoUpdate = true;
-                                gl.render(
+                            renderCamera.matrixAutoUpdate = false;
+                            renderCamera.matrix.copy(camera.matrixWorld);
+                            renderCamera.matrixWorldNeedsUpdate = true;
+                            active.projection.update();
+                            if (active.backend === 'webgpu') {
+                                const { canvas, renderer } = active;
+                                renderer.outputColorSpace = displayOutput
+                                    ? LinearSRGBColorSpace
+                                    : gl.outputColorSpace;
+                                renderer.toneMapping = displayOutput
+                                    ? NoToneMapping
+                                    : gl.toneMapping;
+                                renderer.toneMappingExposure =
+                                    gl.toneMappingExposure;
+                                if (!scene.background) {
+                                    gl.getClearColor(clearColor.current);
+                                    if (displayOutput)
+                                        clearColor.current.convertLinearToSRGB();
+                                    renderer.setClearColor(
+                                        clearColor.current,
+                                        gl.getClearAlpha(),
+                                    );
+                                }
+                                if (canvas.width !== x || canvas.height !== y)
+                                    renderer.setSize(x, y, false);
+                                renderer.shadowMap.enabled =
+                                    gl.shadowMap.enabled;
+                                renderer.shadowMap.type = gl.shadowMap.type;
+                                renderer.render(
                                     active.projection.scene,
                                     renderCamera,
                                 );
-                            } finally {
-                                gl.shadowMap.autoUpdate = autoUpdate;
+                                if (session.current === active)
+                                    submitted.current = true;
+                            } else {
+                                const autoUpdate = gl.shadowMap.autoUpdate;
+                                try {
+                                    // The projection's lights decide when to refresh
+                                    // without changing the source scene's shadow policy.
+                                    gl.shadowMap.autoUpdate = true;
+                                    gl.render(
+                                        active.projection.scene,
+                                        renderCamera,
+                                    );
+                                } finally {
+                                    gl.shadowMap.autoUpdate = autoUpdate;
+                                }
+                            }
+                            if (session.current === active) {
+                                active.activate();
+                                return;
                             }
                         }
-                        if (session.current === active) {
-                            active.activate();
-                            return;
-                        }
                     }
+                } catch {
+                    active.fallback('draw');
                 }
-            } catch {
-                active.fallback('draw');
             }
-        }
-        gl.render(scene, camera);
-    }, 1);
+            gl.render(scene, camera);
+        },
+        { phase: 'render', priority: -1 },
+    );
 
     return null;
 }

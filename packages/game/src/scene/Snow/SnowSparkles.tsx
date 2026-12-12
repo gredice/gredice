@@ -1,7 +1,7 @@
 'use client';
 
 import { getEffectiveGardenStackBlockHeight } from '@gredice/js/gardenBlocks';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
     InstancedBufferAttribute,
@@ -17,8 +17,10 @@ import {
     useSceneContinuousRenderReader,
     useSceneTimeUniform,
 } from '../SceneTime';
+import { isWebGpuRenderer } from '../sceneRenderer';
 import { createGardenFootprintBlockLookup } from '../weather/gardenFootprint';
 import type { ResolvedWeatherRoles } from '../weather/weatherRoles';
+import { createNativeSnowSparkles } from './nativeSnowSparkles';
 import {
     snowSparkleFragmentShader,
     snowSparkleVertexShader,
@@ -51,6 +53,7 @@ export function SnowSparkles({
     count: number;
     roles: Pick<ResolvedWeatherRoles, 'flakeCore'>;
 }) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const timeUniform = useSceneTimeUniform();
     const readContinuousRender = useSceneContinuousRenderReader();
     // The sparkles' own clock: it starts at the scene time and copies it on
@@ -101,34 +104,34 @@ export function SnowSparkles({
     useEffect(() => () => geometry.dispose(), [geometry]);
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: built once per clock; spots, amount and colour are set below.
-    const material = useMemo(
-        () =>
-            new ShaderMaterial({
-                depthTest: true,
-                depthWrite: false,
-                fragmentShader: snowSparkleFragmentShader,
-                name: 'Weather:SnowSparkleMaterial',
-                toneMapped: false,
-                transparent: true,
-                uniforms: {
-                    uTime: sparkleTime,
-                    uCycle: { value: snowFieldStyle.sparkleCycleSeconds },
-                    uAmount: { value: 0 },
-                    uSize: { value: snowFieldStyle.sparkleSizeUnits },
-                    uLift: { value: snowFieldStyle.sparkleLift },
-                    uSpotCount: { value: 0 },
-                    uSpots: {
-                        value: Array.from(
-                            { length: snowFieldStyle.sparkleSpotCapacity },
-                            () => new Vector4(),
-                        ),
-                    },
-                    uColor: { value: roles.flakeCore.clone() },
-                },
-                vertexShader: snowSparkleVertexShader,
-            }),
-        [sparkleTime],
-    );
+    const material = useMemo(() => {
+        const uniforms = {
+            uTime: sparkleTime,
+            uCycle: { value: snowFieldStyle.sparkleCycleSeconds },
+            uAmount: { value: 0 },
+            uSize: { value: snowFieldStyle.sparkleSizeUnits },
+            uLift: { value: snowFieldStyle.sparkleLift },
+            uSpotCount: { value: 0 },
+            uSpots: {
+                value: Array.from(
+                    { length: snowFieldStyle.sparkleSpotCapacity },
+                    () => new Vector4(),
+                ),
+            },
+            uColor: { value: roles.flakeCore.clone() },
+        };
+        if (native) return createNativeSnowSparkles(uniforms);
+        return new ShaderMaterial({
+            depthTest: true,
+            depthWrite: false,
+            fragmentShader: snowSparkleFragmentShader,
+            name: 'Weather:SnowSparkleMaterial',
+            toneMapped: false,
+            transparent: true,
+            uniforms,
+            vertexShader: snowSparkleVertexShader,
+        });
+    }, [native, sparkleTime]);
     useEffect(() => () => material.dispose(), [material]);
 
     useLayoutEffect(() => {

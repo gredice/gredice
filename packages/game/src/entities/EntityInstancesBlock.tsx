@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import {
     cloneElement,
     isValidElement,
@@ -58,6 +59,7 @@ import {
     StaticOpaqueSceneCacheBoundary,
     type StaticOpaqueSceneCacheGroup,
 } from '../scene/StaticOpaqueSceneCache';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import {
     useFrostSurfaceUniforms,
     useIntegratedWeatherSurfaceAvailable,
@@ -79,6 +81,8 @@ import {
     registerWeatherSurfaceRenderEntry,
     type WeatherSurfaceMode,
 } from '../scene/weatherSurfaceRenderRegistry';
+import { createNativeTerrainWeather } from '../scene/webgpu/nativeTerrainWeather';
+import { createOpaquePreviewMaterial } from '../scene/webgpu/opaquePreviewMaterials';
 import { StaticPacketPreviewContext } from '../scene/webgpu/staticPacketPreviewContext';
 import { createSnowOverlayGeometry } from '../snow/createSnowOverlayGeometry';
 import { localSnowCoverReaches } from '../snow/localSnowCover';
@@ -613,6 +617,7 @@ function IntegratedWeatherEntityInstancesGeometry({
         snowLift = 0.003,
         snowOverlayMinCoverage,
     } = props;
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const wetnessUniform = useRainSurfaceWetnessUniform({
         drySpeed: 1.8,
         intensityMultiplier: 1,
@@ -682,10 +687,11 @@ function IntegratedWeatherEntityInstancesGeometry({
         [geometry, integratesSnow],
     );
     const integratedMaterial = useMemo(() => {
-        if (!hasIntegratedWeather) {
-            return undefined;
-        }
-        return createWeatherSurfaceMaterialWithInactiveShader(sourceMaterial, {
+        if (!hasIntegratedWeather) return undefined;
+        const createMaterial = native
+            ? createNativeTerrainWeather
+            : createWeatherSurfaceMaterialWithInactiveShader;
+        return createMaterial(sourceMaterial, {
             frost: frostUniforms,
             rain: {
                 bounds: rainBounds,
@@ -734,6 +740,7 @@ function IntegratedWeatherEntityInstancesGeometry({
         integratesSnow,
         integratesWeatherSnow,
         localSnowCoverUniforms,
+        native,
         snow,
         snowAmountUniform,
         snowLift,
@@ -742,6 +749,13 @@ function IntegratedWeatherEntityInstancesGeometry({
         sourceMaterial,
         wetnessUniform,
     ]);
+    const dryMaterial = useMemo(() => {
+        if (!native) return undefined;
+        const resolved = createOpaquePreviewMaterial(sourceMaterial);
+        return resolved === sourceMaterial ? undefined : resolved;
+    }, [native, sourceMaterial]);
+    useEffect(() => () => dryMaterial?.dispose(), [dryMaterial]);
+
     const integratedStableWeather = useMemo(
         () =>
             integratedMaterial && pluginVariantKey
@@ -778,6 +792,8 @@ function IntegratedWeatherEntityInstancesGeometry({
     return (
         <EntityInstancesGeometryRenderer
             {...props}
+            material={dryMaterial ?? sourceMaterial}
+            materialNode={undefined}
             integratedStableWeather={integratedStableWeather}
             weatherIntegrated
         />
@@ -1561,6 +1577,7 @@ function FadingInstanceChunks({
     renderOrder?: number;
     scale: EntityInstancesBlockBaseProps['scale'];
 }) {
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const passes = useMemo(
         () =>
             [false, true].flatMap((incoming) => {
@@ -1578,10 +1595,11 @@ function FadingInstanceChunks({
                         source,
                         incoming,
                         fade.progress,
+                        webgpu,
                     ),
                 }));
             }),
-        [fade, debugMaterials],
+        [fade, debugMaterials, webgpu],
     );
     useEffect(
         () => () => {
@@ -1900,6 +1918,7 @@ function InstancedSnowOverlays({
     }, [overlayGeometry, snow.bounds]);
     const material = useSnowMaterial({
         ...snow,
+        instanced: true,
         bounds: snow.bounds ?? bounds,
         weatherSnow: visible,
     });

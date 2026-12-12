@@ -1,7 +1,8 @@
-import { Edges } from '@react-three/drei';
+import { Edges } from '@react-three/drei/legacy';
 import { useBlockData } from '../hooks/useBlockData';
 import { useGameState } from '../useGameState';
 import type { BlockInteractionLayerTarget } from './BlockInteractionResolver';
+import { EntityDebugEdgesLine } from './EntityDebugEdgesLine';
 
 const instancedRenderModeDebugColor = '#22c55e';
 
@@ -41,7 +42,7 @@ export function InstancedEntityRenderModeDebugOverlays({
                 <meshBasicMaterial visible={false} />
                 <Edges
                     color={instancedRenderModeDebugColor}
-                    renderOrder={10_001}
+                    LineComponent={EntityDebugEdgesLine}
                     threshold={1}
                 />
             </mesh>

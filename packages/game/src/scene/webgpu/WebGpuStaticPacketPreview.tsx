@@ -161,81 +161,90 @@ export default function WebGpuStaticPacketPreview({
         };
     }, [config, gl, requestRender]);
 
-    useFrame(({ camera, scene }) => {
-        const active = session.current;
-        if (active) {
-            try {
-                scene.updateMatrixWorld();
-                camera.updateWorldMatrix(true, false);
-                const topology = config.readTopologyRevision();
-                const geometry = runtime.geometryUpdates.revision;
-                if (
-                    active.topology !== topology ||
-                    active.geometry !== geometry
-                ) {
-                    active.snapshot?.destroy();
-                    active.snapshot = undefined;
-                    if (active.canvas.style.display !== 'none')
-                        active.showWebGl();
+    useFrame(
+        ({ camera, scene }) => {
+            const active = session.current;
+            if (active) {
+                try {
+                    scene.updateMatrixWorld();
+                    camera.updateWorldMatrix(true, false);
+                    const topology = config.readTopologyRevision();
+                    const geometry = runtime.geometryUpdates.revision;
                     if (
-                        !active.uploadPending &&
-                        runtime.geometryUpdates.pendingCount === 0
+                        active.topology !== topology ||
+                        active.geometry !== geometry
                     ) {
-                        const data = buildStaticPacketSnapshot(scene, camera);
-                        active.topology = topology;
-                        active.geometry = geometry;
-                        if (data) {
-                            active.uploadPending = true;
-                            void active.renderer
-                                .upload(data)
-                                .then((snapshot) => {
-                                    if (session.current !== active) {
-                                        snapshot.destroy();
-                                        return;
-                                    }
-                                    active.snapshot = snapshot;
-                                    active.uploadPending = false;
-                                    gl.domElement.dataset.gardenPreviewPackets =
-                                        String(data.packets.length / 8);
-                                    gl.domElement.dataset.gardenPreviewMultiSource =
-                                        String(data.multiSourcePackets);
-                                    requestRender(
-                                        'webgpu-static-packets-uploaded',
+                        active.snapshot?.destroy();
+                        active.snapshot = undefined;
+                        if (active.canvas.style.display !== 'none')
+                            active.showWebGl();
+                        if (
+                            !active.uploadPending &&
+                            runtime.geometryUpdates.pendingCount === 0
+                        ) {
+                            const data = buildStaticPacketSnapshot(
+                                scene,
+                                camera,
+                            );
+                            active.topology = topology;
+                            active.geometry = geometry;
+                            if (data) {
+                                active.uploadPending = true;
+                                void active.renderer
+                                    .upload(data)
+                                    .then((snapshot) => {
+                                        if (session.current !== active) {
+                                            snapshot.destroy();
+                                            return;
+                                        }
+                                        active.snapshot = snapshot;
+                                        active.uploadPending = false;
+                                        gl.domElement.dataset.gardenPreviewPackets =
+                                            String(data.packets.length / 8);
+                                        gl.domElement.dataset.gardenPreviewMultiSource =
+                                            String(data.multiSourcePackets);
+                                        requestRender(
+                                            'webgpu-static-packets-uploaded',
+                                        );
+                                    })
+                                    .catch(() =>
+                                        active.fallback('packet-upload'),
                                     );
-                                })
-                                .catch(() => active.fallback('packet-upload'));
+                            }
                         }
                     }
-                }
-                if (active.snapshot) {
-                    const { x, y } = gl.getDrawingBufferSize(size.current);
-                    if (x > 0 && y > 0) {
-                        if (active.canvas.width !== x) active.canvas.width = x;
-                        if (active.canvas.height !== y)
-                            active.canvas.height = y;
-                        if (!active.light?.parent) {
-                            const light =
-                                scene.getObjectByName(sceneKeyLightName);
-                            active.light =
-                                light instanceof DirectionalLight
-                                    ? light
-                                    : undefined;
-                        }
-                        active.light?.target.updateWorldMatrix(true, false);
-                        if (active.snapshot.draw(camera, active.light)) {
-                            submitted.current = true;
-                            if (active.canvas.style.display === 'none')
-                                active.showWebGpu();
-                            return;
+                    if (active.snapshot) {
+                        const { x, y } = gl.getDrawingBufferSize(size.current);
+                        if (x > 0 && y > 0) {
+                            if (active.canvas.width !== x)
+                                active.canvas.width = x;
+                            if (active.canvas.height !== y)
+                                active.canvas.height = y;
+                            if (!active.light?.parent) {
+                                const light =
+                                    scene.getObjectByName(sceneKeyLightName);
+                                active.light =
+                                    light instanceof DirectionalLight
+                                        ? light
+                                        : undefined;
+                            }
+                            active.light?.target.updateWorldMatrix(true, false);
+                            if (active.snapshot.draw(camera, active.light)) {
+                                submitted.current = true;
+                                if (active.canvas.style.display === 'none')
+                                    active.showWebGpu();
+                                return;
+                            }
                         }
                     }
+                } catch {
+                    active.fallback('draw');
                 }
-            } catch {
-                active.fallback('draw');
             }
-        }
-        gl.render(scene, camera);
-    }, 1);
+            gl.render(scene, camera);
+        },
+        { phase: 'render', priority: -1 },
+    );
 
     return null;
 }

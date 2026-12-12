@@ -114,6 +114,16 @@ key in the environment where overrides are used. Reuse an existing Flags SDK
 secret on that project. The tool uses the Gredice API to check the current
 administrator session.
 
+#### Testing the Garden WebGPU renderer
+
+In Garden, set `enableGardenWebGpu` to **On** in `/debug/flags`, save and
+reload the 3D garden or `/debug/sandbox`. Inspect the garden canvas's
+`data-garden-native-renderer` attribute. It reports `webgpu` on native WebGPU,
+`webgl-fallback` if the request fell back and `webgl2` on the default path.
+Restore **Zadana vrijednost** and reload to end the override early.
+The [renderer checks](./docs/game-scene-performance.md#native-webgpu-testing)
+also cover the flag without changing the environment default.
+
 #### Garden flags managed in Vercel
 
 Before shipping a Garden flag that uses `vercelAdapter`, register its exact key

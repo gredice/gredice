@@ -1,9 +1,13 @@
+import { useThree } from '@react-three/fiber';
 import { type ComponentProps, useLayoutEffect, useMemo } from 'react';
 import {
+    type Material,
     MeshDepthMaterial,
     MeshDistanceMaterial,
+    MeshStandardMaterial,
     RGBADepthPacking,
 } from 'three';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { AutumnPropWindMaterialContext } from '../../scene/AutumnPropWindMaterial';
 import { useAutumnPropWind } from '../../scene/AutumnPropWindProvider';
 import {
@@ -12,6 +16,7 @@ import {
     createAutumnPropWindUniforms,
     getAutumnPropWindGeometry,
 } from '../../scene/autumnPropWind';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { WeatheredEntityPart } from './WeatheredEntityPart';
 
 export function WindWeatheredEntityPart({
@@ -26,6 +31,7 @@ export function WindWeatheredEntityPart({
     disabled?: boolean;
 }) {
     const wind = useAutumnPropWind();
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const binding = useMemo(
         () =>
             wind && !disabled
@@ -48,23 +54,31 @@ export function WindWeatheredEntityPart({
         // source vertices or raycast targets, including during entity rotation.
         // The padded geometry is shared per model, so it is not disposed here.
         clone.geometry = getAutumnPropWindGeometry(node.geometry);
+        const cloneMaterial = (source: Material) => {
+            if (!webgpu || !(source instanceof MeshStandardMaterial))
+                return source.clone();
+            const material = new MeshStandardNodeMaterial();
+            MeshStandardMaterial.prototype.copy.call(material, source);
+            return material;
+        };
         clone.material = Array.isArray(node.material)
-            ? node.material.map((material) => material.clone())
-            : node.material.clone();
-        clone.customDepthMaterial = new MeshDepthMaterial({
-            depthPacking: RGBADepthPacking,
-        });
-        clone.customDistanceMaterial = new MeshDistanceMaterial();
-        for (const material of [
-            ...(Array.isArray(clone.material)
-                ? clone.material
-                : [clone.material]),
-            clone.customDepthMaterial,
-            clone.customDistanceMaterial,
-        ])
+            ? node.material.map(cloneMaterial)
+            : cloneMaterial(node.material);
+        const ownedMaterials = Array.isArray(clone.material)
+            ? [...clone.material]
+            : [clone.material];
+        if (!webgpu) {
+            clone.customDepthMaterial = new MeshDepthMaterial({
+                depthPacking: RGBADepthPacking,
+            });
+            clone.customDistanceMaterial = new MeshDistanceMaterial();
+            bindAutumnPropWindMaterial(clone.customDepthMaterial, binding);
+            bindAutumnPropWindMaterial(clone.customDistanceMaterial, binding);
+        }
+        for (const material of ownedMaterials)
             bindAutumnPropWindMaterial(material, binding);
         return clone;
-    }, [node, binding]);
+    }, [node, binding, webgpu]);
     useLayoutEffect(() => {
         if (binding) return wind?.register();
     }, [binding, wind]);

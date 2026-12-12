@@ -18,15 +18,20 @@ import {
 } from '../hooks/useCurrentAccount';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { createAutumnLeafGeometry } from '../scene/autumnLeafGeometry';
-import { createAutumnLeafMaterial } from '../scene/autumnLeafMaterial';
+import {
+    createAutumnLeafMaterial,
+    createNativeAutumnLeafMaterial,
+} from '../scene/autumnLeafMaterial';
 import {
     useSceneDeadline,
     useSceneFixedTimeSeconds,
+    useSceneFrameElapsedTimeReader,
     useSceneRenderRequest,
     useSceneRuntimeVisible,
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { autumnCanopyStops, seasonalRoles } from '../scene/seasonalRoles';
 import { useGameState, useGameStateStore } from '../useGameState';
 import {
@@ -71,7 +76,8 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
     const fixedTime = useSceneFixedTimeSeconds();
     const time = useSceneTimeUniform();
     const scene = useThree((state) => state.scene);
-    const clock = useThree((state) => state.clock);
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const requestRender = useSceneRenderRequest();
     const reducedMotion = useSyncExternalStore(
         subscribeMotion,
@@ -84,7 +90,9 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
         // Lit and satin like the falling leaves, in the four canopy roles.
         const leaves = new InstancedMesh(
             createAutumnLeafGeometry(),
-            createAutumnLeafMaterial(),
+            webgpu
+                ? createNativeAutumnLeafMaterial()
+                : createAutumnLeafMaterial(),
             leafRakingParticleCount,
         );
         leaves.name = 'CosmeticLeafRaking:Leaves';
@@ -112,7 +120,7 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
         sweep.raycast = () => {};
         sweep.visible = false;
         return { leaves, sweep, dummy: new Object3D() };
-    }, []);
+    }, [webgpu]);
     useEffect(
         () => () => {
             meshes.leaves.dispose();
@@ -160,7 +168,7 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
                 targetId,
                 origin: [origin.x, origin.y, origin.z],
                 startedAtMs: performance.now(),
-                sceneTime: fixedTime ?? clock.getElapsedTime(),
+                sceneTime: fixedTime ?? readFrameElapsedSeconds(),
                 reducedMotion: reducedMotion || fixedTime !== undefined,
             });
             if (!started) return false;
@@ -208,7 +216,7 @@ export function CosmeticLeafRaking({ noSound = false }: { noSound?: boolean }) {
         controller,
         store,
         scene,
-        clock,
+        readFrameElapsedSeconds,
         requestRender,
     ]);
     useEffect(

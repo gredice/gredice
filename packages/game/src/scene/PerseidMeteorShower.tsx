@@ -29,6 +29,8 @@ import {
     useSceneRenderRequest,
     useSceneTimeInvalidation,
 } from './SceneTime';
+import { isWebGpuRenderer } from './sceneRenderer';
+import { createNativeMeteor } from './webgpu/nativeCelestialMaterials';
 
 const METEOR_SKY_DISTANCE = 42;
 const METEOR_REFERENCE_VERTICAL_FOV_DEGREES = 55;
@@ -173,26 +175,28 @@ export function Perseids({
     const skyDirectionRef = useRef(new Vector3());
     const perpendicularRef = useRef(new Vector3());
     const geometry = useMemo(createMeteorGeometry, []);
-    const material = useMemo(
-        () =>
-            new ShaderMaterial({
-                blending: AdditiveBlending,
-                depthTest: PERSEIDS_RENDERING.depthTest,
-                depthWrite: PERSEIDS_RENDERING.depthWrite,
-                fragmentShader: meteorFragmentShader,
-                side: DoubleSide,
-                toneMapped: false,
-                transparent: true,
-                uniforms: {
-                    uBrightness: { value: 1 },
-                    uColor: { value: new Color('#dcecff') },
-                    uProgress: { value: 0 },
-                    uVisibility: { value: 0 },
-                },
-                vertexShader: meteorVertexShader,
-            }),
-        [],
-    );
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const material = useMemo(() => {
+        const uniforms = {
+            uBrightness: { value: 1 },
+            uColor: { value: new Color('#dcecff') },
+            uProgress: { value: 0 },
+            uVisibility: { value: 0 },
+        };
+        return native
+            ? createNativeMeteor(uniforms)
+            : new ShaderMaterial({
+                  blending: AdditiveBlending,
+                  depthTest: PERSEIDS_RENDERING.depthTest,
+                  depthWrite: PERSEIDS_RENDERING.depthWrite,
+                  fragmentShader: meteorFragmentShader,
+                  side: DoubleSide,
+                  toneMapped: false,
+                  transparent: true,
+                  uniforms,
+                  vertexShader: meteorVertexShader,
+              });
+    }, [native]);
 
     useSceneTimeInvalidation('perseid-meteor-flight', meteorActive);
     useSceneDeadline({

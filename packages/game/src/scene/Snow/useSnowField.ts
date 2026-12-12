@@ -202,16 +202,19 @@ export function useSnowField(frame: WeatherFrame) {
     // The avatar camera moves without a new orthographic view, so its axes
     // follow it on each rendered frame (snowfall already renders each frame).
     const avatar = geometry.perspective;
-    useFrame(({ camera: activeCamera }) => {
-        if (!avatar) {
-            return;
-        }
-        writeCameraAxes(
-            activeCamera.matrixWorld.elements,
-            uniforms.uAxisRight.value,
-            uniforms.uAxisDepth.value,
-        );
-    }, -90);
+    useFrame(
+        ({ camera: activeCamera }) => {
+            if (!avatar) {
+                return;
+            }
+            writeCameraAxes(
+                activeCamera.matrixWorld.elements,
+                uniforms.uAxisRight.value,
+                uniforms.uAxisDepth.value,
+            );
+        },
+        { priority: 90 },
+    );
 
     return uniforms;
 }

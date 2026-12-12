@@ -1,4 +1,4 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber/legacy';
 import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { BoxGeometry } from 'three';
 import type { ChunkedMeshInstance } from '../src/entities/chunkedMeshGeometry';

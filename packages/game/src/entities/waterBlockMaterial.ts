@@ -4,6 +4,7 @@ import {
     type IUniform,
     LinearSRGBColorSpace,
     MeshStandardMaterial,
+    Vector3,
     type Vector4,
 } from 'three';
 import {
@@ -648,6 +649,49 @@ export type WaterBlockMaterialSettings = {
     waterfallSnowUniform?: IUniform<number>;
 };
 
+export function createWaterSurfaceUniforms({
+    discardInnerEdges,
+    foamCorners,
+    foamEdges,
+    style,
+    timeUniform,
+    waterDepth,
+    waterTopLocalY,
+    waterfallSnowUniform,
+}: Pick<
+    WaterBlockMaterialSettings,
+    | 'discardInnerEdges'
+    | 'foamCorners'
+    | 'foamEdges'
+    | 'style'
+    | 'timeUniform'
+    | 'waterDepth'
+    | 'waterTopLocalY'
+    | 'waterfallSnowUniform'
+>) {
+    const albedo = resolveWaterAlbedo(style);
+    return {
+        spillSettle: new Vector3(
+            lipSnowGrowsFrom,
+            lipSnowSettleRange[1],
+            lipSnowMaxThickness,
+        ),
+        uTime: timeUniform,
+        uWaterShallow: { value: linearColor(albedo.shallow) },
+        uWaterDeep: { value: linearColor(albedo.deep) },
+        uWaterSide: { value: linearColor(albedo.side) },
+        uWaterFoam: { value: linearColor(albedo.foam) },
+        uWaterAlgae: { value: linearColor(albedo.algae) },
+        uAlgaeStrength: { value: albedo.algaeStrength },
+        uFoamEdges: { value: foamEdges.clone() },
+        uFoamCorners: { value: foamCorners.clone() },
+        uDiscardInnerEdges: { value: discardInnerEdges ? 1 : 0 },
+        uWaterDepth: { value: waterDepth },
+        uWaterTopLocalY: { value: waterTopLocalY },
+        uWaterfallSnow: waterfallSnowUniform ?? { value: 0 },
+    };
+}
+
 /**
  * Lit water material. It is a standard material with wet roughness and no
  * metalness, so the sun, moon, sky fill, shadows, sky rim and surface
@@ -670,22 +714,17 @@ export function createWaterBlockMaterial({
     waterfallSimple = false,
     waterfallSnowUniform,
 }: WaterBlockMaterialSettings) {
-    const albedo = resolveWaterAlbedo(style);
-    const uniforms: Record<string, IUniform> = {
-        uTime: timeUniform,
-        uWaterShallow: { value: linearColor(albedo.shallow) },
-        uWaterDeep: { value: linearColor(albedo.deep) },
-        uWaterSide: { value: linearColor(albedo.side) },
-        uWaterFoam: { value: linearColor(albedo.foam) },
-        uWaterAlgae: { value: linearColor(albedo.algae) },
-        uAlgaeStrength: { value: albedo.algaeStrength },
-        uFoamEdges: { value: foamEdges.clone() },
-        uFoamCorners: { value: foamCorners.clone() },
-        uDiscardInnerEdges: { value: discardInnerEdges ? 1 : 0 },
-        uWaterDepth: { value: waterDepth },
-        uWaterTopLocalY: { value: waterTopLocalY },
-        uWaterfallSnow: waterfallSnowUniform ?? { value: 0 },
-    };
+    const { spillSettle: _spillSettle, ...uniforms } =
+        createWaterSurfaceUniforms({
+            discardInnerEdges,
+            foamCorners,
+            foamEdges,
+            style,
+            timeUniform,
+            waterDepth,
+            waterTopLocalY,
+            waterfallSnowUniform,
+        });
     const extras = waterfall === 'extras';
     // Still in the transparent pass, so the shallow end over a slope can
     // blend, but it writes depth: the water body is opaque and its own

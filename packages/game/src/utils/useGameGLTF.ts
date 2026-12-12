@@ -1,4 +1,3 @@
-import { useGLTF } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import { type GameAssetName, gameAssetModels } from '../data/models';
 import type { GLTFResult } from '../models/GameAssets';
@@ -6,6 +5,7 @@ import { registerModelLodSource } from '../scene/modelLod/modelLod';
 import {
     getGameResourceCache,
     loadGameGLTF,
+    readGameGLTF,
     trackGameGLTF,
 } from '../scene/resources/gameGLTFResources';
 import { useGameState } from '../useGameState';
@@ -36,7 +36,7 @@ export function preloadGameAssetModels(
 export function useGameGLTF(assetName: GameAssetName) {
     const appBaseUrl = useGameState((state) => state.appBaseUrl);
     const url = resolveGameAssetModelUrl(appBaseUrl, assetName);
-    const gltf = useGLTF(url) as unknown as GLTFResult;
+    const gltf = readGameGLTF(url) as unknown as GLTFResult;
 
     // Mounted consumers hold a reference so the shared cache never evicts
     // geometry, materials, or textures that are still on screen.

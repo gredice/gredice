@@ -1,5 +1,6 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import type { Color } from 'three';
 import { useBlockData } from '../hooks/useBlockData';
@@ -12,6 +13,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import type { Stack } from '../types/Stack';
 import {
     createRainSplashCellTexture,
@@ -53,17 +55,19 @@ export function RainSplashes({
     );
     useEffect(() => () => cellTexture.texture.dispose(), [cellTexture]);
     const uniforms = useMemo(() => createRainSplashUniforms(), []);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const mesh = useMemo(
         () =>
             createRainSplashMesh({
                 capacity,
+                native,
                 cells: cellTexture,
                 lifeSeconds: rainSplashLook.lifeSeconds,
                 radius: rainSplashLook.radius,
                 time,
                 uniforms,
             }),
-        [capacity, cellTexture, time, uniforms],
+        [capacity, cellTexture, native, time, uniforms],
     );
     useEffect(
         () => () => {

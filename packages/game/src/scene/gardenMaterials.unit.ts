@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { buildGraph } from '@react-three/fiber';
 import {
     DoubleSide,
+    Group,
+    Mesh,
     MeshBasicMaterial,
     MeshPhysicalMaterial,
     MeshStandardMaterial,
@@ -127,6 +130,25 @@ describe('garden material signatures', () => {
         const clipped = standard();
         clipped.clippingPlanes = [new Plane()];
         assert.equal(getGardenMaterialSignature(clipped), undefined);
+    });
+
+    it('ignores only the lookup alias Fiber adds to reused materials', () => {
+        const material = standard();
+        material.name = 'Fur';
+        const signature = getGardenMaterialSignature(material);
+        assert.ok(signature);
+        buildGraph(
+            new Group().add(
+                new Mesh(undefined, material),
+                new Mesh(undefined, material),
+            ),
+        );
+        assert.equal(typeof material.userData.materialCacheName, 'string');
+        assert.equal(getGardenMaterialSignature(material), signature);
+        material.userData.season = 'autumn';
+        assert.equal(getGardenMaterialSignature(material), undefined);
+        material.userData = { materialCacheName: 'custom' };
+        assert.equal(getGardenMaterialSignature(material), undefined);
     });
 
     it('keeps unknown hooks and user data identity-only', () => {

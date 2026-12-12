@@ -14,7 +14,6 @@ import {
     Euler,
     InstancedBufferAttribute,
     type InstancedMesh,
-    type IUniform,
     Matrix4,
     MeshLambertMaterial,
     PlaneGeometry,
@@ -29,6 +28,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../scene/SceneTime';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
 import { useWeatherReducedMotion } from '../../scene/weather/useWeatherReducedMotion';
 import {
@@ -50,6 +50,7 @@ import { useSpriteAtlasTexture } from '../../sprites/useSpriteAtlasTexture';
 import { useGameState } from '../../useGameState';
 import { estimateRgba8MipmappedTextureBytes } from './groundDecorationAtlasMemory';
 import { groundDecorationAtlasBasePath } from './groundDecorationConfig';
+import { createNativeGroundDecorationMaterial } from './nativeGroundDecorationMaterial';
 
 export type GroundDecorationInstance = {
     alphaTest: number;
@@ -109,13 +110,6 @@ type RecordGroundDecorationProfileBatch = (
     key: string,
     stats: GroundDecorationProfileBatchStats | null,
 ) => void;
-
-type GroundDecorationShaderUniforms = Record<string, { value: unknown }> & {
-    uTime?: { value: number };
-    uWindDirection?: { value: Vector3 };
-    uWindStrength?: { value: number };
-    uWobbleScale?: { value: number };
-};
 
 /**
  * Grass and decoration wobble on the one wind scale (GAME_ART.md "Weather >
@@ -276,13 +270,10 @@ function createGroundDecorationChunks(
 
 function applyGroundDecorationWobbleShader(
     material: MeshLambertMaterial,
-    timeUniform: IUniform<number>,
+    uniforms: Parameters<typeof createNativeGroundDecorationMaterial>[1],
 ) {
     material.onBeforeCompile = (shader) => {
-        shader.uniforms.uTime = timeUniform;
-        shader.uniforms.uWindDirection = { value: new Vector3(0, 0, -1) };
-        shader.uniforms.uWindStrength = { value: 0 };
-        shader.uniforms.uWobbleScale = { value: 1 };
+        Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = shader.vertexShader.replace(
             '#include <common>',
             `
@@ -351,7 +342,6 @@ diffuseColor.a *= vGroundDecorationOpacity;
 if ( diffuseColor.a < vGroundDecorationAlphaTest ) discard;
 `,
         );
-        material.userData.groundDecorationShader = shader;
     };
     material.customProgramCacheKey = () => 'ground-decoration-sprite-batch-v3';
 }
@@ -690,7 +680,19 @@ function GroundDecorationInstancedBatch({
             : undefined,
     );
     const timeUniform = useSceneTimeUniform();
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const uniforms = useMemo(
+        () => ({
+            uTime: timeUniform,
+            uWindDirection: { value: new Vector3(0, 0, -1) },
+            uWindStrength: { value: 0 },
+            uWobbleScale: { value: 1 },
+        }),
+        [timeUniform],
+    );
     const material = useMemo(() => {
+        if (native)
+            return createNativeGroundDecorationMaterial(texture, uniforms);
         const batchMaterial = new MeshLambertMaterial({
             color: 'white',
             depthWrite: false,
@@ -698,27 +700,19 @@ function GroundDecorationInstancedBatch({
             opacity: 1,
             transparent: true,
         });
-        applyGroundDecorationWobbleShader(batchMaterial, timeUniform);
+        applyGroundDecorationWobbleShader(batchMaterial, uniforms);
         return batchMaterial;
-    }, [texture, timeUniform]);
+    }, [native, texture, uniforms]);
 
     useLayoutEffect(() => {
         material.color.set(batch.tint ?? 'white').multiplyScalar(brightness);
     }, [batch.tint, brightness, material]);
 
     useLayoutEffect(() => {
-        const uniforms = material.userData.groundDecorationShader?.uniforms as
-            | GroundDecorationShaderUniforms
-            | undefined;
-
-        uniforms?.uWindDirection?.value.set(windDirectionX, 0, windDirectionZ);
-        if (uniforms?.uWindStrength) {
-            uniforms.uWindStrength.value = windStrength;
-        }
-        if (uniforms?.uWobbleScale) {
-            uniforms.uWobbleScale.value = wobbleScale;
-        }
-    }, [material, windDirectionX, windDirectionZ, windStrength, wobbleScale]);
+        uniforms.uWindDirection.value.set(windDirectionX, 0, windDirectionZ);
+        uniforms.uWindStrength.value = windStrength;
+        uniforms.uWobbleScale.value = wobbleScale;
+    }, [uniforms, windDirectionX, windDirectionZ, windStrength, wobbleScale]);
 
     useLayoutEffect(() => () => geometry.dispose(), [geometry]);
     useLayoutEffect(() => () => material.dispose(), [material]);
@@ -840,17 +834,20 @@ function GroundDecorationInstancedBatch({
         return gameCamera.subscribe(() => updateMatrices(camera.quaternion));
     }, [camera, gameCamera, updateMatrices]);
 
-    useFrame(() => {
-        if (gardenAvatarView === 'overview') {
-            avatarCameraVersionRef.current = null;
-            return;
-        }
+    useFrame(
+        () => {
+            if (gardenAvatarView === 'overview') {
+                avatarCameraVersionRef.current = null;
+                return;
+            }
 
-        const frame = readCameraFrame();
-        if (avatarCameraVersionRef.current === frame.version) return;
-        avatarCameraVersionRef.current = frame.version;
-        updateMatrices(camera.quaternion);
-    }, -90);
+            const frame = readCameraFrame();
+            if (avatarCameraVersionRef.current === frame.version) return;
+            avatarCameraVersionRef.current = frame.version;
+            updateMatrices(camera.quaternion);
+        },
+        { priority: 90 },
+    );
 
     useLayoutEffect(
         () => () => {

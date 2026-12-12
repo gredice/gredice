@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createRoot, extend } from '@react-three/fiber';
+import { createRoot, extend } from '@react-three/fiber/legacy';
 import { act, createElement } from 'react';
 import { BoxGeometry, Mesh, MeshStandardMaterial, Scene } from 'three';
 import { WeatheredEntityPart } from './WeatheredEntityPart';
@@ -14,7 +14,7 @@ describe('WeatheredEntityPart', () => {
         node.visible = false;
         const scene = new Scene();
         extend({ Mesh });
-        const root = createRoot(new EventTarget());
+        const root = createRoot(new EventTarget() as OffscreenCanvas);
         // Reconcile real Three objects without requiring a GPU in Node.
         const renderer = {
             render: () => undefined,
@@ -40,8 +40,11 @@ describe('WeatheredEntityPart', () => {
             await act(async () => {
                 root.render(createElement(WeatheredEntityPart, { node }));
             });
-            assert.equal(scene.children.length, 1);
-            const rendered = scene.children[0];
+            const meshes = scene.children.filter(
+                (child) => child instanceof Mesh,
+            );
+            assert.equal(meshes.length, 1);
+            const [rendered] = meshes;
             assert.ok(rendered instanceof Mesh);
             assert.equal(rendered.visible, false);
 
@@ -49,7 +52,10 @@ describe('WeatheredEntityPart', () => {
             await act(async () => {
                 root.render(createElement(WeatheredEntityPart, { node }));
             });
-            assert.equal(scene.children[0], rendered);
+            assert.equal(
+                scene.children.find((child) => child instanceof Mesh),
+                rendered,
+            );
             assert.equal(rendered.visible, true);
         } finally {
             await act(async () => root.unmount());

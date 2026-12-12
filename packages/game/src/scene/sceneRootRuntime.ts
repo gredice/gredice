@@ -28,6 +28,7 @@ export class SceneRootRuntime {
     private requestDemand: ((frames: number) => void) | undefined;
     private frame: number | null = null;
     private lastTimestamp: number | null = null;
+    private frameTimeMs = 0;
     private animations = new Set<SceneAnimation>();
     private afterFrame = new Set<() => void>();
     private animationEvents: (() => void)[] = [];
@@ -86,9 +87,12 @@ export class SceneRootRuntime {
             const events = this.animationEvents;
             this.animationEvents = [];
             for (const event of events) event();
-            // R3F's manual clock accepts seconds. Never flush global spring/effect
-            // queues: they may belong to a different Canvas or a DOM animation.
-            state.advance(state.clock.elapsedTime + deltaMs / 1000, false);
+            // The Fiber scheduler uses milliseconds. Keep the root's timeline
+            // continuous across pauses and cap a resumed frame's delta.
+            if (state.internal.rootId) {
+                this.frameTimeMs += deltaMs;
+                state.advance(this.frameTimeMs);
+            }
             this.flushAfterFrame();
             this.gpuFramePacer?.recordFrame(readFenceContext(state.gl));
         } finally {
@@ -155,7 +159,6 @@ export class SceneRootRuntime {
             const state = this.store.getState();
             // Store subscriptions inside R3F bypass state.invalidate. Keep the
             // root out of that loop even after resize/configuration changes.
-            state.internal.frames = 0;
             if (state.frameloop !== 'never') state.setFrameloop('never');
             if (state.invalidate !== this.invalidate) {
                 this.store.setState({ invalidate: this.invalidate });

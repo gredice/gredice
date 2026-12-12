@@ -440,10 +440,10 @@ export function Horse({
         );
     }
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         const random = randomRef.current;
         const state = gameStateStore.getState();
 

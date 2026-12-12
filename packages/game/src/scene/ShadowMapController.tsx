@@ -1,10 +1,18 @@
 'use client';
 
 import { useFrame, useStore, useThree } from '@react-three/fiber';
-import { useCallback, useContext, useLayoutEffect, useRef } from 'react';
+import {
+    type RefObject,
+    useCallback,
+    useContext,
+    useLayoutEffect,
+    useRef,
+} from 'react';
+import type { DirectionalLight } from 'three';
 import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import { useSceneRenderRequest, useSceneResume } from './SceneTime';
+import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 import {
     consumeDeferredShadowRefresh,
@@ -16,16 +24,19 @@ import {
 
 export function ShadowMapController({
     activePlacementCount = 0,
+    directionalLightRef,
     enabled,
     geometryKey,
     invalidationKey,
 }: {
     activePlacementCount?: number;
+    directionalLightRef: RefObject<DirectionalLight | null>;
     enabled: boolean;
     geometryKey?: string;
     invalidationKey: string;
 }) {
-    const gl = useThree((state) => state.gl);
+    const renderer = useThree<SceneRenderer>((state) => state.renderer);
+    const native = isWebGpuRenderer(renderer);
     const geometryUpdates = getSceneRootRuntime(useStore()).geometryUpdates;
     const requestRender = useSceneRenderRequest();
     const initialReveal = useContext(GardenInitialRevealContext);
@@ -53,12 +64,14 @@ export function ShadowMapController({
             placementShadowDeferredChangeCount: deferredChangeCountRef.current,
             placementShadowFlushCount: placementFlushCountRef.current,
             primaryShadowRefreshCount: refreshCountRef.current,
-            shadowMapAutoUpdate: gl.shadowMap.autoUpdate,
+            shadowMapAutoUpdate: native
+                ? directionalLightRef.current?.shadow.autoUpdate
+                : renderer.shadowMap.autoUpdate,
             shadowMapDynamicRefreshMs: 0,
             shadowMapInvalidationCount: invalidationCountRef.current,
             shadowGeometryRevision: appliedGeometryRevisionRef.current,
         });
-    }, [gl]);
+    }, [directionalLightRef, native, renderer]);
 
     const requestShadowRefresh = useCallback(
         (invalidateFrame: boolean) => {
@@ -66,18 +79,34 @@ export function ShadowMapController({
                 return;
             }
 
-            refreshCountRef.current = requestPrimaryShadowMapRefresh(
-                gl.shadowMap,
-                enabled,
-                refreshCountRef.current,
-            );
+            if (native) {
+                const shadow = directionalLightRef.current?.shadow;
+                if (!shadow) return;
+                shadow.autoUpdate = false;
+                shadow.needsUpdate = true;
+                refreshCountRef.current++;
+            } else {
+                refreshCountRef.current = requestPrimaryShadowMapRefresh(
+                    renderer.shadowMap,
+                    enabled,
+                    refreshCountRef.current,
+                );
+            }
             appliedGeometryRevisionRef.current = geometryUpdates.revision;
             if (invalidateFrame) {
                 requestRender('primary-shadow-refresh');
             }
             reportShadowMapState();
         },
-        [enabled, geometryUpdates, gl, reportShadowMapState, requestRender],
+        [
+            directionalLightRef,
+            enabled,
+            geometryUpdates,
+            native,
+            renderer,
+            reportShadowMapState,
+            requestRender,
+        ],
     );
 
     const queueDeferredRefresh = useCallback(
@@ -117,27 +146,39 @@ export function ShadowMapController({
     useSceneResume(queueResumeRefresh);
 
     useLayoutEffect(() => {
-        const previousAutoUpdate = gl.shadowMap.autoUpdate;
-        const previousEnabled = gl.shadowMap.enabled;
+        const shadowMap = renderer.shadowMap;
+        const previousEnabled = shadowMap.enabled;
+        const updateTarget = native
+            ? directionalLightRef.current?.shadow
+            : renderer.shadowMap;
+        const previousAutoUpdate = updateTarget?.autoUpdate;
 
-        gl.shadowMap.enabled = enabled;
-        gl.shadowMap.autoUpdate = !enabled;
-        if (enabled) {
-            requestShadowRefresh(true);
-        } else {
-            gl.shadowMap.needsUpdate = true;
+        shadowMap.enabled = enabled;
+        if (updateTarget) {
+            updateTarget.autoUpdate = !enabled;
+            if (!enabled) updateTarget.needsUpdate = true;
         }
+        if (enabled) requestShadowRefresh(true);
         deferredRefreshRef.current = createDeferredShadowRefreshState(
             activePlacementCountRef.current,
         );
         reportShadowMapState();
 
         return () => {
-            gl.shadowMap.autoUpdate = previousAutoUpdate;
-            gl.shadowMap.enabled = previousEnabled;
-            gl.shadowMap.needsUpdate = true;
+            shadowMap.enabled = previousEnabled;
+            if (updateTarget && previousAutoUpdate !== undefined) {
+                updateTarget.autoUpdate = previousAutoUpdate;
+                updateTarget.needsUpdate = true;
+            }
         };
-    }, [enabled, gl, reportShadowMapState, requestShadowRefresh]);
+    }, [
+        directionalLightRef,
+        enabled,
+        native,
+        renderer,
+        reportShadowMapState,
+        requestShadowRefresh,
+    ]);
 
     useLayoutEffect(() => {
         const invalidationChanged =
@@ -217,7 +258,10 @@ export function ShadowMapController({
         ) {
             refreshedRevealRef.current = reveal;
             // Keep the deferred refresh pending for the final compiled meshes.
-            if (gl.shadowMap.needsUpdate) {
+            const shadowNeedsUpdate = native
+                ? directionalLightRef.current?.shadow.needsUpdate
+                : renderer.shadowMap.needsUpdate;
+            if (shadowNeedsUpdate) {
                 appliedGeometryRevisionRef.current = revision;
                 reportShadowMapState();
             } else {

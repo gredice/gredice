@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { useGameState } from '../useGameState';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from './SceneTime';
+import { isWebGpuRenderer } from './sceneRenderer';
 import {
     cloneSkyGradientColors,
     isSkyGradientWithinEpsilon,
@@ -43,6 +44,10 @@ import {
     resolveWeatherSkyGrey,
 } from './weather/sky/skyGrey';
 import { resolveWeatherRoleTimeWeights } from './weather/weatherRoles';
+import {
+    createNativeSkyGradient,
+    createSkyGradientUniforms,
+} from './webgpu/nativeSkyGradient';
 
 const SKY_GRADIENT_TRANSITION_SECONDS = 0.6;
 const SKY_GRADIENT_TRANSITION_EPSILON = 0.001;
@@ -140,7 +145,7 @@ type SkyGradientBackgroundProps = {
 };
 
 function copyColorUniform(
-    material: ShaderMaterial,
+    material: Pick<ShaderMaterial, 'uniforms'>,
     name: string,
     color: Color,
 ) {
@@ -151,7 +156,7 @@ function copyColorUniform(
 }
 
 function copyVectorUniform(
-    material: ShaderMaterial,
+    material: Pick<ShaderMaterial, 'uniforms'>,
     name: string,
     vector: Vector2,
 ) {
@@ -162,7 +167,7 @@ function copyVectorUniform(
 }
 
 function copyVector3Uniform(
-    material: ShaderMaterial,
+    material: Pick<ShaderMaterial, 'uniforms'>,
     name: string,
     vector: Vector3,
 ) {
@@ -173,7 +178,7 @@ function copyVector3Uniform(
 }
 
 function applyGradientUniforms(
-    material: ShaderMaterial,
+    material: Pick<ShaderMaterial, 'uniforms'>,
     gradient: SkyGradientColors,
 ) {
     copyColorUniform(material, 'uZenithColor', gradient.zenith);
@@ -187,7 +192,7 @@ function applyGradientUniforms(
 }
 
 function applyVisibleGradientUniforms(
-    material: ShaderMaterial,
+    material: Pick<ShaderMaterial, 'uniforms'>,
     gradient: SkyGradientColors,
     sunOpacity: number,
     moonOpacity: number,
@@ -216,6 +221,9 @@ export function SkyGradientBackground({
     weather,
 }: SkyGradientBackgroundProps) {
     const camera = useThree((state) => state.camera);
+    const nativeRenderer = useThree((state) =>
+        isWebGpuRenderer(state.renderer),
+    );
     const requestRender = useSceneRenderRequest();
     const { width: viewportWidth, height: viewportHeight } = useThree(
         (state) => state.size,
@@ -241,33 +249,19 @@ export function SkyGradientBackground({
     const locationLat = location.lat;
     const locationLon = location.lon;
 
-    const material = useMemo(
-        () =>
-            new ShaderMaterial({
-                vertexShader: skyGradientVertex,
-                fragmentShader: skyGradientFragment,
-                depthTest: false,
-                depthWrite: false,
-                side: DoubleSide,
-                uniforms: {
-                    uAspect: { value: 1 },
-                    uWorldSky: { value: 0 },
-                    uZenithColor: { value: new Color('#e6f6ff') },
-                    uUpperColor: { value: new Color('#f1f3ea') },
-                    uHorizonColor: { value: new Color('#fff9ea') },
-                    uLowerColor: { value: new Color('#fff9ea') },
-                    uSunGlowColor: { value: new Color('#fff1bd') },
-                    uMoonGlowColor: { value: new Color('#d9e8ff') },
-                    uSunGlowIntensity: { value: 0 },
-                    uMoonGlowIntensity: { value: 0 },
-                    uSunPosition: { value: new Vector2(0, 0) },
-                    uMoonPosition: { value: new Vector2(0, 0) },
-                    uSunDirection: { value: new Vector3(0, 1, 0) },
-                    uMoonDirection: { value: new Vector3(0, 1, 0) },
-                },
-            }),
-        [],
-    );
+    const material = useMemo(() => {
+        const uniforms = createSkyGradientUniforms();
+        return nativeRenderer
+            ? createNativeSkyGradient(uniforms)
+            : new ShaderMaterial({
+                  vertexShader: skyGradientVertex,
+                  fragmentShader: skyGradientFragment,
+                  depthTest: false,
+                  depthWrite: false,
+                  side: DoubleSide,
+                  uniforms,
+              });
+    }, [nativeRenderer]);
 
     const targetGradient = useMemo(() => {
         const gradient = resolveSkyGradientColors({

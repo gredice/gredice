@@ -54,6 +54,13 @@ function nextFontMockPlugin() {
 
 const squirrelCachingComponentTestPattern = /squirrel-caching\.spec\.tsx/;
 
+export const nativeWebGpuLaunchArgs = [
+    '--enable-unsafe-webgpu',
+    ...(process.platform === 'darwin'
+        ? ['--use-gl=angle', '--use-angle=metal']
+        : []),
+];
+
 export const config: PlaywrightTestConfig = {
     testDir: './',
     snapshotDir: './__snapshots__',
@@ -64,7 +71,14 @@ export const config: PlaywrightTestConfig = {
     workers: process.env.CI ? 1 : undefined,
     reporter,
     use: {
-        launchOptions: { args: blobGuardLaunchArgs() },
+        launchOptions: {
+            args: [
+                ...blobGuardLaunchArgs(),
+                ...(process.env.GREDICE_TEST_NATIVE_WEBGPU === '1'
+                    ? nativeWebGpuLaunchArgs
+                    : []),
+            ],
+        },
         baseURL: getPlaywrightBaseUrl(app),
         trace: 'on-first-retry',
         ctPort: getComponentTestPort(app),

@@ -14,6 +14,11 @@ import {
     cloudBandRules,
 } from './cloudBand';
 
+import {
+    createNativeCloudBand,
+    type createNativeCloudBandData,
+} from './nativeCloudBand';
+
 /**
  * The cloud band shader (GAME_ART.md "Weather > Clouds and overcast"): one
  * screen-space pass draws every band cloud and the overcast deck from soft
@@ -410,7 +415,13 @@ export function createCloudBandMaterial(
         clouds,
         octaves,
         overGarden,
-    }: { clouds: number; octaves: number; overGarden: boolean },
+        nativeData,
+    }: {
+        clouds: number;
+        octaves: number;
+        overGarden: boolean;
+        nativeData?: ReturnType<typeof createNativeCloudBandData>;
+    },
 ) {
     const passUniforms: CloudBandPassUniforms = {
         ...uniforms,
@@ -420,6 +431,18 @@ export function createCloudBandMaterial(
         uBottomNdc: { value: 0.4 },
         uHazeOn: { value: overGarden ? 0 : 1 },
     };
+    if (nativeData) {
+        return {
+            material: createNativeCloudBand(
+                passUniforms,
+                nativeData,
+                clouds,
+                octaves,
+                overGarden,
+            ),
+            uniforms: passUniforms,
+        };
+    }
     const material = new ShaderMaterial({
         name: overGarden ? 'CloudBandOverGarden' : 'CloudBand',
         transparent: true,

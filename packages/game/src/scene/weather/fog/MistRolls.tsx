@@ -14,6 +14,7 @@ import type { Stack } from '../../../types/Stack';
 import { resolveIslandFoggy } from '../../atmosphereLighting';
 import type { SceneBlockData } from '../../SceneBlockDataContext';
 import { useSceneRenderRequest, useSceneTimeUniform } from '../../SceneTime';
+import { isWebGpuRenderer } from '../../sceneRenderer';
 import { viewToWorld } from '../skyLayout';
 import { useWeatherFrame } from '../WeatherFrameContext';
 import { createMistRollGeometry } from './mistRollGeometry';
@@ -64,12 +65,13 @@ export function MistRolls({
 }) {
     const frame = useWeatherFrame();
     const camera = useThree((state) => state.camera);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const time = useSceneTimeUniform();
     const requestRender = useSceneRenderRequest();
 
     const { material, uniforms } = useMemo(
-        () => createMistRollMaterial(time),
-        [time],
+        () => createMistRollMaterial(time, native),
+        [native, time],
     );
     const mesh = useMemo(() => {
         const geometry = createMistRollGeometry();

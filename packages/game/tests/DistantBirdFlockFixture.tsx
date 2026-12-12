@@ -1,4 +1,4 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber/legacy';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DistantBirdFlocks } from '../src/scene/DistantBirdFlocks';
 import { createDistantBirdFlockWindow } from '../src/scene/distantBirdFlock';

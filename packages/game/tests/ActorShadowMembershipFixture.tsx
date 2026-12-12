@@ -1,5 +1,11 @@
-import { Canvas, useFrame } from '@react-three/fiber';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber/legacy';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import { InstancedMesh, Matrix4 } from 'three';
 import {
     ActorGroundingShadowProvider,
@@ -31,7 +37,7 @@ export function ActorShadowMembershipFixture({
             data-result={JSON.stringify(receipt)}
             style={{ width: 320, height: 240 }}
         >
-            <Canvas frameloop="always" camera={{ position: [0, 4, 4] }}>
+            <Canvas frameloop="never" camera={{ position: [0, 4, 4] }}>
                 <ActorGroundingShadowProvider enabled>
                     <Actor species="cow" x={Math.min(stage, 2)} />
                     {stage !== 0 && stage !== 4 && (
@@ -66,30 +72,34 @@ function SubmittedMembership({
     const lastStage = useRef(-1);
     // This isolated semantic fixture holds the reporting clock inside its
     // 250 ms interval. Canonical profiling clocks and windows are untouched.
-    const time = [0.1, 0.15, 0.2, 0.45, 0.46, 0.47][stage];
-    useFrame(({ clock }) => {
-        clock.elapsedTime = time;
-    }, -100);
-    useFrame(({ gl, scene, camera }) => {
-        gl.render(scene, camera);
-        if (lastStage.current === stage) return;
-        const mesh = scene.getObjectByName('ActorGroundingShadows');
-        if (!(mesh instanceof InstancedMesh)) return;
-        const expected = stage === 0 || stage === 4 ? 1 : 2;
-        if (mesh.count !== expected) return;
-        const metadata = readGameProfileMetadata();
-        const matrix = new Matrix4();
-        mesh.getMatrixAt(0, matrix);
-        lastStage.current = stage;
-        report({
-            stage,
-            instances: mesh.count,
-            calls: gl.info.render.calls,
-            triangles: gl.info.render.triangles,
-            firstX: matrix.elements[12],
-            species: metadata?.actorGroundingShadowSpeciesCounts ?? {},
-            updates: metadata?.actorGroundingShadowUpdateCount ?? -1,
-        });
-    }, 1);
+    const timestamp = [0, 50, 100, 350, 360, 370][stage];
+    const advance = useThree((state) => state.advance);
+    useEffect(() => {
+        advance(timestamp);
+    }, [advance, timestamp]);
+    useFrame(
+        ({ gl, scene, camera }) => {
+            gl.render(scene, camera);
+            if (lastStage.current === stage) return;
+            const mesh = scene.getObjectByName('ActorGroundingShadows');
+            if (!(mesh instanceof InstancedMesh)) return;
+            const expected = stage === 0 || stage === 4 ? 1 : 2;
+            if (mesh.count !== expected) return;
+            const metadata = readGameProfileMetadata();
+            const matrix = new Matrix4();
+            mesh.getMatrixAt(0, matrix);
+            lastStage.current = stage;
+            report({
+                stage,
+                instances: mesh.count,
+                calls: gl.info.render.calls,
+                triangles: gl.info.render.triangles,
+                firstX: matrix.elements[12],
+                species: metadata?.actorGroundingShadowSpeciesCounts ?? {},
+                updates: metadata?.actorGroundingShadowUpdateCount ?? -1,
+            });
+        },
+        { phase: 'render', priority: -1 },
+    );
     return null;
 }

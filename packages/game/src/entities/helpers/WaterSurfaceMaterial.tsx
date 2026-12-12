@@ -1,4 +1,3 @@
-import { MeshDistortMaterial } from '@react-three/drei';
 import { Color, DoubleSide, LinearSRGBColorSpace } from 'three';
 import { usePrefersReducedMotion } from '../../scene/IdleBreathingMotion';
 import {
@@ -9,6 +8,7 @@ import {
     litWaterSurfaceAlbedo,
     litWaterSurfaceRoughness,
 } from '../../scene/waterColorState';
+import { MeshDistortMaterial } from './AnimatedSurfaceMaterial';
 import {
     isTimeDrivenMaterialAnimationActive,
     resolveTimeDrivenMaterialSpeed,

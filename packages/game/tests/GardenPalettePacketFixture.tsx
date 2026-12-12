@@ -1,4 +1,4 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber/legacy';
 import { StrictMode, useCallback, useState } from 'react';
 import { GardenPalettePacketScene } from './GardenPalettePacketScene';
 import type {
@@ -39,9 +39,9 @@ export function GardenPalettePacketFixture({
                     orthographic
                     camera={{ position: [5, 5, 8], zoom: 55 }}
                     dpr={1}
-                    shadows
                     frameloop="always"
                     gl={{
+                        shadows: true,
                         alpha: false,
                         antialias: false,
                         preserveDrawingBuffer: true,

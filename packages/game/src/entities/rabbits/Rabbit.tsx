@@ -1,7 +1,6 @@
 'use client';
 
 import { resolveRabbitAppearanceVariant } from '@gredice/js/entityAppearanceVariants';
-import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
     type Euler,
@@ -22,6 +21,7 @@ import {
 } from '../../scene/idleBreathing';
 import {
     sceneFrameRates,
+    useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
 import type { EntityInstanceProps } from '../../types/runtime/EntityInstanceProps';
@@ -431,7 +431,7 @@ export function Rabbit({
     variant,
 }: EntityInstanceProps) {
     const gltf = useGameGLTF('Rabbit');
-    const clock = useThree((state) => state.clock);
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const { data: blockData } = useBlockData();
     const gameStateStore = useGameStateStore();
     const currentStackHeight = useStackHeight(stack, block);
@@ -555,11 +555,18 @@ export function Rabbit({
         group.rotation.y = homePlacement?.facingYaw ?? rotation * (Math.PI / 2);
         runtimeRef.current = makeSettledState(
             randomRef.current,
-            clock.getElapsedTime(),
+            readFrameElapsedSeconds(),
             'sniff',
         );
         nextFleeAttemptAtRef.current = Number.NEGATIVE_INFINITY;
-    }, [clock, homeX, homeY, homeZ, homePlacement?.facingYaw, rotation]);
+    }, [
+        readFrameElapsedSeconds,
+        homeX,
+        homeY,
+        homeZ,
+        homePlacement?.facingYaw,
+        rotation,
+    ]);
 
     useEffect(
         () => () => {
@@ -570,12 +577,12 @@ export function Rabbit({
         [rabbitModel.materials],
     );
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
@@ -754,11 +761,11 @@ export function Rabbit({
         }
     }, groupRef);
 
-    useFaunaRenderFrame(({ clock }, delta) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         if (shouldPoseRabbit() && rabbitModel.rig) {
             animateRabbitRig({
                 breathAmplitude,

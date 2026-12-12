@@ -2,9 +2,6 @@ import type { RootState } from '@react-three/fiber';
 
 type R3FRootFrameloopState = {
     frameloop: RootState['frameloop'];
-    internal: {
-        frames: number;
-    };
     setFrameloop: RootState['setFrameloop'];
 };
 
@@ -51,20 +48,11 @@ function suspendRootFrameloop(
     registration: R3FRootFrameloopVisibilityRegistration,
 ) {
     const state = registration.store.getState();
-    if (state.frameloop === 'never') {
-        state.internal.frames = 0;
-        registration.suspended = true;
-        return;
+    if (state.frameloop !== 'never') {
+        registration.resumeFrameloop = state.frameloop;
+        registration.rawSetFrameloop('never');
     }
-
-    registration.resumeFrameloop = state.frameloop;
-    // A module-global R3F invalidation may already have queued a frame. Clear
-    // it before switching modes so the pending global RAF cannot render this
-    // root after its runtime became invisible.
-    state.internal.frames = 0;
     registration.suspended = true;
-    registration.store.setState({ frameloop: 'never' });
-    registration.store.getState().internal.frames = 0;
 }
 
 function restoreRootFrameloop(
@@ -76,11 +64,7 @@ function restoreRootFrameloop(
 
     registration.suspended = false;
     if (registration.store.getState().frameloop === 'never') {
-        // R3F's public setFrameloop resets its Three clock. Restore the exact
-        // requested mode through direct state so elapsed time remains monotonic.
-        registration.store.setState({
-            frameloop: registration.resumeFrameloop,
-        });
+        registration.rawSetFrameloop(registration.resumeFrameloop);
     }
 }
 
@@ -103,7 +87,7 @@ function createRootFrameloopVisibilityRegistration({
         unsubscribeStore: () => undefined,
         visible: true,
     };
-    registration.brokerSetFrameloop = (frameloop) => {
+    registration.brokerSetFrameloop = (frameloop = 'always') => {
         if (!registration.visible) {
             registration.resumeFrameloop = frameloop;
             suspendRootFrameloop(registration);

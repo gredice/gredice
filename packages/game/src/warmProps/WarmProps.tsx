@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Frustum, Matrix4, Object3D, Plane, Ray, Vector3 } from 'three';
 import { updateGameProfileMetadata } from '../scene/gameProfileMetadata';
@@ -9,6 +9,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { useGameState } from '../useGameState';
 import { useWarmPropSources } from './WarmPropSources';
 import { createWarmPropMeshes } from './warmPropMeshes';
@@ -82,9 +83,10 @@ export function WarmProps({
         rain,
         snow: Math.max(snow, snowCoverage),
     });
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const meshes = useMemo(
-        () => createWarmPropMeshes(warmPropCaps[tier]),
-        [tier],
+        () => createWarmPropMeshes(warmPropCaps[tier], native),
+        [native, tier],
     );
     const scratch = useMemo(
         () => ({

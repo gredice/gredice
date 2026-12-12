@@ -817,12 +817,12 @@ export function Squirrel({
     }
 
     useFaunaFrame(
-        ({ clock }, delta) => {
+        ({ elapsed: frameElapsed }, delta) => {
             const group = groupRef.current;
             if (!group || despawnedRef.current || !visible) {
                 return;
             }
-            const sharedTime = fixedTime ?? clock.elapsedTime;
+            const sharedTime = fixedTime ?? frameElapsed;
             const lastTime = lastSharedTimeRef.current;
             lastSharedTimeRef.current = sharedTime;
             if (!reducedMotion)

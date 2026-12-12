@@ -1,4 +1,4 @@
-import { Line } from '@react-three/drei';
+import { Line } from '@react-three/drei/legacy';
 import { useMemo } from 'react';
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { useGameFlags } from '../GameFlagsContext';
