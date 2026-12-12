@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { __testUtils } from './socialAccountActions.ts';
+import * as actions from './socialAccountActions.ts';
+import {
+    normalizeAccountPayload,
+    validateAccountPayload,
+} from './socialAccountPayload.ts';
 
 test('validateAccountPayload accepts active social account', () => {
     const formData = new FormData();
@@ -17,8 +21,8 @@ test('validateAccountPayload accepts active social account', () => {
     );
     formData.set('status', 'active');
 
-    const payload = __testUtils.normalizeAccountPayload(formData);
-    const result = __testUtils.validateAccountPayload(payload);
+    const payload = normalizeAccountPayload(formData);
+    const result = validateAccountPayload(payload);
 
     assert.equal(result.ok, true);
     if (result.ok) {
@@ -38,8 +42,8 @@ test('validateAccountPayload rejects invalid provider account key', () => {
     formData.set('defaultDestination', '@gredice');
     formData.set('status', 'active');
 
-    const payload = __testUtils.normalizeAccountPayload(formData);
-    const result = __testUtils.validateAccountPayload(payload);
+    const payload = normalizeAccountPayload(formData);
+    const result = validateAccountPayload(payload);
 
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.state.errorCode, 'invalid_payload');
@@ -53,7 +57,7 @@ function socialSetup(provider: string, destination: string, allowed = '') {
     data.set('status', 'active');
     data.set('defaultDestination', destination);
     data.set('allowedDestinations', allowed);
-    return __testUtils.normalizeAccountPayload(data);
+    return normalizeAccountPayload(data);
 }
 
 test('normalizes pasted values without converting long identifiers to numbers', () => {
@@ -74,7 +78,7 @@ test('normalizes pasted values without converting long identifiers to numbers', 
         ['reddit', 'reddit.com/r/gardening/', 'gardening'],
         ['tiktok', 'https://www.tiktok.com/@gredice?lang=hr', '@gredice'],
     ]) {
-        const result = __testUtils.validateAccountPayload(
+        const result = validateAccountPayload(
             socialSetup(provider, input, `${input},\n${expected}`),
         );
         assert.ok(result.ok, provider);
@@ -96,12 +100,12 @@ test('rejects invalid destinations, mistakes in the list and conflicting default
         ['x', 'https://x.com/gredice/status/1', ''],
         ['tiktok', 'https://example.com/gredice', ''],
     ]) {
-        const result = __testUtils.validateAccountPayload(
+        const result = validateAccountPayload(
             socialSetup(provider, destination, allowed),
         );
         assert.equal(result.ok, false, provider);
     }
-    const listOnly = __testUtils.validateAccountPayload(
+    const listOnly = validateAccountPayload(
         socialSetup('reddit', '', 'r/test'),
     );
     assert.ok(listOnly.ok);
@@ -119,26 +123,30 @@ test('preserves legacy destinations on unrelated edits and checks the account id
         createdAt: new Date(),
         updatedAt: new Date(),
     } as const;
-    assert.ok(__testUtils.validateAccountPayload(payload, existing).ok);
+    assert.ok(validateAccountPayload(payload, existing).ok);
     assert.equal(
-        __testUtils.validateAccountPayload(
+        validateAccountPayload(
             { ...payload, providerAccountKey: 'other' },
             existing,
         ).ok,
         false,
     );
     assert.equal(
-        __testUtils.validateAccountPayload(
-            { ...payload, provider: 'instagram' },
-            existing,
-        ).ok,
+        validateAccountPayload({ ...payload, provider: 'instagram' }, existing)
+            .ok,
         false,
     );
     assert.equal(
-        __testUtils.validateAccountPayload(
+        validateAccountPayload(
             { ...payload, defaultDestination: '@invalid handle' },
             existing,
         ).ok,
         false,
     );
+});
+
+test('the social account server action module only exports async functions at runtime', () => {
+    for (const [name, action] of Object.entries(actions)) {
+        assert.equal(action.constructor.name, 'AsyncFunction', name);
+    }
 });
