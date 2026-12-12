@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { doubleGardenLightPoleBulbs } from '../entities/DoubleGardenLightPole';
 import {
     allGameAssetNames,
     gameAssetModels,
@@ -457,7 +458,7 @@ describe('generated garden decoration assets', () => {
         );
     });
 
-    it('keeps the double pole bulbs opposed along local X', () => {
+    it('centres each double pole light in its exposed bulb on opposite sides of the post', () => {
         const modelPath = fileURLToPath(
             new URL(
                 '../../../../apps/garden/public/assets/models/DoubleGardenLightPole.glb',
@@ -465,13 +466,28 @@ describe('generated garden decoration assets', () => {
             ),
         );
         const document = readGlbDocument(readFileSync(modelPath));
-        const left = getNodePositionBounds(
+        const shades = getNodePositionBounds(
             document,
-            'DoubleGardenLightPole_BulbLeft',
+            'DoubleGardenLightPole_Shades',
         );
-        const right = getNodePositionBounds(
-            document,
-            'DoubleGardenLightPole_BulbRight',
+        assert.equal(doubleGardenLightPoleBulbs.length, 2);
+        const [left, right] = doubleGardenLightPoleBulbs.map(
+            ({ node, position }) => {
+                const bounds = getNodePositionBounds(document, node);
+                const { minimum, maximum } = bounds;
+                const exposedCenter = [
+                    (minimum[0] + maximum[0]) / 2,
+                    (minimum[1] + shades.minimum[1]) / 2,
+                    (minimum[2] + maximum[2]) / 2,
+                ];
+                for (const [axis, value] of position.entries()) {
+                    assert.ok(
+                        Math.abs(value - exposedCenter[axis]) < 0.005,
+                        node,
+                    );
+                }
+                return bounds;
+            },
         );
 
         assert.ok(left.maximum[0] < 0);
