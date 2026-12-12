@@ -103,6 +103,7 @@ export function useDeliveryHandoffSync({
         () => ({
             getSnapshot: () => actionSyncRef.current.getSnapshot(),
             syncNow: async () => await actionSyncRef.current.syncNow(),
+            retry: (operationId) => actionSyncRef.current.retry(operationId),
             enqueueVerificationScan: async (
                 targetStopId,
                 tracePath,

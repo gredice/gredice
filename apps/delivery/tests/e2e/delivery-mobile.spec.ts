@@ -171,6 +171,67 @@ test('decodes two camera labels in one session and releases the video track', as
     ).toBeEnabled();
 });
 
+function scannedHandoffManifest(scanned: ReadonlySet<number>) {
+    const manifest = driverHandoffManifest();
+    return {
+        ...manifest,
+        items: manifest.items.map((item) =>
+            scanned.has(item.stopId)
+                ? {
+                      ...item,
+                      state: 'scanned',
+                      verifiedAt: new Date().toISOString(),
+                  }
+                : item,
+        ),
+        scannedCount: scanned.size,
+        unverifiedCount: manifest.items.length - scanned.size,
+    };
+}
+
+function handoffScan(body: unknown) {
+    if (
+        !body ||
+        typeof body !== 'object' ||
+        !('mutations' in body) ||
+        !Array.isArray(body.mutations) ||
+        body.mutations.length !== 1
+    )
+        throw new Error('Missing handoff operation');
+    const mutation: unknown = body.mutations[0];
+    if (
+        !mutation ||
+        typeof mutation !== 'object' ||
+        !('tracePath' in mutation) ||
+        typeof mutation.tracePath !== 'string' ||
+        !('clientOperationId' in mutation) ||
+        typeof mutation.clientOperationId !== 'string'
+    )
+        throw new Error('Invalid handoff scan');
+    return {
+        clientOperationId: mutation.clientOperationId,
+        tracePath: mutation.tracePath,
+    };
+}
+
+function scanReceipt(clientOperationId: string, stopId: number) {
+    return {
+        results: [
+            {
+                clientOperationId,
+                retryAttempt: 0,
+                replayed: false,
+                result: {
+                    kind: 'scan',
+                    outcome: 'applied',
+                    affectedStopIds: [stopId],
+                    itemState: 'scanned',
+                },
+            },
+        ],
+    };
+}
+
 test('scanned labels reach the current handoff and a reviewed delivery needs no override', async ({
     page,
     baseURL,
@@ -185,41 +246,10 @@ test('scanned labels reach the current handoff and a reviewed delivery needs no 
     const scanned = new Set<number>();
     await page.route('**/stops/101/handoff/mutations', async (route) => {
         if (route.request().method() === 'GET') {
-            const manifest = driverHandoffManifest();
-            await route.fulfill({
-                json: {
-                    ...manifest,
-                    items: manifest.items.map((item) =>
-                        scanned.has(item.stopId)
-                            ? {
-                                  ...item,
-                                  state: 'scanned',
-                                  verifiedAt: new Date().toISOString(),
-                              }
-                            : item,
-                    ),
-                    scannedCount: scanned.size,
-                    unverifiedCount: manifest.items.length - scanned.size,
-                },
-            });
+            await route.fulfill({ json: scannedHandoffManifest(scanned) });
             return;
         }
-        const body: unknown = route.request().postDataJSON();
-        if (
-            !body ||
-            typeof body !== 'object' ||
-            !('mutations' in body) ||
-            !Array.isArray(body.mutations)
-        )
-            throw new Error('Missing handoff operation');
-        const mutation: unknown = body.mutations[0];
-        if (
-            !mutation ||
-            typeof mutation !== 'object' ||
-            !('tracePath' in mutation) ||
-            !('clientOperationId' in mutation)
-        )
-            throw new Error('Invalid handoff scan');
+        const mutation = handoffScan(route.request().postDataJSON());
         const stopId = deliveries.find(
             (item) => item.harvest.tracePath === mutation.tracePath,
         )?.stopId;
@@ -227,21 +257,7 @@ test('scanned labels reach the current handoff and a reviewed delivery needs no 
             throw new Error('Unexpected handoff scan');
         scanned.add(stopId);
         await route.fulfill({
-            json: {
-                results: [
-                    {
-                        clientOperationId: mutation.clientOperationId,
-                        retryAttempt: 0,
-                        replayed: false,
-                        result: {
-                            kind: 'scan',
-                            outcome: 'applied',
-                            affectedStopIds: [stopId],
-                            itemState: 'scanned',
-                        },
-                    },
-                ],
-            },
+            json: scanReceipt(mutation.clientOperationId, stopId),
         });
     });
     await page.goto('/');
@@ -359,7 +375,7 @@ test('the customer map expires offline and a confirmed receipt replaces it on re
     await expect(map).toHaveCount(0);
 });
 
-test('two tabs show a failed handoff without retrying each other’s notifications', async ({
+test('two tabs retry a failed handoff only on a deliberate rescan with the original operation', async ({
     page,
     context,
     baseURL,
@@ -368,14 +384,27 @@ test('two tabs show a failed handoff without retrying each other’s notificatio
     await context.route('**/api/dashboard**', (route) =>
         route.fulfill({ json: driverActiveDashboard('driver') }),
     );
-    let attempts = 0;
+    const attempts: unknown[] = [];
+    const scanned = new Set<number>();
+    let repeatRequested = false;
+    let manifestReadAfterReceipt = false;
     await context.route('**/stops/101/handoff/mutations', async (route) => {
-        if (route.request().method() === 'GET')
-            return route.fulfill({ json: driverHandoffManifest() });
-        attempts++;
+        if (route.request().method() === 'GET') {
+            if (scanned.size) manifestReadAfterReceipt = true;
+            return route.fulfill({ json: scannedHandoffManifest(scanned) });
+        }
+        const body: unknown = route.request().postDataJSON();
+        const mutation = handoffScan(body);
+        attempts.push(body);
+        if (repeatRequested && attempts.length === 2) {
+            scanned.add(101);
+            return route.fulfill({
+                json: scanReceipt(mutation.clientOperationId, 101),
+            });
+        }
         // Bound requests even if the feedback loop regresses.
         await route.fulfill({
-            status: attempts === 1 ? 503 : 409,
+            status: attempts.length === 1 ? 503 : 409,
             json: { code: 'test-failure' },
         });
     });
@@ -389,12 +418,16 @@ test('two tabs show a failed handoff without retrying each other’s notificatio
     await page.evaluate(() =>
         Object.defineProperty(navigator, 'mediaDevices', { value: undefined }),
     );
-    await page.getByRole('button', { name: 'Provjeri QR kodove' }).tap();
-    await page
-        .getByLabel('Ručni unos')
-        .fill('https://www.gredice.com/trag/tomato-quality-4146');
-    await page.getByRole('button', { name: 'Dodaj kod' }).tap();
-    await page.getByRole('button', { name: 'Završi provjeru' }).tap();
+    async function scanTomato() {
+        await page.getByRole('button', { name: 'Provjeri QR kodove' }).tap();
+        await page
+            .getByLabel('Ručni unos')
+            .fill('https://www.gredice.com/trag/tomato-quality-4146');
+        repeatRequested = attempts.length === 1;
+        await page.getByRole('button', { name: 'Dodaj kod' }).tap();
+        await page.getByRole('button', { name: 'Završi provjeru' }).tap();
+    }
+    await scanTomato();
     for (const tab of [peer, page]) {
         await expect(
             tab.getByText('Slanje nije uspjelo', { exact: true }),
@@ -403,5 +436,24 @@ test('two tabs show a failed handoff without retrying each other’s notificatio
             tab.getByRole('button', { name: 'Dostavi 2 · dalje' }),
         ).toBeEnabled();
     }
-    expect(attempts).toBe(1);
+    expect(attempts).toHaveLength(1);
+    expect(handoffScan(attempts[0]).tracePath).toBe(
+        '/trag/tomato-quality-4146',
+    );
+    await scanTomato();
+    await expect.poll(() => manifestReadAfterReceipt).toBe(true);
+    for (const tab of [peer, page]) {
+        const item = tab
+            .getByRole('list', { name: 'Urodi na ovoj stanici' })
+            .getByRole('listitem')
+            .filter({ hasText: 'Rajčica Roma' });
+        await expect(
+            item.getByText('Provjereno', { exact: true }),
+        ).toBeVisible();
+        await expect(item).not.toContainText(
+            /Slanje nije uspjelo|Čeka slanje|Šalje se/,
+        );
+    }
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toEqual(attempts[0]);
 });

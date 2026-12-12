@@ -105,14 +105,17 @@ operation identifier is safe even if the first response was lost.
 
 The client gives dashboard, manifest and queued action requests 15 seconds
 including the response body. A timeout leaves the saved write unconfirmed.
-Other tabs observe failed scans without repeatedly resending them. A reconnect
-or explicit retry can replay the saved operation. After partial completion
+Other tabs observe failed scans without repeatedly resending them. To retry a
+failed scan, reopen the scanner and read the same label. The app reuses its
+original operation ID. A reconnect can also replay failed scans. After partial completion
 only actionable requests matching both stop and request ID remain in the
 review and bulk controls.
 
 Hiding the page releases the scanner camera. Returning to an open scanner
 resumes capture with the existing scan history and manual input. Closing the
-scanner also releases a camera granted after the dialog closed.
+scanner also releases a camera granted after the dialog closed. Once permission
+is granted, a ten-second playback timeout or an interrupted video track
+releases the camera and leaves manual entry available.
 
 ## Customer handoff receipt
 
