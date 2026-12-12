@@ -2,10 +2,19 @@
 
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Clear, Link, Paperclip } from '@gredice/ui/icons';
+import { Camera, Clear, Link } from '@gredice/ui/icons';
 import { Progress } from '@gredice/ui/Progress';
 import { upload } from '@vercel/blob/client';
-import { type ChangeEvent, useId, useRef, useState } from 'react';
+import {
+    type ChangeEvent,
+    type Dispatch,
+    type SetStateAction,
+    useId,
+    useRef,
+    useState,
+} from 'react';
+
+import { mediaLines } from './composerModel';
 
 type UploadItemStatus = 'pending' | 'uploading' | 'uploaded' | 'failed';
 
@@ -20,7 +29,8 @@ type UploadItem = {
 };
 
 type SocialMediaUploadFieldProps = {
-    name?: string;
+    mediaUrlsText: string;
+    setMediaUrlsText: Dispatch<SetStateAction<string>>;
     provider: string;
     providerAccountKey: string;
     isUploading: boolean;
@@ -92,21 +102,14 @@ function clampUploadProgress(progress: number) {
     return Math.max(0, Math.min(100, Math.round(progress)));
 }
 
-function parseMediaUrlLines(value: string) {
-    return value
-        .split(/\r?\n/)
-        .map((entry) => entry.trim())
-        .filter(Boolean);
-}
-
 function appendMediaUrl(value: string, url: string) {
-    const urls = parseMediaUrlLines(value);
+    const urls = mediaLines(value);
     if (!urls.includes(url)) urls.push(url);
     return urls.join('\n');
 }
 
 function removeMediaUrl(value: string, url: string) {
-    return parseMediaUrlLines(value)
+    return mediaLines(value)
         .filter((entry) => entry !== url)
         .join('\n');
 }
@@ -145,7 +148,8 @@ function getUploadItemStatusClassName(uploadItem: UploadItem) {
 }
 
 export function SocialMediaUploadField({
-    name = 'mediaUrls',
+    mediaUrlsText,
+    setMediaUrlsText,
     provider,
     providerAccountKey,
     isUploading,
@@ -153,11 +157,10 @@ export function SocialMediaUploadField({
 }: SocialMediaUploadFieldProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaId = useId();
-    const [mediaUrlsText, setMediaUrlsText] = useState('');
     const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
     const [showLinks, setShowLinks] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const mediaUrlCount = parseMediaUrlLines(mediaUrlsText).length;
+    const mediaUrlCount = mediaLines(mediaUrlsText).length;
 
     function updateUploadItem(
         uploadItemId: string,
@@ -348,9 +351,7 @@ export function SocialMediaUploadField({
                     size="sm"
                     variant="plain"
                     className="px-2"
-                    startDecorator={
-                        <Paperclip className="size-4" aria-hidden />
-                    }
+                    startDecorator={<Camera className="size-4" aria-hidden />}
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploading}
                 >
@@ -380,14 +381,13 @@ export function SocialMediaUploadField({
                 </label>
                 <textarea
                     id={textareaId}
-                    name={name}
                     rows={2}
                     placeholder="Jedna poveznica po retku"
                     className="block w-full resize-y rounded-md border bg-field p-2 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                     value={mediaUrlsText}
                     onChange={(event) => {
                         const text = event.target.value;
-                        const links = parseMediaUrlLines(text);
+                        const links = mediaLines(text);
                         setMediaUrlsText(text);
                         setUploadItems((items) =>
                             items.filter(

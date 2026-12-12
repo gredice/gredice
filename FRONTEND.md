@@ -121,6 +121,12 @@ compatibility, and dependency-audit decisions.
   status per account. Keep the platform catalog in Settings. Social publishing
   shows connected channels, a queue and post history. Filter by provider and
   account key before paging. Processing the queue applies to every channel.
+  The composer shares a caption, media and delivery time across selected
+  channels. Resolve each destination, format and caption override separately
+  for both preview and submission. Validate the entire selection before
+  writing posts. Retain only confirmed failures for explicit retries.
+  Reschedule or cancel only pending posts. Claim a due post atomically before
+  delivery, since the admin action and automatic processing can overlap.
   Keep provider setup help available on both the add and edit pages. Use
   provider-specific destination fields and share normalization and validation
   with the server actions. Setup

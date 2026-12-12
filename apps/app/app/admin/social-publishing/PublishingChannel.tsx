@@ -11,12 +11,12 @@ import {
 import { KnownPages } from '../../../src/KnownPages';
 import { getSocialProviderDefinition } from '../../../src/social/providers/definitions';
 import { socialAccountStatuses } from '../settings/integrations/social/_components/SocialAccountLink';
-import { SocialIntegrationIcon } from '../settings/integrations/social/_components/SocialIntegrationIcon';
 import {
     settingsSectionHref,
     settingsSections,
 } from '../settings/settingsSections';
 import { PublishingAvatar } from './PublishingAvatar';
+import { PublishingProviderIcon } from './PublishingProviderIcon';
 import {
     type PublishingAccount,
     type PublishingFeed,
@@ -104,7 +104,7 @@ export function PublishingChannel({
                             href={publishingHref(channel.id, view)}
                             className="gap-2"
                         >
-                            <SocialIntegrationIcon
+                            <PublishingProviderIcon
                                 provider={channel.provider}
                                 className="size-5 shrink-0"
                             />

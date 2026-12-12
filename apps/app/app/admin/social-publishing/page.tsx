@@ -1,6 +1,7 @@
 import { listSocialAccounts, listSocialPosts } from '@gredice/storage';
 import { auth } from '../../../lib/auth/auth';
 import {
+    changeSocialPostScheduleAction,
     processSocialPublishingQueueAction,
     publishSocialPostAction,
 } from '../../(actions)/socialPublishActions';
@@ -62,6 +63,7 @@ export default async function SocialPublishingPage({
             handoff={handoff}
             invalidPlan={params.plan !== undefined && !handoff}
             publishAction={publishSocialPostAction}
+            changeSchedule={changeSocialPostScheduleAction}
             processQueueAction={processSocialPublishingQueueAction}
         />
     );

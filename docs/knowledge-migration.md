@@ -73,7 +73,7 @@ Calculated values are read-only and recomputed for display. Reconcile important 
 
 Administrators can also open these workflows from mapped database pages, scoped to the current section. On both boards, add a card in a lane, edit its properties, drag it to another status or reorder it with the arrow controls. Collapse individual lanes or scroll through them independently. On phones, swipe between lanes or use the column selector. The social calendar starts with an agenda on narrow screens. Switch to **Kalendar** for the month grid. The browser remembers the view, month, collapsed lanes and selected status or priority filters. It does not store planner search terms or owner names. Card order persists independently of the page tree and calendar. Changing a status or date never schedules or sends a post.
 
-Open a review-ready caption in **Društvene objave** at `/admin/social-publishing` for one supported channel at a time. Review the destination, supply any public media and explicitly submit in the composer. Private attachments, notes and dates stay in the planner. Update the editorial status and published URL manually after delivery.
+Open a review-ready caption in **Društvene objave** at `/admin/social-publishing` for one planned channel or choose **Pripremi za sve podržane kanale** to prepare all supported channels selected in the plan. Review each destination, supply any public media and explicitly submit in the composer. Private attachments, notes and dates stay in the planner. Update the editorial status and published URL manually after delivery.
 
 ## Prepare a copy
 

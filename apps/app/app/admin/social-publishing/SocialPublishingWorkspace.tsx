@@ -6,9 +6,11 @@ import {
     CalendarDays,
     Globe,
     Inbox,
+    Layers,
     Send,
     Sprout,
     Success,
+    Warning,
 } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
@@ -16,6 +18,7 @@ import { cx } from '@gredice/ui/utils';
 import { useState, useTransition } from 'react';
 import { KnownPages } from '../../../src/KnownPages';
 import type {
+    changeSocialPostScheduleAction,
     processSocialPublishingQueueAction,
     publishSocialPostAction,
 } from '../../(actions)/socialPublishActions';
@@ -26,9 +29,20 @@ import {
 } from '../settings/settingsSections';
 import type { planHandoff } from '../social-planner/socialPlannerModel';
 import { PublishingChannel } from './PublishingChannel';
-import type { PublishingAccount, PublishingFeed } from './publishingModel';
+import type {
+    PublishingAccount,
+    PublishingFeed,
+    PublishingPost,
+} from './publishingModel';
 import { SocialPostTimeline } from './SocialPostTimeline';
 import { SocialPublishingComposer } from './SocialPublishingComposer';
+
+const tabIcons = {
+    queue: CalendarDays,
+    sent: Send,
+    failed: Warning,
+    all: Layers,
+};
 
 type WorkspaceProps = {
     accounts: PublishingAccount[];
@@ -37,6 +51,7 @@ type WorkspaceProps = {
     invalidPlan?: boolean;
     publishAction: typeof publishSocialPostAction;
     processQueueAction: typeof processSocialPublishingQueueAction;
+    changeSchedule: typeof changeSocialPostScheduleAction;
 };
 
 export function SocialPublishingWorkspace({
@@ -46,10 +61,12 @@ export function SocialPublishingWorkspace({
     invalidPlan,
     publishAction,
     processQueueAction,
+    changeSchedule,
 }: WorkspaceProps) {
     const [composer, setComposer] = useState<SubmissionIntent | null>(
         handoff ? 'queue' : null,
     );
+    const [copy, setCopy] = useState<PublishingPost>();
     const [fromPlan, setFromPlan] = useState(handoff);
     const [processing, startProcessing] = useTransition();
     const [notice, setNotice] = useState<{ ok: boolean; message: string }>();
@@ -112,35 +129,42 @@ export function SocialPublishingWorkspace({
                     aria-label="Status objava"
                     className="-mb-px flex min-w-0 items-center justify-between gap-1 overflow-x-auto @md/publishing:justify-start @md/publishing:gap-4"
                 >
-                    {feed.tabs.map(({ key, label, count, href }) => (
-                        <Link
-                            key={key}
-                            href={href}
-                            prefetch={false}
-                            scroll={false}
-                            aria-current={
-                                feed.view.key === key ? 'page' : undefined
-                            }
-                            className={cx(
-                                'flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 py-3 text-xs font-medium outline-offset-[-3px] @md/publishing:gap-2 @md/publishing:px-2 @md/publishing:text-sm',
-                                feed.view.key === key
-                                    ? 'border-brand text-foreground'
-                                    : 'border-transparent text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {label}
-                            <span
+                    {feed.tabs.map(({ key, label, count, href }) => {
+                        const Icon = tabIcons[key];
+                        return (
+                            <Link
+                                key={key}
+                                href={href}
+                                prefetch={false}
+                                scroll={false}
+                                aria-current={
+                                    feed.view.key === key ? 'page' : undefined
+                                }
                                 className={cx(
-                                    'rounded-full bg-muted px-1.5 text-xs leading-5 tabular-nums',
-                                    key === 'failed' &&
-                                        count &&
-                                        'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
+                                    'flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 py-3 text-xs font-medium outline-offset-[-3px] @md/publishing:gap-2 @md/publishing:px-2 @md/publishing:text-sm',
+                                    feed.view.key === key
+                                        ? 'border-brand text-foreground'
+                                        : 'border-transparent text-muted-foreground hover:text-foreground',
                                 )}
                             >
-                                {count}
-                            </span>
-                        </Link>
-                    ))}
+                                <Icon
+                                    aria-hidden
+                                    className="hidden size-4 @lg/publishing:block"
+                                />
+                                {label}
+                                <span
+                                    className={cx(
+                                        'rounded-full bg-muted px-1.5 text-xs leading-5 tabular-nums',
+                                        key === 'failed' &&
+                                            count &&
+                                            'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
+                                    )}
+                                >
+                                    {count}
+                                </span>
+                            </Link>
+                        );
+                    })}
                 </nav>
                 {!empty && (
                     <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
@@ -255,7 +279,20 @@ export function SocialPublishingWorkspace({
                     )}
                 </div>
             ) : (
-                <SocialPostTimeline feed={feed} accounts={accounts} />
+                <SocialPostTimeline
+                    changeSchedule={async (change) => {
+                        setNotice(undefined);
+                        const result = await changeSchedule(change);
+                        if (result.ok) setNotice(result);
+                        return result;
+                    }}
+                    feed={feed}
+                    accounts={accounts}
+                    onCopy={(post) => {
+                        setCopy(post);
+                        setComposer('queue');
+                    }}
+                />
             )}
 
             {composer && (
@@ -263,11 +300,13 @@ export function SocialPublishingWorkspace({
                     accounts={accounts}
                     account={feed.account}
                     handoff={fromPlan}
+                    copy={copy}
                     initialIntent={composer}
                     publishAction={publishAction}
                     onClose={(result) => {
                         setComposer(null);
                         setFromPlan(null);
+                        setCopy(undefined);
                         if (result) setNotice(result);
                     }}
                 />

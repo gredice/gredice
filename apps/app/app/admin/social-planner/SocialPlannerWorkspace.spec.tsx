@@ -203,6 +203,45 @@ test('handoff waits for a successful save and navigates with IDs only', async ({
         ]);
 });
 
+test('a saved plan can open all supported channels together on a phone', async ({
+    mount,
+    page,
+}) => {
+    const routes: string[] = [];
+    await page.setViewportSize({ width: 360, height: 740 });
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            openComposer={(url) => routes.push(url)}
+        />,
+    );
+    await page.getByRole('tab', { name: 'Popis' }).click();
+    await page
+        .getByRole('tabpanel', { name: 'Popis' })
+        .getByRole('button', { name: /Čili/ })
+        .click();
+    const modal = page.getByRole('dialog');
+    const all = modal.getByRole('button', {
+        name: /Pripremi za sve podržane kanale/,
+    });
+    await modal.getByRole('checkbox', { name: 'Story' }).click();
+    await expect(all).toContainText('(2)');
+    const facebook = modal.getByRole('checkbox', { name: 'Facebook' });
+    await facebook.click();
+    await expect(all).toHaveCount(0);
+    await facebook.click();
+    const caption = modal.getByLabel('Tekst za objavu');
+    await caption.fill('/api/knowledge/files/photo');
+    await expect(all).toHaveCount(0);
+    await caption.fill('Jutarnja berba');
+    await all.click();
+    await expect
+        .poll(() => routes)
+        .toEqual([
+            '/admin/social-publishing?plan=example&channel=all&version=8',
+        ]);
+});
+
 test('read-only sections do not offer writes or a composer handoff', async ({
     mount,
     page,
