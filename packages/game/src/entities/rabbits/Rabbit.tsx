@@ -40,6 +40,7 @@ import {
     useFaunaFrame,
     useFaunaRenderFrame,
 } from '../animals/FaunaRuntimeProvider';
+import { rigidFaunaDetails } from '../animals/rigidFaunaBatches';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { requestPathfinding } from '../pathfinding/pathfindingClient';
 import { usePathfindingTask } from '../pathfinding/usePathfinding';
@@ -488,7 +489,10 @@ export function Rabbit({
             scene,
         };
     }, [gltf.scene, palette]);
-    const shouldPoseRabbit = useFaunaActorCulling(rabbitModel.scene);
+    const shouldPoseRabbit = useFaunaActorCulling(
+        rabbitModel.scene,
+        rigidFaunaDetails(gltf.scene, 'Rabbit'),
+    );
     const breathAmplitude = useAnimalIdleBreathingAmplitude();
     // Each rabbit breathes in its own phase, keyed to its home tile.
     const breathSeed = idleBreathingSeed(stack.position.x, stack.position.z);

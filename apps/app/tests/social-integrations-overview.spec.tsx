@@ -419,3 +419,52 @@ test('WhatsApp distinguishes the recipient from a missing sender ID', async ({
         await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(360);
 });
+
+for (const provider of ['instagram', 'facebook'] as const) {
+    test(`${provider} checks a Buffer channel and preserves direct settings separately`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({
+            width: provider === 'instagram' ? 390 : 1024,
+            height: 900,
+        });
+        await mount(
+            <SocialIntegrationsOverviewStory mode="add" provider={provider} />,
+        );
+        const direct = page.getByLabel(
+            provider === 'instagram'
+                ? 'ID Instagram računa'
+                : 'ID Facebook stranice',
+        );
+        await direct.fill('12345');
+        await page.getByRole('radio', { name: 'Putem Buffera' }).check();
+        await expect(page.getByText('Graph API Explorer')).toHaveCount(0);
+        const field = page.getByLabel('Poveznica na kanal u Bufferu');
+        await expect(field).toHaveValue('');
+        await field.fill('12345');
+        await expect(page.getByRole('alert')).toContainText('Bufferu');
+        const url =
+            'https://publish.buffer.com/channels/0123456789abcdef12345678/settings';
+        await field.fill(url);
+        await expect(
+            page.getByRole('link', { name: 'Otvori kanal', exact: true }),
+        ).toHaveAttribute('href', url);
+        await page.getByLabel('Naziv računa').fill('Gredice');
+        await page
+            .getByRole('button', { name: 'Provjeri postavke poslužitelja' })
+            .click();
+        const result = page.getByRole('status', { name: 'Provjera postavki' });
+        await expect(result).toContainText(
+            provider === 'instagram'
+                ? 'Instagram kanal povezan'
+                : 'Facebook kanal povezan',
+        );
+        await expect(result).not.toContainText('Direct Post');
+        await page.getByRole('radio', { name: 'Izravno putem Mete' }).check();
+        await expect(direct).toHaveValue('12345');
+        await expect(result).not.toContainText('kanal povezan');
+        await page.getByRole('radio', { name: 'Putem Buffera' }).check();
+        await expect(field).toHaveValue(url);
+    });
+}

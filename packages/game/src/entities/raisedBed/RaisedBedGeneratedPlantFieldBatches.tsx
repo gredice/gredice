@@ -1,7 +1,7 @@
 'use client';
 
 import { calculatePlantsPerField } from '@gredice/js/plants';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     memo,
     useCallback,
@@ -55,6 +55,7 @@ import {
 } from '../../scene/generatedPlantProfileMetrics';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
 import { useGardenInitialQuery } from '../../scene/useGardenInitialQuery';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useGameState } from '../../useGameState';
@@ -77,6 +78,10 @@ import {
     resolveLegacyGeneratedPlantDetailBudget,
 } from './generatedPlantDetailBudget';
 import {
+    type GeneratedPlantCardField,
+    getGeneratedPlantFieldSignatures,
+} from './generatedPlantFieldCards';
+import {
     buildGeneratedPlantRaisedBedBounds,
     getGeneratedPlantBatchKey,
     isGeneratedPlantRaisedBedGroupVisible,
@@ -87,10 +92,7 @@ import {
     RaisedBedGeneratedPlantBatch,
     type RaisedBedGeneratedPlantBatchInstance,
 } from './RaisedBedGeneratedPlantBatch';
-import {
-    RaisedBedGeneratedPlantClusterBatch,
-    type RaisedBedGeneratedPlantClusterField,
-} from './RaisedBedGeneratedPlantClusterBatch';
+import { RaisedBedGeneratedPlantClusterBatch } from './RaisedBedGeneratedPlantClusterBatch';
 import { mockPlantPresetLabelsBySortId } from './RaisedBedPlantField';
 import { resolveRaisedBedProtectiveCoverPositions } from './raisedBedAgrotextileRewards';
 import {
@@ -114,16 +116,11 @@ type DisplayedRaisedBedField = {
     plantSowDate?: string | null;
 };
 
-type GeneratedPlantField = {
+type GeneratedPlantField = GeneratedPlantCardField & {
     approximatePlantHeight: number;
     blockId: string;
-    definition: ResolvedInGamePlantPreset['definition'];
-    fieldKey: string;
-    instances: RaisedBedGeneratedPlantBatchInstance[];
     position: readonly [number, number, number];
     raisedBedId: number;
-    renderVariant: string;
-    visualStage: RaisedBedPlantVisualStage;
 };
 
 type GeneratedPlantBatch = {
@@ -138,7 +135,7 @@ type GeneratedPlantBatch = {
 
 type GeneratedPlantClusterBatch = {
     batchKey: string;
-    fields: RaisedBedGeneratedPlantClusterField[];
+    fields: GeneratedPlantCardField[];
     lodLevel: Exclude<PlantLodLevel, 'near'>;
     signature: string;
 };
@@ -229,17 +226,6 @@ function areDetailBudgetStatsEqual(
 
 function getFieldRenderKey(blockId: string, field: DisplayedRaisedBedField) {
     return `${blockId}:${field.id ?? 'field'}:${field.positionIndex}:${field.plantSortId ?? 'sort'}`;
-}
-
-function getGeneratedPlantInstanceSignature(
-    instance: RaisedBedGeneratedPlantBatchInstance,
-) {
-    return [
-        instance.seed,
-        instance.generation,
-        instance.scale,
-        ...instance.position,
-    ].join(':');
 }
 
 function getFieldPosition({
@@ -501,7 +487,7 @@ function useGeneratedPlantFieldLods({
             }
 
             // Camera callbacks may arrive several times in one frame. They can
-            // demote immediately, but only useFrame spends the promotion budget.
+            // demote immediately, but only the frame job spends the promotion budget.
             // Focused fields retain their immediate, exact close-up path.
             const allocation = allocateGeneratedPlantDetailBudget(requests, {
                 instanceBudget: detailInstanceBudget,
@@ -594,7 +580,7 @@ function useGeneratedPlantFieldLods({
         return gameCamera.subscribe(() => updateLods());
     }, [gameCamera, updateLods]);
 
-    useFrame(
+    useSceneFrameJob(
         () => {
             const zoomingOut = camera.zoom < previousFrameZoom.current;
             previousFrameZoom.current = camera.zoom;
@@ -1062,7 +1048,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
     useEffect(() => () => spriteAtlas.dispose(), [spriteAtlas]);
     // Collect changes from every card batch after the priority-90 camera
     // updates. A scene shares one sheet, including pending 3D promotions.
-    useFrame(({ renderer }) => spriteAtlas.flushUploads(renderer), {
+    useSceneFrameJob(({ renderer }) => spriteAtlas.flushUploads(renderer), {
         priority: 91,
     });
     const generatedPlantInstanceCount = useMemo(
@@ -1156,35 +1142,26 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 continue;
             }
 
-            const focused =
-                focusActive && field.raisedBedId === selectedRaisedBedId;
+            const signatures = getGeneratedPlantFieldSignatures(field);
             if (lod.level !== 'near') {
                 const batchKey = lod.level;
-                const clusterBatch = clusterBatchMap.get(batchKey);
-                const clusterField = {
-                    definition: field.definition,
-                    fieldKey: field.fieldKey,
-                    flowerGrowth: field.visualStage.flowerGrowth,
-                    fruitGrowth: field.visualStage.fruitGrowth,
-                    instances: field.instances,
-                    renderVariant: field.renderVariant,
-                    showFlowers: field.visualStage.showFlowers,
-                    showProduce: field.visualStage.showProduce,
-                } satisfies RaisedBedGeneratedPlantClusterField;
-
-                if (clusterBatch) {
-                    clusterBatch.fields.push(clusterField);
-                } else {
-                    clusterBatchMap.set(batchKey, {
+                let clusterBatch = clusterBatchMap.get(batchKey);
+                if (!clusterBatch) {
+                    clusterBatch = {
                         batchKey,
-                        fields: [clusterField],
+                        fields: [],
                         lodLevel: lod.level,
-                        signature: '',
-                    });
+                        signature: lod.level,
+                    };
+                    clusterBatchMap.set(batchKey, clusterBatch);
                 }
+                clusterBatch.fields.push(field);
+                clusterBatch.signature += `|${signatures.cluster}`;
                 continue;
             }
 
+            const focused =
+                focusActive && field.raisedBedId === selectedRaisedBedId;
             const batchKey = getGeneratedPlantBatchKey({
                 focused,
                 lodLevel: 'near',
@@ -1194,54 +1171,40 @@ export function RaisedBedGeneratedPlantFieldBatches({
             let batch = detailedBatchMap.get(batchKey);
 
             if (!batch) {
+                const taskPriority = focused
+                    ? 'focused'
+                    : focusActive
+                      ? 'background'
+                      : 'normal';
                 batch = {
                     batchKey,
                     definition: field.definition,
                     instances: [],
                     lodLevel: 'near',
-                    signature: '',
-                    taskPriority: focused
-                        ? 'focused'
-                        : focusActive
-                          ? 'background'
-                          : 'normal',
+                    signature: [
+                        'near',
+                        field.definition.name,
+                        taskPriority,
+                        field.visualStage.key,
+                        field.visualStage.flowerGrowth,
+                        field.visualStage.fruitGrowth,
+                        field.visualStage.showFlowers,
+                        field.visualStage.showProduce,
+                    ].join('|'),
+                    taskPriority,
                     visualStage: field.visualStage,
                 };
                 detailedBatchMap.set(batchKey, batch);
             }
 
             batch.instances.push(...field.instances);
+            if (field.instances.length)
+                batch.signature += `|${signatures.instances}`;
         }
 
         return {
-            clusterBatches: Array.from(clusterBatchMap.values(), (batch) => ({
-                ...batch,
-                signature: [
-                    batch.lodLevel,
-                    ...batch.fields.flatMap((field) => [
-                        field.fieldKey,
-                        field.definition.name,
-                        field.renderVariant,
-                        ...field.instances.map(
-                            getGeneratedPlantInstanceSignature,
-                        ),
-                    ]),
-                ].join('|'),
-            })),
-            detailedBatches: Array.from(detailedBatchMap.values(), (batch) => ({
-                ...batch,
-                signature: [
-                    batch.lodLevel,
-                    batch.definition.name,
-                    batch.taskPriority,
-                    batch.visualStage.key,
-                    batch.visualStage.flowerGrowth,
-                    batch.visualStage.fruitGrowth,
-                    batch.visualStage.showFlowers,
-                    batch.visualStage.showProduce,
-                    ...batch.instances.map(getGeneratedPlantInstanceSignature),
-                ].join('|'),
-            })),
+            clusterBatches: Array.from(clusterBatchMap.values()),
+            detailedBatches: Array.from(detailedBatchMap.values()),
         };
     }, [focusActive, generatedFields, lods, selectedRaisedBedId]);
     const detailedBatches = useMemo(() => {

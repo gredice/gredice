@@ -9,6 +9,7 @@ import {
     useMemo,
     useRef,
 } from 'react';
+import { useSceneFrameJob } from './useSceneFrameJob';
 
 type SceneUpdate = (frame: Readonly<FrameState>, delta: number) => void;
 
@@ -46,11 +47,11 @@ const SceneFrameContext = createContext<ReturnType<
     typeof createFrameGroup
 > | null>(null);
 
-/** Fiber copies the root state per job. Share one copy for ordinary updates. */
+/** One scheduler job runs the ordinary updates in subscription order. */
 export function SceneFrameProvider({ children }: PropsWithChildren) {
     const store = useStore();
     const group = useMemo(() => createFrameGroup(store), [store]);
-    useFrame(group.run);
+    useSceneFrameJob(group.run);
     return (
         <SceneFrameContext.Provider value={group}>
             {children}
@@ -59,7 +60,7 @@ export function SceneFrameProvider({ children }: PropsWithChildren) {
 }
 
 /**
- * Default update phase only. Jobs with ordering constraints use Fiber directly.
+ * Default update phase only. For priorities and phases use useSceneFrameJob.
  * A standalone canvas or a portal with its own store needs its own frame state.
  */
 export function useSceneFrame(update: SceneUpdate) {

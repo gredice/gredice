@@ -78,6 +78,7 @@ import {
     useFaunaRenderFrame,
     useFaunaWalkDistance,
 } from '../animals/FaunaRuntimeProvider';
+import { rigidFaunaDetails } from '../animals/rigidFaunaBatches';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import {
     type CatPathCell,
@@ -1934,7 +1935,10 @@ function FarmAnimal({
             scene,
         };
     }, [gltf.scene, habitat.species]);
-    const shouldPoseFarmAnimal = useFaunaActorCulling(model.scene);
+    const shouldPoseFarmAnimal = useFaunaActorCulling(
+        model.scene,
+        rigidFaunaDetails(gltf.scene, habitat.species),
+    );
     useBreathSource(
         `${habitat.species}:${habitat.id}`,
         model.rig.head.object,

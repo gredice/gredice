@@ -2,9 +2,15 @@
 
 Public status page for Gredice services. The app reads current monitor state from the Checkly Public API on the server side so the Checkly API key is never sent to the browser.
 
+The status page and `/api/status` require all six observations for an all-operational summary. Missing, invalid, future or older-than-45-minute observations are unknown. This allows 15 minutes of delay on a 30-minute schedule. The page timestamp is the newest actual observation, or an empty string in the feed if there is none.
+
 ## Runtime environment
 
 ```bash
+STATUS_SOURCE=checkly
+STATUS_AZURE_TENANT_ID=
+STATUS_AZURE_READER_ID=
+STATUS_AZURE_WRITER_ID=
 CHECKLY_API_KEY=
 CHECKLY_ACCOUNT_ID=
 CHECKLY_STATUS_TAG=gredice-status
@@ -54,6 +60,36 @@ Production integrations target:
 The view can be pinned with `?view=orbit`, `?view=rain`, `?view=soil`, or
 `?view=network`. Omit the parameter to cycle through all four compositions.
 
+## Availability rollout
+
+The production Vercel schedule calls `GET /api/status/probe` with the existing
+`CRON_SECRET` bearer token at :00 and :30 UTC. Neither the page nor the feeds
+start probes. Fixed GET targets follow redirects without credentials, retry a
+failure once and allow 20 seconds per attempt. A matching response slower
+than five seconds is degraded. Bodies are discarded.
+
+[Terraform](../../infra/azure/status.tf) provisions a dedicated North Europe
+account and `ServiceObservations` table. Set the Entra tenant and reader and
+writer managed identity client IDs in production only. Both identities trust
+the production status project through Vercel OIDC. The reader has table read
+access. The cron writer can insert and expire rows. Do not configure account
+keys or grant either identity Terraform state access.
+
+Each service partition uses reverse UTC half-hour keys. Insert-only writes
+make the first durable result authoritative across retries. A heartbeat row
+records a complete interval only after all six writes succeed. Reads return
+the newest 24 checks in the last 30 days per service. Each run deletes up to
+three expired rows per partition, allowing bounded catch-up after an outage.
+The public feed never exposes credentials, error text or response bodies.
+
+Keep Checkly enabled during verification. With `STATUS_SOURCE` unset or
+`checkly`, only the guarded Checkly loader serves public reads. Confirm two
+consecutive scheduled intervals directly in the table, then set
+`STATUS_SOURCE=azure` and redeploy. Compare the page, JSON and database,
+including history. A storage outage must show unknown. Roll back by restoring
+`STATUS_SOURCE=checkly` and redeploying while both sources are available.
+Leave the independent live feed and its storage configuration unchanged.
+
 ## Checkly checks
 
 The Checkly account has API checks tagged with `gredice-status` for:
@@ -61,7 +97,7 @@ The Checkly account has API checks tagged with `gredice-status` for:
 - `https://www.gredice.com/`
 - `https://vrt.gredice.com/`
 - `https://farma.gredice.com/`
-- `https://app.gredice.com/`
+- `https://app.gredice.com/admin` (401 without credentials)
 - `https://storybook.dev.gredice.com/`
 - `https://api.gredice.com/`
 
@@ -96,7 +132,6 @@ disconnects (including abrupt TCP closure), active query/transaction termination
 failed rollback and commit, concurrent delivery deduplication, and signed ingest
 failure/retry responses.
 Only Next's cache is bypassed; database operations use real PostgreSQL.
-
 
 ## Buffered ingestion and rollout
 

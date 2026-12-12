@@ -1,11 +1,29 @@
 'use client';
 import { Button } from '@gredice/ui/Button';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
 import { type EmbeddedData, useKnowledgeContext } from './knowledgeHooks';
 
-export function InlineDatabase({ id }: { id: string }) {
+export function InlineDatabase({
+    id,
+    pin,
+    pinView,
+}: {
+    id: string;
+    pin?: string;
+    pinView?: (view?: string) => void;
+}) {
+    const element = useRef<HTMLDivElement>(null);
+    const [slot, setSlot] = useState(0);
+    useEffect(() => {
+        const node = element.current;
+        if (!node) return;
+        const siblings = Array.from(
+            document.querySelectorAll('[data-database-source]'),
+        ).filter((e) => e.getAttribute('data-database-source') === id);
+        setSlot(siblings.indexOf(node));
+    }, [id]);
     const context = useKnowledgeContext();
     const row = context?.rows.find(
         (r) => r.id === id && r.isDatabase && !r.isPlanner,
@@ -45,6 +63,8 @@ export function InlineDatabase({ id }: { id: string }) {
             contentEditable={false}
             className="not-prose my-4 min-w-0 space-y-2"
             data-knowledge-database=""
+            ref={element}
+            data-database-source={id}
         >
             <Link
                 href={`${context.base}/${id}`}
@@ -57,6 +77,10 @@ export function InlineDatabase({ id }: { id: string }) {
             data.parent.sectionId === context.sectionId ? (
                 <DatabaseWorkspace
                     key={id}
+                    embedded
+                    slot={slot}
+                    pin={pin}
+                    pinView={pinView}
                     parent={data.parent}
                     initialRows={data.rows}
                     base={context.base}

@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import {
     columnTypes,
-    filterOperators,
     type KnowledgeFilterGroup,
     type KnowledgeInput,
-    viewTypes,
+    knowledgeViewSchema,
 } from '../knowledge';
 
 export class KnowledgeError extends Error {}
@@ -50,23 +49,6 @@ const column = z.strictObject({
     relation: key.optional(),
     aggregate: z.enum(['sum', 'average', 'count', 'min', 'max']).optional(),
 });
-// Bound depth at the parser rather than traversing arbitrary user input.
-const group = z.strictObject({
-    id: key,
-    combine: z.enum(['and', 'or']).optional(),
-    filters: z
-        .array(
-            z.strictObject({
-                id: key,
-                key: label,
-                operator: z.enum(filterOperators),
-                value: z.string().max(2048),
-            }),
-        )
-        .max(20)
-        .optional(),
-});
-const nested = group.extend({ groups: z.array(group).max(20).optional() });
 function validFilters(
     root: KnowledgeFilterGroup,
     valid: (key: string) => boolean,
@@ -86,29 +68,12 @@ function validFilters(
     }
     return visit(root);
 }
-const view = group.extend({
-    name,
-    type: z.enum(viewTypes),
-    group: key.optional(),
-    date: key.optional(),
-    endDate: key.optional(),
-    groups: z.array(nested).max(20).optional(),
-    sorts: z
-        .array(
-            z.strictObject({ key: label, descending: z.boolean().optional() }),
-        )
-        .max(10)
-        .optional(),
-    sort: label.optional(),
-    descending: z.boolean().optional(),
-    hidden: z.array(key).max(200).optional(),
-});
 const database = z
     .strictObject({
         titleKey: key.optional(),
         titleWidth: width.optional(),
         columns: z.array(column).max(200),
-        views: z.array(view).min(1).max(40),
+        views: z.array(knowledgeViewSchema).min(1).max(40),
         defaultView: key.optional(),
     })
     .refine((value) => {
@@ -141,6 +106,10 @@ const database = z
                             v.sorts.length &&
                             v.sorts.every((s) => valid(s.key)))) &&
                     validFilters(v, valid) &&
+                    (!v.layout ||
+                        (new Set(v.layout.map((c) => c.key)).size ===
+                            v.layout.length &&
+                            v.layout.every((c) => keys.has(c.key)))) &&
                     v.hidden?.every((k) => keys.has(k)) !== false,
             )
         );
@@ -194,10 +163,19 @@ export const knowledgeInputSchema = z.object({
         properties: knowledgePropertiesSchema.optional(),
     }),
 });
-export const knowledgeSaveSchema = knowledgeInputSchema.extend({
-    id: z.uuid().optional(),
-    version: z.int().positive().optional(),
-});
+export const knowledgeSaveSchema = knowledgeInputSchema
+    .extend({
+        id: z.uuid().optional(),
+        version: z.int().positive().optional(),
+        createId: z.uuidv4().optional(),
+    })
+    .refine(
+        (value) =>
+            !value.createId ||
+            (value.kind === 'page' &&
+                value.id === undefined &&
+                value.version === undefined),
+    );
 
 export function validateDocument(input: KnowledgeInput) {
     const check = knowledgeInputSchema.safeParse(input);

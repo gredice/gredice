@@ -135,10 +135,10 @@ test('bounds long operation context so the dismiss control stays on screen', asy
     const content = bubble.getByText(/^Danas je na gredici/);
 
     await expect(content).toHaveCSS('-webkit-line-clamp', '3');
-    await expect(content).toHaveCSS('text-align', 'center');
+    await expect(content).toHaveCSS('text-align', 'left');
     await expect(
         bubble.getByText('Održavajuća rezidba', { exact: true }),
-    ).toHaveCSS('text-align', 'center');
+    ).toHaveCSS('text-align', 'left');
     const bubbleBox = await bubble.boundingBox();
     const dismissBox = await dismissButton.boundingBox();
     expect(bubbleBox).not.toBeNull();
@@ -219,15 +219,16 @@ test('browses without marking items read, then dismisses only the current item',
     mount,
     page,
 }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const fixture = await mount(<RaisedBedNotificationBubbleFixture gallery />);
     const card = fixture.locator('[data-raised-bed-notification-bubble]');
     await expect(card).toContainText('1 / 3');
     const progress = card.locator('[data-notification-progress]');
-    const current = progress.locator('[aria-current="step"]');
+    const marker = progress.locator('[data-notification-marker]');
     const next = card.getByRole('button', { name: 'Sljedeća obavijest' });
     const previous = card.getByRole('button', { name: 'Prethodna obavijest' });
-    await expect(current).toBeVisible();
-    const dot = await current.boundingBox();
+    await expect(marker).toHaveCSS('transition-property', /transform/);
+    const dot = await marker.boundingBox();
     if (!dot) throw new Error('Missing current notification indicator');
     for (const arrow of [previous, next]) {
         const bounds = await arrow.boundingBox();
@@ -240,8 +241,9 @@ test('browses without marking items read, then dismisses only the current item',
     await card.hover();
     await page.mouse.wheel(0, 100);
     await expect(card).toHaveAttribute('data-notification-id', 'prune');
-    const secondDot = await current.boundingBox();
-    expect(secondDot?.x).toBeGreaterThan(dot.x);
+    await expect
+        .poll(async () => (await marker.boundingBox())?.x)
+        .toBeGreaterThan(dot.x);
     await next.click();
     await expect(card).toContainText('3 / 3');
     await next.press('ArrowRight');
@@ -298,6 +300,10 @@ test.describe('phone gallery', () => {
             touchPoints: [],
         });
         await expect(card).toHaveAttribute('data-notification-id', 'prune');
+        await expect(card.locator('[data-notification-marker]')).toHaveCSS(
+            'transition-property',
+            'none',
+        );
         const dismiss = card.getByRole('button', { name: /Odbaci/ });
         await expect(card).toHaveCSS('height', `${box.height}px`);
         const target = await dismiss.boundingBox();
@@ -390,6 +396,10 @@ test('the phone HUD leaves the gallery reachable and opening a photo reads just 
     await expect(card).toBeInViewport({ timeout: 60_000 });
     const progress = card.locator('[data-notification-progress]');
     await expect(progress).toHaveAttribute('data-notification-progress', 'bar');
+    await expect(progress.locator('[data-notification-marker]')).toHaveCSS(
+        'transition-property',
+        'none',
+    );
     await expect(progress).toHaveText(/1 \/ 13/);
     await card.getByRole('button', { name: 'Sljedeća obavijest' }).click();
     await expect(

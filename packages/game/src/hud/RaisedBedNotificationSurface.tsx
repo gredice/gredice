@@ -149,7 +149,7 @@ export function RaisedBedNotificationBubbleContent({
                 type="button"
                 aria-label={actionLabel}
                 className={cx(
-                    'relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-[19px] p-0 text-center text-inherit focus-visible:outline-3 focus-visible:outline-primary',
+                    'relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-[19px] p-0 text-left text-inherit focus-visible:outline-3 focus-visible:outline-primary',
                     multiple &&
                         'h-24 rounded-b-none [@media(max-height:740px)]:h-20',
                     mediaUrl && !multiple && 'h-[71px]',
@@ -188,16 +188,16 @@ export function RaisedBedNotificationBubbleContent({
                                 : 'py-2 [@media(max-height:740px)]:py-1.5',
                         )}
                     >
-                        <span className="flex min-h-7 items-center justify-center gap-1.5 px-4">
+                        <span className="flex min-h-7 items-center gap-1.5 pr-5">
                             {artwork}
-                            <span className="line-clamp-2 min-w-0 text-balance break-words font-extrabold leading-tight">
+                            <span className="line-clamp-2 min-w-0 break-words font-extrabold leading-tight">
                                 {notification.header}
                             </span>
                         </span>
                         {showContent ? (
                             <span
                                 className={cx(
-                                    'mt-1 line-clamp-3 text-balance break-words text-xs font-medium text-foreground/75',
+                                    'mt-1 line-clamp-3 break-words text-xs font-medium text-foreground/75',
                                     multiple &&
                                         '[@media(max-height:740px)]:line-clamp-2',
                                 )}
@@ -236,23 +236,41 @@ export function RaisedBedNotificationBubbleContent({
                         data-notification-progress={showDots ? 'dots' : 'bar'}
                     >
                         {showDots ? (
-                            notifications.map(({ id }, index) => (
+                            <span className="relative flex h-2 items-center gap-1.5 pr-3.5">
+                                {/* Dots after the selection make room for the wider marker. */}
+                                {notifications.map(({ id }, index) => (
+                                    <span
+                                        key={id}
+                                        aria-current={
+                                            index === gallery.index
+                                                ? 'step'
+                                                : undefined
+                                        }
+                                        className={cx(
+                                            'size-1.5 rounded-full bg-foreground/30 transition-transform duration-200 ease-out motion-reduce:transition-none',
+                                            index > gallery.index &&
+                                                'translate-x-3.5',
+                                        )}
+                                    />
+                                ))}
                                 <span
-                                    key={id}
-                                    aria-current={
-                                        index === gallery.index
-                                            ? 'step'
-                                            : undefined
-                                    }
-                                    className="size-1.5 rounded-full bg-foreground/30 aria-[current=step]:h-2 aria-[current=step]:w-5 aria-[current=step]:bg-primary"
+                                    aria-hidden
+                                    data-notification-marker
+                                    className="absolute left-0 h-2 w-5 rounded-full bg-primary transition-transform duration-200 ease-out motion-reduce:transition-none"
+                                    style={{
+                                        // One dot and one gap per step.
+                                        transform: `translateX(${gallery.index * 0.75}rem)`,
+                                    }}
                                 />
-                            ))
+                            </span>
                         ) : (
                             <span className="h-1.5 w-20 overflow-hidden rounded-full bg-foreground/20">
                                 <span
-                                    className="block h-full min-w-1.5 rounded-full bg-primary"
+                                    data-notification-marker
+                                    className="block h-full rounded-full bg-primary transition-[width] duration-200 ease-out motion-reduce:transition-none"
                                     style={{
-                                        width: `${((gallery.index + 1) / notifications.length) * 100}%`,
+                                        // Start with a visible cap and advance on every step, even in a long gallery.
+                                        width: `calc(0.375rem + (100% - 0.375rem) * ${gallery.index / (notifications.length - 1)})`,
                                     }}
                                 />
                             </span>

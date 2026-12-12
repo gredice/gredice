@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {
+    createPlantGeometryShell,
+    disposePlantGeometryShell,
     finalizeStaticInstanceMatrixUpload,
     markStaticInstancedAttributeForUpload,
 } from './plantInstanceBuffers';
@@ -19,8 +21,16 @@ export interface BillboardInstanceItem {
 
 // A card's tint, motion and painted produce always change together. Keep
 // them in one upload alongside Three's separate instance matrices.
-export function createPlantBillboardInstances(capacity: number) {
-    const geometry = midBillboardCardGeometry.clone();
+export function createPlantBillboardInstances(
+    capacity: number,
+    topology: 'owned' | 'shared' = 'owned',
+) {
+    // Shader prewarm owns its geometry. Live batches can share the quad even
+    // when a change in visible plant count requires new instance buffers.
+    const geometry =
+        topology === 'shared'
+            ? createPlantGeometryShell(midBillboardCardGeometry)
+            : midBillboardCardGeometry.clone();
     const stride = 8;
     const data = new THREE.InstancedInterleavedBuffer(
         new Float32Array(capacity * stride),
@@ -33,7 +43,14 @@ export function createPlantBillboardInstances(capacity: number) {
     geometry.setAttribute('instanceSwayPhase', swayPhase);
     geometry.setAttribute('instanceAccent', accent);
 
-    return { geometry, data, tint, swayPhase, accent };
+    function dispose() {
+        if (topology === 'shared') {
+            disposePlantGeometryShell(geometry, midBillboardCardGeometry);
+        } else {
+            geometry.dispose();
+        }
+    }
+    return { geometry, data, tint, swayPhase, accent, dispose };
 }
 
 export function updatePlantBillboardInstances(
@@ -69,6 +86,8 @@ export function updatePlantBillboardInstances(
     });
     finalizeStaticInstanceMatrixUpload(mesh, items.length);
     markStaticInstancedAttributeForUpload(data, items.length);
-    mesh.computeBoundingBox();
-    mesh.computeBoundingSphere();
+    // Card meshes have frustum culling disabled. A pick or bounds query
+    // can recompute the new extent on demand, as for plant sprites.
+    mesh.boundingBox = null;
+    mesh.boundingSphere = null;
 }

@@ -45,7 +45,7 @@ export function BoardQuickEntry({
                 aria-label={label}
                 placeholder="Brzo dodaj…"
                 fullWidth
-                className="h-9 pr-1"
+                className="h-9 pr-1 max-md:h-11 max-md:[&_input]:text-base"
                 value={title}
                 readOnly={pending}
                 maxLength={512}
@@ -57,6 +57,7 @@ export function BoardQuickEntry({
                     <IconButton
                         title="Dodaj"
                         size="xs"
+                        className="max-md:size-10"
                         type="submit"
                         disabled={!ready}
                     >
@@ -66,7 +67,7 @@ export function BoardQuickEntry({
             />
             {title.trim() && destinations && destinations.length > 1 && (
                 <select
-                    className="h-8 w-full min-w-0 rounded-md border bg-card px-1 text-xs"
+                    className="h-8 max-md:h-11 w-full min-w-0 rounded-md border bg-card px-1 text-xs"
                     aria-label={`Odjeljak · ${label}`}
                     value={section?.id ?? ''}
                     onChange={(event) => setChosen(event.target.value)}

@@ -14,7 +14,10 @@ import { useRouter } from 'next/navigation';
 import { type ChangeEvent, useActionState, useEffect, useState } from 'react';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { getSocialProviderDefinition } from '../../../../../../src/social/providers/definitions';
-import { parseSetupDestinations } from '../../../../../../src/social/providers/setupDestinations';
+import {
+    isMetaBufferDestination,
+    parseSetupDestinations,
+} from '../../../../../../src/social/providers/setupDestinations';
 import {
     type SocialAccountActionState,
     saveSocialAccountAction,
@@ -83,6 +86,27 @@ export function SocialIntegrationAccountForm({
         credentialReference: account?.credentialReference ?? '',
     });
 
+    const [viaBuffer, setViaBuffer] = useState(
+        () =>
+            provider === 'tiktok' ||
+            isMetaBufferDestination(
+                values.defaultDestination ||
+                    values.allowedDestinations.split('\n')[0],
+            ),
+    );
+    const [alternate, setAlternate] = useState({
+        defaultDestination: '',
+        allowedDestinations: '',
+    });
+    function switchRoute(buffer: boolean) {
+        setAlternate({
+            defaultDestination: values.defaultDestination,
+            allowedDestinations: values.allowedDestinations,
+        });
+        setValues((current) => ({ ...current, ...alternate }));
+        setViaBuffer(buffer);
+    }
+
     function field(name: keyof typeof values) {
         return {
             name,
@@ -113,6 +137,7 @@ export function SocialIntegrationAccountForm({
         provider,
         values.defaultDestination,
         values.allowedDestinations,
+        viaBuffer ? 'buffer' : 'direct',
     );
     const canCheck = !issue && /^[a-z0-9:_-]+$/i.test(accountKey);
     const isProfile = provider === 'x' || provider === 'tiktok';
@@ -128,6 +153,8 @@ export function SocialIntegrationAccountForm({
             <div className="grid grid-cols-1 items-start gap-4 @4xl/setup:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)]">
                 <Card className="@container/account min-w-0 divide-y p-0">
                     <SocialDestinationStep
+                        viaBuffer={viaBuffer}
+                        switchRoute={switchRoute}
                         provider={provider}
                         isPending={isPending}
                         values={values}
@@ -240,6 +267,7 @@ export function SocialIntegrationAccountForm({
                 </Card>
                 <div className="min-w-0 space-y-4">
                     <SocialProviderInstructions
+                        viaBuffer={viaBuffer}
                         provider={provider}
                         accountKey={accountKey}
                         destination={values.defaultDestination}

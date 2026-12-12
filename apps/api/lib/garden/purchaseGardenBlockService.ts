@@ -138,7 +138,6 @@ export type PurchaseGardenBlockDependencies<Transaction> = Readonly<{
         blockNameById: Map<string, string>;
         blockDataByName: Map<string, BlockData>;
         blockRotationById?: Map<string, number | null | undefined>;
-        requestedPosition?: Readonly<{ x: number; y: number }>;
     }) => GardenBlockPlacementResult;
     updateGardenStack: (
         gardenId: number,
@@ -438,7 +437,7 @@ function resolvePurchasePlacement(
         );
     }
 
-    if (rotation === undefined) {
+    if (!position) {
         const placement = resolvePlacement({
             blockName,
             stacks: snapshot.stacks.map((stack) => ({
@@ -454,7 +453,6 @@ function resolvePurchasePlacement(
             blockDataByName: new Map(
                 blockData.map((block) => [block.information.name, block]),
             ),
-            requestedPosition: position,
         });
         if (!placement.valid) {
             fail('BLOCK_PLACEMENT_INVALID', 400, placement.error);
@@ -470,6 +468,10 @@ function resolvePurchasePlacement(
         snapshot,
     });
     if (!validation.valid) {
+        // Keep the existing response for an invalid drop without a rotation.
+        if (rotation === undefined && validation.status === 409) {
+            fail('BLOCK_PLACEMENT_INVALID', 400, validation.error);
+        }
         fail(
             validation.status === 503
                 ? 'BLOCK_DIRECTORY_UNAVAILABLE'

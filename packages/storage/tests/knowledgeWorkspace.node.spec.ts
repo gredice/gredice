@@ -246,3 +246,78 @@ test('discussions stay scoped and survive restores, while readers and revoked me
         changeKnowledgeDiscussion(owner, section, a.id, resolve),
     );
 });
+
+test('inbox follows live access, scoped mentions, replies, assignments and open discussions', async () => {
+    const { listKnowledgeInbox } = await import(
+        '../src/repositories/knowledgeInboxRepo'
+    );
+    const { owner, editor, reader, other, page, section } = await setup();
+    const parent = await page('Operacije');
+    const item = await page('Zapisnik', parent.id);
+    const person = (await listKnowledgePeople(owner, section)).find(
+        (p) => p.id === editor.userId,
+    );
+    assert.ok(person?.mentionKey);
+    await writeKnowledge(owner, {
+        ...item,
+        body: `[@Luka](#member-${person.mentionKey})`,
+    });
+    const found = await listKnowledge(editor, { search: 'Zapisnik' });
+    assert.equal(
+        found.items.find((row) => row.id === item.id)?.parentTitle,
+        'Operacije',
+    );
+    const assignment = await writeKnowledge(owner, {
+        sectionId: section,
+        kind: 'project',
+        title: 'Urediti',
+        parentId: null,
+        position: 0,
+        fields: { status: 'todo', owner: 'Luka' },
+        tags: [],
+        body: '',
+    });
+    const post = {
+        type: 'post' as const,
+        body: 'Pregled',
+        requestId: randomUUID(),
+        parentId: null,
+        mentions: [reader.userId],
+    };
+    await changeKnowledgeDiscussion(owner, section, item.id, post);
+    const reply = {
+        ...post,
+        requestId: randomUUID(),
+        mentions: [],
+        parentId: post.requestId,
+    };
+    await changeKnowledgeDiscussion(editor, section, item.id, reply);
+    const reasons = async (actor: typeof owner) =>
+        (await listKnowledgeInbox(actor))
+            .filter((n) => n.itemId === item.id || n.itemId === assignment.id)
+            .map((n) => n.reason)
+            .sort();
+    assert.deepEqual(await reasons(editor), [
+        'assignment',
+        'discussion',
+        'page',
+    ]);
+    assert.deepEqual(await reasons(owner), ['reply']);
+    assert.deepEqual(await reasons(reader), ['discussion', 'mention']);
+    assert.deepEqual(await reasons(other), []);
+    await changeKnowledgeDiscussion(owner, section, item.id, {
+        type: 'resolve',
+        id: post.requestId,
+        resolved: true,
+    });
+    assert.deepEqual(await reasons(reader), []);
+    const duplicate = await user('Luka');
+    await changeKnowledgeMember(owner, section, duplicate.userId, 'editor');
+    assert.deepEqual(await reasons(editor), ['page']);
+    assert.deepEqual(await reasons(duplicate), []);
+    await changeKnowledgeTrash(owner, assignment.id, 1, 'trash');
+    await changeKnowledgeMember(owner, section, editor.userId, 'remove');
+    assert.deepEqual(await reasons(editor), []);
+    await changeKnowledgeTrash(owner, item.id, 2, 'trash');
+    assert.deepEqual(await reasons(duplicate), []);
+});

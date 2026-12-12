@@ -1,9 +1,10 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type IUniform, Vector2, Vector3 } from 'three';
 import { useSceneTimeUniform } from '../SceneTime';
+import { useSceneFrameJob } from '../useSceneFrameJob';
 import {
     useWeatherField,
     type WeatherFrame,
@@ -205,7 +206,7 @@ export function useSnowField(frame: WeatherFrame) {
     // The avatar camera moves without a new orthographic view, so its axes
     // follow it on each rendered frame (snowfall already renders each frame).
     const avatar = geometry.perspective;
-    useFrame(
+    useSceneFrameJob(
         ({ camera: activeCamera }) => {
             if (!avatar) {
                 return;

@@ -10,7 +10,9 @@ import {
     Copy,
     Delete,
     Duplicate,
+    Eye,
     History,
+    Link,
     MoreHorizontal,
 } from '@gredice/ui/icons';
 import {
@@ -28,11 +30,17 @@ import {
     saveKnowledge,
     trashKnowledge,
 } from './actions';
+import { copyKnowledgeLink } from './copyKnowledgeLink';
 import type { RelationRow } from './DatabaseCell';
 import { KnowledgeEditor } from './KnowledgeEditor';
 import { KnowledgeMarkdown } from './KnowledgeMarkdown';
 import { KnowledgePageStyle } from './KnowledgePageStyle';
 import { KnowledgeProperties } from './KnowledgeProperties';
+import {
+    hasKnowledgeDraft,
+    registerKnowledgeDraft,
+    saveBeforeLink,
+} from './knowledgeDrafts';
 import { useKnowledgePeople } from './knowledgeHooks';
 import {
     type MergeChoices,
@@ -84,6 +92,9 @@ export function KnowledgeDocument({
     const root = useRef<HTMLDivElement>(null);
     const [showHistory, setShowHistory] = useState(false);
     const [item, setItem] = useState(initial);
+    const [newBody] = useState(
+        initial.version === 0 ? initial.body : undefined,
+    );
     const [draft, setDraft] = useState(() => documentDraft(initial));
     const [preview, setPreview] = useState(false);
     const editable = canEdit && !item.trashedAt;
@@ -102,12 +113,12 @@ export function KnowledgeDocument({
     const choices: MergeChoices =
         decisions?.version === incoming.version ? decisions.choices : {};
     const review =
-        dirty && incoming.version > item.version
+        dirty && !busy && incoming.version > item.version
             ? mergeKnowledge(item, draft, incoming, choices)
             : undefined;
     const [note, setNote] = useState('');
     const [confirm, setConfirm] = useState<number | 'trash' | null>(null);
-    const saving = useRef(false);
+    const saving = useRef<Promise<boolean> | null>(null);
     const latest = useRef(draft);
     const uploads = useRef(0);
     const [uploading, setUploading] = useState(false);
@@ -146,18 +157,48 @@ export function KnowledgeDocument({
     function update(changes: Partial<KnowledgeSave>) {
         latest.current = { ...latest.current, ...changes };
         setDraft(latest.current);
-        setDirty(true);
+        const next = latest.current;
+        setDirty(
+            item.version > 0 ||
+                !!saving.current ||
+                !!next.title.trim() ||
+                next.body.trim() !== item.body.trim() ||
+                !!next.fields.icon ||
+                !!next.fields.cover ||
+                !!next.fields.linkedDatabaseId ||
+                !!next.tags.length,
+        );
         setDecisions(undefined);
         setConfirm(null);
         setError('');
     }
-    async function perform(
+    const fresh = item.version === 0;
+    const valid = fresh ? dirty : !!draft.title.trim();
+    function perform(
+        action: 'save' | 'duplicate' | 'trash' | 'restore',
+        finish = false,
+        revision?: number,
+    ): Promise<boolean> {
+        if (saving.current) return saving.current;
+        if (
+            (action === 'trash' || (action === 'duplicate' && !peek)) &&
+            hasKnowledgeDraft()
+        ) {
+            setNote('Najprije spremite promjene i dovršite komentar.');
+            return Promise.resolve(false);
+        }
+        if (action === 'save' && (!editable || review || uploads.current))
+            return Promise.resolve(false);
+        saving.current = mutate(action, finish, revision).finally(() => {
+            saving.current = null;
+        });
+        return saving.current;
+    }
+    async function mutate(
         action: 'save' | 'duplicate' | 'trash' | 'restore',
         finish = false,
         revision?: number,
     ) {
-        if (saving.current || (action === 'save' && review)) return;
-        saving.current = true;
         setBusy(true);
         setError('');
         setNote('');
@@ -176,34 +217,58 @@ export function KnowledgeDocument({
                               kind: 'page',
                               title: `Kopija · ${item.title}`.slice(0, 512),
                           })
-                        : await saveKnowledge(snapshot);
+                        : await saveKnowledge(
+                              fresh
+                                  ? {
+                                        ...snapshot,
+                                        id: undefined,
+                                        version: undefined,
+                                        createId: item.id,
+                                        title:
+                                            snapshot.title.trim() ||
+                                            'Bez naslova',
+                                    }
+                                  : snapshot,
+                          );
             if (!result.ok) {
                 setError(result.error);
                 if (action === 'save') {
                     const newer = await loadLatestKnowledge(item.id);
-                    if (newer && newer.version > item.version) {
+                    if (
+                        newer &&
+                        newer.sectionId === item.sectionId &&
+                        newer.kind === item.kind &&
+                        newer.version > item.version
+                    ) {
                         setRemote(newer);
                         setPreview(false);
                         setDraft(latest.current);
                         setDirty(true);
                     }
                 }
-                return;
+                return false;
             }
             if (action === 'duplicate') {
                 if (peek) setNote('Kopija je izrađena.');
                 else router.push(`${base}/${result.item.id}?edit=1`);
-                return;
+                return false;
             }
             if (action === 'trash') {
                 if (peek) onClosePeek?.();
                 else
                     router.push(`${base}?section=${item.sectionId}&view=trash`);
-                return;
+                return false;
             }
             const changed = snapshot !== latest.current;
             latest.current = changed
-                ? { ...latest.current, version: result.item.version }
+                ? {
+                      ...latest.current,
+                      version: result.item.version,
+                      title:
+                          fresh && !latest.current.title.trim()
+                              ? result.item.title
+                              : latest.current.title,
+                  }
                 : documentDraft(result.item);
             setDraft(latest.current);
             setItem(result.item);
@@ -211,17 +276,17 @@ export function KnowledgeDocument({
             setPrepared(false);
             setDecisions(undefined);
             setRemote(undefined);
-            if (!changed && finish && !uploads.current) {
-                setPreview(true);
-                if (!peek) router.replace(`${base}/${item.id}`);
-            }
+            if (fresh && location.pathname === `${base}/${item.id}`)
+                window.history.replaceState(null, '', location.pathname);
+            if (!changed && finish && !uploads.current) setPreview(true);
             if (action === 'restore') setNote('Verzija je vraćena.');
+            return !changed && !uploads.current;
         } catch {
             setError(
                 'Spremanje nije uspjelo. Provjerite vezu i pokušajte ponovno.',
             );
+            return false;
         } finally {
-            saving.current = false;
             setBusy(false);
             setConfirm(null);
         }
@@ -234,41 +299,37 @@ export function KnowledgeDocument({
             error ||
             review ||
             prepared ||
-            !draft.title.trim()
+            uploading ||
+            !valid
         )
             return;
-        const timer = window.setTimeout(() => void perform('save'), 1500);
+        const timer = window.setTimeout(() => void perform('save'), 1000);
         return () => window.clearTimeout(timer);
     });
     useEffect(() => {
-        if (!dirty && !busy && !uploading) return;
+        if (!root.current || (!dirty && !busy && !uploading)) return;
         const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-        const guard = (event: MouseEvent | SubmitEvent) => {
-            // Creation navigates with router.push, so prompt before the new page is saved.
-            const selector =
-                event.type === 'submit'
-                    ? 'form[data-knowledge-create]'
-                    : 'a[href]';
-            if (
-                event.target instanceof Element &&
-                event.target.closest(selector) &&
-                !window.confirm(
-                    'Promjene još nisu spremljene. Želite li napustiti stranicu?',
-                )
-            ) {
-                event.preventDefault();
-                event.stopPropagation();
+        const remove = registerKnowledgeDraft(root.current, async () => {
+            if (review || prepared || uploads.current) return false;
+            if (saving.current) return saving.current;
+            if (busy || !dirty) return false;
+            if (!valid) {
+                setError('Unesite naslov stranice.');
+                return false;
             }
-        };
+            return perform('save');
+        });
+        const guard = (event: MouseEvent) => saveBeforeLink(event);
         window.addEventListener('beforeunload', warn);
-        document.addEventListener('click', guard, true);
-        document.addEventListener('submit', guard, true);
+        // Flush before the comment prompt on document, even when the
+        // comment was drafted first. Only the replay can ask to leave.
+        window.addEventListener('click', guard, true);
         return () => {
+            remove();
             window.removeEventListener('beforeunload', warn);
-            document.removeEventListener('click', guard, true);
-            document.removeEventListener('submit', guard, true);
+            window.removeEventListener('click', guard, true);
         };
-    }, [dirty, busy, uploading]);
+    });
     function prepareMerge() {
         if (!review?.ready || busy || uploading) return;
         // Hold autosave until the user can read the entire combined document.
@@ -281,7 +342,52 @@ export function KnowledgeDocument({
         setError('');
         setNote('');
     }
+    function discardDraft() {
+        if (
+            saving.current ||
+            uploads.current ||
+            !window.confirm('Odbaciti nespremljene promjene na ovoj stranici?')
+        )
+            return;
+        const saved = incoming.version > item.version ? incoming : item;
+        latest.current = documentDraft(saved);
+        setItem(saved);
+        setDraft(latest.current);
+        setDirty(false);
+        setRemote(undefined);
+        setDecisions(undefined);
+        setPrepared(false);
+        setConfirm(null);
+        setError('');
+        setNote('');
+    }
     const blocked = dirty || busy || uploading;
+    async function copyPage() {
+        setNote(
+            (await copyKnowledgeLink(item.id))
+                ? 'Poveznica je kopirana. Pristup ostaje isti.'
+                : 'Kopiranje nije uspjelo.',
+        );
+    }
+    const compactStyle = !draft.fields.cover && !draft.fields.icon;
+    const pageStyle = (
+        <KnowledgePageStyle
+            fields={draft.fields}
+            files={files}
+            upload={upload}
+            update={
+                edit
+                    ? (changes) =>
+                          update({
+                              fields: {
+                                  ...latest.current.fields,
+                                  ...changes,
+                              },
+                          })
+                    : undefined
+            }
+        />
+    );
     const properties =
         item.kind === 'archive' ? (
             item.fields.properties && (
@@ -297,17 +403,22 @@ export function KnowledgeDocument({
             <KnowledgeProperties item={item} />
         );
     useEffect(() => {
-        if (!edit) return;
         const save = (event: KeyboardEvent) => {
             if (
                 !root.current?.contains(document.activeElement) ||
                 !(event.metaKey || event.ctrlKey) ||
-                event.key.toLowerCase() !== 's'
+                event.defaultPrevented ||
+                event.isComposing
             )
                 return;
+            if (event.altKey && event.code === 'KeyC' && !fresh) {
+                event.preventDefault();
+                void copyPage();
+                return;
+            }
+            if (!edit || event.key.toLowerCase() !== 's') return;
             event.preventDefault();
-            if (dirty && !busy && !uploading && draft.title.trim())
-                void perform('save');
+            if (dirty && !busy && !uploading && valid) void perform('save');
         };
         document.addEventListener('keydown', save);
         return () => document.removeEventListener('keydown', save);
@@ -320,12 +431,17 @@ export function KnowledgeDocument({
             data-knowledge-wide={draft.fields.fullWidth || undefined}
         >
             <div className="flex flex-wrap items-center justify-end gap-1">
+                {compactStyle && pageStyle}
                 <span
                     className="mr-auto text-xs text-muted-foreground"
                     role="status"
-                    title={item.updatedAt.toLocaleString('hr-HR', {
-                        timeZone: 'Europe/Zagreb',
-                    })}
+                    title={
+                        fresh
+                            ? undefined
+                            : item.updatedAt.toLocaleString('hr-HR', {
+                                  timeZone: 'Europe/Zagreb',
+                              })
+                    }
                 >
                     {uploading
                         ? 'Prijenos datoteke…'
@@ -346,14 +462,21 @@ export function KnowledgeDocument({
                     </Button>
                 ) : (
                     <>
+                        {dirty && (error || review || prepared || !valid) && (
+                            <Button
+                                size="sm"
+                                variant="plain"
+                                disabled={busy || uploading}
+                                onClick={discardDraft}
+                            >
+                                Odbaci nacrt
+                            </Button>
+                        )}
                         {edit && dirty && (
                             <Button
                                 size="sm"
                                 disabled={
-                                    busy ||
-                                    uploading ||
-                                    !!review ||
-                                    !draft.title.trim()
+                                    busy || uploading || !!review || !valid
                                 }
                                 onClick={() => perform('save')}
                             >
@@ -362,96 +485,124 @@ export function KnowledgeDocument({
                                     : 'Spremi'}
                             </Button>
                         )}
-                        {editable && (
+                        {editable && preview && (
                             <Button
                                 variant="plain"
                                 size="sm"
-                                disabled={
-                                    busy ||
-                                    uploading ||
-                                    !!review ||
-                                    prepared ||
-                                    !draft.title.trim()
-                                }
+                                disabled={busy || uploading}
                                 onClick={() => {
                                     setConfirm(null);
-                                    if (edit && dirty)
-                                        void perform('save', true);
-                                    else setPreview(edit);
+                                    setPreview(false);
                                 }}
                             >
-                                {edit ? 'Pregled' : 'Uredi'}
+                                Uredi
                             </Button>
                         )}
-                        <DropdownMenu>
-                            <DropdownMenuTrigger
-                                aria-label="Radnje stranice"
-                                className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
-                            >
-                                <MoreHorizontal className="size-4" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                                align="end"
-                                className="ph-no-capture"
-                            >
-                                <div className="px-2 py-1 text-xs text-muted-foreground">
-                                    {item.kind === 'archive' &&
-                                    item.fields.properties
-                                        ? 'Zapis'
-                                        : kindLabels[item.kind]}{' '}
-                                    · v{item.version} ·{' '}
-                                    {item.updatedAt.toLocaleDateString(
-                                        'hr-HR',
-                                        { timeZone: 'Europe/Zagreb' },
-                                    )}
-                                </div>
-                                <DropdownMenuItem
-                                    onClick={async () => {
-                                        try {
-                                            await navigator.clipboard.writeText(
-                                                draft.body,
-                                            );
-                                            setNote('Tekst je kopiran.');
-                                        } catch {
-                                            setNote('Kopiranje nije uspjelo.');
-                                        }
-                                    }}
+                        {!fresh && (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger
+                                    aria-label="Radnje stranice"
+                                    className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
                                 >
-                                    <Copy className="size-4" /> Kopiraj tekst
-                                </DropdownMenuItem>
-                                {editable && (
-                                    <>
+                                    <MoreHorizontal className="size-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                    align="end"
+                                    className="ph-no-capture"
+                                >
+                                    <div className="px-2 py-1 text-xs text-muted-foreground">
+                                        {item.kind === 'archive' &&
+                                        item.fields.properties
+                                            ? 'Zapis'
+                                            : kindLabels[item.kind]}{' '}
+                                        · v{item.version} ·{' '}
+                                        {item.updatedAt.toLocaleDateString(
+                                            'hr-HR',
+                                            { timeZone: 'Europe/Zagreb' },
+                                        )}
+                                    </div>
+                                    {edit && (
                                         <DropdownMenuItem
-                                            onClick={() => {
-                                                setShowHistory(!showHistory);
+                                            disabled={
+                                                busy ||
+                                                uploading ||
+                                                !!review ||
+                                                prepared ||
+                                                !valid
+                                            }
+                                            onSelect={() => {
                                                 setConfirm(null);
+                                                if (dirty)
+                                                    void perform('save', true);
+                                                else setPreview(true);
                                             }}
                                         >
-                                            <History className="size-4" />{' '}
-                                            Povijest izmjena · {history.length}
+                                            <Eye className="size-4" /> Pregled
                                         </DropdownMenuItem>
-                                        {item.kind === 'page' && (
+                                    )}
+                                    <DropdownMenuItem
+                                        aria-keyshortcuts="Control+Alt+C Meta+Alt+C"
+                                        onSelect={() => void copyPage()}
+                                    >
+                                        <Link className="size-4" /> Kopiraj
+                                        poveznicu
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={async () => {
+                                            try {
+                                                await navigator.clipboard.writeText(
+                                                    draft.body,
+                                                );
+                                                setNote('Tekst je kopiran.');
+                                            } catch {
+                                                setNote(
+                                                    'Kopiranje nije uspjelo.',
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <Copy className="size-4" /> Kopiraj
+                                        tekst
+                                    </DropdownMenuItem>
+                                    {editable && (
+                                        <>
+                                            <DropdownMenuItem
+                                                onClick={() => {
+                                                    setShowHistory(
+                                                        !showHistory,
+                                                    );
+                                                    setConfirm(null);
+                                                }}
+                                            >
+                                                <History className="size-4" />{' '}
+                                                Povijest izmjena ·{' '}
+                                                {history.length}
+                                            </DropdownMenuItem>
+                                            {item.kind === 'page' && (
+                                                <DropdownMenuItem
+                                                    disabled={blocked}
+                                                    onClick={() =>
+                                                        perform('duplicate')
+                                                    }
+                                                >
+                                                    <Duplicate className="size-4" />{' '}
+                                                    Dupliciraj stranicu
+                                                </DropdownMenuItem>
+                                            )}
                                             <DropdownMenuItem
                                                 disabled={blocked}
                                                 onClick={() =>
-                                                    perform('duplicate')
+                                                    setConfirm('trash')
                                                 }
                                             >
-                                                <Duplicate className="size-4" />{' '}
-                                                Dupliciraj stranicu
+                                                <Delete className="size-4" />{' '}
+                                                Premjesti u smeće
                                             </DropdownMenuItem>
-                                        )}
-                                        <DropdownMenuItem
-                                            disabled={blocked}
-                                            onClick={() => setConfirm('trash')}
-                                        >
-                                            <Delete className="size-4" />{' '}
-                                            Premjesti u smeće
-                                        </DropdownMenuItem>
-                                    </>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                                        </>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
                     </>
                 )}
             </div>
@@ -648,49 +799,40 @@ export function KnowledgeDocument({
                     {note}
                 </p>
             )}
-            <KnowledgePageStyle
-                fields={draft.fields}
-                files={files}
-                upload={upload}
-                update={
-                    edit
-                        ? (changes) =>
-                              update({
-                                  fields: {
-                                      ...latest.current.fields,
-                                      ...changes,
-                                  },
-                              })
-                        : undefined
-                }
-            />
+            {!compactStyle && pageStyle}
             {edit ? (
                 <KnowledgeEditor
                     people={people}
-                    createPage={async (title) => {
-                        uploads.current++;
-                        setUploading(true);
-                        try {
-                            const result = await saveKnowledge({
-                                sectionId: item.sectionId,
-                                parentId: item.id,
-                                title,
-                                body: '',
-                                fields: {},
-                                position: 0,
-                                tags: [],
-                                kind: 'page',
-                            });
-                            if (!result.ok) throw new Error(result.error);
-                            return {
-                                id: result.item.id,
-                                title: result.item.title,
-                            };
-                        } finally {
-                            uploads.current--;
-                            setUploading(uploads.current > 0);
-                        }
-                    }}
+                    newBody={newBody}
+                    createPage={
+                        fresh
+                            ? undefined
+                            : async (title) => {
+                                  uploads.current++;
+                                  setUploading(true);
+                                  try {
+                                      const result = await saveKnowledge({
+                                          sectionId: item.sectionId,
+                                          parentId: item.id,
+                                          title,
+                                          body: '',
+                                          fields: {},
+                                          position: 0,
+                                          tags: [],
+                                          kind: 'page',
+                                      });
+                                      if (!result.ok)
+                                          throw new Error(result.error);
+                                      return {
+                                          id: result.item.id,
+                                          title: result.item.title,
+                                      };
+                                  } finally {
+                                      uploads.current--;
+                                      setUploading(uploads.current > 0);
+                                  }
+                              }
+                    }
                     draft={draft}
                     files={files}
                     rows={rows}

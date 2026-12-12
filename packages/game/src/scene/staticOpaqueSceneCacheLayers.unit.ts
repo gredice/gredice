@@ -13,6 +13,7 @@ import {
     Scene,
     ShaderMaterial,
     SphereGeometry,
+    Texture,
 } from 'three';
 import { CameraFrame } from '../spatial/cameraFrame';
 import { registerModelLodSource } from './modelLod/modelLod';
@@ -71,6 +72,84 @@ function createLayeredScene() {
 }
 
 describe('layered static opaque scene cache', () => {
+    it('rechecks shared materials on the next pass even when their version stays fixed', () => {
+        const { registry, terrain, props } = createLayeredScene();
+        const material = new MeshStandardMaterial();
+        terrain.mesh.material = material;
+        props.mesh.material = material;
+        const cached = registry.getSnapshot();
+        const changes = () =>
+            countBoundaryLayerChanges(cached.boundaries, cached.liveBoundaries);
+        const signature = () =>
+            buildBoundaryRuntimeSignature(
+                cached.boundaries,
+                cached.renderables,
+            );
+        const version = material.version;
+        const original = signature();
+        assert.deepEqual(changes(), { becameCached: 0, becameLive: 0 });
+        material.color.setHex(0x552299);
+        const recolored = signature();
+        assert.notEqual(recolored, original);
+        assert.equal(signature(), recolored);
+        material.map = new Texture();
+        const mapped = signature();
+        assert.notEqual(mapped, recolored);
+        material.map.needsUpdate = true;
+        assert.notEqual(signature(), mapped);
+        material.opacity = 0.75;
+        assert.deepEqual(changes(), { becameCached: 0, becameLive: 2 });
+        material.opacity = 1;
+        assert.deepEqual(changes(), { becameCached: 0, becameLive: 0 });
+        assert.equal(material.version, version);
+        // A shared material must never exempt a second mesh from its own checks.
+        props.mesh.onBeforeRender = () => {};
+        assert.deepEqual(changes(), { becameCached: 0, becameLive: 1 });
+    });
+
+    it('keeps per-mesh bindings, geometry edits and individual transforms in the signature', () => {
+        const { registry, terrain, props } = createLayeredScene();
+        const geometry = terrain.mesh.geometry;
+        props.mesh.geometry = geometry;
+        const shared = terrain.mesh.material;
+        const other = shared.clone();
+        const extra = new Mesh(geometry, [shared, other]);
+        props.entry.root.add(extra);
+        props.mesh.material = shared;
+        registry.markContentDirty();
+        const snapshot = registry.getSnapshot();
+        const signature = () =>
+            buildBoundaryRuntimeSignature(
+                snapshot.boundaries,
+                snapshot.renderables,
+            );
+        const original = signature();
+        extra.material.reverse();
+        assert.notEqual(signature(), original);
+        extra.material.reverse();
+        assert.equal(signature(), original);
+        props.mesh.material = other;
+        assert.notEqual(signature(), original);
+        props.mesh.material = shared;
+        props.entry.root.position.x = 2;
+        assert.notEqual(signature(), original);
+        props.entry.root.position.x = 0;
+        assert.equal(signature(), original);
+        geometry.getAttribute('position').needsUpdate = true;
+        const edited = signature();
+        assert.notEqual(edited, original);
+        geometry.setDrawRange(3, 6);
+        assert.notEqual(signature(), edited);
+        other.depthWrite = false;
+        assert.deepEqual(
+            countBoundaryLayerChanges(
+                snapshot.boundaries,
+                snapshot.liveBoundaries,
+            ),
+            { becameCached: 0, becameLive: 1 },
+        );
+    });
+
     it('invalidates an instant LOD swap after simplification and keeps both draws live during a fade', async (t) => {
         let reducedMotion = true;
         const savedWindow = Object.getOwnPropertyDescriptor(

@@ -118,7 +118,7 @@ export async function submitSocialPost(
             ok: true,
             message:
                 providerResult.metadata?.via === 'buffer'
-                    ? 'Buffer je preuzeo objavu. Provjeri status objave na TikToku u Bufferu.'
+                    ? 'Buffer je preuzeo objavu. Provjeri status objave na odabranom kanalu u Bufferu.'
                     : 'Objava je uspješno poslana.',
             socialPostId: post.id,
             status: finalStatus,

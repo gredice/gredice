@@ -36,8 +36,14 @@ export function ModelLodGroup({
             () => requestRender('model-lod-ready'),
             webgpu,
         );
-        const unsubscribe = subscribe((frame, delta) =>
-            group.update(frame, delta, scale.current, debug.current),
+        const unsubscribe = subscribe((frame, delta, updatedMatrices) =>
+            group.update(
+                frame,
+                delta,
+                scale.current,
+                debug.current,
+                updatedMatrices,
+            ),
         );
         return () => {
             unsubscribe();

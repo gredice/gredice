@@ -18,6 +18,7 @@ import type { ReactNode } from 'react';
 import { InlineDatabase } from './InlineDatabase';
 import {
     databaseLabel,
+    databasePin,
     databaseUrl,
     linkedDatabase,
 } from './knowledgeDatabaseLink';
@@ -27,6 +28,7 @@ import {
 class KnowledgeDatabaseBlock extends DecoratorNode<ReactNode> {
     constructor(
         public readonly __id = '',
+        public __pin?: string,
         key?: NodeKey,
     ) {
         super(key);
@@ -35,13 +37,15 @@ class KnowledgeDatabaseBlock extends DecoratorNode<ReactNode> {
         return 'knowledge-database';
     }
     static clone(node: KnowledgeDatabaseBlock) {
-        return new KnowledgeDatabaseBlock(node.__id, node.__key);
+        return new KnowledgeDatabaseBlock(node.__id, node.__pin, node.__key);
     }
-    static importJSON(data: SerializedLexicalNode & { id?: string }) {
-        return new KnowledgeDatabaseBlock(data.id);
+    static importJSON(
+        data: SerializedLexicalNode & { id?: string; pin?: string },
+    ) {
+        return new KnowledgeDatabaseBlock(data.id, data.pin);
     }
     exportJSON() {
-        return { ...super.exportJSON(), id: this.__id };
+        return { ...super.exportJSON(), id: this.__id, pin: this.__pin };
     }
     createDOM() {
         const div = document.createElement('div');
@@ -54,8 +58,25 @@ class KnowledgeDatabaseBlock extends DecoratorNode<ReactNode> {
     isInline() {
         return false;
     }
-    decorate() {
-        return <InlineDatabase id={this.__id} />;
+    decorate(editor: LexicalEditor) {
+        const key = this.getKey();
+        return (
+            <InlineDatabase
+                id={this.__id}
+                pin={this.__pin}
+                pinView={(pin) => {
+                    if (!editor.isEditable()) return;
+                    editor.update(
+                        () => {
+                            const node = $getNodeByKey(key);
+                            if (node instanceof KnowledgeDatabaseBlock)
+                                node.getWritable().__pin = pin;
+                        },
+                        { discrete: true, tag: HISTORY_PUSH_TAG },
+                    );
+                }}
+            />
+        );
     }
 }
 
@@ -83,7 +104,9 @@ export const databaseBlockPlugin = realmPlugin({
                     return actions.nextVisitor();
                 const id = linkedDatabase(link.url);
                 if (!id) return actions.nextVisitor();
-                lexicalParent.append(new KnowledgeDatabaseBlock(id));
+                lexicalParent.append(
+                    new KnowledgeDatabaseBlock(id, databasePin(link.url)),
+                );
             },
         });
         realm.pub(addExportVisitor$, {
@@ -96,7 +119,10 @@ export const databaseBlockPlugin = realmPlugin({
                     children: [
                         {
                             type: 'link',
-                            url: databaseUrl(lexicalNode.__id),
+                            url: databaseUrl(
+                                lexicalNode.__id,
+                                lexicalNode.__pin,
+                            ),
                             children: [{ type: 'text', value: databaseLabel }],
                         },
                     ],

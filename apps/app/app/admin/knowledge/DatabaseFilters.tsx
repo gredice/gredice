@@ -1,12 +1,20 @@
-import {
-    filterOperators,
-    type KnowledgeFilter,
-    type KnowledgeFilterGroup,
+import type {
+    KnowledgeColumn,
+    KnowledgeFilter,
+    KnowledgeFilterGroup,
+    KnowledgeItem,
 } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Close } from '@gredice/ui/icons';
-import { operatorLabels } from './databaseModel';
+import type { RelationRow } from './DatabaseCell';
+import { DatabaseFilterInput } from './DatabaseFilterInput';
+import {
+    filterChoices,
+    filterLabel,
+    needsValue,
+    titleColumn,
+} from './databaseModel';
 import { newFilter } from './databaseRules';
 
 const fieldClass =
@@ -15,13 +23,17 @@ const fieldClass =
 export function DatabaseFilters({
     node,
     fields,
+    rows,
+    relations,
     remaining,
     update,
     depth = 0,
     remove,
 }: {
     node: KnowledgeFilterGroup;
-    fields: { label: string; value: string }[];
+    fields: KnowledgeColumn[];
+    rows: KnowledgeItem[];
+    relations: RelationRow[];
     remaining: number;
     update: (value: Partial<KnowledgeFilterGroup>) => void;
     depth?: number;
@@ -54,6 +66,12 @@ export function DatabaseFilters({
                 )}
             </div>
             {filters.map((filter, index) => {
+                const column =
+                    fields.find((field) => field.key === filter.key) ??
+                    titleColumn;
+                const operators = filterChoices(column);
+                if (!operators.includes(filter.operator))
+                    operators.push(filter.operator);
                 function change(patch: Partial<KnowledgeFilter>) {
                     update({
                         filters: filters.map((item) =>
@@ -72,13 +90,21 @@ export function DatabaseFilters({
                             className={fieldClass}
                             aria-label={`Svojstvo filtra ${index + 1}`}
                             value={filter.key}
-                            onChange={(event) =>
-                                change({ key: event.target.value })
-                            }
+                            onChange={(event) => {
+                                const field = fields.find(
+                                    (item) => item.key === event.target.value,
+                                );
+                                if (field)
+                                    change({
+                                        key: field.key,
+                                        operator: filterChoices(field)[0],
+                                        value: '',
+                                    });
+                            }}
                         >
                             {fields.map((item) => (
-                                <option key={item.value} value={item.value}>
-                                    {item.label}
+                                <option key={item.key} value={item.key}>
+                                    {item.name}
                                 </option>
                             ))}
                         </select>
@@ -87,28 +113,31 @@ export function DatabaseFilters({
                             aria-label="Uvjet"
                             value={filter.operator}
                             onChange={(event) => {
-                                const operator = filterOperators.find(
+                                const operator = operators.find(
                                     (value) => value === event.target.value,
                                 );
-                                if (operator) change({ operator });
+                                if (operator)
+                                    change({
+                                        operator,
+                                        value: needsValue(operator)
+                                            ? filter.value
+                                            : '',
+                                    });
                             }}
                         >
-                            {filterOperators.map((operator) => (
+                            {operators.map((operator) => (
                                 <option key={operator} value={operator}>
-                                    {operatorLabels[operator]}
+                                    {filterLabel(operator, column)}
                                 </option>
                             ))}
                         </select>
-                        {!['empty', 'filled'].includes(filter.operator) && (
-                            <input
-                                className={`${fieldClass} flex-1 basis-32`}
-                                aria-label="Vrijednost"
-                                placeholder="Vrijednost"
-                                value={filter.value}
-                                maxLength={2048}
-                                onChange={(event) =>
-                                    change({ value: event.target.value })
-                                }
+                        {needsValue(filter.operator) && (
+                            <DatabaseFilterInput
+                                column={column}
+                                filter={filter}
+                                rows={rows}
+                                relations={relations}
+                                onChange={(value) => change({ value })}
                             />
                         )}
                         <IconButton
@@ -132,6 +161,8 @@ export function DatabaseFilters({
                     key={child.id}
                     node={child}
                     fields={fields}
+                    rows={rows}
+                    relations={relations}
                     depth={depth + 1}
                     remaining={remaining}
                     update={(patch) =>

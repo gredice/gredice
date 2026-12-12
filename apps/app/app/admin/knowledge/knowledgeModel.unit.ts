@@ -11,6 +11,7 @@ import {
     type Summary,
     safeRelatedPath,
 } from './knowledgeModel';
+import { blankKnowledgePage, newKnowledgePage } from './knowledgeNewPage';
 
 function row(id: string, parentId: string | null): Summary {
     return {
@@ -66,6 +67,64 @@ test('related links keep application records local', () => {
         ['test'],
     ])
         assert.equal(safeRelatedPath(url), '');
+});
+
+test('new page routes preserve hierarchy and related records only in writable spaces', () => {
+    const section = {
+        id: 'test',
+        name: 'Upute',
+        canEdit: true,
+        canManage: false,
+        restricted: true,
+    };
+    const parent = row('seed', null);
+    const url = new URL(
+        newKnowledgePage({
+            sectionId: section.id,
+            base: '/admin/knowledge',
+            parentId: parent.id,
+            related: '/admin/raised-beds/34',
+        }),
+        'https://example.test',
+    );
+    const id = url.pathname.split('/').pop();
+    assert.ok(id);
+    assert.equal(url.pathname, `/admin/knowledge/${id}`);
+    const query = Object.fromEntries(url.searchParams);
+    const detail = blankKnowledgePage(id, query, [section], [parent]);
+    assert.equal(detail?.item.version, 0);
+    assert.equal(detail?.item.title, '');
+    assert.equal(detail?.item.parentId, parent.id);
+    assert.equal(detail?.item.body, '[Povezani zapis](/admin/raised-beds/34)');
+    assert.equal(
+        blankKnowledgePage(
+            id,
+            query,
+            [{ ...section, canEdit: false }],
+            [parent],
+        ),
+        null,
+    );
+    assert.equal(
+        blankKnowledgePage(
+            id,
+            query,
+            [section],
+            [{ ...parent, sectionId: 'other' }],
+        ),
+        null,
+    );
+    assert.equal(blankKnowledgePage(id, query, [section], []), null);
+    assert.equal(
+        blankKnowledgePage(
+            id,
+            { ...query, new: undefined },
+            [section],
+            [parent],
+        ),
+        null,
+    );
+    assert.equal(blankKnowledgePage('bad', query, [section], [parent]), null);
 });
 
 test('a nested checkbox changes only its own marker', () => {

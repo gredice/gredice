@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { credentialOptions, socialProviderEnvVar } from './setupAccess';
+import { isMetaBufferDestination } from './setupDestinations';
 import type { SocialProviderName } from './types';
 
 export type SocialProviderRuntimeConfig = {
@@ -68,11 +69,58 @@ export function readSocialProviderRuntimeConfig(
     };
 }
 
-export function tikTokPublishingMethod(options: SocialProviderEnvOptions) {
-    const method = readSocialProviderEnv('tiktok', 'PUBLISH_VIA', options);
+export type BufferProvider = 'instagram' | 'facebook' | 'tiktok';
+
+export function supportsBuffer(
+    provider: SocialProviderName,
+): provider is BufferProvider {
+    return (
+        provider === 'tiktok' ||
+        provider === 'instagram' ||
+        provider === 'facebook'
+    );
+}
+
+// Reuse one Buffer key only when the server explicitly names its provider.
+// Never let the form choose a credential or inherit another account's key.
+export function bufferKey(
+    provider: BufferProvider,
+    options: SocialProviderEnvOptions,
+) {
+    const source = readSocialProviderEnv(
+        provider,
+        'BUFFER_KEY_PROVIDER',
+        options,
+    );
+    if (!source)
+        return readSocialProviderEnv(provider, 'BUFFER_API_KEY', options);
+    if (
+        !options.providerAccountKey ||
+        (source !== 'tiktok' && source !== 'instagram' && source !== 'facebook')
+    )
+        return '';
+    return (
+        (options.env ?? process.env)[
+            socialProviderEnvVar(
+                source,
+                'BUFFER_API_KEY',
+                options.providerAccountKey,
+            )
+        ]?.trim() ?? ''
+    );
+}
+
+export function publishingMethod(
+    provider: BufferProvider,
+    options: SocialProviderEnvOptions,
+) {
+    const method = readSocialProviderEnv(provider, 'PUBLISH_VIA', options);
     if (method === 'buffer' || method === 'direct') return method;
-    // Preserve existing Direct Post accounts. Never guess when both routes exist.
-    if (!method && !readSocialProviderEnv('tiktok', 'BUFFER_API_KEY', options))
+    if (
+        !method &&
+        !readSocialProviderEnv(provider, 'BUFFER_KEY_PROVIDER', options) &&
+        !bufferKey(provider, options)
+    )
         return 'direct';
     return 'invalid';
 }
@@ -113,9 +161,12 @@ export function checkSocialSetup(
 ) {
     const runtime = readSocialProviderRuntimeConfig(provider, options);
     const read = (field: string) =>
-        readSocialProviderEnv(provider, field, options);
-    const method =
-        provider === 'tiktok' ? tikTokPublishingMethod(options) : null;
+        field === 'BUFFER_API_KEY' && supportsBuffer(provider)
+            ? bufferKey(provider, options)
+            : readSocialProviderEnv(provider, field, options);
+    const method = supportsBuffer(provider)
+        ? publishingMethod(provider, options)
+        : null;
     const optionsByMethod =
         method === 'buffer' || method === 'invalid'
             ? [['BUFFER_API_KEY']]
@@ -136,11 +187,24 @@ export function checkSocialSetup(
                     )
                 ] === undefined,
         );
+    const wrongRoute =
+        (provider === 'instagram' || provider === 'facebook') &&
+        destinations.some(
+            (target) =>
+                isMetaBufferDestination(target) !== (method === 'buffer'),
+        );
     return {
         enabled: runtime.enabled,
         missing:
-            method === 'invalid'
-                ? [['PUBLISH_VIA=buffer']]
+            wrongRoute || method === 'invalid'
+                ? [
+                      [
+                          wrongRoute &&
+                          !isMetaBufferDestination(destinations[0])
+                              ? 'PUBLISH_VIA=direct'
+                              : 'PUBLISH_VIA=buffer',
+                      ],
+                  ]
                 : used >= 0
                   ? []
                   : credentials,
@@ -155,6 +219,7 @@ export function checkSocialSetup(
               ? 'blocked'
               : 'unrestricted',
         privateTikTok:
+            provider === 'tiktok' &&
             method === 'direct' &&
             (read('PRIVACY_LEVEL') || 'SELF_ONLY') === 'SELF_ONLY',
     } as const;

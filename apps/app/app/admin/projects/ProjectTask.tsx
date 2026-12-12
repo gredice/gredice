@@ -69,7 +69,7 @@ export function ProjectTask({
     return (
         <li
             className={cx(
-                'flex min-w-0 flex-wrap items-center gap-2 p-3 text-sm',
+                'group/plan flex min-w-0 flex-wrap items-center gap-1.5 p-2 text-sm',
                 board
                     ? 'rounded-lg border bg-card shadow-sm data-[insert=before]:border-t-primary data-[insert=after]:border-b-primary data-[insert=before]:shadow-[0_-2px_var(--primary)] data-[insert=after]:shadow-[0_2px_var(--primary)]'
                     : 'hover:bg-muted/30',
@@ -95,7 +95,7 @@ export function ProjectTask({
                 )}
                 <Link
                     prefetch={false}
-                    className="font-medium [overflow-wrap:anywhere] hover:underline"
+                    className="inline-flex min-w-0 max-w-full items-center font-medium [overflow-wrap:anywhere] hover:underline max-md:min-h-10"
                     href={documentLink}
                     draggable={false}
                 >
@@ -130,7 +130,7 @@ export function ProjectTask({
                     {total > 0 && (
                         <button
                             type="button"
-                            className="inline-flex items-center gap-1 hover:underline"
+                            className="inline-flex items-center gap-1 hover:underline max-md:min-h-10"
                             aria-expanded={expanded}
                             onClick={() => setExpanded(!expanded)}
                         >
@@ -162,25 +162,28 @@ export function ProjectTask({
                     lane={lane}
                     status={status.value}
                     actions={actions}
+                    statusControl={
+                        <select
+                            className="h-8 max-md:h-10 rounded-md border border-input bg-card px-1 text-xs max-md:text-base"
+                            aria-label={`Status · ${item.title}`}
+                            value={status.value}
+                            disabled={pending}
+                            onChange={(event) =>
+                                saveStatus(item, event.target.value)
+                            }
+                        >
+                            {projectStatuses.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                    {option.label}
+                                </option>
+                            ))}
+                        </select>
+                    }
                 >
-                    <select
-                        className="h-8 rounded-md border border-input bg-card px-1 text-xs"
-                        aria-label={`Status · ${item.title}`}
-                        value={status.value}
-                        disabled={pending}
-                        onChange={(event) =>
-                            saveStatus(item, event.target.value)
-                        }
-                    >
-                        {projectStatuses.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
                     <IconButton
                         title={`Uredi · ${item.title}`}
                         size="xs"
+                        className="[@media(hover:none)]:size-11"
                         disabled={pending}
                         onClick={onEdit}
                     >
@@ -189,6 +192,7 @@ export function ProjectTask({
                     <IconButton
                         title={`Dodaj podzadatak · ${item.title}`}
                         size="xs"
+                        className="[@media(hover:none)]:size-11"
                         disabled={pending}
                         onClick={onAdd}
                     >

@@ -1,4 +1,4 @@
-import { useFrame, useStore, useThree } from '@react-three/fiber';
+import { useStore, useThree } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { DirectionalLight } from 'three';
 import { beginCoveredTerrainReveal } from './compiler/TerrainMeshCommitQueue';
@@ -18,6 +18,7 @@ import {
     type SceneRenderer,
 } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
+import { useSceneFrameJob } from './useSceneFrameJob';
 
 export function GardenInitialRevealFrame({
     hasPlacedBlocks,
@@ -61,7 +62,7 @@ export function GardenInitialRevealFrame({
 
     // The target has already rendered under the cover. Arm the full draw
     // before shadows and renderer callbacks on the first frame that can reveal.
-    useFrame(
+    useSceneFrameJob(
         () => {
             if (
                 reveal.prepareConfirmationFrame({

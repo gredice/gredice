@@ -42,7 +42,7 @@ export function KnowledgeMentions({
     editor: LexicalEditor;
     root: HTMLElement;
     rows: Summary[];
-    people: { id: string; name: string }[];
+    people: { id: string; name: string; mentionKey?: string }[];
 }) {
     const [anchor, setAnchor] = useState<
         NonNullable<ReturnType<typeof trigger>> & { top: number; left: number }
@@ -97,7 +97,12 @@ export function KnowledgeMentions({
                       normalizeAdminNavSearch(p.name).includes(search),
                   )
                   .slice(0, 6)
-                  .map((p) => ({ id: p.id, name: p.name, person: true })),
+                  .map((p) => ({
+                      id: p.id,
+                      name: p.name,
+                      person: true,
+                      mentionKey: p.mentionKey,
+                  })),
               ...rows
                   .filter((row) =>
                       normalizeAdminNavSearch(row.title).includes(search),
@@ -123,8 +128,13 @@ export function KnowledgeMentions({
                 )
                     return;
                 const selection = node.select(anchor.start, anchor.end);
+                const person = $createTextNode(`@${choice.name}`);
                 const mention = choice.person
-                    ? $createTextNode(`@${choice.name}`)
+                    ? 'mentionKey' in choice && choice.mentionKey
+                        ? $createLinkNode(
+                              `#member-${choice.mentionKey}`,
+                          ).append(person)
+                        : person
                     : $createLinkNode(`/knowledge/${choice.id}`).append(
                           $createTextNode(choice.name),
                       );

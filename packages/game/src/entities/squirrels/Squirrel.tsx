@@ -48,6 +48,7 @@ import {
     useFaunaFrame,
     useFaunaRenderFrame,
 } from '../animals/FaunaRuntimeProvider';
+import { rigidFaunaDetails } from '../animals/rigidFaunaBatches';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import {
     type PathfindingPlan,
@@ -622,7 +623,10 @@ export function Squirrel({
             nut: createSquirrelNut(clone),
         };
     }, [gltf.scene]);
-    useFaunaActorCulling(squirrelModel.scene);
+    useFaunaActorCulling(
+        squirrelModel.scene,
+        rigidFaunaDetails(gltf.scene, 'Squirrel'),
+    );
     // Mixer and actions are created and disposed together so StrictMode's
     // effect replay never leaves actions bound to an uncached root.
     const animationRigRef = useRef<ActorAnimationRig | null>(null);

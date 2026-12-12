@@ -2,7 +2,11 @@ import Image from 'next/image';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { InlineDatabase } from './InlineDatabase';
-import { databaseLabel, linkedDatabase } from './knowledgeDatabaseLink';
+import {
+    databaseLabel,
+    databasePin,
+    linkedDatabase,
+} from './knowledgeDatabaseLink';
 import { checkedBody, imageSource } from './knowledgeModel';
 
 export function KnowledgeMarkdown({
@@ -34,7 +38,12 @@ export function KnowledgeMarkdown({
                             if (id)
                                 return (
                                     <div className="not-prose my-4 min-w-0">
-                                        <InlineDatabase id={id} />
+                                        <InlineDatabase
+                                            id={id}
+                                            pin={databasePin(
+                                                link.properties.href,
+                                            )}
+                                        />
                                     </div>
                                 );
                         }
@@ -91,6 +100,15 @@ export function KnowledgeMarkdown({
                         );
                     },
                     a({ href, children }) {
+                        if (href && /^#member-[a-f0-9]{64}$/.test(href))
+                            return (
+                                <span
+                                    data-member-mention={href.slice(1)}
+                                    className="rounded bg-primary/10 px-1 font-medium"
+                                >
+                                    {children}
+                                </span>
+                            );
                         if (
                             !href ||
                             !/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(href) ||
