@@ -2,7 +2,8 @@
 
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Clear, Upload } from '@gredice/ui/icons';
+import { Clear, Link, Paperclip } from '@gredice/ui/icons';
+import { Progress } from '@gredice/ui/Progress';
 import { upload } from '@vercel/blob/client';
 import { type ChangeEvent, useId, useRef, useState } from 'react';
 
@@ -22,6 +23,8 @@ type SocialMediaUploadFieldProps = {
     name?: string;
     provider: string;
     providerAccountKey: string;
+    isUploading: boolean;
+    onUploadingChange: (uploading: boolean) => void;
 };
 
 const MAX_UPLOAD_ATTEMPTS = 3;
@@ -133,24 +136,11 @@ function getUploadItemStatusLabel(uploadItem: UploadItem) {
 function getUploadItemStatusClassName(uploadItem: UploadItem) {
     switch (uploadItem.status) {
         case 'uploaded':
-            return 'text-green-600';
+            return 'text-green-700 dark:text-green-400';
         case 'failed':
-            return 'text-red-600';
+            return 'text-red-700 dark:text-red-400';
         default:
             return 'text-muted-foreground';
-    }
-}
-
-function getUploadItemProgressClassName(uploadItem: UploadItem) {
-    switch (uploadItem.status) {
-        case 'uploaded':
-            return 'bg-green-600';
-        case 'failed':
-            return 'bg-red-600';
-        case 'uploading':
-            return 'bg-primary';
-        default:
-            return 'bg-muted-foreground/40';
     }
 }
 
@@ -158,12 +148,14 @@ export function SocialMediaUploadField({
     name = 'mediaUrls',
     provider,
     providerAccountKey,
+    isUploading,
+    onUploadingChange,
 }: SocialMediaUploadFieldProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaId = useId();
     const [mediaUrlsText, setMediaUrlsText] = useState('');
     const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
-    const [isUploading, setIsUploading] = useState(false);
+    const [showLinks, setShowLinks] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const mediaUrlCount = parseMediaUrlLines(mediaUrlsText).length;
 
@@ -269,13 +261,13 @@ export function SocialMediaUploadField({
     async function uploadMediaItems(nextUploadItems: UploadItem[]) {
         if (nextUploadItems.length === 0) return;
 
-        setIsUploading(true);
+        onUploadingChange(true);
         try {
             for (const uploadItem of nextUploadItems) {
                 await uploadMediaItem(uploadItem);
             }
         } finally {
-            setIsUploading(false);
+            onUploadingChange(false);
         }
     }
 
@@ -340,125 +332,134 @@ export function SocialMediaUploadField({
     }
 
     return (
-        <div className="flex flex-col gap-1 text-sm">
-            <label htmlFor={textareaId} className="font-medium">
-                Mediji
-            </label>
-            <div className="space-y-3 rounded border border-muted bg-card p-2">
-                <div className="flex flex-wrap items-center gap-2">
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*,video/*"
-                        multiple
-                        className="hidden"
-                        onChange={handleFileChange}
-                    />
-                    <Button
-                        type="button"
-                        variant="outlined"
-                        startDecorator={<Upload className="size-4" />}
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading}
-                    >
-                        {isUploading ? 'Učitavanje...' : 'Dodaj slike/video'}
-                    </Button>
-                    <span className="text-xs text-muted-foreground">
-                        {mediaUrlCount > 0
-                            ? `Dodano URL-ova: ${mediaUrlCount}`
-                            : 'Bez medija'}
-                    </span>
-                </div>
+        <div className="space-y-2 border-t p-2 text-sm">
+            <div className="flex flex-wrap items-center gap-1">
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,video/*"
+                    multiple
+                    hidden
+                    disabled={isUploading}
+                    onChange={handleFileChange}
+                />
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="plain"
+                    className="px-2"
+                    startDecorator={
+                        <Paperclip className="size-4" aria-hidden />
+                    }
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                >
+                    {isUploading ? 'Učitavanje…' : 'Dodaj medije'}
+                </Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant={showLinks ? 'soft' : 'plain'}
+                    className="px-2"
+                    startDecorator={<Link className="size-4" aria-hidden />}
+                    aria-expanded={showLinks}
+                    aria-controls={textareaId}
+                    onClick={() => setShowLinks((open) => !open)}
+                >
+                    Poveznice
+                    {mediaUrlCount > 0 && (
+                        <span className="rounded-full bg-muted px-1.5 tabular-nums">
+                            {mediaUrlCount}
+                        </span>
+                    )}
+                </Button>
+            </div>
+            <div hidden={!showLinks} className="space-y-1 px-1">
+                <label htmlFor={textareaId} className="text-xs font-medium">
+                    Poveznice na medije
+                </label>
                 <textarea
                     id={textareaId}
                     name={name}
-                    rows={5}
-                    placeholder="https://.../slika.jpg&#10;https://.../video.mp4"
-                    className="w-full rounded border border-muted bg-field p-2"
+                    rows={2}
+                    placeholder="Jedna poveznica po retku"
+                    className="block w-full resize-y rounded-md border bg-field p-2 text-sm focus-visible:ring-2 focus-visible:ring-ring"
                     value={mediaUrlsText}
                     onChange={(event) => {
-                        setMediaUrlsText(event.target.value);
+                        const text = event.target.value;
+                        const links = parseMediaUrlLines(text);
+                        setMediaUrlsText(text);
+                        setUploadItems((items) =>
+                            items.filter(
+                                (item) =>
+                                    !item.uploadedUrl ||
+                                    links.includes(item.uploadedUrl),
+                            ),
+                        );
                         setErrorMessage(null);
                     }}
                 />
-                {uploadItems.length > 0 ? (
-                    <div className="space-y-2">
-                        {uploadItems.map((uploadItem) => {
-                            const progress =
-                                uploadItem.status === 'uploaded'
-                                    ? 100
-                                    : clampUploadProgress(uploadItem.progress);
-                            return (
-                                <div
-                                    key={uploadItem.id}
-                                    className="rounded-md border px-3 py-2"
-                                >
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="min-w-0 flex-1">
-                                            <div className="truncate font-medium">
-                                                {uploadItem.file.name}
-                                            </div>
-                                            <div
-                                                className={`text-xs ${getUploadItemStatusClassName(uploadItem)}`}
-                                            >
-                                                {getUploadItemStatusLabel(
-                                                    uploadItem,
-                                                )}
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xs text-muted-foreground">
-                                                {progress}%
-                                            </span>
-                                            <IconButton
-                                                title="Ukloni medij"
-                                                type="button"
-                                                variant="plain"
-                                                size="sm"
-                                                className="size-6 p-0"
-                                                onClick={() =>
-                                                    removeUploadItem(
-                                                        uploadItem.id,
-                                                    )
-                                                }
-                                                disabled={
-                                                    uploadItem.status ===
-                                                    'uploading'
-                                                }
-                                            >
-                                                <Clear className="size-4" />
-                                            </IconButton>
-                                        </div>
-                                    </div>
-                                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                                        <div
-                                            className={`h-full transition-[width] duration-200 ${getUploadItemProgressClassName(uploadItem)}`}
-                                            style={{ width: `${progress}%` }}
-                                        />
-                                    </div>
-                                    {uploadItem.status === 'failed' ? (
-                                        <div className="mt-2">
-                                            <Button
-                                                type="button"
-                                                variant="outlined"
-                                                onClick={() =>
-                                                    retryUploadItem(uploadItem)
-                                                }
-                                                disabled={isUploading}
-                                            >
-                                                Pokušaj ponovno
-                                            </Button>
-                                        </div>
-                                    ) : null}
-                                </div>
-                            );
-                        })}
-                    </div>
-                ) : null}
-                {errorMessage ? (
-                    <p className="text-sm text-red-600">{errorMessage}</p>
-                ) : null}
             </div>
+            {uploadItems.length > 0 && (
+                <ul className="divide-y px-1">
+                    {uploadItems.map((item) => (
+                        <li
+                            key={item.id}
+                            className="flex items-center gap-2 py-1"
+                        >
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-medium">
+                                    {item.file.name}
+                                </div>
+                                <div
+                                    className={`text-xs wrap-anywhere ${getUploadItemStatusClassName(item)}`}
+                                >
+                                    {getUploadItemStatusLabel(item)}
+                                </div>
+                                {item.status === 'uploading' && (
+                                    <Progress
+                                        aria-label={`Učitavanje ${item.file.name}`}
+                                        value={item.progress}
+                                        className="mt-1 h-1"
+                                    />
+                                )}
+                            </div>
+                            {item.status === 'failed' && (
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="outlined"
+                                    onClick={() => retryUploadItem(item)}
+                                    disabled={isUploading}
+                                >
+                                    Pokušaj ponovno
+                                </Button>
+                            )}
+                            <IconButton
+                                title={`Ukloni medij ${item.file.name}`}
+                                type="button"
+                                variant="plain"
+                                size="sm"
+                                onClick={() => removeUploadItem(item.id)}
+                                disabled={
+                                    item.status === 'uploading' ||
+                                    item.status === 'pending'
+                                }
+                            >
+                                <Clear className="size-4" aria-hidden />
+                            </IconButton>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {errorMessage && (
+                <p
+                    role="alert"
+                    className="px-1 text-xs text-red-700 dark:text-red-400"
+                >
+                    {errorMessage}
+                </p>
+            )}
         </div>
     );
 }
