@@ -21,6 +21,8 @@ export async function KestenijadaDiscoveryEntry() {
         const data = await getDirectoryEntities('/entities/block', {
             signal: AbortSignal.timeout(5000),
         });
+        // The window can close while the catalogue request is pending.
+        if (!isKestenijadaEventActive(window, Date.now())) return null;
         // A daytime entry must be usable without a night-only purchasing window.
         if (!getKestenijadaAvailability(data, false).every((item) => item.row))
             return null;

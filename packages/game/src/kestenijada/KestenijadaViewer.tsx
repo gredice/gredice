@@ -123,6 +123,7 @@ export function KestenijadaViewer({
     const cancelPhoto = useCallback(() => {
         activePhoto.current = null;
         setPhotoKey(null);
+        setPhotoError(false);
         if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
         photoUrlRef.current = null;
         setPhotoUrl(null);
@@ -332,7 +333,6 @@ export function KestenijadaViewer({
                     <Button
                         onClick={() => {
                             cancelPhoto();
-                            setPhotoError(false);
                             const key = crypto.randomUUID();
                             activePhoto.current = key;
                             setPhotoKey(key);

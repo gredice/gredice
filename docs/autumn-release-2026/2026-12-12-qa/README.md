@@ -1,8 +1,10 @@
 # Autumn pilot QA · 12 December 2026
 
+**[Final check](follow-up.md)** — The release grew to 25 individual decorations when the chestnut cart was approved separately. The [updated receipt](follow-up.json) records the cart, the published announcement and the three replacement candidate versions. Pack sales remain off. The first-batch results below preserve the original measurements.
+
 The [pilot](../pilot-selection.json) covers 24 decorations from twelve families and three four-piece packs. The packs use ten new decorations plus StoneMedium and EnamelGardenLamp. The maple, bird feeder, pumpkin lanterns, ghost, web, hedgehog, chestnut cart and optional campaigns have separate acceptance criteria.
 
-## Published catalogue
+## First publication
 
 The [catalogue](https://www.gredice.com/blokovi) now lists all 24 individual decorations at their reviewed prices. The [receipt](receipt.json) gives each ID, price, gallery link, model hash and the corresponding pack versions. The release owner approved the prices and waived physical-device and listening tests. No pack offers were installed, no campaign was activated and no real account was charged.
 
@@ -21,7 +23,7 @@ The [full workflow](https://github.com/gredice/gredice/actions/runs/48993296450)
 
 The offline preflight confirmed the source, catalogue and recipes. It always leaves six external reviews open and exits with status 1. See [the preflight contract](../../autumn-release-preflight.md). The physical-device requirement was waived for this release. Live account acceptance and any pack launch remain separate work in [#4991](https://github.com/gredice/gredice/issues/4991) and [#5000](https://github.com/gredice/gredice/issues/5000). If a problem surfaces, suspend new purchases for the affected entries while preserving their IDs, assets, receipts and existing ownership. Refresh the directory, search and gallery, then check access for owners. Keep pack sales off.
 
-### Croatian copy for review
+### Original 24-item draft
 
 U izborniku **Jesen** u [vrtu](https://vrt.gredice.com/) pronaći ćete 24 nova ukrasa. Odaberite bundeve za jesensku berbu, složite šumski kutak s gljivama i lišćem ili postavite klupu s dekom uz stolić za čaj. Svaki se ukras kupuje zasebno za 25 do 120 suncokreta. Kupljene ukrase možete koristiti i nakon jeseni. Sve ukrase i njihove cijene možete pogledati u [katalogu blokova](https://www.gredice.com/blokovi).
 
@@ -86,6 +88,6 @@ The optional Chromium SwiftShader replay passed 118 of 119 cases. It used the sa
 | Chestnut cart | 17/17 | Cart geometry, visibility, supports and picking |
 | Maple | 21/22 | All seasonal views and the low-quality grove passed. The high-quality grove failed. |
 
-The high-quality maple grove reached 223,526 triangles during the initial shadow pass against the 150,000 limit. The final five frames each used 90,956 triangles on Metal and 90,636 on SwiftShader. [#4967](https://github.com/gredice/gredice/issues/4967) remains open. See [the grove measurements](../../seasonal-maple-2026.md#12-december-2026-verification).
+The high-quality maple grove reached 223,526 triangles during the initial shadow pass against the 150,000 limit. The final five frames each used 90,956 triangles on Metal and 90,636 on SwiftShader. See [the subsequent grove measurements](../../seasonal-maple-2026.md#12-december-2026-verification) for the fix in [#4967](https://github.com/gredice/gredice/issues/4967).
 
 The [Kestenijada page](https://vrt.gredice.com/kestenijada) went from one to four working offers out of five. The chestnut cart is outside the 24-item plan. The album requires separate rewards and dates. Pack sales and the album remain disabled.
