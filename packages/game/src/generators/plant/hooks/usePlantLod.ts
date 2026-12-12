@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     type RefObject,
     useCallback,
@@ -10,6 +10,7 @@ import {
     useState,
 } from 'react';
 import * as THREE from 'three';
+import { useSceneFrameJob } from '../../../scene/useSceneFrameJob';
 import type { CameraFrame } from '../../../spatial/cameraFrame';
 import { useCameraFrame } from '../../../spatial/useCameraFrame';
 import { useGameState } from '../../../useGameState';
@@ -174,7 +175,7 @@ export function usePlantLodState(
         return gameCamera.subscribe(() => updateLod());
     }, [gameCamera, updateLod]);
 
-    useFrame(
+    useSceneFrameJob(
         () => {
             // Overview changes already publish through the camera subscription.
             // Avatar movement writes the camera directly and needs this fallback.

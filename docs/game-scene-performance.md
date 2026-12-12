@@ -1188,8 +1188,27 @@ intersection suspension while respecting document visibility.
 Use `useSceneFrame` for ordinary updates inside `SceneTimeProvider`. Each
 scene runs them in subscription order from one Fiber job and shares the
 read-only frame state. A standalone canvas or a portal with a different
-store uses its own Fiber subscription. Keep explicit priorities, fixed
-steps and render phases on `useFrame`.
+store uses its own Fiber subscription.
+
+Use `useSceneFrameJob` for Garden jobs with explicit priorities or start,
+render and finish phases. It registers with Fiber's scheduler for the
+owning root and reads the scheduler's frame snapshot. Each job keeps its
+ordering, and replacing a camera or resizing a viewport in an earlier job
+refreshes the snapshot. Portals use Fiber's own store resolution. Treat
+frame fields as read-only. Keep custom phases, job controls, FPS limits
+and fixed steps on `useFrame`.
+
+Model LOD measurement updates common ancestors once per synchronous pass
+across the scene's model groups. The next pass starts fresh even if the
+camera did not move. Static packet draws with baked placement and identity
+LOD overlays keep their local matrices fixed while inheriting parent
+movement. The opaque cache checks each shared material and geometry once
+per validation pass, tracks every binding and rechecks mutable fields on
+the next pass. Material versions alone cannot detect in-place color edits.
+
+Animal rigs can batch small rigid details under the same animated pivot
+through `rigidFaunaDetails`. Keep independently posed parts, primary
+shadow casters and parts eligible for geometry simplification separate.
 
 `GameCameraRig` publishes its camera snapshot at priority 1, before the
 ordinary updates. Weather layers read one cached projection for that

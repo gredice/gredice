@@ -1,10 +1,11 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type InstancedMesh, Vector3 } from 'three';
 import { useSceneRenderRequest } from '../../../scene/SceneTime';
 import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
+import { useSceneFrameJob } from '../../../scene/useSceneFrameJob';
 import { useGameState } from '../../../useGameState';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
@@ -97,7 +98,7 @@ export function usePlantCards({
             for (const lease of leases) lease.release();
         };
     }, [atlas, camera, gameCamera, sources, requestRender, level, cachedOnly]);
-    useFrame(
+    useSceneFrameJob(
         () => {
             if (avatar !== 'overview') update.current?.();
         },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useStore, useThree } from '@react-three/fiber';
+import { useStore, useThree } from '@react-three/fiber';
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import {
@@ -10,6 +10,7 @@ import {
 import { useSceneRenderRequest } from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
+import { useSceneFrameJob } from './useSceneFrameJob';
 
 // The R3F Canvas bridges this context from the surrounding Garden root.
 export const GardenStartupShaderPrewarmContext = createContext(false);
@@ -100,7 +101,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
 
 export function GardenStartupShaderLiveRenderer() {
     const prepare = useGardenStartupShaderPrewarm(true);
-    useFrame(
+    useSceneFrameJob(
         ({ camera, renderer, scene }) => {
             const restore = prepare(performance.now())?.();
             try {

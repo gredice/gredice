@@ -1,4 +1,3 @@
-import { useFrame } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Vector3 } from 'three';
 import { useAutumnState } from '../../hooks/useAutumnState';
@@ -9,6 +8,7 @@ import { useAutumnSources } from '../../scene/AutumnSources';
 import { getAutumnAccumulationYear } from '../../scene/autumnAccumulation';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import type { GameQualityProfileTier } from '../../scene/gameQuality';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
@@ -92,7 +92,7 @@ export function AutumnEntityLeaves({
         openGardenBoxBlockId,
     ]);
     const sampledDensity = useRef<string | null>(null);
-    useFrame(
+    useSceneFrameJob(
         () => {
             const position = new Vector3();
             const trees = sources.map(({ id, object }) => {

@@ -15,6 +15,7 @@ import {
 import { hasStaticGroundPatchMaterialShaderHooks } from '../entities/helpers/groundPatchMaterial';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
 import { hasStaticRenderPacketVisibilityCallbacks } from './compiler/staticRenderPacketVisibility';
+import { isStaticOpaqueSceneCacheMaterialEligible } from './staticOpaqueSceneCacheState';
 
 export type StaticOpaqueSceneCacheReplay = {
     dispose: () => void;
@@ -23,24 +24,6 @@ export type StaticOpaqueSceneCacheReplay = {
     submissionCount: number;
     triangleCount: number;
 };
-
-function getMaterials(object: Object3D) {
-    const material = Reflect.get(object, 'material');
-    if (Array.isArray(material)) {
-        return material.filter(
-            (entry): entry is Material =>
-                typeof entry === 'object' &&
-                entry !== null &&
-                Reflect.get(entry, 'isMaterial') === true,
-        );
-    }
-
-    return typeof material === 'object' &&
-        material !== null &&
-        Reflect.get(material, 'isMaterial') === true
-        ? [material]
-        : [];
-}
 
 function isSupportedSide(side: number): side is Side {
     return side === FrontSide || side === BackSide || side === DoubleSide;
@@ -85,7 +68,34 @@ export function isStaticOpaqueSceneCacheReplayMaterialEligible(
     );
 }
 
+// Chunks share materials. Eligibility can change without a version bump,
+// so share only the checks from this traversal, never from an earlier frame.
+export function createStaticOpaqueSceneCacheEligibilityCheck() {
+    const eligible = new Set<Material>();
+    const checkMaterial = (material: Material) => {
+        if (eligible.has(material)) return true;
+        if (
+            !isStaticOpaqueSceneCacheMaterialEligible(material) ||
+            !isStaticOpaqueSceneCacheReplayMaterialEligible(material)
+        )
+            return false;
+        eligible.add(material);
+        return true;
+    };
+    return (object: Object3D) => isReplayMeshEligible(object, checkMaterial);
+}
+
 export function isStaticOpaqueSceneCacheReplayEligible(object: Object3D) {
+    return isReplayMeshEligible(
+        object,
+        isStaticOpaqueSceneCacheReplayMaterialEligible,
+    );
+}
+
+function isReplayMeshEligible(
+    object: Object3D,
+    checkMaterial: (material: Material) => boolean,
+) {
     if (
         Reflect.get(object, 'isMesh') !== true ||
         Reflect.get(object, 'isBatchedMesh') === true ||
@@ -102,13 +112,21 @@ export function isStaticOpaqueSceneCacheReplayEligible(object: Object3D) {
         geometry instanceof BufferGeometry
             ? geometry.getAttribute('position')
             : undefined;
-    const materials = getMaterials(object);
-    return Boolean(
-        position &&
-            position.itemSize >= 3 &&
-            materials.length > 0 &&
-            materials.every(isStaticOpaqueSceneCacheReplayMaterialEligible),
-    );
+    if (
+        !position ||
+        !Number.isFinite(position.itemSize) ||
+        position.itemSize < 3
+    )
+        return false;
+    const material = Reflect.get(object, 'material');
+    if (!Array.isArray(material)) {
+        return material?.isMaterial === true && checkMaterial(material);
+    }
+    if (material.length === 0) return false;
+    for (const entry of material) {
+        if (entry?.isMaterial !== true || !checkMaterial(entry)) return false;
+    }
+    return true;
 }
 
 export const staticOpaqueSceneCacheReplayVertexShader = `

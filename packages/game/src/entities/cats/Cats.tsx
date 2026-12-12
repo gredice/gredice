@@ -62,6 +62,7 @@ import {
     useFaunaFrame,
     useFaunaRenderFrame,
 } from '../animals/FaunaRuntimeProvider';
+import { rigidFaunaDetails } from '../animals/rigidFaunaBatches';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { useFaunaAnimations } from '../animals/useFaunaAnimations';
 import { requestPathfinding } from '../pathfinding/pathfindingClient';
@@ -1353,7 +1354,7 @@ function Cat({
             scene: clone,
         };
     }, [gltf.scene]);
-    useFaunaActorCulling(catModel.scene);
+    useFaunaActorCulling(catModel.scene, rigidFaunaDetails(gltf.scene, 'Cat'));
     const { actions } = useFaunaAnimations(gltf.animations, catModel.scene);
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: `cat:${habitat.id}`,

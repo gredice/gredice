@@ -1,7 +1,7 @@
 'use client';
 
 import { calculatePlantsPerField } from '@gredice/js/plants';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     memo,
     useCallback,
@@ -55,6 +55,7 @@ import {
 } from '../../scene/generatedPlantProfileMetrics';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
 import { useGardenInitialQuery } from '../../scene/useGardenInitialQuery';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useGameState } from '../../useGameState';
@@ -593,7 +594,7 @@ function useGeneratedPlantFieldLods({
         return gameCamera.subscribe(() => updateLods());
     }, [gameCamera, updateLods]);
 
-    useFrame(
+    useSceneFrameJob(
         () => {
             // Overview changes already publish through the camera subscription.
             // Avatar movement writes the camera directly and needs this fallback.
