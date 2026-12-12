@@ -124,7 +124,8 @@ type RaisedBedFieldTileProps = {
     field?: RaisedBedField;
     activePlantCycle?: RaisedBedFieldPlantCycle;
     positionIndex: number;
-    plantSorts: PlantSortData[];
+    sortOptions: Array<{ value: string; label: string }>;
+    plantSort?: PlantSortData;
     raisedBedId: number;
     moveTargetOptions: Array<{
         value: string;
@@ -136,13 +137,11 @@ export function RaisedBedLegacyPlantItem({
     field,
     activePlantCycle,
     positionIndex,
-    plantSorts,
+    sortOptions,
+    plantSort: sort,
     raisedBedId,
     moveTargetOptions,
 }: RaisedBedFieldTileProps) {
-    const sort = field?.plantSortId
-        ? plantSorts.find((item) => item.id === field.plantSortId)
-        : undefined;
     const plantLabel = field
         ? getSortLabel(sort, field.plantSortId)
         : 'Prazno polje';
@@ -306,16 +305,7 @@ export function RaisedBedLegacyPlantItem({
                                     sort?.information?.name ??
                                     `Sorta #${field.plantSortId}`
                                 }
-                                options={plantSorts
-                                    .map((sort) => ({
-                                        value: String(sort.id),
-                                        label:
-                                            sort.information?.name ??
-                                            `Sorta #${sort.id}`,
-                                    }))
-                                    .sort((a, b) =>
-                                        a.label.localeCompare(b.label, 'hr'),
-                                    )}
+                                options={sortOptions}
                             />
                         )}
                     </>

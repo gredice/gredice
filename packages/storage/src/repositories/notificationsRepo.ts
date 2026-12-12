@@ -4186,18 +4186,18 @@ export function getNotificationsByAccount(
     read: boolean,
     page: number,
     limit: number,
+    scope?: { gardenId: number; raisedBedId: number },
 ): Promise<SelectNotification[]> {
     return storage().query.notifications.findMany({
-        where: read
-            ? and(
-                  eq(notifications.accountId, accountId),
-                  isNull(notifications.userId),
-              )
-            : and(
-                  eq(notifications.accountId, accountId),
-                  isNull(notifications.userId),
-                  isNull(notifications.readAt),
-              ),
+        where: and(
+            eq(notifications.accountId, accountId),
+            isNull(notifications.userId),
+            read ? undefined : isNull(notifications.readAt),
+            scope ? eq(notifications.gardenId, scope.gardenId) : undefined,
+            scope
+                ? eq(notifications.raisedBedId, scope.raisedBedId)
+                : undefined,
+        ),
         orderBy: desc(notifications.timestamp),
         limit,
         offset: page * limit,

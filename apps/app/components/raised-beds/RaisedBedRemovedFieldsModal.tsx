@@ -1,12 +1,11 @@
 'use client';
 
-import type { PlantSortData } from '@gredice/client';
 import { GamePlantStatusIcon } from '@gredice/ui/GameIcons';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Timer } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Modal } from '@gredice/ui/Modal';
-import { PlantOrSortImage } from '@gredice/ui/plants';
+import { PlantOrSortImage, type PlantSortLike } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -20,7 +19,7 @@ export type RemovedFieldDetails = {
     plantLabel: string;
     plantStatusLabel: string | null;
     plantStatus: string | null;
-    sortData?: PlantSortData;
+    sortData?: PlantSortLike;
     imageUrl?: string | null;
     createdAt?: string | null;
     plantScheduledDate?: string | null;

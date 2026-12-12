@@ -10,6 +10,7 @@ import {
     scrollableTableCardClassName,
     scrollableTableCardOverflowClassName,
 } from '../admin/cards/tableCardLayout';
+import { RaisedBedHistory } from '../raised-beds/RaisedBedHistory';
 import { NotificationCreateModal } from './NotificationCreateModal';
 import {
     type DeleteNotificationsAction,
@@ -116,10 +117,10 @@ export function NotificationsTableCardClient({
         });
     }
 
-    const tableContent = (
+    const renderNotifications = (visible: NotificationTableRow[]) => (
         <NotificationsTable
             isPending={isPending}
-            notifications={notifications}
+            notifications={visible}
             onDeleteNotification={(notificationId) =>
                 handleDelete([notificationId])
             }
@@ -127,6 +128,14 @@ export function NotificationsTableCardClient({
             selectedIds={selectedIds}
             showAccountColumn={showAccountColumn}
         />
+    );
+
+    const tableContent = deleteContext.raisedBedId ? (
+        <RaisedBedHistory key={deleteContext.raisedBedId} items={notifications}>
+            {renderNotifications}
+        </RaisedBedHistory>
+    ) : (
+        renderNotifications(notifications)
     );
 
     const bulkDeleteButton =
