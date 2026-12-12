@@ -163,6 +163,25 @@ On the Garden `/debug/flags` page, an administrator can confirm the current
 value with the override set to **Zadana vrijednost**. A successful response
 can still log a missing definition warning when the SDK uses the code fallback.
 
+### Pull request CI
+
+The path filters in `.github/workflows/ci.yml` and `scripts/ci-select.mjs`
+select app and package jobs. A single lint job runs the selected app scripts.
+The public site builds once per group for accessibility and other browser tests.
+Garden runs the Outlet project together, with separate servers for the two
+seasonal routes. The WebGL groups use observed spec durations and a catch-all
+group so new component specs stay covered.
+
+Changes limited to Garden profiling tools run lint and the unit suite, including
+the profiler checks. Changes limited to Garden app TypeScript and route specs
+keep the built browser suites and skip the isolated WebGL components. Changes
+to shared game code, styles, assets, test fixtures or Garden dependencies keep
+the full Garden matrix. Changes to release workflows select their owning apps.
+
+Run `pnpm lint:ci-filters` and
+`node --test scripts/ci-lockfile-scope.test.mjs scripts/ci-select.test.mjs`
+when changing selection rules.
+
 ### Full release CI
 
 Manually dispatching the `CI` workflow runs every configured app/package suite,
