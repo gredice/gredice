@@ -27,6 +27,7 @@ import {
 } from '../lib/plantInstanceBuffers';
 import {
     PLANT_STEM_ROUGHNESS,
+    type PlantGeometryDetail,
     resolvePlantPartCastShadow,
 } from '../lib/plantPartRendering';
 import type { PlantStemSegment } from '../lib/plantRenderData';
@@ -45,6 +46,7 @@ interface StemsProps {
     animate?: boolean;
     castShadow?: boolean;
     debugName?: string;
+    geometryDetail?: PlantGeometryDetail;
 }
 
 const EMPTY_STEM_SEGMENTS: PlantStemSegment[] = [];
@@ -58,6 +60,7 @@ export function Stems({
     animate = true,
     castShadow,
     debugName,
+    geometryDetail = 'full',
 }: StemsProps) {
     const stemRef = useRef<THREE.InstancedMesh | null>(null);
     const instanceCount = packed?.count ?? segments.length;
@@ -74,7 +77,10 @@ export function Stems({
         () => createStemSurfaceUniforms(stem),
         [stem],
     );
-    const geometry = useMemo(() => createPlantStemGeometryShell(), []);
+    const geometry = useMemo(
+        () => createPlantStemGeometryShell(geometryDetail),
+        [geometryDetail],
+    );
     const stemRadius = useMemo(
         () => createStaticInstancedBufferAttribute(instanceCapacity, 2),
         [instanceCapacity],
@@ -97,8 +103,8 @@ export function Stems({
             return;
         }
 
-        mesh.geometry.setAttribute('stemRadius', stemRadius);
-        mesh.geometry.setAttribute('instanceSwayPhase', swayPhase);
+        geometry.setAttribute('stemRadius', stemRadius);
+        geometry.setAttribute('instanceSwayPhase', swayPhase);
         if (packed) {
             copyPackedStaticInstanceMatrices(
                 mesh,
@@ -130,11 +136,11 @@ export function Stems({
             mesh.computeBoundingBox();
             mesh.computeBoundingSphere();
         }
-    }, [bounds, packed, segments, stemRadius, swayPhase]);
+    }, [bounds, geometry, packed, segments, stemRadius, swayPhase]);
 
     useLayoutEffect(
-        () => () => disposePlantStemGeometryShell(geometry),
-        [geometry],
+        () => () => disposePlantStemGeometryShell(geometry, geometryDetail),
+        [geometry, geometryDetail],
     );
 
     if (instanceCount === 0) {

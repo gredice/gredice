@@ -5,11 +5,9 @@ import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/g
 import type { PlantDefinition } from '../../generators/plant/lib/plant-definitions';
 import type { PlantLodLevel } from '../../generators/plant/lib/plantLod';
 import { buildApproximatePlantLodSummary } from '../../generators/plant/lib/plantLodSummary';
-import { getPlantBillboardPrimitiveTriangleCount } from '../../generators/plant/lib/plantMidBillboardMaterial';
-import {
-    PlantBillboardBatch,
-    type PlantBillboardBatchItem,
-} from '../../generators/plant/parts/PlantBillboard';
+import type { PlantSpriteAtlas } from '../../generators/plant/lib/plantSpriteAtlas';
+import { usePlantCards } from '../../generators/plant/parts/PlantSpriteBatch';
+import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import {
     getGeneratedPlantProfileSessionId,
     recordGeneratedPlantProfileBatch,
@@ -30,15 +28,17 @@ export interface RaisedBedGeneratedPlantClusterField {
 }
 
 export function RaisedBedGeneratedPlantClusterBatch({
+    atlas,
     batchKey,
     fields,
     lodLevel,
 }: {
+    atlas: PlantSpriteAtlas;
     batchKey: string;
     fields: RaisedBedGeneratedPlantClusterField[];
     lodLevel: Exclude<PlantLodLevel, 'near'>;
 }) {
-    const billboards = useMemo<PlantBillboardBatchItem[]>(
+    const sources = useMemo(
         () =>
             fields.flatMap((field) =>
                 field.instances.map((instance) => {
@@ -46,6 +46,16 @@ export function RaisedBedGeneratedPlantClusterBatch({
                         instance.seed,
                     );
                     return {
+                        request: {
+                            definition: field.definition,
+                            seed: instance.seed,
+                            generation: instance.generation,
+                            flowerGrowth: field.flowerGrowth,
+                            fruitGrowth: field.fruitGrowth,
+                            showFlowers: field.showFlowers,
+                            showProduce: field.showProduce,
+                        },
+                        variation,
                         position: instance.position,
                         scale:
                             instance.scale * (variation.scaleMultiplier ?? 1),
@@ -63,26 +73,36 @@ export function RaisedBedGeneratedPlantClusterBatch({
             ),
         [fields],
     );
-    const clusterPrimitiveTriangleCount = useMemo(
-        () =>
-            getPlantBillboardPrimitiveTriangleCount(
-                lodLevel,
-                billboards.map((billboard) => billboard.summary),
-            ),
-        [billboards, lodLevel],
-    );
-
+    const cardBatch = usePlantCards({
+        atlas,
+        sources,
+        level: lodLevel,
+        debugName: `RaisedBedPlantClusters:${batchKey}`,
+    });
+    useEffect(() => {
+        if (lodLevel !== 'mid') return;
+        updateGameProfileMetadata({
+            generatedPlantSpriteInstanceCount: cardBatch.spriteCount,
+            generatedPlantSpriteAtlas: atlas.getStats(),
+        });
+        return () =>
+            updateGameProfileMetadata({
+                generatedPlantSpriteInstanceCount: 0,
+                generatedPlantSpriteAtlas: undefined,
+            });
+    }, [atlas, lodLevel, cardBatch]);
+    const clusterPrimitiveTriangleCount = cardBatch.triangles;
     useEffect(
         () =>
             registerGeneratedPlantRenderBatch(batchKey, {
-                clusterInstanceCount: billboards.length,
+                clusterInstanceCount: sources.length,
                 clusterPrimitiveTriangleCount,
                 detailedInstanceCount: 0,
                 detailedLeafTriangleCount: 0,
                 nearInstanceCount: 0,
                 pendingDetailInstanceCount: 0,
             }),
-        [batchKey, billboards.length, clusterPrimitiveTriangleCount],
+        [batchKey, sources.length, clusterPrimitiveTriangleCount],
     );
 
     useEffect(() => {
@@ -111,11 +131,5 @@ export function RaisedBedGeneratedPlantClusterBatch({
         return () => removeGeneratedPlantProfileBatch(batchKey, sessionId);
     }, [batchKey, fields]);
 
-    return (
-        <PlantBillboardBatch
-            billboards={billboards}
-            debugName={`RaisedBedPlantClusters:${batchKey}`}
-            level={lodLevel}
-        />
-    );
+    return cardBatch.cards;
 }

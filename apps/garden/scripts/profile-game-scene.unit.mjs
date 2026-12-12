@@ -9616,7 +9616,7 @@ test('operation-visual High acceptance gates batching, uploads, mulch, and highl
     );
 });
 
-test('foliage-budget High acceptance admits one normal-view detail bed', () => {
+test('foliage-budget High acceptance promotes large crops and batches all other sprites', () => {
     const input = {
         apiErrors: [],
         pageErrors: [],
@@ -9629,34 +9629,36 @@ test('foliage-budget High acceptance admits one normal-view detail bed', () => {
         },
         runtime: {
             actorGroundingShadowBatchCount: 1,
-            actorGroundingShadowCount: 13,
+            actorGroundingShadowCount: 15,
             actorGroundingShadowDroppedCount: 0,
             actorGroundingShadowPrimaryCasterCount: 0,
+            actorGroundingShadowSpeciesCounts: { butterfly: 4 },
             actorGroundingShadowVisibleCount: 5,
             animatedCasterShadowRefreshCount: 0,
-            generatedPlantClusterInstanceCount: 358,
-            generatedPlantClusterPrimitiveTriangleCount: 2_740,
-            generatedPlantDetailedInstanceCount: 179,
-            generatedPlantDetailAdmittedBedCount: 1,
-            generatedPlantDetailAdmittedInstanceCount: 179,
+            generatedPlantClusterInstanceCount: 525,
+            generatedPlantClusterPrimitiveTriangleCount: 1_050,
+            generatedPlantDetailedInstanceCount: 12,
+            generatedPlantDetailAdmittedBedCount: 3,
+            generatedPlantDetailAdmittedInstanceCount: 12,
             generatedPlantDetailBudgetInstanceCount: 179,
-            generatedPlantDetailDemotedBedCount: 2,
+            generatedPlantDetailDemotedBedCount: 0,
             generatedPlantDetailOverflowInstanceCount: 0,
             generatedPlantDetailRequestedBedCount: 3,
-            generatedPlantDetailRequestedInstanceCount: 537,
+            generatedPlantDetailRequestedInstanceCount: 12,
             generatedPlantDetailTransitionCount: 0,
-            generatedPlantDetailUsedBudgetInstanceCount: 179,
+            generatedPlantDetailUsedBudgetInstanceCount: 12,
             generatedPlantExpectedInstanceCount: 537,
-            generatedPlantFarFieldCount: 9,
-            generatedPlantFarInstanceCount: 81,
+            generatedPlantFarFieldCount: 0,
+            generatedPlantFarInstanceCount: 0,
             generatedPlantFieldCount: 54,
             generatedPlantInstanceCount: 537,
-            generatedPlantMidFieldCount: 27,
-            generatedPlantMidInstanceCount: 277,
-            generatedPlantNearFieldCount: 18,
-            generatedPlantNearInstanceCount: 179,
+            generatedPlantMidFieldCount: 42,
+            generatedPlantMidInstanceCount: 525,
+            generatedPlantNearFieldCount: 12,
+            generatedPlantNearInstanceCount: 12,
             generatedPlantPendingDetailInstanceCount: 0,
-            generatedPlantRenderBatchCount: 6,
+            generatedPlantRenderBatchCount: 2,
+            generatedPlantSpriteInstanceCount: 525,
             generatedPlantVisibleFieldCount: 54,
             generatedPlantVisibleInstanceCount: 537,
             groundDecorationCount: 596,
@@ -9685,6 +9687,27 @@ test('foliage-budget High acceptance admits one normal-view detail bed', () => {
     };
 
     assert.equal(evaluateHighTargetAcceptance(input).pass, true);
+    for (const [butterfly, total, pass] of [
+        [2, 13, true],
+        [3, 14, true],
+        [4, 14, false],
+        [1, 12, false],
+        [5, 16, false],
+        [undefined, 13, false],
+    ]) {
+        assert.equal(
+            evaluateHighTargetAcceptance({
+                ...input,
+                runtime: {
+                    ...input.runtime,
+                    actorGroundingShadowCount: total,
+                    actorGroundingShadowSpeciesCounts: { butterfly },
+                },
+            }).pass,
+            pass,
+        );
+    }
+
     const missingDetail = evaluateHighTargetAcceptance({
         ...input,
         runtime: {
@@ -9697,6 +9720,21 @@ test('foliage-budget High acceptance admits one normal-view detail bed', () => {
         missingDetail.checks.find(
             (check) =>
                 check.name === 'highTargetFoliageDetailedRenderInstances',
+        )?.pass,
+        false,
+    );
+
+    const missingSprites = evaluateHighTargetAcceptance({
+        ...input,
+        runtime: {
+            ...input.runtime,
+            generatedPlantSpriteInstanceCount: 0,
+        },
+    });
+    assert.equal(missingSprites.pass, false);
+    assert.equal(
+        missingSprites.checks.find(
+            (check) => check.name === 'highTargetFoliageSpriteInstances',
         )?.pass,
         false,
     );

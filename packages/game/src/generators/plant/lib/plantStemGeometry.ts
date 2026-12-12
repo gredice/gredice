@@ -3,10 +3,9 @@ import {
     createPlantGeometryShell,
     disposePlantGeometryShell,
 } from './plantInstanceBuffers';
+import type { PlantGeometryDetail } from './plantPartRendering';
 
-const STEM_RADIAL_SEGMENTS = 5;
-
-function createStemTopologyTemplate() {
+function createStemTopologyTemplate(radialSegments: number) {
     const vertices: number[] = [];
     const normals: number[] = [];
     const indices: number[] = [];
@@ -16,10 +15,10 @@ function createStemTopologyTemplate() {
 
         for (
             let radialIndex = 0;
-            radialIndex <= STEM_RADIAL_SEGMENTS;
+            radialIndex <= radialSegments;
             radialIndex += 1
         ) {
-            const angle = (radialIndex / STEM_RADIAL_SEGMENTS) * Math.PI * 2;
+            const angle = (radialIndex / radialSegments) * Math.PI * 2;
             const x = Math.cos(angle);
             const z = Math.sin(angle);
 
@@ -28,12 +27,8 @@ function createStemTopologyTemplate() {
         }
     }
 
-    const ringSize = STEM_RADIAL_SEGMENTS + 1;
-    for (
-        let radialIndex = 0;
-        radialIndex < STEM_RADIAL_SEGMENTS;
-        radialIndex += 1
-    ) {
+    const ringSize = radialSegments + 1;
+    for (let radialIndex = 0; radialIndex < radialSegments; radialIndex += 1) {
         const a = radialIndex;
         const b = ringSize + radialIndex;
         const c = radialIndex + 1;
@@ -56,15 +51,23 @@ function createStemTopologyTemplate() {
     return geometry;
 }
 
-// The indexed five-sided topology is immutable and shared by every stem batch.
-// Each batch still needs its own geometry shell because stemRadius is mutable
-// instance data and must never be overwritten by another mounted batch.
-const stemTopologyTemplate = createStemTopologyTemplate();
+// Every branch and petiole uses the same unit-length topology. Four sides
+// save two triangles per segment in the overview without changing the taper
+// or the attachment points. Mutable radii stay on the batch-local shell.
+const stemTopologyTemplates = {
+    full: createStemTopologyTemplate(5),
+    compact: createStemTopologyTemplate(4),
+};
 
-export function createPlantStemGeometryShell() {
-    return createPlantGeometryShell(stemTopologyTemplate);
+export function createPlantStemGeometryShell(
+    detail: PlantGeometryDetail = 'full',
+) {
+    return createPlantGeometryShell(stemTopologyTemplates[detail]);
 }
 
-export function disposePlantStemGeometryShell(geometry: THREE.BufferGeometry) {
-    disposePlantGeometryShell(geometry, stemTopologyTemplate);
+export function disposePlantStemGeometryShell(
+    geometry: THREE.BufferGeometry,
+    detail: PlantGeometryDetail = 'full',
+) {
+    disposePlantGeometryShell(geometry, stemTopologyTemplates[detail]);
 }

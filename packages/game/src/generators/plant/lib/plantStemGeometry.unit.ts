@@ -17,6 +17,37 @@ describe('plant stem geometry', () => {
         disposePlantStemGeometryShell(geometry);
     });
 
+    it('uses eight triangles for overview stems and keeps both unit radius attachment rings', () => {
+        const overview = createPlantStemGeometryShell('compact');
+        const other = createPlantStemGeometryShell('compact');
+        const focused = createPlantStemGeometryShell('full');
+        const positions = overview.getAttribute('position');
+        const normals = overview.getAttribute('normal');
+        assert.equal(overview.index?.count, 8 * 3);
+        assert.equal(overview.index, other.index);
+        assert.notEqual(overview.index, focused.index);
+        assert.ok(overview.index?.array.every((i) => i < positions.count));
+        const endpoints = new Set<number>();
+        for (let i = 0; i < positions.count; i++) {
+            endpoints.add(positions.getY(i));
+            const x = positions.getX(i);
+            const z = positions.getZ(i);
+            assert.ok(Math.abs(Math.hypot(x, z) - 1) < 1e-6);
+            assert.equal(normals.getX(i), x);
+            assert.equal(normals.getY(i), 0);
+            assert.equal(normals.getZ(i), z);
+        }
+        assert.deepEqual(endpoints, new Set([0, 1]));
+        overview.addEventListener('dispose', () => {
+            assert.equal(overview.index, null);
+            assert.equal(overview.hasAttribute('position'), false);
+        });
+        disposePlantStemGeometryShell(overview, 'compact');
+        assert.equal(overview.index, other.index);
+        disposePlantStemGeometryShell(other, 'compact');
+        disposePlantStemGeometryShell(focused);
+    });
+
     it('shares immutable topology while keeping instance radii batch-local', () => {
         const first = createPlantStemGeometryShell();
         const second = createPlantStemGeometryShell();

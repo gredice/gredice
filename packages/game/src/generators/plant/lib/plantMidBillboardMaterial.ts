@@ -8,8 +8,7 @@ import { SeededRNG } from './rng';
 export const LEGACY_MID_BILLBOARD_CIRCLE_TRIANGLE_COUNT = 18;
 export const MID_BILLBOARD_CARD_TRIANGLE_COUNT = 2;
 /**
- * The mid view draws the same single leafy clump as the far view, so the
- * silhouette does not jump between the two levels. Produce and flowers add
+ * The mid fallback uses the same leafy clump as the far view. Produce and flowers add
  * accent dots; a plant without leaves shows its stem instead of a clump.
  */
 export const MID_BILLBOARD_CANOPY_CARD_COUNT = 1;
@@ -108,7 +107,7 @@ export interface PlantBillboardCard {
 }
 
 /**
- * The leafy clump that stands for a plant in the far and mid views. It sits
+ * The leafy clump for far views and the mid fallback. It sits
  * on the soil, is never a thin sliver, and covers about as much as the 3D
  * plant's foliage does on screen, so switching to the detailed plant does not
  * jump. The 3D canopy width runs to the tips of the outermost leaves, so the
@@ -421,7 +420,12 @@ export const midBillboardVertexShader = /* glsl */ `
     #ifdef USE_INSTANCING
         attribute vec3 instanceTint;
         attribute float instanceSwayPhase;
-        attribute vec4 instanceAccent;
+        #ifdef PLANT_SPRITE
+            attribute vec3 instanceTile;
+            attribute vec2 instanceCenter;
+        #else
+            attribute vec4 instanceAccent;
+        #endif
     #endif
 
     varying vec2 vMidBillboardUv;
@@ -444,7 +448,9 @@ export const midBillboardVertexShader = /* glsl */ `
             swayPhase += instanceSwayPhase;
             breathPhase += instanceSwayPhase;
             vMidBillboardTint = instanceTint;
-            vMidBillboardAccent = instanceAccent;
+            #ifndef PLANT_SPRITE
+                vMidBillboardAccent = instanceAccent;
+            #endif
             vMidBillboardSeed = instanceSwayPhase;
             cardBasis = cardBasis * mat3(instanceMatrix);
         #endif
@@ -502,8 +508,15 @@ export const midBillboardVertexShader = /* glsl */ `
         mat3 inverseModelBasis = inverse(mat3(modelMatrix));
 
         #ifdef USE_INSTANCING
+            vec3 cardPosition = position;
+            #ifdef PLANT_SPRITE
+                // Sprites rotate around their planting point. The center
+                // offset belongs in the view plane, including on slopes.
+                cardPosition.xy += instanceCenter;
+                worldSway *= smoothstep(0.0, 1.0, cardPosition.y);
+            #endif
             vec3 viewOffset = (
-                instanceMatrix * vec4(position * breathScale, 0.0)
+                instanceMatrix * vec4(cardPosition * breathScale, 0.0)
             ).xyz;
             vec3 worldOffset =
                 transpose(mat3(viewMatrix)) * viewOffset;
@@ -516,7 +529,11 @@ export const midBillboardVertexShader = /* glsl */ `
                 position * breathScale + inverseModelBasis * worldSway;
         #endif
 
-        vMidBillboardUv = uv;
+        #ifdef PLANT_SPRITE
+            vMidBillboardUv = instanceTile.xy + uv * instanceTile.z;
+        #else
+            vMidBillboardUv = uv;
+        #endif
     }
 `;
 

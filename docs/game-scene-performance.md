@@ -1775,23 +1775,47 @@ billboard and raised-bed shadow proxy until the matching renderer/quality
 prewarm reaches a terminal state. The retained materials cover initial and
 React-updated keys for the detailed parts. Plant cards use the same material
 factory at prewarm and at runtime. The prewarm keeps both passes for standalone
-cards and for instanced cards with and without the cloud-shadow patch. A
-failure or timeout still lets detail mount.
+cards and for instanced cards with and without the cloud-shadow patch. It also
+covers the single-pass sprite shader in both lighting configurations. A failure
+or timeout still lets detail mount.
 Program diagnostics are profile-session-only and retain hashed cache keys,
 numeric program IDs, and material names rather than raw shader cache keys.
 
-Far and mid cards upload one interleaved buffer for tint, sway phase and
-produce dots alongside the instance matrices. Coverage alone sets the
-opacity of their soft edges. Each card uses 96 bytes across two uploads per
-batch, down from 100 bytes across five. Measure upload count, bytes and frame
-time separately.
+Raised beds choose detail per field using the estimated size of a crop in
+CSS pixels. A change in backing resolution alone should never swap a crop.
 
-Near crops in raised beds use compact leaves and produce on `low` and
-`auto-constrained`. The renderer builds each produce mesh once on first use
-at that detail. Compact produce keeps the full vertical profiles, bends,
-rib counts and cluster layouts, with fewer subdivisions around each shape.
-The other tiers and standalone plant previews keep full geometry. Both
-detail levels consume the same worker data and use the same shadow proxy.
+| View | Representation | When it appears |
+| --- | --- | --- |
+| Far | Analytic billboard with soft edges | Below 12 px when zooming out |
+| Middle | Instanced, alpha-tested sprite of a generated crop | From 16 px when zooming in, or when the 3D budget is full |
+| Near | Compact leaves and produce, four-sided stems | From 64 px on High, 80 px on Medium or 96 px on constrained tiers |
+| Selected bed | Five-sided stems and the existing close-up meshes for the quality tier | All fields on focus, independent of the budget |
+
+Near fields return to sprites below 80% of their entry size. The High,
+Medium and constrained tiers admit up to 179, 96 and 48 background instances
+and promote up to 12, 8 and 4 new instances per frame respectively. A field
+larger than the frame allowance can advance alone if it fits the total.
+While a bed is focused, all other visible fields use sprites or far cards.
+Focused `low` and `auto-constrained` keep compact leaves and produce.
+Standalone plant previews keep their existing geometry.
+
+A worker projects the same seeded crop templates, growth and visible organs
+into 64 px tiles. The scene shares a 768 × 768 RGBA atlas with 144 slots
+(2.25 MiB per copy). Eight horizontal camera sectors and three elevation
+bands limit rebakes. Rotation can reuse an earlier projection until the next
+one arrives. A promotion can retain the cached sprite while its meshes load.
+Missing tiles, a full atlas or an unavailable worker fall back to the existing
+analytic cards. Those cards use 96 bytes of instance data each. Sprites use
+100 bytes each including the matrix, tile coordinates, root offset, tint and
+sway phase. Texture uploads are separate from instance-buffer counters.
+
+Run `GAME_PROFILE_SCENARIO_SET=high-target-foliage-budget pnpm --dir apps/garden run profile:game`
+to check the dense fixture. Both variants use the same centered wheel motion
+to reach zoom 251 at DPR 2. The unbounded control admits all 537 plants.
+The normal policy keeps all 54 fields visible, with 12 cucumber plants in
+3D and 525 sprites in one batch. Use separate builds and matched cameras
+when comparing the renderer with earlier releases. The unbounded control
+uses the current compact meshes.
 
 Each close-up pass separates the selected field's near-LOD intent,
 pending-near billboard fallback, first exact chunk, first detailed field, fully
@@ -2649,8 +2673,6 @@ Recommended work:
 
 - Add distance/viewport culling for decoration batches in larger gardens.
 - Keep hiding small decoration sprites by quality tier, distance, and zoom.
-- Use plant billboards for normal/far garden views and detailed generated plants
-  only for close-up or high-quality mode.
 - Keep `deferDetails` enabled on `apps/garden/app/page.tsx`, and add quality-
   aware LOD so dense plant/detail work does not all mount after the short delay.
 

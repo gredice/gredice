@@ -4,8 +4,11 @@ export type PlantGeometryDetail = 'compact' | 'full';
 
 export function resolvePlantGeometryDetail(
     qualityTier: GameQualityProfileTier,
+    focused: boolean,
 ): PlantGeometryDetail {
-    return qualityTier === 'low' || qualityTier === 'auto-constrained'
+    return !focused ||
+        qualityTier === 'low' ||
+        qualityTier === 'auto-constrained'
         ? 'compact'
         : 'full';
 }

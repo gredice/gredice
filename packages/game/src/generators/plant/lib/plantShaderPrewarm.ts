@@ -30,6 +30,10 @@ import {
     PLANT_STEM_ROUGHNESS,
 } from './plantPartRendering';
 import {
+    createPlantSpriteInstances,
+    createWebGlPlantSpriteMaterial,
+} from './plantSpriteInstances';
+import {
     createPlantStemGeometryShell,
     disposePlantStemGeometryShell,
 } from './plantStemGeometry';
@@ -49,6 +53,8 @@ export const generatedPlantShaderPrewarmVariants = [
     'billboard',
     'mid-billboard',
     'mid-billboard-single',
+    'sprite',
+    'sprite-cloud',
     'shadow-proxy',
 ] as const;
 
@@ -59,6 +65,8 @@ export const generatedPlantInstancedSwayShaderPrewarmVariants = [
     'standard-sway',
     'vegetable',
     'mid-billboard',
+    'sprite',
+    'sprite-cloud',
 ] as const;
 
 export type GeneratedPlantShaderPrewarmCompletionStatus =
@@ -433,11 +441,29 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
     // The cloud layer can pick up a newly mounted batch between prewarm
     // and the detail swap. Keep both versions of the instanced passes live.
     const billboardMaterials = createMidBillboardMaterials();
-    const cloudLeases = billboardMaterials.map((material) =>
-        retainCloudShadowAttenuationMaterial(
-            material,
-            getCloudShadowAttenuationMaterialUniforms(),
-        ),
+    const spriteGeometry = createPlantSpriteInstances(1).geometry;
+    const spriteMaterial = createWebGlPlantSpriteMaterial(
+        createSwayUniforms(),
+        null,
+    );
+    const cloudSpriteMaterial = createWebGlPlantSpriteMaterial(
+        createSwayUniforms(),
+        null,
+    );
+    const sprite = initializeWarmupMesh(
+        new THREE.InstancedMesh(spriteGeometry, spriteMaterial, 1),
+    );
+    const cloudSprite = initializeWarmupMesh(
+        new THREE.InstancedMesh(spriteGeometry, cloudSpriteMaterial, 1),
+    );
+    sprite.name = 'GeneratedPlantShaderPrewarm:sprite';
+    cloudSprite.name = 'GeneratedPlantShaderPrewarm:sprite-cloud';
+    const cloudLeases = [...billboardMaterials, cloudSpriteMaterial].map(
+        (material) =>
+            retainCloudShadowAttenuationMaterial(
+                material,
+                getCloudShadowAttenuationMaterialUniforms(),
+            ),
     );
     const billboard = initializeWarmupMesh(
         new THREE.InstancedMesh(midBillboardGeometry, billboardMaterials, 1),
@@ -480,6 +506,8 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
         billboard,
         midBillboard,
         midBillboardSingle,
+        sprite,
+        cloudSprite,
         shadowProxy,
     );
 
@@ -520,6 +548,7 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
             standardSwayGeometry.dispose();
             vegetableGeometry.dispose();
             midBillboardGeometry.dispose();
+            spriteGeometry.dispose();
             shadowProxyGeometry.dispose();
             stemMaterial.dispose();
             leafMaterial.dispose();
@@ -531,6 +560,8 @@ export function createGeneratedPlantShaderPrewarmResources(): GeneratedPlantShad
                 ...billboardMaterials,
                 ...midBillboardMaterials,
                 ...midBillboardSingleMaterials,
+                spriteMaterial,
+                cloudSpriteMaterial,
             ]) {
                 material.dispose();
             }
