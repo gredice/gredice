@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { webglArgs } from './playwright/webgl';
 
 const baseURL =
     process.env.GREDICE_KESTENIJADA_TEST_ORIGIN ?? 'http://127.0.0.1:5486';
@@ -12,13 +13,7 @@ export default defineConfig({
     use: {
         baseURL,
         viewport: { width: 900, height: 1100 },
-        launchOptions: {
-            args: [
-                '--use-gl=angle',
-                '--use-angle=swiftshader',
-                '--enable-unsafe-swiftshader',
-            ],
-        },
+        launchOptions: { args: webglArgs },
     },
     webServer: {
         command: 'node --import tsx tests/fixtures/kestenijada-server.mjs',

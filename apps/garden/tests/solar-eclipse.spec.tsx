@@ -1,5 +1,5 @@
 import { SolarEclipseVisualFixture } from './SolarEclipseVisualFixture';
-import { expect, test } from './webglComponentTest';
+import { expect, snapshotTest, test } from './webglComponentTest';
 
 const webglSnapshotOptions = { maxDiffPixelRatio: 0.003 };
 // SwiftShader rasterizes the high-contrast celestial silhouettes slightly
@@ -59,7 +59,7 @@ async function inspectCanvasAlpha(canvas: HTMLCanvasElement) {
     }
 }
 
-test('renders the 2026 Croatian partial eclipse before local sunset', async ({
+snapshotTest('renders the 2026 Croatian partial eclipse before local sunset', async ({
     mount,
     page,
 }) => {
@@ -80,7 +80,7 @@ test('renders the 2026 Croatian partial eclipse before local sunset', async ({
     expect(browserErrors).toEqual([]);
 });
 
-test('renders a location-aware future eclipse and keeps forced-day mode clear', async ({
+snapshotTest('renders a location-aware future eclipse and keeps forced-day mode clear', async ({
     mount,
     page,
 }) => {
@@ -161,7 +161,7 @@ test('renders a location-aware future eclipse and keeps forced-day mode clear', 
     expect(browserErrors).toEqual([]);
 });
 
-test('keeps foreground geometry in front of the lunar occluder', async ({
+snapshotTest('keeps foreground geometry in front of the lunar occluder', async ({
     mount,
 }) => {
     const fixture = await mount(

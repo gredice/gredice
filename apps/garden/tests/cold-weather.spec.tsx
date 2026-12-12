@@ -1,11 +1,11 @@
 import { ColdWeatherFixture } from '../../../packages/game/tests/ColdWeatherFixture';
 import { settleWebglScene } from './webglCapture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.setTimeout(90_000);
 
-test('cold autumn is repeatable, thin, bounded and releases resources on remount', async ({
+snapshotTest('cold autumn is repeatable, thin, bounded and releases resources on remount', async ({
     mount,
     page,
 }) => {
@@ -159,7 +159,7 @@ test('keeps terrain visible when the integrated frost shader fails to link', asy
     ).toBe(true);
 });
 
-test('rain and snow replace frost while autumn leaves and breath remain repeatable', async ({
+snapshotTest('rain and snow replace frost while autumn leaves and breath remain repeatable', async ({
     mount,
     page,
 }) => {

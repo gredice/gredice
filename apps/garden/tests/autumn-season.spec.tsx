@@ -1,6 +1,6 @@
 import { AutumnGustLeaseFixture } from '../../../packages/game/tests/AutumnGustLeaseFixture';
 import { AutumnVisualFixture } from '../../../packages/game/tests/AutumnVisualFixture';
-import { expect, test } from './webglComponentTest';
+import { expect, snapshotTest, test } from './webglComponentTest';
 
 for (const stage of [
     'summer',
@@ -9,7 +9,7 @@ for (const stage of [
     'lateAutumn',
     'winter',
 ] as const) {
-    test(`deciduous trees at ${stage}`, async ({ mount, page }) => {
+    snapshotTest(`deciduous trees at ${stage}`, async ({ mount, page }) => {
         const fixture = await mount(<AutumnVisualFixture stage={stage} />);
         await expect(fixture).toHaveAttribute('data-canopies', /.+/);
         await expect(page.locator('canvas')).toHaveScreenshot(
@@ -79,7 +79,7 @@ test('grass blocks render fewer wildflowers as autumn progresses', async ({
 });
 
 for (const instanced of [false, true]) {
-    test(`yellowing starts in August with a downward gradient when instanced=${instanced}`, async ({
+    snapshotTest(`yellowing starts in August with a downward gradient when instanced=${instanced}`, async ({
         mount,
         page,
     }) => {
@@ -170,7 +170,7 @@ for (const instanced of [false, true]) {
 }
 
 for (const lighting of ['twilight', 'cloudy'] as const) {
-    test(`autumn colors under ${lighting} at far zoom`, async ({
+    snapshotTest(`autumn colors under ${lighting} at far zoom`, async ({
         mount,
         page,
     }) => {
@@ -185,7 +185,7 @@ for (const lighting of ['twilight', 'cloudy'] as const) {
     });
 }
 
-test('winter canopy preserves snow layering', async ({ mount, page }) => {
+snapshotTest('winter canopy preserves snow layering', async ({ mount, page }) => {
     const fixture = await mount(
         <AutumnVisualFixture stage="winter" snow={0.7} />,
     );
@@ -196,7 +196,7 @@ test('winter canopy preserves snow layering', async ({ mount, page }) => {
 });
 
 for (const stage of ['summer', 'midAutumn', 'lateAutumn', 'winter'] as const) {
-    test(`batched garden trees at ${stage}`, async ({ mount, page }) => {
+    snapshotTest(`batched garden trees at ${stage}`, async ({ mount, page }) => {
         const fixture = await mount(
             <AutumnVisualFixture instanced stage={stage} />,
         );
@@ -209,7 +209,7 @@ for (const stage of ['summer', 'midAutumn', 'lateAutumn', 'winter'] as const) {
 }
 
 for (const tier of ['low', 'high'] as const) {
-    test(`falling leaves render deterministically on ${tier}`, async ({
+    snapshotTest(`falling leaves render deterministically on ${tier}`, async ({
         mount,
         page,
     }) => {
@@ -229,7 +229,7 @@ for (const tier of ['low', 'high'] as const) {
 
 for (const tier of ['low', 'high'] as const) {
     for (const rotation of [0, 1, 2, 3]) {
-        test(`reviewed autumn part surfaces on ${tier} at rotation ${rotation}`, async ({
+        snapshotTest(`reviewed autumn part surfaces on ${tier} at rotation ${rotation}`, async ({
             mount,
             page,
         }) => {
@@ -260,7 +260,7 @@ for (const [weather, rain, snow] of [
     ['rain', 1, 0],
     ['partial-snow', 0, 0.5],
 ] as const) {
-    test(`reviewed part surfaces under ${weather}`, async ({ mount, page }) => {
+    snapshotTest(`reviewed part surfaces under ${weather}`, async ({ mount, page }) => {
         const fixture = await mount(
             <AutumnVisualFixture
                 instanced
@@ -289,7 +289,7 @@ for (const [name, focus] of [
     ['stone-gate', [2.2, 0.68, 3.3]],
     ['polished-gate', [-2.2, 0.68, 4.8]],
 ] as const) {
-    test(`reviewed ${name} face closeup`, async ({ mount, page }) => {
+    snapshotTest(`reviewed ${name} face closeup`, async ({ mount, page }) => {
         const fixture = await mount(
             <AutumnVisualFixture
                 instanced
@@ -308,7 +308,7 @@ for (const [name, focus] of [
     });
 }
 
-test('reviewed lids remain seated at a grazing camera angle', async ({
+snapshotTest('reviewed lids remain seated at a grazing camera angle', async ({
     mount,
     page,
 }) => {
@@ -538,7 +538,7 @@ test('summer has no ambient leaf pool activity', async ({ mount }) => {
 });
 
 for (const tier of ['low', 'high'] as const) {
-    test(`ground gusts share the autumn leaf cap on ${tier}`, async ({
+    snapshotTest(`ground gusts share the autumn leaf cap on ${tier}`, async ({
         mount,
         page,
     }) => {
@@ -640,7 +640,7 @@ test('calm, heavy rain, snow and reduced motion silence ground gusts', async ({
 });
 
 for (const tier of ['low', 'high'] as const) {
-    test(`settled ground leaves on flat and rotated sloped blocks at ${tier}`, async ({
+    snapshotTest(`settled ground leaves on flat and rotated sloped blocks at ${tier}`, async ({
         mount,
         page,
     }) => {
@@ -676,7 +676,7 @@ for (const tier of ['low', 'high'] as const) {
 }
 
 for (const tier of ['low', 'high'] as const) {
-    test(`static entity leaf surfaces at ${tier}`, async ({ mount, page }) => {
+    snapshotTest(`static entity leaf surfaces at ${tier}`, async ({ mount, page }) => {
         const fixture = await mount(
             <AutumnVisualFixture
                 instanced
@@ -724,7 +724,7 @@ for (const instanced of [false, true]) {
         'lateAutumn',
         'winter',
     ] as const) {
-        test(`deciduous bushes at ${stage} when instanced=${instanced}`, async ({
+        snapshotTest(`deciduous bushes at ${stage} when instanced=${instanced}`, async ({
             mount,
             page,
         }) => {
@@ -763,7 +763,7 @@ for (const instanced of [false, true]) {
         });
     }
 
-    test(`bushes yellow downwards and restore summer when instanced=${instanced}`, async ({
+    snapshotTest(`bushes yellow downwards and restore summer when instanced=${instanced}`, async ({
         mount,
         page,
     }) => {
@@ -887,7 +887,7 @@ for (const instanced of [false, true]) {
         await fixture.unmount();
     });
 
-    test(`bush snow follows sparse foliage when instanced=${instanced}`, async ({
+    snapshotTest(`bush snow follows sparse foliage when instanced=${instanced}`, async ({
         mount,
         page,
     }) => {

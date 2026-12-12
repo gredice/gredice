@@ -4,7 +4,7 @@ import {
     HoverOutlineCacheFixture,
     HoverOutlineVisualFixture,
 } from './HoverOutlineVisualFixture';
-import { expect, test } from './webglComponentTest';
+import { expect, snapshotTest, test } from './webglComponentTest';
 
 async function readDrawingBufferPng(canvas: Locator) {
     const pngDataUrl = await canvas.evaluate((element) => {
@@ -46,7 +46,7 @@ function expectOutlinePassConservation(
     );
 }
 
-test('preserves outside-only grouped outlines and priority compositing at DPR 2', async ({
+snapshotTest('preserves outside-only grouped outlines and priority compositing at DPR 2', async ({
     mount,
     page,
 }) => {

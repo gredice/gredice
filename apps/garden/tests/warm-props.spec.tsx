@@ -1,10 +1,10 @@
 import { WarmPropsFixture } from '../../../packages/game/tests/WarmPropsFixture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 test.setTimeout(120_000);
 const expect = baseExpect.configure({ timeout: 30_000 });
 
-test('frozen flames repeat, follow rotated/raised props, and leave selection available', async ({
+snapshotTest('frozen flames repeat, follow rotated/raised props, and leave selection available', async ({
     mount,
     page,
 }) => {
@@ -57,7 +57,7 @@ test('frozen flames repeat, follow rotated/raised props, and leave selection ava
     expect(errors).toEqual([]);
 });
 
-test('quality, reduced motion, weather and frozen seasons obey bounded policies', async ({
+snapshotTest('quality, reduced motion, weather and frozen seasons obey bounded policies', async ({
     mount,
     page,
 }) => {

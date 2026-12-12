@@ -114,7 +114,18 @@ Explicit selections run each file in its own process with normal test output. Wi
 
 Game prints two summaries. Most files share a Node process. Tests that need fresh React renderers, module hooks or Three.js shader state run separately, alongside the expensive mulch checks. When debugging shared state or changing test infrastructure, use `pnpm --filter @gredice/game test` for the same per-file isolation as CI.
 
-For Garden WebGL component changes, `pnpm --filter garden test:webgl tests/stars-depth.spec.tsx` uses the Chromium WebGL project with one worker and no Next.js server. Routes and block options use their own Playwright projects.
+### Garden WebGL checks
+
+`pnpm --filter garden test:webgl tests/stars-depth.spec.tsx` runs one Chromium worker without starting Next.js. Routes and block options have their own Playwright projects.
+
+Local functional checks and visual previews request GPU acceleration. Chromium uses ANGLE Metal on macOS and chooses the GPU backend on other platforms. CI and reference image comparisons and updates use SwiftShader. To reproduce CI rendering locally or run without a GPU, set `GREDICE_TEST_SWIFTSHADER=1`.
+
+```bash
+pnpm --filter garden test:webgl tests/webgl-renderer.spec.tsx
+GREDICE_TEST_SWIFTSHADER=1 pnpm --filter garden test:webgl tests/stars-depth.spec.tsx
+```
+
+In WebGL component specs, import `test` and `snapshotTest` from `./webglComponentTest`. Use `snapshotTest` for cases that call `toHaveScreenshot` or `toMatchSnapshot` against a reference image. Use `test` for other cases, including comparisons between two frames from the same run. Standalone documentation captures that maintain reference images import `test` from `./webglSnapshotTest`. Keep review-only captures on the local backend.
 
 ### Garden debug tools
 

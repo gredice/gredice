@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { SeedDryingRackFixture } from '../../../packages/game/tests/SeedDryingRackFixture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkRack(
     fixture: Locator,

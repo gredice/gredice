@@ -1,6 +1,6 @@
 import { autumnAsterPots } from '@gredice/js/autumnAsterPots';
-import { expect, test } from '@playwright/experimental-ct-react';
 import { AutumnAsterPotsFixture } from '../../../packages/game/tests/AutumnAsterPotsFixture';
+import { expect, test } from './webglSnapshotTest';
 
 for (const light of ['day', 'night', 'cloudy', 'dusk'] satisfies (
     | 'day'

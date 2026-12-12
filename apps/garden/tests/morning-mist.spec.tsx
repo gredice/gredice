@@ -1,10 +1,10 @@
 import { MorningMistFixture } from '../../../packages/game/tests/MorningMistFixture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.setTimeout(90_000);
 
-test('frozen mist repeats, follows the shared clock and stays below interactive props', async ({
+snapshotTest('frozen mist repeats, follows the shared clock and stays below interactive props', async ({
     mount,
     page,
 }) => {

@@ -1,7 +1,7 @@
 import { RainRippleFixture } from '../../../packages/game/tests/RainRippleFixture';
 import { settledSample } from './rippleSamples';
 import { settleWebglScene } from './webglCapture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 // Shared weather eases per rendered frame (at most 64 ms of easing each), so
 // the ground needs about 17 frames to turn fully wet, and software WebGL
@@ -9,7 +9,7 @@ import { expect as baseExpect, test } from './webglComponentTest';
 const expect = baseExpect.configure({ timeout: 60_000 });
 test.setTimeout(180_000);
 
-test('frozen ripples repeat across remounts and change with the shared clock', async ({
+snapshotTest('frozen ripples repeat across remounts and change with the shared clock', async ({
     mount,
     page,
 }) => {
@@ -317,7 +317,7 @@ for (const surface of [
     });
 }
 
-test('mixed water and ground keep one capped batch across rain transitions', async ({
+snapshotTest('mixed water and ground keep one capped batch across rain transitions', async ({
     mount,
     page,
 }) => {
@@ -360,7 +360,7 @@ test('mixed water and ground keep one capped batch across rain transitions', asy
     ).toEqual([]);
 });
 
-test('water rings sit inside exposed rotated shorelines', async ({
+snapshotTest('water rings sit inside exposed rotated shorelines', async ({
     mount,
     page,
 }) => {

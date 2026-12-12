@@ -7,7 +7,7 @@ import {
 } from '../../../packages/game/src/scene/distantBirdFlock';
 import { DistantBirdFlockFixture } from '../../../packages/game/tests/DistantBirdFlockFixture';
 import { DistantBirdFlockProfileFixture } from '../../../packages/game/tests/DistantBirdFlockProfileFixture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 const flockFixtureWindow = createDistantBirdFlockWindow('23:2026-10-22', 0);
 const flockFixtureMidpoint =
@@ -36,7 +36,7 @@ test.describe(() => {
     // The reference sky and shadows were captured with UTC browser time.
     test.use({ timezoneId: 'UTC' });
 
-    test('matched dense autumn scene adds one draw call and bounded reused bird geometry', async ({
+    snapshotTest('matched dense autumn scene adds one draw call and bounded reused bird geometry', async ({
         mount,
     }, testInfo) => {
         const fixture = await mount(
@@ -74,7 +74,7 @@ test.describe(() => {
     });
 });
 
-test('frozen exact formation reuses existing meshes, never intercepts ground and fades outside framing', async ({
+snapshotTest('frozen exact formation reuses existing meshes, never intercepts ground and fades outside framing', async ({
     mount,
     page,
 }) => {
