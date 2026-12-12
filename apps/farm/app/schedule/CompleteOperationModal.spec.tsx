@@ -266,7 +266,7 @@ for (const width of [320, 375, 390, 430]) {
         });
         await expect(dialog).toBeVisible();
         const actionableButtons = dialog.getByRole('button').filter({
-            hasText: /Uslikaj fotografiju|Dodaj slike|Odustani|Potvrdi/,
+            hasText: /Uslikaj|Galerija|Odustani|Potvrdi/,
         });
         await expect(actionableButtons).toHaveCount(4);
 
@@ -369,9 +369,7 @@ test('caps phone gallery selection before upload and lets farmers remove a photo
             name: 'Ukloni fotografiju 20: dokaz.jpg',
         }),
     ).toHaveCount(1);
-    await expect(
-        page.getByRole('button', { name: 'Dodaj još slika' }),
-    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Galerija' })).toBeDisabled();
     await expect(
         page.getByRole('button', { name: 'Uslikaj fotografiju' }),
     ).toBeDisabled();
@@ -384,9 +382,7 @@ test('caps phone gallery selection before upload and lets farmers remove a photo
     await expect(
         page.getByText('Odabrano 19 od najviše 20 fotografija'),
     ).toBeVisible();
-    await expect(
-        page.getByRole('button', { name: 'Dodaj još slika' }),
-    ).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Galerija' })).toBeEnabled();
 });
 
 test('keeps operation completion open for server confirmation and ignores rapid repeat input', async ({
@@ -427,6 +423,10 @@ test('keeps operation completion open for server confirmation and ignores rapid 
     await expect(dialog).toBeVisible();
 
     await releaseCompletionAction(page);
+    await expect(
+        dialog.getByRole('heading', { name: 'Čeka potvrdu' }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('status')).toHaveClass(/bg-blue-100/);
     await expect(
         dialog.getByText(
             'Radnja „Zalij rajčice” spremljena je i čeka potvrdu.',
@@ -489,6 +489,10 @@ test('keeps planting completion open for server confirmation and ignores rapid r
 
     await releaseCompletionAction(page);
     await expect(
+        dialog.getByRole('heading', { name: 'Čeka potvrdu' }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('status')).toHaveClass(/bg-blue-100/);
+    await expect(
         dialog.getByText(
             'Sijanje „Posij salatu” spremljeno je i čeka potvrdu.',
         ),
@@ -523,9 +527,7 @@ test('shows a recoverable operation error and preserves the farmer note for retr
         name: 'Potvrda završetka radnje',
     });
     const note = dialog.getByRole('textbox');
-    await expect(note).toHaveAccessibleName(
-        'Napomena je opcionalna za završetak.',
-    );
+    await expect(note).toHaveAccessibleName('Napomena po želji');
     await note.fill('Završeno uz dodatno zalijevanje.');
     await dialog.getByRole('button', { name: 'Potvrdi' }).click();
 
@@ -1445,7 +1447,7 @@ test('keeps a camera photo selected through upload failure and retry', async ({
     await dialog.getByRole('button', { name: 'Potvrdi' }).click();
 
     await expect(dialog.getByRole('alert')).toHaveText(
-        'Neke slike nisu učitane. Neuspjele stavke možete pokušati ponovno bez ponovnog odabira.',
+        'Neke fotografije nisu učitane. Pokušaj ponovno bez ponovnog odabira.',
     );
     expect(getUploadCalls()).toBe(3);
     await expect(photo).toHaveCount(1);
@@ -1776,7 +1778,7 @@ test('supports a keyboard-only blocker failure, retry, success, and close journe
     await settleResponsiveModal(page);
 
     const trigger = page.locator(
-        'button[aria-label="Ne mogu dovršiti radnju: Zalij rajčice"]',
+        'button[aria-label="Prepreka – Ne mogu dovršiti radnju: Zalij rajčice"]',
     );
     await trigger.focus();
     await page.keyboard.press('Enter');
@@ -1800,7 +1802,7 @@ test('supports a keyboard-only blocker failure, retry, success, and close journe
     ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(
-        dialog.getByRole('button', { name: 'Dodaj iz galerije' }),
+        dialog.getByRole('button', { name: 'Galerija' }),
     ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(
@@ -1888,7 +1890,7 @@ for (const width of [320, 375, 390, 430]) {
         await expect(dialog).toBeVisible();
         await expect(
             dialog.getByRole('group', {
-                name: 'Zašto zadatak ne može biti dovršen?',
+                name: 'Zašto ne možeš dovršiti zadatak?',
             }),
         ).toBeVisible();
 
@@ -1906,7 +1908,7 @@ for (const width of [320, 375, 390, 430]) {
 
         for (const buttonName of [
             'Uslikaj fotografiju',
-            'Dodaj iz galerije',
+            'Galerija',
             'Odustani',
             'Prijavi prepreku',
         ]) {
@@ -2152,7 +2154,7 @@ test('offers a phone draft after refresh and removes it only after server confir
     let dialog = page.getByRole('dialog', {
         name: 'Potvrda završetka radnje',
     });
-    const notes = dialog.getByPlaceholder('Upišite napomenu o završetku...');
+    const notes = dialog.getByPlaceholder('Upiši napomenu o završetku…');
     await expect(notes).toBeVisible();
     await notes.fill('Završeno nakon jutarnje provjere.');
     await dialog.locator('input[capture="environment"]').setInputFiles({
@@ -2193,7 +2195,7 @@ test('offers a phone draft after refresh and removes it only after server confir
     await expect(dialog.getByText('Pronađena lokalna skica')).toBeVisible();
     await expect(dialog.getByText('lokalni-dokaz.jpg')).toHaveCount(0);
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveCount(0);
     const resumeButton = dialog.getByRole('button', {
         name: 'Nastavi uređivanje',
@@ -2241,10 +2243,10 @@ test('offers a phone draft after refresh and removes it only after server confir
 
     await resumeButton.click();
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveValue('Završeno nakon jutarnje provjere.');
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toBeFocused();
     await expect(dialog.getByText('lokalni-dokaz.jpg')).toBeVisible();
     await dialog.getByRole('button', { name: 'Potvrdi' }).click();
@@ -2274,7 +2276,7 @@ test('offers a phone draft after refresh and removes it only after server confir
     });
     await expect(dialog.getByText('Pronađena lokalna skica')).toHaveCount(0);
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveValue('');
 });
 
@@ -2307,12 +2309,15 @@ test('queues a phone completion before network work and restores the waiting gat
         name: 'Potvrda završetka radnje',
     });
     await dialog
-        .getByPlaceholder('Upišite napomenu o završetku...')
+        .getByPlaceholder('Upiši napomenu o završetku…')
         .fill('Završeno na udaljenom dijelu polja.');
     await expect(dialog.locator('[data-operation-draft-status]')).toHaveText(
         'Spremljeno samo na ovom uređaju — radnja još nije dovršena.',
     );
-    await dialog.getByRole('button', { name: 'Potvrdi' }).click();
+    await dialog.getByRole('button', { name: 'Spremi za slanje' }).click();
+    await expect(
+        dialog.getByRole('heading', { name: 'Čeka slanje' }),
+    ).toBeVisible();
     await expect(dialog.getByRole('status')).toContainText(
         'sigurno je spremljena samo na ovom uređaju',
     );
@@ -2436,7 +2441,7 @@ test('queues a phone completion before network work and restores the waiting gat
         dialog.locator('[data-operation-completion-queue-gate]'),
     ).toContainText('Radnja čeka slanje');
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveCount(0);
     const reviewButton = dialog.getByRole('link', {
         name: 'Pregledaj slanje',
@@ -2476,7 +2481,7 @@ test('queues a phone completion before network work and restores the waiting gat
         dialog.locator('[data-operation-completion-queue-gate]'),
     ).toContainText('sadržaj uklonjen s uređaja');
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveCount(0);
     await expect(dialog.getByText('Možeš započeti novu skicu.')).toHaveCount(0);
 });
@@ -2668,13 +2673,16 @@ test('replaces the local-only success copy with a live server receipt', async ({
         name: 'Potvrda završetka radnje',
     });
     await dialog
-        .getByPlaceholder('Upišite napomenu o završetku...')
+        .getByPlaceholder('Upiši napomenu o završetku…')
         .fill('Navodnjavanje je pregledano.');
     await expect(dialog.locator('[data-operation-draft-status]')).toHaveText(
         'Spremljeno samo na ovom uređaju — radnja još nije dovršena.',
     );
     await page.context().setOffline(true);
-    await dialog.getByRole('button', { name: 'Potvrdi' }).click();
+    await dialog.getByRole('button', { name: 'Spremi za slanje' }).click();
+    await expect(
+        dialog.getByRole('heading', { name: 'Čeka slanje' }),
+    ).toBeVisible();
     await expect(dialog.getByRole('status')).toContainText(
         'sigurno je spremljena samo na ovom uređaju',
     );
@@ -2700,6 +2708,9 @@ test('replaces the local-only success copy with a live server receipt', async ({
     await expect(
         dialog.locator('[data-operation-completion-server-receipt]'),
     ).toContainText('radnja sada čeka provjeru');
+    await expect(
+        dialog.locator('[data-operation-completion-server-receipt]'),
+    ).toHaveClass(/bg-blue-100/);
     await expect(dialog.getByText('čeka potvrdu farme')).toHaveCount(0);
     await page.context().setOffline(false);
 });
@@ -2799,14 +2810,14 @@ test('does not resurrect a cleared note while its first local save is in flight'
     let dialog = page.getByRole('dialog', {
         name: 'Potvrda završetka radnje',
     });
-    const notes = dialog.getByPlaceholder('Upišite napomenu o završetku...');
+    const notes = dialog.getByPlaceholder('Upiši napomenu o završetku…');
     await notes.fill('Ovu napomenu farmer odmah briše.');
     await expect(dialog.locator('[data-operation-draft-status]')).toHaveText(
         'Spremam lokalnu skicu…',
     );
     await notes.fill('');
     await expect(dialog.locator('[data-operation-draft-status]')).toHaveText(
-        'Napomena i fotografije spremaju se samo na ovom uređaju. Radnja nije dovršena dok je ne potvrdiš.',
+        '',
         { timeout: 5_000 },
     );
     await page.evaluate(() => {
@@ -2829,7 +2840,7 @@ test('does not resurrect a cleared note while its first local save is in flight'
     });
     await expect(dialog.getByText('Pronađena lokalna skica')).toHaveCount(0);
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveValue('');
 });
 
@@ -2851,7 +2862,7 @@ test('flushes the latest note when the phone app enters the background', async (
     let dialog = page.getByRole('dialog', {
         name: 'Potvrda završetka radnje',
     });
-    const notes = dialog.getByPlaceholder('Upišite napomenu o završetku...');
+    const notes = dialog.getByPlaceholder('Upiši napomenu o završetku…');
     await expect(notes).toBeVisible();
     await notes.fill('Unos neposredno prije odlaska u pozadinu.');
     await page.evaluate(() => {
@@ -2887,7 +2898,7 @@ test('flushes the latest note when the phone app enters the background', async (
     await expect(dialog.getByText('Pronađena lokalna skica')).toBeVisible();
     await dialog.getByRole('button', { name: 'Nastavi uređivanje' }).click();
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveValue('Unos neposredno prije odlaska u pozadinu.');
 });
 
@@ -2910,7 +2921,7 @@ test('blocks a changed task draft until the farmer explicitly discards it', asyn
         name: 'Potvrda završetka radnje',
     });
     await dialog
-        .getByPlaceholder('Upišite napomenu o završetku...')
+        .getByPlaceholder('Upiši napomenu o završetku…')
         .fill('Skica za staru verziju zadatka.');
     await expect(dialog.locator('[data-operation-draft-status]')).toHaveText(
         'Spremljeno samo na ovom uređaju — radnja još nije dovršena.',
@@ -2983,10 +2994,10 @@ test('blocks a changed task draft until the farmer explicitly discards it', asyn
     });
     await discardButton.click();
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toBeVisible();
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toBeFocused();
     await component.unmount();
 
@@ -3005,7 +3016,7 @@ test('blocks a changed task draft until the farmer explicitly discards it', asyn
     });
     await expect(dialog.getByText('Pronađena lokalna skica')).toHaveCount(0);
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveValue('');
 });
 
@@ -3028,7 +3039,7 @@ test('flushes the old scope before loading changed task props', async ({
         name: 'Potvrda završetka radnje',
     });
     await dialog
-        .getByPlaceholder('Upišite napomenu o završetku...')
+        .getByPlaceholder('Upiši napomenu o završetku…')
         .fill('Neposredno prije promjene verzije zadatka.');
 
     await component.update(
@@ -3047,7 +3058,7 @@ test('flushes the old scope before loading changed task props', async ({
     );
     await dialog.getByRole('button', { name: 'Odbaci skicu' }).click();
     const changedTaskNotes = dialog.getByPlaceholder(
-        'Upišite napomenu o završetku...',
+        'Upiši napomenu o završetku…',
     );
     await expect(changedTaskNotes).toHaveValue('');
     await expect(changedTaskNotes).toBeFocused();

@@ -427,7 +427,7 @@ test('keeps Today task cards free of removed manual links and task-open analytic
 
     const component = await mount(
         <AppRouterContext.Provider value={nextNavigationRouter}>
-            <FarmTodayView data={data} heading={<h1>Danas</h1>} />
+            <FarmTodayView data={data} />
         </AppRouterContext.Provider>,
     );
 

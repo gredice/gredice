@@ -1,31 +1,18 @@
-import { Stack } from '@gredice/ui/Stack';
-import { Suspense } from 'react';
-import { FarmScheduleEmptyState } from './FarmScheduleEmptyState';
-import { FarmScheduleOperationsSectionContent } from './FarmScheduleOperationsSectionContent';
-import { FarmSchedulePlantingsSectionContent } from './FarmSchedulePlantingsSectionContent';
-import { FarmScheduleSectionSkeleton } from './FarmScheduleSectionSkeleton';
-import type {
-    FarmScheduleDayData,
-    FarmScheduleOperationsDayData,
-    FarmSchedulePlantingsDayData,
-    getFarmSchedulePlantSorts,
+import { FarmScheduleList } from './FarmScheduleList';
+import { buildOperationEntries } from './FarmScheduleOperationsSection';
+import { buildPlantingEntries } from './FarmSchedulePlantingsSection';
+import {
+    type FarmScheduleDayData,
+    type getFarmScheduleOperationsData,
+    type getFarmSchedulePlantSorts,
+    getFarmScheduleRaisedBedPhotoPreviewsForDay,
 } from './scheduleData';
-import { getFarmScheduleRaisedBedPhotoPreviewsForDay } from './scheduleData';
-import type { FarmScheduleOperationsMode } from './scheduleShared';
-
-const priorityOperationModes = [
-    'watering',
-    'harvest',
-] satisfies FarmScheduleOperationsMode[];
+import { groupRaisedBedsForSchedule } from './scheduleShared';
 
 interface FarmScheduleDayProps {
     accountId: string;
     dayDataPromise: Promise<FarmScheduleDayData>;
-    operationsDayDataPromise: Promise<FarmScheduleOperationsDayData>;
-    plantingsDayDataPromise: Promise<FarmSchedulePlantingsDayData>;
-    operationsDataPromise: ReturnType<
-        typeof import('./scheduleData').getFarmScheduleOperationsData
-    >;
+    operationsDataPromise: ReturnType<typeof getFarmScheduleOperationsData>;
     plantSortsPromise: ReturnType<typeof getFarmSchedulePlantSorts>;
     groupPriorityOperations: boolean;
     selectedDateKey: string;
@@ -33,77 +20,54 @@ interface FarmScheduleDayProps {
     userId: string;
 }
 
-export function FarmScheduleDay({
-    accountId,
+export async function FarmScheduleDay({
     dayDataPromise,
-    operationsDayDataPromise,
     operationsDataPromise,
-    plantingsDayDataPromise,
     plantSortsPromise,
-    groupPriorityOperations,
-    selectedDateKey,
-    sessionIncarnation,
-    userId,
+    ...props
 }: FarmScheduleDayProps) {
-    const raisedBedPhotoPreviewByIdPromise =
-        getFarmScheduleRaisedBedPhotoPreviewsForDay(dayDataPromise);
-
-    return (
-        <Stack spacing={8}>
-            <Suspense fallback={null}>
-                <FarmScheduleEmptyState dayDataPromise={dayDataPromise} />
-            </Suspense>
-            {groupPriorityOperations &&
-                priorityOperationModes.map((mode) => (
-                    <Suspense
-                        key={mode}
-                        fallback={<FarmScheduleSectionSkeleton />}
-                    >
-                        <FarmScheduleOperationsSectionContent
-                            accountId={accountId}
-                            dayDataPromise={operationsDayDataPromise}
-                            plantSortsPromise={plantSortsPromise}
-                            operationsDataPromise={operationsDataPromise}
-                            raisedBedPhotoPreviewByIdPromise={
-                                raisedBedPhotoPreviewByIdPromise
-                            }
-                            mode={mode}
-                            selectedDateKey={selectedDateKey}
-                            sessionIncarnation={sessionIncarnation}
-                            userId={userId}
-                        />
-                    </Suspense>
-                ))}
-            <Suspense fallback={<FarmScheduleSectionSkeleton />}>
-                <FarmSchedulePlantingsSectionContent
-                    dayDataPromise={plantingsDayDataPromise}
-                    plantSortsPromise={plantSortsPromise}
-                    raisedBedPhotoPreviewByIdPromise={
-                        raisedBedPhotoPreviewByIdPromise
-                    }
-                    selectedDateKey={selectedDateKey}
-                    userId={userId}
-                />
-            </Suspense>
-            <Suspense fallback={<FarmScheduleSectionSkeleton />}>
-                <FarmScheduleOperationsSectionContent
-                    accountId={accountId}
-                    dayDataPromise={operationsDayDataPromise}
-                    plantSortsPromise={plantSortsPromise}
-                    operationsDataPromise={operationsDataPromise}
-                    raisedBedPhotoPreviewByIdPromise={
-                        raisedBedPhotoPreviewByIdPromise
-                    }
-                    mode={
-                        groupPriorityOperations
-                            ? 'withoutGroupedOperations'
-                            : 'all'
-                    }
-                    selectedDateKey={selectedDateKey}
-                    sessionIncarnation={sessionIncarnation}
-                    userId={userId}
-                />
-            </Suspense>
-        </Stack>
+    const [dayData, operationsData, plantSorts] = await Promise.all([
+        dayDataPromise,
+        operationsDataPromise,
+        plantSortsPromise,
+    ]);
+    const photos = getFarmScheduleRaisedBedPhotoPreviewsForDay(
+        dayDataPromise,
+    ).catch(() => new Map());
+    // Resolve physical indices against every logical block, including blocks with no tasks today.
+    const groups = groupRaisedBedsForSchedule(
+        dayData.raisedBeds,
+        dayData.raisedBeds.map((bed) => bed.id),
     );
+    const groupById = new Map(
+        groups.flatMap((group) =>
+            group.raisedBeds.map((bed) => [bed.id, group] as const),
+        ),
+    );
+    const farmIds = new Set(
+        [
+            ...dayData.raisedBeds.map((bed) => bed.farmId),
+            ...dayData.scheduledOperations.map((operation) => operation.farmId),
+        ].filter((farmId) => farmId !== null),
+    );
+    const common = {
+        multipleFarms: farmIds.size > 1,
+        ...props,
+        dayData,
+        groupById,
+        photos,
+        plantSortById: new Map(
+            plantSorts?.map((entity) => [entity.id, entity]),
+        ),
+    };
+    const entries = [
+        ...buildPlantingEntries(common),
+        ...buildOperationEntries({
+            ...common,
+            operationDataById: new Map(
+                operationsData?.map((entity) => [entity.id, entity]),
+            ),
+        }),
+    ];
+    return <FarmScheduleList entries={entries} />;
 }

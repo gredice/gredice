@@ -3,23 +3,30 @@
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Modal } from '@gredice/ui/Modal';
-import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { useRef, useState } from 'react';
 import {
     completeFarmPlanting,
     completeFarmSelectedPlanting,
     refreshFarmScheduleAfterSubmission,
 } from './actions';
+import { type FarmTaskSummary, useCloseFarmTask } from './FarmTaskDetail';
+import { FarmTaskResultActions } from './FarmTaskResultActions';
+import { FarmTaskSummaryCard } from './FarmTaskSummaryCard';
+import { ScheduleDialogFooter } from './ScheduleDialogFooter';
 import { ScheduleTaskCompletionButton } from './ScheduleTaskCompletionButton';
-import { getScheduleTaskCompletionSuccessMessage } from './scheduleTaskSubmissionResult';
+import {
+    getScheduleTaskCompletionSuccessMessage,
+    type ScheduleTaskSubmissionState,
+} from './scheduleTaskSubmissionResult';
+import { useSubmissionOffline } from './useSubmissionOffline';
 
 interface CompletePlantingModalProps {
     expectedPlantCycleEventId: number;
     expectedPlantCycleVersionEventId: number;
     expectedPlantSortId: number;
     label: string;
+    summary?: FarmTaskSummary;
     raisedBedId: number;
     positionIndex: number;
     defaultOpen?: boolean;
@@ -29,6 +36,7 @@ interface CompleteSelectedPlantingModalProps {
     expectedLifecycleVersionEventId: number;
     expectedPlantSortId: number;
     label: string;
+    summary?: FarmTaskSummary;
     plantingId: number;
     defaultOpen?: boolean;
 }
@@ -37,6 +45,7 @@ type CompletePlantingDialogProps = {
     complete: () => Promise<Awaited<ReturnType<typeof completeFarmPlanting>>>;
     defaultOpen: boolean;
     label: string;
+    summary?: FarmTaskSummary;
     onFinished?: () => void;
 };
 
@@ -44,13 +53,17 @@ function CompletePlantingDialog({
     complete,
     defaultOpen,
     label,
+    summary,
     onFinished,
 }: CompletePlantingDialogProps) {
     const [open, setOpen] = useState(defaultOpen);
+    const closeTask = useCloseFarmTask();
+    const offline = useSubmissionOffline(open);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string>();
     const [requiresRefresh, setRequiresRefresh] = useState(false);
-    const [successMessage, setSuccessMessage] = useState<string>();
+    const [receiptState, setReceiptState] =
+        useState<Exclude<ScheduleTaskSubmissionState, 'blocked'>>();
     const submissionInFlightRef = useRef(false);
     const errorRef = useRef<HTMLDivElement>(null);
 
@@ -60,7 +73,7 @@ function CompletePlantingDialog({
         }
 
         if (!nextOpen) {
-            if (successMessage) {
+            if (receiptState) {
                 finishSuccess();
                 return;
             }
@@ -89,13 +102,7 @@ function CompletePlantingDialog({
                 requestAnimationFrame(() => errorRef.current?.focus());
                 return;
             }
-            setSuccessMessage(
-                getScheduleTaskCompletionSuccessMessage({
-                    kind: 'planting',
-                    label,
-                    state: result.state,
-                }),
-            );
+            setReceiptState(result.state);
         } catch (error) {
             console.error('Error completing planting:', error);
             setErrorMessage(
@@ -110,7 +117,8 @@ function CompletePlantingDialog({
     };
 
     const finishSuccess = () => {
-        setSuccessMessage(undefined);
+        closeTask?.();
+        setReceiptState(undefined);
         setErrorMessage(undefined);
         setRequiresRefresh(false);
         setOpen(false);
@@ -131,6 +139,7 @@ function CompletePlantingDialog({
     return (
         <Modal
             title="Potvrda sijanja"
+            className="md:rounded-2xl"
             dismissible={!isSubmitting}
             open={open}
             onOpenChange={handleOpenChange}
@@ -141,30 +150,42 @@ function CompletePlantingDialog({
                 />
             }
         >
-            {successMessage ? (
+            {receiptState ? (
                 <Stack spacing={4}>
-                    <h2 className="text-lg font-semibold">
-                        Sijanje spremljeno
+                    <h2 className="farm-dialog-title">
+                        {receiptState === 'completed'
+                            ? 'Potvrđeno'
+                            : 'Čeka potvrdu'}
                     </h2>
-                    <Alert color="success" role="status">
-                        {successMessage}
-                    </Alert>
-                    <Button
-                        fullWidth
-                        onClick={finishSuccess}
-                        size="lg"
-                        type="button"
-                        variant="solid"
+                    {summary && (
+                        <FarmTaskSummaryCard label={label} summary={summary} />
+                    )}
+                    <Alert
+                        color={
+                            receiptState === 'completed' ? 'success' : 'info'
+                        }
+                        role="status"
                     >
-                        U redu
-                    </Button>
+                        {getScheduleTaskCompletionSuccessMessage({
+                            kind: 'planting',
+                            label,
+                            state: receiptState,
+                        })}
+                    </Alert>
+                    <FarmTaskResultActions
+                        taskId={summary?.taskId}
+                        onFinish={finishSuccess}
+                    />
                 </Stack>
             ) : (
                 <Stack spacing={4}>
-                    <Typography>
-                        Jeste li sigurni da želite označiti da je posijano:{' '}
-                        <strong>{label}</strong>?
-                    </Typography>
+                    <h2 className="farm-dialog-title">Potvrdi sijanje</h2>
+                    <FarmTaskSummaryCard label={label} summary={summary} />
+                    {offline && (
+                        <Alert color="warning" role="status">
+                            Za potvrdu sijanja potrebna je internetska veza.
+                        </Alert>
+                    )}
                     {errorMessage ? (
                         <div
                             data-schedule-submission-error
@@ -176,11 +197,7 @@ function CompletePlantingDialog({
                             </Alert>
                         </div>
                     ) : null}
-                    <Row
-                        spacing={2}
-                        justifyContent="end"
-                        className="flex-wrap gap-y-2"
-                    >
+                    <ScheduleDialogFooter buttons>
                         <Button
                             variant="outlined"
                             onClick={() => handleOpenChange(false)}
@@ -196,16 +213,16 @@ function CompletePlantingDialog({
                                 requiresRefresh ? refreshTasks : handleConfirm
                             }
                             loading={isSubmitting}
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || offline}
                             size="lg"
                         >
                             {errorMessage
                                 ? requiresRefresh
                                     ? 'Osvježi zadatke'
                                     : 'Pokušaj ponovno'
-                                : 'Potvrdi'}
+                                : 'Potvrdi sijanje'}
                         </Button>
-                    </Row>
+                    </ScheduleDialogFooter>
                 </Stack>
             )}
         </Modal>
@@ -217,6 +234,7 @@ export function CompletePlantingModal({
     expectedPlantCycleVersionEventId,
     expectedPlantSortId,
     label,
+    summary,
     raisedBedId,
     positionIndex,
     defaultOpen = false,
@@ -233,6 +251,7 @@ export function CompletePlantingModal({
                 )
             }
             defaultOpen={defaultOpen}
+            summary={summary}
             label={label}
         />
     );
@@ -242,6 +261,7 @@ export function CompleteSelectedPlantingModal({
     expectedLifecycleVersionEventId,
     expectedPlantSortId,
     label,
+    summary,
     plantingId,
     defaultOpen = false,
 }: CompleteSelectedPlantingModalProps) {
@@ -258,6 +278,7 @@ export function CompleteSelectedPlantingModal({
                 )
             }
             defaultOpen={defaultOpen}
+            summary={summary}
             label={label}
             onFinished={() => {
                 commandIdRef.current = crypto.randomUUID();

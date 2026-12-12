@@ -1,37 +1,20 @@
 'use client';
 
-import {
-    getImageObservablePlantStatusTargets,
-    plantFieldStatusLabel,
-} from '@gredice/js/plants';
+import type { RaisedBedObservationTarget } from '@gredice/js/operations';
+import { getImageObservablePlantStatusTargets } from '@gredice/js/plants';
 import type { SelectedRaisedBedPlantingTaskCommandIdentity } from '@gredice/storage';
-import { Chip } from '@gredice/ui/Chip';
+import { Button } from '@gredice/ui/Button';
 import { GamePlantStatusIcon } from '@gredice/ui/GameIcons';
-import { Down } from '@gredice/ui/icons';
-import { List } from '@gredice/ui/List';
-import { Popper } from '@gredice/ui/Popper';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { ArrowLeft, Hourglass, Send, Sprout } from '@gredice/ui/icons';
+import { Modal } from '@gredice/ui/Modal';
 import { useActionState, useEffect, useState } from 'react';
+import { BedDisclosure } from '../BedDisclosure';
+import { plantStatusLabel } from '../plantPresentation';
 import {
     type PlantStateRequestActionState,
     requestPlantStateChangeAction,
 } from './actions';
 import { getPlantFieldStatusChangeGroups } from './plantStatusOptions';
-
-function getStatusButtonLabel(status: string) {
-    return plantFieldStatusLabel(status).shortLabel;
-}
-
-function getStatusOptionLabel(status: string) {
-    const statusLabel = plantFieldStatusLabel(status).shortLabel;
-
-    return {
-        value: status,
-        label: statusLabel,
-    };
-}
 
 export function PlantStateRequestForm({
     raisedBedId,
@@ -39,14 +22,19 @@ export function PlantStateRequestForm({
     currentStatus,
     pendingRequestedStatus,
     selectedIdentity,
+    legacyTarget,
+    context,
 }: {
     selectedIdentity?: SelectedRaisedBedPlantingTaskCommandIdentity;
+    legacyTarget?: Extract<RaisedBedObservationTarget, { kind: 'field' }>;
     raisedBedId: number;
     positionIndex: number;
     currentStatus?: string | null;
     pendingRequestedStatus?: string | null;
+    context?: string;
 }) {
     const [open, setOpen] = useState(false);
+    const [selection, setSelection] = useState('');
     const [state, formAction, isPending] = useActionState<
         PlantStateRequestActionState,
         FormData
@@ -63,102 +51,51 @@ export function PlantStateRequestForm({
                 : group.statuses,
         }))
         .filter((group) => group.statuses.length > 0);
-
     useEffect(() => {
-        if (state?.success) {
-            setOpen(false);
-        }
+        if (state?.success) setOpen(false);
     }, [state]);
-
-    if (!currentStatus || groups.length === 0) {
+    const requested =
+        pendingRequestedStatus ?? (state?.success ? selection : null);
+    if (requested) {
         return (
-            <Typography level="body3" className="text-muted-foreground">
-                —
-            </Typography>
+            <p
+                role="status"
+                className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm font-medium text-blue-900 dark:bg-blue-950 dark:text-blue-100"
+            >
+                <Hourglass className="size-4 shrink-0" aria-hidden />
+                Zatražena promjena · {plantStatusLabel(requested)}
+            </p>
         );
     }
-
-    const currentStatusLabel = getStatusButtonLabel(currentStatus);
-
-    if (pendingRequestedStatus) {
-        const pendingStatusLabel = plantFieldStatusLabel(
-            pendingRequestedStatus,
-        ).shortLabel;
-
-        return (
-            <Stack spacing={1} className="items-start">
-                <Chip
-                    variant="outlined"
-                    color="neutral"
-                    size="sm"
-                    disabled
-                    className="whitespace-normal text-left"
-                    onClick={() => {}}
-                    startDecorator={
-                        <GamePlantStatusIcon
-                            status={currentStatus}
-                            className="size-5! shrink-0"
-                            aria-hidden
-                        />
-                    }
-                >
-                    <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {currentStatusLabel}
-                    </span>
-                </Chip>
-                <Chip
-                    color="warning"
-                    size="sm"
-                    variant="outlined"
-                    className="whitespace-normal text-left"
-                    startDecorator={
-                        <GamePlantStatusIcon
-                            status={pendingRequestedStatus}
-                            className="size-5! shrink-0"
-                            aria-hidden
-                        />
-                    }
-                >
-                    <span className="min-w-0 [overflow-wrap:anywhere]">
-                        Čeka: {pendingStatusLabel}
-                    </span>
-                </Chip>
-            </Stack>
-        );
-    }
-
+    if (!currentStatus || !groups.length) return null;
+    const validSelection = groups.some((group) =>
+        group.statuses.includes(selection),
+    );
     return (
-        <Popper
+        <Modal
+            title="Promjena stanja"
             open={open}
             onOpenChange={setOpen}
+            dismissible={!isPending}
+            hideClose
             trigger={
-                <Chip
+                <Button
                     variant="outlined"
-                    color="neutral"
-                    size="sm"
-                    className="whitespace-normal text-left"
-                    onClick={() => {}}
-                    aria-label={`Promijeni stanje biljke. Trenutno stanje: ${currentStatusLabel}`}
+                    size="lg"
+                    className="h-auto min-h-11 w-full whitespace-normal rounded-xl bg-card px-2 text-sm"
                     startDecorator={
-                        <GamePlantStatusIcon
-                            status={currentStatus}
-                            className="size-5! shrink-0"
-                            aria-hidden
-                        />
+                        <Sprout className="size-4 shrink-0" aria-hidden />
                     }
                 >
-                    <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {currentStatusLabel}
-                    </span>
-                    <Down className="size-3 shrink-0" aria-hidden />
-                </Chip>
+                    Zatraži promjenu stanja
+                </Button>
             }
-            side="bottom"
-            align="start"
-            sideOffset={8}
-            className="w-72 p-3"
         >
-            <form action={formAction} aria-busy={isPending}>
+            <form
+                action={formAction}
+                aria-busy={isPending}
+                className="min-w-0 space-y-4"
+            >
                 <input type="hidden" name="raisedBedId" value={raisedBedId} />
                 <input
                     type="hidden"
@@ -186,70 +123,121 @@ export function PlantStateRequestForm({
                         />
                     </>
                 )}
-                <Stack spacing={2}>
-                    <Row spacing={1} className="items-center">
+                {legacyTarget && (
+                    <>
+                        <input
+                            type="hidden"
+                            name="plantCycleEventId"
+                            value={legacyTarget.plantCycleEventId}
+                        />
+                        <input
+                            type="hidden"
+                            name="expectedPlantSortId"
+                            value={legacyTarget.expectedPlantSortId}
+                        />
+                        <input
+                            type="hidden"
+                            name="expectedStatus"
+                            value={currentStatus}
+                        />
+                    </>
+                )}
+                <div className="-ml-2 flex items-center gap-2">
+                    <button
+                        type="button"
+                        className="farm-icon-action"
+                        aria-label="Natrag"
+                        disabled={isPending}
+                        onClick={() => setOpen(false)}
+                    >
+                        <ArrowLeft className="size-5" aria-hidden />
+                    </button>
+                    <h2 className="farm-dialog-title">Promjena stanja</h2>
+                </div>
+                <div className="farm-panel space-y-1 p-3 text-sm [overflow-wrap:anywhere]">
+                    {context && <p className="font-semibold">{context}</p>}
+                    <p className="flex items-center gap-2 text-muted-foreground">
                         <GamePlantStatusIcon
                             status={currentStatus}
-                            className="size-5! shrink-0"
+                            className="size-5 shrink-0"
                             aria-hidden
                         />
-                        <Typography level="body3" secondary>
-                            Trenutno: {currentStatusLabel}
-                        </Typography>
-                    </Row>
-                    <List
-                        variant="outlined"
-                        className="bg-card overflow-hidden"
-                    >
-                        {groups.map((group) => (
-                            <div key={group.label} className="contents">
-                                <Typography
-                                    level="body3"
-                                    className="bg-muted/50 px-3 py-1.5 font-medium text-muted-foreground"
-                                >
-                                    {group.label}
-                                </Typography>
-                                {group.statuses.map((status) => {
-                                    const item = getStatusOptionLabel(status);
-
-                                    return (
-                                        <button
-                                            key={item.value}
-                                            type="submit"
+                        {plantStatusLabel(currentStatus)}
+                    </p>
+                </div>
+                <fieldset disabled={isPending} className="min-w-0 space-y-3">
+                    <legend className="farm-section-title mb-2">
+                        Novo stanje
+                    </legend>
+                    {groups.map((group, index) => {
+                        const choices = (
+                            <div
+                                key={group.label}
+                                className={
+                                    index === 0
+                                        ? 'farm-list'
+                                        : 'divide-y border-t'
+                                }
+                            >
+                                {group.statuses.map((status) => (
+                                    <label
+                                        key={status}
+                                        className="flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2 text-sm font-medium hover:bg-muted/60 has-checked:bg-primary/10 dark:hover:bg-field"
+                                    >
+                                        <input
+                                            type="radio"
+                                            className="size-5 shrink-0 accent-primary"
                                             name="status"
-                                            value={item.value}
-                                            disabled={isPending}
-                                            className="flex h-auto w-full items-center justify-start gap-2 rounded-none bg-transparent px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
-                                            aria-label={`Zatraži promjenu u ${item.label}`}
-                                        >
-                                            <GamePlantStatusIcon
-                                                status={item.value}
-                                                className="size-6 shrink-0"
-                                                aria-hidden
-                                            />
-                                            <span className="min-w-0 grow font-medium">
-                                                {item.label}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
+                                            value={status}
+                                            checked={selection === status}
+                                            onChange={() =>
+                                                setSelection(status)
+                                            }
+                                            required
+                                        />
+                                        <GamePlantStatusIcon
+                                            status={status}
+                                            className="size-6 shrink-0"
+                                            aria-hidden
+                                        />
+                                        {plantStatusLabel(status)}
+                                    </label>
+                                ))}
                             </div>
-                        ))}
-                    </List>
-                    {state?.message && (
-                        <Typography
-                            level="body3"
-                            className={
-                                state.success
-                                    ? 'text-green-700'
-                                    : 'text-red-700'
-                            }
+                        );
+                        return index === 0 ? (
+                            choices
+                        ) : (
+                            <BedDisclosure
+                                key={group.label}
+                                title={group.label}
+                            >
+                                {choices}
+                            </BedDisclosure>
+                        );
+                    })}
+                </fieldset>
+                <div className="sticky bottom-0 space-y-2 border-t bg-background pt-2 pb-1">
+                    {state?.message && !state.success && (
+                        <p
+                            role="alert"
+                            className="text-sm text-red-800 dark:text-red-200"
                         >
                             {state.message}
-                        </Typography>
+                        </p>
                     )}
-                </Stack>
+                    <Button
+                        size="lg"
+                        className="w-full rounded-xl"
+                        type="submit"
+                        disabled={!validSelection || isPending}
+                        loading={isPending}
+                        startDecorator={<Send className="size-4" aria-hidden />}
+                    >
+                        Pošalji zahtjev
+                    </Button>
+                </div>
             </form>
-        </Popper>
+        </Modal>
     );
 }

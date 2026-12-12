@@ -1,9 +1,13 @@
 @import "tailwindcss";
 @import "@gredice/ui/utilities.css";
+@import "../farm/app/farm.css";
 @config "./tailwind.config.ts";
 @source "../app/components";
 @source "../app/app/admin/settings";
 @source "../farm/components";
+@source "../farm/app/schedule";
+@source "../farm/app/FarmHandbook.tsx";
+@source "../farm/app/HandbookDetailCard.tsx";
 @source "../garden/components";
 @source "../garden/app/debug";
 @source "../www/components";

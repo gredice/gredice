@@ -29,6 +29,11 @@ export const farmPrimaryNavigationItems = [
         label: 'Gredice',
     },
     {
+        destination: 'schedule',
+        href: '/schedule',
+        label: 'Raspored',
+    },
+    {
         destination: 'greenhouse',
         href: '/greenhouse',
         label: 'Staklenik',
@@ -38,14 +43,10 @@ export const farmPrimaryNavigationItems = [
         href: '/notifications',
         label: 'Obavijesti',
     },
-    {
-        destination: 'schedule',
-        href: '/schedule',
-        label: 'Raspored',
-    },
 ] satisfies readonly FarmPrimaryNavigationItem[];
 
 const farmSecondaryNavigationRoutes = [
+    { href: '/sync', match: 'exact' },
     { href: '/more', match: 'exact' },
     { href: '/operations', match: 'segment' },
     { href: '/plants', match: 'segment' },

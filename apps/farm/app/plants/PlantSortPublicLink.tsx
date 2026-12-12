@@ -12,8 +12,8 @@ export function PlantSortPublicLink({
 }: PlantSortPublicLinkProps) {
     return (
         <Button
-            aria-label={`Otvori javnu stranicu sorte ${label} u novoj kartici`}
-            className="h-auto min-h-11 shrink-0"
+            aria-label={`Javna stranica – Otvori javnu stranicu sorte ${label} u novoj kartici`}
+            className="h-auto min-h-11 shrink-0 rounded-xl bg-card text-sm"
             href={publicUrl}
             rel="noreferrer"
             size="lg"
@@ -22,9 +22,9 @@ export function PlantSortPublicLink({
             }
             target="_blank"
             title="Otvori javnu stranicu sorte"
-            variant="plain"
+            variant="outlined"
         >
-            www
+            Javna stranica
         </Button>
     );
 }

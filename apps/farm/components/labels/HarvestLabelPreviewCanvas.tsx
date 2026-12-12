@@ -29,5 +29,12 @@ export function HarvestLabelPreviewCanvas({
         renderHarvestLabel(canvasRef.current, labelData, preset);
     }, [labelData, preset]);
 
-    return <canvas ref={canvasRef} {...canvasProps} />;
+    return (
+        <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label={`Etiketa · ${labelData.plantSortName} · Gredica ${labelData.raisedBedPhysicalId} · Polje ${labelData.fieldIndex}`}
+            {...canvasProps}
+        />
+    );
 }

@@ -114,6 +114,7 @@ export function EmailLoginForm({
             onSubmit={handleSubmit}
         >
             <Button
+                className="min-h-11 rounded-xl whitespace-normal"
                 color="neutral"
                 disabled={loading}
                 fullWidth
@@ -129,7 +130,12 @@ export function EmailLoginForm({
             </Button>
 
             <Stack spacing={2}>
-                <Typography className="text-lg" level="h3" semiBold>
+                <Typography
+                    component="h2"
+                    className="farm-section-title"
+                    level="body1"
+                    semiBold
+                >
                     Email prijava
                 </Typography>
                 <Typography className="text-muted-foreground" level="body2">
@@ -141,7 +147,7 @@ export function EmailLoginForm({
                 <Input
                     autoCapitalize="none"
                     autoComplete="email"
-                    className="h-11 [&>input]:h-full"
+                    className="h-11 rounded-xl bg-card [&>input]:h-full"
                     disabled={loading}
                     enterKeyHint="next"
                     fullWidth
@@ -159,7 +165,7 @@ export function EmailLoginForm({
                 />
                 <Input
                     autoComplete="current-password"
-                    className="h-11 [&>input]:h-full"
+                    className="h-11 rounded-xl bg-card [&>input]:h-full"
                     disabled={loading}
                     endDecorator={
                         <button
@@ -169,7 +175,7 @@ export function EmailLoginForm({
                                     : 'Prikaži zaporku'
                             }
                             aria-pressed={passwordVisible}
-                            className="min-h-11 min-w-11 shrink-0 rounded-r-md px-3 text-sm font-medium text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            className="min-h-11 min-w-11 shrink-0 rounded-r-xl px-3 text-sm font-medium text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                             disabled={loading}
                             onClick={() =>
                                 setPasswordVisible((visible) => !visible)
@@ -193,7 +199,7 @@ export function EmailLoginForm({
             </Stack>
 
             <Button
-                className="min-h-11 px-3"
+                className="min-h-11 rounded-xl px-3"
                 color="neutral"
                 disabled={loading}
                 fullWidth
@@ -229,7 +235,7 @@ export function EmailLoginForm({
                             </Stack>
                             {failure.code === 'email_verification_required' ? (
                                 <Button
-                                    className="min-h-11 px-3"
+                                    className="min-h-11 rounded-xl px-3"
                                     color="danger"
                                     disabled={loading}
                                     fullWidth
@@ -246,6 +252,7 @@ export function EmailLoginForm({
             ) : null}
 
             <Button
+                className="min-h-11 rounded-xl"
                 fullWidth
                 loading={loading}
                 size="lg"
@@ -256,7 +263,7 @@ export function EmailLoginForm({
             </Button>
 
             <Button
-                className="min-h-11 px-3"
+                className="min-h-11 rounded-xl px-3"
                 color="neutral"
                 disabled={loading}
                 fullWidth

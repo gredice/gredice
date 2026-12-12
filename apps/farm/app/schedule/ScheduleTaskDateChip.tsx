@@ -22,6 +22,7 @@ export function ScheduleTaskDateChip({
             variant="soft"
             title={isPast ? 'Planirani datum je u prošlosti' : 'Planirano'}
             className={cx(
+                'rounded-lg font-semibold',
                 compact && 'px-1',
                 !isPast && 'bg-muted/60 text-muted-foreground',
             )}

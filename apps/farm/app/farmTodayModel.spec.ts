@@ -261,8 +261,12 @@ test('shows immutable density and count for same-field and multi-field selected 
         return;
     }
     expect(result.focusQueue.map(({ label }) => label)).toEqual([
-        'Sijanje: Mrkva · 1 × 1 polja · gustoća 4 × 4 · ukupno 16 biljaka · razmak 7.5 cm · polja 1',
-        'Sijanje: Tikvica · 2 × 2 polja · gustoća 1 × 1 · ukupno 1 biljka · razmak 60 cm · polja 7, 8, 10, 11',
+        'Sijanje: Mrkva · 1 × 1 polja · gustoća 4 × 4 · ukupno 16 biljaka · razmak 7.5 cm',
+        'Sijanje: Tikvica · 2 × 2 polja · gustoća 1 × 1 · ukupno 1 biljka · razmak 60 cm',
+    ]);
+    expect(result.focusQueue.map(({ fieldNumbers }) => fieldNumbers)).toEqual([
+        [1],
+        [7, 8, 10, 11],
     ]);
 });
 
@@ -311,6 +315,7 @@ test('keeps an earlier selected completion visible until Admin verification', ()
 
 test('composes mixed operation and planting work without merging pending into completed', () => {
     const operationMine = buildOperation({
+        requestNote: '  Sačuvajte zdrave listove.  ',
         id: 101,
         entityId: 701,
         scheduledDate: overdueDate,
@@ -462,6 +467,7 @@ test('composes mixed operation and planting work without merging pending into co
         images: 'required',
         notes: 'optional',
     });
+    expect(operationTask?.requestNote).toBe('Sačuvajte zdrave listove.');
     expect(operationTask?.href).toBe('/operations/701');
     expect(
         operationTask?.kind === 'operation'
@@ -1010,7 +1016,7 @@ test('keeps available work in partial results and never turns total source failu
         expect(partial.focusQueue).toHaveLength(1);
         expect(partial.focusQueue[0]?.location).toEqual({
             farmId: null,
-            groupKey: 'missing-10|garden:null|account:null',
+            groupKey: 'missing-10|garden:null|account:null|farm:null',
             kind: 'raisedBed',
             label: 'Gredica 10',
             physicalId: null,
@@ -1172,4 +1178,46 @@ test('retains tasks with safe fallbacks when individual directory entries are mi
         'plantSortMetadataMissing',
         'operationDefinitionMissing',
     ]);
+});
+
+test('resolves a selected operation to its crop and all fields even when the anchor is shared', () => {
+    const planting = buildSelectedPlanting({
+        id: 301,
+        memberships: [{ positionIndex: 5 }, { positionIndex: 2 }],
+        plantSortId: 602,
+        plantCount: 2,
+        plantsPerAxis: 1,
+        spanColumns: 1,
+        spanRows: 2,
+        selectedSeedingDistanceCm: 20,
+    });
+    const result = composeFarmTodayData(
+        buildInput({
+            operations: ready({
+                ...emptyOperations(),
+                raisedBeds: [
+                    buildRaisedBed({
+                        fields: [buildField({ positionIndex: 2 })],
+                        plantings: [planting],
+                    }),
+                ],
+                scheduledOperations: [
+                    buildOperation({ raisedBedFieldId: 201, plantingId: 301 }),
+                ],
+            }),
+            plantSorts: ready([
+                { id: 601, information: { name: 'Salata' } },
+                { id: 602, information: { name: 'Rajčica' } },
+            ]),
+            operationDefinitions: ready([buildDefinition({ id: 701 })]),
+        }),
+    );
+    expect(result.status).toBe('ready');
+    if ('focusQueue' in result)
+        expect(result.focusQueue[0]).toMatchObject({
+            plantingId: 301,
+            plantSortId: 602,
+            cropName: 'Rajčica',
+            fieldNumbers: [3, 6],
+        });
 });

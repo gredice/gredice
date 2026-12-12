@@ -1,278 +1,227 @@
+'use client';
+
 import { Alert } from '@gredice/ui/Alert';
-import { Droplet, MapPin, Sprout, Warning } from '@gredice/ui/icons';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
-import type { ReactNode } from 'react';
+import { Warning } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
+import { type ReactNode, useState } from 'react';
 import { FarmTodayViewTracker } from '../components/analytics/FarmTodayViewTracker';
+import { FarmPage } from '../components/FarmPage';
+import { FarmPageHeader } from '../components/FarmPageHeader';
+import { FarmTodayRefreshButton } from './FarmTodayRefreshButton';
 import {
     FarmTodayAvailableStatePanel,
     FarmTodayNoFarmState,
     FarmTodayUnavailableState,
 } from './FarmTodayStatePanel';
-import { FarmTodaySummary } from './FarmTodaySummary';
+import { FarmTodaySummary, type TodayFilter } from './FarmTodaySummary';
 import type { FarmTodayTaskActionContext } from './FarmTodayTaskActions';
-import { FarmTodayTaskCard } from './FarmTodayTaskCard';
-import { FarmTodayTools } from './FarmTodayTools';
+import { FarmTodayTaskCard, farmTodaySequenceTask } from './FarmTodayTaskCard';
+import type { getFarmTodayPhotos } from './farmTodayData';
 import type { FarmTodayData, FarmTodayTask } from './farmTodayModel';
+import { FarmTaskSequence } from './schedule/FarmTaskSequence';
+import { FARM_SCHEDULE_TIME_ZONE } from './schedule/scheduleShared';
 
-type FarmTodayViewProps = {
-    data: FarmTodayData;
-    headerActions?: ReactNode;
-    heading: ReactNode;
-    taskActionContext?: FarmTodayTaskActionContext;
-};
-
-type FarmTodayTaskGroup = {
-    kind: 'harvest' | 'location' | 'watering';
-    key: string;
-    label: string;
-    tasks: FarmTodayTask[];
-};
-
-function getTaskGroup(task: FarmTodayTask) {
-    if (task.kind === 'operation' && task.operationGroup) {
-        return {
-            key: `operation-group:${task.operationGroup}`,
-            kind: task.operationGroup,
-            label: task.operationGroup === 'watering' ? 'Zalijevanje' : 'Berba',
-        } as const;
+function matchesFilter(task: FarmTodayTask, filter: TodayFilter) {
+    switch (filter) {
+        case 'assignedToMe':
+            return task.assignment === 'mine';
+        case 'unassigned':
+            return task.assignment === 'shared';
+        case 'overdue':
+            return task.overdue;
+        case 'remaining':
+            return true;
     }
-
-    if (task.location.kind === 'farm') {
-        return {
-            key: `farm:${task.location.farmId}`,
-            kind: 'location',
-            label: task.location.label,
-        } as const;
-    }
-
-    const raisedBedLabel = task.location.physicalId
-        ? `Gr ${task.location.physicalId}`
-        : `Gredica ${task.location.raisedBedId}`;
-
-    return {
-        key: `raised-bed:${task.location.groupKey}`,
-        kind: 'location',
-        label: raisedBedLabel,
-    } as const;
-}
-
-function groupTasks(tasks: FarmTodayTask[]) {
-    const groups = new Map<string, FarmTodayTaskGroup>();
-
-    for (const task of tasks) {
-        const { key, kind, label } = getTaskGroup(task);
-        const group = groups.get(key);
-        if (group) {
-            group.tasks.push(task);
-        } else {
-            groups.set(key, {
-                key,
-                kind,
-                label,
-                tasks: [task],
-            });
-        }
-    }
-
-    return [...groups.values()];
 }
 
 export function FarmTodayView({
     data,
+    photos,
     headerActions,
-    heading,
     taskActionContext,
-}: FarmTodayViewProps) {
-    const viewTracker =
-        data.status === 'ready' || data.status === 'partial' ? (
-            <FarmTodayViewTracker
-                dataStatus={data.status}
-                hasNextTask={data.focusQueue.length > 0}
-                workState={data.workState}
-            />
-        ) : (
-            <FarmTodayViewTracker
-                dataStatus={data.status}
-                hasNextTask={false}
-            />
-        );
-
-    if (data.status === 'unavailable') {
-        return (
-            <main className="mx-auto w-full max-w-5xl space-y-3 px-3 py-3 sm:p-4">
-                {viewTracker}
-                <header className="flex min-h-11 min-w-0 items-start justify-between gap-2">
-                    <div className="min-w-0">{heading}</div>
-                    {headerActions ? (
-                        <div className="flex shrink-0 gap-1">
-                            {headerActions}
-                        </div>
-                    ) : null}
-                </header>
-                <FarmTodayTools />
-                <FarmTodayUnavailableState />
-            </main>
-        );
-    }
-
-    if (data.status === 'noFarm') {
-        return (
-            <main className="mx-auto w-full max-w-5xl space-y-3 px-3 py-3 sm:p-4">
-                {viewTracker}
-                <header className="flex min-h-11 min-w-0 items-start justify-between gap-2">
-                    <div className="min-w-0">{heading}</div>
-                    {headerActions ? (
-                        <div className="flex shrink-0 gap-1">
-                            {headerActions}
-                        </div>
-                    ) : null}
-                </header>
-                <FarmTodayTools />
-                <FarmTodayNoFarmState />
-            </main>
-        );
-    }
-
-    const focusKeys = new Set(data.focusQueue.map((task) => task.key));
-    const attentionItems = data.attentionItems.filter(
-        ({ task }) => !focusKeys.has(task.key),
-    );
-    const nextTask = data.focusQueue[0];
-    const taskGroups = groupTasks(data.focusQueue);
-    const partialNotice =
-        data.status === 'partial' ? (
-            <Alert
-                className="items-start"
-                color="warning"
-                startDecorator={<Warning aria-hidden className="size-4" />}
-            >
-                <div>
-                    <span className="font-medium">
-                        Prikazujemo dostupne podatke.
-                    </span>{' '}
-                    Brojevi sa znakom ≥ najmanje su potvrđene vrijednosti.
-                </div>
-            </Alert>
-        ) : null;
-
+}: {
+    data: FarmTodayData;
+    photos?: ReturnType<typeof getFarmTodayPhotos>;
+    headerActions?: ReactNode;
+    taskActionContext?: FarmTodayTaskActionContext;
+}) {
+    const [filter, setFilter] = useState<TodayFilter>('remaining');
+    const available = 'focusQueue' in data ? data : null;
+    const multipleFarms = (available?.farms?.length ?? 0) > 1;
+    const [next, ...rest] =
+        available?.focusQueue.filter((task) => matchesFilter(task, filter)) ??
+        [];
+    const attention =
+        available?.attentionItems.filter(
+            ({ task }) => task.state !== 'actionable',
+        ) ?? [];
+    const date = new Intl.DateTimeFormat('hr-HR', {
+        timeZone: FARM_SCHEDULE_TIME_ZONE,
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+    }).format(new Date(`${data.dateKey}T12:00:00Z`));
     return (
-        <main className="mx-auto w-full max-w-5xl min-w-0 space-y-3 px-3 py-3 sm:p-4">
-            {viewTracker}
-            <header className="flex min-h-11 min-w-0 items-start justify-between gap-2">
-                <div className="min-w-0">{heading}</div>
-                {headerActions ? (
-                    <div className="flex shrink-0 gap-1">{headerActions}</div>
-                ) : null}
-            </header>
-
-            <FarmTodayTools />
-
-            <FarmTodaySummary summary={data.summary} />
-
-            {taskGroups.length > 0 ? (
-                <section
-                    aria-labelledby="farm-today-work-title"
-                    className="space-y-2"
-                >
-                    <h2 className="sr-only" id="farm-today-work-title">
-                        Današnji zadaci
-                    </h2>
-                    <Stack spacing={4}>
-                        {taskGroups.map((group, groupIndex) => {
-                            const groupTitleId = `farm-today-task-group-${groupIndex}`;
-                            const GroupIcon =
-                                group.kind === 'watering'
-                                    ? Droplet
-                                    : group.kind === 'harvest'
-                                      ? Sprout
-                                      : MapPin;
-
-                            return (
-                                <section
-                                    aria-labelledby={groupTitleId}
-                                    className="space-y-2"
-                                    key={group.key}
-                                >
-                                    <div className="flex min-w-0 items-center justify-between gap-3">
-                                        <h3
-                                            className="inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-md bg-primary/10 px-2.5 text-base font-bold text-primary [overflow-wrap:anywhere]"
-                                            id={groupTitleId}
-                                        >
-                                            <GroupIcon
-                                                aria-hidden
-                                                className="size-4 shrink-0"
-                                            />
-                                            {group.label}
-                                        </h3>
-                                        <span className="shrink-0 text-xs font-semibold text-muted-foreground">
-                                            {group.tasks.length}{' '}
-                                            {group.tasks.length === 1
-                                                ? 'zadatak'
-                                                : 'zadataka'}
-                                        </span>
+        <FarmPage className="space-y-0">
+            <FarmTodayViewTracker
+                dataStatus={data.status}
+                hasNextTask={Boolean(available?.focusQueue.length)}
+                workState={available?.workState}
+            />
+            <FarmPageHeader
+                className="mb-4"
+                title="Danas"
+                subtitle={
+                    <time
+                        dateTime={data.dateKey}
+                        className="block first-letter:uppercase"
+                    >
+                        {date}
+                    </time>
+                }
+                actions={headerActions}
+            />
+            {data.status === 'unavailable' && <FarmTodayUnavailableState />}
+            {data.status === 'noFarm' && <FarmTodayNoFarmState />}
+            {available && (
+                <>
+                    <FarmTodaySummary
+                        summary={available.summary}
+                        filter={filter}
+                        onChange={setFilter}
+                        attentionCount={attention.length}
+                    />
+                    {data.status === 'partial' &&
+                        available.workState !== 'incomplete' && (
+                            <Alert
+                                className="mb-3 items-start rounded-2xl"
+                                color="warning"
+                                startDecorator={
+                                    <Warning aria-hidden className="size-4" />
+                                }
+                            >
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <div className="min-w-0 flex-auto">
+                                        <span className="font-semibold">
+                                            Prikazujemo dostupne podatke.
+                                        </span>{' '}
+                                        {!available.summary.countsComplete &&
+                                            'Brojevi sa znakom ≥ najmanje su potvrđene vrijednosti.'}
                                     </div>
-                                    <Stack spacing={2}>
-                                        {group.tasks.map((task) => (
-                                            <FarmTodayTaskCard
-                                                actionContext={
-                                                    taskActionContext
-                                                }
-                                                emphasis={
-                                                    task.key === nextTask?.key
-                                                        ? 'next'
-                                                        : 'standard'
-                                                }
-                                                key={task.key}
-                                                task={task}
-                                            />
-                                        ))}
-                                    </Stack>
-                                </section>
-                            );
-                        })}
-                    </Stack>
-                </section>
-            ) : null}
-
-            {partialNotice}
-
-            {!nextTask ? (
-                <FarmTodayAvailableStatePanel
-                    completed={data.summary.completed}
-                    dateKey={data.dateKey}
-                    pendingVerification={data.summary.pendingVerification}
-                    workState={data.workState}
-                />
-            ) : null}
-
-            {attentionItems.length > 0 ? (
-                <section
-                    aria-labelledby="farm-today-attention-title"
-                    className="space-y-2"
-                >
-                    <div>
-                        <h2
-                            className="text-sm font-semibold"
-                            id="farm-today-attention-title"
+                                    <FarmTodayRefreshButton />
+                                </div>
+                            </Alert>
+                        )}
+                    {next ? (
+                        <FarmTaskSequence
+                            available={[next, ...rest]
+                                .filter((task) => task.actionTarget)
+                                .map((task) =>
+                                    farmTodaySequenceTask(task, multipleFarms),
+                                )}
                         >
-                            Treba pažnju
-                        </h2>
-                        <Typography level="body3">
-                            Zadaci koji čekaju potvrdu ili zahtijevaju provjeru.
-                        </Typography>
-                    </div>
-                    <Stack spacing={2}>
-                        {attentionItems.map(({ task }) => (
-                            <FarmTodayTaskCard
-                                actionContext={taskActionContext}
-                                key={task.key}
-                                task={task}
-                            />
-                        ))}
-                    </Stack>
-                </section>
-            ) : null}
-        </main>
+                            <section
+                                aria-label="Današnji zadaci"
+                                className={cx(
+                                    'grid items-start gap-5 min-[960px]:mt-4',
+                                    rest.length > 0 &&
+                                        'min-[960px]:grid-cols-2',
+                                )}
+                            >
+                                <div className="min-w-0 min-[960px]:sticky min-[960px]:top-4">
+                                    <FarmTodayTaskCard
+                                        multipleFarms={multipleFarms}
+                                        photos={photos}
+                                        actionContext={taskActionContext}
+                                        emphasis="next"
+                                        task={next}
+                                        key={next.key}
+                                    />
+                                </div>
+                                {rest.length > 0 && (
+                                    <section
+                                        aria-labelledby="farm-today-queue"
+                                        className="min-w-0 space-y-2.5"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h2
+                                                id="farm-today-queue"
+                                                className="farm-section-title"
+                                            >
+                                                U nastavku
+                                            </h2>
+                                            <span className="rounded-lg bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                                                {rest.length}
+                                            </span>
+                                        </div>
+                                        <div className="farm-list">
+                                            {rest.map((task) => (
+                                                <FarmTodayTaskCard
+                                                    multipleFarms={
+                                                        multipleFarms
+                                                    }
+                                                    photos={photos}
+                                                    key={task.key}
+                                                    task={task}
+                                                    actionContext={
+                                                        taskActionContext
+                                                    }
+                                                />
+                                            ))}
+                                        </div>
+                                    </section>
+                                )}
+                            </section>
+                        </FarmTaskSequence>
+                    ) : available.focusQueue.length > 0 ? (
+                        <div className="farm-empty flex flex-wrap items-center justify-between gap-2">
+                            <p role="status">Nema zadataka za ovaj odabir.</p>
+                            <button
+                                type="button"
+                                className="farm-action"
+                                onClick={() => setFilter('remaining')}
+                            >
+                                Prikaži sve
+                            </button>
+                        </div>
+                    ) : (
+                        <FarmTodayAvailableStatePanel
+                            completed={available.summary.completed}
+                            dateKey={data.dateKey}
+                            pendingVerification={
+                                available.summary.pendingVerification
+                            }
+                            workState={available.workState}
+                        />
+                    )}
+                    {attention.length > 0 && (
+                        <section
+                            id="farm-today-attention"
+                            tabIndex={-1}
+                            aria-labelledby="farm-today-attention-title"
+                            className="mt-5 scroll-mt-4 space-y-2"
+                        >
+                            <h2
+                                className="farm-section-title"
+                                id="farm-today-attention-title"
+                            >
+                                Treba pažnju
+                            </h2>
+                            <div className="farm-list">
+                                {attention.map(({ task }) => (
+                                    <FarmTodayTaskCard
+                                        multipleFarms={multipleFarms}
+                                        photos={photos}
+                                        key={task.key}
+                                        task={task}
+                                        actionContext={taskActionContext}
+                                    />
+                                ))}
+                            </div>
+                        </section>
+                    )}
+                </>
+            )}
+        </FarmPage>
     );
 }

@@ -50,7 +50,7 @@ test('lets farmers exclude labels and restore the full print selection', async (
         name: 'Ispis dnevnih etiketa',
     });
 
-    await expect(dialog.getByText('Odabrano: 3 od 3 etiketa')).toBeVisible();
+    await expect(dialog.getByText('Odabrano 3 od 3')).toBeVisible();
     await expect(dialog.getByText('QR trag uključen')).toHaveCount(0);
     const secondLabel = dialog.getByRole('checkbox', {
         name: 'Uključi etiketu #2',
@@ -60,7 +60,7 @@ test('lets farmers exclude labels and restore the full print selection', async (
     await secondLabel.click();
 
     await expect(secondLabel).not.toBeChecked();
-    await expect(dialog.getByText('Odabrano: 2 od 3 etiketa')).toBeVisible();
+    await expect(dialog.getByText('Odabrano 2 od 3')).toBeVisible();
     await expect(
         dialog.getByRole('checkbox', { name: 'Odaberi sve' }),
     ).toHaveAttribute('aria-checked', 'mixed');
@@ -68,7 +68,7 @@ test('lets farmers exclude labels and restore the full print selection', async (
     await dialog.getByRole('checkbox', { name: 'Odaberi sve' }).click();
 
     await expect(secondLabel).toBeChecked();
-    await expect(dialog.getByText('Odabrano: 3 od 3 etiketa')).toBeVisible();
+    await expect(dialog.getByText('Odabrano 3 od 3')).toBeVisible();
 });
 
 test('supports clearing every label before choosing a retry subset', async ({
@@ -90,9 +90,9 @@ test('supports clearing every label before choosing a retry subset', async ({
         name: 'Ponovni ispis etiketa',
     });
 
-    await dialog.getByRole('checkbox', { name: 'Poništi odabir svih' }).click();
+    await dialog.getByRole('checkbox', { name: 'Poništi sve' }).click();
 
-    await expect(dialog.getByText('Odabrano: 0 od 3 etiketa')).toBeVisible();
+    await expect(dialog.getByText('Odabrano 0 od 3')).toBeVisible();
     for (const position of [1, 2, 3]) {
         await expect(
             dialog.getByRole('checkbox', {
@@ -103,7 +103,7 @@ test('supports clearing every label before choosing a retry subset', async ({
 
     await dialog.getByRole('checkbox', { name: 'Uključi etiketu #3' }).click();
 
-    await expect(dialog.getByText('Odabrano: 1 od 3 etiketa')).toBeVisible();
+    await expect(dialog.getByText('Odabrano 1 od 3')).toBeVisible();
 });
 
 test('keeps identical duplicate labels independently selectable', async ({
@@ -134,7 +134,7 @@ test('keeps identical duplicate labels independently selectable', async ({
 
     await expect(firstCheckbox).toBeChecked();
     await expect(secondCheckbox).not.toBeChecked();
-    await expect(dialog.getByText('Odabrano: 1 od 2 etiketa')).toBeVisible();
+    await expect(dialog.getByText('Odabrano 1 od 2')).toBeVisible();
 });
 
 test('prints the requested copies and records every trace in selected groups', async ({
@@ -172,6 +172,84 @@ test('prints the requested copies and records every trace in selected groups', a
     );
     await expect(page.getByLabel('Evidentirani tragovi')).toHaveText(
         '[101,102]',
+    );
+    await expect(
+        dialog.getByText('Etikete su poslane na pisač.'),
+    ).toBeVisible();
+});
+
+test('selects a whole bed, previews on demand and retries trace recording without printing twice', async ({
+    page,
+    mount,
+}) => {
+    await page.setViewportSize({ width: 320, height: 680 });
+    await mount(
+        <FieldOperationPrintHarness
+            failFirstTrace
+            sowingLabelCount={1}
+            labels={[
+                firstLabel,
+                {
+                    ...firstLabel,
+                    raisedBedPhysicalId: 'B4',
+                    fieldLabel: '5-6',
+                    traceLinkIds: [34, 35],
+                },
+                {
+                    ...firstLabel,
+                    raisedBedPhysicalId: 'B4',
+                    fieldLabel: '7',
+                    traceLinkId: 36,
+                },
+            ]}
+        />,
+    );
+    await page.getByRole('button', { name: 'Otvori ispis grupe' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ispis grupe berbe' });
+    const controls = dialog.locator(
+        'button:visible, [role=checkbox]:visible, input[type=number]:visible, summary:visible',
+    );
+    expect(
+        await controls.evaluateAll((elements) =>
+            elements
+                .filter((el) => {
+                    const { height, width } = el.getBoundingClientRect();
+                    return height < 44 || width < 44;
+                })
+                .map((el) => el.getAttribute('aria-label') ?? el.textContent),
+        ),
+    ).toEqual([]);
+    await dialog.getByText('Pisač povezan').click();
+    await expect(
+        dialog.getByRole('button', { name: 'Osvježi stanje' }),
+    ).toBeVisible();
+    await dialog.getByText('Pisač povezan').click();
+    await expect(dialog.locator('canvas')).toHaveCount(0);
+    await dialog.getByRole('checkbox', { name: 'Poništi sve' }).click();
+    await dialog.getByRole('checkbox', { name: 'Gredica B4 Berba' }).click();
+    await dialog.getByRole('button', { name: /Salata.*5-6/ }).click();
+    await expect(
+        dialog.getByRole('img', { name: /Salata.*B4.*5-6/ }),
+    ).toBeVisible();
+    await dialog
+        .getByRole('button', { name: 'Povećaj broj primjeraka etikete #2' })
+        .click();
+    await expect(dialog.getByText('Odabrano 2 od 3')).toBeVisible();
+    await expect(dialog.getByText('Ukupno primjeraka · 3')).toBeVisible();
+    await dialog
+        .getByRole('button', { name: 'Ispiši odabrane etikete (3)' })
+        .click();
+    await expect(dialog.getByRole('alert')).toContainText(
+        'evidencija ispisa nije spremljena',
+    );
+    await expect(dialog.getByRole('button', { name: /Ispiši/ })).toHaveCount(0);
+    await dialog
+        .getByRole('button', { name: 'Ponovi samo evidenciju' })
+        .click();
+    await expect(page.getByLabel('Broj ispisa')).toHaveText('1');
+    await expect(page.getByLabel('Broj pokušaja evidencije')).toHaveText('2');
+    await expect(page.getByLabel('Evidentirani tragovi')).toHaveText(
+        '[34,35,36]',
     );
     await expect(
         dialog.getByText('Etikete su poslane na pisač.'),

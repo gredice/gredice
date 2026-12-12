@@ -3,8 +3,10 @@ import type {
     OperationStatus,
     RaisedBedPlantingWithFields,
 } from '@gredice/storage';
+import { getTaskImage } from './schedule/scheduleEntry';
 import {
     buildGreenhouseTransplantingOperationLabel,
+    getScheduleOperationCrop,
     SEEDLING_TRANSPLANTING_OPERATION_ENTITY_ID,
 } from './schedule/scheduleOperationPresentation';
 import {
@@ -16,6 +18,7 @@ import {
     compareScheduleDates,
     getFieldPhysicalPositionIndex,
     getOperationDurationMinutes,
+    getScheduleRaisedBedKey,
     getScheduleTaskAgeIndicator,
     isGroupedHarvestScheduleOperation,
     isGroupedWateringScheduleOperation,
@@ -94,6 +97,8 @@ export type FarmTodayOperationInput = {
     entityId: number;
     farmId: number | null;
     id: number;
+    plantingId?: number | null;
+    requestNote?: string | null;
     raisedBedFieldId?: number | null;
     raisedBedId: number | null;
     scheduledDate?: DateInput;
@@ -133,7 +138,9 @@ export type FarmTodaySelectedPlantingInput = Pick<
     | 'spanRows'
 > & {
     memberships: readonly {
+        isDeleted?: boolean;
         raisedBedField: {
+            isDeleted?: boolean;
             positionIndex: number;
             raisedBedId: number;
         };
@@ -182,6 +189,12 @@ export type FarmTodayTaskLocation =
       };
 
 type FarmTodayTaskBase = {
+    plantingId?: number;
+    plantSortId?: number;
+    imageUrl?: string | null;
+    cropName?: string | null;
+    requestNote?: string | null;
+    fieldNumbers?: number[];
     ageIndicator: ScheduleTaskAgeIndicator | null;
     assignment: FarmTodayTaskAssignment;
     blocker?: {
@@ -219,7 +232,6 @@ export type FarmTodayPlantingTask = FarmTodayTaskBase & {
     > | null;
     fieldId?: number;
     kind: 'planting';
-    plantingId?: number;
     plantSortId: number;
     proofRequirements: {
         images: 'none';
@@ -265,6 +277,7 @@ export type FarmTodayWorkState =
     | 'noAssignedWork';
 
 type FarmTodayAvailableData = {
+    farms?: FarmTodayFarmInput[];
     attentionItems: FarmTodayAttentionItem[];
     dataIssues: FarmTodayDataIssue[];
     dateKey: string;
@@ -338,6 +351,7 @@ function getPhysicalRaisedBedGroup(
     raisedBed: FarmTodayRaisedBedInput,
     relatedRaisedBeds: FarmTodayRaisedBedInput[],
 ) {
+    if (!raisedBed.physicalId) return [raisedBed];
     return relatedRaisedBeds.filter(
         (candidate) =>
             candidate.accountId === raisedBed.accountId &&
@@ -345,6 +359,21 @@ function getPhysicalRaisedBedGroup(
             candidate.gardenId === raisedBed.gardenId &&
             candidate.physicalId === raisedBed.physicalId,
     );
+}
+
+function getPlantingPositions(
+    planting: FarmTodaySelectedPlantingInput,
+    beds: FarmTodayRaisedBedInput[],
+) {
+    return planting.memberships
+        .filter(
+            ({ isDeleted, raisedBedField }) =>
+                !isDeleted && !raisedBedField.isDeleted,
+        )
+        .map(({ raisedBedField }) =>
+            getFieldPhysicalPositionIndex(raisedBedField, beds),
+        )
+        .sort((a, b) => a - b);
 }
 
 function getRaisedBedLocation({
@@ -375,11 +404,7 @@ function getRaisedBedLocation({
 
     return {
         farmId: raisedBed.farmId,
-        groupKey: [
-            raisedBed.physicalId ?? `missing-${raisedBed.id}`,
-            raisedBed.gardenId ?? 'garden:null',
-            raisedBed.accountId ?? 'account:null',
-        ].join('|'),
+        groupKey: getScheduleRaisedBedKey(raisedBed),
         kind: greenhouse ? 'greenhouse' : 'raisedBed',
         label: greenhouse ? `Staklenik · ${raisedBedLabel}` : raisedBedLabel,
         physicalId: raisedBed.physicalId ?? null,
@@ -560,6 +585,7 @@ function buildPlantingCandidates({
             occurredAt: toIsoString(
                 state === 'blocked' ? field.blockedAt : field.plantSowDate,
             ),
+            imageUrl: getTaskImage(plantSort),
             plantSortId: field.plantSortId,
             proofRequirements: {
                 images: 'none',
@@ -605,19 +631,11 @@ function buildPlantingCandidates({
             raisedBed,
             authorizedRaisedBeds,
         );
-        const physicalPositions = planting.memberships
-            .map((membership) =>
-                getFieldPhysicalPositionIndex(
-                    {
-                        positionIndex: membership.raisedBedField.positionIndex,
-                        raisedBedId: membership.raisedBedField.raisedBedId,
-                    },
-                    physicalRaisedBedGroup,
-                ),
-            )
-            .sort((left, right) => left - right)
-            .join(', ');
-        const label = `${buildFarmScheduleSelectedPlantingLabel({
+        const physicalPositions = getPlantingPositions(
+            planting,
+            physicalRaisedBedGroup,
+        );
+        const label = buildFarmScheduleSelectedPlantingLabel({
             plantCount: planting.plantCount,
             plantName: plantSort?.information?.name,
             plantsPerAxis: planting.plantsPerAxis,
@@ -625,7 +643,7 @@ function buildPlantingCandidates({
             sowingLocation: task.sowingLocation,
             spanColumns: planting.spanColumns,
             spanRows: planting.spanRows,
-        })} · polja ${physicalPositions}`;
+        });
 
         tasks.push({
             ...buildTaskTiming(state, task.scheduledDate, referenceDate),
@@ -654,6 +672,8 @@ function buildPlantingCandidates({
                     ? task.block?.blockedAt
                     : task.completion?.completedAt,
             ),
+            imageUrl: getTaskImage(plantSort),
+            fieldNumbers: physicalPositions,
             plantingId: planting.id,
             plantSortId: planting.plantSortId,
             proofRequirements: {
@@ -812,14 +832,36 @@ function buildOperationCandidates({
         const raisedBedField = raisedBed?.fields.find(
             (field) => field.id === operation.raisedBedFieldId,
         );
-        const plantSort = raisedBedField?.plantSortId
-            ? plantSortById.get(raisedBedField.plantSortId)
+        const wholeBed =
+            operationDefinition?.attributes?.application === 'raisedBedFull';
+        const selectedPlanting = raisedBed?.plantings?.find(
+            (planting) => planting.id === operation.plantingId,
+        );
+        const { plantSortId, sowingLocation, plantCount } =
+            getScheduleOperationCrop({
+                wholeBed,
+                plantingId: operation.plantingId,
+                planting: selectedPlanting,
+                field: raisedBedField,
+            });
+        const plantSort = plantSortId
+            ? plantSortById.get(plantSortId)
             : undefined;
+        const positions =
+            !wholeBed && selectedPlanting && raisedBed
+                ? getPlantingPositions(
+                      selectedPlanting,
+                      getPhysicalRaisedBedGroup(
+                          raisedBed,
+                          authorizedRaisedBeds,
+                      ),
+                  )
+                : undefined;
         if (
             plantSorts.status === 'ready' &&
             operation.entityId === SEEDLING_TRANSPLANTING_OPERATION_ENTITY_ID &&
-            raisedBedField?.sowingLocation === 'greenhouse' &&
-            raisedBedField.plantSortId &&
+            sowingLocation === 'greenhouse' &&
+            plantSortId &&
             !plantSort
         ) {
             issues.add('plantSortMetadataMissing');
@@ -828,14 +870,19 @@ function buildOperationCandidates({
         if (raisedBed) {
             location = getRaisedBedLocation({
                 greenhouse: false,
-                positionIndex: raisedBedField?.positionIndex ?? null,
+                positionIndex: wholeBed
+                    ? null
+                    : (raisedBedField?.positionIndex ?? null),
                 raisedBed,
                 relatedRaisedBeds: authorizedRaisedBeds,
             });
         } else if (typeof operation.raisedBedId === 'number') {
             location = {
                 farmId: operation.farmId,
-                groupKey: `missing-${operation.raisedBedId}|garden:null|account:null`,
+                groupKey: getScheduleRaisedBedKey({
+                    id: operation.raisedBedId,
+                    farmId: operation.farmId,
+                }),
                 kind: 'raisedBed',
                 label: `Gredica ${operation.raisedBedId}`,
                 physicalId: null,
@@ -875,6 +922,15 @@ function buildOperationCandidates({
             durationMinutes: operationDefinition
                 ? getOperationDurationMinutes(operationDefinition)
                 : null,
+            imageUrl:
+                getTaskImage(operationDefinition) ?? getTaskImage(plantSort),
+            cropName: plantSort?.information?.name,
+            fieldNumbers: positions,
+            plantSortId: plantSortId ?? undefined,
+            plantingId: wholeBed
+                ? undefined
+                : (operation.plantingId ?? undefined),
+            requestNote: operation.requestNote?.trim() || null,
             completionConditions: operationDefinition?.conditions,
             href: `/operations/${operation.entityId}`,
             key: `operation:${operation.id}`,
@@ -884,7 +940,8 @@ function buildOperationCandidates({
                     operationEntityId: operation.entityId,
                     operationLabel,
                     plantSort,
-                    sowingLocation: raisedBedField?.sowingLocation,
+                    sowingLocation,
+                    plantCount,
                 }) ?? operationLabel,
             location,
             occurredAt: toIsoString(
@@ -1155,6 +1212,7 @@ export function composeFarmTodayData({
         operationResult.authorizedCandidateCount;
 
     return {
+        farms: farms.data.map(({ id, name }) => ({ id, name })),
         attentionItems,
         dataIssues,
         dateKey,

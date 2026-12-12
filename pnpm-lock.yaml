@@ -764,6 +764,9 @@ importers:
       '@gredice/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@gredice/game':
+        specifier: workspace:*
+        version: link:../../packages/game
       '@gredice/js':
         specifier: workspace:*
         version: link:../../packages/js

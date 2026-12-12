@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 const scheduleTaskHashPattern =
-    /^#schedule-task-(?:operation|planting)-[1-9]\d*$/;
+    /^#schedule-task-(?:operation|planting|selected-planting)-[1-9]\d*$/;
 const targetWaitMilliseconds = 10_000;
 const settleWindowMilliseconds = 2500;
 

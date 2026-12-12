@@ -2,6 +2,7 @@ import { AuthProtectedSection, SignedOut } from '@gredice/ui/auth/server';
 import type { Route } from 'next';
 import { notFound } from 'next/navigation';
 import LoginDialog from '../../../components/auth/LoginDialog';
+import { FarmPage } from '../../../components/FarmPage';
 import { auth } from '../../../lib/auth/auth';
 import { ScheduleGuidanceHeader } from '../../schedule/ScheduleGuidanceHeader';
 import { getFarmScheduleOperationsData } from '../../schedule/scheduleData';
@@ -29,7 +30,7 @@ async function OperationDetailPageContent({
     }
 
     return (
-        <div className="max-w-5xl mx-auto w-full p-4 space-y-4">
+        <FarmPage>
             <ScheduleGuidanceHeader
                 fallbackHref="/operations"
                 fallbackTitle="Povratak na priručnik radnji"
@@ -37,7 +38,7 @@ async function OperationDetailPageContent({
                 title={getOperationLabel(operation)}
             />
             <OperationDetails operation={operation} />
-        </div>
+        </FarmPage>
     );
 }
 

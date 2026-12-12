@@ -29,15 +29,15 @@ export function FarmSignInShell({ children }: FarmSignInShellProps) {
 
             <section
                 aria-labelledby="farm-sign-in-heading"
-                className="relative w-full max-w-md rounded-2xl border border-border/80 bg-background/95 p-5 shadow-xl shadow-black/10 backdrop-blur sm:p-7"
+                className="farm-panel relative w-full max-w-md bg-card/95 p-5 shadow-lg shadow-black/10 backdrop-blur sm:p-7"
                 data-farm-sign-in-panel
             >
-                <header className="mb-7 space-y-2">
+                <header className="mb-5 space-y-2">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
                         Prijava za farmere
                     </p>
                     <h1
-                        className="text-3xl font-semibold tracking-tight text-foreground"
+                        className="text-[1.55rem] font-bold leading-tight tracking-tight sm:text-[2rem]"
                         id="farm-sign-in-heading"
                     >
                         Gredice Farm

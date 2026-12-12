@@ -5,7 +5,8 @@ import {
     type AppRouterInstance,
 } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import { useCallback } from 'react';
-import { OperationCompletionSyncSettings } from '../app/settings/_components/OperationCompletionSyncSettings';
+import { OperationCompletionReview } from '../app/sync/OperationCompletionReview';
+import type { SyncTask } from '../app/sync/syncTasks';
 import { FarmAnalyticsProvider } from '../components/analytics/FarmAnalyticsProvider';
 import type { FarmAnalyticsCapture } from '../components/analytics/farmAnalytics';
 import { OperationCompletionSyncBanner } from '../components/offline/OperationCompletionSyncBanner';
@@ -32,12 +33,14 @@ const router = {
 } satisfies AppRouterInstance;
 
 export function OperationCompletionSyncProviderHarness({
+    tasks,
     accountId = 'account-test',
     enabled = true,
     mode = 'enabled',
     sessionIncarnation = 'session-test',
     userId = 'user-test',
 }: {
+    tasks?: SyncTask[];
     accountId?: string;
     enabled?: boolean;
     mode?: FarmOperationCompletionSyncMode;
@@ -67,7 +70,13 @@ export function OperationCompletionSyncProviderHarness({
                 >
                     <OperationCompletionSyncBanner />
                     <main className="mx-auto w-full max-w-xl p-3">
-                        <OperationCompletionSyncSettings />
+                        <OperationCompletionReview
+                            tasks={tasks}
+                            owner={{
+                                accountId: 'account-test',
+                                userId: 'user-test',
+                            }}
+                        />
                     </main>
                 </OperationCompletionSyncProvider>
             </FarmAnalyticsProvider>

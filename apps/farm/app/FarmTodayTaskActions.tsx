@@ -4,6 +4,7 @@ import {
     CompletePlantingModal,
     CompleteSelectedPlantingModal,
 } from './schedule/CompletePlantingModal';
+import type { FarmTaskSummary } from './schedule/FarmTaskDetail';
 import { ScheduleTaskBlockerModal } from './schedule/ScheduleTaskBlockerModal';
 import { ScheduleTaskStateControl } from './schedule/ScheduleTaskStateControl';
 
@@ -16,16 +17,19 @@ export type FarmTodayTaskActionContext = {
 type FarmTodayTaskActionsProps = {
     context: FarmTodayTaskActionContext;
     task: FarmTodayTask;
+    summary: FarmTaskSummary;
 };
 
 export function FarmTodayTaskActions({
     context,
+    summary,
     task,
 }: FarmTodayTaskActionsProps) {
     if (task.kind === 'operation') {
         const completionAction =
             task.actionTarget && task.operationDefinitionAvailable ? (
                 <CompleteOperationModal
+                    summary={summary}
                     accountId={context.accountId}
                     conditions={task.completionConditions}
                     expectedEntityId={task.actionTarget.expectedEntityId}
@@ -40,6 +44,7 @@ export function FarmTodayTaskActions({
             ) : undefined;
         const blockerAction = task.actionTarget ? (
             <ScheduleTaskBlockerModal
+                summary={summary}
                 label={task.label}
                 target={task.actionTarget}
             />
@@ -65,11 +70,13 @@ export function FarmTodayTaskActions({
     const completionAction = task.actionTarget ? (
         task.actionTarget.kind === 'selected' ? (
             <CompleteSelectedPlantingModal
+                summary={summary}
                 {...task.actionTarget}
                 label={task.label}
             />
         ) : (
             <CompletePlantingModal
+                summary={summary}
                 expectedPlantCycleEventId={
                     task.actionTarget.expectedPlantCycleEventId
                 }
@@ -85,6 +92,7 @@ export function FarmTodayTaskActions({
     ) : undefined;
     const blockerAction = task.actionTarget ? (
         <ScheduleTaskBlockerModal
+            summary={summary}
             label={task.label}
             target={task.actionTarget}
         />

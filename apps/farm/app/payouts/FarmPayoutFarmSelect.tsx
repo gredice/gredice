@@ -22,7 +22,7 @@ export function FarmPayoutFarmSelect({
 
     return (
         <SelectItems
-            className="w-full sm:max-w-xs"
+            className="w-36 max-[359px]:w-32 sm:w-56 [&_button]:min-h-11 [&_button]:rounded-xl [&_label]:sr-only"
             label="Farma"
             items={farms.map((farm) => ({
                 value: farm.id.toString(),

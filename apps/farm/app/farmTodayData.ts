@@ -14,6 +14,8 @@ import {
     getFarmSchedulePendingOperations,
     getFarmSchedulePlantingsDayData,
     getFarmSchedulePlantSorts,
+    getFarmScheduleRaisedBeds,
+    getFarmTaskPhotoPreviews,
 } from './schedule/scheduleData';
 import { FARM_SCHEDULE_TIME_ZONE } from './schedule/scheduleShared';
 
@@ -120,3 +122,25 @@ export const getFarmTodayData = cache(
         });
     },
 );
+
+export async function getFarmTodayPhotos(userId: string, data: FarmTodayData) {
+    if (!('focusQueue' in data)) return null;
+    const visibleIds = new Set(
+        [
+            ...data.focusQueue,
+            ...data.attentionItems.map(({ task }) => task),
+        ].flatMap((task) =>
+            task.location.kind === 'farm' ? [] : [task.location.raisedBedId],
+        ),
+    );
+    if (!visibleIds.size) return null;
+    try {
+        const beds = await getFarmScheduleRaisedBeds(userId);
+        return await getFarmTaskPhotoPreviews(
+            beds.filter((bed) => visibleIds.has(bed.id)),
+        );
+    } catch (error) {
+        console.error('[Farm Today] bed photos unavailable', error);
+        return null;
+    }
+}

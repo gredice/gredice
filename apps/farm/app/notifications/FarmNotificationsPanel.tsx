@@ -32,7 +32,9 @@ export function FarmNotificationsPanel() {
     const notificationsQuery = useFarmNotifications(filter);
     const setNotificationRead = useSetFarmNotificationRead();
     const markNotificationsRead = useMarkFarmNotificationsRead();
-    const pendingReadId = setNotificationRead.variables?.id;
+    const pendingReadId = setNotificationRead.isPending
+        ? setNotificationRead.variables?.id
+        : null;
     const readPendingIds = pendingReadId ? new Set([pendingReadId]) : undefined;
 
     function handleNotificationOpen(
@@ -64,7 +66,17 @@ export function FarmNotificationsPanel() {
     return (
         <FarmNotificationList
             filter={filter}
-            isError={notificationsQuery.isError}
+            isError={notificationsQuery.isError && !notificationsQuery.data}
+            actionError={
+                setNotificationRead.isError || markNotificationsRead.isError
+            }
+            olderError={notificationsQuery.isFetchNextPageError}
+            loadingOlder={notificationsQuery.isFetchingNextPage}
+            onLoadOlder={
+                notificationsQuery.hasNextPage
+                    ? () => void notificationsQuery.fetchNextPage()
+                    : undefined
+            }
             isLoading={notificationsQuery.isPending}
             markAllPending={markNotificationsRead.isPending}
             notifications={notificationsQuery.data ?? []}

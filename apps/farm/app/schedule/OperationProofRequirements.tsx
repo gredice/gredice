@@ -3,7 +3,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import type { ComponentType, SVGProps } from 'react';
 import {
-    isScheduleOperationRequirementVisible,
+    getOperationProofLabel,
     type ScheduleOperationCompletionRequirements,
 } from './scheduleOperationRequirements';
 
@@ -25,28 +25,12 @@ function getRequirementItems(
 ) {
     const items: RequirementItem[] = [];
 
-    if (isScheduleOperationRequirementVisible(requirements.images)) {
-        items.push({
-            Icon: Camera,
-            key: 'images',
-            text:
-                requirements.images === 'required'
-                    ? 'Dodaj fotografiju (obavezno)'
-                    : 'Dodaj fotografiju (opcionalno)',
-        });
-    }
-
-    if (isScheduleOperationRequirementVisible(requirements.notes)) {
-        items.push({
-            Icon: FileText,
-            key: 'notes',
-            text:
-                requirements.notes === 'required'
-                    ? 'Dodaj napomenu (obavezno)'
-                    : 'Dodaj napomenu (opcionalno)',
-        });
-    }
-
+    const imageLabel = getOperationProofLabel('images', requirements.images);
+    const noteLabel = getOperationProofLabel('notes', requirements.notes);
+    if (imageLabel)
+        items.push({ Icon: Camera, key: 'images', text: imageLabel });
+    if (noteLabel)
+        items.push({ Icon: FileText, key: 'notes', text: noteLabel });
     return items;
 }
 
@@ -67,7 +51,7 @@ export function OperationProofRequirements({
         <div
             aria-label="Zahtjevi dokaza završetka"
             className={cx(
-                'rounded-md border px-2.5 py-2',
+                'rounded-xl border px-3 py-2',
                 hasRequiredRequirement
                     ? 'border-amber-200/80 bg-amber-50/70 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100'
                     : 'border-border bg-muted/40 text-foreground',

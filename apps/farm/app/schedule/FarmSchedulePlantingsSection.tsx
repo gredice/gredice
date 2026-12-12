@@ -1,21 +1,25 @@
-import type {
-    EntityStandardized,
-    RaisedBedFieldAssignableFarmUser,
+import {
+    type EntityStandardized,
+    getAssignableFarmUsersByRaisedBedFieldIds,
+    type RaisedBedFieldAssignableFarmUser,
 } from '@gredice/storage';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Suspense } from 'react';
 import { CompletePlantingModal } from './CompletePlantingModal';
+import type { FarmScheduleEntry } from './FarmScheduleList';
 import { FarmSchedulePlantingTaskCard } from './FarmSchedulePlantingTaskCard';
 import { FarmScheduleSelectedPlantingTaskCard } from './FarmScheduleSelectedPlantingTaskCard';
-import { RaisedBedScheduleGroupHeader } from './RaisedBedScheduleGroupHeader';
-import { RaisedBedScheduleGroupHeaderWithPhotos } from './RaisedBedScheduleGroupHeaderWithPhotos';
-import { ScheduleSectionHeader } from './ScheduleSectionHeader';
-import { ScheduleSectionSummaryBadges } from './ScheduleSectionSummaryBadges';
+import { FarmScheduleTaskLinks } from './FarmScheduleTaskLinks';
+import { FarmScheduleTaskRow } from './FarmScheduleTaskRow';
 import type {
     FarmScheduleDayData,
-    FarmScheduleRaisedBedPhotoPreview,
+    FarmSchedulePlantingsDayData,
 } from './scheduleData';
+import {
+    getAssignmentText,
+    getScheduleLocation,
+    getScheduleLocationLabel,
+    getTaskImage,
+    type ScheduleEntryContext,
+} from './scheduleEntry';
 import {
     buildFarmSchedulePlantingLabel,
     buildFarmScheduleSelectedPlantingLabel,
@@ -24,28 +28,18 @@ import {
 import {
     compareScheduleDates,
     getFieldPhysicalPositionIndex,
-    groupRaisedBedsForSchedule,
     PLANTING_TASK_DURATION_MINUTES,
 } from './scheduleShared';
+import { getSchedulePlantingTaskAssignment } from './scheduleTaskAssignment';
 import { getSchedulePlantingTaskIdentity } from './scheduleTaskIdentity';
-import type { FarmScheduleSelectedPlanting } from './selectedPlantingSchedule';
+import { getScheduleTaskAnchorId } from './scheduleTaskIds';
+import { buildScheduleTaskGuidanceHref } from './scheduleTaskNavigation';
+import {
+    getPlantingTaskState,
+    getSelectedPlantingTaskState,
+} from './scheduleTaskState';
 
 type FarmRaisedBedField = FarmScheduleDayData['scheduledFields'][number];
-
-interface FarmSchedulePlantingsSectionProps {
-    raisedBeds: FarmScheduleDayData['raisedBeds'];
-    scheduledFields: FarmScheduleDayData['scheduledFields'];
-    scheduledSelectedPlantings: FarmScheduleSelectedPlanting[];
-    plantSorts: EntityStandardized[] | null | undefined;
-    userId: string;
-    assignedUserByFieldIdPromise: Promise<
-        Map<number, RaisedBedFieldAssignableFarmUser>
-    >;
-    raisedBedPhotoPreviewByIdPromise: Promise<
-        Map<number, FarmScheduleRaisedBedPhotoPreview>
-    >;
-    selectedDateKey: string;
-}
 
 function buildFieldLabel(
     field: FarmRaisedBedField,
@@ -62,251 +56,222 @@ function buildFieldLabel(
     });
 }
 
-export function FarmSchedulePlantingsSection({
-    raisedBeds,
-    scheduledFields,
-    scheduledSelectedPlantings,
-    plantSorts,
-    userId,
-    assignedUserByFieldIdPromise,
-    raisedBedPhotoPreviewByIdPromise,
-    selectedDateKey,
-}: FarmSchedulePlantingsSectionProps) {
-    if (
-        scheduledFields.length === 0 &&
-        scheduledSelectedPlantings.length === 0
-    ) {
-        return null;
+async function getAssignedUserByFieldId(
+    scheduledFields: FarmSchedulePlantingsDayData['scheduledFields'],
+) {
+    const assignedFields = scheduledFields.filter(
+        (field) => field.assignedUserId,
+    );
+    if (assignedFields.length === 0) {
+        return new Map<number, RaisedBedFieldAssignableFarmUser>();
     }
 
-    const plantSortById = new Map<number, EntityStandardized>();
-    if (plantSorts) {
-        for (const plantSort of plantSorts) {
-            plantSortById.set(plantSort.id, plantSort);
+    const assignableFarmUsersByRaisedBedFieldId =
+        await getAssignableFarmUsersByRaisedBedFieldIds(
+            assignedFields.map((field) => field.id),
+        );
+    const assignedUserByFieldId = new Map<
+        number,
+        RaisedBedFieldAssignableFarmUser
+    >();
+    for (const field of assignedFields) {
+        if (!field.assignedUserId) {
+            continue;
+        }
+        const assignedUser = (
+            assignableFarmUsersByRaisedBedFieldId[field.id] ?? []
+        ).find((user) => user.id === field.assignedUserId);
+        if (assignedUser) {
+            assignedUserByFieldId.set(field.id, assignedUser);
         }
     }
 
-    const affectedRaisedBedIds = [
-        ...new Set([
-            ...scheduledFields.map((field) => field.raisedBedId),
-            ...scheduledSelectedPlantings.flatMap(({ planting }) =>
-                planting.memberships.map(
-                    (membership) => membership.raisedBedField.raisedBedId,
-                ),
-            ),
-        ]),
-    ];
-    const raisedBedGroups = groupRaisedBedsForSchedule(
-        raisedBeds,
-        affectedRaisedBedIds,
-    );
-
-    return (
-        <Stack spacing={6}>
-            <ScheduleSectionHeader section="sowing" />
-            {raisedBedGroups.map(
-                ({ key, physicalId, raisedBeds: groupedRaisedBeds }) => {
-                    const dayFields = scheduledFields
-                        .filter((field) =>
-                            groupedRaisedBeds.some(
-                                (raisedBed) =>
-                                    raisedBed.id === field.raisedBedId,
-                            ),
-                        )
-                        .map((field) => {
-                            const plantingIdentity =
-                                getSchedulePlantingTaskIdentity(field);
-                            // Keep every legacy field task at its existing
-                            // mutation boundary. Selected planting tasks are
-                            // rendered separately and never synthesized here.
-                            const physicalPositionIndex =
-                                getFieldPhysicalPositionIndex(
-                                    field,
-                                    groupedRaisedBeds,
-                                );
-
-                            return {
-                                ...field,
-                                plantingIdentity,
-                                physicalPositionIndex,
-                                label: buildFieldLabel(field, plantSortById),
-                            };
-                        })
-                        .sort((left, right) => {
-                            const dateComparison = compareScheduleDates(
-                                left.plantScheduledDate,
-                                right.plantScheduledDate,
-                            );
-                            if (dateComparison !== 0) {
-                                return dateComparison;
-                            }
-
-                            return (
-                                left.physicalPositionIndex -
-                                right.physicalPositionIndex
-                            );
-                        });
-                    const daySelectedPlantings = scheduledSelectedPlantings
-                        .filter((entry) =>
-                            groupedRaisedBeds.some(
-                                (raisedBed) =>
-                                    raisedBed.id === entry.raisedBedId,
-                            ),
-                        )
-                        .map((entry) => {
-                            const task = entry.planting.selectedTask;
-                            const plantSort = plantSortById.get(
-                                entry.planting.plantSortId,
-                            );
-                            return {
-                                ...entry,
-                                label: buildFarmScheduleSelectedPlantingLabel({
-                                    plantCount: entry.planting.plantCount,
-                                    plantName: plantSort?.information?.name,
-                                    plantsPerAxis: entry.planting.plantsPerAxis,
-                                    selectedSeedingDistanceCm:
-                                        entry.planting
-                                            .selectedSeedingDistanceCm,
-                                    sowingLocation: task?.sowingLocation,
-                                    spanColumns: entry.planting.spanColumns,
-                                    spanRows: entry.planting.spanRows,
-                                }),
-                                physicalPositionNumbers:
-                                    entry.planting.memberships.map(
-                                        (membership) =>
-                                            getFieldPhysicalPositionIndex(
-                                                {
-                                                    positionIndex:
-                                                        membership
-                                                            .raisedBedField
-                                                            .positionIndex,
-                                                    raisedBedId:
-                                                        membership
-                                                            .raisedBedField
-                                                            .raisedBedId,
-                                                },
-                                                groupedRaisedBeds,
-                                            ),
-                                    ),
-                                plantSort,
-                            };
-                        })
-                        .sort((left, right) => {
-                            const dateComparison = compareScheduleDates(
-                                left.planting.selectedTask?.scheduledDate,
-                                right.planting.selectedTask?.scheduledDate,
-                            );
-                            return (
-                                dateComparison ||
-                                left.planting.id - right.planting.id
-                            );
-                        });
-                    const totalDuration =
-                        (dayFields.length + daySelectedPlantings.length) *
-                        PLANTING_TASK_DURATION_MINUTES;
-
-                    return (
-                        <Stack key={key} spacing={2}>
-                            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-                                <div className="min-w-0">
-                                    <Suspense
-                                        fallback={
-                                            <RaisedBedScheduleGroupHeader
-                                                physicalId={physicalId}
-                                            />
-                                        }
-                                    >
-                                        <RaisedBedScheduleGroupHeaderWithPhotos
-                                            physicalId={physicalId}
-                                            raisedBeds={groupedRaisedBeds}
-                                            raisedBedPhotoPreviewByIdPromise={
-                                                raisedBedPhotoPreviewByIdPromise
-                                            }
-                                        />
-                                    </Suspense>
-                                </div>
-                                <Row
-                                    spacing={2}
-                                    className="justify-end text-right"
-                                >
-                                    <ScheduleSectionSummaryBadges
-                                        count={
-                                            dayFields.length +
-                                            daySelectedPlantings.length
-                                        }
-                                        countLabel="sijanja"
-                                        durationMinutes={totalDuration}
-                                    />
-                                </Row>
-                            </div>
-                            <Stack spacing={2}>
-                                {dayFields.map((field) => {
-                                    const plantSort = field.plantSortId
-                                        ? plantSortById.get(field.plantSortId)
-                                        : undefined;
-                                    const { plantingIdentity } = field;
-
-                                    return (
-                                        <FarmSchedulePlantingTaskCard
-                                            key={field.id}
-                                            completionAction={
-                                                plantingIdentity ? (
-                                                    <CompletePlantingModal
-                                                        {...plantingIdentity}
-                                                        label={field.label}
-                                                        raisedBedId={
-                                                            field.raisedBedId
-                                                        }
-                                                        positionIndex={
-                                                            field.positionIndex
-                                                        }
-                                                    />
-                                                ) : undefined
-                                            }
-                                            field={field}
-                                            label={field.label}
-                                            plantingIdentity={plantingIdentity}
-                                            plantSort={plantSort}
-                                            positionNumber={
-                                                field.physicalPositionIndex
-                                            }
-                                            raisedBedLabel={
-                                                physicalId
-                                                    ? `Gr ${physicalId}`
-                                                    : `Gredica ${field.raisedBedId}`
-                                            }
-                                            selectedDateKey={selectedDateKey}
-                                            userId={userId}
-                                            assignedUserByFieldIdPromise={
-                                                assignedUserByFieldIdPromise
-                                            }
-                                        />
-                                    );
-                                })}
-                                {daySelectedPlantings.map((entry) => (
-                                    <FarmScheduleSelectedPlantingTaskCard
-                                        key={`selected-${entry.planting.id.toString()}`}
-                                        label={entry.label}
-                                        physicalPositionNumbers={
-                                            entry.physicalPositionNumbers
-                                        }
-                                        planting={entry.planting}
-                                        plantSort={entry.plantSort}
-                                        raisedBedLabel={
-                                            physicalId
-                                                ? `Gr ${physicalId}`
-                                                : `Gredica ${entry.raisedBedId.toString()}`
-                                        }
-                                        userId={userId}
-                                    />
-                                ))}
-                            </Stack>
-                        </Stack>
-                    );
-                },
-            )}
-        </Stack>
-    );
+    return assignedUserByFieldId;
 }
 
-export default FarmSchedulePlantingsSection;
+export function buildPlantingEntries({
+    dayData,
+    groupById,
+    multipleFarms,
+    plantSortById,
+    photos,
+    selectedDateKey,
+    userId,
+}: ScheduleEntryContext): FarmScheduleEntry[] {
+    const { scheduledFields, scheduledSelectedPlantings } = dayData;
+    const assignedUserByFieldIdPromise =
+        getAssignedUserByFieldId(scheduledFields);
+    const tasks = [
+        ...scheduledFields.map((field) => ({
+            kind: 'planting' as const,
+            id: field.id,
+            raisedBedId: field.raisedBedId,
+            date: field.plantScheduledDate,
+            field,
+        })),
+        ...scheduledSelectedPlantings.map(({ planting, raisedBedId }) => ({
+            kind: 'selected' as const,
+            id: planting.id,
+            raisedBedId,
+            date: planting.selectedTask?.scheduledDate,
+            planting,
+        })),
+    ];
+    const entries: FarmScheduleEntry[] = [];
+    for (const task of tasks.sort((a, b) =>
+        compareScheduleDates(a.date, b.date),
+    )) {
+        const { id, kind, raisedBedId, date } = task;
+        const group = groupById.get(raisedBedId);
+        if (!group) continue;
+        const field = task.kind === 'planting' ? task.field : undefined;
+        const planting = task.kind === 'selected' ? task.planting : undefined;
+        const target = field ?? planting?.selectedTask;
+        if (!target) continue;
+        const state = field
+            ? getPlantingTaskState(field.plantStatus)
+            : planting?.selectedTask
+              ? getSelectedPlantingTaskState(planting.selectedTask.status)
+              : null;
+        if (!state) continue;
+        const sortId = field?.plantSortId ?? planting?.plantSortId;
+        const plantSort = sortId ? plantSortById.get(sortId) : undefined;
+        const positions = (
+            field
+                ? [field]
+                : (planting?.memberships
+                      .filter(
+                          (member) =>
+                              !member.isDeleted &&
+                              !member.raisedBedField.isDeleted,
+                      )
+                      .map(({ raisedBedField }) => raisedBedField) ?? [])
+        )
+            .map((member) =>
+                getFieldPhysicalPositionIndex(member, group.raisedBeds),
+            )
+            .sort((a, b) => a - b);
+        const label = planting
+            ? buildFarmScheduleSelectedPlantingLabel({
+                  plantCount: planting.plantCount,
+                  plantName: plantSort?.information?.name,
+                  plantsPerAxis: planting.plantsPerAxis,
+                  selectedSeedingDistanceCm: planting.selectedSeedingDistanceCm,
+                  sowingLocation: target.sowingLocation,
+                  spanColumns: planting.spanColumns,
+                  spanRows: planting.spanRows,
+              })
+            : field
+              ? buildFieldLabel(field, plantSortById)
+              : 'Sijanje';
+        const [title, ...destination] = label.split(' · ');
+        const assignment = getSchedulePlantingTaskAssignment(target, userId);
+        const location = getScheduleLocationLabel(
+            multipleFarms,
+            group.raisedBeds[0].farmId,
+            group.physicalId ?? raisedBedId,
+        );
+        const entry = {
+            id: getScheduleTaskAnchorId(kind, id),
+            assignment,
+            label: title,
+            taskLocation: getScheduleLocation(location, positions),
+            locationId: `bed-${group.raisedBeds[0].id}`,
+            location,
+            action: 'Sijanje',
+            priority: 2,
+            durationMinutes: PLANTING_TASK_DURATION_MINUTES,
+            state,
+        };
+        const summary = {
+            taskId: entry.id,
+            location: entry.taskLocation,
+            durationMinutes: entry.durationMinutes,
+            assignment: getAssignmentText(assignment),
+            imageUrl: getTaskImage(plantSort),
+            sowingDestination: [
+                target.sowingLocation === 'greenhouse'
+                    ? 'Staklenik'
+                    : 'Gredica',
+                ...destination,
+            ].join(' · '),
+        };
+        const identity = field ? getSchedulePlantingTaskIdentity(field) : null;
+        const links = (
+            <FarmScheduleTaskLinks
+                group={group}
+                raisedBedId={raisedBedId}
+                positions={positions}
+                photos={photos}
+                sortId={sortId}
+                plantingId={planting?.id}
+                guidanceHref={
+                    plantSort
+                        ? field
+                            ? buildScheduleTaskGuidanceHref({
+                                  dateKey: selectedDateKey,
+                                  guidancePath: `/plants/${plantSort.id}`,
+                                  taskId: field.id,
+                              })
+                            : `/plants/${plantSort.id}`
+                        : undefined
+                }
+            />
+        );
+        entries.push({
+            ...entry,
+            row: (
+                <FarmScheduleTaskRow
+                    entry={entry}
+                    summary={summary}
+                    label={title}
+                    date={date}
+                >
+                    {field && (
+                        <FarmSchedulePlantingTaskCard
+                            field={field}
+                            label={title}
+                            summary={summary}
+                            plantingIdentity={identity}
+                            plantSort={plantSort}
+                            userId={userId}
+                            selectedDateKey={selectedDateKey}
+                            assignedUserByFieldIdPromise={
+                                assignedUserByFieldIdPromise
+                            }
+                            positionNumber={positions[0]}
+                            raisedBedLabel={entry.location}
+                            completionAction={
+                                identity ? (
+                                    <CompletePlantingModal
+                                        {...identity}
+                                        label={title}
+                                        summary={summary}
+                                        raisedBedId={raisedBedId}
+                                        positionIndex={field.positionIndex}
+                                    />
+                                ) : undefined
+                            }
+                        >
+                            {links}
+                        </FarmSchedulePlantingTaskCard>
+                    )}
+                    {planting && (
+                        <FarmScheduleSelectedPlantingTaskCard
+                            label={title}
+                            summary={summary}
+                            physicalPositionNumbers={positions}
+                            planting={planting}
+                            plantSort={plantSort}
+                            raisedBedLabel={entry.location}
+                            userId={userId}
+                        >
+                            {links}
+                        </FarmScheduleSelectedPlantingTaskCard>
+                    )}
+                </FarmScheduleTaskRow>
+            ),
+        });
+    }
+    return entries;
+}

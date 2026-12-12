@@ -26,6 +26,7 @@ import {
     subscribeToOperationCompletionQueueChanges,
 } from '../../lib/offline/operationCompletionQueueStore';
 import { syncClaimedOperationCompletionQueueItem } from '../../lib/offline/operationCompletionQueueSync';
+import { listLocalDrafts } from '../../lib/offline/operationCompletionReview';
 import type { FarmOperationCompletionSyncMode } from '../../lib/offline/operationCompletionSyncMode';
 import type {
     FarmCompletionSyncFailureCode,
@@ -106,6 +107,7 @@ function publicItem(
 ): OperationCompletionSyncPublicItem {
     return {
         createdAt: item.createdAt,
+        scheduleDateKey: item.scheduleDateKey,
         failureMessage: queueFailureMessage(item.failureCode),
         key: item.key,
         label: item.operationLabel || null,
@@ -719,16 +721,56 @@ export function OperationCompletionSyncProvider({
         [deactivateCurrentIdentity, enabled, identityKey, items],
     );
 
+    const readDrafts = useCallback(async () => {
+        const lease = leaseRef.current;
+        if (
+            !lease ||
+            !activeRef.current ||
+            !identityKey ||
+            identityRef.current !== identityKey
+        )
+            return [];
+        const drafts = await listLocalDrafts(accountId, lease);
+        return leaseRef.current === lease &&
+            activeRef.current &&
+            identityRef.current === identityKey
+            ? drafts
+            : [];
+    }, [accountId, identityKey]);
+
     const value = useMemo<OperationCompletionSyncContextValue>(
         () => ({
             discard,
+            owner:
+                enabled &&
+                (queueSnapshot?.identityKey === identityKey ||
+                    !isStorageAvailable)
+                    ? { userId, accountId }
+                    : undefined,
+            readDrafts:
+                queueSnapshot?.identityKey === identityKey
+                    ? readDrafts
+                    : undefined,
             isStorageAvailable,
             items: items.map(publicItem),
             mode: enabled ? mode : 'off',
             retry,
             retryAll,
         }),
-        [discard, enabled, isStorageAvailable, items, mode, retry, retryAll],
+        [
+            discard,
+            enabled,
+            isStorageAvailable,
+            items,
+            mode,
+            retry,
+            retryAll,
+            queueSnapshot,
+            identityKey,
+            userId,
+            accountId,
+            readDrafts,
+        ],
     );
 
     return (

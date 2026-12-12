@@ -1,23 +1,23 @@
 import { Skeleton } from '@gredice/ui/Skeleton';
+import { FarmPage } from '../components/FarmPage';
+import { FarmPageHeader } from '../components/FarmPageHeader';
 
 export function FarmTodayLoadingState() {
     return (
-        <section
+        <FarmPage
+            as="section"
             aria-busy="true"
             aria-label="Učitavanje današnjih zadataka"
-            className="mx-auto w-full max-w-3xl px-3 py-4 sm:px-4"
         >
-            <div aria-hidden="true" className="space-y-3">
-                <header className="flex min-h-11 items-start justify-between gap-2">
-                    <Skeleton className="h-7 w-36 max-w-[60%]" />
-                    <div className="flex shrink-0 gap-1">
-                        <Skeleton className="size-11" />
-                        <Skeleton className="size-11" />
-                    </div>
-                </header>
+            <div aria-hidden="true" className="space-y-4">
+                <FarmPageHeader
+                    title="Danas"
+                    subtitle={<Skeleton className="h-4 w-32" />}
+                    actions={<Skeleton className="h-11 w-28 rounded-2xl" />}
+                />
 
                 <div
-                    className="grid grid-cols-4 divide-x rounded-lg border bg-card px-1 py-2 shadow-xs"
+                    className="grid min-h-16 grid-cols-4 items-center rounded-2xl bg-muted p-1"
                     data-today-loading-summary
                 >
                     <div
@@ -50,9 +50,9 @@ export function FarmTodayLoadingState() {
                     </div>
                 </div>
 
-                <section>
+                <div className="grid items-start gap-5 pt-4 min-[960px]:grid-cols-2">
                     <div
-                        className="space-y-3 rounded-lg border bg-card p-3 shadow-xs"
+                        className="farm-panel space-y-3 p-4"
                         data-today-loading-task
                     >
                         <div className="flex min-w-0 items-start gap-3">
@@ -61,7 +61,7 @@ export function FarmTodayLoadingState() {
                                 <Skeleton className="h-5 w-full" />
                                 <Skeleton className="h-5 w-4/5" />
                             </div>
-                            <Skeleton className="size-6 shrink-0 rounded-full" />
+                            <Skeleton className="order-first size-20 shrink-0 rounded-xl" />
                         </div>
                         <div className="flex min-w-0 flex-wrap gap-2">
                             <Skeleton className="h-6 w-16 max-w-full rounded-full" />
@@ -70,16 +70,15 @@ export function FarmTodayLoadingState() {
                         </div>
                         <Skeleton className="h-11 w-full" />
                     </div>
-                </section>
-
-                <section className="space-y-2">
-                    <Skeleton className="h-5 w-40 max-w-full" />
-                    <div className="space-y-2 rounded-lg border bg-card p-3 shadow-xs">
-                        <Skeleton className="h-4 w-3/4 max-w-full" />
-                        <Skeleton className="h-3 w-1/2 max-w-full" />
-                    </div>
-                </section>
+                    <section className="space-y-2">
+                        <Skeleton className="h-5 w-40 max-w-full" />
+                        <div className="farm-panel space-y-2 p-3">
+                            <Skeleton className="h-4 w-3/4 max-w-full" />
+                            <Skeleton className="h-3 w-1/2 max-w-full" />
+                        </div>
+                    </section>
+                </div>
             </div>
-        </section>
+        </FarmPage>
     );
 }

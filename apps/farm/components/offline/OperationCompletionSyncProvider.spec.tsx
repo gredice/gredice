@@ -70,12 +70,12 @@ async function seedQueuedCompletion({
         name: 'Potvrda završetka radnje',
     });
     await dialog
-        .getByPlaceholder('Upišite napomenu o završetku...')
+        .getByPlaceholder('Upiši napomenu o završetku…')
         .fill('PRIVATNA_NAPOMENA_SINKRONIZACIJE');
     await expect(dialog.locator('[data-operation-draft-status]')).toHaveText(
         'Spremljeno samo na ovom uređaju — radnja još nije dovršena.',
     );
-    await dialog.getByRole('button', { name: 'Potvrdi' }).click();
+    await dialog.getByRole('button', { name: 'Spremi za slanje' }).click();
     await expect(dialog.getByRole('status')).toContainText(
         'sigurno je spremljena samo na ovom uređaju',
     );
@@ -109,6 +109,7 @@ test('drains one phone queue item to a content-free server receipt with private-
     const banner = component.locator('[data-operation-completion-sync-banner]');
     await expect(banner).toContainText('radnja se šalje');
     const reviewLink = banner.getByRole('link', { name: 'Pregledaj' });
+    await expect(reviewLink).toHaveAttribute('href', '/sync');
     const reviewBounds = await reviewLink.boundingBox();
     expect(reviewBounds?.height).toBeGreaterThanOrEqual(44);
     expect(reviewBounds?.x).toBeGreaterThanOrEqual(0);
@@ -132,7 +133,7 @@ test('drains one phone queue item to a content-free server receipt with private-
         .toBe(1);
     await expect(banner).toContainText('Radnja je spremljena na farmi');
     await expect(
-        component.getByText('Predaja je potvrđena i čeka provjeru.'),
+        component.getByText('Čeka potvrdu', { exact: true }),
     ).toBeVisible();
     await expect
         .poll(() => page.evaluate(() => window.__farmSyncRouterRefreshes ?? 0))
@@ -410,4 +411,38 @@ test('prevents an old in-flight session from refreshing the next auth boundary',
     await expect(
         component.getByText('Privatna radnja za sinkronizaciju'),
     ).toBeVisible();
+});
+
+test('resolves bed and field details from the authorized schedule without retaining them across accounts', async ({
+    mount,
+    page,
+}) => {
+    const tasks = [
+        {
+            operationId: 404,
+            label: 'Održavanje',
+            imageUrl: null,
+            location: 'Gredica 12 · Polje 3',
+            state: 'pendingVerification',
+            dateKey: '2026-07-14',
+            timestamp: Date.UTC(2026, 6, 14, 9),
+            showReceipt: true,
+        },
+    ] satisfies import('../../app/sync/syncTasks').SyncTask[];
+    const component = await mount(
+        <OperationCompletionSyncProviderHarness tasks={tasks} />,
+    );
+    const link = page.getByRole('link', { name: /Gredica 12 · Polje 3/ });
+    await expect(link).toHaveAttribute(
+        'href',
+        '/schedule?date=2026-07-14#schedule-task-operation-404',
+    );
+    await expect(page.getByText('Čeka potvrdu', { exact: true })).toBeVisible();
+    await component.update(
+        <OperationCompletionSyncProviderHarness
+            tasks={tasks}
+            accountId="another-account"
+        />,
+    );
+    await expect(link).toHaveCount(0);
 });

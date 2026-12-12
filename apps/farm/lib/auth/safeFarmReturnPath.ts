@@ -11,6 +11,7 @@ const FARM_RETURN_EXACT_PATHS = new Set([
     '/raised-beds',
     '/schedule',
     '/settings',
+    '/sync',
 ]);
 
 const FARM_RETURN_DETAIL_PATH =
