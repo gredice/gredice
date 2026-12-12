@@ -111,6 +111,7 @@ export * from './repositories/inventoryManagementRepo';
 export * from './repositories/inventoryRepo';
 export * from './repositories/invoicesRepo';
 export * from './repositories/knowledgeDiscussionRepo';
+export * from './repositories/knowledgeInboxRepo';
 export * from './repositories/knowledgeRepo';
 export * from './repositories/newsletterRepo';
 export * from './repositories/notificationSettingsRepo';

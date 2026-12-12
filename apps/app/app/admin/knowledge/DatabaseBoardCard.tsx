@@ -5,8 +5,10 @@ import type {
 import { IconButton } from '@gredice/ui/IconButton';
 import { ArrowDown, ArrowUp, Drag } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
+import { cx } from '@gredice/ui/utils';
 import { DatabaseCell } from './DatabaseCell';
 import { type DatabaseViewProps, property } from './databaseModel';
+import { useKnowledgeContext } from './knowledgeHooks';
 import type { useDatabaseViewDrag } from './useDatabaseViewDrag';
 
 type CardProps = Pick<
@@ -37,23 +39,28 @@ export function DatabaseBoardCard({
     previous,
     next,
 }: CardProps) {
+    const activeId = useKnowledgeContext()?.activeRecordId;
     return (
         <li
             data-record-id={row.id}
             {...drag.source(row)}
-            className="space-y-2 rounded-lg border bg-card p-3 text-sm shadow-sm transition-colors hover:border-muted-foreground/50 [&[draggable=true]]:cursor-grab [&[draggable=true]]:active:cursor-grabbing"
+            className={cx(
+                'group/dbcard space-y-1.5 rounded-lg border bg-card p-3 text-sm shadow-sm transition-colors hover:border-muted-foreground/50 [&[draggable=true]]:cursor-grab [&[draggable=true]]:active:cursor-grabbing',
+                activeId === row.id && 'bg-primary/10 border-primary/40',
+            )}
         >
             <div className="flex items-start gap-1">
                 <Link
                     className="min-w-0 flex-1 rounded-sm font-medium [overflow-wrap:anywhere] hover:underline"
                     href={`${base}/${row.id}`}
+                    aria-current={activeId === row.id ? true : undefined}
                     draggable={false}
                     prefetch={false}
                 >
                     {row.title}
                 </Link>
                 {canEdit && onPlace && (previous || next) && (
-                    <span className="flex">
+                    <span className="flex group-focus-within/dbcard:opacity-100 group-hover/dbcard:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:none)]:[&_button]:size-10">
                         <IconButton
                             title={`Pomakni gore · ${row.title}`}
                             size="xs"
@@ -75,7 +82,7 @@ export function DatabaseBoardCard({
                 {canEdit && (
                     <Drag
                         aria-hidden
-                        className="mt-0.5 size-4 shrink-0 text-muted-foreground/60"
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground/60 opacity-0 group-hover/dbcard:opacity-100"
                     />
                 )}
             </div>
@@ -114,7 +121,7 @@ export function DatabaseBoardCard({
                     aria-label={`${column.name} · ${row.title}`}
                     value={group}
                     disabled={pending}
-                    className="h-8 w-full truncate rounded-md border bg-card px-1 text-xs disabled:opacity-60"
+                    className="h-8 w-full truncate rounded-md border bg-card px-1 text-xs disabled:opacity-60 [@media(hover:none)]:h-10"
                     onChange={(event) =>
                         void drag.move(row, event.target.value)
                     }

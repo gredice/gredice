@@ -1,6 +1,7 @@
 import 'server-only';
 
 import timers from 'node:timers/promises';
+import type { BufferProvider } from '../config';
 import {
     type FetchLike,
     getArray,
@@ -21,6 +22,27 @@ const uploadUrl = 'https://uploads.buffer.com/uploads/url';
 type Result<T> = { ok: true; value: T } | SocialPublishError;
 type Channel = { id: string; organizationId: string };
 type Asset = { id: string; type: 'video' | 'image' };
+
+export type BufferMetadata =
+    | { tiktok: { title: string } }
+    | {
+          instagram: {
+              type: 'post' | 'reel' | 'story';
+              shouldShareToFeed: boolean;
+          };
+      }
+    | {
+          facebook: {
+              type: 'post' | 'reel' | 'story';
+              linkAttachment?: { url: string };
+          };
+      };
+
+export const channelLabels = {
+    tiktok: 'TikTok',
+    instagram: 'Instagram',
+    facebook: 'Facebook',
+};
 
 function handle(name: string) {
     return name.replace(/^@/, '').toLowerCase();
@@ -100,7 +122,10 @@ export class BufferClient {
         );
     }
 
-    async channels(destinations: string[]): Promise<Result<Channel[]>> {
+    async channels(
+        provider: BufferProvider,
+        destinations: string[],
+    ): Promise<Result<Channel[]>> {
         const account = await this.request(graphqlUrl, {
             query: 'query Organizations { account { organizations { id } } }',
         });
@@ -119,7 +144,7 @@ export class BufferClient {
             const result = await this.request(graphqlUrl, {
                 query: `query Channels($input: ChannelsInput!) {
                     channels(input: $input) {
-                        id organizationId service name isLocked isDisconnected isQueuePaused
+                        id organizationId service type name isLocked isDisconnected isQueuePaused
                     }
                 }`,
                 variables: { input: { organizationId } },
@@ -130,38 +155,56 @@ export class BufferClient {
             channels.push(...result.value.channels);
         }
 
+        const label = channelLabels[provider];
         const matches: Channel[] = [];
         for (const destination of destinations) {
             const found = channels.filter(
                 (channel) =>
-                    getString(channel, 'service') === 'tiktok' &&
-                    handle(getString(channel, 'name') ?? '') ===
-                        handle(destination),
+                    getString(channel, 'service') === provider &&
+                    (provider === 'tiktok'
+                        ? handle(getString(channel, 'name') ?? '') ===
+                          handle(destination)
+                        : getString(channel, 'id') ===
+                          destination.slice('buffer:'.length)),
             );
             if (!found.length)
                 return invalidDestination(
-                    'U Bufferu nema odgovarajućeg TikTok kanala. Provjeri korisničko ime i povezane kanale.',
+                    `U Bufferu nema odgovarajućeg ${label} kanala. Provjeri odredište i povezane kanale.`,
                 );
             if (found.length !== 1)
                 return invalidDestination(
-                    'Više TikTok kanala u Bufferu ima istu oznaku. Provjeri povezane račune.',
+                    `Više ${label} kanala u Bufferu ima istu oznaku. Provjeri povezane račune.`,
                 );
             const [channel] = found;
             const id = getString(channel, 'id');
             const organizationId = getString(channel, 'organizationId');
             if (!id || !organizationId || !isRecord(channel))
                 return invalidDestination(
-                    'Nedostaju podaci o TikTok kanalu u Bufferu.',
+                    `Nedostaju podaci o ${label} kanalu u Bufferu.`,
+                );
+            if (provider === 'facebook' && channel.type !== 'page')
+                return invalidDestination(
+                    'Za automatsku objavu odaberi Facebook stranicu u Bufferu.',
+                );
+            if (
+                provider === 'instagram' &&
+                channel.type !== 'business' &&
+                channel.type !== 'account'
+            )
+                return invalidDestination(
+                    'Za automatsku objavu poveži profesionalni Instagram račun u Bufferu.',
                 );
             if (channel.isLocked !== false)
-                return invalidDestination('Otključaj TikTok kanal u Bufferu.');
+                return invalidDestination(
+                    `Otključaj ${label} kanal u Bufferu.`,
+                );
             if (channel.isDisconnected !== false)
                 return invalidDestination(
-                    'Ponovno poveži TikTok kanal u Bufferu.',
+                    `Ponovno poveži ${label} kanal u Bufferu.`,
                 );
             if (channel.isQueuePaused !== false)
                 return invalidDestination(
-                    'Nastavi pauzirane objave na TikTok kanalu u Bufferu.',
+                    `Nastavi pauzirane objave na ${label} kanalu u Bufferu.`,
                 );
             matches.push({ id, organizationId });
         }
@@ -221,7 +264,7 @@ export class BufferClient {
         channelId: string,
         assets: Asset[],
         text: string,
-        photoTitle?: string,
+        metadata?: BufferMetadata,
     ) {
         const result = await this.request(graphqlUrl, {
             query: `mutation Share($input: CreatePostInput!) {
@@ -238,9 +281,7 @@ export class BufferClient {
                     schedulingType: 'automatic',
                     needsApproval: false,
                     assets: assets.map(({ id, type }) => ({ [type]: { id } })),
-                    ...(photoTitle
-                        ? { metadata: { tiktok: { title: photoTitle } } }
-                        : {}),
+                    metadata,
                 },
             },
         });

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { BlockData } from '@gredice/client';
 import { fallenLog } from '@gredice/js/fallenLog';
 import { Vector3 } from 'three';
+import { createOptimisticBlockPlacement } from '../hooks/optimisticBlockPlacement';
 import type { Stack } from '../types/Stack';
 import { resolveHudPlacementPreview } from './hudPlacement';
 
@@ -93,6 +94,38 @@ const blockData = [
 ];
 
 describe('resolveHudPlacementPreview', () => {
+    it('agrees on tap and drag under an elevated 3 × 2 footprint and just outside it', () => {
+        const catalog = [
+            ...blockData,
+            createBlockData({ name: 'Canopy', spanWidth: 3, spanDepth: 2 }),
+        ];
+        const stack = createStack(0, 0, 'Block_Grass');
+        stack.blocks.push({ id: 'canopy', name: 'Canopy', rotation: 0 });
+        const garden = { stacks: [stack] };
+
+        for (const rotation of [0, undefined]) {
+            for (const x of [2, 3]) {
+                const preview = resolveHudPlacementPreview({
+                    blockData: catalog,
+                    blockName: 'Tree',
+                    garden,
+                    position: { x, z: 1 },
+                    rotation,
+                });
+                const placement = createOptimisticBlockPlacement(
+                    garden,
+                    catalog,
+                    'Tree',
+                    'new-tree',
+                    { requestedPosition: { x, y: 1 }, rotation },
+                );
+
+                assert.equal(preview?.isBlocked, x === 2);
+                assert.equal(placement === null, x === 2);
+            }
+        }
+    });
+
     it('allows a new HUD item on an exact empty scene cell', () => {
         const preview = resolveHudPlacementPreview({
             blockData,
@@ -137,7 +170,7 @@ describe('resolveHudPlacementPreview', () => {
         });
 
         assert.equal(preview?.isBlocked, true);
-        assert.match(preview?.error ?? '', /cannot support Tree/u);
+        assert.match(preview?.error ?? '', /incompatible blocks/u);
         assert.deepEqual(
             preview?.baseBlocks.map((block) => block.name),
             ['StoneLarge'],

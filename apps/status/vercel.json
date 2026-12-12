@@ -3,6 +3,12 @@
     "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs status",
     "installCommand": "pnpm install --frozen-lockfile",
     "schedules": {
+        "status-probes": {
+            "path": "/api/status/probe",
+            "schedule": "0,30 * * * *",
+            "requestMethod": "GET",
+            "jitter": 1
+        },
         "live-flush": {
             "path": "/api/live/flush",
             "schedule": "0 * * * *",

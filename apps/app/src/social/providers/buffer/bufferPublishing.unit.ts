@@ -3,9 +3,11 @@ import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { checkSocialSetup } from '../config.ts';
 import type { FetchLike } from '../http.ts';
+import { FacebookProviderAdapter } from '../meta/facebookAdapter.ts';
+import { InstagramProviderAdapter } from '../meta/instagramAdapter.ts';
+import { TikTokProviderAdapter } from '../tiktok/tiktokAdapter.ts';
 import type { SocialPostInput } from '../types.ts';
-import { checkBufferChannels } from './bufferTikTok.ts';
-import { TikTokProviderAdapter } from './tiktokAdapter.ts';
+import { bufferMedia, checkBufferChannels } from './bufferPublishing.ts';
 
 const channel = {
     id: 'chan',
@@ -93,7 +95,12 @@ test('read-only check matches the exact TikTok handle without returning credenti
         shared: false,
     });
     const { calls, send } = mockBuffer(organization, connected);
-    const result = await checkBufferChannels('vrt', ['@gredice'], send);
+    const result = await checkBufferChannels(
+        'tiktok',
+        'vrt',
+        ['@gredice'],
+        send,
+    );
     assert.deepEqual(result, {
         ok: true,
         message: 'TikTok kanal povezan je s Bufferom.',
@@ -345,4 +352,244 @@ test('rejects GraphQL, upload and mutation failures without leaking responses or
         if (code === 'provider_unavailable')
             assert.equal(!result.ok && result.retriable, false);
     }
+});
+
+const metaId = '1234567890abcdef12345678';
+const metaTarget = `buffer:${metaId}`;
+function configureMeta(provider: 'instagram' | 'facebook') {
+    const prefix = `SOCIAL_PROVIDER_${provider.toUpperCase()}_VRT_`;
+    Object.assign(process.env, {
+        [`${prefix}PUBLISH_VIA`]: 'buffer',
+        [`${prefix}ENABLED`]: 'true',
+        [`${prefix}ALLOWED_DESTINATIONS`]: metaTarget,
+        [`${prefix}BUFFER_KEY_PROVIDER`]: 'tiktok',
+        [`${prefix}ACCESS_TOKEN`]: 'unused',
+    });
+    return prefix;
+}
+
+for (const provider of ['instagram', 'facebook'] as const) {
+    const account = {
+        ...channel,
+        id: metaId,
+        service: provider,
+        type: provider === 'instagram' ? 'business' : 'page',
+    };
+    const Adapter =
+        provider === 'instagram'
+            ? InstagramProviderAdapter
+            : FacebookProviderAdapter;
+    const input = { ...video, destination: metaTarget };
+    test(`${provider} shares only an explicitly linked Buffer key and checks the exact channel without sending`, async () => {
+        const prefix = configureMeta(provider);
+        const info = checkSocialSetup(provider, [metaTarget], {
+            providerAccountKey: 'vrt',
+        });
+        assert.deepEqual(info, {
+            enabled: true,
+            shared: true,
+            destinations: 'allowed',
+            privateTikTok: false,
+            missing: [],
+        });
+        const { send, calls } = mockBuffer(organization, {
+            data: { channels: [channel, account] },
+        });
+        const result = await checkBufferChannels(
+            provider,
+            'vrt',
+            [metaTarget],
+            send,
+        );
+        assert.equal(result.ok, true);
+        assert.equal(calls.length, 2);
+        assert.ok(
+            calls.every(
+                (call) =>
+                    call.token === 'Bearer buffer-secret' &&
+                    String(call.body.query).startsWith('query '),
+            ),
+        );
+        assert.ok(!JSON.stringify(result).includes(metaId));
+        assert.deepEqual(
+            checkSocialSetup(provider, ['12345'], { providerAccountKey: 'vrt' })
+                .missing,
+            [['PUBLISH_VIA=direct']],
+        );
+        delete process.env[`${prefix}BUFFER_KEY_PROVIDER`];
+        assert.deepEqual(
+            checkSocialSetup(provider, [metaTarget], {
+                providerAccountKey: 'vrt',
+            }).missing,
+            [['BUFFER_API_KEY']],
+        );
+        process.env.SOCIAL_PROVIDER_TIKTOK_BUFFER_API_KEY = 'other';
+        process.env[
+            `SOCIAL_PROVIDER_${provider.toUpperCase()}_OTHER_BUFFER_KEY_PROVIDER`
+        ] = 'tiktok';
+        process.env[
+            `SOCIAL_PROVIDER_${provider.toUpperCase()}_OTHER_PUBLISH_VIA`
+        ] = 'buffer';
+        assert.deepEqual(
+            checkSocialSetup(provider, [metaTarget], {
+                providerAccountKey: 'other',
+            }).missing,
+            [['BUFFER_API_KEY']],
+        );
+    });
+    test(`${provider} does not upload to unrelated, ambiguous or reminder-only channels`, async () => {
+        configureMeta(provider);
+        for (const channels of [
+            [{ ...account, id: 'wrong' }],
+            [{ ...account, service: 'tiktok' }],
+            [account, account],
+            [
+                {
+                    ...account,
+                    type: provider === 'instagram' ? 'profile' : 'group',
+                },
+            ],
+            [{ ...account, isDisconnected: true }],
+            [{ ...account, isLocked: true }],
+            [{ ...account, isQueuePaused: true }],
+        ]) {
+            const { send, calls } = mockBuffer(organization, {
+                data: { channels },
+            });
+            const result = await new Adapter(send).publishPost(input);
+            assert.equal(!result.ok && result.code, 'invalid_destination');
+            assert.equal(calls.length, 2);
+        }
+    });
+    test(`${provider} never falls back to Graph or uses another account when Buffer settings disagree`, async () => {
+        for (const [field, value] of [
+            ['ENABLED', 'false'],
+            ['ALLOWED_DESTINATIONS', ''],
+            ['ALLOWED_DESTINATIONS', '12345'],
+            ['BUFFER_KEY_PROVIDER', 'other'],
+            ['PUBLISH_VIA', ''],
+            ['PUBLISH_VIA', 'direct'],
+        ]) {
+            const prefix = configureMeta(provider);
+            process.env[prefix + field] = value;
+            const { send, calls } = mockBuffer();
+            assert.equal(
+                (await new Adapter(send).publishPost(input)).ok,
+                false,
+            );
+            assert.equal(calls.length, 0);
+        }
+    });
+    test(`${provider} sends a reel with the right metadata only once`, async () => {
+        configureMeta(provider);
+        const { send, calls } = mockBuffer(
+            organization,
+            { data: { channels: [account] } },
+            ready,
+            accepted,
+        );
+        const result = await new Adapter(send).publishPost({
+            ...input,
+            postType: 'reel',
+        });
+        assert.ok(result.ok);
+        assert.equal(result.metadata?.via, 'buffer');
+        assert.equal(calls.length, 4);
+        assert.deepEqual(calls[3].body.variables, {
+            input: {
+                channelId: metaId,
+                mode: 'shareNow',
+                schedulingType: 'automatic',
+                needsApproval: false,
+                assets: [{ video: { id: 'video' } }],
+                text: 'Berba',
+                metadata:
+                    provider === 'instagram'
+                        ? {
+                              instagram: {
+                                  type: 'reel',
+                                  shouldShareToFeed: true,
+                              },
+                          }
+                        : { facebook: { type: 'reel' } },
+            },
+        });
+    });
+}
+
+test('Facebook links use a link card without uploading assets', async () => {
+    configureMeta('facebook');
+    const { calls, send } = mockBuffer(
+        organization,
+        {
+            data: {
+                channels: [
+                    {
+                        ...channel,
+                        id: metaId,
+                        service: 'facebook',
+                        type: 'page',
+                    },
+                ],
+            },
+        },
+        accepted,
+    );
+    const link = {
+        ...video,
+        postType: 'link' as const,
+        destination: metaTarget,
+        url: 'https://example.com/garden',
+    };
+    assert.equal(bufferMedia('facebook', link).ok, false);
+    const result = await new FacebookProviderAdapter(send).publishPost({
+        ...link,
+        mediaUrls: [],
+    });
+    assert.ok(result.ok);
+    assert.deepEqual(calls[2].body.variables, {
+        input: {
+            channelId: metaId,
+            mode: 'shareNow',
+            schedulingType: 'automatic',
+            needsApproval: false,
+            assets: [],
+            text: 'Berba',
+            metadata: {
+                facebook: { type: 'post', linkAttachment: { url: link.url } },
+            },
+        },
+    });
+});
+
+test('Instagram preserves mixed carousel order, sends standalone videos as reels and limits stories to one asset', () => {
+    const mediaUrls = [
+        { type: 'image' as const, url: 'https://example.com/image.jpg' },
+        ...(video.mediaUrls ?? []),
+    ];
+    const carousel = { ...video, mediaUrls, postType: 'carousel' as const };
+    const mixed = bufferMedia('instagram', carousel);
+    assert.ok(mixed.ok);
+    assert.deepEqual(
+        mixed.files.map((f) => f.type),
+        ['image', 'video'],
+    );
+    assert.deepEqual(mixed.metadata, {
+        instagram: { type: 'post', shouldShareToFeed: true },
+    });
+    const single = bufferMedia('instagram', video);
+    assert.ok(single.ok);
+    assert.deepEqual(single.metadata, {
+        instagram: { type: 'reel', shouldShareToFeed: true },
+    });
+    assert.equal(bufferMedia('facebook', carousel).ok, false);
+    assert.equal(
+        bufferMedia('instagram', { ...carousel, postType: 'story' }).ok,
+        false,
+    );
+    const story = bufferMedia('instagram', { ...video, postType: 'story' });
+    assert.ok(story.ok);
+    assert.deepEqual(story.metadata, {
+        instagram: { type: 'story', shouldShareToFeed: false },
+    });
 });

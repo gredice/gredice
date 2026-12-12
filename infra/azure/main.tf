@@ -1,6 +1,7 @@
 variable "inventory" {
   type = object({
     subscription = string
+    status_email = string
     senders = map(object({
       domain       = string
       name         = string

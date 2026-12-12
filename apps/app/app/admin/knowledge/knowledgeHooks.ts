@@ -12,13 +12,16 @@ import type {
 import type { Summary } from './knowledgeModel';
 export type Workspace = {
     sectionId: string;
+    preferenceScope?: string;
+    activeRecordId?: string;
+    mentionTarget?: string;
     currentId?: string;
     base: '/knowledge' | '/admin/knowledge';
     today: string;
     canEdit: boolean;
     files: KnowledgeAttachment[];
     rows: Summary[];
-    people: { id: string; name: string }[];
+    people: { id: string; name: string; mentionKey?: string }[];
     saveAction: typeof saveKnowledge;
     trashAction: typeof trashKnowledge;
     loadDatabaseAction: typeof loadKnowledgeDatabase;

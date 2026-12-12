@@ -67,6 +67,16 @@ test('normalizes pasted values without converting long identifiers to numbers', 
         ['instagram', '17841400000000001', '17841400000000001'],
         ['facebook', '123456789', '123456789'],
         [
+            'facebook',
+            'https://publish.buffer.com/channels/1234567890abcdef12345678/settings',
+            'buffer:1234567890abcdef12345678',
+        ],
+        [
+            'instagram',
+            'https://publish.buffer.com/channels/0123456789abcdef12345678/schedule',
+            'buffer:0123456789abcdef12345678',
+        ],
+        [
             'google_business',
             'accounts/123/locations/456',
             'accounts/123/locations/456',
@@ -90,6 +100,16 @@ test('normalizes pasted values without converting long identifiers to numbers', 
 test('rejects invalid destinations, mistakes in the list and conflicting defaults', () => {
     for (const [provider, destination, allowed] of [
         ['instagram', '@gredice', ''],
+        [
+            'instagram',
+            'https://example.com/channels/1234567890abcdef12345678/settings',
+            '',
+        ],
+        [
+            'facebook',
+            'buffer:1234567890abcdef12345678',
+            'buffer:1234567890abcdef12345678,1234',
+        ],
         ['facebook', 'https://facebook.com/gredice', ''],
         ['google_business', 'accounts/123/locations/', ''],
         ['threads', '@gredice', ''],

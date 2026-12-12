@@ -81,12 +81,12 @@ export function createPlacementStacks(
     }));
 }
 
-export function resolveRotatedBlockPlacement(
+export function resolveExactBlockPlacement(
     garden: GardenWithStacks,
     blockData: PlacementBlockData[],
     blockName: string,
     position: BlockPlacementPosition,
-    rotation: number,
+    rotation?: number,
 ) {
     return validateNewRotatedBlockPlacement({
         blockData,
@@ -107,10 +107,21 @@ export function resolveBlockPlacement<TGarden extends GardenWithStacks>(
     options: {
         preferredPosition?: BlockPlacementPosition | null;
         requestedPosition?: BlockPlacementPosition | null;
+        rotation?: number;
     } = {},
 ) {
     if (!blockData) {
         return null;
+    }
+
+    if (options.requestedPosition) {
+        return resolveExactBlockPlacement(
+            garden,
+            blockData,
+            blockName,
+            options.requestedPosition,
+            options.rotation,
+        );
     }
 
     return resolveGardenBlockPlacement({
@@ -120,7 +131,6 @@ export function resolveBlockPlacement<TGarden extends GardenWithStacks>(
         blockRotationById: createBlockRotationById(garden.stacks),
         blockDataByName: createBlockDataByName(blockData),
         preferredPosition: options.preferredPosition ?? undefined,
-        requestedPosition: options.requestedPosition ?? undefined,
     });
 }
 
@@ -138,19 +148,12 @@ export function createOptimisticBlockPlacement<
         variant?: number;
     } = {},
 ) {
-    const placement =
-        options.rotation !== undefined && options.requestedPosition && blockData
-            ? resolveRotatedBlockPlacement(
-                  garden,
-                  blockData,
-                  blockName,
-                  options.requestedPosition,
-                  options.rotation,
-              )
-            : resolveBlockPlacement(garden, blockData, blockName, {
-                  preferredPosition: options.preferredPosition,
-                  requestedPosition: options.requestedPosition,
-              });
+    const placement = resolveBlockPlacement(
+        garden,
+        blockData,
+        blockName,
+        options,
+    );
     if (!placement?.valid) {
         return null;
     }

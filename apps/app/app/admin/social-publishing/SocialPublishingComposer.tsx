@@ -16,6 +16,7 @@ import {
     socialPostTypeLabels,
     socialProviderDefinitions,
 } from '../../../src/social/providers/definitions';
+import { isMetaBufferDestination } from '../../../src/social/providers/setupDestinations';
 import type {
     PublishSocialPostState,
     publishSocialPostAction,
@@ -73,6 +74,7 @@ export function SocialPublishingComposer({
         return matching.length ? '' : 'custom';
     });
     const selected = active.find((item) => item.id.toString() === accountId);
+    const bufferTarget = isMetaBufferDestination(defaultDestination(selected));
     const needsAccount = !selected && accountId !== 'custom';
     // Switching between the drawer and dialog mid-edit remounts the upload field and draft.
     const [useDrawer] = useState(
@@ -271,7 +273,21 @@ export function SocialPublishingComposer({
 
                         <Input
                             key={`${accountId}-${provider}`}
-                            label={definition.destinationLabel}
+                            label={
+                                bufferTarget
+                                    ? 'Kanal u Bufferu'
+                                    : definition.destinationLabel
+                            }
+                            readOnly={
+                                bufferTarget &&
+                                Array.isArray(selected?.allowedDestinations) &&
+                                selected.allowedDestinations.length === 1
+                            }
+                            helperText={
+                                bufferTarget
+                                    ? 'Buffer će poslati objavu na odabrani kanal.'
+                                    : undefined
+                            }
                             name="destination"
                             placeholder={definition.destinationPlaceholder}
                             defaultValue={defaultDestination(selected)}
