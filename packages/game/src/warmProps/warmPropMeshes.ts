@@ -8,16 +8,15 @@ import {
     PlaneGeometry,
     ShaderMaterial,
 } from 'three';
+import { attribute, uv, varying, vec3, vec4 } from 'three/tsl';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { seasonalRoles } from '../scene/seasonalRoles';
 
 // Unlit smoke in a tinted neutral, never plain grey: the ghost lilac role as
 // linear RGB, which colorspace_fragment turns back into that on-screen colour.
-const smokeColor = new Color(seasonalRoles.ghostLilac.screen)
-    .toArray()
-    .map((channel) => channel.toFixed(4))
-    .join(', ');
+const smokeColor = new Color(seasonalRoles.ghostLilac.screen).toArray();
 
-export function createWarmPropMeshes(capacity: number) {
+export function createWarmPropMeshes(capacity: number, native = false) {
     const fireGeometry = new ConeGeometry(0.045, 0.14, 5);
     fireGeometry.translate(0, 0.07, 0);
     const fire = new InstancedMesh(
@@ -40,13 +39,19 @@ export function createWarmPropMeshes(capacity: number) {
             1,
         ).setUsage(DynamicDrawUsage),
     );
-    const smoke = new InstancedMesh(
-        smokeGeometry,
-        new ShaderMaterial({
-            transparent: true,
-            depthWrite: false,
-            depthTest: true,
-            vertexShader: `
+    const smokeMaterial = native
+        ? new MeshBasicNodeMaterial({
+              transparent: true,
+              depthWrite: false,
+              depthTest: true,
+              toneMapped: false,
+              fog: false,
+          })
+        : new ShaderMaterial({
+              transparent: true,
+              depthWrite: false,
+              depthTest: true,
+              vertexShader: `
             attribute float smokeOpacity;
             varying float vOpacity;
             varying vec2 vUv;
@@ -56,19 +61,27 @@ export function createWarmPropMeshes(capacity: number) {
                 gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
             }
         `,
-            fragmentShader: `
+              fragmentShader: `
             varying float vOpacity;
             varying vec2 vUv;
             void main() {
                 float alpha = (1.0 - smoothstep(0.1, 1.0, length(vUv))) * vOpacity;
                 if (alpha < 0.002) discard;
-                gl_FragColor = vec4(${smokeColor}, alpha);
+                gl_FragColor = vec4(${smokeColor.map((channel) => channel.toFixed(4)).join(', ')}, alpha);
                 #include <colorspace_fragment>
             }
         `,
-        }),
-        capacity * 3,
-    );
+          });
+    if (smokeMaterial instanceof MeshBasicNodeMaterial) {
+        const distance = uv().mul(2).sub(1).length();
+        const opacity = distance
+            .smoothstep(0.1, 1)
+            .oneMinus()
+            .mul(varying(attribute('smokeOpacity', 'float')));
+        smokeMaterial.colorNode = vec4(vec3(...smokeColor), opacity);
+        smokeMaterial.alphaTest = 0.002;
+    }
+    const smoke = new InstancedMesh(smokeGeometry, smokeMaterial, capacity * 3);
     smoke.name = 'WarmProps:Smoke';
     for (const mesh of [fire, smoke]) {
         mesh.count = 0;

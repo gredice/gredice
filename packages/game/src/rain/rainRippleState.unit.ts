@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Matrix4, Raycaster, Vector3 } from 'three';
+import { Matrix4, Raycaster, ShaderMaterial, Vector3 } from 'three';
 import type { EntityBlockInstance } from '../entities/EntityInstancesBlock';
 import { getWaterBlockDepthAtLocalPosition } from '../entities/waterBlockDepth';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
@@ -169,6 +169,7 @@ test('one depth-tested instanced batch shares scene/weather uniforms and never i
         wetness,
         puddleStrength,
     });
+    assert(mesh.material instanceof ShaderMaterial);
     assert.equal(mesh.material.uniforms.uTime, time);
     assert.equal(mesh.material.uniforms.uRain, rain);
     assert.equal(mesh.renderOrder, 2);
@@ -394,6 +395,7 @@ test('splash rings are one depth-tested instanced draw placed in the shader', ()
     assert.equal(mesh.geometry.getAttribute('aSeed').count, 29);
     // Small, thin, short rings: radius 0.12 for 0.45 s, a ring about 2 px
     // wide at the default zoom, and a full ring stays inside its own tile.
+    assert(mesh.material instanceof ShaderMaterial);
     assert.equal(mesh.material.uniforms.uRadius.value, 0.12);
     assert.equal(mesh.material.uniforms.uLife.value, 0.45);
     assert.match(

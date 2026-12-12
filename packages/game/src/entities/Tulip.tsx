@@ -1,10 +1,10 @@
-import { MeshWobbleMaterial } from '@react-three/drei';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
+import { MeshWobbleMaterial } from './helpers/AnimatedSurfaceMaterial';
 import {
     resolveTimeDrivenMaterialSpeed,
     useTimeDrivenMaterialAnimation,

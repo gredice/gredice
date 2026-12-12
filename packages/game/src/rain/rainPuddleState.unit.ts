@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Vector3 } from 'three';
+import { ShaderMaterial, Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import {
     createRainPuddleMesh,
@@ -211,6 +211,7 @@ test('every puddle shares one instanced draw', () => {
         wetness,
     });
     assert.equal(mesh.geometry.instanceCount, sites.length);
+    assert(mesh.material instanceof ShaderMaterial);
     assert.equal(mesh.material.uniforms.uTime, time);
     assert.equal(mesh.material.uniforms.uWetness, wetness);
     assert.equal(mesh.material.depthWrite, false);

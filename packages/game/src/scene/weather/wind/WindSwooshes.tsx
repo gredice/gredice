@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mesh } from 'three';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
@@ -11,6 +11,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../SceneTime';
+import { isWebGpuRenderer } from '../../sceneRenderer';
 import { viewToWorld } from '../skyLayout';
 import type { WeatherFrame } from '../WeatherFrameContext';
 import {
@@ -102,7 +103,8 @@ export function WindSwooshes({ frame }: { frame: WeatherFrame }) {
         () => createWindSwooshGeometry(capacity),
         [capacity],
     );
-    const material = useMemo(() => createWindSwooshMaterial(), []);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const material = useMemo(() => createWindSwooshMaterial(native), [native]);
     const mesh = useMemo(() => {
         const value = new Mesh(geometry, material);
         value.name = 'Weather:WindSwooshes';

@@ -1,4 +1,6 @@
-import type { Material, Mesh } from 'three';
+import { type Material, type Mesh, MeshStandardMaterial } from 'three';
+import { screenCoordinate, screenSize, uniform, vec2, wgslFn } from 'three/tsl';
+import { ConvertNode, MeshStandardNodeMaterial } from 'three/webgpu';
 
 /** One value per slug, shared by all of its materials: 0 hidden, 1 whole. */
 export type SlugVisibility = { value: number };
@@ -15,6 +17,13 @@ const slugFadeMask = `${slugFadeChunk}
     if ((slugFadeBayer[slugFadePixel.y * 4 + slugFadePixel.x] + 0.5) / 16.0 >= slugVisibility) discard;`;
 const slugFadeProgramKey = 'slug-fade';
 
+const slugNativeMask = wgslFn(`
+fn grediceSlugFade(pixel: vec2f, visibility: f32) -> bool {
+    let bayer = array<f32, 16>(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+    let cell = vec2u(pixel) & vec2u(3);
+    return (bayer[cell.y * 4 + cell.x] + 0.5) / 16.0 < visibility;
+}`);
+
 /**
  * A slug fades in after rain and out when it leaves. Its body is four
  * segments, each carrying a dome inside its neighbour, so fading by
@@ -30,7 +39,28 @@ const slugFadeProgramKey = 'slug-fade';
 export function createSlugFadeMaterial(
     source: Material,
     visibility: SlugVisibility,
+    webgpu = false,
 ) {
+    if (webgpu && source instanceof MeshStandardMaterial) {
+        const material = new MeshStandardNodeMaterial();
+        MeshStandardMaterial.prototype.copy.call(material, source);
+        material.transparent = true;
+        material.depthWrite = true;
+        material.opacity = 1;
+        material.maskNode = new ConvertNode<'bool'>(
+            slugNativeMask({
+                pixel: vec2(
+                    screenCoordinate.x,
+                    screenSize.y.sub(screenCoordinate.y),
+                ),
+                visibility: uniform(visibility.value).onRenderUpdate(
+                    () => visibility.value,
+                ),
+            }),
+            'bool',
+        );
+        return material;
+    }
     const material = source.clone();
     material.transparent = true;
     material.depthWrite = true;
@@ -50,15 +80,16 @@ export function prepareSlugMesh(
     mesh: Mesh,
     materials: Material[],
     visibility: SlugVisibility,
+    webgpu = false,
 ) {
     if (Array.isArray(mesh.material)) {
         const clones = mesh.material.map((material) =>
-            createSlugFadeMaterial(material, visibility),
+            createSlugFadeMaterial(material, visibility, webgpu),
         );
         mesh.material = clones;
         materials.push(...clones);
     } else {
-        const clone = createSlugFadeMaterial(mesh.material, visibility);
+        const clone = createSlugFadeMaterial(mesh.material, visibility, webgpu);
         mesh.material = clone;
         materials.push(clone);
     }

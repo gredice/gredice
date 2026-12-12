@@ -204,6 +204,7 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     gpuFramePacing?: boolean;
     enableGameProfileController?: boolean;
     profileWebGpuStaticPackets?: boolean;
+    profileNativeWebGpu?: boolean;
     profileOpaqueRenderer?: 'webgl' | 'webgpu';
     profileFaunaEffects?: 'live' | 'stepped';
     enableStaticOpaqueSceneCacheOcclusionFixture?: boolean;
@@ -377,6 +378,7 @@ export function GameScene({
     gpuFramePacing,
     staticOpaqueSceneCache = true,
     profileWebGpuStaticPackets,
+    profileNativeWebGpu,
     profileOpaqueRenderer,
     profileFaunaEffects,
     ...rest
@@ -789,6 +791,9 @@ export function GameScene({
                     }
                     fixedTimeSeconds={fixedTimeSeconds}
                     gpuFramePacing={gpuFramePacing}
+                    nativeWebGpu={
+                        profileNativeWebGpu ?? flags?.enableGardenWebGpuFlag
+                    }
                     position={sceneCameraPosition}
                     quality={qualityProfile}
                     staticOpaqueCacheEnabled={staticOpaqueCacheEnabled}

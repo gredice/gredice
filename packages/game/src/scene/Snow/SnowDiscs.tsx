@@ -1,5 +1,6 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
     InstancedBufferAttribute,
@@ -9,7 +10,9 @@ import {
     Vector2,
     Vector3,
 } from 'three';
+import { isWebGpuRenderer } from '../sceneRenderer';
 import type { ResolvedWeatherRoles } from '../weather/weatherRoles';
+import { createNativeSnowDiscs } from './nativeSnowFlakes';
 import {
     snowDiscFragmentShader,
     snowDiscVertexShader,
@@ -64,33 +67,34 @@ export function SnowDiscs({
     /** Seeds the flakes; a local field passes its own key. */
     seedKey?: string;
 }) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const geometry = useSnowFlakeGeometry(capacity, seedKey);
     // biome-ignore lint/correctness/useExhaustiveDependencies: built once per field; the role colours are copied in below.
-    const material = useMemo(
-        () =>
-            new ShaderMaterial({
-                depthTest: true,
-                depthWrite: false,
-                fragmentShader: snowDiscFragmentShader,
-                name: 'Weather:SnowDiscMaterial',
-                toneMapped: false,
-                transparent: true,
-                uniforms: {
-                    ...field,
-                    uSizesPx: {
-                        value: new Vector3(...snowFieldStyle.discSizesPx),
-                    },
-                    uDiscFall: {
-                        value: new Vector2(...snowFieldStyle.discFallFactor),
-                    },
-                    uDiscSway: { value: snowFieldStyle.discSway },
-                    uCore: { value: roles.flakeCore.clone() },
-                    uEdge: { value: roles.flakeEdge.clone() },
-                },
-                vertexShader: snowDiscVertexShader,
-            }),
-        [field],
-    );
+    const material = useMemo(() => {
+        const uniforms = {
+            ...field,
+            uSizesPx: {
+                value: new Vector3(...snowFieldStyle.discSizesPx),
+            },
+            uDiscFall: {
+                value: new Vector2(...snowFieldStyle.discFallFactor),
+            },
+            uDiscSway: { value: snowFieldStyle.discSway },
+            uCore: { value: roles.flakeCore.clone() },
+            uEdge: { value: roles.flakeEdge.clone() },
+        };
+        if (native) return createNativeSnowDiscs(uniforms);
+        return new ShaderMaterial({
+            depthTest: true,
+            depthWrite: false,
+            fragmentShader: snowDiscFragmentShader,
+            name: 'Weather:SnowDiscMaterial',
+            toneMapped: false,
+            transparent: true,
+            uniforms,
+            vertexShader: snowDiscVertexShader,
+        });
+    }, [field, native]);
     useEffect(() => () => material.dispose(), [material]);
 
     useLayoutEffect(() => {

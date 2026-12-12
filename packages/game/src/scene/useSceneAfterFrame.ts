@@ -1,36 +1,28 @@
-import { addAfterEffect, useFrame, useStore } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
-import { getSceneRootRuntime } from './sceneRootRuntime';
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
+import { readSceneRenderCount } from './sceneRenderer';
 
 export function useSceneAfterFrame(callback: () => void, enabled = true) {
-    const store = useStore();
-    const runtime = getSceneRootRuntime(store);
     const pending = useRef<number | null>(null);
-    // A positive-priority renderer may intentionally skip drawing. Running
-    // useFrame alone is not proof that this root submitted a scene pass.
-    useFrame(({ gl }) => {
-        pending.current = enabled ? gl.info.render.frame : null;
-    }, Number.NEGATIVE_INFINITY);
-    useEffect(() => {
-        if (!enabled) return;
-        const afterFrame = () => {
+    // A render-phase callback can skip drawing. Compare the renderer's frame
+    // count so a skipped submission never emits a receipt.
+    useFrame(
+        ({ renderer }) => {
+            pending.current = enabled ? readSceneRenderCount(renderer) : null;
+        },
+        { phase: 'start' },
+    );
+    useFrame(
+        ({ renderer }) => {
             const beforeFrame = pending.current;
             pending.current = null;
             if (
-                beforeFrame === null ||
-                store.getState().gl.info.render.frame <= beforeFrame
-            )
-                return;
-            callback();
-        };
-        const unsubscribe = runtime.subscribeAfterFrame(afterFrame);
-        // Also supports standalone R3F consumers of HoverOutlineEffect. The
-        // own-root useFrame gate is consumed once by either rendering path.
-        const removeGlobalEffect = addAfterEffect(afterFrame);
-        return () => {
-            pending.current = null;
-            unsubscribe();
-            removeGlobalEffect();
-        };
-    }, [callback, enabled, runtime, store]);
+                beforeFrame !== null &&
+                readSceneRenderCount(renderer) > beforeFrame
+            ) {
+                callback();
+            }
+        },
+        { phase: 'finish' },
+    );
 }

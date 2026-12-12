@@ -1,4 +1,4 @@
-import { Line } from '@react-three/drei';
+import { Line } from '@react-three/drei/legacy';
 import { forwardRef, useMemo } from 'react';
 import type { Group } from 'three';
 import { DoubleSide } from 'three';

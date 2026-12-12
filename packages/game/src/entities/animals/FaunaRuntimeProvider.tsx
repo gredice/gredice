@@ -1,12 +1,9 @@
-import {
-    type RenderCallback,
-    type RootState,
-    useFrame,
-} from '@react-three/fiber';
+import { type FrameState, useFrame } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
     type RefObject,
+    useCallback,
     useContext,
     useLayoutEffect,
     useMemo,
@@ -28,7 +25,9 @@ const faunaSimulationProfile = createFaunaSimulationProfile((stats) =>
     updateGameProfileMetadata({ faunaSimulation: stats }),
 );
 
-type FaunaSimulation = ReturnType<typeof createFaunaSimulation<RootState>>;
+type FaunaFrameCallback = (state: FrameState, delta: number) => void;
+
+type FaunaSimulation = ReturnType<typeof createFaunaSimulation<FrameState>>;
 const FaunaRuntimeContext = createContext<FaunaSimulation | null>(null);
 export const ProfileFaunaFrameContext = createContext<
     FaunaSimulationFrame | undefined
@@ -36,42 +35,27 @@ export const ProfileFaunaFrameContext = createContext<
 
 export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
     const profileFrame = useContext(ProfileFaunaFrameContext);
-    const clock = useMemo(
-        () =>
-            ({
-                autoStart: false,
-                startTime: 0,
-                oldTime: 0,
-                elapsedTime: 0,
-                running: false,
-                start() {},
-                stop() {},
-                getDelta: () => 0,
-                getElapsedTime() {
-                    return this.elapsedTime;
-                },
-            }) satisfies RootState['clock'],
-        [],
-    );
-    const simulationState = useRef<RootState | null>(null);
+    const simulationState = useRef<FrameState | null>(null);
     const lastStatsTime = useRef(Number.NEGATIVE_INFINITY);
-    const withSimulationClock = useMemo(
-        () => (state: RootState, frame: FaunaSimulationFrame) => {
-            // Preserve the live R3F clock for input, rendering and other roots.
-            clock.elapsedTime = frame.now;
-            if (!simulationState.current)
-                simulationState.current = { ...state, clock };
-            else Object.assign(simulationState.current, state, { clock });
+    const withSimulationTime = useCallback(
+        (state: FrameState, frame: FaunaSimulationFrame) => {
+            // Fixed movement steps use their own timing without modifying the live frame.
+            const timing = { elapsed: frame.now, delta: frame.delta };
+            if (!simulationState.current) {
+                simulationState.current = { ...state, ...timing };
+            } else {
+                Object.assign(simulationState.current, state, timing);
+            }
             return simulationState.current;
         },
-        [clock],
+        [],
     );
     const runtime = useMemo<FaunaSimulation>(
         () =>
-            createFaunaSimulation<RootState>({
-                resolveStepState: withSimulationClock,
+            createFaunaSimulation<FrameState>({
+                resolveStepState: withSimulationTime,
             }),
-        [withSimulationClock],
+        [withSimulationTime],
     );
     const profileRegistration = useRef<ReturnType<
         typeof faunaSimulationProfile.register
@@ -88,32 +72,37 @@ export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
         };
     }, [runtime]);
     useSceneResume(runtime.resume);
-    // SceneTime (-1000) advances shared time first. All species movement then
-    // runs here, before the render-cadence pose and grounding-shadow phase.
-    useFrame((state, delta) => {
-        if (profileFrame?.delta === 0) return;
-        runtime.advance(
-            state,
-            profileFrame ?? { delta, now: state.clock.elapsedTime },
-            false,
-        );
-    }, -100);
+    // SceneTime advances shared time first. Species move before poses and shadows.
+    useFrame(
+        (state, delta) => {
+            if (profileFrame?.delta === 0) return;
+            runtime.advance(
+                state,
+                profileFrame ?? { delta, now: state.elapsed },
+                false,
+            );
+        },
+        { priority: 100 },
+    );
     // Central mixers precede all manual poses, including actors mounted later.
-    // The shadow batch (-10) observes both in this same rendered frame.
-    useFrame((state, delta) => {
-        if (profileFrame?.delta === 0) return;
-        runtime.finishRender(
-            profileFrame ? withSimulationClock(state, profileFrame) : state,
-            profileFrame ?? { delta, now: state.clock.elapsedTime },
-        );
-        if (
-            state.clock.elapsedTime < lastStatsTime.current ||
-            state.clock.elapsedTime - lastStatsTime.current >= 1
-        ) {
-            lastStatsTime.current = state.clock.elapsedTime;
-            profileRegistration.current?.update(runtime.getStats());
-        }
-    }, -25);
+    // The shadow batch observes both in the same frame.
+    useFrame(
+        (state, delta) => {
+            if (profileFrame?.delta === 0) return;
+            runtime.finishRender(
+                profileFrame ? withSimulationTime(state, profileFrame) : state,
+                profileFrame ?? { delta, now: state.elapsed },
+            );
+            if (
+                state.elapsed < lastStatsTime.current ||
+                state.elapsed - lastStatsTime.current >= 1
+            ) {
+                lastStatsTime.current = state.elapsed;
+                profileRegistration.current?.update(runtime.getStats());
+            }
+        },
+        { priority: 25 },
+    );
 
     return (
         <FaunaRuntimeContext.Provider value={runtime}>
@@ -131,7 +120,7 @@ function useFaunaRuntime() {
 
 /** Retains one species callback; renders do not resubscribe or reorder it. */
 export function useFaunaFrame(
-    callback: RenderCallback,
+    callback: FaunaFrameCallback,
     actorRef?: RefObject<Object3D | null>,
 ) {
     const runtime = useFaunaRuntime();
@@ -148,7 +137,7 @@ export function useFaunaFrame(
 }
 
 /** Pose and grounding updates keep the actual render cadence. */
-export function useFaunaRenderFrame(callback: RenderCallback) {
+export function useFaunaRenderFrame(callback: FaunaFrameCallback) {
     const runtime = useFaunaRuntime();
     const callbackRef = useRef(callback);
     callbackRef.current = callback;
@@ -162,7 +151,7 @@ export function useFaunaRenderFrame(callback: RenderCallback) {
 }
 
 /** Animation mixers always precede manual poses, irrespective of mount order. */
-export function useFaunaAnimationFrame(callback: RenderCallback) {
+export function useFaunaAnimationFrame(callback: FaunaFrameCallback) {
     const runtime = useFaunaRuntime();
     const callbackRef = useRef(callback);
     callbackRef.current = callback;

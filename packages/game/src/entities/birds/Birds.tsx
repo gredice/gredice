@@ -1,11 +1,12 @@
 import type { BlockData } from '@gredice/client';
-import { type ThreeEvent, useThree } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Group, Material, Object3D } from 'three';
 import { MathUtils, type Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import {
     sceneFrameRates,
+    useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
 import type { Block } from '../../types/Block';
@@ -1526,7 +1527,7 @@ function getBirdShadowReceiverY(runtime: BirdRuntimeState) {
 
 export function Bird({ habitat }: { habitat: BirdHabitat }) {
     const gltf = useGameGLTF('BirdSmall');
-    const clock = useThree((state) => state.clock);
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const groupRef = useRef<Group>(null);
     const targetDebugRef = useRef<Group>(null);
     const randomRef = useRef(createRandom(habitat.seed));
@@ -1653,7 +1654,7 @@ export function Bird({ habitat }: { habitat: BirdHabitat }) {
         }
 
         const random = randomRef.current;
-        const now = clock.getElapsedTime();
+        const now = readFrameElapsedSeconds();
         const target = chooseManualNextTarget({
             currentTarget: runtime.target,
             habitat,
@@ -1671,13 +1672,13 @@ export function Bird({ habitat }: { habitat: BirdHabitat }) {
         });
     }
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
 
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         const random = randomRef.current;
         let runtime = runtimeRef.current;
 
@@ -2029,10 +2030,10 @@ export function Bird({ habitat }: { habitat: BirdHabitat }) {
         });
     }, groupRef);
 
-    useFaunaRenderFrame(({ clock }, delta) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }, delta) => {
         const runtime = runtimeRef.current;
         const group = groupRef.current;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         const walking =
             runtime?.phase === 'moving' && runtime.motion === 'walk';
         if (shouldPoseBird()) {

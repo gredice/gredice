@@ -95,7 +95,7 @@ export function DetailedInspectionFarmer({
         [gl.domElement, model.shadowOnlyMaterial],
     );
 
-    useFrame(({ clock, gl: frameGl }, frameDelta) => {
+    useFrame(({ elapsed: frameElapsed, gl: frameGl }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor) {
             return;
@@ -165,9 +165,9 @@ export function DetailedInspectionFarmer({
             crouchAmount: 0,
             delta,
             distanceWalked: distanceWalkedRef.current,
-            elapsed: clock.elapsedTime,
+            elapsed: frameElapsed,
             grounded: true,
-            headPitch: Math.sin(clock.elapsedTime * 0.7) * 0.035,
+            headPitch: Math.sin(frameElapsed * 0.7) * 0.035,
             rig: model.rig,
             walkAmount: walkAmountRef.current,
         });

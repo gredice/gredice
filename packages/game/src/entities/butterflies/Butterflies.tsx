@@ -814,12 +814,12 @@ export function Butterfly({
         }
     }, [animalTargetsDebugVisible]);
 
-    useFaunaFrame(({ clock: frameClock }, delta) => {
+    useFaunaFrame(({ elapsed: frameClock }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
-        const now = frameClock.getElapsedTime();
+        const now = frameClock;
         const random = randomRef.current;
         let runtime = runtimeRef.current;
 
@@ -1192,11 +1192,11 @@ export function Butterfly({
         }
     }, groupRef);
 
-    useFaunaRenderFrame(({ clock }, delta) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group) return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         updateButterflyRig({
             delta,
             descriptor,
@@ -1318,8 +1318,8 @@ export function Butterflies({
         setSpawns(nextSpawns);
     }, []);
 
-    useFaunaFrame(({ clock }) => {
-        const now = clock.getElapsedTime();
+    useFaunaFrame(({ elapsed: frameElapsed }) => {
+        const now = frameElapsed;
         if (now - lastPopulationTickRef.current < butterflyStateTickSeconds) {
             return;
         }

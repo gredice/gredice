@@ -1,5 +1,6 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
     BufferAttribute,
@@ -13,6 +14,7 @@ import {
     UnsignedByteType,
     Vector3,
     Vector4,
+    WebGPUCoordinateSystem,
 } from 'three';
 import {
     contactShadowMultiplyBlending,
@@ -27,6 +29,8 @@ import {
 } from '../../scene/contactShadowStyle';
 import { useSceneBlockData } from '../../scene/SceneBlockDataContext';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
+import { createNativeStaticContactShadow } from '../../scene/webgpu/nativeStaticContactShadow';
 import { localSnowCoverShaderPars } from '../../snow/localSnowCover';
 import { useLocalSnowCoverUniforms } from '../../snow/useLocalSnowCover';
 import type { Stack } from '../../types/Stack';
@@ -259,7 +263,22 @@ function createVergeTexture(map: StaticContactShadowVergeMap | null) {
     return texture;
 }
 
-function createStaticContactShadowMaterial() {
+function createStaticContactShadowUniforms(vergeTexture: DataTexture) {
+    return {
+        uLift: { value: contactShadowSurfaceLift },
+        uSnowCoverage: { value: 0 },
+        uStrength: { value: staticContactShadowStrength.withShadowMaps },
+        uTint: { value: new Vector3(...contactShadowTint) },
+        uVergeDepthBias: { value: contactShadowVergeDepthBias },
+        uVergeMap: { value: vergeTexture },
+        uVergeReach: { value: contactShadowVergeReach },
+        uVergeRect: { value: new Vector4(0, 0, 0, 0) },
+    };
+}
+
+function createStaticContactShadowMaterial(
+    uniforms: ReturnType<typeof createStaticContactShadowUniforms>,
+) {
     const material = new ShaderMaterial({
         ...contactShadowMultiplyBlending,
         depthTest: true,
@@ -267,16 +286,7 @@ function createStaticContactShadowMaterial() {
         fragmentShader,
         side: DoubleSide,
         transparent: true,
-        uniforms: {
-            uLift: { value: contactShadowSurfaceLift },
-            uSnowCoverage: { value: 0 },
-            uStrength: { value: staticContactShadowStrength.withShadowMaps },
-            uTint: { value: new Vector3(...contactShadowTint) },
-            uVergeDepthBias: { value: contactShadowVergeDepthBias },
-            uVergeMap: { value: null },
-            uVergeReach: { value: contactShadowVergeReach },
-            uVergeRect: { value: new Vector4(0, 0, 0, 0) },
-        },
+        uniforms,
         vertexShader,
     });
     material.name = 'StaticContactShadowMaterial';
@@ -353,6 +363,10 @@ export function StaticContactShadows({
     snowOverlayMinCoverage?: number;
     stacks: Stack[] | undefined;
 }) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const nativeClip = useThree(
+        (state) => state.renderer.coordinateSystem === WebGPUCoordinateSystem,
+    );
     const blockData = useSceneBlockData();
     const draggedKey = useGameState(selectDraggedBlockIdsKey);
     const snowCoverage = useGameState((state) =>
@@ -410,11 +424,18 @@ export function StaticContactShadows({
     );
     const localSnowCoverUniforms = useLocalSnowCoverUniforms();
     const material = useMemo(() => {
-        const created = createStaticContactShadowMaterial();
+        const uniforms = createStaticContactShadowUniforms(vergeTexture);
+        if (native)
+            return createNativeStaticContactShadow(
+                uniforms,
+                localSnowCoverUniforms,
+                nativeClip,
+            );
+        const created = createStaticContactShadowMaterial(uniforms);
         // The scene's local snow cover, shared with every snow surface.
         Object.assign(created.uniforms, localSnowCoverUniforms);
         return created;
-    }, [localSnowCoverUniforms]);
+    }, [localSnowCoverUniforms, native, nativeClip, vergeTexture]);
 
     useEffect(() => () => geometry?.dispose(), [geometry]);
     useEffect(() => () => vergeTexture.dispose(), [vergeTexture]);

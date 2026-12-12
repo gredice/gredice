@@ -1,7 +1,9 @@
 import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
+import { encryptOverrides } from 'flags';
 import type { AdventReceipt } from '../../../packages/game/src/hooks/adventCampaignRequests';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
 import { returningUserStorageKey } from '../lib/auth/returningUser';
+import { gardenTestFlagsSecret } from '../playwright/gardenFlagTestSupport';
 
 type GardenRenderProbeWindow = Window & {
     __gardenWebglContextRequests?: number;
@@ -660,12 +662,67 @@ test('loads the signed-in garden by fetching blocks during account bootstrap', a
     await expect(
         page.locator('canvas[data-garden-initial-reveal="ready"]'),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(
+        page.locator('canvas[data-garden-initial-reveal="ready"]'),
+    ).toHaveAttribute('data-garden-native-renderer', 'webgl2');
     await expect(page.getByTitle(/zvuk/u)).toBeVisible({ timeout: 15_000 });
     await expect(
         page.getByRole('button', { name: 'Prijava', exact: true }),
     ).toHaveCount(0);
     await expectNoImmediateRuntimeFailures(page, failures);
     expect(catalogRequests).toBe(1);
+});
+
+test.describe('Garden WebGPU flag', () => {
+    const native = process.env.GREDICE_TEST_NATIVE_WEBGPU === '1';
+    for (const device of [
+        'missing API',
+        'no adapter',
+        ...(native ? ['native GPU'] : []),
+    ]) {
+        test(`loads the signed-in garden with the override and ${device}`, async ({
+            page,
+            baseURL,
+        }) => {
+            test.setTimeout(30_000);
+            const failures = collectRuntimeFailures(page);
+            await mockGardenApi(page, true, {
+                withBlockData: true,
+                withGarden: true,
+            });
+            await page.context().addCookies([
+                {
+                    name: 'gredice-garden-flag-overrides',
+                    url: new URL('/', baseURL).href,
+                    value: await encryptOverrides(
+                        { enableGardenWebGpu: true },
+                        process.env.FLAGS_SECRET ?? gardenTestFlagsSecret,
+                        '1h',
+                    ),
+                },
+            ]);
+            if (device !== 'native GPU') {
+                await page.addInitScript((missing) => {
+                    Object.defineProperty(navigator, 'gpu', {
+                        value: missing
+                            ? undefined
+                            : { requestAdapter: async () => null },
+                    });
+                }, device === 'missing API');
+            }
+            await page.goto('/');
+            const canvas = page.locator(
+                'canvas[data-garden-initial-reveal="ready"]',
+            );
+            await expect(canvas).toBeVisible({ timeout: 20_000 });
+            await expect(canvas).toHaveAttribute(
+                'data-garden-native-renderer',
+                device === 'native GPU' ? 'webgpu' : 'webgl-fallback',
+            );
+            await expect(page.getByTitle(/zvuk/u)).toBeVisible();
+            await expectNoImmediateRuntimeFailures(page, failures);
+        });
+    }
 });
 
 test('hides Advent even on a direct link when discovery has no campaign', async ({

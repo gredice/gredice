@@ -328,14 +328,17 @@ export function GardenPaletteCullingScene({
                 gl.renderBufferDirect = original;
         };
     }, [camera, gl, transitionWitness]);
-    useFrame(() => {
-        if (frame.current.key !== key)
-            frame.current = { key, count: 0, reported: false };
-        frame.current.count++;
-        receipts.current = [];
-        gl.shadowMap.needsUpdate = true;
-        if (light.current) light.current.shadow.needsUpdate = true;
-    }, -90);
+    useFrame(
+        () => {
+            if (frame.current.key !== key)
+                frame.current = { key, count: 0, reported: false };
+            frame.current.count++;
+            receipts.current = [];
+            gl.shadowMap.needsUpdate = true;
+            if (light.current) light.current.shadow.needsUpdate = true;
+        },
+        { priority: 90 },
+    );
     useSceneAfterFrame(
         useCallback(() => {
             if (transitionWitness && batch) {

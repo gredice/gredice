@@ -1,8 +1,10 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import CSM from 'three-custom-shader-material';
+import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { plantSwayVertexShader, usePlantSway } from '../hooks/usePlantSway';
 import type {
@@ -23,6 +25,7 @@ import {
     PLANT_STEM_ROUGHNESS,
     resolvePlantPartCastShadow,
 } from '../lib/plantPartRendering';
+import { NativePlantPartMaterial } from './NativePlantPartMaterial';
 
 interface ThornsProps {
     bounds?: PackedPlantBounds;
@@ -56,6 +59,7 @@ export function Thorns({
         () => createStaticInstancedBufferAttribute(instanceCapacity, 1),
         [instanceCapacity],
     );
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const swayUniforms = usePlantSway(`${seed}-thorns`, {
         breathSeed: seed,
         amplitude: 0.045,
@@ -117,14 +121,22 @@ export function Thorns({
             args={[geometry, undefined, instanceCapacity]}
             castShadow={shouldCastShadow}
         >
-            <CSM
-                baseMaterial={THREE.MeshStandardMaterial}
-                vertexShader={plantSwayVertexShader}
-                uniforms={swayUniforms}
-                color={color}
-                roughness={PLANT_STEM_ROUGHNESS}
-                metalness={0}
-            />
+            {native ? (
+                <NativePlantPartMaterial
+                    color={color}
+                    roughness={PLANT_STEM_ROUGHNESS}
+                    uniforms={swayUniforms}
+                />
+            ) : (
+                <CSM
+                    baseMaterial={THREE.MeshStandardMaterial}
+                    vertexShader={plantSwayVertexShader}
+                    uniforms={swayUniforms}
+                    color={color}
+                    roughness={PLANT_STEM_ROUGHNESS}
+                    metalness={0}
+                />
+            )}
         </instancedMesh>
     );
 }

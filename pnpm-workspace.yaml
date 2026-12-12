@@ -35,7 +35,7 @@ overrides:
   'openapi-typescript@7.13.0>typescript': '-'
   'postcss': '8.5.34'
   'qs': '6.17.1'
-  # @react-three/fiber 9.x peers on react/react-dom <19.3; keep one React version workspace-wide until it supports 19.3.
+  # Keep a single React runtime across workspace packages.
   'react': '19.3.1'
   'react-dom': '19.3.1'
 patchedDependencies:
@@ -46,6 +46,8 @@ patchedDependencies:
   xml-crypto@6.4.0: patches/xml-crypto@6.4.0.patch
   # Electron's plist 3.x parser also omits the MIME type required by xmldom 0.9.
   plist@3.1.0: patches/plist@3.1.0.patch
+  # Drei 11 imports detect-gpu as ESM, including in Node.
+  detect-gpu@5.0.70: patches/detect-gpu@5.0.70.patch
 minimumReleaseAgeExclude:
   - '@next/env@16.5.0'
   - '@next/swc-darwin-arm64@16.5.0'

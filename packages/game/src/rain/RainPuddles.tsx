@@ -1,5 +1,6 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import type { Color } from 'three';
 import { useBlockData } from '../hooks/useBlockData';
@@ -9,6 +10,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { useRainSurfaceWetnessState } from '../scene/WeatherSurfaceUniformProvider';
 import type { Stack } from '../types/Stack';
 import {
@@ -75,15 +77,17 @@ export function RainPuddles({
         [blockData, cap, gardenId, stacks],
     );
     const uniforms = useMemo(() => createRainPuddleUniforms(), []);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const mesh = useMemo(
         () =>
             createRainPuddleMesh({
                 sites,
+                native,
                 time,
                 uniforms,
                 wetness: wetnessUniform,
             }),
-        [sites, time, uniforms, wetnessUniform],
+        [sites, native, time, uniforms, wetnessUniform],
     );
     useEffect(
         () => () => {

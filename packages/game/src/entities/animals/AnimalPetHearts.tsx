@@ -65,7 +65,7 @@ export function AnimalPetHearts({
         [geometry, materials],
     );
 
-    useFrame(({ camera, clock }) => {
+    useFrame(({ camera, elapsed: frameElapsed }) => {
         const actor = actorRef.current;
         const group = groupRef.current;
         if (!actor || !group) {
@@ -79,11 +79,11 @@ export function AnimalPetHearts({
             request.sequence !== lastRequestSequenceRef.current
         ) {
             lastRequestSequenceRef.current = request.sequence;
-            burstStartedAtRef.current = clock.elapsedTime;
+            burstStartedAtRef.current = frameElapsed;
             group.visible = true;
         }
 
-        const elapsed = clock.elapsedTime - burstStartedAtRef.current;
+        const elapsed = frameElapsed - burstStartedAtRef.current;
         if (elapsed > heartBurstSeconds) {
             group.visible = false;
             return;

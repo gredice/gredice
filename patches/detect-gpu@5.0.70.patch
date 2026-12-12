@@ -1,0 +1,31 @@
+diff --git a/dist/detect-gpu.node.mjs b/dist/detect-gpu.node.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1141c40b9424d141332ba6bb3d9e61d8d155da6c
+--- /dev/null
++++ b/dist/detect-gpu.node.mjs
+@@ -0,0 +1,3 @@
++import detectGpu from './detect-gpu.umd.js';
++
++export const { getGPUTier } = detectGpu;
+diff --git a/package.json b/package.json
+index 22ffa92b457c0d83c052eab3f1961110d134d1b3..937a25e0b20a36ca09f81b0dbfe0fa963febec58 100644
+--- a/package.json
++++ b/package.json
+@@ -7,6 +7,17 @@
+   "main": "dist/detect-gpu.umd.js",
+   "module": "dist/detect-gpu.esm.js",
+   "types": "dist/src/index.d.ts",
++  "exports": {
++    ".": {
++      "types": "./dist/src/index.d.ts",
++      "node": {
++        "import": "./dist/detect-gpu.node.mjs",
++        "require": "./dist/detect-gpu.umd.js"
++      },
++      "default": "./dist/detect-gpu.esm.js"
++    },
++    "./package.json": "./package.json"
++  },
+   "homepage": "https://github.com/pmndrs/detect-gpu#readme",
+   "bugs": {
+     "url": "https://github.com/pmndrs/detect-gpu/issues"

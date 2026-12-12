@@ -1,6 +1,6 @@
 'use client';
 
-import { Line } from '@react-three/drei';
+import { Line } from '@react-three/drei/legacy';
 import { useLayoutEffect, useRef } from 'react';
 import { type InstancedMesh, Matrix4 } from 'three';
 import { useSceneRenderRequest } from '../../scene/SceneTime';

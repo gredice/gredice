@@ -402,12 +402,12 @@ function Bat({
         setBatAnimation(nextAnimation);
     }
 
-    useFaunaFrame(({ camera, clock }, delta) => {
+    useFaunaFrame(({ camera, elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         let runtime = runtimeRef.current;
         const cameraSphere = cameraSphereRef.current;
         cameraSphere.center.x = camera.position.x;

@@ -1,6 +1,7 @@
 'use client';
 
 import { Billboard } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import type { IUniform, Texture } from 'three';
 import { Color, type ColorRepresentation, PlaneGeometry, Vector4 } from 'three';
@@ -10,8 +11,13 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { useGardenInitialDetail } from '../scene/useGardenInitialDetail';
 import { useGameState } from '../useGameState';
+import {
+    createNativeSpriteWobbleMaterial,
+    type SpriteWobbleShaderUniforms,
+} from './nativeSpriteWobbleMaterial';
 import { resolveSpriteAtlasAssetPaths } from './resolveSpriteAtlasAssetPaths';
 import { getSpriteBrightness } from './spriteLighting';
 import type { SpriteAtlasPage } from './types';
@@ -63,13 +69,6 @@ type BillboardMeshProps = {
 
 type AnimatedBillboardMeshProps = BillboardMeshProps & {
     wobbleAnimation: WobbleAnimation;
-};
-
-type SpriteWobbleShaderUniforms = {
-    uSpriteWobbleDirections: IUniform<Vector4>;
-    uSpriteWobbleFrequencies: IUniform<Vector4>;
-    uSpriteWobbleParams: IUniform<Vector4>;
-    uTime: IUniform<number>;
 };
 
 type SpriteWobbleShader = {
@@ -456,6 +455,13 @@ function AnimatedSpriteAtlasBillboardMesh({
     useLayoutEffect(() => {
         updateSpriteWobbleShaderUniforms(wobbleUniforms, wobbleAnimation);
     }, [wobbleAnimation, wobbleUniforms]);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const nativeMaterial = useMemo(
+        () =>
+            native ? createNativeSpriteWobbleMaterial(wobbleUniforms) : null,
+        [native, wobbleUniforms],
+    );
+    useEffect(() => () => nativeMaterial?.dispose(), [nativeMaterial]);
     const handleBeforeCompile = useCallback(
         (shader: SpriteWobbleShader) => {
             applySpriteWobbleShader(shader, wobbleUniforms);
@@ -463,6 +469,14 @@ function AnimatedSpriteAtlasBillboardMesh({
         [wobbleUniforms],
     );
 
+    const parameters = {
+        alphaTest,
+        color,
+        depthWrite,
+        map: texture,
+        opacity,
+        transparent: true,
+    };
     return (
         <mesh
             name={`${debugName}:animatedMesh`}
@@ -471,15 +485,19 @@ function AnimatedSpriteAtlasBillboardMesh({
             rotation={[0, 0, rotationZ]}
         >
             <primitive attach="geometry" object={geometry} />
-            <meshLambertMaterial
-                alphaTest={alphaTest}
-                color={color}
-                depthWrite={depthWrite}
-                map={texture}
-                onBeforeCompile={handleBeforeCompile}
-                opacity={opacity}
-                transparent
-            />
+            {nativeMaterial ? (
+                <primitive
+                    attach="material"
+                    object={nativeMaterial}
+                    {...parameters}
+                />
+            ) : (
+                <meshLambertMaterial
+                    key={fixedTimeSeconds}
+                    {...parameters}
+                    onBeforeCompile={handleBeforeCompile}
+                />
+            )}
         </mesh>
     );
 }

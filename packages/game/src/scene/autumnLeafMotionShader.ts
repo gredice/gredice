@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { createAutumnLeafGeometry } from './autumnLeafGeometry';
 import { createAutumnLeafMaterial } from './autumnLeafMaterial';
+import { createNativeAutumnLeafMotionMaterial } from './nativeAutumnLeafMotion';
 
 const leafMotionVertex = /* glsl */ `
 attribute vec4 leafSpawn;
@@ -56,7 +57,7 @@ void sampleLeafVertex(out vec3 center, out mat3 rotation, out float scale) {
 }
 `;
 
-export function createAutumnLeafMesh(capacity: number) {
+export function createAutumnLeafMesh(capacity: number, webgpu = false) {
     const card = createAutumnLeafGeometry();
     const geometry = new InstancedBufferGeometry();
     geometry.setIndex(card.index);
@@ -84,35 +85,44 @@ export function createAutumnLeafMesh(capacity: number) {
     const windClass: IUniform<number> = { value: 0 };
     const gustProgress: IUniform<number> = { value: 0 };
     // Keep the satin finish and existing up-bent shading for loose leaves.
-    const material = createAutumnLeafMaterial({ vertexColors: true });
-    const applyLeafShading = material.onBeforeCompile;
-    material.onBeforeCompile = (shader, renderer) => {
-        applyLeafShading(shader, renderer);
-        shader.uniforms.uAutumnLeafTime = time;
-        shader.uniforms.uAutumnLeafWind = wind;
-        shader.uniforms.uAutumnLeafWindClass = windClass;
-        shader.uniforms.uAutumnGustProgress = gustProgress;
-        shader.vertexShader = shader.vertexShader
-            .replace(
-                '#include <common>',
-                `#include <common>\n${leafMotionVertex}`,
-            )
-            .replace(
-                '#include <beginnormal_vertex>',
-                `#include <beginnormal_vertex>
+    const material = webgpu
+        ? createNativeAutumnLeafMotionMaterial(
+              time,
+              wind,
+              windClass,
+              gustProgress,
+          )
+        : createAutumnLeafMaterial({ vertexColors: true });
+    if (!webgpu) {
+        const applyLeafShading = material.onBeforeCompile;
+        material.onBeforeCompile = (shader, renderer) => {
+            applyLeafShading(shader, renderer);
+            shader.uniforms.uAutumnLeafTime = time;
+            shader.uniforms.uAutumnLeafWind = wind;
+            shader.uniforms.uAutumnLeafWindClass = windClass;
+            shader.uniforms.uAutumnGustProgress = gustProgress;
+            shader.vertexShader = shader.vertexShader
+                .replace(
+                    '#include <common>',
+                    `#include <common>\n${leafMotionVertex}`,
+                )
+                .replace(
+                    '#include <beginnormal_vertex>',
+                    `#include <beginnormal_vertex>
 vec3 leafCenter;
 mat3 leafRotation;
 float leafScale;
 sampleLeafVertex(leafCenter, leafRotation, leafScale);
 objectNormal = leafRotation * objectNormal;`,
-            )
-            .replace(
-                '#include <begin_vertex>',
-                `#include <begin_vertex>
+                )
+                .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
 transformed = leafCenter + leafRotation * position * leafScale;`,
-            );
-    };
-    material.customProgramCacheKey = () => 'gredice-autumn-leaf-motion';
+                );
+        };
+        material.customProgramCacheKey = () => 'gredice-autumn-leaf-motion';
+    }
 
     const mesh = new Mesh(geometry, material);
     mesh.name = 'Weather:AutumnLeaves';

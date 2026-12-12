@@ -15,12 +15,18 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../SceneTime';
+import { isWebGpuRenderer } from '../../sceneRenderer';
 import type { EnvironmentWeather } from '../../weatherBlend';
+import {
+    clearNativeGroundMist,
+    writeNativeGroundMist,
+} from '../../webgpu/nativeGroundMist';
 import { useWeatherFrame } from '../WeatherFrameContext';
 import {
     attachGroundMistToScene,
     clearGroundMistUniforms,
     createGroundMistBlockHeightLookup,
+    type GroundMistUniformValues,
     groundMistRules,
     installGroundMistShaderChunk,
     readGroundMistUniforms,
@@ -41,6 +47,7 @@ let groundMistDebugDisabled = false;
 function publishFogDebug(
     stats: Record<string, unknown>,
     requestRender: (reason: string) => unknown,
+    getMist: typeof readGroundMistUniforms,
 ) {
     // Only with the weather inspector (`&weatherInspect=1`) on.
     if (
@@ -52,7 +59,7 @@ function publishFogDebug(
     Reflect.set(window, '__grediceFogLayer', {
         ...stats,
         get mist() {
-            return readGroundMistUniforms();
+            return getMist();
         },
         setGroundMistEnabled: (enabled: boolean) => {
             groundMistDebugDisabled = !enabled;
@@ -82,6 +89,15 @@ export function FogLayer({
     const frame = useWeatherFrame();
     const blockData = useSceneBlockData();
     const camera = useThree((state) => state.camera);
+    const renderer = useThree((state) => state.renderer);
+    const nativeMist = useRef(readGroundMistUniforms());
+    const getMist = useCallback(
+        () =>
+            isWebGpuRenderer(renderer)
+                ? nativeMist.current
+                : readGroundMistUniforms(),
+        [renderer],
+    );
     const time = useSceneTimeUniform();
     const fixedTime = useSceneFixedTimeSeconds();
     const requestRender = useSceneRenderRequest();
@@ -154,7 +170,7 @@ export function FogLayer({
                           Math.max(bounds[1], -halfHeight),
                   })
                 : 1;
-        return writeGroundMistUniforms({
+        const values: GroundMistUniformValues = {
             amount,
             phase: sim.phase,
             groundY,
@@ -166,7 +182,18 @@ export function FogLayer({
             halfHeight,
             center: [e[12] ?? 0, e[13] ?? 0, e[14] ?? 0],
             bandScale,
-        });
+        };
+        if (isWebGpuRenderer(renderer)) {
+            writeNativeGroundMist(renderer, values);
+            nativeMist.current = {
+                amount,
+                phase: sim.phase,
+                groundY,
+                haze: values.haze,
+            };
+            return true;
+        }
+        return writeGroundMistUniforms(values);
     }, [
         camera,
         color,
@@ -176,6 +203,7 @@ export function FogLayer({
         groundY,
         moving,
         reducedMotion,
+        renderer,
         speed,
         time,
     ]);
@@ -187,12 +215,23 @@ export function FogLayer({
     }, [requestRender, write]);
     // The mist reaches the shaders only while this garden's scene renders.
     const scene = useThree((state) => state.scene);
-    useEffect(() => attachGroundMistToScene(scene), [scene]);
+    useEffect(
+        () =>
+            isWebGpuRenderer(renderer)
+                ? undefined
+                : attachGroundMistToScene(scene),
+        [renderer, scene],
+    );
     useEffect(
         () => () => {
-            if (clearGroundMistUniforms()) requestRender('weather-fog-off');
+            if (isWebGpuRenderer(renderer)) {
+                clearNativeGroundMist(renderer);
+                requestRender('weather-fog-off');
+            } else if (clearGroundMistUniforms()) {
+                requestRender('weather-fog-off');
+            }
         },
-        [requestRender],
+        [renderer, requestRender],
     );
     useFrame(() => {
         write();
@@ -206,13 +245,17 @@ export function FogLayer({
                 mistRimRollCount: stats.rimRolls,
                 mistSkyRollCount: stats.skyRolls,
             });
-            publishFogDebug({ rolls: stats, groundY }, requestRender);
+            publishFogDebug({ rolls: stats, groundY }, requestRender, getMist);
         },
-        [groundY, requestRender],
+        [getMist, groundY, requestRender],
     );
     useEffect(() => {
-        publishFogDebug({ rolls: rollStats.current, groundY }, requestRender);
-    }, [groundY, requestRender]);
+        publishFogDebug(
+            { rolls: rollStats.current, groundY },
+            requestRender,
+            getMist,
+        );
+    }, [getMist, groundY, requestRender]);
     useEffect(
         () => () =>
             updateGameProfileMetadata({

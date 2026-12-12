@@ -1,8 +1,11 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { ShaderMaterial, Vector2 } from 'three';
+import { isWebGpuRenderer } from '../sceneRenderer';
 import type { ResolvedWeatherRoles } from '../weather/weatherRoles';
+import { createNativeSnowIcons } from './nativeSnowFlakes';
 import { useSnowFlakeGeometry } from './SnowDiscs';
 import {
     snowIconFragmentShader,
@@ -39,35 +42,36 @@ export function SnowIconFlakes({
     /** Seeds the flakes; a local field passes its own key. */
     seedKey?: string;
 }) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const geometry = useSnowFlakeGeometry(capacity, seedKey);
     // biome-ignore lint/correctness/useExhaustiveDependencies: built once per field; colours and spin are set below.
-    const material = useMemo(
-        () =>
-            new ShaderMaterial({
-                depthTest: true,
-                depthWrite: false,
-                fragmentShader: snowIconFragmentShader,
-                name: 'Weather:SnowIconFlakeMaterial',
-                toneMapped: false,
-                transparent: true,
-                uniforms: {
-                    ...field,
-                    uIconSizePx: {
-                        value: new Vector2(...snowFieldStyle.iconSizePx),
-                    },
-                    uIconFall: {
-                        value: new Vector2(...snowFieldStyle.iconFallFactor),
-                    },
-                    uIconSway: { value: snowFieldStyle.iconSway },
-                    uSpin: { value: snowFieldStyle.iconSpin },
-                    uFace: { value: roles.iconFlakeFace.clone() },
-                    uRim: { value: roles.iconFlakeRim.clone() },
-                    uGlint: { value: roles.iconFlakeGlint.clone() },
-                },
-                vertexShader: snowIconVertexShader,
-            }),
-        [field],
-    );
+    const material = useMemo(() => {
+        const uniforms = {
+            ...field,
+            uIconSizePx: {
+                value: new Vector2(...snowFieldStyle.iconSizePx),
+            },
+            uIconFall: {
+                value: new Vector2(...snowFieldStyle.iconFallFactor),
+            },
+            uIconSway: { value: snowFieldStyle.iconSway },
+            uSpin: { value: snowFieldStyle.iconSpin },
+            uFace: { value: roles.iconFlakeFace.clone() },
+            uRim: { value: roles.iconFlakeRim.clone() },
+            uGlint: { value: roles.iconFlakeGlint.clone() },
+        };
+        if (native) return createNativeSnowIcons(uniforms);
+        return new ShaderMaterial({
+            depthTest: true,
+            depthWrite: false,
+            fragmentShader: snowIconFragmentShader,
+            name: 'Weather:SnowIconFlakeMaterial',
+            toneMapped: false,
+            transparent: true,
+            uniforms,
+            vertexShader: snowIconVertexShader,
+        });
+    }, [field, native]);
     useEffect(() => () => material.dispose(), [material]);
 
     useLayoutEffect(() => {

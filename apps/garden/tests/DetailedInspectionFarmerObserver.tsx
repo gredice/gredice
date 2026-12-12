@@ -9,8 +9,8 @@ export function DetailedInspectionFarmerObserver({
     const scene = useThree((state) => state.scene);
     const lastReportAtRef = useRef(Number.NEGATIVE_INFINITY);
 
-    useFrame(({ clock }) => {
-        if (clock.elapsedTime - lastReportAtRef.current < 0.1) {
+    useFrame(({ elapsed: frameElapsed }) => {
+        if (frameElapsed - lastReportAtRef.current < 0.1) {
             return;
         }
 
@@ -19,7 +19,7 @@ export function DetailedInspectionFarmerObserver({
             return;
         }
 
-        lastReportAtRef.current = clock.elapsedTime;
+        lastReportAtRef.current = frameElapsed;
         onFrame({
             x: actor.position.x,
             y: actor.position.y,

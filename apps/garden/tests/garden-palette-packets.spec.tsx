@@ -1388,8 +1388,9 @@ test('committed, changed and context-restored stock presentation preserves whole
                 sample.revision === revision && sample.restored === restored,
         )) {
             const result = compare(controlPixels, await pixels(capture.png));
-            expect(result.differentPixelRatio).toBeLessThan(0.001);
-            expect(result.maxChannelError).toBeLessThanOrEqual(8);
+            const label = `revision=${revision} restored=${restored} phase=${capture.phase} frame=${capture.frame} control=${control.frame}`;
+            expect(result.differentPixelRatio, label).toBeLessThan(0.001);
+            expect(result.maxChannelError, label).toBeLessThanOrEqual(8);
             framePixels.push({
                 revision,
                 restored,

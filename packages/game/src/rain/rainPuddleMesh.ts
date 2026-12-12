@@ -7,6 +7,7 @@ import {
     Mesh,
     ShaderMaterial,
 } from 'three';
+import { createNativeRainPuddle } from './nativeRainSurfaces';
 import { type RainPuddleSite, rainPuddleRules } from './rainPuddleState';
 
 const outlineSegments = 48;
@@ -158,11 +159,13 @@ export function createRainPuddleUniforms(): RainPuddleUniforms {
  * ripple rings every 0.9 s. They grow and fade with the wetness uniform.
  */
 export function createRainPuddleMesh({
+    native = false,
     sites,
     time,
     uniforms,
     wetness,
 }: {
+    native?: boolean;
     sites: readonly RainPuddleSite[];
     time: IUniform<number>;
     uniforms: RainPuddleUniforms;
@@ -190,21 +193,23 @@ export function createRainPuddleMesh({
     geometry.setAttribute('aShape', new InstancedBufferAttribute(shapes, 4));
     geometry.instanceCount = sites.length;
 
-    const material = new ShaderMaterial({
-        depthTest: true,
-        depthWrite: false,
-        fragmentShader: puddleFragmentShader,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-        transparent: true,
-        uniforms: {
-            ...uniforms,
-            uTime: time,
-            uWetness: wetness,
-        },
-        vertexShader: puddleVertexShader,
-    });
+    const material = native
+        ? createNativeRainPuddle(time, wetness, uniforms)
+        : new ShaderMaterial({
+              depthTest: true,
+              depthWrite: false,
+              fragmentShader: puddleFragmentShader,
+              polygonOffset: true,
+              polygonOffsetFactor: -1,
+              polygonOffsetUnits: -1,
+              transparent: true,
+              uniforms: {
+                  ...uniforms,
+                  uTime: time,
+                  uWetness: wetness,
+              },
+              vertexShader: puddleVertexShader,
+          });
     const mesh = new Mesh(geometry, material);
     mesh.name = `Weather:RainPuddles:count:${sites.length}`;
     mesh.frustumCulled = false;

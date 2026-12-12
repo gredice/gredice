@@ -1,11 +1,13 @@
 'use client';
 
 import { ScreenQuad } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
     AddEquation,
     Color,
     CustomBlending,
+    type MaterialParameters,
     OneFactor,
     OneMinusSrcAlphaFactor,
     ShaderMaterial,
@@ -13,7 +15,9 @@ import {
     ZeroFactor,
 } from 'three';
 import { useSceneRenderRequest } from './SceneTime';
+import { isWebGpuRenderer } from './sceneRenderer';
 import { getSolarEclipseVisualScales } from './solarEclipse';
+import { createNativeEclipseOverlay } from './webgpu/nativeCelestialMaterials';
 
 const overlayVertexShader = /* glsl */ `
     void main() {
@@ -39,29 +43,35 @@ export function SolarEclipseSceneOverlay({
     const requestRender = useSceneRenderRequest();
     const sceneScale = getSolarEclipseVisualScales(obscuration).scene;
     const opacity = 1 - sceneScale;
-    const material = useMemo(
-        () =>
-            new ShaderMaterial({
-                blendDst: OneMinusSrcAlphaFactor,
-                blendDstAlpha: OneFactor,
-                blendEquation: AddEquation,
-                blendEquationAlpha: AddEquation,
-                blending: CustomBlending,
-                blendSrc: SrcAlphaFactor,
-                blendSrcAlpha: ZeroFactor,
-                depthTest: false,
-                depthWrite: false,
-                fragmentShader: overlayFragmentShader,
-                toneMapped: false,
-                transparent: true,
-                uniforms: {
-                    uOpacity: { value: 0 },
-                    uTint: { value: new Color('#0b1628') },
-                },
-                vertexShader: overlayVertexShader,
-            }),
-        [],
-    );
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
+    const material = useMemo(() => {
+        const uniforms = {
+            uOpacity: { value: 0 },
+            uTint: { value: new Color('#0b1628') },
+        };
+        // Preserve the destination alpha, including transparent captures.
+        const parameters = {
+            blendDst: OneMinusSrcAlphaFactor,
+            blendDstAlpha: OneFactor,
+            blendEquation: AddEquation,
+            blendEquationAlpha: AddEquation,
+            blending: CustomBlending,
+            blendSrc: SrcAlphaFactor,
+            blendSrcAlpha: ZeroFactor,
+            depthTest: false,
+            depthWrite: false,
+            toneMapped: false,
+            transparent: true,
+        } satisfies MaterialParameters;
+        return native
+            ? createNativeEclipseOverlay(parameters, uniforms)
+            : new ShaderMaterial({
+                  ...parameters,
+                  fragmentShader: overlayFragmentShader,
+                  uniforms,
+                  vertexShader: overlayVertexShader,
+              });
+    }, [native]);
 
     useLayoutEffect(() => {
         material.uniforms.uOpacity.value = opacity;

@@ -30,6 +30,7 @@ import {
     type StaticOpaqueSceneCacheGroup,
     useStaticOpaqueSceneCacheContent,
 } from '../StaticOpaqueSceneCache';
+import { isWebGpuRenderer } from '../sceneRenderer';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
 import { StaticPacketPreviewContext } from '../webgpu/staticPacketPreviewContext';
 import { groupStaticRenderPacketsForCache } from './staticRenderPacketCacheGroups';
@@ -256,6 +257,7 @@ const StaticRenderPacketNativeMesh = memo(
         drawRanges: StaticRenderPacketDrawRanges;
     }) {
         const geometryUpdates = getSceneRootRuntime(useStore()).geometryUpdates;
+        const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
         const requestRender = useSceneRenderRequest();
         const meshes = useMemo(
             () =>
@@ -263,8 +265,9 @@ const StaticRenderPacketNativeMesh = memo(
                     packet,
                     `StaticRenderPacket:${packet.chunkKey}:${packet.material.name || packet.material.type}:sources:${packet.contributions.length}:count:${packet.instanceCount}`,
                     drawRanges,
+                    webgpu,
                 ),
-            [drawRanges, packet],
+            [drawRanges, packet, webgpu],
         );
         useStaticOpaqueSceneCacheContent(
             meshes,

@@ -66,3 +66,21 @@ export function flipCapturePixelRows(
     }
     return flipped;
 }
+
+/** WebGPU canvas snapshots are top-down. Keep the worker's bottom-up pixel contract. */
+export function reverseCapturePixelRows(
+    source: Uint8ClampedArray,
+    width: number,
+    height: number,
+) {
+    const bytesPerRow = width * 4;
+    const pixels = new Uint8Array(source.byteLength);
+    for (let row = 0; row < height; row++) {
+        const start = row * bytesPerRow;
+        pixels.set(
+            source.subarray(start, start + bytesPerRow),
+            (height - row - 1) * bytesPerRow,
+        );
+    }
+    return pixels;
+}

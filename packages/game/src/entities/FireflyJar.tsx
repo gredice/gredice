@@ -94,8 +94,8 @@ export function FireflyJar({ stack, block, rotation }: EntityInstanceProps) {
         fixedTimeSeconds === undefined,
     );
 
-    useFrame(({ clock }) => {
-        const elapsed = (fixedTimeSeconds ?? clock.elapsedTime) + phase;
+    useFrame(({ elapsed: frameElapsed }) => {
+        const elapsed = (fixedTimeSeconds ?? frameElapsed) + phase;
         const fireflyGroup = fireflyGroupRef.current;
         if (fireflyGroup) {
             const verticalOffset =

@@ -15,7 +15,7 @@ const woodenSignFaces = [
     { positionZ: 0.036, rotationY: 0 },
     { positionZ: -0.036, rotationY: Math.PI },
 ] as const;
-const woodenSignMessageSize = [0.7, 0.33] as const;
+const woodenSignMessageSize: [number, number] = [0.7, 0.33];
 
 function fitFontSize(
     context: CanvasRenderingContext2D,

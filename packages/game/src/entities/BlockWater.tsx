@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { type IUniform, Vector4 } from 'three';
 import { useBlockData } from '../hooks/useBlockData';
@@ -7,7 +8,9 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../scene/SceneTime';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { animated } from '../scene/sceneSpring';
+import { createNativeWaterMaterial } from '../scene/webgpu/nativeWaterMaterial';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { getWaterBlockDepthSamples } from './waterBlockDepth';
 import {
@@ -59,6 +62,7 @@ export function useWaterBlockMaterial(
     foamCorners: Vector4 = emptyWaterFoamCorners,
     options: WaterBlockMaterialOptions = {},
 ) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const fixedTimeSeconds = useSceneFixedTimeSeconds();
     const sceneTimeUniform = useSceneTimeUniform();
     const reducedMotion = usePrefersReducedMotion();
@@ -79,25 +83,8 @@ export function useWaterBlockMaterial(
         options.waterTopLocalY ?? defaultWaterBlockVisualHeight / 2;
     const style = options.style ?? 'standard';
     const { waterfall, waterfallSimple, waterfallSnowUniform } = options;
-    const material = useMemo(
-        () =>
-            createWaterBlockMaterial({
-                discardInnerEdges,
-                foamCorners,
-                foamEdges,
-                style,
-                timeUniform,
-                useFoamAttributes,
-                useLocalPositionAttribute,
-                useShoreDepthAttribute,
-                useWaterDepthAttribute,
-                waterDepth,
-                waterTopLocalY,
-                waterfall,
-                waterfallSimple,
-                waterfallSnowUniform,
-            }),
-        [
+    const material = useMemo(() => {
+        const settings = {
             discardInnerEdges,
             foamCorners,
             foamEdges,
@@ -105,15 +92,34 @@ export function useWaterBlockMaterial(
             timeUniform,
             useFoamAttributes,
             useLocalPositionAttribute,
-            useWaterDepthAttribute,
             useShoreDepthAttribute,
+            useWaterDepthAttribute,
             waterDepth,
             waterTopLocalY,
             waterfall,
             waterfallSimple,
             waterfallSnowUniform,
-        ],
-    );
+        };
+        return native
+            ? createNativeWaterMaterial(settings)
+            : createWaterBlockMaterial(settings);
+    }, [
+        discardInnerEdges,
+        foamCorners,
+        foamEdges,
+        native,
+        style,
+        timeUniform,
+        useFoamAttributes,
+        useLocalPositionAttribute,
+        useWaterDepthAttribute,
+        useShoreDepthAttribute,
+        waterDepth,
+        waterTopLocalY,
+        waterfall,
+        waterfallSimple,
+        waterfallSnowUniform,
+    ]);
 
     useEffect(() => () => material.dispose(), [material]);
 

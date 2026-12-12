@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it, type TestContext } from 'node:test';
-import { createRoot } from '@react-three/fiber';
+import { createRoot } from '@react-three/fiber/legacy';
 import { act, createElement } from 'react';
 import { Scene } from 'three';
 import type { GameAssetName } from '../../data/models';
@@ -50,10 +50,7 @@ function minimalGLB() {
     const header = Buffer.alloc(12);
     header.writeUInt32LE(0x46546c67, 0);
     header.writeUInt32LE(2, 4);
-    header.writeUInt32LE(
-        12 + 8 + jsonChunk.length + 8 + binChunk.length,
-        8,
-    );
+    header.writeUInt32LE(12 + 8 + jsonChunk.length + 8 + binChunk.length, 8);
     return Buffer.concat([
         header,
         chunk(jsonChunk, 0x4e4f534a),
@@ -94,6 +91,17 @@ function serveModels(context: TestContext, failing: readonly GameAssetName[]) {
     return { failing: failingNow, requested };
 }
 
+function AvatarAssetProbe({
+    assetName,
+    worn,
+}: {
+    assetName: GameAssetName;
+    worn: (GameAssetName | null)[];
+}) {
+    worn.push(useGardenAvatarAsset(assetName));
+    return null;
+}
+
 async function renderVisitorAsset(
     appBaseUrl: string,
     initialAssetName: GameAssetName,
@@ -103,7 +111,7 @@ async function renderVisitorAsset(
         freezeTime: new Date('2026-12-08T12:00:00.000Z'),
         isMock: true,
     });
-    const root = createRoot(new EventTarget());
+    const root = createRoot(new EventTarget() as OffscreenCanvas);
     // Reconcile without a GPU in Node.
     const renderer = {
         render: () => undefined,
@@ -118,17 +126,13 @@ async function renderVisitorAsset(
         frameloop: 'never',
     });
     const worn: (GameAssetName | null)[] = [];
-    function Probe({ assetName }: { assetName: GameAssetName }) {
-        worn.push(useGardenAvatarAsset(assetName));
-        return null;
-    }
     const render = (assetName: GameAssetName) =>
         act(async () => {
             root.render(
                 createElement(
                     GameStateContext.Provider,
                     { value: store },
-                    createElement(Probe, { assetName }),
+                    createElement(AvatarAssetProbe, { assetName, worn }),
                 ),
             );
         });
@@ -149,7 +153,10 @@ async function settle(until: () => boolean) {
     }
 }
 
-function restoreGlobal(name: string, descriptor: PropertyDescriptor | undefined) {
+function restoreGlobal(
+    name: string,
+    descriptor: PropertyDescriptor | undefined,
+) {
     if (descriptor) {
         Object.defineProperty(globalThis, name, descriptor);
     } else {
@@ -261,12 +268,14 @@ describe('useGardenAvatarAsset', () => {
             assert.equal(visitor.latest(), 'GardenCatAvatar');
             // The visitor never vanishes between models: once shown, every
             // render wears a loaded model, the frog until the cat is on.
-            const shown = visitor.worn.slice(visitor.worn.indexOf('GardenFrogAvatar'));
+            const shown = visitor.worn.slice(
+                visitor.worn.indexOf('GardenFrogAvatar'),
+            );
             assert.ok(!shown.includes(null));
-            assert.deepEqual([...new Set(shown)], [
-                'GardenFrogAvatar',
-                'GardenCatAvatar',
-            ]);
+            assert.deepEqual(
+                [...new Set(shown)],
+                ['GardenFrogAvatar', 'GardenCatAvatar'],
+            );
         } finally {
             await visitor.unmount();
         }

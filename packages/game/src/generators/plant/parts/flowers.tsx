@@ -1,8 +1,10 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import CSM from 'three-custom-shader-material';
+import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { plantSwayVertexShader, usePlantSway } from '../hooks/usePlantSway';
 import type {
@@ -24,6 +26,7 @@ import {
     PLANT_PETAL_ROUGHNESS,
     resolvePlantPartCastShadow,
 } from '../lib/plantPartRendering';
+import { NativePlantPartMaterial } from './NativePlantPartMaterial';
 
 interface FlowersProps {
     bounds?: PackedPlantBounds;
@@ -113,6 +116,7 @@ export function Flowers({
         () => createStaticInstancedBufferAttribute(instanceCapacity, 1),
         [instanceCapacity],
     );
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const swayUniforms = usePlantSway(`${seed}-flowers`, {
         breathSeed: seed,
         amplitude: 0.14,
@@ -173,15 +177,24 @@ export function Flowers({
             args={[geometry, undefined, instanceCapacity]}
             castShadow={shouldCastShadow}
         >
-            <CSM
-                baseMaterial={THREE.MeshStandardMaterial}
-                vertexShader={plantSwayVertexShader}
-                uniforms={swayUniforms}
-                color={color}
-                side={THREE.DoubleSide}
-                roughness={PLANT_PETAL_ROUGHNESS}
-                metalness={0}
-            />
+            {native ? (
+                <NativePlantPartMaterial
+                    color={color}
+                    roughness={PLANT_PETAL_ROUGHNESS}
+                    side={THREE.DoubleSide}
+                    uniforms={swayUniforms}
+                />
+            ) : (
+                <CSM
+                    baseMaterial={THREE.MeshStandardMaterial}
+                    vertexShader={plantSwayVertexShader}
+                    uniforms={swayUniforms}
+                    color={color}
+                    side={THREE.DoubleSide}
+                    roughness={PLANT_PETAL_ROUGHNESS}
+                    metalness={0}
+                />
+            )}
         </instancedMesh>
     );
 }

@@ -143,18 +143,21 @@ export default function DenseProfileActivity({
             delete canvas.dataset.gardenActivityStep;
         };
     }, [birds, butterfly, canvas, clock, requestRender]);
-    useFrame(() => {
-        const step = clock.advance();
-        if (!clock.frame.delta) return;
-        canvas.dataset.gardenActivityStep = String(step);
-        if ((step - 1) % 30 === 0) {
-            const rng = new SeededRNG(`dense-profile-burst:${step}`);
-            const random = () => rng.nextFloat();
-            spawn(ParticleType.Leaf, new Vector3(-1, 0.63, -1), 12, random);
-            spawn(ParticleType.Water, new Vector3(1, 0.63, -1), 12, random);
-        }
-        if (clock.pending()) requestRender('profile-fauna-effects-step');
-    }, -200);
+    useFrame(
+        () => {
+            const step = clock.advance();
+            if (!clock.frame.delta) return;
+            canvas.dataset.gardenActivityStep = String(step);
+            if ((step - 1) % 30 === 0) {
+                const rng = new SeededRNG(`dense-profile-burst:${step}`);
+                const random = () => rng.nextFloat();
+                spawn(ParticleType.Leaf, new Vector3(-1, 0.63, -1), 12, random);
+                spawn(ParticleType.Water, new Vector3(1, 0.63, -1), 12, random);
+            }
+            if (clock.pending()) requestRender('profile-fauna-effects-step');
+        },
+        { priority: 200 },
+    );
     return (
         <>
             {birds.map((habitat) => (

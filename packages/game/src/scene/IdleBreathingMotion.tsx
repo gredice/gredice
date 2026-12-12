@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
     type PropsWithChildren,
     useEffect,
@@ -33,6 +33,7 @@ import {
     useSceneRenderRequest,
     useSceneTimeUniform,
 } from './SceneTime';
+import { isWebGpuRenderer } from './sceneRenderer';
 
 export { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
@@ -131,6 +132,7 @@ export function useIdleBreathingBlockMaterial(
     enabled = true,
 ) {
     const role = getIdleBreathingInstancedRole(blockName);
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const amplitude = useIdleBreathingAmplitude(
         role ?? 'flower',
         role !== undefined && enabled,
@@ -143,9 +145,9 @@ export function useIdleBreathingBlockMaterial(
     const breathingMaterial = useMemo(
         () =>
             breathes && material instanceof Material
-                ? createIdleBreathingMaterial(material, uniforms)
+                ? createIdleBreathingMaterial(material, uniforms, webgpu)
                 : null,
-        [breathes, material, uniforms],
+        [breathes, material, uniforms, webgpu],
     );
     useEffect(() => () => breathingMaterial?.dispose(), [breathingMaterial]);
     return breathingMaterial ?? material;
@@ -173,6 +175,7 @@ export function IdleBreathingGroup({
     role: IdleBreathingRole;
 }>) {
     const groupRef = useRef<Group>(null);
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const time = useSceneTimeUniform();
     const requestRender = useSceneRenderRequest();
     const rainWet = useRainWetOverlayVisible();
@@ -228,6 +231,7 @@ export function IdleBreathingGroup({
                 bindingsRef.current,
                 boundRef.current,
                 parts,
+                webgpu,
             );
             if (parts) {
                 // Parts that have not loaded yet have nothing to breathe.

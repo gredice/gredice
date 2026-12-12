@@ -64,14 +64,15 @@ function startFade(
     mesh: Mesh,
     geometry: Mesh['geometry'],
     target: ModelLodLevel,
+    webgpu: boolean,
 ) {
     const source = mesh.material;
     const progress = { value: 0 };
     const outgoing = mapMaterial(source, (m) =>
-        createModelLodFadeMaterial(m, false, progress),
+        createModelLodFadeMaterial(m, false, progress, webgpu),
     );
     const incoming = mapMaterial(source, (m) =>
-        createModelLodFadeMaterial(m, true, progress),
+        createModelLodFadeMaterial(m, true, progress, webgpu),
     );
     const next = new Mesh(geometry, incoming);
     // Both draws inherit the live animation or rig transform. Only the original
@@ -103,13 +104,19 @@ function startFade(
 function attachDebugWireframes(
     mesh: Mesh,
     materials: ModelLodDebugMaterials,
+    webgpu: boolean,
     fade?: ReturnType<typeof startFade>,
 ) {
     const geometry = mesh.geometry;
     const draws = (fade ? [mesh, fade.incoming] : [mesh]).map((draw, index) => {
         const base = materials[getRenderedModelLodLevel(draw.geometry)];
         const material = fade
-            ? createModelLodFadeMaterial(base, index === 1, fade.progress)
+            ? createModelLodFadeMaterial(
+                  base,
+                  index === 1,
+                  fade.progress,
+                  webgpu,
+              )
             : base;
         const overlay = new Mesh(draw.geometry, material);
         overlay.name = 'ModelLodDebugWireframe';
@@ -146,7 +153,11 @@ type TrackedPart = {
 };
 
 /** Watches additions/removals (including suspended GLTFs) once; frames visit only eligible model parts. */
-export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
+export function trackModelLodGroup(
+    root: Object3D,
+    requestFrame: () => void,
+    webgpu = false,
+) {
     const parts = new Map<Mesh, TrackedPart>();
     // R3F may attach a real GLTF geometry to an existing placeholder mesh, or
     // replace a tiny/unsupported part. Check identity before doing any LOD math.
@@ -370,6 +381,7 @@ export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
                         mesh,
                         levels[part.target],
                         part.target,
+                        webgpu,
                     );
                 }
             }
@@ -390,7 +402,7 @@ export function trackModelLodGroup(root: Object3D, requestFrame: () => void) {
                     continue;
                 part.debug?.release();
                 part.debug = materials
-                    ? attachDebugWireframes(mesh, materials, part.fade)
+                    ? attachDebugWireframes(mesh, materials, webgpu, part.fade)
                     : undefined;
             }
         }

@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { createPrecipitationMaterial } from '../PrecipitationMaterial';
@@ -6,7 +7,9 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../SceneTime';
+import { isWebGpuRenderer } from '../sceneRenderer';
 import { usePrecipitationFieldPosition } from '../usePrecipitationFieldPosition';
+import { createNativeRainDrops } from './nativeRainDrops';
 import {
     advanceRainMotionOffset,
     rainDropLook,
@@ -77,6 +80,7 @@ export function RainDropField({
     viewHeightPx,
     windVelocity,
 }: RainDropFieldProps) {
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const fieldRef = useRef<THREE.Group>(null);
     usePrecipitationFieldPosition({ fieldRef, followCamera: true });
     const timeUniform = useSceneTimeUniform();
@@ -141,14 +145,20 @@ export function RainDropField({
 
     const material = useMemo(
         () =>
-            createPrecipitationMaterial({
-                fragmentShader: rainStreakFragmentShader,
-                timeUniform,
-                uniforms,
-                vertexShader: rainStreakVertexShader,
-                viewHeightPxUniform,
-            }),
-        [timeUniform, uniforms, viewHeightPxUniform],
+            native
+                ? createNativeRainDrops(
+                      uniforms,
+                      timeUniform,
+                      viewHeightPxUniform,
+                  )
+                : createPrecipitationMaterial({
+                      fragmentShader: rainStreakFragmentShader,
+                      timeUniform,
+                      uniforms,
+                      vertexShader: rainStreakVertexShader,
+                      viewHeightPxUniform,
+                  }),
+        [native, timeUniform, uniforms, viewHeightPxUniform],
     );
     useEffect(() => () => material.dispose(), [material]);
 

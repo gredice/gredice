@@ -1,8 +1,10 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import CSM from 'three-custom-shader-material';
+import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
 import type {
@@ -32,6 +34,7 @@ import {
     createPlantStemGeometryShell,
     disposePlantStemGeometryShell,
 } from '../lib/plantStemGeometry';
+import { NativePlantPartMaterial } from './NativePlantPartMaterial';
 
 interface StemsProps {
     bounds?: PackedPlantBounds;
@@ -60,6 +63,7 @@ export function Stems({
     const instanceCount = packed?.count ?? segments.length;
     const instanceCapacity = instanceCount;
     const shouldCastShadow = resolvePlantPartCastShadow(castShadow);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const swayUniforms = usePlantSway(`${seed}-stems`, {
         breathSeed: seed,
         amplitude: 0.055,
@@ -144,18 +148,27 @@ export function Stems({
             args={[geometry, undefined, instanceCapacity]}
             castShadow={shouldCastShadow}
         >
-            <CSM
-                baseMaterial={THREE.MeshStandardMaterial}
-                vertexShader={instancedStemSurfaceVertexShader}
-                fragmentShader={stemSurfaceFragmentShader}
-                uniforms={{
-                    ...swayUniforms,
-                    ...stemSurfaceUniforms,
-                }}
-                color={stem.color}
-                roughness={PLANT_STEM_ROUGHNESS}
-                metalness={0}
-            />
+            {native ? (
+                <NativePlantPartMaterial
+                    color={stem.color}
+                    roughness={PLANT_STEM_ROUGHNESS}
+                    stem={stemSurfaceUniforms}
+                    uniforms={swayUniforms}
+                />
+            ) : (
+                <CSM
+                    baseMaterial={THREE.MeshStandardMaterial}
+                    vertexShader={instancedStemSurfaceVertexShader}
+                    fragmentShader={stemSurfaceFragmentShader}
+                    uniforms={{
+                        ...swayUniforms,
+                        ...stemSurfaceUniforms,
+                    }}
+                    color={stem.color}
+                    roughness={PLANT_STEM_ROUGHNESS}
+                    metalness={0}
+                />
+            )}
         </instancedMesh>
     );
 }

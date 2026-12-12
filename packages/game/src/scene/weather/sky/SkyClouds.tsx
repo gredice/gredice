@@ -18,6 +18,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../SceneTime';
+import { isWebGpuRenderer } from '../../sceneRenderer';
 import {
     isWeatherLayerHidden,
     useWeatherFrame,
@@ -42,6 +43,7 @@ import {
     createCloudBandUniforms,
 } from './cloudBandMaterial';
 import { resolveWeatherCloudDrift } from './cloudDrift';
+import { createNativeCloudBandData } from './nativeCloudBand';
 import { getSkyCloudGlowUniforms } from './skyCloudMaterial';
 import {
     applyWeatherSkyGrey,
@@ -118,7 +120,8 @@ function writeGreyedSrgb(
 function CloudBand({ frame }: { frame: WeatherFrame }) {
     const camera = useThree((state) => state.camera);
     const scene = useThree((state) => state.scene);
-    const gl = useThree((state) => state.gl);
+    const gl = useThree((state) => state.renderer);
+    const native = isWebGpuRenderer(gl);
     const timeUniform = useSceneTimeUniform();
     const fixedTimeSeconds = useSceneFixedTimeSeconds();
     const frozen = fixedTimeSeconds !== undefined;
@@ -131,6 +134,11 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
         () => createCloudBandUniforms(shapes, cloudBandSeed),
         [shapes],
     );
+    const nativeData = useMemo(
+        () => (native ? createNativeCloudBandData(uniforms) : undefined),
+        [native, uniforms],
+    );
+    useEffect(() => () => nativeData?.band.dispose(), [nativeData]);
     const geometry = useMemo(() => new PlaneGeometry(2, 2), []);
     const passes = useMemo(() => {
         const make = (overGarden: boolean) => {
@@ -139,6 +147,7 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
                     clouds: cap,
                     octaves,
                     overGarden,
+                    nativeData,
                 });
             const mesh = new Mesh(geometry, material);
             mesh.name = overGarden
@@ -151,7 +160,7 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
             return { mesh, material, uniforms: passUniforms };
         };
         return [make(false), make(true)] as const;
-    }, [cap, geometry, octaves, uniforms]);
+    }, [cap, geometry, nativeData, octaves, uniforms]);
     useEffect(
         () => () => {
             for (const pass of passes) pass.material.dispose();
@@ -370,6 +379,7 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
         setPass(overPass.uniforms, bandBottomNdc);
         skyPass.mesh.visible = anyCloud || haze > 0.001;
         overPass.mesh.visible = anyCloud && band.overGardenPx > 0;
+        if (skyPass.mesh.visible || overPass.mesh.visible) nativeData?.update();
 
         if (
             visible !== state.reported ||

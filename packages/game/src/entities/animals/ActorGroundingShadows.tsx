@@ -13,6 +13,7 @@ import {
 import {
     DoubleSide,
     DynamicDrawUsage,
+    InstancedBufferAttribute,
     type InstancedMesh,
     Matrix4,
     PlaneGeometry,
@@ -30,7 +31,9 @@ import {
     resolveContactShadowSnowStrength,
 } from '../../scene/contactShadowStyle';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { useOptionalWeatherSurfaceUniformRegistry } from '../../scene/WeatherSurfaceUniformProvider';
+import { createNativeGroundingShadowMaterial } from '../../scene/webgpu/nativeGroundingShadowMaterial';
 import { registerPreviewFauna } from '../../scene/webgpu/previewFaunaSources';
 import { useGardenProjectionEnabled } from '../../scene/webgpu/staticPacketPreviewContext';
 import { useOptionalGameState } from '../../useGameState';
@@ -255,6 +258,30 @@ function ActorGroundingShadowBatch({
     const meshRef = useRef<InstancedMesh | null>(null);
     const scene = useThree((state) => state.scene);
     const project = useGardenProjectionEnabled();
+    const nativeRenderer = useThree((state) =>
+        isWebGpuRenderer(state.renderer),
+    );
+    const nativeResources = useMemo(() => {
+        if (!nativeRenderer) return undefined;
+        const geometry = actorGroundingShadowGeometry.clone();
+        const opacity = new InstancedBufferAttribute(
+            new Float32Array(actorGroundingShadowCapacity),
+            1,
+        ).setUsage(DynamicDrawUsage);
+        geometry.setAttribute('groundingOpacity', opacity);
+        return {
+            geometry,
+            opacity,
+            material: createNativeGroundingShadowMaterial(),
+        };
+    }, [nativeRenderer]);
+    useLayoutEffect(
+        () => () => {
+            nativeResources?.geometry.dispose();
+            nativeResources?.material.dispose();
+        },
+        [nativeResources],
+    );
     useLayoutEffect(() => {
         const root = meshRef.current;
         if (project && root)
@@ -312,147 +339,159 @@ function ActorGroundingShadowBatch({
         };
     }, [owner, registry]);
 
-    useFrame(({ clock }) => {
-        const mesh = meshRef.current;
-        if (!mesh) {
-            return;
-        }
-
-        const version = registry.getVersion();
-        const membershipVersion = registry.getMembershipVersion();
-        const matricesChanged =
-            lastVersionRef.current !== version ||
-            lastReceiversVersionRef.current !== receivers.version ||
-            !Object.is(lastSnowCoverageRef.current, snowCoverage) ||
-            lastLocalSnowCoverVersionRef.current !==
-                (localSnowCover?.getVersion() ?? -1);
-        if (matricesChanged) {
-            const tierSnowCoverage = resolveContactShadowSnowCoverage(
-                snowCoverage,
-                receivers.snowOverlayMinCoverage,
-            );
-            const entries = registry.getEntries();
-            const drawCount =
-                entries.length === 0
-                    ? 0
-                    : Math.max(...entries.map((entry) => entry.slot)) + 1;
-            const clearCount = Math.max(
-                previousDrawCountRef.current,
-                drawCount,
-            );
-            for (let slot = 0; slot < clearCount; slot += 1) {
-                mesh.setMatrixAt(slot, hiddenMatrix);
+    useFrame(
+        ({ elapsed: frameElapsed }) => {
+            const mesh = meshRef.current;
+            if (!mesh) {
+                return;
             }
 
-            let visibleCount = 0;
-            for (const entry of entries) {
-                const resolved = resolveGroundingShadow({
-                    profile:
-                        entry.kind === 'placement'
-                            ? entry.profile
-                            : actorGroundingShadowProfiles[entry.species],
+            const version = registry.getVersion();
+            const membershipVersion = registry.getMembershipVersion();
+            const matricesChanged =
+                lastVersionRef.current !== version ||
+                lastReceiversVersionRef.current !== receivers.version ||
+                !Object.is(lastSnowCoverageRef.current, snowCoverage) ||
+                lastLocalSnowCoverVersionRef.current !==
+                    (localSnowCover?.getVersion() ?? -1);
+            if (matricesChanged) {
+                const tierSnowCoverage = resolveContactShadowSnowCoverage(
                     snowCoverage,
-                    state: entry.state,
-                });
-                if (!resolved.visible) {
-                    continue;
+                    receivers.snowOverlayMinCoverage,
+                );
+                const entries = registry.getEntries();
+                const drawCount =
+                    entries.length === 0
+                        ? 0
+                        : Math.max(...entries.map((entry) => entry.slot)) + 1;
+                const clearCount = Math.max(
+                    previousDrawCountRef.current,
+                    drawCount,
+                );
+                for (let slot = 0; slot < clearCount; slot += 1) {
+                    mesh.setMatrixAt(slot, hiddenMatrix);
                 }
 
-                if (entry.kind !== 'placement') {
-                    visibleCount += 1;
-                }
-                // On known ground, rise above its snow as static blobs do.
-                const receiverSnow = receivers.lookup?.(
-                    resolved.x,
-                    resolved.z,
-                    entry.state.receiverY,
-                );
-                const lift = receiverSnow
-                    ? resolveContactShadowLift(
-                          Math.max(
-                              tierSnowCoverage,
-                              localSnowCover?.resolveCover(
-                                  resolved.x,
-                                  resolved.z,
-                              ) ?? 0,
-                          ),
-                          receiverSnow,
-                      )
-                    : null;
-                scratch.position.set(
-                    resolved.x,
-                    lift === null ? resolved.y : entry.state.receiverY + lift,
-                    resolved.z,
-                );
-                scratch.quaternion.setFromAxisAngle(upAxis, resolved.yaw);
-                scratch.scale.set(
-                    resolved.halfWidth,
-                    lift === null
-                        ? resolved.opacity
-                        : resolved.opacity *
-                              resolveContactShadowSnowStrength(
-                                  lift - contactShadowSurfaceLift,
+                nativeResources?.opacity.array.fill(0, 0, drawCount);
+                let visibleCount = 0;
+                for (const entry of entries) {
+                    const resolved = resolveGroundingShadow({
+                        profile:
+                            entry.kind === 'placement'
+                                ? entry.profile
+                                : actorGroundingShadowProfiles[entry.species],
+                        snowCoverage,
+                        state: entry.state,
+                    });
+                    if (!resolved.visible) {
+                        continue;
+                    }
+
+                    if (entry.kind !== 'placement') {
+                        visibleCount += 1;
+                    }
+                    // On known ground, rise above its snow as static blobs do.
+                    const receiverSnow = receivers.lookup?.(
+                        resolved.x,
+                        resolved.z,
+                        entry.state.receiverY,
+                    );
+                    const lift = receiverSnow
+                        ? resolveContactShadowLift(
+                              Math.max(
+                                  tierSnowCoverage,
+                                  localSnowCover?.resolveCover(
+                                      resolved.x,
+                                      resolved.z,
+                                  ) ?? 0,
                               ),
-                    resolved.halfLength,
+                              receiverSnow,
+                          )
+                        : null;
+                    scratch.position.set(
+                        resolved.x,
+                        lift === null
+                            ? resolved.y
+                            : entry.state.receiverY + lift,
+                        resolved.z,
+                    );
+                    scratch.quaternion.setFromAxisAngle(upAxis, resolved.yaw);
+                    scratch.scale.set(
+                        resolved.halfWidth,
+                        lift === null
+                            ? resolved.opacity
+                            : resolved.opacity *
+                                  resolveContactShadowSnowStrength(
+                                      lift - contactShadowSurfaceLift,
+                                  ),
+                        resolved.halfLength,
+                    );
+                    scratch.matrix.compose(
+                        scratch.position,
+                        scratch.quaternion,
+                        scratch.scale,
+                    );
+                    mesh.setMatrixAt(entry.slot, scratch.matrix);
+                    nativeResources?.opacity.setX(entry.slot, scratch.scale.y);
+                }
+
+                mesh.count = drawCount;
+                mesh.instanceMatrix.clearUpdateRanges();
+                if (drawCount > 0) {
+                    mesh.instanceMatrix.addUpdateRange(0, drawCount * 16);
+                    mesh.instanceMatrix.needsUpdate = true;
+                    if (nativeResources) {
+                        nativeResources.opacity.clearUpdateRanges();
+                        nativeResources.opacity.addUpdateRange(0, drawCount);
+                        nativeResources.opacity.needsUpdate = true;
+                    }
+                }
+
+                const stats = registry.getStats();
+                batchCountRef.current = stats.registeredCount > 0 ? 1 : 0;
+                placementPeakCountRef.current = Math.max(
+                    placementPeakCountRef.current,
+                    stats.placementRegisteredCount,
                 );
-                scratch.matrix.compose(
-                    scratch.position,
-                    scratch.quaternion,
-                    scratch.scale,
-                );
-                mesh.setMatrixAt(entry.slot, scratch.matrix);
+                previousDrawCountRef.current = drawCount;
+                visibleCountRef.current = visibleCount;
+                lastReceiversVersionRef.current = receivers.version;
+                lastSnowCoverageRef.current = snowCoverage;
+                lastLocalSnowCoverVersionRef.current =
+                    localSnowCover?.getVersion() ?? -1;
+                lastVersionRef.current = version;
+                profileReportPendingRef.current = true;
             }
 
-            mesh.count = drawCount;
-            mesh.instanceMatrix.clearUpdateRanges();
-            if (drawCount > 0) {
-                mesh.instanceMatrix.addUpdateRange(0, drawCount * 16);
-                mesh.instanceMatrix.needsUpdate = true;
+            // Structural counts identify the buffer just written above. Keeping
+            // them behind the motion-statistics throttle makes readiness stale.
+            if (
+                profileReportPendingRef.current &&
+                (membershipVersion !== lastReportedMembershipRef.current ||
+                    frameElapsed - lastProfileReportAtRef.current >=
+                        actorGroundingShadowProfileReportIntervalSeconds)
+            ) {
+                lastReportedMembershipRef.current = membershipVersion;
+                lastProfileReportAtRef.current = frameElapsed;
+                profileReportPendingRef.current = false;
+                reportActorGroundingShadowProfile({
+                    batchCount: batchCountRef.current,
+                    owner,
+                    placementPeakCount: placementPeakCountRef.current,
+                    registry,
+                    visibleCount: visibleCountRef.current,
+                });
             }
-
-            const stats = registry.getStats();
-            batchCountRef.current = stats.registeredCount > 0 ? 1 : 0;
-            placementPeakCountRef.current = Math.max(
-                placementPeakCountRef.current,
-                stats.placementRegisteredCount,
-            );
-            previousDrawCountRef.current = drawCount;
-            visibleCountRef.current = visibleCount;
-            lastReceiversVersionRef.current = receivers.version;
-            lastSnowCoverageRef.current = snowCoverage;
-            lastLocalSnowCoverVersionRef.current =
-                localSnowCover?.getVersion() ?? -1;
-            lastVersionRef.current = version;
-            profileReportPendingRef.current = true;
-        }
-
-        // Structural counts identify the buffer just written above. Keeping
-        // them behind the motion-statistics throttle makes readiness stale.
-        if (
-            profileReportPendingRef.current &&
-            (membershipVersion !== lastReportedMembershipRef.current ||
-                clock.elapsedTime - lastProfileReportAtRef.current >=
-                    actorGroundingShadowProfileReportIntervalSeconds)
-        ) {
-            lastReportedMembershipRef.current = membershipVersion;
-            lastProfileReportAtRef.current = clock.elapsedTime;
-            profileReportPendingRef.current = false;
-            reportActorGroundingShadowProfile({
-                batchCount: batchCountRef.current,
-                owner,
-                placementPeakCount: placementPeakCountRef.current,
-                registry,
-                visibleCount: visibleCountRef.current,
-            });
-        }
-    }, -10);
+        },
+        { priority: 10 },
+    );
 
     return (
         <instancedMesh
             ref={meshRef}
             args={[
-                actorGroundingShadowGeometry,
-                actorGroundingShadowMaterial,
+                nativeResources?.geometry ?? actorGroundingShadowGeometry,
+                nativeResources?.material ?? actorGroundingShadowMaterial,
                 actorGroundingShadowCapacity,
             ]}
             castShadow={false}

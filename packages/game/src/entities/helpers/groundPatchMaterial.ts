@@ -158,26 +158,36 @@ const groundPatchPresets = {
     },
 } satisfies Record<GroundPatchSurface, GroundPatchPreset>;
 
-const maxWetPatchCount = 48;
+export const maxWetPatchCount = 48;
 const emptyWetPatches: readonly GroundPatchWetPatch[] = [];
 const staticGroundPatchShaderHookPairs = new WeakMap<
     Material['onBeforeCompile'],
     Material['customProgramCacheKey']
 >();
 
-const dryGroundPatchShaders = new WeakMap<
+const groundPatchShaders = new WeakMap<
     Material['onBeforeCompile'],
     {
         cacheKey: Material['customProgramCacheKey'];
         preset: GroundPatchPreset;
         vertexPattern: boolean;
+        options: GroundPatchOptions;
     }
 >();
 
 /** The authored base pattern for a dry standard material. Callback identity
  * follows stock packet clones and rejects arbitrary shader decorators. */
 export function readDryGroundPatchShader(hooks: MaterialShaderHooks) {
-    const pattern = dryGroundPatchShaders.get(hooks.onBeforeCompile);
+    const pattern = readGroundPatchShader(hooks);
+    return pattern &&
+        !pattern.options.frost &&
+        !pattern.options.wetPatches?.length
+        ? pattern
+        : undefined;
+}
+
+export function readGroundPatchShader(hooks: MaterialShaderHooks) {
+    const pattern = groundPatchShaders.get(hooks.onBeforeCompile);
     return pattern?.cacheKey === hooks.customProgramCacheKey
         ? pattern
         : undefined;
@@ -701,11 +711,12 @@ export function applyGroundPatchMaterial(
         onBeforeCompile,
         customProgramCacheKey,
     );
-    if (stockSource && !hasWetPatches && !options.frost) {
-        dryGroundPatchShaders.set(onBeforeCompile, {
+    if (stockSource) {
+        groundPatchShaders.set(onBeforeCompile, {
             cacheKey: customProgramCacheKey,
             preset,
             vertexPattern,
+            options,
         });
     }
     if (baseHookSignature) {

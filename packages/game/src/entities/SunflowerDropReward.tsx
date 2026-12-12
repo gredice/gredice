@@ -159,7 +159,7 @@ function SunflowerDropAtPlacement({
         };
     }, [landingApi, reduceMotion]);
 
-    useFrame(({ clock }) => {
+    useFrame(({ elapsed: frameElapsed }) => {
         const reward = rewardRef.current;
         if (!reward) {
             return;
@@ -171,7 +171,7 @@ function SunflowerDropAtPlacement({
             return;
         }
 
-        const elapsedTime = fixedTimeSeconds ?? clock.elapsedTime;
+        const elapsedTime = fixedTimeSeconds ?? frameElapsed;
         const bounce =
             ((Math.sin(elapsedTime * sunflowerDropBounceSpeed + drop.phase) +
                 1) /

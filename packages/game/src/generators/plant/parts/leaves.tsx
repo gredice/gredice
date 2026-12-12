@@ -1,8 +1,10 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import CSM from 'three-custom-shader-material';
+import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
 import type {
@@ -33,6 +35,7 @@ import {
     PLANT_LEAF_SPECULAR_INTENSITY,
     resolvePlantPartCastShadow,
 } from '../lib/plantPartRendering';
+import { NativePlantPartMaterial } from './NativePlantPartMaterial';
 
 interface LeavesProps {
     bounds?: PackedPlantBounds;
@@ -66,6 +69,7 @@ export function Leaves({
     const instanceCount = packed?.count ?? matrices.length;
     const instanceCapacity = instanceCount;
     const shouldCastShadow = resolvePlantPartCastShadow(castShadow);
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const swayUniforms = usePlantSway(`${seed}-leaves`, {
         breathSeed: seed,
         amplitude: 0.11,
@@ -177,17 +181,27 @@ export function Leaves({
             args={[geometry, undefined, instanceCapacity]}
             castShadow={shouldCastShadow}
         >
-            <CSM
-                baseMaterial={THREE.MeshPhysicalMaterial}
-                vertexShader={leafColorVertexShader}
-                fragmentShader={leafColorFragmentShader}
-                uniforms={swayUniforms}
-                color="#ffffff"
-                side={THREE.DoubleSide}
-                roughness={PLANT_LEAF_ROUGHNESS}
-                metalness={0}
-                specularIntensity={PLANT_LEAF_SPECULAR_INTENSITY}
-            />
+            {native ? (
+                <NativePlantPartMaterial
+                    foliage
+                    color="#fff"
+                    roughness={PLANT_LEAF_ROUGHNESS}
+                    side={THREE.DoubleSide}
+                    uniforms={swayUniforms}
+                />
+            ) : (
+                <CSM
+                    baseMaterial={THREE.MeshPhysicalMaterial}
+                    vertexShader={leafColorVertexShader}
+                    fragmentShader={leafColorFragmentShader}
+                    uniforms={swayUniforms}
+                    color="#ffffff"
+                    side={THREE.DoubleSide}
+                    roughness={PLANT_LEAF_ROUGHNESS}
+                    metalness={0}
+                    specularIntensity={PLANT_LEAF_SPECULAR_INTENSITY}
+                />
+            )}
         </instancedMesh>
     );
 }

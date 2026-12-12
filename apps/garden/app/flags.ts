@@ -82,3 +82,14 @@ export const enableGardenAvatarFlag = flag<boolean>({
     defaultValue: false,
     options: booleanFlagOptions,
 });
+
+export const enableGardenWebGpuFlag = flag<boolean>({
+    key: 'enableGardenWebGpu',
+    description:
+        'Test the native WebGPU garden renderer with WebGL 2 fallback.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});

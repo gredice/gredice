@@ -1,4 +1,4 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas } from '@react-three/fiber/legacy';
 import { useMemo } from 'react';
 import { SceneTimeProvider } from '../src/scene/SceneTime';
 import { Stars } from '../src/scene/Stars';

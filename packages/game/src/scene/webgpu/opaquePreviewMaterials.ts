@@ -1,16 +1,32 @@
-import { Color, Material, MeshStandardMaterial } from 'three';
+import { Color, Material, MeshStandardMaterial, Vector4 } from 'three';
 import {
     color,
+    Fn,
+    float,
+    Loop,
     materialColor,
+    materialRoughness,
+    mix,
+    output,
     positionWorld,
+    uniformArray,
     varying,
+    vec2,
+    vec3,
+    vec4,
     wgsl,
     wgslFn,
 } from 'three/tsl';
 import { ConvertNode, MeshStandardNodeMaterial } from 'three/webgpu';
-import { readDryGroundPatchShader } from '../../entities/helpers/groundPatchMaterial';
+import {
+    type GroundPatchOptions,
+    maxWetPatchCount,
+    readDryGroundPatchShader,
+    readGroundPatchShader,
+} from '../../entities/helpers/groundPatchMaterial';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from '../cloudShadowAttenuation';
 import { unwrapInactiveMaterialShaders } from '../inactiveMaterialShader';
+import { nativeFrostSurface } from './nativeFrostSurface';
 import type { createOpaquePreviewLighting } from './opaquePreviewLighting';
 
 // The same world-space masks as groundPatchMaterial's GLSL. Three supplies
@@ -189,7 +205,14 @@ export function createOpaquePreviewMaterial(
     const material =
         lighting?.createMaterial(source) ?? new MeshStandardNodeMaterial();
     if (!lighting) MeshStandardMaterial.prototype.copy.call(material, source);
-    const { preset, vertexPattern } = ground;
+    material.colorNode = createGroundPatchColorNode(ground);
+    return material;
+}
+
+function createGroundPatchColorNode({
+    preset,
+    vertexPattern,
+}: NonNullable<ReturnType<typeof readGroundPatchShader>>) {
     const groundMasks = groundPatchMasks({
         p: positionWorld,
         mode: preset.mode,
@@ -202,6 +225,88 @@ export function createOpaquePreviewMaterial(
         lightStrength: preset.lightStrength,
         darkStrength: preset.darkStrength,
     });
-    material.colorNode = new ConvertNode<'vec4'>(patched, 'vec4');
+    return new ConvertNode<'vec4'>(patched, 'vec4');
+}
+
+const groundWetMottle = wgslFn(
+    `
+fn grediceGroundWetMottle(world: vec3f, index: f32) -> f32 {
+    return 0.74 + grediceGroundPatchFbm(world * vec3f(9.0, 1.7, 9.0) + vec3f(index * 2.9, 4.2, 7.3)) * 0.26;
+}`,
+    [groundPatchNoise],
+);
+
+function createGroundWetNode(
+    wetPatches: NonNullable<GroundPatchOptions['wetPatches']>,
+    strength: number,
+) {
+    const patches = wetPatches.slice(0, maxWetPatchCount);
+    const footprints = uniformArray<'vec4'>(
+        patches.map((patch) => new Vector4(...patch.center, ...patch.halfSize)),
+        'vec4',
+    );
+    const weight = uniformArray<'float'>(
+        patches.map((patch) => patch.strength ?? 1),
+        'float',
+    );
+    return new ConvertNode<'vec2'>(
+        Fn(() => {
+            const tint = float(0).toVar();
+            const coverage = float(0).toVar();
+            Loop(patches.length, ({ i }) => {
+                const box = new ConvertNode<'vec4'>(
+                    footprints.element(i),
+                    'vec4',
+                );
+                const normalized = positionWorld.xz
+                    .sub(box.xy)
+                    .abs()
+                    .div(box.zw.max(0.001));
+                const footprint = normalized.x
+                    .max(normalized.y)
+                    .smoothstep(0.58, 1)
+                    .oneMinus();
+                const amount = float(weight.element(i));
+                const mottled = new ConvertNode<'float'>(
+                    groundWetMottle({ world: positionWorld, index: float(i) }),
+                    'float',
+                );
+                tint.assign(tint.max(footprint.mul(mottled).mul(amount)));
+                coverage.assign(
+                    coverage.max(footprint.mul(amount.step(0.001))),
+                );
+            });
+            return vec2(tint.mul(strength).clamp(0, 1), coverage);
+        })(),
+        'vec2',
+    );
+}
+
+export function createNativeGroundPatchMaterial(source: Material) {
+    if (!(source instanceof MeshStandardMaterial)) return undefined;
+    const hooks = getMaterialShaderHooksWithoutCloudShadowAttenuation(source);
+    const ground = readGroundPatchShader(unwrapInactiveMaterialShaders(hooks));
+    if (!ground) return undefined;
+    const material = new MeshStandardNodeMaterial();
+    MeshStandardMaterial.prototype.copy.call(material, source);
+    const { frost, wetPatches, wetColor, wetStrength } = ground.options;
+    const patch = createGroundPatchColorNode(ground);
+    const wet = wetPatches?.length
+        ? createGroundWetNode(wetPatches, wetStrength ?? 0.92)
+        : vec2(0);
+    const base = wetPatches?.length
+        ? mix(patch.rgb, color(new Color(wetColor ?? '#2f241d')), wet.x)
+        : patch.rgb;
+    if (frost) {
+        const rime = nativeFrostSurface(frost, base, wet.y);
+        material.colorNode = vec4(rime.base, patch.a);
+        material.roughnessNode = materialRoughness.mix(0.85, rime.matte);
+        material.outputNode = vec4(
+            mix(output.rgb, vec3(1.15, 1.25, 1.4), rime.shine),
+            output.a,
+        );
+    } else {
+        material.colorNode = vec4(base, patch.a);
+    }
     return material;
 }

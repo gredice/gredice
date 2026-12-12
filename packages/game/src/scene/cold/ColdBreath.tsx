@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
     Color,
@@ -17,6 +17,8 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../SceneTime';
+import { isWebGpuRenderer } from '../sceneRenderer';
+import { createNativeColdBreath } from '../webgpu/nativeVapour';
 import { useBreathSources } from './BreathSources';
 import { breathCaps, getBreathCycle } from './coldWeather';
 
@@ -56,19 +58,23 @@ export function ColdBreath({
         visible &&
         !reducedMotion &&
         sources.length > 0;
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const mesh = useMemo(() => {
         const geometry = new PlaneGeometry(1, 1);
-        const material = new ShaderMaterial({
-            transparent: true,
-            depthWrite: false,
-            uniforms: { strength: { value: 0 } },
-            vertexShader: `varying vec2 vUv; varying float vAlpha;
+        const uniforms = { strength: { value: 0 } };
+        const material = native
+            ? createNativeColdBreath(uniforms)
+            : new ShaderMaterial({
+                  transparent: true,
+                  depthWrite: false,
+                  uniforms,
+                  vertexShader: `varying vec2 vUv; varying float vAlpha;
                 void main() { vUv = uv; vAlpha = instanceColor.r;
                     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-            fragmentShader: `uniform float strength; varying vec2 vUv; varying float vAlpha;
+                  fragmentShader: `uniform float strength; varying vec2 vUv; varying float vAlpha;
                 void main() { float soft = 1.0 - smoothstep(0.12, 0.5, length(vUv - 0.5));
                     gl_FragColor = vec4(vec3(0.88, 0.94, 1.0), soft * vAlpha * strength); }`,
-        });
+              });
         const batch = new InstancedMesh(
             geometry,
             material,
@@ -82,7 +88,7 @@ export function ColdBreath({
         batch.frustumCulled = false;
         batch.raycast = () => undefined;
         return batch;
-    }, [capacity]);
+    }, [capacity, native]);
     const reportedCount = useRef(-1);
     const scratch = useMemo(
         () => ({ transform: new Object3D(), position: new Vector3() }),
@@ -110,6 +116,7 @@ export function ColdBreath({
     );
     useFrame(({ camera }) => {
         mesh.count = 0;
+        let exhaling = false;
         if (active) {
             mesh.material.uniforms.strength.value = strength;
             for (const source of selectedSources) {
@@ -138,12 +145,15 @@ export function ColdBreath({
                 scratch.transform.scale.setScalar(cycle.size);
                 scratch.transform.updateMatrix();
                 mesh.setMatrixAt(mesh.count, scratch.transform.matrix);
+                if (cycle.opacity > 0) exhaling = true;
                 mesh.instanceColor?.setX(mesh.count, cycle.opacity);
                 mesh.count++;
             }
             mesh.instanceMatrix.needsUpdate = true;
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         }
+        // Skip the native backdrop copy between breaths.
+        if (native) mesh.visible = exhaling;
         if (reportedCount.current !== mesh.count) {
             reportedCount.current = mesh.count;
             updateGameProfileMetadata({ coldBreathCount: mesh.count });

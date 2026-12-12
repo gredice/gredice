@@ -63,18 +63,21 @@ export function usePrecipitationFieldPosition({
         updateFieldPosition,
     ]);
 
-    useFrame(({ camera }) => {
-        if (!followCamera || avatarView === 'overview') {
-            return;
-        }
+    useFrame(
+        ({ camera }) => {
+            if (!followCamera || avatarView === 'overview') {
+                return;
+            }
 
-        const position = resolvePrecipitationFieldPosition({
-            activeCameraPosition: camera.position,
-            avatarView,
-            followCamera,
-        });
-        if (position) {
-            updateFieldPosition(position);
-        }
-    }, -90);
+            const position = resolvePrecipitationFieldPosition({
+                activeCameraPosition: camera.position,
+                avatarView,
+                followCamera,
+            });
+            if (position) {
+                updateFieldPosition(position);
+            }
+        },
+        { priority: 90 },
+    );
 }

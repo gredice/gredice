@@ -82,7 +82,7 @@ export function AutumnPartLeafBatch({
         writeMatrices();
         return () => onCount(variant, 0);
     }, [onCount, variant, writeMatrices]);
-    useFrame(writeMatrices, -1);
+    useFrame(writeMatrices, { priority: 1 });
     return (
         <instancedMesh
             ref={ref}

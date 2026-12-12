@@ -1796,116 +1796,124 @@ function StaticOpaqueSceneCacheRenderer({
         });
     };
 
-    useFrame(() => {
-        const now = performance.now();
-        const stageStartupMeshes = prepareStartupShaders(now);
-        const startupLiveDraw =
-            stageStartupMeshes || initialReveal?.needsFullFrame;
-        renderStaticOpaqueSceneCacheFrame({
-            enabled,
-            canRenderCache: (nowMs) =>
-                !startupLiveDraw &&
-                isStaticOpaqueSceneCacheBenefitAllowed(
-                    benefitRef.current,
-                    nowMs,
-                ),
-            gpuTimer,
-            nowMs: now,
-            consumeGpuSamples,
-            renderCache: renderCacheFrame,
-            prepareLive: () => {
-                // Switching back to live releases cache targets without any
-                // registry, lighting, geometry or material traversal.
-                releaseStaticOpaqueSceneCacheTargets(cacheTargets);
-                if (
-                    (!enabled || startupLiveDraw) &&
-                    cacheWasEnabledRef.current
-                ) {
-                    runtimeRef.current = createStaticOpaqueSceneCacheRuntime();
-                    benefitRef.current = restartStaticOpaqueSceneCacheBenefit(
+    useFrame(
+        () => {
+            const now = performance.now();
+            const stageStartupMeshes = prepareStartupShaders(now);
+            const startupLiveDraw =
+                stageStartupMeshes || initialReveal?.needsFullFrame;
+            renderStaticOpaqueSceneCacheFrame({
+                enabled,
+                canRenderCache: (nowMs) =>
+                    !startupLiveDraw &&
+                    isStaticOpaqueSceneCacheBenefitAllowed(
                         benefitRef.current,
-                    );
-                    signaturePartsRef.current = null;
-                    replayStatusRef.current = 'disabled';
-                    cacheWasEnabledRef.current = false;
-                }
-            },
-            renderLive: () => {
-                const previousInfoAutoReset = gl.info.autoReset;
-                gl.info.autoReset = false;
-                gl.info.reset();
-                const restoreStartupMeshes = stageStartupMeshes?.();
-                try {
-                    renderLiveScene({ camera, gl, scene });
-                } finally {
-                    restoreStartupMeshes?.();
-                    gl.info.autoReset = previousInfoAutoReset;
-                }
-                countersRef.current.liveFrames += 1;
-                if (enabled) countersRef.current.bypassFrames += 1;
-            },
-            publishLive: () => {
-                const diagnostics = {
-                    staticOpaqueSceneCachePeakTargetBytes:
-                        peakTargetBytesRef.current,
-                    staticOpaqueSceneCacheBudgetBytes: budget.bytes,
-                    staticOpaqueSceneCacheBudgetSource: budget.source,
-                    staticOpaqueSceneCacheGpuSampleCount:
-                        gpuSampleCountRef.current,
-                    staticOpaqueSceneCacheGpuTimingSupported:
-                        gpuTimer.supported,
-                    staticOpaqueSceneCacheLiveFrameCount:
-                        countersRef.current.liveFrames,
-                };
-                if (!enabled) {
-                    updateGameProfileMetadata(
-                        buildStaticOpaqueSceneCacheObservedLiveMetadata(
+                        nowMs,
+                    ),
+                gpuTimer,
+                nowMs: now,
+                consumeGpuSamples,
+                renderCache: renderCacheFrame,
+                prepareLive: () => {
+                    // Switching back to live releases cache targets without any
+                    // registry, lighting, geometry or material traversal.
+                    releaseStaticOpaqueSceneCacheTargets(cacheTargets);
+                    if (
+                        (!enabled || startupLiveDraw) &&
+                        cacheWasEnabledRef.current
+                    ) {
+                        runtimeRef.current =
+                            createStaticOpaqueSceneCacheRuntime();
+                        benefitRef.current =
+                            restartStaticOpaqueSceneCacheBenefit(
+                                benefitRef.current,
+                            );
+                        signaturePartsRef.current = null;
+                        replayStatusRef.current = 'disabled';
+                        cacheWasEnabledRef.current = false;
+                    }
+                },
+                renderLive: () => {
+                    const previousInfoAutoReset = gl.info.autoReset;
+                    gl.info.autoReset = false;
+                    gl.info.reset();
+                    const restoreStartupMeshes = stageStartupMeshes?.();
+                    try {
+                        renderLiveScene({ camera, gl, scene });
+                    } finally {
+                        restoreStartupMeshes?.();
+                        gl.info.autoReset = previousInfoAutoReset;
+                    }
+                    countersRef.current.liveFrames += 1;
+                    if (enabled) countersRef.current.bypassFrames += 1;
+                },
+                publishLive: () => {
+                    const diagnostics = {
+                        staticOpaqueSceneCachePeakTargetBytes:
+                            peakTargetBytesRef.current,
+                        staticOpaqueSceneCacheBudgetBytes: budget.bytes,
+                        staticOpaqueSceneCacheBudgetSource: budget.source,
+                        staticOpaqueSceneCacheGpuSampleCount:
+                            gpuSampleCountRef.current,
+                        staticOpaqueSceneCacheGpuTimingSupported:
+                            gpuTimer.supported,
+                        staticOpaqueSceneCacheLiveFrameCount:
+                            countersRef.current.liveFrames,
+                    };
+                    if (!enabled) {
+                        updateGameProfileMetadata(
+                            buildStaticOpaqueSceneCacheObservedLiveMetadata(
+                                diagnostics,
+                            ),
+                        );
+                        return;
+                    }
+                    const snapshot = registry.getSnapshot();
+                    const counters = countersRef.current;
+                    updateGameProfileMetadata({
+                        ...buildStaticOpaqueSceneCacheRejectedMetadata(
                             diagnostics,
+                            benefitRef.current,
                         ),
-                    );
-                    return;
-                }
-                const snapshot = registry.getSnapshot();
-                const counters = countersRef.current;
-                updateGameProfileMetadata({
-                    ...buildStaticOpaqueSceneCacheRejectedMetadata(
-                        diagnostics,
-                        benefitRef.current,
-                    ),
-                    staticOpaqueSceneCacheBaseTerrainLayer: resolveLayerState(
-                        'base-terrain',
-                        snapshot.boundaries,
-                        snapshot.liveBoundaries,
-                        false,
-                    ),
-                    staticOpaqueSceneCacheStaticPropsLayer: resolveLayerState(
-                        'static-props',
-                        snapshot.boundaries,
-                        snapshot.liveBoundaries,
-                        false,
-                    ),
-                    staticOpaqueSceneCacheLiveBoundaryCount:
-                        snapshot.boundaries.length +
-                        snapshot.liveBoundaries.length,
-                    staticOpaqueSceneCacheBypassFrameCount:
-                        counters.bypassFrames,
-                    staticOpaqueSceneCacheCaptureCount: counters.captures,
-                    staticOpaqueSceneCacheCompositePassCount:
-                        counters.compositePasses,
-                    staticOpaqueSceneCacheHitFrameCount: counters.hitFrames,
-                    staticOpaqueSceneCacheInvalidationCount:
-                        counters.invalidations,
-                    staticOpaqueSceneCacheLastInvalidationReason:
-                        counters.lastInvalidationReason,
-                    staticOpaqueSceneCacheProbeFrameCount: counters.probeFrames,
-                    staticOpaqueSceneCacheSavedSubmissionCount:
-                        counters.savedSubmissions,
-                    staticOpaqueSceneCacheSavedTriangleCount:
-                        counters.savedTriangles,
-                });
-            },
-        });
-    }, 1);
+                        staticOpaqueSceneCacheBaseTerrainLayer:
+                            resolveLayerState(
+                                'base-terrain',
+                                snapshot.boundaries,
+                                snapshot.liveBoundaries,
+                                false,
+                            ),
+                        staticOpaqueSceneCacheStaticPropsLayer:
+                            resolveLayerState(
+                                'static-props',
+                                snapshot.boundaries,
+                                snapshot.liveBoundaries,
+                                false,
+                            ),
+                        staticOpaqueSceneCacheLiveBoundaryCount:
+                            snapshot.boundaries.length +
+                            snapshot.liveBoundaries.length,
+                        staticOpaqueSceneCacheBypassFrameCount:
+                            counters.bypassFrames,
+                        staticOpaqueSceneCacheCaptureCount: counters.captures,
+                        staticOpaqueSceneCacheCompositePassCount:
+                            counters.compositePasses,
+                        staticOpaqueSceneCacheHitFrameCount: counters.hitFrames,
+                        staticOpaqueSceneCacheInvalidationCount:
+                            counters.invalidations,
+                        staticOpaqueSceneCacheLastInvalidationReason:
+                            counters.lastInvalidationReason,
+                        staticOpaqueSceneCacheProbeFrameCount:
+                            counters.probeFrames,
+                        staticOpaqueSceneCacheSavedSubmissionCount:
+                            counters.savedSubmissions,
+                        staticOpaqueSceneCacheSavedTriangleCount:
+                            counters.savedTriangles,
+                    });
+                },
+            });
+        },
+        { phase: 'render', priority: -1 },
+    );
 
     return null;
 }

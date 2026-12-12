@@ -102,7 +102,7 @@ function GardenVisitorActor({
         [model.shadowOnlyMaterial],
     );
 
-    useFrame(({ clock, gl }, frameDelta) => {
+    useFrame(({ elapsed: frameElapsed, gl }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor) {
             return;
@@ -157,7 +157,7 @@ function GardenVisitorActor({
             crouchAmount: crouchAmountRef.current,
             delta,
             distanceWalked: distanceWalkedRef.current,
-            elapsed: clock.elapsedTime,
+            elapsed: frameElapsed,
             grounded: targetGroundedRef.current,
             headPitch: targetHeadPitchRef.current,
             rig: model.rig,

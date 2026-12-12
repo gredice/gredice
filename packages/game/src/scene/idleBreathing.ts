@@ -4,13 +4,19 @@ import {
     type IUniform,
     Material,
     Mesh,
+    MeshStandardMaterial,
     type Object3D,
     ShaderMaterial,
     Vector3,
 } from 'three';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
 import { registerInactiveMaterialShader } from './inactiveMaterialShader';
 import { getModelLodMaterialSource } from './modelLod/modelLodMaterialOwnership';
+import {
+    createNativeIdleBreathingMaterial,
+    isNativeIdleBreathingMaterial,
+} from './webgpu/nativeIdleBreathing';
 
 /**
  * Idle breathing for living things (GAME_ART.md, "Motion"): a slow stretch of
@@ -388,7 +394,14 @@ function cloneWithShaderHooks(material: Material) {
 export function createIdleBreathingMaterial(
     material: Material,
     uniforms: IdleBreathingUniforms,
+    webgpu = false,
 ) {
+    if (webgpu) {
+        return material instanceof MeshStandardMaterial ||
+            material instanceof MeshStandardNodeMaterial
+            ? createNativeIdleBreathingMaterial(material, uniforms)
+            : material.clone();
+    }
     const copy = cloneWithShaderHooks(material);
     bindIdleBreathingMaterial(copy, uniforms);
     return copy;
@@ -527,6 +540,7 @@ function bindSubtreeMaterial(
     uniforms: IdleBreathingWorldUniforms,
     bindings: IdleBreathingSubtreeBindings,
     bound: WeakSet<Material>,
+    webgpu: boolean,
 ) {
     // LOD fade draws inherit their source's hooks and need their material
     // identity to restore it. Inspector wireframes are shared by all entities.
@@ -537,13 +551,25 @@ function bindSubtreeMaterial(
     // already breathes about its instance must not breathe twice.
     if (
         material instanceof ShaderMaterial ||
+        (material instanceof MeshStandardNodeMaterial &&
+            isNativeIdleBreathingMaterial(material)) ||
         instanceBreathingMaterials.has(material)
     )
         return material;
     const existing = bindings.get(material);
     if (existing) return existing.material;
     let binding: IdleBreathingMaterialBinding;
-    if (isElementOwnedMaterial(material)) {
+    if (webgpu) {
+        if (
+            !(
+                material instanceof MeshStandardMaterial ||
+                material instanceof MeshStandardNodeMaterial
+            )
+        )
+            return material;
+        const copy = createNativeIdleBreathingMaterial(material, uniforms);
+        binding = { material: copy, release: () => copy.dispose() };
+    } else if (isElementOwnedMaterial(material)) {
         binding = {
             material,
             release: bindIdleBreathingWorldMaterial(material, uniforms),
@@ -569,6 +595,7 @@ export function bindIdleBreathingSubtree(
     bindings: IdleBreathingSubtreeBindings,
     bound: WeakSet<Material>,
     parts?: readonly string[],
+    webgpu = false,
 ) {
     root.traverse((object) => {
         if (!(object instanceof Mesh)) return;
@@ -583,6 +610,7 @@ export function bindIdleBreathingSubtree(
                     uniforms,
                     bindings,
                     bound,
+                    webgpu,
                 );
                 changed ||= result !== entry;
                 return result;
@@ -591,7 +619,13 @@ export function bindIdleBreathingSubtree(
             return;
         }
         if (!(material instanceof Material)) return;
-        const result = bindSubtreeMaterial(material, uniforms, bindings, bound);
+        const result = bindSubtreeMaterial(
+            material,
+            uniforms,
+            bindings,
+            bound,
+            webgpu,
+        );
         if (result !== material) object.material = result;
     });
 }

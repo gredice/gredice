@@ -1,4 +1,4 @@
-import { type RootState, useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -26,6 +26,7 @@ import {
     NoBlending,
     type Object3D,
     OrthographicCamera,
+    PerspectiveCamera,
     PlaneGeometry,
     RedFormat,
     Scene,
@@ -39,8 +40,18 @@ import {
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { usePrefersReducedMotion } from '../../scene/IdleBreathingMotion';
 import { useSceneRenderRequest, useSceneResume } from '../../scene/SceneTime';
+import {
+    isWebGpuRenderer,
+    type SceneRenderer,
+} from '../../scene/sceneRenderer';
 import { useSpring } from '../../scene/sceneSpring';
 import { useSceneAfterFrame } from '../../scene/useSceneAfterFrame';
+import {
+    createNativeOutlineComposite,
+    createNativeOutlineHorizontal,
+    maxOutlineThickness,
+    unreachableSquaredDistance,
+} from '../../scene/webgpu/nativeHoverOutlineMaterials';
 import {
     type BouncePivot,
     hoverPopConfig,
@@ -61,8 +72,6 @@ import {
 // Reserved exclusively for transient mask rendering. Authored scene objects
 // must not enable this layer, or they would become part of the outline mask.
 const hoverOutlineLayer = 29;
-const maxOutlineThickness = 12;
-const unreachableSquaredDistance = 255;
 
 type HoverOutlineTarget = {
     active: boolean;
@@ -426,6 +435,15 @@ function setLayerMask(objects: Object3D[], layer: number) {
     };
 }
 
+function saveRenderTarget(renderer: SceneRenderer) {
+    if (isWebGpuRenderer(renderer)) {
+        const target = renderer.getRenderTarget();
+        return () => renderer.setRenderTarget(target);
+    }
+    const target = renderer.getRenderTarget();
+    return () => renderer.setRenderTarget(target);
+}
+
 function renderMask({
     camera,
     gl,
@@ -436,7 +454,7 @@ function renderMask({
     targets,
 }: {
     camera: Camera;
-    gl: RootState['gl'];
+    gl: SceneRenderer;
     maskMaterial: MeshBasicMaterial;
     region: HoverOutlineRegion;
     renderTarget: WebGLRenderTarget;
@@ -450,22 +468,49 @@ function renderMask({
     const previousCameraLayers = camera.layers.mask;
     const previousOverrideMaterial = scene.overrideMaterial;
     const previousBackground = scene.background;
-    const previousRenderTarget = gl.getRenderTarget();
+    const restoreRenderTarget = saveRenderTarget(gl);
     const previousClearAlpha = gl.getClearAlpha();
     const previousAutoClear = gl.autoClear;
     const previousClearColor = gl.getClearColor(new Color());
+    const native = isWebGpuRenderer(gl);
+    const cropCamera =
+        native &&
+        (camera instanceof OrthographicCamera ||
+            camera instanceof PerspectiveCamera)
+            ? camera
+            : null;
+    const previousView = cropCamera?.view ? { ...cropCamera.view } : null;
+    const previousAspect =
+        cropCamera instanceof PerspectiveCamera ? cropCamera.aspect : undefined;
 
     try {
         camera.layers.set(hoverOutlineLayer);
         scene.background = null;
         scene.overrideMaterial = maskMaterial;
         gl.autoClear = false;
-        renderTarget.viewport.set(
-            -region.crop.x,
-            -region.crop.y,
-            region.drawingBuffer.width,
-            region.drawingBuffer.height,
-        );
+        if (cropCamera) {
+            cropCamera.setViewOffset(
+                region.drawingBuffer.width,
+                region.drawingBuffer.height,
+                region.crop.x,
+                region.drawingBuffer.height - region.crop.maxY,
+                region.crop.width,
+                region.crop.height,
+            );
+            renderTarget.viewport.set(
+                0,
+                0,
+                region.crop.width,
+                region.crop.height,
+            );
+        } else {
+            renderTarget.viewport.set(
+                -region.crop.x,
+                -region.crop.y,
+                region.drawingBuffer.width,
+                region.drawingBuffer.height,
+            );
+        }
         renderTarget.scissor.set(0, 0, region.crop.width, region.crop.height);
         renderTarget.scissorTest = true;
         gl.setRenderTarget(renderTarget);
@@ -473,11 +518,21 @@ function renderMask({
         gl.clear(true, false, false);
         gl.render(scene, camera);
     } finally {
+        if (cropCamera) {
+            cropCamera.view = previousView;
+            if (
+                cropCamera instanceof PerspectiveCamera &&
+                previousAspect !== undefined
+            ) {
+                cropCamera.aspect = previousAspect;
+            }
+            cropCamera.updateProjectionMatrix();
+        }
         restoreLayers();
         camera.layers.mask = previousCameraLayers;
         scene.background = previousBackground;
         scene.overrideMaterial = previousOverrideMaterial;
-        gl.setRenderTarget(previousRenderTarget);
+        restoreRenderTarget();
         gl.setClearColor(previousClearColor, previousClearAlpha);
         gl.autoClear = previousAutoClear;
     }
@@ -493,8 +548,8 @@ function renderHorizontalDistance({
     scene,
 }: {
     camera: OrthographicCamera;
-    gl: RootState['gl'];
-    material: ShaderMaterial;
+    gl: SceneRenderer;
+    material: Material;
     mesh: Mesh;
     region: HoverOutlineRegion;
     renderTarget: WebGLRenderTarget;
@@ -502,7 +557,7 @@ function renderHorizontalDistance({
 }) {
     const previousAutoClear = gl.autoClear;
     const previousMaterial = mesh.material;
-    const previousRenderTarget = gl.getRenderTarget();
+    const restoreRenderTarget = saveRenderTarget(gl);
 
     try {
         gl.autoClear = false;
@@ -514,7 +569,7 @@ function renderHorizontalDistance({
         gl.render(scene, camera);
     } finally {
         mesh.material = previousMaterial;
-        gl.setRenderTarget(previousRenderTarget);
+        restoreRenderTarget();
         gl.autoClear = previousAutoClear;
     }
 }
@@ -527,8 +582,8 @@ function renderOutlineComposite({
     scene,
 }: {
     camera: OrthographicCamera;
-    gl: RootState['gl'];
-    material: ShaderMaterial;
+    gl: SceneRenderer;
+    material: Material;
     mesh: Mesh;
     scene: Scene;
 }) {
@@ -545,12 +600,27 @@ function renderOutlineComposite({
     }
 }
 
-function useOutlinePipeline() {
+function useOutlinePipeline(
+    native: boolean,
+    targets: ReturnType<typeof useOutlineRenderTargets>,
+) {
     const horizontalDistanceMaterial = useMemo(
-        createHorizontalDistanceMaterial,
-        [],
+        () =>
+            native
+                ? createNativeOutlineHorizontal(targets.mask.texture)
+                : createHorizontalDistanceMaterial(),
+        [native, targets],
     );
-    const outlineMaterial = useMemo(createOutlineMaterial, []);
+    const outlineMaterial = useMemo(
+        () =>
+            native
+                ? createNativeOutlineComposite(
+                      targets.mask.texture,
+                      targets.horizontalDistance.texture,
+                  )
+                : createOutlineMaterial(),
+        [native, targets],
+    );
 
     const overlay = useMemo(() => {
         const scene = new Scene();
@@ -877,7 +947,8 @@ export function HoverOutlineEffect() {
     const registry = useContext(HoverOutlineContext);
     const camera = useThree((state) => state.camera);
     const drawingBufferSize = useMemo(() => new Vector2(), []);
-    const gl = useThree((state) => state.gl);
+    const gl = useThree<SceneRenderer>((state) => state.renderer);
+    const native = isWebGpuRenderer(gl);
     const requestRender = useSceneRenderRequest();
     const maskMaterial = useMemo(createMaskMaterial, []);
     const renderTargets = useOutlineRenderTargets();
@@ -887,7 +958,7 @@ export function HoverOutlineEffect() {
         mesh: outlineMesh,
         outlineMaterial,
         scene: outlineScene,
-    } = useOutlinePipeline();
+    } = useOutlinePipeline(native, renderTargets);
     const scene = useThree((state) => state.scene);
     const screenBoundsScratch = useMemo<ScreenBoundsScratch>(
         () => ({ box: new Box3(), point: new Vector3() }),
@@ -942,7 +1013,10 @@ export function HoverOutlineEffect() {
 
     useSceneAfterFrame(
         useCallback(() => {
-            const opaquePreview = gl.domElement.dataset.gardenOpaqueRenderer;
+            const opaquePreview =
+                gl.domElement instanceof HTMLCanvasElement
+                    ? gl.domElement.dataset.gardenOpaqueRenderer
+                    : undefined;
             if (
                 !registry ||
                 !hasActiveTargets ||
@@ -1162,7 +1236,9 @@ export function HoverOutlineEffect() {
                 outlineMaterial.uniforms.opacity.value = firstTarget.opacity;
                 outlineMaterial.uniforms.cropMin.value.set(
                     region.crop.x,
-                    region.crop.y,
+                    native
+                        ? region.drawingBuffer.height - region.crop.maxY
+                        : region.crop.y,
                 );
                 outlineMaterial.uniforms.cropSize.value.set(
                     region.crop.width,
@@ -1253,6 +1329,7 @@ export function HoverOutlineEffect() {
             camera,
             drawingBufferSize,
             gl,
+            native,
             hasActiveTargets,
             horizontalDistanceMaterial,
             maskMaterial,

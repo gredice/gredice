@@ -346,6 +346,7 @@ export default async function GameProfilePage({
         firstValue(params.fixedTimeSeconds),
     );
     const profileWebGpuStaticPackets = renderer === 'webgpu';
+    const profileNativeWebGpu = renderer === 'webgpu-native';
     const profileOpaqueRenderer =
         mode === 'details' && fixedTimeSeconds !== null
             ? renderer === 'webgpu-opaque'
@@ -555,6 +556,7 @@ export default async function GameProfilePage({
                 hideHud={!showHud}
                 initialQualitySetting={quality}
                 enableGameProfileController={
+                    profileNativeWebGpu ||
                     Boolean(autumnLaunchSize) ||
                     adaptiveHigh ||
                     cameraProfile ||
@@ -577,6 +579,7 @@ export default async function GameProfilePage({
                 noSound={!soundEnabled}
                 coordinateInitialReveal={deferDetails}
                 renderDetails={deferDetails ? undefined : renderDetails}
+                profileNativeWebGpu={profileNativeWebGpu}
                 profileWebGpuStaticPackets={profileWebGpuStaticPackets}
                 profileOpaqueRenderer={profileOpaqueRenderer}
                 profileFaunaEffects={profileFaunaEffects}

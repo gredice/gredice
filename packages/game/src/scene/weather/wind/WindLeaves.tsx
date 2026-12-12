@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import {
     Color,
@@ -12,7 +12,10 @@ import {
     Vector3,
 } from 'three';
 import { useSeasonState } from '../../../hooks/useSeasonState';
-import { createAutumnLeafMaterial } from '../../autumnLeafMaterial';
+import {
+    createAutumnLeafMaterial,
+    createNativeAutumnLeafMaterial,
+} from '../../autumnLeafMaterial';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
 import {
     useSceneFixedTimeSeconds,
@@ -20,6 +23,7 @@ import {
     useSceneTimeInvalidation,
     useSceneTimeUniform,
 } from '../../SceneTime';
+import { isWebGpuRenderer } from '../../sceneRenderer';
 import { viewToWorld } from '../skyLayout';
 import type { WeatherFrame } from '../WeatherFrameContext';
 import { resolveWindLeafCount, resolveWindVector } from '../windClass';
@@ -87,6 +91,7 @@ function createLeafSeeds(capacity: number): LeafSeed[] {
  * One instanced draw, lit like a canopy top.
  */
 export function WindLeaves({ frame }: { frame: WeatherFrame }) {
+    const nativeWebGpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const { season } = useSeasonState();
     const palette = windLeafPalettes[season];
     const capacity = frame.caps.windLeaves;
@@ -114,7 +119,9 @@ export function WindLeaves({ frame }: { frame: WeatherFrame }) {
     const mesh = useMemo(() => {
         const value = new InstancedMesh(
             createWindLeafGeometry(),
-            createAutumnLeafMaterial({ color: 'white' }),
+            nativeWebGpu
+                ? createNativeAutumnLeafMaterial({ color: 'white' })
+                : createAutumnLeafMaterial({ color: 'white' }),
             Math.max(1, capacity),
         );
         value.name = 'Weather:WindLeaves';
@@ -122,7 +129,7 @@ export function WindLeaves({ frame }: { frame: WeatherFrame }) {
         value.frustumCulled = false;
         value.raycast = () => {};
         return value;
-    }, [capacity]);
+    }, [capacity, nativeWebGpu]);
     useEffect(
         () => () => {
             mesh.geometry.dispose();

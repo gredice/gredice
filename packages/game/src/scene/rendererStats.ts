@@ -1,5 +1,10 @@
-import type { WebGLRenderer } from 'three';
 import type { GameProfileMetadata } from './gameProfileMetadata';
+import {
+    isWebGpuRenderer,
+    readSceneDrawCalls,
+    readSceneRenderCount,
+    type SceneRenderer,
+} from './sceneRenderer';
 
 export const rendererStatsMeasurementMode = 'post-render-microtask-v1';
 
@@ -49,7 +54,7 @@ export function createRendererStatsPublisher({
         dispose() {
             active = false;
         },
-        schedule(gl: WebGLRenderer) {
+        schedule(gl: SceneRenderer) {
             if (!active || scheduled) {
                 return;
             }
@@ -81,12 +86,14 @@ export function createRendererStatsPublisher({
                     rendererGeometries: gl.info.memory.geometries,
                     rendererLines: gl.info.render.lines,
                     rendererPoints: gl.info.render.points,
-                    rendererRenderCalls: gl.info.render.calls,
-                    rendererShaders: gl.info.programs?.length,
+                    rendererRenderCalls: readSceneDrawCalls(gl),
+                    rendererShaders: isWebGpuRenderer(gl)
+                        ? undefined
+                        : gl.info.programs?.length,
                     rendererStatsMeasurementMode,
                     rendererStatsPublishedAt: now(),
                     rendererStatsReceiptCount: receiptCount,
-                    rendererStatsRenderFrame: gl.info.render.frame,
+                    rendererStatsRenderFrame: readSceneRenderCount(gl),
                     ...(readFrameEpoch
                         ? { rendererStatsFrameState: frameState }
                         : {}),
@@ -101,7 +108,7 @@ export function createRendererStatsPublisher({
                               sceneGeometryRevision: geometryActivity.revision,
                           }
                         : {}),
-                    ...(gl.shadowMap
+                    ...(!isWebGpuRenderer(gl) && gl.shadowMap
                         ? { shadowMapNeedsUpdate: gl.shadowMap.needsUpdate }
                         : {}),
                 });

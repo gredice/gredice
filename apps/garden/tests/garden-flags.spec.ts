@@ -14,6 +14,7 @@ const gardenFlagKeys = [
     'enableAdventCalendarDateSimulation',
     'enableSuncokretDebug',
     'enableGardenAvatar',
+    'enableGardenWebGpu',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -53,6 +54,7 @@ test('flag discovery merges all code-defined and managed Vercel metadata', () =>
         'enableAdventCalendarRedesignFlag',
         'enableAdventCalendarDateSimulationFlag',
         'enableGardenAvatarFlag',
+        'enableGardenWebGpuFlag',
     ]) {
         const managedFlagDeclaration = flagsSource.match(
             new RegExp(
@@ -83,6 +85,7 @@ test('the Garden override page requires an administrator session', async ({
     const html = await response.text();
     expect(html).toContain('Prijavi se s administratorskim računom');
     expect(html).not.toContain('name="enableDebugHud"');
+    expect(html).not.toContain('name="enableGardenWebGpu"');
 });
 
 test('authenticated discovery endpoint exposes every Garden flag', async ({

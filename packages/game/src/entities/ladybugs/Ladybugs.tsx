@@ -914,12 +914,12 @@ function LadybugActor({
         }
     }, [animalTargetsDebugVisible]);
 
-    useFaunaFrame(({ clock: frameClock }, delta) => {
+    useFaunaFrame(({ elapsed: frameClock }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
-        const now = frameClock.elapsedTime;
+        const now = frameClock;
         let runtime = runtimeRef.current;
 
         if (
@@ -1266,7 +1266,7 @@ function LadybugActor({
         reportRuntimeActive(runtime.phase !== 'hidden');
     }, groupRef);
 
-    useFaunaRenderFrame(({ clock }, delta) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group) return;
@@ -1274,7 +1274,7 @@ function LadybugActor({
         // Author visibility from behavior before this owned frame is drawn.
         group.visible = runtime.phase !== 'hidden';
         if (runtime.phase === 'hidden') return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         const poseSample = poseProgressRef.current;
         const progress = MathUtils.clamp(
             poseSample.progress + (now - poseSample.at) / poseSample.duration,

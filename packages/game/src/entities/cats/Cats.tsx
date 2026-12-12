@@ -1,5 +1,5 @@
 import type { BlockData } from '@gredice/client';
-import { type ThreeEvent, useThree } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AnimationAction, Group, Material } from 'three';
 import { MathUtils, type Mesh, MeshStandardMaterial, Vector3 } from 'three';
@@ -8,6 +8,7 @@ import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import {
     sceneFrameRates,
+    useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
 import type { Block } from '../../types/Block';
@@ -1307,7 +1308,7 @@ function Cat({
 }) {
     const gltf = useGameGLTF('Cat');
     const { enableDebugHudFlag = false } = useGameFlags();
-    const clock = useThree((state) => state.clock);
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const gameStateStore = useGameStateStore();
     const groupRef = useRef<Group>(null);
     const targetDebugRef = useRef<Group>(null);
@@ -1453,7 +1454,7 @@ function Cat({
         }
 
         const random = randomRef.current;
-        const now = clock.getElapsedTime();
+        const now = readFrameElapsedSeconds();
         const target = chooseManualNextTarget({
             birdGroundEntries: groundBirdEntries(faunaWorld),
             currentTarget: runtime.target,
@@ -1530,13 +1531,13 @@ function Cat({
         );
     }
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
 
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;
@@ -1809,11 +1810,11 @@ function Cat({
         );
     }, groupRef);
 
-    useFaunaFrame(({ clock }) => {
+    useFaunaFrame(({ elapsed: frameElapsed }) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         if (
             runtime &&
             group &&
@@ -1831,10 +1832,10 @@ function Cat({
         }
     });
 
-    useFaunaRenderFrame(({ clock }) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }) => {
         const runtime = runtimeRef.current;
         const group = groupRef.current;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
 
         if (group && updateActorGroundingShadow) {
             updateActorGroundingShadow({

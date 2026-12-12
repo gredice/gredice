@@ -17,15 +17,32 @@ The [opaque Garden renderer benchmark](../packages/game/experiments/webgpu-culli
 compares the two Three.js renderers on a shared dry, fixed-time terrain and prop
 scene. The profile keeps the live Garden scene for controls and CPU picking.
 
-Before changing the default renderer, port the Garden GLSL material hooks and
-effects to WebGPU-compatible materials, then verify terrain, transparent
-layers, weather, fauna, outlines, and capture paths on the full scene. The
-WebGL render cache, GPU pacing, shader warmup, timers, and context recovery each
-need a WebGPU implementation or a measured reason to retire that path. Keep CPU
-picking and game state independent of GPU visibility. Validate visual shadow
-and picking parity, live garden edits and switches, and device-loss fallback.
-Use paired full-scene CPU profiles and peak memory measurements on supported
-physical desktop and mobile devices before promoting the renderer.
+### Native WebGPU testing
+
+The 3D Garden uses WebGL 2 by default. The [Garden flag override](../WORKSPACE.md#testing-the-garden-webgpu-renderer)
+requests native WebGPU for one browser. A missing WebGPU API, renderer setup
+failure, non-native backend or device loss selects the existing WebGL 2 canvas.
+The profile route keeps its explicit renderer selection for reproducible runs.
+Use `/debug/profile/game?renderer=webgpu-native` for the whole native scene
+and remove the renderer parameter for the WebGL 2 control.
+
+Run these from the repository root with a local WebGPU adapter. The route
+tests use a production build, synthetic account data and an encrypted flag
+override. The component tests compare isolated visual effects and check
+outlines and capture.
+
+```bash
+VERCEL_ENV=preview pnpm --filter garden build
+GREDICE_TEST_NATIVE_WEBGPU=1 pnpm --filter garden exec playwright test --project=chromium tests/landing.spec.ts -g 'loads the signed-in garden'
+pnpm --filter garden exec playwright test -c playwright.webgpu.config.ts
+```
+
+The native path bypasses the WebGL opaque cache and frame pacer. Steam,
+breath, meteors and eclipse dimming sample a copy of the framebuffer for
+display-space blending. Before changing the default, measure those costs,
+shader warmup, GPU execution and peak memory in paired full-scene runs on
+desktop and mobile. Verify live edits, garden switches, picking and recovery
+from device loss on physical devices.
 
 Date: 2026-04-29
 

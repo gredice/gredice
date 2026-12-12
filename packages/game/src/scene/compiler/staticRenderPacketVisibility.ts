@@ -930,21 +930,24 @@ export function readStaticRenderPacketCullingSource(object: Object3D) {
 function nativeInstanceMatrices(
     data: InstancedInterleavedBuffer,
     firstInstance: number,
+    webgpu: boolean,
 ) {
+    const attribute = new InstancedBufferAttribute(
+        data.array.subarray(firstInstance * 16),
+        16,
+    );
+    // WebGPU's instance node consumes a standalone matrix attribute and
+    // chooses its own buffer representation. The shared CPU view lets
+    // each visible span keep its original first instance.
+    if (webgpu) return attribute;
     // InstancedMesh declares a plain attribute, while Three's binding/attribute
     // managers also support interleaved instance data. Keep its normal CPU view
     // for getMatrixAt/raycast and bind the same GPU buffer at this source offset.
-    return Object.assign(
-        new InstancedBufferAttribute(
-            data.array.subarray(firstInstance * 16),
-            16,
-        ),
-        {
-            isInterleavedBufferAttribute: true,
-            data,
-            offset: firstInstance * 16,
-        },
-    );
+    return Object.assign(attribute, {
+        isInterleavedBufferAttribute: true,
+        data,
+        offset: firstInstance * 16,
+    });
 }
 
 /** Borrow geometry/materials; one immutable matrix buffer serves all visible spans. */
@@ -952,6 +955,7 @@ export function createNativeStaticRenderPacketMeshes(
     packet: StaticRenderPacket,
     name: string,
     drawRanges = new StaticRenderPacketDrawRanges(),
+    webgpu = false,
 ) {
     if (!supportsNativeStaticRenderPacket(packet))
         throw new Error(
@@ -988,7 +992,7 @@ export function createNativeStaticRenderPacketMeshes(
         visibility,
         drawRanges,
     );
-    aggregate.instanceMatrix = nativeInstanceMatrices(data, 0);
+    aggregate.instanceMatrix = nativeInstanceMatrices(data, 0, webgpu);
     const originals = packet.contributions.map((source, index) => {
         const mesh = new NativeStaticRenderPacketMesh(
             source.geometry,
@@ -998,7 +1002,11 @@ export function createNativeStaticRenderPacketMeshes(
             visibility,
             drawRanges,
         );
-        mesh.instanceMatrix = nativeInstanceMatrices(data, ranges[index].start);
+        mesh.instanceMatrix = nativeInstanceMatrices(
+            data,
+            ranges[index].start,
+            webgpu,
+        );
         return mesh;
     });
     let offset = 0;

@@ -1,6 +1,8 @@
+import { useThree } from '@react-three/fiber';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import type { Group } from 'three';
 import { useSceneRenderRequest } from '../SceneTime';
+import { isWebGpuRenderer } from '../sceneRenderer';
 import {
     useModelDetailScale,
     useModelLodDebugMaterials,
@@ -16,6 +18,7 @@ export function ModelLodGroup({
     name: string;
 }) {
     const ref = useRef<Group>(null);
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const subscribe = useModelLodFrames();
     const requestRender = useSceneRenderRequest();
     const detailScale = useModelDetailScale();
@@ -28,8 +31,10 @@ export function ModelLodGroup({
     }, [detailScale, debugMaterials]);
     useLayoutEffect(() => {
         if (!ref.current || !subscribe) return;
-        const group = trackModelLodGroup(ref.current, () =>
-            requestRender('model-lod-ready'),
+        const group = trackModelLodGroup(
+            ref.current,
+            () => requestRender('model-lod-ready'),
+            webgpu,
         );
         const unsubscribe = subscribe((frame, delta) =>
             group.update(frame, delta, scale.current, debug.current),
@@ -38,7 +43,7 @@ export function ModelLodGroup({
             unsubscribe();
             group.dispose();
         };
-    }, [subscribe, requestRender]);
+    }, [subscribe, requestRender, webgpu]);
     return (
         <group name={name} ref={ref}>
             {children}

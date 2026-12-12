@@ -9,12 +9,14 @@ import {
     Scene,
     Texture,
 } from 'three';
+import { getGardenMaterialSignature } from '../gardenMaterials';
 import {
     acquireGardenPacketMaterialRoot,
     readGardenPacketMaterialLifetime,
 } from '../gardenPacketMaterialLifetime';
 import { acquireGardenPacketMaterial } from '../gardenPacketMaterials';
 import {
+    buildGameGLTFGraph,
     collectGameGLTFResources,
     disposeGameGLTFResources,
     forgetFailedGameGLTF,
@@ -41,6 +43,22 @@ function createGLTF() {
 }
 
 describe('game GLTF resources', () => {
+    it('keeps Fiber lookup aliases out of reused materials and their clones', () => {
+        const { material, scene } = createGLTF();
+        material.name = 'Fur';
+        const signature = getGardenMaterialSignature(material);
+        assert.ok(signature);
+        const graph = buildGameGLTFGraph(scene);
+        assert.equal(graph.materials.Fur, material);
+        assert.equal(Object.keys(graph.materials).length, 2);
+        assert.equal(getGardenMaterialSignature(material), signature);
+        assert.equal(getGardenMaterialSignature(material.clone()), signature);
+        material.userData.season = 'autumn';
+        buildGameGLTFGraph(scene);
+        assert.deepEqual(material.userData, { season: 'autumn' });
+        assert.equal(getGardenMaterialSignature(material), undefined);
+    });
+
     it('fetches a failed GLTF again only once the failure is forgotten', async (context) => {
         let requests = 0;
         context.mock.method(globalThis, 'fetch', async () => {

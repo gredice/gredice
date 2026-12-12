@@ -33,69 +33,72 @@ export function LadybugSuspenseProbe({
     useFaunaFrame(() => {
         simulationSteps.current += 1;
     });
-    useFrame(({ scene, clock }) => {
-        frames.current += 1;
-        renderedMeshes.current = 0;
-        const witness = scene.getObjectByName('ladybug-suspense-witness');
-        const actors = (witness?.children ?? [])
-            .filter((child) => child.getObjectByName('Ladybug_BodyPivot'))
-            .map((root, index) => {
-                let meshes = 0;
-                const materials = new Set<string>();
-                root.traverse((object) => {
-                    if (!(object instanceof Mesh)) return;
-                    meshes += 1;
-                    for (const material of Array.isArray(object.material)
-                        ? object.material
-                        : [object.material]) {
-                        materials.add(material.uuid);
-                    }
-                    if (hookedMeshes.current.has(object)) return;
-                    hookedMeshes.current.add(object);
-                    const previous = object.onAfterRender;
-                    object.onAfterRender = (...args) => {
-                        previous.call(object, ...args);
-                        renderedMeshes.current += 1;
+    useFrame(
+        ({ scene, elapsed: frameElapsed }) => {
+            frames.current += 1;
+            renderedMeshes.current = 0;
+            const witness = scene.getObjectByName('ladybug-suspense-witness');
+            const actors = (witness?.children ?? [])
+                .filter((child) => child.getObjectByName('Ladybug_BodyPivot'))
+                .map((root, index) => {
+                    let meshes = 0;
+                    const materials = new Set<string>();
+                    root.traverse((object) => {
+                        if (!(object instanceof Mesh)) return;
+                        meshes += 1;
+                        for (const material of Array.isArray(object.material)
+                            ? object.material
+                            : [object.material]) {
+                            materials.add(material.uuid);
+                        }
+                        if (hookedMeshes.current.has(object)) return;
+                        hookedMeshes.current.add(object);
+                        const previous = object.onAfterRender;
+                        object.onAfterRender = (...args) => {
+                            previous.call(object, ...args);
+                            renderedMeshes.current += 1;
+                        };
+                    });
+                    return {
+                        id: `ladybug-${index + 1}`,
+                        uuid: root.uuid,
+                        visible: root.visible,
+                        meshes,
+                        materials: materials.size,
+                        position: root.position.toArray(),
                     };
                 });
-                return {
-                    id: `ladybug-${index + 1}`,
-                    uuid: root.uuid,
-                    visible: root.visible,
-                    meshes,
-                    materials: materials.size,
-                    position: root.position.toArray(),
-                };
-            });
-        const shadows = scene.getObjectByName('ActorGroundingShadows');
-        let visibleShadows = 0;
-        if (shadows instanceof InstancedMesh) {
-            for (let index = 0; index < shadows.count; index += 1) {
-                shadows.getMatrixAt(index, matrix.current);
-                if (matrix.current.elements[5] > 0) visibleShadows += 1;
+            const shadows = scene.getObjectByName('ActorGroundingShadows');
+            let visibleShadows = 0;
+            if (shadows instanceof InstancedMesh) {
+                for (let index = 0; index < shadows.count; index += 1) {
+                    shadows.getMatrixAt(index, matrix.current);
+                    if (matrix.current.elements[5] > 0) visibleShadows += 1;
+                }
             }
-        }
-        const steps = simulationSteps.current - previousSteps.current;
-        previousSteps.current = simulationSteps.current;
-        sample.current = {
-            frame: frames.current,
-            time: clock.elapsedTime,
-            simulationSteps: simulationSteps.current,
-            steps,
-            boundary: { ...lifecycle },
-            actors,
-            visibleActors: actors.filter((actor) => actor.visible).length,
-            visibleShadows,
-            phases: store
-                .getState()
-                .faunaWorld.getDebugEntries()
-                .map((entry) => ({
-                    id: entry.id,
-                    phase: entry.phase,
-                    behavior: entry.behavior,
-                })),
-        };
-    }, -5);
+            const steps = simulationSteps.current - previousSteps.current;
+            previousSteps.current = simulationSteps.current;
+            sample.current = {
+                frame: frames.current,
+                time: frameElapsed,
+                simulationSteps: simulationSteps.current,
+                steps,
+                boundary: { ...lifecycle },
+                actors,
+                visibleActors: actors.filter((actor) => actor.visible).length,
+                visibleShadows,
+                phases: store
+                    .getState()
+                    .faunaWorld.getDebugEntries()
+                    .map((entry) => ({
+                        id: entry.id,
+                        phase: entry.phase,
+                        behavior: entry.behavior,
+                    })),
+            };
+        },
+        { priority: 5 },
+    );
     useLayoutEffect(
         () =>
             subscribeAfterRender(() => {

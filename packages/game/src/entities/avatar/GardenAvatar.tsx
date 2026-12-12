@@ -32,6 +32,7 @@ import {
 } from '../../scene/gameQuality';
 import {
     sceneFrameRates,
+    useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
     useSceneWallClockTimeReader,
 } from '../../scene/SceneTime';
@@ -638,132 +639,138 @@ function GardenAvatarCamera({
         camera.updateMatrixWorld();
     }, []);
 
-    useFrame((_, frameDelta) => {
-        const actor = actorRef.current;
-        const camera = cameraRef.current;
-        if (!actor || !camera) {
-            return;
-        }
+    useFrame(
+        (_, frameDelta) => {
+            const actor = actorRef.current;
+            const camera = cameraRef.current;
+            if (!actor || !camera) {
+                return;
+            }
 
-        const delta = Math.min(frameDelta, 0.05);
-        if (previousViewRef.current !== view) {
-            previousViewRef.current = view;
-            transitionElapsedRef.current = 0;
-            entryPositionRef.current.copy(camera.position);
-            entryQuaternionRef.current.copy(camera.quaternion);
-        }
+            const delta = Math.min(frameDelta, 0.05);
+            if (previousViewRef.current !== view) {
+                previousViewRef.current = view;
+                transitionElapsedRef.current = 0;
+                entryPositionRef.current.copy(camera.position);
+                entryQuaternionRef.current.copy(camera.quaternion);
+            }
 
-        const yaw = yawRef.current;
-        const pitch = pitchRef.current;
-        const crouchAmount = crouchAmountRef.current;
-        const horizontalForward = horizontalForwardRef.current.set(
-            -Math.sin(yaw),
-            0,
-            -Math.cos(yaw),
-        );
-        const lookDirection = lookDirectionRef.current.set(
-            horizontalForward.x * Math.cos(pitch),
-            Math.sin(pitch),
-            horizontalForward.z * Math.cos(pitch),
-        );
-        const { standing, crouching, framed } = avatarKindHeights[avatarKind];
-
-        if (view === 'first-person') {
-            desiredPositionRef.current.set(
-                actor.position.x,
-                actor.position.y +
-                    MathUtils.lerp(standing, crouching, crouchAmount),
-                actor.position.z,
+            const yaw = yawRef.current;
+            const pitch = pitchRef.current;
+            const crouchAmount = crouchAmountRef.current;
+            const horizontalForward = horizontalForwardRef.current.set(
+                -Math.sin(yaw),
+                0,
+                -Math.cos(yaw),
             );
-            lookTargetRef.current
-                .copy(desiredPositionRef.current)
-                .addScaledVector(lookDirection, 4);
-        } else {
-            const framingScale = framed
-                ? MathUtils.lerp(standing, crouching, crouchAmount) /
-                  MathUtils.lerp(
-                      avatarKindHeights.figure.standing,
-                      avatarKindHeights.figure.crouching,
-                      crouchAmount,
-                  )
-                : 1;
-            const orbitDirection = orbitDirectionRef.current.set(
+            const lookDirection = lookDirectionRef.current.set(
                 horizontalForward.x * Math.cos(pitch),
                 Math.sin(pitch),
                 horizontalForward.z * Math.cos(pitch),
             );
-            lookTargetRef.current.set(
-                actor.position.x,
-                actor.position.y +
-                    getGardenAvatarThirdPersonCameraTargetHeight(crouchAmount) *
-                        framingScale,
-                actor.position.z,
-            );
-            desiredPositionRef.current
-                .copy(lookTargetRef.current)
-                .addScaledVector(
-                    orbitDirection,
-                    -getGardenAvatarThirdPersonCameraDistance({
-                        aspect: camera.aspect,
-                        crouchAmount,
-                    }) * framingScale,
+            const { standing, crouching, framed } =
+                avatarKindHeights[avatarKind];
+
+            if (view === 'first-person') {
+                desiredPositionRef.current.set(
+                    actor.position.x,
+                    actor.position.y +
+                        MathUtils.lerp(standing, crouching, crouchAmount),
+                    actor.position.z,
                 );
-            desiredPositionRef.current.y = Math.max(
-                desiredPositionRef.current.y,
-                groundYRef.current + avatarThirdPersonCameraGroundClearance,
-            );
-            lookTargetRef.current
-                .copy(desiredPositionRef.current)
-                .addScaledVector(lookDirection, 4);
-        }
+                lookTargetRef.current
+                    .copy(desiredPositionRef.current)
+                    .addScaledVector(lookDirection, 4);
+            } else {
+                const framingScale = framed
+                    ? MathUtils.lerp(standing, crouching, crouchAmount) /
+                      MathUtils.lerp(
+                          avatarKindHeights.figure.standing,
+                          avatarKindHeights.figure.crouching,
+                          crouchAmount,
+                      )
+                    : 1;
+                const orbitDirection = orbitDirectionRef.current.set(
+                    horizontalForward.x * Math.cos(pitch),
+                    Math.sin(pitch),
+                    horizontalForward.z * Math.cos(pitch),
+                );
+                lookTargetRef.current.set(
+                    actor.position.x,
+                    actor.position.y +
+                        getGardenAvatarThirdPersonCameraTargetHeight(
+                            crouchAmount,
+                        ) *
+                            framingScale,
+                    actor.position.z,
+                );
+                desiredPositionRef.current
+                    .copy(lookTargetRef.current)
+                    .addScaledVector(
+                        orbitDirection,
+                        -getGardenAvatarThirdPersonCameraDistance({
+                            aspect: camera.aspect,
+                            crouchAmount,
+                        }) * framingScale,
+                    );
+                desiredPositionRef.current.y = Math.max(
+                    desiredPositionRef.current.y,
+                    groundYRef.current + avatarThirdPersonCameraGroundClearance,
+                );
+                lookTargetRef.current
+                    .copy(desiredPositionRef.current)
+                    .addScaledVector(lookDirection, 4);
+            }
 
-        const rotationHelper = rotationHelperRef.current;
-        rotationHelper.position.copy(desiredPositionRef.current);
-        rotationHelper.lookAt(lookTargetRef.current);
-        desiredQuaternionRef.current.copy(rotationHelper.quaternion);
+            const rotationHelper = rotationHelperRef.current;
+            rotationHelper.position.copy(desiredPositionRef.current);
+            rotationHelper.lookAt(lookTargetRef.current);
+            desiredQuaternionRef.current.copy(rotationHelper.quaternion);
 
-        const targetFov = zoomingRef.current
-            ? avatarPerspectiveZoomFov
-            : getGardenAvatarCameraFov({
-                  defaultFov: avatarPerspectiveFov,
-                  zoom,
-              });
-        const nextFov = MathUtils.damp(
-            camera.fov,
-            targetFov,
-            avatarZoomDamping,
-            delta,
-        );
-        if (Math.abs(nextFov - camera.fov) > 0.000_1) {
-            camera.fov = nextFov;
-            camera.updateProjectionMatrix();
-        }
+            const targetFov = zoomingRef.current
+                ? avatarPerspectiveZoomFov
+                : getGardenAvatarCameraFov({
+                      defaultFov: avatarPerspectiveFov,
+                      zoom,
+                  });
+            const nextFov = MathUtils.damp(
+                camera.fov,
+                targetFov,
+                avatarZoomDamping,
+                delta,
+            );
+            if (Math.abs(nextFov - camera.fov) > 0.000_1) {
+                camera.fov = nextFov;
+                camera.updateProjectionMatrix();
+            }
 
-        transitionElapsedRef.current += delta;
-        const transitionProgress = MathUtils.clamp(
-            transitionElapsedRef.current / avatarCameraTransitionSeconds,
-            0,
-            1,
-        );
-        if (transitionProgress < 1) {
-            const eased = easeInOutCubic(transitionProgress);
-            camera.position.lerpVectors(
-                entryPositionRef.current,
-                desiredPositionRef.current,
-                eased,
+            transitionElapsedRef.current += delta;
+            const transitionProgress = MathUtils.clamp(
+                transitionElapsedRef.current / avatarCameraTransitionSeconds,
+                0,
+                1,
             );
-            camera.quaternion.slerpQuaternions(
-                entryQuaternionRef.current,
-                desiredQuaternionRef.current,
-                eased,
-            );
-        } else {
-            const damping = 1 - Math.exp(-avatarCameraDamping * delta);
-            camera.position.lerp(desiredPositionRef.current, damping);
-            camera.quaternion.slerp(desiredQuaternionRef.current, damping);
-        }
-        camera.updateMatrixWorld();
-    }, -100);
+            if (transitionProgress < 1) {
+                const eased = easeInOutCubic(transitionProgress);
+                camera.position.lerpVectors(
+                    entryPositionRef.current,
+                    desiredPositionRef.current,
+                    eased,
+                );
+                camera.quaternion.slerpQuaternions(
+                    entryQuaternionRef.current,
+                    desiredQuaternionRef.current,
+                    eased,
+                );
+            } else {
+                const damping = 1 - Math.exp(-avatarCameraDamping * delta);
+                camera.position.lerp(desiredPositionRef.current, damping);
+                camera.quaternion.slerp(desiredQuaternionRef.current, damping);
+            }
+            camera.updateMatrixWorld();
+        },
+        { priority: 100 },
+    );
 
     return (
         <PerspectiveCamera
@@ -854,7 +861,8 @@ function WornGardenAvatar({
         (state) => state.kickGardenAvatarBeachBall,
     );
     const fishingBoatRegistry = useFishingBoatRegistry();
-    const { camera, clock, gl, scene } = useThree();
+    const { camera, gl, scene } = useThree();
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const readWallClockSeconds = useSceneWallClockTimeReader();
     const actorRef = useRef<Group>(null);
     const yawRef = useRef(0);
@@ -1059,7 +1067,7 @@ function WornGardenAvatar({
                 center: actor.position,
                 radius: gardenAvatarAnimalPetRange,
             }),
-            now: clock.elapsedTime,
+            now: readFrameElapsedSeconds(),
             ray: raycaster.ray,
         });
         const animal =
@@ -1078,7 +1086,7 @@ function WornGardenAvatar({
     }, [
         boardAimedFishingBoat,
         camera,
-        clock,
+        readFrameElapsedSeconds,
         gameStateStore,
         interactionTargets,
         kickBeachBall,
@@ -1664,14 +1672,14 @@ function WornGardenAvatar({
         );
     }
 
-    useFrame(({ clock }, frameDelta) => {
+    useFrame(({ elapsed: frameElapsed }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor?.visible) {
             leafCrunch.reset();
             return;
         }
         const delta = Math.min(frameDelta, 0.05);
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         let movingSpeed = 0;
 
         const mountedBoat = mountedBoatRef.current;

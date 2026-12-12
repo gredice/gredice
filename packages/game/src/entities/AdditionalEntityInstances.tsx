@@ -1,4 +1,5 @@
 import { Html } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
 import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import {
     DoubleSide,
@@ -17,7 +18,9 @@ import type { GLTFResult } from '../models/GameAssets';
 import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import type { GameQualityProfileTier } from '../scene/gameQuality';
 import { IdleBreathingGroup } from '../scene/IdleBreathingMotion';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { useActiveFrostSurfaceUniforms } from '../scene/WeatherSurfaceUniformProvider';
+import { createNativeGroundPatchMaterial } from '../scene/webgpu/opaquePreviewMaterials';
 import type { SnowMaterialOptions } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { Stack } from '../types/Stack';
@@ -1265,11 +1268,19 @@ function RaisedBedInstances({
         ],
     );
     const frost = useActiveFrostSurfaceUniforms();
-    const raisedBedSoilMaterial = useGroundPatchMaterial(
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
+    const soilMaterial = useGroundPatchMaterial(
         materials[dirtMaterialName],
         'raisedBedSoil',
         { frost, wetPatches: soilWetPatches },
     );
+    const nativeSoil = useMemo(
+        () =>
+            webgpu ? createNativeGroundPatchMaterial(soilMaterial) : undefined,
+        [soilMaterial, webgpu],
+    );
+    useEffect(() => () => nativeSoil?.dispose(), [nativeSoil]);
+    const raisedBedSoilMaterial = nativeSoil ?? soilMaterial;
 
     if (!instances?.length) {
         return null;

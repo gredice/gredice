@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import {
     useEffect,
     useMemo,
@@ -30,6 +30,7 @@ import {
     useSceneTimeUniform,
 } from './SceneTime';
 import { useSteamSources } from './SteamSources';
+import { isWebGpuRenderer } from './sceneRenderer';
 import {
     createSteamParticle,
     resolveSteamStrength,
@@ -37,6 +38,7 @@ import {
     steamEmitterCaps,
     steamParticlesPerEmitter,
 } from './steamMotion';
+import { createNativeSteam } from './webgpu/nativeVapour';
 
 const motionQuery = '(prefers-reduced-motion: reduce)';
 function subscribeReducedMotion(listener: () => void) {
@@ -90,6 +92,7 @@ export function LocalizedSteam({
             })),
         [sources, tier],
     );
+    const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const mesh = useMemo(() => {
         const geometry = new PlaneGeometry(1, 1);
         geometry.setAttribute(
@@ -99,12 +102,14 @@ export function LocalizedSteam({
                 1,
             ).setUsage(DynamicDrawUsage),
         );
-        const material = new ShaderMaterial({
-            transparent: true,
-            depthTest: true,
-            depthWrite: false,
-            toneMapped: false,
-            vertexShader: `
+        const material = native
+            ? createNativeSteam()
+            : new ShaderMaterial({
+                  transparent: true,
+                  depthTest: true,
+                  depthWrite: false,
+                  toneMapped: false,
+                  vertexShader: `
                 attribute float steamOpacity;
                 varying vec2 vUv;
                 varying float vOpacity;
@@ -114,7 +119,7 @@ export function LocalizedSteam({
                     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
                 }
             `,
-            fragmentShader: `
+                  fragmentShader: `
                 varying vec2 vUv;
                 varying float vOpacity;
                 void main() {
@@ -125,7 +130,7 @@ export function LocalizedSteam({
                     #include <colorspace_fragment>
                 }
             `,
-        });
+              });
         const value = new InstancedMesh(
             geometry,
             material,
@@ -137,7 +142,7 @@ export function LocalizedSteam({
         value.instanceMatrix.setUsage(DynamicDrawUsage);
         value.raycast = () => {};
         return value;
-    }, [capacity]);
+    }, [capacity, native]);
     const scratch = useMemo(
         () => ({
             transform: new Object3D(),
@@ -196,6 +201,8 @@ export function LocalizedSteam({
                     camera.projectionMatrix,
                     camera.matrixWorldInverse,
                 ),
+                camera.coordinateSystem,
+                camera.reversedDepth,
             );
             mesh.updateWorldMatrix(true, false);
             scratch.inverse.copy(mesh.matrixWorld).invert();

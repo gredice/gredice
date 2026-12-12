@@ -289,14 +289,14 @@ export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
         fixedTimeSeconds === undefined,
     );
 
-    useFrame(({ clock }) => {
+    useFrame(({ elapsed: frameElapsed }) => {
         const head = headRef.current;
         if (!head) {
             return;
         }
 
         const target = getHeadRotation(timeOfDay);
-        const elapsedTime = fixedTimeSeconds ?? clock.elapsedTime;
+        const elapsedTime = fixedTimeSeconds ?? frameElapsed;
         const breeze = Math.sin(elapsedTime * 0.7 + phase) * 0.025;
         if (fixedTimeSeconds !== undefined) {
             head.rotation.set(target.pitch + breeze, target.yaw, target.roll);

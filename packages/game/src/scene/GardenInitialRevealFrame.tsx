@@ -1,5 +1,6 @@
 import { useFrame, useStore, useThree } from '@react-three/fiber';
 import { useCallback, useLayoutEffect, useRef } from 'react';
+import { DirectionalLight } from 'three';
 import { beginCoveredTerrainReveal } from './compiler/TerrainMeshCommitQueue';
 import {
     readGameProfileMetadata,
@@ -10,6 +11,12 @@ import {
     useSceneFrameReceiptSubscription,
     useSceneRenderRequest,
 } from './SceneTime';
+import {
+    isWebGpuRenderer,
+    readSceneDrawCalls,
+    readSceneRenderCount,
+    type SceneRenderer,
+} from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 
 export function GardenInitialRevealFrame({
@@ -27,7 +34,8 @@ export function GardenInitialRevealFrame({
     reveal: GardenInitialReveal;
     sceneVisible: boolean;
 }) {
-    const gl = useThree((state) => state.gl);
+    const renderer = useThree<SceneRenderer>((state) => state.renderer);
+    const scene = useThree((state) => state.scene);
     const store = useStore();
     const runtime = getSceneRootRuntime(store);
     const requestRender = useSceneRenderRequest();
@@ -42,33 +50,36 @@ export function GardenInitialRevealFrame({
                     gardenId: runtime.frameEpoch.read()?.gardenId,
                     beforeDraw,
                     at: performance.now(),
-                    previousFrame: gl.info.render.frame,
+                    previousFrame: readSceneRenderCount(renderer),
                     geometryRevision: runtime.geometryUpdates.revision,
                     geometryPending: runtime.geometryUpdates.pendingCount,
                 },
             });
         },
-        [gl, profile, reveal, runtime],
+        [renderer, profile, reveal, runtime],
     );
 
     // The target has already rendered under the cover. Arm the full draw
     // before shadows and renderer callbacks on the first frame that can reveal.
-    useFrame(() => {
-        if (
-            reveal.prepareConfirmationFrame({
-                prerequisitesReady:
-                    prerequisitesReady &&
-                    runtime.geometryUpdates.pendingCount === 0,
-                rendered:
-                    runtime.hasRevealedGarden &&
-                    sceneVisible &&
-                    gl.domElement.width > 0 &&
-                    gl.domElement.height > 0,
-            })
-        ) {
-            reportConfirmation(true);
-        }
-    }, -1);
+    useFrame(
+        () => {
+            if (
+                reveal.prepareConfirmationFrame({
+                    prerequisitesReady:
+                        prerequisitesReady &&
+                        runtime.geometryUpdates.pendingCount === 0,
+                    rendered:
+                        runtime.hasRevealedGarden &&
+                        sceneVisible &&
+                        renderer.domElement.width > 0 &&
+                        renderer.domElement.height > 0,
+                })
+            ) {
+                reportConfirmation(true);
+            }
+        },
+        { priority: 1 },
+    );
 
     useLayoutEffect(
         () => beginCoveredTerrainReveal(store, reveal),
@@ -84,17 +95,31 @@ export function GardenInitialRevealFrame({
     );
 
     useLayoutEffect(() => {
-        const canvas = gl.domElement;
+        const canvas = renderer.domElement;
         delete canvas.dataset.gardenInitialReveal;
         const unsubscribe = subscribeFrame(() => {
+            const native = isWebGpuRenderer(renderer);
+            let shadowNeedsUpdate = native
+                ? false
+                : renderer.shadowMap.needsUpdate;
+            if (native && renderer.shadowMap.enabled) {
+                scene.traverseVisible((object) => {
+                    if (
+                        object instanceof DirectionalLight &&
+                        object.castShadow
+                    ) {
+                        shadowNeedsUpdate ||= object.shadow.needsUpdate;
+                    }
+                });
+            }
             const result = reveal.frame({
                 prerequisitesReady:
                     prerequisitesReady &&
                     runtime.geometryUpdates.pendingCount === 0,
-                nonempty: !hasPlacedBlocks || gl.info.render.calls > 0,
+                nonempty: !hasPlacedBlocks || readSceneDrawCalls(renderer) > 0,
                 shadowsCurrent:
-                    !gl.shadowMap.enabled ||
-                    (!gl.shadowMap.needsUpdate &&
+                    !renderer.shadowMap.enabled ||
+                    (!shadowNeedsUpdate &&
                         reveal.hasCurrentShadowFrame(
                             runtime.geometryUpdates.revision,
                         )),
@@ -102,7 +127,7 @@ export function GardenInitialRevealFrame({
                     sceneVisible &&
                     canvas.width > 0 &&
                     canvas.height > 0 &&
-                    !gl.getContext().isContextLost(),
+                    (native || !renderer.getContext().isContextLost()),
             });
             if (result === null) return;
             if (result === 'confirm') {
@@ -117,13 +142,13 @@ export function GardenInitialRevealFrame({
                     gardenInitialRevealReceipt: {
                         outcome: result,
                         gardenId: runtime.frameEpoch.read()?.gardenId,
-                        frame: gl.info.render.frame,
+                        frame: readSceneRenderCount(renderer),
                         geometryRevision: runtime.geometryUpdates.revision,
                         geometryPending: runtime.geometryUpdates.pendingCount,
                         shadowRevision:
                             readGameProfileMetadata()?.shadowGeometryRevision,
-                        shadowEnabled: gl.shadowMap.enabled,
-                        shadowNeedsUpdate: gl.shadowMap.needsUpdate,
+                        shadowEnabled: renderer.shadowMap.enabled,
+                        shadowNeedsUpdate: shadowNeedsUpdate,
                     },
                 });
             }
@@ -132,7 +157,7 @@ export function GardenInitialRevealFrame({
         requestRender('garden-initial-reveal');
         return unsubscribe;
     }, [
-        gl,
+        renderer,
         hasPlacedBlocks,
         onReveal,
         prerequisitesReady,
@@ -141,6 +166,7 @@ export function GardenInitialRevealFrame({
         requestRender,
         reveal,
         runtime,
+        scene,
         sceneVisible,
         subscribeFrame,
     ]);

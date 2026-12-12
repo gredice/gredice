@@ -494,12 +494,12 @@ export function Cow({ block, rotation, stack, stacks }: EntityInstanceProps) {
         );
     }
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         pathTask.apply(now);
         const random = randomRef.current;
         let runtime = runtimeRef.current;

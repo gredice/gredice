@@ -1,5 +1,5 @@
 import type { BlockData } from '@gredice/client';
-import { type ThreeEvent, useThree } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Group, Material, Object3D } from 'three';
 import {
@@ -14,6 +14,7 @@ import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
 import {
     sceneFrameRates,
+    useSceneFrameElapsedTimeReader,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
 import {
@@ -868,7 +869,7 @@ const beeRigidParents = ['Bee_HeadPivot', 'Bee_BodyPivot'];
 function Bee({ habitat }: { habitat: BeeHabitat }) {
     const gltf = useGameGLTF('Bee');
     const { enableDebugHudFlag = false } = useGameFlags();
-    const clock = useThree((state) => state.clock);
+    const readFrameElapsedSeconds = useSceneFrameElapsedTimeReader();
     const groupRef = useRef<Group>(null);
     const targetDebugRef = useRef<Group>(null);
     const randomRef = useRef(createRandom(habitat.seed));
@@ -970,7 +971,7 @@ function Bee({ habitat }: { habitat: BeeHabitat }) {
         }
 
         const random = randomRef.current;
-        const now = clock.getElapsedTime();
+        const now = readFrameElapsedSeconds();
         const target = chooseManualNextTarget({
             currentTarget: runtime.target,
             habitatCenter: habitat.center,
@@ -986,13 +987,13 @@ function Bee({ habitat }: { habitat: BeeHabitat }) {
         });
     }
 
-    useFaunaFrame(({ clock }, delta) => {
+    useFaunaFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         if (!group) {
             return;
         }
 
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         const random = randomRef.current;
         let runtime = runtimeRef.current;
 
@@ -1157,11 +1158,11 @@ function Bee({ habitat }: { habitat: BeeHabitat }) {
         }
     }, groupRef);
 
-    useFaunaRenderFrame(({ clock }, delta) => {
+    useFaunaRenderFrame(({ elapsed: frameElapsed }, delta) => {
         const group = groupRef.current;
         const runtime = runtimeRef.current;
         if (!group || !runtime) return;
-        const now = clock.elapsedTime;
+        const now = frameElapsed;
         updateBeeRig({
             delta,
             now,

@@ -206,199 +206,211 @@ export function StaticOpaqueSceneCacheOcclusionFixture() {
         };
     }, [backgroundMaterial, foregroundMaterial, geometry, occluderMaterial]);
 
-    useFrame(() => {
-        const root = rootRef.current;
-        const dynamicGroup = dynamicGroupRef.current;
-        const background = backgroundRef.current;
-        const occluder = occluderRef.current;
-        const foreground = foregroundRef.current;
-        if (!root || !dynamicGroup || !background || !occluder || !foreground) {
-            return;
-        }
-        if (!(camera instanceof OrthographicCamera)) {
-            finishFixture(false);
-            return;
-        }
+    useFrame(
+        () => {
+            const root = rootRef.current;
+            const dynamicGroup = dynamicGroupRef.current;
+            const background = backgroundRef.current;
+            const occluder = occluderRef.current;
+            const foreground = foregroundRef.current;
+            if (
+                !root ||
+                !dynamicGroup ||
+                !background ||
+                !occluder ||
+                !foreground
+            ) {
+                return;
+            }
+            if (!(camera instanceof OrthographicCamera)) {
+                finishFixture(false);
+                return;
+            }
 
-        camera.updateWorldMatrix(true, false);
-        camera.matrixWorld.decompose(
-            root.position,
-            root.quaternion,
-            cameraScaleRef.current,
-        );
-        root.scale.set(1, 1, 1);
-
-        const halfWidth = (camera.right - camera.left) / (2 * camera.zoom);
-        const halfHeight = (camera.top - camera.bottom) / (2 * camera.zoom);
-        const centerX = (camera.right + camera.left) / 2;
-        const centerY = (camera.top + camera.bottom) / 2;
-        const anchorX = centerX + anchorNdcX * halfWidth;
-        const anchorY = centerY + anchorNdcY * halfHeight;
-        background.position.set(anchorX, anchorY, -30);
-        background.scale.set(
-            backgroundWidthNdc * halfWidth,
-            fixtureHeightNdc * halfHeight,
-            1,
-        );
-        occluder.position.set(anchorX, anchorY, -20);
-        occluder.scale.set(
-            occluderWidthNdc * halfWidth,
-            fixtureHeightNdc * halfHeight,
-            1,
-        );
-        foreground.position.set(
-            centerX + foregroundProbeNdcX * halfWidth,
-            anchorY,
-            -10,
-        );
-        foreground.scale.set(
-            foregroundWidthNdc * halfWidth,
-            foregroundHeightNdc * halfHeight,
-            1,
-        );
-
-        const fixtureState = stateRef.current;
-        dynamicGroup.position.x =
-            fixtureState.phase === 'arming' ? halfWidth * 4 : 0;
-        const profile = readGameProfileMetadata();
-        if (fixtureState.phase !== 'arming') {
-            return;
-        }
-
-        const captureCount = profile?.staticOpaqueSceneCacheCaptureCount;
-        const hitFrameCount = profile?.staticOpaqueSceneCacheHitFrameCount;
-        if (
-            profile?.staticOpaqueSceneCacheSupported !== true ||
-            profile.staticOpaqueSceneCacheState !== 'ready' ||
-            typeof captureCount !== 'number' ||
-            captureCount < 1 ||
-            typeof hitFrameCount !== 'number'
-        ) {
-            fixtureState.armingCaptureCount = null;
-            fixtureState.armingHitFrameCount = null;
-            fixtureState.armingStableHitCount = 0;
-            return;
-        }
-
-        if (fixtureState.armingCaptureCount !== captureCount) {
-            fixtureState.armingCaptureCount = captureCount;
-            fixtureState.armingHitFrameCount = hitFrameCount;
-            fixtureState.armingStableHitCount = 0;
-            return;
-        }
-        if (
-            fixtureState.armingHitFrameCount === null ||
-            hitFrameCount <= fixtureState.armingHitFrameCount
-        ) {
-            return;
-        }
-
-        fixtureState.armingStableHitCount +=
-            hitFrameCount - fixtureState.armingHitFrameCount;
-        fixtureState.armingHitFrameCount = hitFrameCount;
-        if (fixtureState.armingStableHitCount >= stableArmingHitCount) {
-            fixtureState.captureCountAtTransition = captureCount;
-            fixtureState.hitFrameCountAtTransition = hitFrameCount;
-            fixtureState.lastObservedHitFrameCount = hitFrameCount;
-            fixtureState.phase = 'verifying';
-            fixtureState.transitionCount += 1;
-            dynamicGroup.position.x = 0;
-            dynamicGroup.updateWorldMatrix(true, true);
-            publishFixtureState(fixtureState);
-            requestRender('profile-static-cache-occlusion-transition');
-        }
-    }, 0.5);
-
-    useFrame(() => {
-        const fixtureState = stateRef.current;
-        if (fixtureState.phase !== 'verifying') {
-            return;
-        }
-
-        const profile = readGameProfileMetadata();
-        const captureCount = profile?.staticOpaqueSceneCacheCaptureCount;
-        const hitFrameCount = profile?.staticOpaqueSceneCacheHitFrameCount;
-        if (
-            profile?.staticOpaqueSceneCacheSupported !== true ||
-            profile.staticOpaqueSceneCacheState !== 'ready' ||
-            typeof captureCount !== 'number' ||
-            captureCount !== fixtureState.captureCountAtTransition
-        ) {
-            finishFixture(false);
-            return;
-        }
-        if (
-            typeof hitFrameCount !== 'number' ||
-            hitFrameCount <=
-                (fixtureState.lastObservedHitFrameCount ??
-                    Number.NEGATIVE_INFINITY)
-        ) {
-            requestRender('profile-static-cache-occlusion-verify');
-            return;
-        }
-
-        fixtureState.lastObservedHitFrameCount = hitFrameCount;
-        const hitsAfterTransition =
-            hitFrameCount - (fixtureState.hitFrameCountAtTransition ?? 0);
-        if (hitsAfterTransition <= settleHitCount) {
-            requestRender('profile-static-cache-occlusion-settle');
-            return;
-        }
-
-        if (!gl.capabilities.isWebGL2) {
-            finishFixture(false);
-            return;
-        }
-        const context = gl.getContext();
-        const backgroundPixels = readProbe(
-            context,
-            backgroundProbeNdcX,
-            anchorNdcY,
-        );
-        const occludedPixels = readProbe(
-            context,
-            occludedProbeNdcX,
-            anchorNdcY,
-        );
-        const foregroundPixels = readProbe(
-            context,
-            foregroundProbeNdcX,
-            anchorNdcY,
-        );
-        fixtureState.backgroundWitnessMinimumMatchRatio = Math.min(
-            fixtureState.backgroundWitnessMinimumMatchRatio,
-            matchRatio(backgroundPixels, backgroundColor),
-        );
-        fixtureState.occluderMinimumMatchRatio = Math.min(
-            fixtureState.occluderMinimumMatchRatio,
-            matchRatio(occludedPixels, occluderColor),
-        );
-        fixtureState.foregroundMinimumMatchRatio = Math.min(
-            fixtureState.foregroundMinimumMatchRatio,
-            matchRatio(foregroundPixels, foregroundColor),
-        );
-        fixtureState.occludedBackgroundLeakMaximumRatio = Math.max(
-            fixtureState.occludedBackgroundLeakMaximumRatio,
-            matchRatio(occludedPixels, backgroundColor),
-        );
-        fixtureState.verifiedHitFrameCount += 1;
-        publishFixtureState(fixtureState);
-
-        if (fixtureState.verifiedHitFrameCount >= verifiedHitCount) {
-            finishFixture(
-                fixtureState.backgroundWitnessMinimumMatchRatio >=
-                    minimumMatchRatio &&
-                    fixtureState.occluderMinimumMatchRatio >=
-                        minimumMatchRatio &&
-                    fixtureState.foregroundMinimumMatchRatio >=
-                        minimumMatchRatio &&
-                    fixtureState.occludedBackgroundLeakMaximumRatio <=
-                        maximumLeakRatio,
+            camera.updateWorldMatrix(true, false);
+            camera.matrixWorld.decompose(
+                root.position,
+                root.quaternion,
+                cameraScaleRef.current,
             );
-            return;
-        }
-        requestRender('profile-static-cache-occlusion-verify');
-    }, 2);
+            root.scale.set(1, 1, 1);
+
+            const halfWidth = (camera.right - camera.left) / (2 * camera.zoom);
+            const halfHeight = (camera.top - camera.bottom) / (2 * camera.zoom);
+            const centerX = (camera.right + camera.left) / 2;
+            const centerY = (camera.top + camera.bottom) / 2;
+            const anchorX = centerX + anchorNdcX * halfWidth;
+            const anchorY = centerY + anchorNdcY * halfHeight;
+            background.position.set(anchorX, anchorY, -30);
+            background.scale.set(
+                backgroundWidthNdc * halfWidth,
+                fixtureHeightNdc * halfHeight,
+                1,
+            );
+            occluder.position.set(anchorX, anchorY, -20);
+            occluder.scale.set(
+                occluderWidthNdc * halfWidth,
+                fixtureHeightNdc * halfHeight,
+                1,
+            );
+            foreground.position.set(
+                centerX + foregroundProbeNdcX * halfWidth,
+                anchorY,
+                -10,
+            );
+            foreground.scale.set(
+                foregroundWidthNdc * halfWidth,
+                foregroundHeightNdc * halfHeight,
+                1,
+            );
+
+            const fixtureState = stateRef.current;
+            dynamicGroup.position.x =
+                fixtureState.phase === 'arming' ? halfWidth * 4 : 0;
+            const profile = readGameProfileMetadata();
+            if (fixtureState.phase !== 'arming') {
+                return;
+            }
+
+            const captureCount = profile?.staticOpaqueSceneCacheCaptureCount;
+            const hitFrameCount = profile?.staticOpaqueSceneCacheHitFrameCount;
+            if (
+                profile?.staticOpaqueSceneCacheSupported !== true ||
+                profile.staticOpaqueSceneCacheState !== 'ready' ||
+                typeof captureCount !== 'number' ||
+                captureCount < 1 ||
+                typeof hitFrameCount !== 'number'
+            ) {
+                fixtureState.armingCaptureCount = null;
+                fixtureState.armingHitFrameCount = null;
+                fixtureState.armingStableHitCount = 0;
+                return;
+            }
+
+            if (fixtureState.armingCaptureCount !== captureCount) {
+                fixtureState.armingCaptureCount = captureCount;
+                fixtureState.armingHitFrameCount = hitFrameCount;
+                fixtureState.armingStableHitCount = 0;
+                return;
+            }
+            if (
+                fixtureState.armingHitFrameCount === null ||
+                hitFrameCount <= fixtureState.armingHitFrameCount
+            ) {
+                return;
+            }
+
+            fixtureState.armingStableHitCount +=
+                hitFrameCount - fixtureState.armingHitFrameCount;
+            fixtureState.armingHitFrameCount = hitFrameCount;
+            if (fixtureState.armingStableHitCount >= stableArmingHitCount) {
+                fixtureState.captureCountAtTransition = captureCount;
+                fixtureState.hitFrameCountAtTransition = hitFrameCount;
+                fixtureState.lastObservedHitFrameCount = hitFrameCount;
+                fixtureState.phase = 'verifying';
+                fixtureState.transitionCount += 1;
+                dynamicGroup.position.x = 0;
+                dynamicGroup.updateWorldMatrix(true, true);
+                publishFixtureState(fixtureState);
+                requestRender('profile-static-cache-occlusion-transition');
+            }
+        },
+        { phase: 'render', priority: -0.5 },
+    );
+
+    useFrame(
+        () => {
+            const fixtureState = stateRef.current;
+            if (fixtureState.phase !== 'verifying') {
+                return;
+            }
+
+            const profile = readGameProfileMetadata();
+            const captureCount = profile?.staticOpaqueSceneCacheCaptureCount;
+            const hitFrameCount = profile?.staticOpaqueSceneCacheHitFrameCount;
+            if (
+                profile?.staticOpaqueSceneCacheSupported !== true ||
+                profile.staticOpaqueSceneCacheState !== 'ready' ||
+                typeof captureCount !== 'number' ||
+                captureCount !== fixtureState.captureCountAtTransition
+            ) {
+                finishFixture(false);
+                return;
+            }
+            if (
+                typeof hitFrameCount !== 'number' ||
+                hitFrameCount <=
+                    (fixtureState.lastObservedHitFrameCount ??
+                        Number.NEGATIVE_INFINITY)
+            ) {
+                requestRender('profile-static-cache-occlusion-verify');
+                return;
+            }
+
+            fixtureState.lastObservedHitFrameCount = hitFrameCount;
+            const hitsAfterTransition =
+                hitFrameCount - (fixtureState.hitFrameCountAtTransition ?? 0);
+            if (hitsAfterTransition <= settleHitCount) {
+                requestRender('profile-static-cache-occlusion-settle');
+                return;
+            }
+
+            if (!gl.capabilities.isWebGL2) {
+                finishFixture(false);
+                return;
+            }
+            const context = gl.getContext();
+            const backgroundPixels = readProbe(
+                context,
+                backgroundProbeNdcX,
+                anchorNdcY,
+            );
+            const occludedPixels = readProbe(
+                context,
+                occludedProbeNdcX,
+                anchorNdcY,
+            );
+            const foregroundPixels = readProbe(
+                context,
+                foregroundProbeNdcX,
+                anchorNdcY,
+            );
+            fixtureState.backgroundWitnessMinimumMatchRatio = Math.min(
+                fixtureState.backgroundWitnessMinimumMatchRatio,
+                matchRatio(backgroundPixels, backgroundColor),
+            );
+            fixtureState.occluderMinimumMatchRatio = Math.min(
+                fixtureState.occluderMinimumMatchRatio,
+                matchRatio(occludedPixels, occluderColor),
+            );
+            fixtureState.foregroundMinimumMatchRatio = Math.min(
+                fixtureState.foregroundMinimumMatchRatio,
+                matchRatio(foregroundPixels, foregroundColor),
+            );
+            fixtureState.occludedBackgroundLeakMaximumRatio = Math.max(
+                fixtureState.occludedBackgroundLeakMaximumRatio,
+                matchRatio(occludedPixels, backgroundColor),
+            );
+            fixtureState.verifiedHitFrameCount += 1;
+            publishFixtureState(fixtureState);
+
+            if (fixtureState.verifiedHitFrameCount >= verifiedHitCount) {
+                finishFixture(
+                    fixtureState.backgroundWitnessMinimumMatchRatio >=
+                        minimumMatchRatio &&
+                        fixtureState.occluderMinimumMatchRatio >=
+                            minimumMatchRatio &&
+                        fixtureState.foregroundMinimumMatchRatio >=
+                            minimumMatchRatio &&
+                        fixtureState.occludedBackgroundLeakMaximumRatio <=
+                            maximumLeakRatio,
+                );
+                return;
+            }
+            requestRender('profile-static-cache-occlusion-verify');
+        },
+        { phase: 'render', priority: -2 },
+    );
 
     return (
         <group ref={rootRef} name="ProfileStaticCacheOcclusionFixture">

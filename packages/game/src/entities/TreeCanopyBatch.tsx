@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
@@ -10,6 +11,8 @@ import {
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { useIdleBreathingUniforms } from '../scene/IdleBreathingMotion';
 import { bindIdleBreathingMaterial } from '../scene/idleBreathing';
+import { isWebGpuRenderer } from '../scene/sceneRenderer';
+import { createNativeIdleBreathingMaterial } from '../scene/webgpu/nativeIdleBreathing';
 import { useSnowOverlayVisible } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import { useLocalSnowCoverCapsAny } from '../snow/useLocalSnowCover';
@@ -35,6 +38,7 @@ export function TreeCanopyBatch({
     snowOverlayMinCoverage: number;
 }) {
     const { nodes, materials } = useGameGLTF('Tree');
+    const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const autumn = useAutumnState();
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
@@ -74,21 +78,27 @@ export function TreeCanopyBatch({
         !(renderSnow && (snowLoaded || localSnowLoaded)),
     );
     const material = useMemo(() => {
-        const value = materials['Material.Leaves'].clone();
+        const source = materials['Material.Leaves'];
+        const value = webgpu
+            ? createNativeIdleBreathingMaterial(source, breathing)
+            : source.clone();
         value.color.set('white');
         value.vertexColors = true;
-        bindIdleBreathingMaterial(value, breathing);
+        if (!webgpu) bindIdleBreathingMaterial(value, breathing);
         return value;
-    }, [materials, breathing]);
+    }, [materials, breathing, webgpu]);
     useEffect(() => () => material.dispose(), [material]);
     const sprigMaterial = useMemo(() => {
         if (stage !== 'full') return null;
-        const value = materials['Material.GrassPart'].clone();
+        const source = materials['Material.GrassPart'];
+        const value = webgpu
+            ? createNativeIdleBreathingMaterial(source, breathing)
+            : source.clone();
         value.color.set('white');
         value.vertexColors = true;
-        bindIdleBreathingMaterial(value, breathing);
+        if (!webgpu) bindIdleBreathingMaterial(value, breathing);
         return value;
-    }, [materials, stage, breathing]);
+    }, [materials, stage, breathing, webgpu]);
     useEffect(() => () => sprigMaterial?.dispose(), [sprigMaterial]);
     const geometry = useAutumnFoliageGeometry(
         stage === 'full'

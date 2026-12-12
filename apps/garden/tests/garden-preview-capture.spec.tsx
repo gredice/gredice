@@ -39,7 +39,8 @@ const captureOperations = [
 test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', async ({
     mount,
     page,
-}) => {
+}, testInfo) => {
+    const nativeWebGpu = testInfo.project.name === 'chromium-webgpu';
     test.setTimeout(90_000);
     const blockData = getLocalSandboxBlockData();
     const authenticatedViewerRequests: string[] = [];
@@ -175,12 +176,18 @@ test('captures the real offscreen 3D garden as one nonblank 2400x1260 WebP', asy
         }),
     );
 
-    await mount(<GardenPreviewCaptureStory />);
+    await mount(<GardenPreviewCaptureStory nativeWebGpu={nativeWebGpu} />);
 
     const resultOutput = page.getByTestId('garden-preview-capture-result');
     const captureScene = page.locator(
         '[data-public-garden-capture-blocks-ready]',
     );
+    if (nativeWebGpu) {
+        await expect(captureScene.locator('canvas')).toHaveAttribute(
+            'data-garden-native-renderer',
+            'webgpu',
+        );
+    }
     try {
         await expect
             .poll(
