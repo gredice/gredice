@@ -974,7 +974,7 @@
     "sourceStatus": "source-ready",
     "releaseStatus": "release-blocked",
     "sourceBlockers": 0,
-    "apiTestsPassed": 8,
+    "apiTestsPassed": 29,
     "storefrontTestsPassed": 3
   }
 }
