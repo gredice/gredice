@@ -258,11 +258,15 @@ export function InventoryHudGardenBoxesOpenStory() {
     );
 }
 
-export function InventoryHudBackpackOpenStory() {
+export function InventoryHudBackpackOpenStory({
+    tab = 'backpack',
+}: {
+    tab?: string;
+} = {}) {
     return (
         <InventoryHudTestProviders
             inventoryOptions={{ includePlantSort: true }}
-            searchParams="ruksak=true"
+            searchParams={`ruksak=true&ruksak-kartica=${tab}`}
         >
             <div className="relative h-screen w-screen p-8">
                 <InventoryHud />

@@ -1,0 +1,44 @@
+.document[class~="mdxeditor"] > [class~="mdxeditor-toolbar"] {
+    position: fixed;
+    z-index: 70;
+    visibility: hidden;
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+    border: 1px solid var(--baseBorder);
+    border-radius: 0.65rem;
+    box-shadow: 0 3px 14px rgb(0 0 0 / 12%);
+    background-image: linear-gradient(var(--basePageBg), var(--basePageBg));
+}
+
+.document [class~="mdxeditor-contenteditable-wrapper"] {
+    position: relative;
+}
+
+.document [class~="gredice-mdx-editor-content"] {
+    min-height: 12rem;
+    padding: 0 0 0 2.75rem;
+    overflow-wrap: anywhere;
+    outline: none;
+    line-height: 1.65;
+    font-size: 1rem;
+}
+
+.document [class~="gredice-mdx-editor-content"] > :is(p, ul, ol, blockquote) {
+    margin-block: 0.4em;
+}
+
+.document [class~="gredice-mdx-editor-content"] > div:has(> table) {
+    overflow-x: auto;
+}
+
+.document [class~="gredice-mdx-editor-content"] table {
+    min-width: 28rem;
+}
+
+@media (hover: hover) {
+    .document
+        [class~="mdxeditor-contenteditable-wrapper"]:not(:hover, :focus-within)
+        [data-block-tools] {
+        opacity: 0;
+    }
+}

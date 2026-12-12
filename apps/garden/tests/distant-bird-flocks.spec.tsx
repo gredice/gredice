@@ -7,7 +7,7 @@ import {
 } from '../../../packages/game/src/scene/distantBirdFlock';
 import { DistantBirdFlockFixture } from '../../../packages/game/tests/DistantBirdFlockFixture';
 import { DistantBirdFlockProfileFixture } from '../../../packages/game/tests/DistantBirdFlockProfileFixture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 const flockFixtureWindow = createDistantBirdFlockWindow('23:2026-10-22', 0);
 const flockFixtureMidpoint =
@@ -36,87 +36,94 @@ test.describe(() => {
     // The reference sky and shadows were captured with UTC browser time.
     test.use({ timezoneId: 'UTC' });
 
-    test('matched dense autumn scene adds one draw call and bounded reused bird geometry', async ({
-        mount,
-    }, testInfo) => {
-        const fixture = await mount(
-            <DistantBirdFlockProfileFixture tier="high" birds={false} />,
-        );
-        await expect(fixture).toHaveAttribute('data-report', /"enabled":false/);
-        const baseline = JSON.parse(
-            (await fixture.getAttribute('data-report')) || '{}',
-        );
-        await fixture.update(
-            <DistantBirdFlockProfileFixture tier="high" birds />,
-        );
-        await expect(fixture).toHaveAttribute('data-report', /"enabled":true/);
-        const candidate = JSON.parse(
-            (await fixture.getAttribute('data-report')) || '{}',
-        );
-        expect(candidate.birds).toBe(5);
-        expect(candidate.calls - baseline.calls).toBeLessThanOrEqual(1.01);
-        expect(candidate.triangles - baseline.triangles).toBe(
-            candidate.birdTriangles * 5,
-        );
-        expect(candidate.steam).toBeGreaterThan(0);
-        expect(candidate.falling).toBeGreaterThan(0);
-        expect(candidate.ground).toBeGreaterThan(0);
-        expect(candidate.entity).toBeGreaterThan(0);
-        await testInfo.attach('dense-autumn-flock-counts.json', {
-            body: JSON.stringify({ baseline, candidate }, null, 2),
-            contentType: 'application/json',
-        });
-        console.log(JSON.stringify({ baseline, candidate }));
-        await expect(fixture.locator('canvas')).toHaveScreenshot(
-            'distant-flock-dense-autumn.png',
-            { maxDiffPixelRatio: 0.01 },
-        );
-    });
+    snapshotTest(
+        'matched dense autumn scene adds one draw call and bounded reused bird geometry',
+        async ({ mount }, testInfo) => {
+            const fixture = await mount(
+                <DistantBirdFlockProfileFixture tier="high" birds={false} />,
+            );
+            await expect(fixture).toHaveAttribute(
+                'data-report',
+                /"enabled":false/,
+            );
+            const baseline = JSON.parse(
+                (await fixture.getAttribute('data-report')) || '{}',
+            );
+            await fixture.update(
+                <DistantBirdFlockProfileFixture tier="high" birds />,
+            );
+            await expect(fixture).toHaveAttribute(
+                'data-report',
+                /"enabled":true/,
+            );
+            const candidate = JSON.parse(
+                (await fixture.getAttribute('data-report')) || '{}',
+            );
+            expect(candidate.birds).toBe(5);
+            expect(candidate.calls - baseline.calls).toBeLessThanOrEqual(1.01);
+            expect(candidate.triangles - baseline.triangles).toBe(
+                candidate.birdTriangles * 5,
+            );
+            expect(candidate.steam).toBeGreaterThan(0);
+            expect(candidate.falling).toBeGreaterThan(0);
+            expect(candidate.ground).toBeGreaterThan(0);
+            expect(candidate.entity).toBeGreaterThan(0);
+            await testInfo.attach('dense-autumn-flock-counts.json', {
+                body: JSON.stringify({ baseline, candidate }, null, 2),
+                contentType: 'application/json',
+            });
+            console.log(JSON.stringify({ baseline, candidate }));
+            await expect(fixture.locator('canvas')).toHaveScreenshot(
+                'distant-flock-dense-autumn.png',
+                { maxDiffPixelRatio: 0.01 },
+            );
+        },
+    );
 });
 
-test('frozen exact formation reuses existing meshes, never intercepts ground and fades outside framing', async ({
-    mount,
-    page,
-}) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    const fixture = await mount(<DistantBirdFlockFixture />);
-    await expect.poll(async () => (await read(fixture)).count).toBe(5);
-    const initial = await read(fixture);
-    expect(initial.rayHits).toBe(0);
-    expect(initial.depthTest).toBe(true);
-    expect(initial.depthWrite).toBe(true);
-    expect(initial.castShadow).toBe(false);
-    expect(initial.receiveShadow).toBe(false);
-    expect(initial.calls).toBe(2);
-    for (const position of initial.positions)
-        expect(position[2]).toBeGreaterThan(6);
-    await expect(fixture.locator('canvas')).toHaveScreenshot(
-        'distant-flock-midflight.png',
-    );
-    await fixture.locator('canvas').click({ position: { x: 320, y: 235 } });
-    await expect(fixture).toHaveAttribute('data-hits', '1');
-    await fixture.update(
-        <DistantBirdFlockFixture fixed={flockFixtureWindow.start} />,
-    );
-    await expect.poll(async () => (await read(fixture)).count).toBe(0);
-    await fixture.update(
-        <DistantBirdFlockFixture fixed={flockFixtureMidpoint} />,
-    );
-    await expect.poll(async () => (await read(fixture)).count).toBe(5);
-    expect((await read(fixture)).positions).toEqual(initial.positions);
-    await fixture.update(
-        <DistantBirdFlockFixture
-            fixed={flockFixtureWindow.start + flockFixtureWindow.duration}
-        />,
-    );
-    await expect.poll(async () => (await read(fixture)).count).toBe(0);
-    await fixture.update(<DistantBirdFlockFixture zoom={100} />);
-    await expect.poll(async () => (await read(fixture)).count).toBe(0);
-    expect((await runtime(page)).activeRenderLeaseCount).toBe(0);
-    expect((await runtime(page)).activeDeadlineCount).toBe(0);
-    expect(errors).toEqual([]);
-});
+snapshotTest(
+    'frozen exact formation reuses existing meshes, never intercepts ground and fades outside framing',
+    async ({ mount, page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        const fixture = await mount(<DistantBirdFlockFixture />);
+        await expect.poll(async () => (await read(fixture)).count).toBe(5);
+        const initial = await read(fixture);
+        expect(initial.rayHits).toBe(0);
+        expect(initial.depthTest).toBe(true);
+        expect(initial.depthWrite).toBe(true);
+        expect(initial.castShadow).toBe(false);
+        expect(initial.receiveShadow).toBe(false);
+        expect(initial.calls).toBe(2);
+        for (const position of initial.positions)
+            expect(position[2]).toBeGreaterThan(6);
+        await expect(fixture.locator('canvas')).toHaveScreenshot(
+            'distant-flock-midflight.png',
+        );
+        await fixture.locator('canvas').click({ position: { x: 320, y: 235 } });
+        await expect(fixture).toHaveAttribute('data-hits', '1');
+        await fixture.update(
+            <DistantBirdFlockFixture fixed={flockFixtureWindow.start} />,
+        );
+        await expect.poll(async () => (await read(fixture)).count).toBe(0);
+        await fixture.update(
+            <DistantBirdFlockFixture fixed={flockFixtureMidpoint} />,
+        );
+        await expect.poll(async () => (await read(fixture)).count).toBe(5);
+        expect((await read(fixture)).positions).toEqual(initial.positions);
+        await fixture.update(
+            <DistantBirdFlockFixture
+                fixed={flockFixtureWindow.start + flockFixtureWindow.duration}
+            />,
+        );
+        await expect.poll(async () => (await read(fixture)).count).toBe(0);
+        await fixture.update(<DistantBirdFlockFixture zoom={100} />);
+        await expect.poll(async () => (await read(fixture)).count).toBe(0);
+        expect((await runtime(page)).activeRenderLeaseCount).toBe(0);
+        expect((await runtime(page)).activeDeadlineCount).toBe(0);
+        expect(errors).toEqual([]);
+    },
+);
 
 test('quality prefix remains stable, reduced motion/weather disable and all owned resources release', async ({
     mount,

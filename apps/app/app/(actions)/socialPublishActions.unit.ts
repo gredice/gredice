@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { socialProviderDefinitions } from '../../src/social/providers/definitions.ts';
-import { __testUtils } from './socialPublishActions.ts';
+import { sanitizeProviderErrorDetails } from '../../src/social/socialPublishingQueue.ts';
+import * as actions from './socialPublishActions.ts';
+import { normalizePayload, validatePayload } from './socialPublishPayload.ts';
 
 const objectiveProviderRequirements = [
     { provider: 'reddit', postTypes: ['text', 'link'] },
@@ -87,8 +89,8 @@ const providerValidationCases = [
 ] as const;
 
 test('validatePayload rejects missing required fields', () => {
-    const payload = __testUtils.normalizePayload(new FormData());
-    const result = __testUtils.validatePayload(payload);
+    const payload = normalizePayload(new FormData());
+    const result = validatePayload(payload);
     assert.equal(result.ok, false);
     if (!result.ok) {
         assert.equal(result.state.errorCode, 'invalid_payload');
@@ -106,8 +108,8 @@ test('validatePayload accepts valid text publish payload', () => {
     formData.set('submissionToken', 'submission-token-123');
     formData.set('intent', 'publish');
 
-    const payload = __testUtils.normalizePayload(formData);
-    const result = __testUtils.validatePayload(payload);
+    const payload = normalizePayload(formData);
+    const result = validatePayload(payload);
     assert.equal(result.ok, true);
     if (result.ok) {
         assert.equal(result.payload.destination, 'gardening');
@@ -158,8 +160,8 @@ test('validatePayload accepts representative payloads for every requested provid
         );
         formData.set('intent', 'queue');
 
-        const payload = __testUtils.normalizePayload(formData);
-        const result = __testUtils.validatePayload(payload);
+        const payload = normalizePayload(formData);
+        const result = validatePayload(payload);
         assert.equal(result.ok, true, validationCase.provider);
     }
 });
@@ -175,8 +177,8 @@ test('validatePayload accepts queued Instagram story with media', () => {
     formData.set('submissionToken', 'submission-token-456');
     formData.set('intent', 'queue');
 
-    const payload = __testUtils.normalizePayload(formData);
-    const result = __testUtils.validatePayload(payload);
+    const payload = normalizePayload(formData);
+    const result = validatePayload(payload);
     assert.equal(result.ok, true);
     if (result.ok) {
         assert.equal(result.payload.provider, 'instagram');
@@ -196,8 +198,8 @@ test('validatePayload rejects unsupported provider post type pair', () => {
     formData.set('submissionToken', 'submission-token-789');
     formData.set('intent', 'queue');
 
-    const payload = __testUtils.normalizePayload(formData);
-    const result = __testUtils.validatePayload(payload);
+    const payload = normalizePayload(formData);
+    const result = validatePayload(payload);
     assert.equal(result.ok, false);
     if (!result.ok) {
         assert.equal(result.state.errorCode, 'invalid_payload');
@@ -216,8 +218,8 @@ test('validatePayload rejects video and reel posts without video media', () => {
         formData.set('submissionToken', `submission-token-${postType}`);
         formData.set('intent', 'queue');
 
-        const payload = __testUtils.normalizePayload(formData);
-        const result = __testUtils.validatePayload(payload);
+        const payload = normalizePayload(formData);
+        const result = validatePayload(payload);
         assert.equal(result.ok, false, postType);
         if (!result.ok) {
             assert.equal(result.state.errorCode, 'invalid_payload');
@@ -236,16 +238,16 @@ test('validatePayload requires multiple media items for carousel posts', () => {
     formData.set('submissionToken', 'submission-token-carousel');
     formData.set('intent', 'queue');
 
-    const payload = __testUtils.normalizePayload(formData);
-    const result = __testUtils.validatePayload(payload);
+    const payload = normalizePayload(formData);
+    const result = validatePayload(payload);
     assert.equal(result.ok, false);
 
     formData.set(
         'mediaUrls',
         'https://gredice.com/photo-1.jpg\nhttps://gredice.com/photo-2.jpg',
     );
-    const validPayload = __testUtils.normalizePayload(formData);
-    const validResult = __testUtils.validatePayload(validPayload);
+    const validPayload = normalizePayload(formData);
+    const validResult = validatePayload(validPayload);
     assert.equal(validResult.ok, true);
 });
 
@@ -260,16 +262,16 @@ test('validatePayload requires future scheduled time for scheduled posts', () =>
     formData.set('submissionToken', 'submission-token-999');
     formData.set('intent', 'schedule');
 
-    const payload = __testUtils.normalizePayload(formData);
-    const result = __testUtils.validatePayload(
+    const payload = normalizePayload(formData);
+    const result = validatePayload(
         payload,
         new Date('2039-01-01T00:00:00.000Z'),
     );
     assert.equal(result.ok, true);
 
     formData.set('scheduledAt', '2020-01-01T10:00');
-    const pastPayload = __testUtils.normalizePayload(formData);
-    const pastResult = __testUtils.validatePayload(
+    const pastPayload = normalizePayload(formData);
+    const pastResult = validatePayload(
         pastPayload,
         new Date('2039-01-01T00:00:00.000Z'),
     );
@@ -277,7 +279,7 @@ test('validatePayload requires future scheduled time for scheduled posts', () =>
 });
 
 test('sanitizeProviderErrorDetails strips sensitive fields', () => {
-    const sanitized = __testUtils.sanitizeProviderErrorDetails({
+    const sanitized = sanitizeProviderErrorDetails({
         status: 403,
         reason: 'blocked',
         providerErrorId: 'x',
@@ -288,4 +290,10 @@ test('sanitizeProviderErrorDetails strips sensitive fields', () => {
         reason: 'blocked',
         providerErrorId: 'x',
     });
+});
+
+test('the social publish server action module only exports async functions at runtime', () => {
+    for (const [name, action] of Object.entries(actions)) {
+        assert.equal(action.constructor.name, 'AsyncFunction', name);
+    }
 });

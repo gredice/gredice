@@ -1,6 +1,88 @@
 // Client-safe types shared with the one-time Notion importer.
 export type KnowledgeKind = 'page' | 'archive' | 'project' | 'social';
+export const columnTypes = [
+    'text',
+    'number',
+    'date',
+    'checkbox',
+    'select',
+    'multi',
+    'person',
+    'url',
+    'relation',
+    'formula',
+    'rollup',
+] as const;
+export type KnowledgeColumn = {
+    // Keys remain stable across property renames, including original CSV names.
+    key: string;
+    name: string;
+    type: (typeof columnTypes)[number];
+    options?: string[];
+    hidden?: boolean;
+    width?: number;
+    expression?: string;
+    relation?: string;
+    aggregate?: 'sum' | 'average' | 'count' | 'min' | 'max';
+};
+export const viewTypes = [
+    'table',
+    'board',
+    'calendar',
+    'list',
+    'gallery',
+    'timeline',
+] as const;
+export const filterOperators = [
+    'contains',
+    'equals',
+    'not',
+    'empty',
+    'filled',
+    'before',
+    'after',
+] as const;
+export type KnowledgeFilter = {
+    id: string;
+    key: string;
+    operator: (typeof filterOperators)[number];
+    value: string;
+};
+export type KnowledgeFilterGroup = {
+    id: string;
+    combine?: 'and' | 'or';
+    filters?: KnowledgeFilter[];
+    groups?: KnowledgeFilterGroup[];
+};
+export type KnowledgeSort = { key: string; descending?: boolean };
+export type KnowledgeView = KnowledgeFilterGroup & {
+    name: string;
+    type: (typeof viewTypes)[number];
+    group?: string;
+    date?: string;
+    endDate?: string;
+    sorts?: KnowledgeSort[];
+    // Existing views keep their single ordering until it is edited.
+    sort?: string;
+    descending?: boolean;
+    hidden?: string[];
+};
+export type KnowledgeDatabase = {
+    titleKey?: string;
+    titleWidth?: number;
+    columns: KnowledgeColumn[];
+    views: KnowledgeView[];
+    defaultView?: string;
+};
 export type KnowledgeFields = {
+    icon?: string;
+    cover?: string;
+    fullWidth?: boolean;
+    treeOrder?: string;
+    boardOrder?: string;
+    database?: KnowledgeDatabase;
+    linkedDatabaseId?: string;
+    planner?: 'project' | 'social';
     caption?: string;
     status?: string;
     owner?: string;
@@ -37,6 +119,21 @@ export type KnowledgeItem = KnowledgeInput & {
 };
 
 export type KnowledgeSave = KnowledgeInput & { id?: string; version?: number };
+
+// Older imports have no explicit database metadata. Recognize only the
+// importer-generated landing pages, never an arbitrary link in a document.
+export function knowledgePlanner(item: KnowledgeInput) {
+    if (item.kind !== 'archive' || item.fields.properties) return;
+    if (item.fields.planner) return item.fields.planner;
+    if (item.fields.database) return;
+    if (item.body === '[Projekti](/admin/projects)') return 'project';
+    if (item.body === '[Planer objava](/admin/social-planner)') return 'social';
+}
+export function knowledgeTitleKey(properties: Record<string, string>) {
+    return ['Name', 'Naziv', 'Asset name', 'Title'].find((key) =>
+        Object.hasOwn(properties, key),
+    );
+}
 export type KnowledgeSection = {
     id: string;
     name: string;
@@ -52,3 +149,50 @@ export type KnowledgeAttachment = {
     size: number;
     hash: string;
 };
+
+// Keep the importer and client calendar on the same day and locale rules.
+const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+];
+
+export function knowledgeDay(value: string) {
+    const english = /^([a-z]+) (\d{1,2}), (\d{4})$/i.exec(value);
+    const croatian = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$/.exec(value);
+    const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+    if (english) {
+        const month = months.indexOf(english[1]) + 1;
+        value = [
+            english[3],
+            String(month).padStart(2, '0'),
+            english[2].padStart(2, '0'),
+        ].join('-');
+    } else if (us) {
+        value = [us[3], us[1].padStart(2, '0'), us[2].padStart(2, '0')].join(
+            '-',
+        );
+    } else if (croatian) {
+        value = [
+            croatian[3],
+            croatian[2].padStart(2, '0'),
+            croatian[1].padStart(2, '0'),
+        ].join('-');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    const parsed = new Date(value);
+    if (
+        Number.isFinite(parsed.getTime()) &&
+        parsed.toISOString().slice(0, 10) === value
+    )
+        return value;
+}

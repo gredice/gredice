@@ -130,7 +130,9 @@ new-file errors. The direct JS typecheck likewise matches its existing 32-line b
 Existing isolated placement and lifecycle suites pass 7 and 11 cases respectively.
 
 
-## Owned-pack preview in the game
+## Owned-pack preview in isolated tests
+
+[Autumn retirement](autumn-release-verification-2026.md#retired-promotions) removed the layout preview from the game. The following controls remain in the test fixture.
 
 In the 3D inventory, an eligible owner opens a paid pack and selects **Postavi kao na slici**. The client fetches the current server-owned layout and available exact unit ordinals for that purchase; unsupported or withdrawn layout/model identities leave ordinary inventory visible. Owned placement does not require a current positive shop price, another purchase or additional sunflowers.
 

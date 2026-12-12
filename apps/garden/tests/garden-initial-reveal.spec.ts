@@ -1,18 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { expect as baseExpect, test } from '@playwright/test';
-import { blobGuardLaunchArgs } from '../../../scripts/blob-test-fixtures.mjs';
+import { webglLaunchOptions } from '../playwright/webgl';
 
 // This route runs in the Chromium shard that starts the built Garden app.
-test.use({
-    launchOptions: {
-        args: [
-            ...blobGuardLaunchArgs(),
-            '--use-gl=angle',
-            '--use-angle=swiftshader',
-            '--enable-unsafe-swiftshader',
-        ],
-    },
-});
+test.use({ launchOptions: webglLaunchOptions });
 test.describe.configure({ timeout: 60_000 });
 const expect = baseExpect.configure({ timeout: 30_000 });
 

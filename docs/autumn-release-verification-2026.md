@@ -3,7 +3,7 @@
 On 12 December, **25 individual decorations were published**. The
 [final check](autumn-release-2026/2026-12-12-qa/follow-up.md) covers
 the chestnut cart, the five Kestenijada links, the Croatian announcement
-and checkout with isolated accounts. Pack sales and campaigns remain off.
+and checkout with isolated accounts. The release contains individual items only.
 The first batch contained 24 decorations. Its
 [publication receipt](autumn-release-2026/2026-12-12-qa/receipt.json)
 lists the live IDs, prices and links and the original candidate versions.
@@ -13,6 +13,25 @@ covers the deployed shop, isolated purchase tests, visual comparisons,
 The [10 November preparation](autumn-release-2026/2026-11-10-preparation/README.md)
 records the original 24 CMS drafts and publication plan. The earlier checkpoints
 below retain their original dates and limits.
+
+## Retired promotions
+
+The seasonal offers and events did not run. On 12 December the game retired
+the pack shop, pack inventory tab, layout preview, Jesenski album and the
+timed Kestenijada invitation and photo prompt. Old pack links open Ruksak.
+The 3D garden and 2D overview ignore the former public switches. The API
+excludes all versions of `autumn-harvest`, `autumn-woodland` and `autumn-evening`
+from offers and new purchases and refuses new album actions. Old settings
+cannot restart the campaign. Stored ownership, progress and completed
+receipts are preserved.
+
+The 25 individual decorations remain in the catalogue. The announcement
+still links to the [public Kestenijada example](kestenijada-2026.md), where
+visitors can browse the five individual pieces at any time. No dates are
+required. Pack and album fixtures remain available for isolated regression
+tests. The older rollout steps below are historical.
+
+## Original verification
 
 Evidence checkpoint: **2026-10-02**, baseline
 `047d73c46840954757a28bb43c039c05a02c1386` (storefront #5114).

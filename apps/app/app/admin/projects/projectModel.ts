@@ -110,6 +110,7 @@ export function projectRows(items: KnowledgeItem[]) {
             depth,
             parent: item.parentId ? byId.get(item.parentId) : undefined,
             status: projectStatus(item.fields.status),
+            children: childrenOfItem,
             total: childrenOfItem.length,
             done: childrenOfItem.filter(
                 (child) => child.fields.status === 'done',

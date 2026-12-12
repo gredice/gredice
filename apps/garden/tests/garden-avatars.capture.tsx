@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import { gardenAvatarAssetsById } from '../../../packages/game/src/entities/avatar/gardenAvatarAssets';
 import { GardenAvatarFixture } from '../../../packages/game/tests/GardenAvatarFixture';
 import { builtInAvatars } from '../../../packages/ui/src/Avatar/avatarCatalog';
+import { expect, test } from './webglSnapshotTest';
 
 // Every profile avatar's garden figure next to its portrait, in the game
 // renderer (GAME_ART.md, "Avatar"). Run one with --grep "<avatar id>".

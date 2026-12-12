@@ -4,11 +4,9 @@ import {
     createKestenijadaStacks,
     getKestenijadaAvailability,
     getKestenijadaOccupiedCells,
-    isKestenijadaEventActive,
     isKestenijadaPublicSamplePath,
     kestenijadaCanonicalUrl,
     kestenijadaItems,
-    parseKestenijadaEventConfig,
 } from './index';
 
 const rows = () =>
@@ -85,41 +83,6 @@ test('catalogue links require exact published positive rows and footprint; never
     assert.equal(getKestenijadaAvailability(r, false)[0].row, null);
     assert.ok(getKestenijadaAvailability(r, true)[0].row);
     assert.ok(getKestenijadaAvailability(null, false).every((e) => !e.row));
-});
-test('configuration is explicit, reviewed, bounded and half-open; no calendar dates invented by source', () => {
-    const config = {
-        enabled: true,
-        assetsVerified: true,
-        startsAt: '2026-10-03T12:00:00Z',
-        endsAt: '2026-10-03T13:00:00Z',
-    };
-    const window = parseKestenijadaEventConfig(JSON.stringify(config));
-    assert.ok(window);
-    assert.equal(
-        isKestenijadaEventActive(window, Date.parse(config.startsAt) - 1),
-        false,
-    );
-    assert.equal(
-        isKestenijadaEventActive(window, Date.parse(config.startsAt)),
-        true,
-    );
-    assert.equal(
-        isKestenijadaEventActive(window, Date.parse(config.endsAt)),
-        false,
-    );
-    for (const raw of [
-        undefined,
-        '{}',
-        'invalid',
-        JSON.stringify({ ...config, enabled: false }),
-        JSON.stringify({ ...config, assetsVerified: false }),
-        JSON.stringify({ ...config, endsAt: config.startsAt }),
-        JSON.stringify({ ...config, startsAt: '2026-10-03' }),
-        JSON.stringify({ ...config, startsAt: '2026-02-31T12:00:00Z' }),
-        JSON.stringify({ ...config, extra: true }),
-        ' '.repeat(1025),
-    ])
-        assert.equal(parseKestenijadaEventConfig(raw), null);
 });
 test('privacy fence selects only authored public permalink and canonical share has no garden/account identity', () => {
     assert.equal(isKestenijadaPublicSamplePath('/kestenijada'), true);

@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/experimental-ct-react';
 import { AutumnArtDirectionFixture } from '../../../packages/game/tests/AutumnArtDirectionFixture';
+import { expect, test } from './webglSnapshotTest';
 
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const output = fileURLToPath(

@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/experimental-ct-react';
 import {
     autumnArrangements,
     getAutumnArrangementItems,
@@ -10,6 +9,7 @@ import {
 } from '../../../packages/game/src/arrangements/autumnArrangements';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
 import { AutumnArrangementFixture } from '../../../packages/game/tests/AutumnArrangementFixture';
+import { expect, test } from './webglSnapshotTest';
 
 const repositoryRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const output = path.join(repositoryRoot, 'docs/autumn-arrangements-2026');

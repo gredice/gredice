@@ -7,7 +7,7 @@ terraform fmt -check -recursive infra
 shellcheck infra/*.sh
 node --test infra/*.test.mjs
 
-for stack in access azure backend checkly cloudflare neon vercel; do
+for stack in access azure backend checkly cloudflare neon posthog vercel; do
     export TF_DATA_DIR="$work/$stack"
     terraform -chdir="infra/$stack" init -backend=false -input=false -lockfile=readonly
     terraform -chdir="infra/$stack" validate

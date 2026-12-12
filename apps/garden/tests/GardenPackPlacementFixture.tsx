@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentGarden } from '../../../packages/game/src/hooks/useCurrentGarden';
 import { useGardenPackUnitPlace } from '../../../packages/game/src/hooks/useGardenPackUnitPlace';
-import { InventoryHud } from '../../../packages/game/src/hud/InventoryHud';
 import { createOwnedGardenPackFixture } from '../../../packages/game/tests/ownedGardenPackFixture';
+import { GardenPackInventoryFixture } from './GardenPackInventoryFixture';
 
 export function GardenPackPlacementFixture() {
     const placement = useGardenPackUnitPlace();
@@ -10,7 +10,7 @@ export function GardenPackPlacementFixture() {
     const { data: garden } = useCurrentGarden();
     return (
         <>
-            <InventoryHud
+            <GardenPackInventoryFixture
                 packPlacement={{
                     place: placement.mutateAsync,
                     isPending: placement.isPending,

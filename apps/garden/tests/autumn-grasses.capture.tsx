@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { AutumnGrassesFixture } from '../../../packages/game/tests/AutumnGrassesFixture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkClusters(
     fixture: Locator,

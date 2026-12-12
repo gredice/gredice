@@ -1,6 +1,7 @@
 import type { BlockData } from '@gredice/directory-types';
 import { isGardenPackAvailableForPurchase } from '@gredice/storage/gardenPackContract';
 import { getBlockData } from '../blocks/blockDataService';
+import { autumnStarterPackRecipes } from './autumnStarterPackPreparation';
 import { settleGardenEconomicMutationDependency } from './gardenEconomicMutationDependency';
 import {
     type GardenPackOffer,
@@ -110,13 +111,22 @@ export type GardenPackCatalogueOffer = ReturnType<
     typeof projectGardenPackOffer
 >;
 
+const retiredProductIds = new Set(
+    autumnStarterPackRecipes.map((recipe) => recipe.productId),
+);
+
+/** Apply retirement to discovery and new purchases only. Owned packs use their original snapshots. */
+export async function getCurrentGardenPackCatalogue() {
+    const offers = await getGardenPackCatalogue();
+    return offers.filter(
+        ({ snapshot }) => !retiredProductIds.has(snapshot.productId),
+    );
+}
+
 export async function readGardenPackOffers() {
     const prepared = await settleGardenEconomicMutationDependency(async () => {
-        const [offers, blocks] = await Promise.all([
-            getGardenPackCatalogue(),
-            getBlockData(),
-        ]);
-        return { offers, blocks };
+        const offers = await getCurrentGardenPackCatalogue();
+        return { offers, blocks: offers.length ? await getBlockData() : [] };
     });
     if (prepared.status === 'rejected')
         throw new Error('Catalogue unavailable');

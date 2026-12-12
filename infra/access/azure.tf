@@ -1,7 +1,12 @@
 variable "inventory" {
   type = object({
-    subscription = string
-    tenant       = string
+    subscription        = string
+    tenant              = string
+    ruleset             = number
+    status_hook         = number
+    story_policy        = number
+    play_policies       = map(number)
+    upload_certificates = map(string)
   })
 }
 

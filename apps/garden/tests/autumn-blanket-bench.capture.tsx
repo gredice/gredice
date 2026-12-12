@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import release from '../../../docs/autumn-blanket-bench-2026/release-manifest.json' with {
     type: 'json',
 };
 import { AutumnBlanketBenchFixture } from '../../../packages/game/tests/AutumnBlanketBenchFixture';
 import { captureAnimatedDecoration } from './autumnDecorationCapture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkLog(
     fixture: Locator,

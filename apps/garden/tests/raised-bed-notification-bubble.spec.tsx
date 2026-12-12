@@ -132,9 +132,13 @@ test('bounds long operation context so the dismiss control stays on screen', asy
     const dismissButton = fixture.getByRole('button', {
         name: 'Odbaci obavijest: Održavajuća rezidba',
     });
-    const content = bubble.locator('.line-clamp-3');
+    const content = bubble.getByText(/^Danas je na gredici/);
 
     await expect(content).toHaveCSS('-webkit-line-clamp', '3');
+    await expect(content).toHaveCSS('text-align', 'center');
+    await expect(
+        bubble.getByText('Održavajuća rezidba', { exact: true }),
+    ).toHaveCSS('text-align', 'center');
     const bubbleBox = await bubble.boundingBox();
     const dismissBox = await dismissButton.boundingBox();
     expect(bubbleBox).not.toBeNull();
@@ -144,9 +148,14 @@ test('bounds long operation context so the dismiss control stays on screen', asy
     }
 
     expect(bubbleBox.height).toBeLessThan(130);
-    expect(dismissBox.y).toBeGreaterThanOrEqual(bubbleBox.y);
-    expect(dismissBox.y + dismissBox.height).toBeLessThanOrEqual(
-        bubbleBox.y + bubbleBox.height,
+    expect(dismissBox.y).toBeGreaterThanOrEqual(0);
+    expect(dismissBox.y).toBeLessThan(bubbleBox.y);
+    expect(dismissBox.x + dismissBox.width).toBeGreaterThan(
+        bubbleBox.x + bubbleBox.width,
+    );
+    expect(dismissBox.y + dismissBox.height / 2).toBeGreaterThan(bubbleBox.y);
+    expect(dismissBox.x + dismissBox.width / 2).toBeLessThan(
+        bubbleBox.x + bubbleBox.width,
     );
 });
 
@@ -213,15 +222,31 @@ test('browses without marking items read, then dismisses only the current item',
     const fixture = await mount(<RaisedBedNotificationBubbleFixture gallery />);
     const card = fixture.locator('[data-raised-bed-notification-bubble]');
     await expect(card).toContainText('1 / 3');
+    const progress = card.locator('[data-notification-progress]');
+    const current = progress.locator('[aria-current="step"]');
+    const next = card.getByRole('button', { name: 'Sljedeća obavijest' });
+    const previous = card.getByRole('button', { name: 'Prethodna obavijest' });
+    await expect(current).toBeVisible();
+    const dot = await current.boundingBox();
+    if (!dot) throw new Error('Missing current notification indicator');
+    for (const arrow of [previous, next]) {
+        const bounds = await arrow.boundingBox();
+        if (!bounds) throw new Error('Missing gallery arrow');
+        expect(
+            Math.abs(bounds.y + bounds.height / 2 - (dot.y + dot.height / 2)),
+        ).toBeLessThan(1);
+        expect(bounds.height).toBeGreaterThanOrEqual(44);
+    }
     await card.hover();
     await page.mouse.wheel(0, 100);
     await expect(card).toHaveAttribute('data-notification-id', 'prune');
-    const next = card.getByRole('button', { name: 'Sljedeća obavijest' });
+    const secondDot = await current.boundingBox();
+    expect(secondDot?.x).toBeGreaterThan(dot.x);
     await next.click();
     await expect(card).toContainText('3 / 3');
     await next.press('ArrowRight');
     await expect(card).toContainText('1 / 3');
-    await card.getByRole('button', { name: 'Prethodna obavijest' }).click();
+    await previous.click();
     await expect(card).toHaveAttribute('data-notification-id', 'water');
     await page.keyboard.press('ArrowLeft');
     await expect(card).toHaveAttribute('data-notification-id', 'prune');
@@ -274,6 +299,7 @@ test.describe('phone gallery', () => {
         });
         await expect(card).toHaveAttribute('data-notification-id', 'prune');
         const dismiss = card.getByRole('button', { name: /Odbaci/ });
+        await expect(card).toHaveCSS('height', `${box.height}px`);
         const target = await dismiss.boundingBox();
         if (!target) throw new Error('Missing dismiss button');
         expect(target.width).toBeGreaterThanOrEqual(44);
@@ -324,11 +350,18 @@ test('the phone HUD leaves the gallery reachable and opening a photo reads just 
         imageUrl: `${raisedBedCloseupFixtureImageOrigin}/plants/carrot.svg`,
         metadata: {},
     };
+    const actions = [
+        action,
+        ...Array.from({ length: 11 }, (_, i) => ({
+            ...action,
+            id: `earlier-${i}`,
+        })),
+    ];
     const receipts: unknown[] = [];
     await page.route('**/raised-bed-notifications', (route) =>
         route.fulfill({
             json: {
-                notifications: receipts.length ? [action] : [action, photo],
+                notifications: receipts.length ? actions : [...actions, photo],
             },
         }),
     );
@@ -355,6 +388,9 @@ test('the phone HUD leaves the gallery reachable and opening a photo reads just 
     await mount(<RaisedBedCloseupSceneFixture startAtOverview renderDetails />);
     const card = page.locator('[data-raised-bed-notification-bubble]');
     await expect(card).toBeInViewport({ timeout: 60_000 });
+    const progress = card.locator('[data-notification-progress]');
+    await expect(progress).toHaveAttribute('data-notification-progress', 'bar');
+    await expect(progress).toHaveText(/1 \/ 13/);
     await card.getByRole('button', { name: 'Sljedeća obavijest' }).click();
     await expect(
         card.locator('[data-notification-operation] svg'),
@@ -371,4 +407,9 @@ test('the phone HUD leaves the gallery reachable and opening a photo reads just 
         .poll(() => receipts, { timeout: 15000 })
         .toEqual([{ scope: 'selected' }]);
     await expect(card).toHaveAttribute('data-notification-id', 'water');
+    await expect(progress).toHaveAttribute(
+        'data-notification-progress',
+        'dots',
+    );
+    await expect(progress).toHaveText(/1 \/ 12/);
 });

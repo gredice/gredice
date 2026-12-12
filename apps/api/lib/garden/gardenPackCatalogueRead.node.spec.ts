@@ -5,6 +5,7 @@ import type { GardenPackOffer } from './gardenPackCatalogue';
 import {
     getGardenPackIndividualTotal,
     projectGardenPackOffer,
+    readGardenPackOffers,
 } from './gardenPackCatalogueRead';
 
 function offer(): GardenPackOffer {
@@ -68,6 +69,21 @@ function block(): BlockData {
     };
 }
 const now = new Date('2026-10-02T12:00:00Z');
+test('a stale catalogue with only published autumn packs returns no storefront offers', async (t) => {
+    const offers = ['autumn-harvest', 'autumn-woodland', 'autumn-evening'].map(
+        (id) => {
+            const item = offer();
+            item.snapshot.productId = id;
+            item.snapshot.productVersionId = `${id}:v1`;
+            return item;
+        },
+    );
+    t.mock.property(process, 'env', {
+        ...process.env,
+        GREDICE_GARDEN_PACK_CATALOGUE_JSON: JSON.stringify(offers),
+    });
+    assert.deepEqual(await readGardenPackOffers(), []);
+});
 test('projection quotes exact immutable contents and current positive individual sum', () => {
     const projected = projectGardenPackOffer(offer(), [block()], now);
     assert.equal(projected.available, true);

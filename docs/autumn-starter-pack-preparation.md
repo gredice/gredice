@@ -1,5 +1,7 @@
 # Autumn starter-pack preparation (#4991)
 
+[Autumn retirement](autumn-release-verification-2026.md#retired-promotions) excludes all three product IDs from offers and new purchases. The output is for historical review and regression tests only.
+
 This is an offline development preparation tool, not a published catalogue. It produces three immutable **draft** snapshots with **sales disabled**, using a supplied read-only export of the published block directory. It never queries a directory, connects to storage, changes an environment variable, creates a migration, deploys assets or publishes products. Existing catalogue and rollout defaults remain empty/off.
 
 | Product ID | Croatian name | Exact reviewed arrangement | Included quantities |

@@ -26,6 +26,7 @@ import { eq, sql } from 'drizzle-orm';
 import { drizzle as nodeDrizzle } from 'drizzle-orm/node-postgres';
 import { drizzle as pgliteDrizzle } from 'drizzle-orm/pglite';
 import { Pool } from 'pg';
+import { getCurrentGardenPackCatalogue } from './gardenPackCatalogueRead';
 import { assertGardenPackPurchaseContents } from './gardenPackEligibility';
 import {
     createGardenPackPurchaseService,
@@ -78,11 +79,11 @@ after(async () => {
     await memory.close();
 });
 
-function product() {
+function product(productId = 'test-pack') {
     return gardenPackProductSnapshotSchema.parse({
         contractVersion: 1,
-        productId: 'test-pack',
-        productVersionId: `test-pack:${randomUUID()}`,
+        productId,
+        productVersionId: `${productId}:${randomUUID()}`,
         name: { hr: 'Probni paket' },
         description: { hr: 'Testni primjer, bez prodajne konfiguracije.' },
         previews: ['https://example.test/pack.webp'],
@@ -136,7 +137,7 @@ function block(overrides: Partial<BlockData> = {}): BlockData {
         ...overrides,
     };
 }
-async function fixture(balance = 100) {
+async function fixture(balance = 100, productId?: string) {
     const accountId = randomUUID();
     await db.insert(schema.accounts).values({ id: accountId });
     await db.insert(schema.events).values({
@@ -145,7 +146,7 @@ async function fixture(balance = 100) {
         version: 1,
         data: { amount: balance, reason: 'test-only' },
     });
-    const snapshot = product();
+    const snapshot = product(productId);
     const backendPids = new Set<number>();
     const dependencies: GardenPackPurchaseDependencies<GardenPackTransaction> =
         {
@@ -384,6 +385,46 @@ test('replay survives sale withdrawal and never reads broken/slow catalogue; cha
         assert.equal(result.ok, false);
         if (!result.ok) assert.equal(result.code, 'OPERATION_CONFLICT');
     }
+    assert.deepEqual(await counts(f.accountId), { balance: 89, purchases: 1 });
+});
+
+test('stale autumn offers cannot be sold again, but completed purchases replay and other offers remain', async (t) => {
+    const f = await fixture(100, 'autumn-harvest');
+    const first = await f.purchase(f.accountId, f.command);
+    assert.ok(first.ok);
+    const other = product();
+    const snapshots = [
+        f.snapshot,
+        product('autumn-woodland'),
+        product('autumn-evening'),
+        other,
+    ];
+    t.mock.property(process, 'env', {
+        ...process.env,
+        GREDICE_GARDEN_PACK_CATALOGUE_JSON: JSON.stringify(
+            snapshots.map((snapshot) => ({
+                snapshot,
+                sale: {
+                    enabled: true,
+                    availableFrom: null,
+                    availableUntil: null,
+                },
+            })),
+        ),
+    });
+    f.dependencies.getCatalogue = getCurrentGardenPackCatalogue;
+    assert.deepEqual(
+        (await f.dependencies.getCatalogue()).map((offer) => offer.snapshot),
+        [other],
+    );
+    const blocked = await f.purchase(f.accountId, {
+        ...f.command,
+        operationId: randomUUID(),
+    });
+    assert.ok(!blocked.ok && blocked.code === 'PACK_NOT_FOUND');
+    const replay = await f.purchase(f.accountId, f.command);
+    assert.ok(replay.ok && replay.replayed);
+    assert.deepEqual(replay.receipt, first.receipt);
     assert.deepEqual(await counts(f.accountId), { balance: 89, purchases: 1 });
 });
 

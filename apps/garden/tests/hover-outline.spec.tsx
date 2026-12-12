@@ -4,7 +4,7 @@ import {
     HoverOutlineCacheFixture,
     HoverOutlineVisualFixture,
 } from './HoverOutlineVisualFixture';
-import { expect, test } from './webglComponentTest';
+import { expect, snapshotTest, test } from './webglComponentTest';
 
 async function readDrawingBufferPng(canvas: Locator) {
     const pngDataUrl = await canvas.evaluate((element) => {
@@ -46,47 +46,47 @@ function expectOutlinePassConservation(
     );
 }
 
-test('preserves outside-only grouped outlines and priority compositing at DPR 2', async ({
-    mount,
-    page,
-}) => {
-    const browserErrors: string[] = [];
-    page.on('console', (message) => {
-        if (message.type() === 'error') {
-            browserErrors.push(message.text());
-        }
-    });
-    page.on('pageerror', (error) => {
-        browserErrors.push(error.message);
-    });
+snapshotTest(
+    'preserves outside-only grouped outlines and priority compositing at DPR 2',
+    async ({ mount, page }) => {
+        const browserErrors: string[] = [];
+        page.on('console', (message) => {
+            if (message.type() === 'error') {
+                browserErrors.push(message.text());
+            }
+        });
+        page.on('pageerror', (error) => {
+            browserErrors.push(error.message);
+        });
 
-    await page.evaluate(() => {
-        window.history.replaceState({}, '', '/debug/profile/game');
-        delete window.__grediceGameProfile;
-    });
+        await page.evaluate(() => {
+            window.history.replaceState({}, '', '/debug/profile/game');
+            delete window.__grediceGameProfile;
+        });
 
-    const fixture = await mount(<HoverOutlineVisualFixture />);
-    await expect(fixture).toHaveAttribute('data-render-ready', 'true');
+        const fixture = await mount(<HoverOutlineVisualFixture />);
+        await expect(fixture).toHaveAttribute('data-render-ready', 'true');
 
-    const canvas = fixture.locator('canvas');
-    await expect(canvas).toHaveAttribute('height', '480');
-    await expect(canvas).toHaveAttribute('width', '720');
+        const canvas = fixture.locator('canvas');
+        await expect(canvas).toHaveAttribute('height', '480');
+        await expect(canvas).toHaveAttribute('width', '720');
 
-    const drawingBufferPng = await readDrawingBufferPng(canvas);
+        const drawingBufferPng = await readDrawingBufferPng(canvas);
 
-    expect(drawingBufferPng).toMatchSnapshot('hover-outline-legacy.png', {
-        maxDiffPixels: 0,
-    });
+        expect(drawingBufferPng).toMatchSnapshot('hover-outline-legacy.png', {
+            maxDiffPixels: 0,
+        });
 
-    const uncached = await page.evaluate(readOutlineCacheProfile);
-    expect(uncached.activeTargets).toBe(3);
-    expect(uncached.eligibleTargets).toBe(0);
-    expect(uncached.hits).toBe(0);
-    expect(uncached.misses).toBe(0);
-    expect(uncached.bypasses).toBeGreaterThan(0);
-    expectOutlinePassConservation(uncached);
-    expect(browserErrors).toEqual([]);
-});
+        const uncached = await page.evaluate(readOutlineCacheProfile);
+        expect(uncached.activeTargets).toBe(3);
+        expect(uncached.eligibleTargets).toBe(0);
+        expect(uncached.hits).toBe(0);
+        expect(uncached.misses).toBe(0);
+        expect(uncached.bypasses).toBeGreaterThan(0);
+        expectOutlinePassConservation(uncached);
+        expect(browserErrors).toEqual([]);
+    },
+);
 
 test('matches uncached drawing-buffer pixels exactly after a keyed mask cache hit at DPR 2', async ({
     mount,
