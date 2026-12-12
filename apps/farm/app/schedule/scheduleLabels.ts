@@ -36,7 +36,10 @@ type SowingLabelField = FarmRaisedBedField & {
     physicalPositionIndex: number;
 };
 type HarvestLabelField = FarmRaisedBed['fields'][number];
-type HarvestPrintLabel = FieldOperationLabelData & {
+export type SchedulePrintLabel = FieldOperationLabelData & {
+    farmId?: FarmRaisedBed['farmId'];
+};
+type HarvestPrintLabel = SchedulePrintLabel & {
     harvestGroup?: { groupKey: string; position: number };
 };
 
@@ -214,7 +217,7 @@ function buildSowingLabels(
         dayData.raisedBeds,
         affectedRaisedBedIds,
     );
-    const labels: FieldOperationLabelData[] = [];
+    const labels: SchedulePrintLabel[] = [];
 
     for (const { physicalId, raisedBeds } of raisedBedGroups) {
         if (!physicalId) {
@@ -247,7 +250,7 @@ function buildSowingLabels(
                 physicalId,
                 plantSortById,
                 dateLabel,
-            ),
+            ).map((label) => ({ ...label, farmId: raisedBeds[0].farmId })),
         );
     }
 
@@ -299,7 +302,7 @@ function buildSelectedSowingLabels(
                     raisedBedPhysicalId: physicalId,
                     sowingLocation: planting.selectedTask?.sowingLocation,
                 })),
-        ),
+        ).map((label) => ({ ...label, farmId: raisedBeds[0].farmId })),
     );
 }
 
@@ -441,6 +444,7 @@ async function buildHarvestFieldLabel(
                       groupKey: JSON.stringify([
                           accountId,
                           gardenId,
+                          raisedBed.farmId,
                           raisedBed.physicalId,
                           operation.entityId,
                           plantSortId,
@@ -647,18 +651,23 @@ async function buildHarvestLabels(
         }
 
         labels.push(
-            ...(await buildOperationLabels(
-                operation,
-                operationDataById.get(operation.entityId),
-                raisedBedGroup.raisedBeds,
-                plantSortById,
-                dateLabel,
-                dayData.raisedBeds,
-            )),
+            ...(
+                await buildOperationLabels(
+                    operation,
+                    operationDataById.get(operation.entityId),
+                    raisedBedGroup.raisedBeds,
+                    plantSortById,
+                    dateLabel,
+                    dayData.raisedBeds,
+                )
+            ).map((label) => ({
+                ...label,
+                farmId: raisedBedGroup.raisedBeds[0].farmId,
+            })),
         );
     }
 
-    const groupedLabels: FieldOperationLabelData[] = labels.filter(
+    const groupedLabels: SchedulePrintLabel[] = labels.filter(
         (label) => !label.harvestGroup,
     );
     const candidates = labels.flatMap((label) =>

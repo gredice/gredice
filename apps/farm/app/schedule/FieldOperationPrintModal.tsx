@@ -27,6 +27,8 @@ import {
     LabelPrinterStatusSummary,
 } from './LabelPrinterStatusSummary';
 import { ScheduleDialogFooter } from './ScheduleDialogFooter';
+import { getScheduleLocationLabel } from './scheduleEntry';
+import type { SchedulePrintLabel } from './scheduleLabels';
 
 // Keep the checkbox graphic compact while making its whole target touchable.
 const selectionClassName =
@@ -40,11 +42,11 @@ function getErrorMessage(error: unknown) {
     return 'Pisač nije odgovorio. Pokušaj ponovno.';
 }
 
-function getLabelPreviewItems(labels: FieldOperationLabelData[]) {
+function getLabelPreviewItems(labels: SchedulePrintLabel[]) {
     const keyCounts = new Map<string, number>();
     const items: Array<{
         key: string;
-        label: FieldOperationLabelData;
+        label: SchedulePrintLabel;
         position: number;
     }> = [];
     let position = 0;
@@ -52,6 +54,7 @@ function getLabelPreviewItems(labels: FieldOperationLabelData[]) {
     for (const label of labels) {
         position += 1;
         const baseKey = [
+            label.farmId,
             label.raisedBedPhysicalId,
             label.fieldLabel,
             label.detailLabel,
@@ -93,7 +96,7 @@ interface FieldOperationPrintModalProps {
     defaultOpen?: boolean;
     sowingLabelCount?: number;
     description: ReactNode;
-    labelData: FieldOperationLabelData | FieldOperationLabelData[];
+    labelData: SchedulePrintLabel | SchedulePrintLabel[];
     triggerLabel?: string;
     triggerStartDecorator?: ReactNode;
     triggerVariant?: ButtonProps['variant'];
@@ -118,6 +121,7 @@ export function FieldOperationPrintModal({
     onPrintSuccess,
 }: FieldOperationPrintModalProps) {
     const labels = Array.isArray(labelData) ? labelData : [labelData];
+    const multipleFarms = new Set(labels.map((label) => label.farmId)).size > 1;
     const labelPreviewItems = getLabelPreviewItems(labels);
     const [isOpen, setIsOpen] = useState(defaultOpen);
     const [view, setView] = useState<'all' | 'sowing' | 'harvest'>('all');
@@ -134,8 +138,13 @@ export function FieldOperationPrintModal({
             continue;
         const kind =
             sowingLabelCount === undefined ? '' : sowing ? 'Sijanje' : 'Berba';
-        const bed = item.label.raisedBedPhysicalId;
-        const key = `${kind}|${bed}`;
+        const { farmId, raisedBedPhysicalId } = item.label;
+        const bed = getScheduleLocationLabel(
+            multipleFarms,
+            farmId ?? null,
+            raisedBedPhysicalId,
+        );
+        const key = `${kind}|${farmId}|${raisedBedPhysicalId}`;
         const group = groups.get(key) ?? { bed, kind, items: [] };
         group.items.push(item);
         groups.set(key, group);
@@ -513,8 +522,8 @@ export function FieldOperationPrintModal({
                                     <header className="flex min-h-12 items-center justify-between gap-2 bg-muted/50 pr-3 pl-1">
                                         <Checkbox
                                             className={selectionClassName}
-                                            aria-label={`Gredica ${bed} ${kind}`.trim()}
-                                            label={`Gredica ${bed}`}
+                                            aria-label={`${bed} ${kind}`.trim()}
+                                            label={bed}
                                             disabled={locked}
                                             checked={
                                                 selected === items.length

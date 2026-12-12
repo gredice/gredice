@@ -178,6 +178,33 @@ test('prints the requested copies and records every trace in selected groups', a
     ).toBeVisible();
 });
 
+test('prints and records only the chosen farm when two beds share a number', async ({
+    mount,
+    page,
+}) => {
+    const farmLabels = [
+        { ...firstLabel, farmId: 7, traceLinkId: 101 },
+        { ...firstLabel, farmId: 8, traceLinkId: 102 },
+    ];
+    await mount(
+        <FieldOperationPrintHarness labels={farmLabels} sowingLabelCount={0} />,
+    );
+    await page.getByRole('button', { name: 'Otvori ispis grupe' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ispis grupe berbe' });
+    await dialog.getByRole('checkbox', { name: 'Poništi sve' }).click();
+    await dialog
+        .getByRole('checkbox', { name: 'Farma 8 · Gredica A12 Berba' })
+        .click();
+    await expect(
+        dialog.getByRole('checkbox', { name: 'Farma 7 · Gredica A12 Berba' }),
+    ).not.toBeChecked();
+    await dialog
+        .getByRole('button', { name: 'Ispiši odabrane etikete (1)' })
+        .click();
+    await expect(page.getByLabel('Poslane etikete')).toHaveText('["1"]');
+    await expect(page.getByLabel('Evidentirani tragovi')).toHaveText('[102]');
+});
+
 test('selects a whole bed, previews on demand and retries trace recording without printing twice', async ({
     page,
     mount,
