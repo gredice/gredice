@@ -133,3 +133,30 @@ export const socialProviderSetupGuides = {
         docsUrl: string;
     }
 >;
+
+export function accountSetupGuide(
+    provider: SocialProvider,
+    viaBuffer: boolean,
+) {
+    const guide = socialProviderSetupGuides[provider];
+    if (!viaBuffer || (provider !== 'instagram' && provider !== 'facebook'))
+        return guide;
+    const instagram = provider === 'instagram';
+    return {
+        ...guide,
+        title: instagram
+            ? 'Poveži Instagram putem Buffera'
+            : 'Poveži Facebook stranicu putem Buffera',
+        instruction: instagram
+            ? 'U Bufferu uz profesionalni Instagram račun otvori Settings. Kopiraj adresu iz preglednika. Osobni profili podržavaju samo podsjetnike.'
+            : 'U Bufferu pronađi Facebook stranicu, otvori Settings i kopiraj adresu iz preglednika. Grupe ne podržavaju automatsko slanje.',
+        destination: 'Poveznica na kanal u Bufferu',
+        example: 'https://publish.buffer.com/channels/…/settings',
+        allowed: 'Dopušteni kanali u Bufferu',
+        access: instagram
+            ? 'Objave zakazuješ u Gredicama. Buffer šalje pojedinačni video kao Reel. Za priču odaberi jednu fotografiju ili video.'
+            : 'Objave zakazuješ u Gredicama. Za karticu poveznice odaberi objavu s poveznicom bez dodatnih medija.',
+        docs: 'Otvori API postavke Buffera',
+        docsUrl: 'https://publish.buffer.com/settings/api',
+    };
+}
