@@ -2,6 +2,8 @@ package com.gredice.dostava.car;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.gredice.dostava.data.DeliveryRouteStateReducer;
 import com.gredice.dostava.data.DeliveryRouteViewState;
@@ -85,6 +87,26 @@ public final class DeliveryRouteRefreshControllerTest {
 
         assertNull(scheduler.task);
         assertEquals(1, scheduler.cancelCount);
+    }
+
+    @Test
+    public void quickReturnWaitsForRevalidationEvenWhenTheServerReturns304() {
+        FakeRepository repository = new FakeRepository();
+        QueuedExecutor callbacks = new QueuedExecutor();
+        int[] invalidations = {0};
+        DeliveryRouteRefreshController controller = new DeliveryRouteRefreshController(
+                repository, new FakeScheduler(), callbacks, () -> invalidations[0]++
+        );
+        controller.onResume();
+        repository.complete(0, false);
+        controller.onPause();
+        controller.refreshFromQuickReturn();
+        callbacks.runNext();
+        assertTrue(controller.awaitingReturn());
+        repository.complete(0, false);
+        callbacks.runNext();
+        assertFalse(controller.awaitingReturn());
+        assertEquals(2, invalidations[0]);
     }
 
     private static final class FakeRepository implements DeliveryStopRepository {

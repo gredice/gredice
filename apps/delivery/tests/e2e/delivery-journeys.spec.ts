@@ -6,6 +6,7 @@ import {
 import {
     customerJourneyDashboard,
     driverActiveDashboard,
+    driverHandoffManifest,
     driverPlanningDashboard,
 } from './deliveryJourneyFixtures';
 import { installDeliveryTestSession } from './deliveryTestSession';
@@ -125,44 +126,7 @@ for (const operator of operatorCases) {
         );
         await page.route(
             '**/api/driver/runs/run-quality-4146/stops/101/handoff/mutations',
-            (route) =>
-                route.fulfill(
-                    json({
-                        runId: 'run-quality-4146',
-                        targetStopId: 101,
-                        version: 1,
-                        retryAttempt: 0,
-                        items: [
-                            {
-                                stopId: 101,
-                                deliveryRequestId:
-                                    'request-tomato-quality-4146',
-                                retryAttempt: 0,
-                                traceLinkId: 1,
-                                qrAvailable: true,
-                                state: 'unverified',
-                                reason: null,
-                                verifiedAt: null,
-                            },
-                            {
-                                stopId: 102,
-                                deliveryRequestId: 'request-basil-quality-4146',
-                                retryAttempt: 0,
-                                traceLinkId: 2,
-                                qrAvailable: true,
-                                state: 'unverified',
-                                reason: null,
-                                verifiedAt: null,
-                            },
-                        ],
-                        expectedCount: 2,
-                        scannedCount: 0,
-                        unverifiedCount: 2,
-                        noLabelCount: 0,
-                        missingCount: 0,
-                        skippedCount: 0,
-                    }),
-                ),
+            (route) => route.fulfill(json(driverHandoffManifest())),
         );
         await page.route(
             '**/api/driver/runs/run-quality-4146/stops/101/deliver',

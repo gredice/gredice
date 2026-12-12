@@ -95,7 +95,7 @@ jobs:
       - name: 🚚 Validate Delivery car contract
         if: inputs.validateDeliveryCarContract
         run: |
-          node --test scripts/digital-asset-links.test.mjs
+          node --test scripts/digital-asset-links.test.mjs scripts/delivery-play-internal.test.mjs scripts/delivery-play-reviewer.test.mjs
           node scripts/validate-delivery-car-contract.mjs
 
       - name: 🛠️ Lint and test Android

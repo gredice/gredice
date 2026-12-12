@@ -439,7 +439,7 @@ export function DeliveryActionSyncStatus({
                                       )
                                     : blockingEntry.state === 'reconciling'
                                       ? 'Problem je potvrđen, ali novi plan rute još nije sigurno učitan.'
-                                      : 'Prva nesinkronizirana radnja nije poslana. Kasnije radnje čekaju iza nje.'}
+                                      : 'Za prvu radnju još nema potvrde poslužitelja. Kasnije radnje čekaju.'}
                         </Typography>
                         {blockingEntry.state === 'failed' &&
                         !recoveryLivesInCurrentCommand ? (

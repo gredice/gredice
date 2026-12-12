@@ -91,11 +91,10 @@ export type DeliveryNativeAuthRouteDeps = {
 };
 
 type DeliveryMobileReadEvent = {
-    resultKind: 'active' | 'no-route' | 'error';
-    routeRevision: number | null;
+    resultKind: 'active' | 'no-route' | 'not-modified' | 'error';
     stopCount: number;
     omittedInvalidNodeCount: number;
-    durationMs: number;
+    latency: ReturnType<typeof latencyBucket>;
     errorCode?: 'ROUTE_TEMPORARILY_UNAVAILABLE';
 };
 
@@ -110,6 +109,11 @@ export type DeliveryMobileRouteDeps = {
         generatedAt: Date;
     }) => Promise<DeliveryMobileProjectionResult>;
     recordRead: (event: DeliveryMobileReadEvent) => void;
+    recordAuth?: (event: {
+        operation: 'exchange' | 'refresh' | 'revoke';
+        status: number;
+        latency: ReturnType<typeof latencyBucket>;
+    }) => void;
     onUnexpectedError: () => void;
     nativeAuth?: DeliveryNativeAuthRouteDeps;
 };
@@ -144,9 +148,10 @@ const defaultDeps: DeliveryMobileRouteDeps = {
     now: () => new Date(),
     readActiveRoute: readDeliveryMobileActiveRoute,
     recordRead(event) {
-        if (event.omittedInvalidNodeCount > 0) {
-            console.warn('Delivery mobile route omitted invalid nodes', event);
-        }
+        console.info('Delivery Android route', event);
+    },
+    recordAuth(event) {
+        console.info('Delivery Android auth', event);
     },
     onUnexpectedError() {
         console.error('Delivery mobile route projection failed', {
@@ -155,8 +160,13 @@ const defaultDeps: DeliveryMobileRouteDeps = {
     },
 };
 
-function durationMs(startedAt: number) {
-    return Math.max(0, Date.now() - startedAt);
+function latencyBucket(startedAt: number) {
+    const ms = Date.now() - startedAt;
+    if (ms < 250) return 'UNDER_250_MS';
+    if (ms < 1000) return 'UNDER_1_SECOND';
+    if (ms < 5000) return 'UNDER_5_SECONDS';
+    if (ms < 15000) return 'UNDER_15_SECONDS';
+    return 'AT_LEAST_15_SECONDS';
 }
 
 function nativeAuthStatus(code: DeliveryNativeAuthError['code']) {
@@ -269,7 +279,17 @@ export function createDeliveryMobileRoutes(
         for (const [name, value] of Object.entries(authNoStoreHeaders)) {
             context.header(name, value);
         }
+        const startedAt = Date.now();
         await next();
+        deps.recordAuth?.({
+            operation: context.req.path.endsWith('/auth/refresh')
+                ? 'refresh'
+                : context.req.path.endsWith('/auth/revoke')
+                  ? 'revoke'
+                  : 'exchange',
+            status: context.res.status,
+            latency: latencyBucket(startedAt),
+        });
     };
 
     const requireAndroidAutoEnabled: MiddlewareHandler<{
@@ -575,23 +595,22 @@ export function createDeliveryMobileRoutes(
                         ...privateNoStoreHeaders,
                         ETag: etag,
                     };
-                    const routeRevision = response.route?.revision ?? null;
-                    const stopCount = response.route?.stops.length ?? 0;
-                    const resultKind = response.route ? 'active' : 'no-route';
+                    const unchanged = requestMatchesEtag(
+                        context.req.header('If-None-Match'),
+                        etag,
+                    );
                     deps.recordRead({
-                        resultKind,
-                        routeRevision,
-                        stopCount,
+                        resultKind: unchanged
+                            ? 'not-modified'
+                            : response.route
+                              ? 'active'
+                              : 'no-route',
+                        stopCount: response.route?.stops.length ?? 0,
                         omittedInvalidNodeCount: result.omittedInvalidNodeCount,
-                        durationMs: durationMs(startedAt),
+                        latency: latencyBucket(startedAt),
                     });
 
-                    if (
-                        requestMatchesEtag(
-                            context.req.header('If-None-Match'),
-                            etag,
-                        )
-                    ) {
+                    if (unchanged) {
                         return context.body(null, 304, headers);
                     }
                     return context.json(response, 200, headers);
@@ -599,10 +618,9 @@ export function createDeliveryMobileRoutes(
                     deps.onUnexpectedError();
                     deps.recordRead({
                         resultKind: 'error',
-                        routeRevision: null,
                         stopCount: 0,
                         omittedInvalidNodeCount: 0,
-                        durationMs: durationMs(startedAt),
+                        latency: latencyBucket(startedAt),
                         errorCode: 'ROUTE_TEMPORARILY_UNAVAILABLE',
                     });
                     return context.json(

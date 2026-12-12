@@ -255,6 +255,7 @@ export function DriverCurrentDeliveryCommandStory({
     fullyReviewedHandoff?: boolean;
 }) {
     const [result, setResult] = useState('none');
+    const [deliveryCalls, setDeliveryCalls] = useState(0);
     const selectedStop = mixedArrival
         ? mixedArrivalStop
         : arrived
@@ -272,6 +273,9 @@ export function DriverCurrentDeliveryCommandStory({
             <main className="space-y-4 px-4 py-5">
                 <output className="sr-only" data-testid="current-stop-result">
                     {result}
+                </output>
+                <output className="sr-only" data-testid="delivery-calls">
+                    {deliveryCalls}
                 </output>
                 <DriverCurrentStopCommandCenter
                     kind="delivery"
@@ -293,15 +297,16 @@ export function DriverCurrentDeliveryCommandStory({
                         }
                         setResult('arrived');
                     }}
-                    onDeliver={(notes, completionOverride) =>
+                    onDeliver={(notes, completionOverride) => {
+                        setDeliveryCalls((count) => count + 1);
                         setResult(
                             `delivered:${notes ?? ''}${
                                 completionOverride
                                     ? `:${completionOverride.reason}`
                                     : ''
                             }`,
-                        )
-                    }
+                        );
+                    }}
                     onException={async () => ({ status: 'saved' })}
                     onVerificationScan={(tracePath) =>
                         setResult(`verified:${tracePath}`)

@@ -12,6 +12,10 @@ on:
         options:
           - garden
           - delivery
+      deliveryInternalVersion:
+        description: "Leave blank to package only. Enter the exact Delivery version code to request an internal Play upload."
+        required: false
+        type: string
       createGithubRelease:
         description: "Create/update a draft GitHub release containing the Play handoff."
         required: true
@@ -36,9 +40,22 @@ permissions:
   id-token: write
 
 jobs:
+  emulator:
+    if: github.ref == 'refs/heads/main' && inputs.app == 'delivery'
+    uses: ./.github/workflows/delivery-android-emulator.yml
+    permissions:
+      contents: read
+
   release:
+    needs: emulator
+    outputs:
+      prefix: ${{ steps.stage.outputs.artifact_prefix }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      version_name: ${{ steps.version.outputs.version_name }}
     name: "Package ${{ inputs.app }} for Google Play"
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.app == 'garden' || needs.emulator.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment:
@@ -58,13 +75,22 @@ jobs:
         shell: bash
         env:
           APP_NAME: ${{ inputs.app }}
+          CONFIRMED_CODE: ${{ inputs.deliveryInternalVersion }}
           RELEASE_TARGET: ${{ inputs.releaseTarget }}
         run: |
           set -euo pipefail
           APP_PATH="apps/${APP_NAME}-android"
-          PROPERTIES_PATH="${APP_PATH}/gradle.properties"
-          VERSION_CODE="$(sed -n 's/^GREDICE_VERSION_CODE=//p' "${PROPERTIES_PATH}")"
-          VERSION_NAME="$(sed -n 's/^GREDICE_VERSION_NAME=//p' "${PROPERTIES_PATH}")"
+          if [ "$APP_NAME" = "delivery" ]; then
+            VERSION_CODE="$(sed -n 's/^VERSION_CODE=//p' "$APP_PATH/version.properties")"
+            VERSION_NAME="$(sed -n 's/^VERSION_NAME=//p' "$APP_PATH/version.properties")"
+          else
+            VERSION_CODE="$(sed -n 's/^GREDICE_VERSION_CODE=//p' "$APP_PATH/gradle.properties")"
+            VERSION_NAME="$(sed -n 's/^GREDICE_VERSION_NAME=//p' "$APP_PATH/gradle.properties")"
+          fi
+          if [[ -n "$CONFIRMED_CODE" && ( "$APP_NAME" != delivery || "$CONFIRMED_CODE" != "$VERSION_CODE" ) ]]; then
+            echo "::error::Internal upload requires Delivery and the exact source version code."
+            exit 1
+          fi
 
           if ! [[ "${VERSION_CODE}" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::GREDICE_VERSION_CODE must be a positive integer." >&2
@@ -85,11 +111,13 @@ jobs:
             ARTIFACT_SUFFIX="-internal-test"
           fi
 
-          echo "app_path=${APP_PATH}" >> "${GITHUB_OUTPUT}"
-          echo "version_code=${VERSION_CODE}" >> "${GITHUB_OUTPUT}"
-          echo "version_name=${VERSION_NAME}" >> "${GITHUB_OUTPUT}"
-          echo "artifact_suffix=${ARTIFACT_SUFFIX}" >> "${GITHUB_OUTPUT}"
-          echo "tag=android-${APP_NAME}-v${VERSION_NAME}${ARTIFACT_SUFFIX}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "app_path=${APP_PATH}"
+            echo "version_code=${VERSION_CODE}"
+            echo "version_name=${VERSION_NAME}"
+            echo "artifact_suffix=${ARTIFACT_SUFFIX}"
+            echo "tag=android-${APP_NAME}-v${VERSION_NAME}${ARTIFACT_SUFFIX}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: ☕ Setup JDK 17
         uses: actions/setup-java@v6.3.0
@@ -134,7 +162,7 @@ jobs:
       - name: 🚚 Validate Delivery car contract
         if: inputs.app == 'delivery'
         run: |
-          node --test scripts/digital-asset-links.test.mjs
+          node --test scripts/digital-asset-links.test.mjs scripts/delivery-play-internal.test.mjs scripts/delivery-play-reviewer.test.mjs
           node scripts/validate-delivery-car-contract.mjs
 
       - name: 🔐 Prepare and verify upload key
@@ -180,6 +208,11 @@ jobs:
           ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
         run: ./gradlew --no-daemon --stacktrace lintRelease testDebugUnitTest bundleRelease assembleRelease
 
+      - name: Capture Delivery release dependencies
+        if: inputs.app == 'delivery'
+        working-directory: apps/delivery-android
+        run: ./gradlew --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/dependencies.txt"
+
       - name: 🔍 Verify signatures and stage Play handoff
         id: stage
         shell: bash
@@ -189,6 +222,7 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
           ARTIFACT_SUFFIX: ${{ steps.version.outputs.artifact_suffix }}
+          ANDROID_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}
         run: |
           set -euo pipefail
           AAB_PATH="${APP_PATH}/app/build/outputs/bundle/release/app-release.aab"
@@ -199,6 +233,10 @@ jobs:
           "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "${APK_PATH}"
 
           mkdir -p release-artifacts
+          if [ "$APP_NAME" = delivery ]; then
+            bash scripts/verify-delivery-android-release.sh "$AAB_PATH" "$APK_PATH"
+            cp "$RUNNER_TEMP/dependencies.txt" "release-artifacts/$ARTIFACT_PREFIX-dependencies.txt"
+          fi
           cp "${AAB_PATH}" "release-artifacts/${ARTIFACT_PREFIX}.aab"
           cp "${APK_PATH}" "release-artifacts/${ARTIFACT_PREFIX}.apk"
           if [ -f "${APP_PATH}/app/build/outputs/mapping/release/mapping.txt" ]; then
@@ -216,12 +254,16 @@ jobs:
             echo "version_code=${VERSION_CODE}"
             echo "release_target=${{ inputs.releaseTarget }}"
             echo "commit=${GITHUB_SHA}"
+            echo "workflow_run=$GITHUB_RUN_ID"
+            echo "workflow_attempt=$GITHUB_RUN_ATTEMPT"
+            echo "play_status=packaged"
+            echo "reviewer_outcome=unverified"
             echo "target_sdk=36"
             echo "build_tools=36.0.0"
             echo "java=17"
           } > "release-artifacts/${ARTIFACT_PREFIX}-build-metadata.txt"
 
-          (cd release-artifacts && sha256sum * > SHA256SUMS)
+          (cd release-artifacts && sha256sum -- * > SHA256SUMS)
           echo "artifact_prefix=${ARTIFACT_PREFIX}" >> "${GITHUB_OUTPUT}"
 
       - name: 🧾 Attest signed Android binaries
@@ -250,3 +292,55 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: release-artifacts/*
+
+  delivery_internal:
+    name: Upload verified Delivery bundle to internal testing
+    needs: release
+    if: >-
+      github.ref == 'refs/heads/main' && inputs.app == 'delivery' &&
+      inputs.deliveryInternalVersion != '' && inputs.deliveryInternalVersion == needs.release.outputs.version_code
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    environment: Google Play - delivery internal
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26.14.0"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.release.outputs.prefix }}-play-handoff
+          path: release-artifacts
+      - name: Check packaged hashes
+        working-directory: release-artifacts
+        run: sha256sum --check SHA256SUMS
+      - name: Obtain short-lived Play access
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          create_credentials_file: false
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+      - name: Validate inventory, upload to internal only and verify committed release
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          PLAY_HIGHEST_VERSION_CODE: ${{ vars.PLAY_HIGHEST_VERSION_CODE }}
+          VERSION_CODE: ${{ needs.release.outputs.version_code }}
+          VERSION_NAME: ${{ needs.release.outputs.version_name }}
+          CONFIRMED_CODE: ${{ inputs.deliveryInternalVersion }}
+          PREFIX: ${{ needs.release.outputs.prefix }}
+        run: node scripts/delivery-play-internal.mjs "release-artifacts/$PREFIX.aab"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ needs.release.outputs.prefix }}-play-readback
+          path: play-readback.json
+          if-no-files-found: error
+          retention-days: 30

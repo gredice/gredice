@@ -168,6 +168,20 @@ if (fs.existsSync(releaseNotesDirectory)) {
     }
 }
 
+if (path.basename(appDirectory) === "delivery-android") {
+    const version = fs.readFileSync(path.join(appDirectory, "version.properties"), "utf8");
+    const code = /^VERSION_CODE=([1-9]\d*)$/m.exec(version)?.[1];
+    check(Number(code) > 2, "Delivery must advance past fixture version 2");
+    check(/^VERSION_NAME=\d+\.\d+\.\d+$/m.test(version), "Invalid Delivery version name");
+    check(fs.existsSync(path.join(releaseNotesDirectory, code + ".txt")),
+        "Missing Croatian notes for Delivery version " + code);
+    for (const name of ["app-access", "data-safety", "listing-details"]) {
+        const review = readText("review/" + name + ".md");
+        check(review.length > 0 && !/No test account is required|fixture build 1/i.test(review),
+            "Review notes must describe the paired companion");
+    }
+}
+
 const iconPath = path.join(graphicsDirectory, "play-icon-512x512.png");
 check(fs.existsSync(iconPath), "Missing play-icon-512x512.png");
 if (fs.existsSync(iconPath)) {
@@ -205,6 +219,11 @@ const screenshotFiles = fs.existsSync(screenshotsDirectory)
 check(screenshotFiles.length <= 8, "Google Play accepts at most eight screenshots");
 if (!allowMissingScreenshots) {
     check(screenshotFiles.length >= 2, "At least two genuine screenshots are required");
+    if (path.basename(appDirectory) === "delivery-android") {
+        for (const prefix of ["01-phone-", "02-current-and-next-stop-", "03-navigation-handoff-"]) {
+            check(screenshotFiles.some(name => name.startsWith(prefix)), "Missing capture " + prefix);
+        }
+    }
 }
 
 for (const fileName of screenshotFiles) {

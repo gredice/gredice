@@ -29,7 +29,7 @@ import {
 } from 'react';
 import {
     deliveryActionLocallyCompletesStop,
-    deliveryActionPermanentFailureMessage,
+    deliveryActionSyncMessage,
 } from '../lib/deliveryActionPresentation';
 import type { DeliveryActionQueueEntry } from '../lib/deliveryActionQueue';
 import {
@@ -186,25 +186,6 @@ function commandErrorMessage(error: unknown) {
         : 'Radnju nije moguće sigurno spremiti. Pokušaj ponovno.';
 }
 
-function syncEntryMessage(entry: DeliveryActionQueueEntry) {
-    if (entry.state === 'conflicted') {
-        return deliveryActionPermanentFailureMessage(entry.errorCode, 'stop');
-    }
-    if (entry.state === 'failed') {
-        return 'Radnja je spremljena na uređaju, ali slanje nije uspjelo.';
-    }
-    if (entry.state === 'reconciling') {
-        return 'Problem je potvrđen, ali novi plan rute još nije učitan.';
-    }
-    if (entry.state === 'sending') {
-        return 'Radnja se šalje i još nije potvrđena.';
-    }
-    if (entry.state === 'synced') {
-        return 'Poslužitelj je potvrdio radnju. Čeka se osvježeno stanje rute.';
-    }
-    return 'Radnja je spremljena na uređaju i čeka potvrdu.';
-}
-
 function syncCommandLabel(entry: DeliveryActionQueueEntry) {
     switch (entry.command.kind) {
         case 'arrive':
@@ -251,6 +232,7 @@ function DeliveryCurrentStopCommandCenter({
     const [localError, setLocalError] = useState<string | null>(null);
     const [deliveryConfirmationOpen, setDeliveryConfirmationOpen] =
         useState(false);
+    const [completionSaved, setCompletionSaved] = useState(false);
     const [syncRecoveryPending, setSyncRecoveryPending] = useState(false);
     const stickyHeadingHeight = useElementHeight(headingRef, 96);
     const stickyActionHeight = useElementHeight(actionRef, 48);
@@ -300,9 +282,15 @@ function DeliveryCurrentStopCommandCenter({
     const pendingCompletion =
         syncEntry?.command.kind === 'deliver' ||
         syncEntry?.command.kind === 'exception';
+    // Keep a fast local save from accepting a second tap before the queue
+    // reaches this view. The queue then owns blocking and conflict recovery.
+    useEffect(() => {
+        if (pendingCompletion && completionSaved) setCompletionSaved(false);
+    }, [completionSaved, pendingCompletion]);
     const routeCommandBlocked =
         routeSyncBlocked ||
         checkpointPending ||
+        completionSaved ||
         Boolean(pendingCompletion) ||
         offlineConflict;
     const allActionableDeliveriesArrived =
@@ -331,12 +319,15 @@ function DeliveryCurrentStopCommandCenter({
         0,
         actionableStopIds.size - knownActionableStopIds.size,
     );
-    const persistedCompletionSummary = handoffView
-        ? deliveryHandoffSummary({
+    const actionableHandoff = handoffView
+        ? {
               ...handoffView,
               items: completionHandoffItems,
               pendingCount: completionPendingCount,
-          })
+          }
+        : handoff?.view;
+    const persistedCompletionSummary = actionableHandoff
+        ? deliveryHandoffSummary(actionableHandoff)
         : null;
     const completionSummary = persistedCompletionSummary
         ? {
@@ -393,6 +384,8 @@ function DeliveryCurrentStopCommandCenter({
             const result = await action();
             if (isDriverCommandResult(result) && result.status === 'failed') {
                 setLocalError(result.message);
+            } else if (kind === 'deliver') {
+                setCompletionSaved(true);
             }
             return result;
         } catch (error) {
@@ -460,7 +453,7 @@ function DeliveryCurrentStopCommandCenter({
                         <div className="space-y-2">
                             <Typography level="body3" semiBold>
                                 {syncCommandLabel(syncEntry)}:{' '}
-                                {syncEntryMessage(syncEntry)}
+                                {deliveryActionSyncMessage(syncEntry)}
                             </Typography>
                             {syncEntry.state === 'failed' ? (
                                 <Button
@@ -765,9 +758,11 @@ function DeliveryCurrentStopCommandCenter({
                                     ? syncEntry.state === 'synced'
                                         ? 'Dostava potvrđena'
                                         : 'Dostava čeka potvrdu'
-                                    : groupedDelivery
-                                      ? `Dostavi ${actionableDeliveries.length} · dalje`
-                                      : 'Dostavljeno · dalje'}
+                                    : completionSaved
+                                      ? 'Dostava čeka potvrdu'
+                                      : groupedDelivery
+                                        ? `Dostavi ${actionableDeliveries.length} · dalje`
+                                        : 'Dostavljeno · dalje'}
                             </Button>
                         ) : (
                             <Button
@@ -896,7 +891,7 @@ function DeliveryCurrentStopCommandCenter({
                                 Boolean(effectivePendingAction) ||
                                 routeCommandBlocked
                             }
-                            handoff={handoff?.view}
+                            handoff={actionableHandoff}
                             feedback={handoff?.feedback}
                             onScan={handoff?.scan}
                             onMarkItem={handoff?.markItem}
@@ -927,7 +922,7 @@ function DeliveryCurrentStopCommandCenter({
                             maxLength={1_000}
                             placeholder="Npr. predano članu kućanstva"
                             disabled={routeCommandBlocked}
-                            className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
+                            className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2 text-base outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
                             style={textareaScrollStyle}
                         />
                     </label>
@@ -971,7 +966,7 @@ function pickupSyncMessage(sync: PickupManifestSyncSummary) {
     if (sync.state === 'failed') {
         return (
             sync.message ??
-            'Preuzimanje je spremljeno, ali slanje nije uspjelo.'
+            'Preuzimanje je spremljeno na uređaju. Potvrda poslužitelja nije stigla.'
         );
     }
     if (sync.state === 'sending')

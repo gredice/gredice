@@ -5,11 +5,13 @@ This runbook covers the two Android projects in this repository:
 | App | Project | Application ID | Play path |
 | --- | --- | --- | --- |
 | Garden TWA | `apps/garden-android` | `com.gredice.vrt.twa` | Existing listing; internal test before production |
-| Delivery phone and Android Auto shell | `apps/delivery-android` | `com.gredice.dostava` | Internal test, then the POI feasibility closed test |
+| Delivery phone and Android Auto shell | `apps/delivery-android` | `com.gredice.dostava` | Internal testing, closed POI review, staged production |
 
-The repository packages a signed Google Play handoff. It does **not** upload a
-bundle to Play Console, create a Play release, promote a track, or change a
-rollout percentage. Those remain manual Play Console actions.
+The manual **Release - Android** workflow packages signed artifacts by default.
+Delivery also has an opt-in, separately approved **internal testing only** job.
+Garden uploads, closed-track submissions and production rollouts stay manual.
+See [Delivery verification and rollback](./delivery-android-verification.md) for
+the release gates and evidence to collect.
 
 ## Signing identities
 
@@ -60,13 +62,10 @@ store only.
 
 ## Version a release
 
-The release workflow reads the source-controlled version from the selected
-project's `gradle.properties`:
-
-```properties
-GREDICE_VERSION_CODE=<positive integer>
-GREDICE_VERSION_NAME=<semantic version>
-```
+Delivery reads `VERSION_CODE` and `VERSION_NAME` from
+`apps/delivery-android/version.properties` in both Gradle and the workflow.
+Garden continues to read `GREDICE_VERSION_CODE` and `GREDICE_VERSION_NAME` from
+`apps/garden-android/gradle.properties`.
 
 For every candidate:
 
@@ -74,7 +73,7 @@ For every candidate:
    application ID, including inactive and test-track artifacts, and choose a
    greater integer. Do not assume that halting or rolling back a release frees
    its version code for reuse.
-2. Update both values in `apps/<app>-android/gradle.properties`.
+2. Update both values in the corresponding properties file.
 3. For Garden, mirror the same values in
    `apps/garden-android/twa-manifest.json` as `appVersionCode` and
    `appVersion`. The Garden contract validator enforces this relationship.
@@ -104,7 +103,7 @@ are retained for seven days as `garden-android-unsigned-<commit>` or
 Play upload candidates.
 
 Delivery's CI currently allows its genuine Store screenshots to remain pending.
-The protected release workflow requires at least two real screenshots for its
+The protected release workflow requires all three named captures for its
 default `full-handoff` target. The narrowly scoped `internal-test` target may
 omit them only for a Delivery candidate that will be installed from Play to
 capture and validate the exact phone and Desktop Head Unit surfaces. An
@@ -130,10 +129,10 @@ gh workflow run android-release.yml \
 ```
 
 Replace `garden` with `delivery` when packaging Delivery. The boolean input
-controls whether the workflow also creates or updates a draft GitHub release;
-it does not publish anything to Google Play.
+controls whether the workflow also creates or updates a draft GitHub release.
+Leave `deliveryInternalVersion` empty to keep the run package-only.
 
-For Delivery's first internal-only candidate while genuine captures are still
+For a Delivery internal-only candidate while genuine captures are still
 pending, dispatch the guarded target explicitly:
 
 ```bash
@@ -146,6 +145,38 @@ gh workflow run android-release.yml \
 
 Do not upload an `internal-test` handoff to a closed or production track.
 
+### Optional Delivery internal upload
+
+1. Configure a separate GitHub environment named `Google Play - delivery internal`
+   with required reviewers, prevention of self-review and a main-only branch rule.
+   Restrict Google workload identity federation to this repository, workflow,
+   environment and main ref. Use an app-specific service account with the minimum
+   testing-track and read permissions for `com.gredice.dostava`. Grant no
+   production, financial or account administration privileges. Set protected
+   variables `PLAY_WORKLOAD_IDENTITY_PROVIDER` and `PLAY_SERVICE_ACCOUNT`.
+2. Reconcile all current and inactive version codes in Console and update the
+   environment variable `PLAY_HIGHEST_VERSION_CODE` to that maximum. Resolve
+   existing edits, drafts or pending changes before dispatch. Never infer the
+   latest code from the last recorded demo. Confirm synthetic reviewer isolation.
+3. Only for an authorized internal release, set the optional
+   `deliveryInternalVersion` dispatch input to the exact new version code in
+   source. Leave it blank for a dry run. The signed artifact is retained even
+   if the subsequent upload is declined. Require a second approval on the
+   internal job after checking the SHA, hash, tests and intended tester list.
+4. The job downloads that run's handoff, checks hashes and requests a short-lived
+   access token. It reads tracks, APKs and bundles, refuses version conflicts
+   or ambiguous internal state, checks the uploaded digest and version, updates
+   only the internal track and validates the edit before committing. A second
+   edit reads the committed track and is discarded. See the [Play tracks API](https://developers.google.com/android-publisher/tracks)
+   and [bundle resource](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles).
+5. Retain the separate `play-readback.json` artifact for the release record.
+   Verify availability and the tester install directly. A completed internal
+   track status proves neither policy approval nor installation. If commit or
+   readback is uncertain, reconcile Console before retrying. Do not retry an
+   accepted version code. Raise the historical maximum before the next release.
+
+### Packaging checks and artifacts
+
 The workflow:
 
 1. Validates the version, Croatian Store bundle, Gradle wrappers, and the
@@ -155,8 +186,11 @@ The workflow:
 2. Verifies the upload certificate fingerprint against the protected
    environment variable.
 3. Runs `lintRelease`, `testDebugUnitTest`, `bundleRelease`, and
-   `assembleRelease` with JDK 17, Android Platform 36, and Build Tools 36.0.0.
-4. Verifies the AAB with `jarsigner` and the APK with `apksigner`.
+   `assembleRelease` with JDK 17, SDK platforms 36 and 37.2, and Build Tools
+   36.0.0. Delivery first runs its mobile API, storage and emulator tests.
+4. Verifies the AAB with `jarsigner` and the APK with `apksigner`. Delivery
+   also verifies both upload fingerprints, package and version, validates the
+   bundle and inspects its merged permissions and SDK levels.
 5. Produces build provenance attestations for the signed AAB and APK.
 6. Uploads the handoff as an Actions artifact retained for 30 days and,
    optionally, as assets on a draft GitHub release tagged
@@ -172,6 +206,7 @@ mistaken for a closed or production handoff. The handoff contains:
 - `<prefix>.aab` — the signed bundle to upload to Play Console;
 - `<prefix>.apk` — an upload-key-signed diagnostic APK, not the Play-delivered
   APK;
+- `<prefix>-dependencies.txt` — Delivery release runtime dependency report,
 - `<prefix>-mapping.txt` — R8 mapping output when generated;
 - `<prefix>-store-assets.zip` — the reviewed `store/google-play/hr-HR` tree;
 - `<prefix>-build-metadata.txt` — app, version, commit, SDK, Build Tools, and
@@ -277,7 +312,8 @@ deployment containing that value is ready and the endpoints have been read
 back. Keep the flag disabled in new environments until their auth, privacy,
 and synthetic-route checks are complete.
 
-Only upload `<prefix>.aab`; do not upload the diagnostic APK. Reconcile the
+For manual uploads use only `<prefix>.aab`. Skip manual upload if the
+internal job has already committed it. Keep the APK for diagnostics. Reconcile the
 text and graphics in `<prefix>-store-assets.zip` manually with the target Play
 listing, including Data safety and app-access answers.
 
@@ -296,24 +332,22 @@ listing, including Data safety and app-access answers.
    promoting the tested artifact to a staged production rollout. Monitor the
    rollout before increasing its percentage.
 
-### Delivery: internal test, then POI closed test
+### Delivery internal and closed testing
 
-1. Complete the genuine phone and Desktop Head Unit screenshots. Generated car
-   UI images are not release evidence.
-2. Upload the AAB to an internal test first. Install it through Play, verify the
-   phone web association, and exercise the exact candidate with Android Auto's
-   [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu).
-3. Confirm the current feasibility scope: the `POI` category appears, the two
-   synthetic public-place stops render, and **Navigacija** hands the selected
-   coordinates to an available default navigation provider. Confirm the app
-   does not claim turn-by-turn navigation or expose real customer data.
-4. After capturing and committing the evidence, increment the version code and
-   package a newer `full-handoff` candidate. Upload only that newer candidate to
-   the designated closed track, supply the checked-in app-access and Data safety
-   review notes, and submit it for the Android Auto POI/category review.
-5. Keep production and real-route integration blocked until the category is
-   accepted and the separate authentication, route-projection, physical-car,
-   and privacy gates are complete.
+The in-vehicle [feasibility decision](https://github.com/gredice/gredice/issues/4359)
+covers the two-stop fixture in 0.1.1 (2). The integrated companion requires a
+paired authorized driver with an active server route.
+
+1. Prepare the [synthetic reviewer account and run](../apps/delivery-android/store/google-play/hr-HR/review/app-access.md).
+   Upload to internal testing only after reviewing the deployment and tester list.
+2. Install through Play. Verify signed App Links, full-screen TWA, browser pairing,
+   projected route, default navigator and return using the [verification matrix](./delivery-android-verification.md).
+3. Commit genuine captures, advance the code and package a full handoff. Test that
+   new bundle internally before separately approving closed submission. Submit the
+   POI declaration, reviewer instructions, listing and Data safety answers.
+4. Hold production until the integrated POI review, real-car tests, baseline,
+   rollback and privacy checks pass. Record a rejection and stop promotion if
+   this category is declined.
 
 Google recommends internal testing before a wider closed test; see the official
 [Play testing tracks guide](https://support.google.com/googleplay/android-developer/answer/9845334).

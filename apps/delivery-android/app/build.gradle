@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+def carLibraryVersion = '1.7.0'
+def deliveryVersion = new Properties()
+rootProject.file('version.properties').withInputStream { deliveryVersion.load(it) }
+
 def releaseKeystorePath = System.getenv('ANDROID_UPLOAD_KEYSTORE_PATH')
 def releaseKeystorePassword = System.getenv('ANDROID_UPLOAD_STORE_PASSWORD')
 def releaseKeyAlias = System.getenv('ANDROID_UPLOAD_KEY_ALIAS')
@@ -23,11 +27,12 @@ android {
 
     defaultConfig {
         applicationId 'com.gredice.dostava'
+        buildConfigField 'String', 'CAR_LIBRARY_VERSION', '"' + carLibraryVersion + '"'
         minSdk 28
         targetSdk 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        versionCode providers.gradleProperty('GREDICE_VERSION_CODE').get().toInteger()
-        versionName providers.gradleProperty('GREDICE_VERSION_NAME').get()
+        versionCode deliveryVersion.getProperty('VERSION_CODE').toInteger()
+        versionName deliveryVersion.getProperty('VERSION_NAME')
 
         resValue 'string', 'launchUrl', 'https://dostava.gredice.com/'
         resValue 'string', 'hostName', 'dostava.gredice.com'
@@ -72,6 +77,7 @@ android {
 
     buildFeatures {
         resValues true
+        buildConfig true
     }
 
     lint {
@@ -81,15 +87,22 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.car.app:app:1.7.0'
-    implementation 'androidx.car.app:app-projected:1.7.0'
+    implementation "androidx.car.app:app:$carLibraryVersion"
+    implementation "androidx.car.app:app-projected:$carLibraryVersion"
     implementation 'androidx.core:core:1.19.1'
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
 
-    androidTestImplementation 'androidx.car.app:app-testing:1.7.0'
+    androidTestImplementation "androidx.car.app:app-testing:$carLibraryVersion"
     androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test:rules:1.7.0'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
+}
+
+// Car App Testing brings Robolectric's host-only thread checker into the
+// instrumentation APK. Use the Android runner's checker on real devices.
+configurations.named('androidTestImplementation') {
+    exclude group: 'org.robolectric'
 }

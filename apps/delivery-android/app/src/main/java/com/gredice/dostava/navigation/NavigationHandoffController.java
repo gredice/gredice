@@ -170,7 +170,6 @@ public final class NavigationHandoffController {
         try {
             telemetry.recordNavigationHandoff(
                     target.getRouteRevision(),
-                    target.getNavigationId(),
                     target.getKind(),
                     result.name()
             );

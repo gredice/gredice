@@ -236,3 +236,27 @@ test('active-route OpenAPI declares the versioned response and stable errors', a
     ]);
     assert.deepEqual(operation.security, [{ bearerAuth: [] }]);
 });
+
+test('Android route counters distinguish no route and 304 without identifiers', async () => {
+    const events: unknown[] = [];
+    const app = apiTestApp(
+        createDeliveryMobileRoutes(
+            routeDeps({ recordRead: (event) => events.push(event) }),
+        ),
+    );
+    const first = await app.request('/active-route');
+    const etag = first.headers.get('etag');
+    assert.ok(etag);
+    await app.request('/active-route', { headers: { 'If-None-Match': etag } });
+    assert.equal(events.length, 2);
+    for (const [index, event] of events.entries()) {
+        assert.ok(event && typeof event === 'object' && 'latency' in event);
+        assert.match(String(event.latency), /^(UNDER_|AT_LEAST_)/);
+        assert.deepEqual(event, {
+            resultKind: index === 0 ? 'no-route' : 'not-modified',
+            latency: event.latency,
+            omittedInvalidNodeCount: 0,
+            stopCount: 0,
+        });
+    }
+});

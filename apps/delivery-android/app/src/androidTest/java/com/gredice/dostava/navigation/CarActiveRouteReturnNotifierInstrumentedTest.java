@@ -59,6 +59,36 @@ public final class CarActiveRouteReturnNotifierInstrumentedTest {
     }
 
     @Test
+    public void postsOneNotificationOrReportsPermissionDeniedAndCancelsAfterRecreation() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CarActiveRouteReturnNotifier notifier = new CarActiveRouteReturnNotifier(context);
+        notifier.initializeChannel();
+        notifier.cancel();
+        boolean allowed = NotificationManagerCompat.from(context).areNotificationsEnabled();
+        try {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                assertEquals(allowed ? ActiveRouteReturnNotifier.PostResult.POSTED
+                                : ActiveRouteReturnNotifier.PostResult.DISABLED,
+                        notifier.postOrUpdate("synthetic-session", "synthetic-run"));
+            }
+            android.app.NotificationManager manager =
+                    context.getSystemService(android.app.NotificationManager.class);
+            // NotificationManager posts asynchronously on recent Android versions.
+            for (int retry = 0; allowed && manager.getActiveNotifications().length == 0
+                    && retry < 50; retry++) android.os.SystemClock.sleep(50);
+            assertEquals(allowed ? 1 : 0, manager.getActiveNotifications().length);
+            if (allowed) {
+                assertEquals(QuickReturnNotificationSpec.NOTIFICATION_ID,
+                        manager.getActiveNotifications()[0].getId());
+            }
+            assertEquals(allowed, new CarActiveRouteReturnNotifier(context).cancel());
+            assertFalse(notifier.cancel());
+        } finally {
+            notifier.cancel();
+        }
+    }
+
+    @Test
     public void carEntryIntentSurvivesRecreationWithoutRouteData() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         Intent first = QuickReturnIntent.create(context);

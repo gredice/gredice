@@ -270,6 +270,36 @@ test('permanent rejection drops newer pending telemetry while a sample rejection
     assert.equal(recoverable.beginAttempt(11_000, 11_000).kind, 'send');
 });
 
+test('location permission and permanent run rejection recover independently', () => {
+    const controller = new DriverTrackingController();
+    controller.queueSample(sample(1_000));
+    controller.beginAttempt(1_000, 1_000);
+    controller.rejectInFlight({ acceptNewSample: false });
+    controller.blockAndDiscardExactSamples();
+    controller.allowPermissionUploads();
+    assert.equal(controller.queueSample(sample(2_000)), false);
+    assert.equal(controller.beginAttempt(11_000, 11_000).kind, 'blocked');
+
+    controller.blockAndDiscardExactSamples();
+    controller.reconcileServerSeed(
+        {
+            tracking: {
+                status: 'live',
+                lastAcceptedAt: '2026-07-15T12:00:10.000Z',
+                mapAvailable: true,
+            },
+            refreshedAt: '2026-07-15T12:00:11.000Z',
+        },
+        12_000,
+        12_000,
+    );
+    assert.equal(controller.queueSample(sample(3_000)), false);
+    assert.equal(controller.beginAttempt(12_000, 12_000).kind, 'blocked');
+    controller.allowPermissionUploads();
+    assert.equal(controller.queueSample(sample(4_000)), true);
+    assert.equal(controller.beginAttempt(13_000, 13_000).kind, 'send');
+});
+
 test('late acknowledgements cannot regress a newer seed and equal seeds can age it conservatively', () => {
     const controller = new DriverTrackingController();
     const newerSeed = controller.reconcileServerSeed(
@@ -316,8 +346,9 @@ test('late acknowledgements cannot regress a newer seed and equal seeds can age 
     assert.equal(controller.acknowledgementStatus(2_000, 101_000), 'delayed');
 });
 
-test('wall elapsed time catches sleep even if the monotonic clock pauses', () => {
+test('sleep counts toward receipt age even after a wall clock correction', () => {
     const controller = new DriverTrackingController();
+    assert.equal(controller.acknowledgementAgeMs(5_000, 100_000), null);
     controller.acknowledge(
         {
             status: 'live',
@@ -329,8 +360,27 @@ test('wall elapsed time catches sleep even if the monotonic clock pauses', () =>
         100_000,
     );
     assert.equal(controller.acknowledgementStatus(5_000, 100_000), 'active');
-    assert.equal(controller.acknowledgementStatus(5_000, 130_001), 'delayed');
+    assert.equal(controller.acknowledgementAgeMs(5_000, 125_000), 25_000);
+    assert.equal(controller.acknowledgementAgeMs(14_000, 90_000), 34_000);
+    assert.equal(controller.acknowledgementStatus(14_000, 90_000), 'delayed');
     assert.equal(driverTrackingUploadTimeoutMs, 20_000);
+});
+
+test('a delayed server status cannot become active without a newer receipt', () => {
+    const controller = new DriverTrackingController();
+    controller.reconcileServerSeed(
+        {
+            tracking: {
+                status: 'delayed',
+                lastAcceptedAt: '2026-07-15T12:00:00.000Z',
+                mapAvailable: true,
+            },
+            refreshedAt: '2026-07-15T12:00:30.000Z',
+        },
+        5_000,
+        100_000,
+    );
+    assert.equal(controller.acknowledgementStatus(5_000, 100_000), 'delayed');
 });
 
 test('acknowledgement freshness includes server processing age', () => {
@@ -527,6 +577,18 @@ test('expired samples are discarded at the exact server TTL boundary', () => {
         driverLocationSampleIsExpired(pending, 121_000, 121_001),
         true,
     );
+});
+
+test('a clock correction after sleep cannot extend a pending GPS fix', () => {
+    const controller = new DriverTrackingController();
+    controller.queueSample(sample(1_000));
+    // The device slept for 119 seconds while performance.now() was paused.
+    assert.equal(controller.dropExpiredPending(1_000, 120_000), false);
+    assert.equal(controller.pendingExpiresAtMonotonicMs, 2_000);
+    assert.equal(controller.dropExpiredPending(1_500, 10_000), false);
+    assert.equal(controller.pendingExpiresAtMonotonicMs, 2_000);
+    assert.equal(controller.beginAttempt(2_001, 10_501).kind, 'expired');
+    assert.equal(controller.hasPendingSample, false);
 });
 
 test('older dashboard polling cannot regress a newer local acknowledgement', () => {

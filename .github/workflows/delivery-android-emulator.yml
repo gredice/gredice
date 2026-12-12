@@ -1,0 +1,78 @@
+name: "Delivery Android - emulator tests"
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: Android authentication and synthetic route
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "26.14.0"
+      - run: pnpm install --frozen-lockfile --filter api... --filter delivery... --filter .
+      - run: pnpm --filter delivery test:unit
+      - name: Validate mobile endpoints and authorization
+        run: |
+          pnpm --filter api exec node --experimental-test-module-mocks --import tsx --test --conditions=react-server \
+            'lib/delivery/*[Mm]obile*.node.spec.ts' lib/delivery/deliveryAndroidAutoFlag.node.spec.ts \
+            lib/http/deliveryMobileAuthValidator.node.spec.ts 'lib/auth/*.node.spec.ts'
+      - name: Exercise integrated synthetic driver, kill switch and recovery on disposable PostgreSQL
+        run: |
+          pnpm --filter @gredice/storage test:node deliveryNativeAuthRepo.node.spec.ts \
+            ../../scripts/delivery-android.integration.ts
+
+  instrumentation:
+    name: Android API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 28
+            image: google_apis
+          - api: 36
+            image: aosp_atd
+    env:
+      ANDROID_SERIAL: emulator-5554
+      IMAGE: system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17.0.20+8"
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/wrapper-validation@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Install Android SDK and create a disposable emulator
+        run: |
+          sdkmanager "platforms;android-36" "platforms;android-37.2" "build-tools;36.0.0" emulator "$IMAGE"
+          echo no | avdmanager create avd -n delivery -k "$IMAGE" -d pixel_5
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Compile app and instrumentation
+        working-directory: apps/delivery-android
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - name: Run instrumentation, process death and notification checks
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd delivery -port 5554 -accel on -gpu software \
+            -no-window -no-snapshot -no-boot-anim -no-audio -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          bash scripts/test-delivery-android-emulator.sh

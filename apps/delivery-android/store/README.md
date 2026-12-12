@@ -1,7 +1,5 @@
-# Google Play closed-test handoff
+# Google Play handoff for Gredice Dostava
 
-`google-play/hr-HR` contains the proposed listing and review notes for the Android Auto POI feasibility build. It is intentionally not release-complete: the screenshot directory contains a capture checklist rather than fabricated images.
+The Croatian listing describes the authenticated companion. Notes 1 and 2 are historical fixture releases. Keep the current version in [version.properties](../version.properties) and add a Croatian note for each new code.
 
-A signed Delivery release must stay blocked until genuine phone and Desktop Head Unit screenshots are captured from the exact candidate build, the `POI` category is accepted in a Play closed test, a separate upload key is configured, and the Delivery Play app-signing certificate is published through Digital Asset Links.
-
-See [`docs/android-play-release.md`](../../../docs/android-play-release.md) for the signed handoff, Digital Asset Links, and closed-track procedure.
+The signed `internal-test` handoff can collect missing captures. The full handoff requires genuine phone and DHU images, reviewer access and a separately verified Play association. Check [reviewer setup](google-play/hr-HR/review/app-access.md), [Data safety](google-play/hr-HR/review/data-safety.md), [listing and rating](google-play/hr-HR/review/listing-details.md) and the [release runbook](../../../docs/android-play-release.md). These files document the intended Console inputs. They contain no credentials or claim of approval.

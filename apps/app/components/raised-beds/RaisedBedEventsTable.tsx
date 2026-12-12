@@ -427,6 +427,7 @@ export async function RaisedBedEventsTable({
                                     scope: 'raisedBed',
                                     searchParams,
                                 })}
+                                prefetch={false}
                                 size="sm"
                                 startDecorator={<Fence className="size-4" />}
                                 variant={
@@ -451,6 +452,7 @@ export async function RaisedBedEventsTable({
                                     scope: 'plants',
                                     searchParams,
                                 })}
+                                prefetch={false}
                                 size="sm"
                                 startDecorator={<Sprout className="size-4" />}
                                 variant={scope === 'plants' ? 'solid' : 'plain'}
@@ -492,6 +494,7 @@ export async function RaisedBedEventsTable({
                                     scope,
                                     searchParams,
                                 })}
+                                prefetch={false}
                                 startDecorator={<Hash className="size-3.5" />}
                                 variant={
                                     selectedPositionIndex === undefined
@@ -516,6 +519,7 @@ export async function RaisedBedEventsTable({
                                         searchParams,
                                     })}
                                     key={positionIndex}
+                                    prefetch={false}
                                     startDecorator={
                                         <Hash className="size-3.5" />
                                     }

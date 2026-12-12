@@ -178,6 +178,11 @@ function actionHarness({
         getSnapshot: queue.getSnapshot,
         syncNow: async () =>
             syncNow ? await syncNow(queue) : await queue.replay(),
+        retry: async (id) => {
+            const changed = await queue.retry(id);
+            if (changed) await queue.replay('queued-only');
+            return changed;
+        },
         enqueueVerificationScan: async (
             targetStopId,
             tracePath,
@@ -364,6 +369,90 @@ test('projects offline scan and mark work immediately and deduplicates a repeate
     assert.equal(
         controller.getSnapshot().handoff?.items[1]?.syncState,
         'queued',
+    );
+});
+
+test('a repeated failed scan retries only its original operation and preserves later corrections', async () => {
+    const sent: string[] = [];
+    const { actions, queue } = actionHarness({
+        transport: async (command) => {
+            sent.push(command.operationId);
+            if (sent.length <= 2) {
+                return { status: 'retryable-failure', code: 'timeout' };
+            }
+            return {
+                status: 'handoff-acknowledged',
+                retryAttempt: 0,
+                replayed: true,
+                result: {
+                    kind: 'scan',
+                    outcome: 'applied',
+                    affectedStopIds: [101],
+                    itemState: 'scanned',
+                },
+            };
+        },
+    });
+    const controller = new DeliveryHandoffSyncController({
+        userId,
+        runId,
+        cache: cacheHarness().cache,
+        actions,
+        fetchManifest: async () => ({ status: 'loaded', manifest: manifest() }),
+        isOnline: () => true,
+        now,
+    });
+    await controller.setContext({
+        target: { targetStopId: 101, retryAttempt: 0 },
+        deliveries: [delivery(101), delivery(102)],
+        queueSnapshot: actions.getSnapshot(),
+    });
+    const trace = '/trag/controller-trace-token-101';
+    await controller.scan(trace);
+    await controller.scan('/trag/controller-trace-token-102');
+    const failed = await queue.replay();
+    controller.updateQueueSnapshot(failed);
+    assert.equal(failed.failedCount, 2);
+    const [first, second] = failed.entries;
+
+    await controller.scan(`https://www.gredice.com${trace}`);
+    assert.deepEqual(sent, [
+        first.command.operationId,
+        second.command.operationId,
+        first.command.operationId,
+    ]);
+    const retried = queue.getSnapshot();
+    assert.equal(retried.entries.length, 2);
+    assert.deepEqual(retried.entries[0].command, first.command);
+    assert.equal(retried.entries[0].state, 'synced');
+    assert.deepEqual(retried.entries[1], second);
+    assert.equal((await controller.scan(trace)).status, 'already-verified');
+    assert.equal(sent.length, 3);
+
+    const reconciled = deferred<void>();
+    const complete = actions.completeHandoffReconciliation;
+    actions.completeHandoffReconciliation = async (...args) => {
+        const removed = await complete(...args);
+        reconciled.resolve();
+        return removed;
+    };
+    controller.updateQueueSnapshot(retried);
+    await reconciled.promise;
+    assert.equal(sent.length, 3);
+    assert.deepEqual(queue.getSnapshot().entries, [second]);
+
+    await controller.markItem({ itemStopId: 101, outcome: 'missing' });
+    assert.equal((await controller.scan(trace)).status, 'verified');
+    const corrected = queue.getSnapshot().entries;
+    assert.equal(corrected.length, 3);
+    assert.equal(corrected[1].command.kind, 'verification-mark');
+    assert.equal(corrected[2].command.kind, 'verification-scan');
+    assert.notEqual(
+        corrected[2].command.operationId,
+        first.command.operationId,
+    );
+    assert.ok(
+        corrected[2].command.occurredAt > corrected[1].command.occurredAt,
     );
 });
 
@@ -722,6 +811,67 @@ test('a failed reconnect preserves queued optimistic verification work', async (
     assert.equal(
         controller.getSnapshot().handoff?.items[0]?.syncState,
         'queued',
+    );
+});
+
+test('a stale manifest cannot include terminal or reassigned items in manual review', async () => {
+    const { cache } = cacheHarness({ manifests: [manifest()] });
+    const { actions, queue } = actionHarness();
+    const controller = new DeliveryHandoffSyncController({
+        userId,
+        runId,
+        cache,
+        actions,
+        fetchManifest: async () => ({
+            status: 'retryable-failure',
+            code: 'offline',
+        }),
+        isOnline: () => false,
+        now,
+    });
+    const context = {
+        target: { targetStopId: 101, retryAttempt: 0 },
+        queueSnapshot: actions.getSnapshot(),
+    };
+    const deliveries = [delivery(101), delivery(102)];
+    await controller.setContext({ ...context, deliveries });
+    assert.equal(controller.getSnapshot().handoff?.expectedCount, 2);
+
+    const completed = [
+        delivery(101),
+        { ...delivery(102), stopState: 'delivered' },
+    ];
+    assert.notEqual(
+        deliveryHandoffDeliveriesFingerprint(completed),
+        deliveryHandoffDeliveriesFingerprint(deliveries),
+    );
+    await controller.setContext({ ...context, deliveries: completed });
+    assert.equal(controller.getSnapshot().handoff?.expectedCount, 1);
+    assert.equal(controller.getSnapshot().handoff?.unverifiedCount, 1);
+    assert.equal(
+        (await controller.markItem({ itemStopId: 102, outcome: 'missing' }))
+            .status,
+        'failed',
+    );
+    await controller.setContext({
+        ...context,
+        deliveries: [
+            delivery(101),
+            { ...delivery(102), requestId: 'another-request' },
+        ],
+    });
+    assert.deepEqual(await controller.markRemainingReviewed(), {
+        status: 'saved',
+    });
+    assert.deepEqual(
+        queue
+            .getSnapshot()
+            .entries.map(({ command }) =>
+                command.kind === 'verification-mark'
+                    ? command.itemStopId
+                    : null,
+            ),
+        [101],
     );
 });
 

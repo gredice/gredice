@@ -3,8 +3,8 @@ import test from 'node:test';
 import {
     allocateGeneratedPlantDetailBudget,
     type GeneratedPlantDetailBudgetRequest,
+    getGeneratedPlantDetailPolicy,
     HIGH_GENERATED_PLANT_DETAIL_INSTANCE_BUDGET,
-    isGeneratedPlantDetailBudgetActive,
     resolveLegacyGeneratedPlantDetailBudget,
 } from './generatedPlantDetailBudget';
 
@@ -32,7 +32,7 @@ function admittedRaisedBedIds(
         .map((decision) => decision.raisedBedId);
 }
 
-test('High admits one of three 179-instance raised beds atomically', () => {
+test('High admits one of three 179-instance requests atomically', () => {
     const allocation = allocateGeneratedPlantDetailBudget([
         nearRequest(1),
         nearRequest(2),
@@ -156,7 +156,7 @@ test('stable raised-bed id breaks a complete ranking tie', () => {
     assert.deepEqual(admittedRaisedBedIds(requests), [4]);
 });
 
-test('an oversized bed is rejected whole while a later bed may fit', () => {
+test('an oversized field is rejected whole while a later field may fit', () => {
     const allocation = allocateGeneratedPlantDetailBudget([
         nearRequest(1, {
             instanceCount: 180,
@@ -201,14 +201,111 @@ test('legacy admission requires the explicit profile query', () => {
     assert.equal(resolveLegacyGeneratedPlantDetailBudget(), false);
 });
 
-test('the global detail budget changes only the non-legacy High profile', () => {
-    assert.equal(isGeneratedPlantDetailBudgetActive('high', false), true);
-    assert.equal(isGeneratedPlantDetailBudgetActive('high', true), false);
-    assert.equal(isGeneratedPlantDetailBudgetActive('medium', false), false);
-    assert.equal(isGeneratedPlantDetailBudgetActive('low', false), false);
-    assert.equal(
-        isGeneratedPlantDetailBudgetActive('auto-constrained', false),
-        false,
+test('all quality tiers bound background detail and spend promotions in smaller steps', () => {
+    const high = getGeneratedPlantDetailPolicy('high');
+    const medium = getGeneratedPlantDetailPolicy('medium');
+    const low = getGeneratedPlantDetailPolicy('low');
+    assert.ok(high.instanceBudget > medium.instanceBudget);
+    assert.ok(medium.instanceBudget > low.instanceBudget);
+    assert.equal(getGeneratedPlantDetailPolicy('auto-constrained'), low);
+    assert.equal(getGeneratedPlantDetailPolicy('custom'), medium);
+    for (const tier of [high, medium, low]) {
+        assert.ok(tier.promotionsPerFrame > 0);
+        assert.ok(tier.promotionsPerFrame < tier.instanceBudget);
+    }
+});
+
+test('a bed can mix detail levels and its admitted fields share one bed count', () => {
+    const { decisions, stats } = allocateGeneratedPlantDetailBudget(
+        [
+            nearRequest(1, { instanceCount: 1, projectedBenefit: 100 }),
+            nearRequest(1, { instanceCount: 1, projectedBenefit: 80 }),
+            nearRequest(1, { instanceCount: 1, projectedBenefit: 1 }),
+            nearRequest(1, { instanceCount: 1, requestedLod: 'far' }),
+            nearRequest(2, {
+                instanceCount: 1,
+                projectedBenefit: 10,
+                isInteracting: true,
+            }),
+        ],
+        { instanceBudget: 3 },
     );
-    assert.equal(isGeneratedPlantDetailBudgetActive('custom', false), false);
+    assert.deepEqual(
+        decisions.map((item) => item.resolvedLod),
+        ['near', 'near', 'mid', 'far', 'near'],
+    );
+    assert.equal(stats.requestedBedCount, 2);
+    assert.equal(stats.admittedBedCount, 2);
+    assert.equal(stats.promotedBedCount, 2);
+    assert.equal(stats.admittedInstanceCount, 3);
+    assert.equal(stats.requestedInstanceCount, 4);
+});
+
+test('camera notifications do not consume frame promotions and an idle camera reaches a stable result', () => {
+    let requests = Array.from({ length: 6 }, (_, i) =>
+        nearRequest(1, { instanceCount: 1, projectedBenefit: 6 - i }),
+    );
+    for (const [promotionBudget, count, pending] of [
+        [0, 0, true],
+        [2, 2, true],
+        [2, 4, true],
+        [2, 5, false],
+        [2, 5, false],
+    ] as const) {
+        const { decisions, stats, hasPendingPromotions } =
+            allocateGeneratedPlantDetailBudget(requests, {
+                instanceBudget: 5,
+                promotionBudget,
+            });
+        assert.equal(stats.admittedInstanceCount, count);
+        assert.equal(hasPendingPromotions, pending);
+        assert.equal(stats.promotedBedCount, count === 2 ? 1 : 0);
+        requests = requests.map((request, index) => ({
+            ...request,
+            wasAdmitted: decisions[index].detailAdmitted,
+        }));
+    }
+});
+
+test('a pending promotion reserves its place so lower-ranked fields do not flash into geometry', () => {
+    const allocation = allocateGeneratedPlantDetailBudget(
+        [
+            nearRequest(1, { instanceCount: 1, projectedBenefit: 100 }),
+            nearRequest(2, { instanceCount: 4, projectedBenefit: 200 }),
+            nearRequest(3, { instanceCount: 1, projectedBenefit: 10 }),
+        ],
+        { instanceBudget: 5, promotionBudget: 2 },
+    );
+    assert.equal(allocation.hasPendingPromotions, true);
+    assert.deepEqual(
+        allocation.decisions.map((decision) => decision.resolvedLod),
+        ['near', 'mid', 'mid'],
+    );
+});
+
+test('a dense field advances alone without starving, while selected close-ups bypass throttling', () => {
+    const dense = nearRequest(1, { instanceCount: 36, projectedBenefit: 3600 });
+    const sparse = nearRequest(1, { instanceCount: 4, projectedBenefit: 4 });
+    const a = allocateGeneratedPlantDetailBudget([dense, sparse], {
+        instanceBudget: 48,
+        promotionBudget: 4,
+    });
+    assert.equal(a.stats.admittedInstanceCount, 36);
+    assert.equal(a.hasPendingPromotions, true);
+    const b = allocateGeneratedPlantDetailBudget(
+        [{ ...dense, wasAdmitted: true }, sparse],
+        { instanceBudget: 48, promotionBudget: 4 },
+    );
+    assert.equal(b.stats.admittedInstanceCount, 40);
+    assert.equal(b.hasPendingPromotions, false);
+    const selected = allocateGeneratedPlantDetailBudget(
+        [
+            { ...dense, isSelected: true },
+            { ...sparse, isSelected: true },
+        ],
+        { instanceBudget: 12, promotionBudget: 0 },
+    );
+    assert.equal(selected.stats.admittedInstanceCount, 40);
+    assert.equal(selected.stats.overflowInstanceCount, 28);
+    assert.equal(selected.hasPendingPromotions, false);
 });

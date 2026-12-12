@@ -1,1 +1,1 @@
-Pilot za ogledne stanice i otvaranje zadane navigacije u sustavu Android Auto.
+Pregledajte dodijeljene stanice i pokrenite navigaciju u sustavu Android Auto.

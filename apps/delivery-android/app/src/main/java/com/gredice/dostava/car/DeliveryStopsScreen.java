@@ -145,7 +145,7 @@ final class DeliveryStopsScreen extends Screen {
     }
 
     void refreshFromQuickReturn() {
-        refreshController.refreshNow();
+        refreshController.refreshFromQuickReturn();
     }
 
     @Override
@@ -158,7 +158,8 @@ final class DeliveryStopsScreen extends Screen {
                 && status != DeliveryRouteStatus.FRESH_OFFLINE) {
             telemetry.recordDisplayedRows(status, viewState.getRouteRevision(), 0);
         }
-        if (status == DeliveryRouteStatus.LOADING) {
+        if (status == DeliveryRouteStatus.LOADING
+                || (viewState.allowsNavigation() && refreshController.awaitingReturn())) {
             return new PlaceListMapTemplate.Builder()
                     .setTitle(getCarContext().getString(R.string.car_screen_title))
                     .setLoading(true)
@@ -187,11 +188,7 @@ final class DeliveryStopsScreen extends Screen {
                 viewState.getStops(),
                 placeListLimit()
         );
-        telemetry.recordDisplayedRows(
-                status,
-                viewState.getRouteRevision(),
-                stops.size()
-        );
+        int displayed = 0;
         ItemList.Builder rows = new ItemList.Builder();
 
         for (DeliveryStop stop : stops) {
@@ -215,21 +212,32 @@ final class DeliveryStopsScreen extends Screen {
                     viewState,
                     stop
             );
-            if (navigationTarget != null
-                    && viewState.getSessionBinding() != null) {
-                if (metric.length() > 0) metric.append(" · ");
-                metric.append(getCarContext().getString(R.string.navigation_action));
-                row.setBrowsable(true);
-                String sessionBinding = viewState.getSessionBinding();
-                row.setOnClickListener(() -> startNavigation(
-                        navigationTarget,
-                        sessionBinding
-                ));
+            // The server intentionally withholds estimates while rerouting.
+            if (metric.length() == 0 || navigationTarget == null) {
+                if (stop.isCurrent()) {
+                    telemetry.recordDisplayedRows(status, viewState.getRouteRevision(), 0);
+                    return message(R.string.car_route_updating, true);
+                }
+                continue;
             }
-            if (metric.length() > 0) row.addText(metric);
+            metric.append(" · ").append(getCarContext().getString(R.string.navigation_action));
+            row.setBrowsable(true);
+            row.setOnClickListener(() -> {
+                // A host can retain a click delegate after logout, expiry or rerouting.
+                if (refreshController.awaitingReturn()
+                        || !viewState.equals(stopRepository.getViewState())) {
+                    invalidate();
+                    return;
+                }
+                startNavigation(navigationTarget, viewState.getSessionBinding());
+            });
+            row.addText(metric);
             rows.addItem(row.build());
+            displayed++;
         }
 
+        telemetry.recordDisplayedRows(status, viewState.getRouteRevision(), displayed);
+        if (displayed == 0) return message(R.string.car_route_updating, true);
         PlaceListMapTemplate.Builder template = new PlaceListMapTemplate.Builder()
                 .setTitle(status == DeliveryRouteStatus.FRESH_OFFLINE
                         ? getCarContext().getString(R.string.car_screen_title)

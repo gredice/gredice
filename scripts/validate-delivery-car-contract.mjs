@@ -81,8 +81,13 @@ const webAssetStatement = webAssetStatements.find(
 assert.match(appBuild, /applicationId 'com\.gredice\.dostava'/);
 assert.match(appBuild, /minSdk 28/);
 assert.match(appBuild, /targetSdk 36/);
-assert.match(appBuild, /androidx\.car\.app:app:1\.7\.0/);
-assert.match(appBuild, /androidx\.car\.app:app-projected:1\.7\.0/);
+assert.match(appBuild, /def carLibraryVersion = '1\.7\.0'/);
+assert.ok(appBuild.includes("androidx.car.app:app:$carLibraryVersion"));
+assert.ok(appBuild.includes("androidx.car.app:app-projected:$carLibraryVersion"));
+const telemetry = read(
+    "apps/delivery-android/app/src/main/java/com/gredice/dostava/data/LogcatDeliveryRouteTelemetry.java",
+);
+assert.doesNotMatch(telemetry, /navigation_?id|customer|address|latitude|longitude|token|routeId|accountId|userId/i);
 
 const permissions = [...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)]
     .map((match) => match[1])
@@ -114,6 +119,7 @@ assert.ok(
     "Native callback must use one exact auto-verified HTTPS intent filter",
 );
 assert.match(manifest, /android:allowBackup="false"/);
+assert.match(manifest, /android:usesCleartextTraffic="false"/);
 assert.match(manifest, /android:dataExtractionRules="@xml\/data_extraction_rules"/);
 assert.match(manifest, /android:value="@string\/launchUrl"/);
 assert.match(manifest, /android:host="@string\/hostName"/);
@@ -182,6 +188,9 @@ assert.match(navigationHandoffStore, /\.commit\(\)/);
 assert.doesNotMatch(navigationHandoffStore, /\.apply\(\)/);
 assert.match(strings, /<string name="navigation_action">Navigacija<\/string>/);
 assert.match(nativeApiClient, /setInstanceFollowRedirects\(false\)/);
+assert.match(nativeApiClient, /private static final String API_ROOT =\s*"https:\/\/api\.gredice\.com\/api\/delivery\/mobile\/v1";/);
+assert.match(nativeApiClient, /new URL\(API_ROOT \+ path\)\.openConnection\(\)/);
+assert.doesNotMatch(nativeApiClient, /localhost|127\.0\.0\.1|10\.0\.2\.2|reviewer-route/);
 assert.match(androidAutoFlag, /DELIVERY_ANDROID_AUTO_ENABLED/);
 assert.match(androidAutoFlag, /=== 'true'/);
 assert.match(mobileRoutes, /code: 'ANDROID_AUTO_DISABLED'/);

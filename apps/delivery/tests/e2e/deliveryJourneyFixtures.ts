@@ -103,12 +103,13 @@ export function driverPlanningDashboard(
 
 export function driverActiveDashboard(
     role: 'admin' | 'driver' = 'admin',
+    stopState: 'arrived' | 'pending' = 'arrived',
 ): DriverDeliveryDashboard {
     const now = Date.now();
     const deliveries = [
         {
             stopId: 101,
-            stopState: 'arrived',
+            stopState,
             requestId: 'request-tomato-quality-4146',
             requestState: 'in_delivery',
             contactName: 'Ana Anić',
@@ -121,7 +122,7 @@ export function driverActiveDashboard(
         },
         {
             stopId: 102,
-            stopState: 'arrived',
+            stopState,
             requestId: 'request-basil-quality-4146',
             requestState: 'in_delivery',
             contactName: 'Ana Anić',
@@ -137,9 +138,9 @@ export function driverActiveDashboard(
         id: 101,
         requestId: deliveries[0].requestId,
         sequence: 1,
-        stopState: 'arrived',
+        stopState,
         requestState: 'in_delivery',
-        statusLabel: 'Vozač je stigao',
+        statusLabel: stopState === 'arrived' ? 'Vozač je stigao' : 'Na putu',
         isCurrent: true,
         contactName: 'Ana Anić',
         phone: '+385 91 111 1111',
@@ -153,7 +154,7 @@ export function driverActiveDashboard(
         estimatedTravelSeconds: 600,
         estimatedDistanceMeters: 3_200,
         reroutePending: false,
-        arrivedAt: isoAt(now - 60_000),
+        arrivedAt: stopState === 'arrived' ? isoAt(now - 60_000) : null,
         deliveredAt: null,
         harvest: tomatoHarvest,
         recovery: null,
@@ -298,7 +299,9 @@ function customerDelivery({
     };
 }
 
-export function customerJourneyDashboard(): CustomerDeliveryDashboard {
+export function customerJourneyDashboard(
+    delivered = false,
+): CustomerDeliveryDashboard {
     const now = Date.now();
     const history = Array.from({ length: 7 }, (_, index) =>
         customerDelivery({
@@ -318,8 +321,9 @@ export function customerJourneyDashboard(): CustomerDeliveryDashboard {
         },
         deliveries: [
             customerDelivery({
-                lifecycle: 'active',
-                map: true,
+                lifecycle: delivered ? 'history' : 'active',
+                deliveredAt: delivered ? isoAt(now) : null,
+                map: !delivered,
                 now,
                 plantName: 'Aktivna rajčica',
                 requestId: 'active-quality-4146',
@@ -327,5 +331,42 @@ export function customerJourneyDashboard(): CustomerDeliveryDashboard {
             ...history,
         ],
         refreshedAt: isoAt(now),
+    };
+}
+
+export function driverHandoffManifest() {
+    return {
+        runId: 'run-quality-4146',
+        targetStopId: 101,
+        version: 1,
+        retryAttempt: 0,
+        items: [
+            {
+                stopId: 101,
+                deliveryRequestId: 'request-tomato-quality-4146',
+                retryAttempt: 0,
+                traceLinkId: 1,
+                qrAvailable: true,
+                state: 'unverified',
+                reason: null,
+                verifiedAt: null,
+            },
+            {
+                stopId: 102,
+                deliveryRequestId: 'request-basil-quality-4146',
+                retryAttempt: 0,
+                traceLinkId: 2,
+                qrAvailable: true,
+                state: 'unverified',
+                reason: null,
+                verifiedAt: null,
+            },
+        ],
+        expectedCount: 2,
+        scannedCount: 0,
+        unverifiedCount: 2,
+        noLabelCount: 0,
+        missingCount: 0,
+        skippedCount: 0,
     };
 }

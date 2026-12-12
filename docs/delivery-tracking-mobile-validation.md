@@ -39,6 +39,17 @@ for physical iOS or Android evidence.
 | GPS document visibility recovery | A fresh retry runs on return without bypassing the 10-second upload interval | `driver-tracking.spec.tsx` |
 | Stale foreground acknowledgement | UI crosses from live to delayed after 30 seconds and never promotes itself from wake-lock state | `driver-tracking.spec.tsx` |
 
+### Additional browser coverage
+
+The [browser rehearsal](./delivery-production-rollout.md#browser-rehearsal-before-device-testing)
+also runs driver tracking and wake-lock scenarios in mobile WebKit. When a
+visible, connected watch goes quiet, the app requests one fresh fix at 20
+seconds per acknowledgement, leaving the 10-second upload interval intact.
+The tests cover an already released wake lock, callbacks after revocation,
+network and permission changes missed during sleep, late acknowledgements,
+clock corrections, expiry of two-minute-old samples and server rejection.
+Restoring permission cannot restart tracking for a rejected run.
+
 ## Physical-device matrix
 
 Run this matrix on the deployed production build. Do not mark a row passed from

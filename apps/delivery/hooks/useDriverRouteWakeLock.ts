@@ -151,6 +151,10 @@ export function useDriverRouteWakeLock({
                 };
                 sentinel = requestedSentinel;
                 sentinelReleaseListener = handleRelease;
+                if (requestedSentinel.released) {
+                    handleRelease();
+                    return;
+                }
                 requestedSentinel.addEventListener('release', handleRelease, {
                     once: true,
                 });

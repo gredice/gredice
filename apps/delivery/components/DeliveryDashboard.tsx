@@ -67,6 +67,7 @@ import {
     clearDeliveryUserStoredState,
     createBrowserDeliveryUserStoredState,
 } from '../lib/deliveryRunStoredState';
+import { fetchDeliverySyncJson } from '../lib/deliverySyncRequest';
 import type { DriverCommandResult } from '../lib/driverCommandResult';
 import {
     clearOtherOfflineRouteCacheScopes,
@@ -130,11 +131,10 @@ async function readDashboard({
         monotonicMs: performance.now(),
         wallMs: Date.now(),
     };
-    const response = await fetch(requestPath, {
+    const { response, data } = await fetchDeliverySyncJson(requestPath, {
         cache: 'no-store',
         signal,
     });
-    const data: unknown = await response.json().catch(() => null);
     assertDeliveryOfflineWritesAllowed();
     if (!response.ok) {
         throw new Error('Podatke o dostavama trenutačno nije moguće učitati.');
@@ -764,6 +764,8 @@ export function DeliveryDashboard({
             return result;
         },
         enabled: sessionOperational,
+        // Surface a failed refresh immediately. Polling retries the read.
+        retry: false,
         refetchInterval: 10_000,
     });
     const refetchDashboard = query.refetch;

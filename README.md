@@ -30,6 +30,7 @@ Gredice is a Turborepo monorepo for the Gredice platform. It includes the public
 - `apps/status`: public status page.
 - `packages/*`: shared libraries for UI, client APIs, storage, game behavior, notifications, integrations, and other platform code.
 - `assets`: source brand and game assets.
+- [`infra/`](./infra/README.md) contains Terraform configuration and production infrastructure procedures.
 
 ## Getting Started
 

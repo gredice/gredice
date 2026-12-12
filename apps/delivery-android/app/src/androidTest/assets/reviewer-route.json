@@ -1,0 +1,39 @@
+{
+    "schemaVersion": 1,
+    "generatedAt": "2026-08-28T10:00:00.000Z",
+    "route": {
+        "id": "route:iL0dIrMRFa0RZr-xmztrO-u4OHkwq4fR",
+        "revision": 1,
+        "state": "active",
+        "reroutePending": false,
+        "currentNavigationId": "delivery:bDaGzs8eR7_KVY-pjAwPMxeM",
+        "stops": [
+            {
+                "navigationId": "delivery:bDaGzs8eR7_KVY-pjAwPMxeM",
+                "kind": "delivery",
+                "sequence": 1,
+                "actionState": "current",
+                "label": "Dostava 1",
+                "address": "Zagrebački velesajam",
+                "latitude": 45.7774,
+                "longitude": 15.9821,
+                "estimatedArrivalAt": null,
+                "travelSeconds": 360,
+                "distanceMeters": 2400
+            },
+            {
+                "navigationId": "delivery:jn296qy3nlV_VqsR9Kxzk-dA",
+                "kind": "delivery",
+                "sequence": 2,
+                "actionState": "upcoming",
+                "label": "Dostava 2",
+                "address": "Park Maksimir",
+                "latitude": 45.8216,
+                "longitude": 16.0174,
+                "estimatedArrivalAt": null,
+                "travelSeconds": 900,
+                "distanceMeters": 6100
+            }
+        ]
+    }
+}

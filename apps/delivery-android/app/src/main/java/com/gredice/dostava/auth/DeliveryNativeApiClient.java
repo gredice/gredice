@@ -1,6 +1,9 @@
 package com.gredice.dostava.auth;
 
 import com.gredice.dostava.data.DeliveryRouteApi;
+import com.gredice.dostava.data.DeliveryRouteTelemetry;
+import com.gredice.dostava.data.DeliveryRouteTelemetry.AuthAction;
+import com.gredice.dostava.data.DeliveryRouteTelemetry.AuthResult;
 import com.gredice.dostava.data.DeliveryRoutePayloadParser;
 import com.gredice.dostava.data.DeliveryRouteResponse;
 
@@ -26,6 +29,12 @@ public final class DeliveryNativeApiClient implements NativeAuthApi, DeliveryRou
     private final DeliveryRoutePayloadParser routeParser =
             new DeliveryRoutePayloadParser();
 
+    private final DeliveryRouteTelemetry telemetry;
+
+    public DeliveryNativeApiClient(DeliveryRouteTelemetry telemetry) {
+        this.telemetry = telemetry;
+    }
+
     @Override
     public NativeTokenResponse exchange(String code, String verifier) throws ApiFailure {
         JSONObject body = new JSONObject();
@@ -38,7 +47,7 @@ public final class DeliveryNativeApiClient implements NativeAuthApi, DeliveryRou
         } catch (JSONException exception) {
             throw new ApiFailure(500, "REQUEST_ENCODING_FAILED");
         }
-        return parseTokenResponse(post("/auth/token", body));
+        return post(AuthAction.EXCHANGE, "/auth/token", body);
     }
 
     @Override
@@ -51,7 +60,7 @@ public final class DeliveryNativeApiClient implements NativeAuthApi, DeliveryRou
         } catch (JSONException exception) {
             throw new ApiFailure(500, "REQUEST_ENCODING_FAILED");
         }
-        return parseTokenResponse(post("/auth/refresh", body));
+        return post(AuthAction.REFRESH, "/auth/refresh", body);
     }
 
     @Override
@@ -63,7 +72,7 @@ public final class DeliveryNativeApiClient implements NativeAuthApi, DeliveryRou
         } catch (JSONException exception) {
             throw new ApiFailure(500, "REQUEST_ENCODING_FAILED");
         }
-        post("/auth/revoke", body);
+        post(AuthAction.REVOKE, "/auth/revoke", body);
     }
 
     @Override
@@ -88,8 +97,21 @@ public final class DeliveryNativeApiClient implements NativeAuthApi, DeliveryRou
         );
     }
 
-    private JSONObject post(String path, JSONObject body) throws ApiFailure {
-        return request("POST", path, body, null, null).body;
+    private NativeTokenResponse post(AuthAction action, String path, JSONObject body)
+            throws ApiFailure {
+        try {
+            JSONObject response = request("POST", path, body, null, null).body;
+            NativeTokenResponse tokens = action == AuthAction.REVOKE
+                    ? null : parseTokenResponse(response);
+            telemetry.recordAuth(action, AuthResult.SUCCESS);
+            return tokens;
+        } catch (ApiFailure failure) {
+            telemetry.recordAuth(action,
+                    "ANDROID_AUTO_DISABLED".equals(failure.getErrorCode()) ? AuthResult.DISABLED
+                            : failure.getStatusCode() >= 500 ? AuthResult.UNAVAILABLE
+                            : AuthResult.REJECTED);
+            throw failure;
+        }
     }
 
     private JsonHttpResponse request(

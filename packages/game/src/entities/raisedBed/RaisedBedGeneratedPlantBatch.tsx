@@ -31,7 +31,6 @@ import {
 import { getPlantLeafGeometryTriangleCount } from '../../generators/plant/lib/plantLeafGeometry';
 import type { PlantLodLevel } from '../../generators/plant/lib/plantLod';
 import { buildApproximatePlantLodSummary } from '../../generators/plant/lib/plantLodSummary';
-import { getPlantBillboardPrimitiveTriangleCount } from '../../generators/plant/lib/plantMidBillboardMaterial';
 import type { PlantGeometryDetail } from '../../generators/plant/lib/plantPartRendering';
 import {
     getGeneratedPlantShaderPrewarmLifecycleStatus,
@@ -39,9 +38,10 @@ import {
     shouldRenderGeneratedPlantDetailAfterPrewarm,
     subscribeToGeneratedPlantShaderPrewarmLifecycle,
 } from '../../generators/plant/lib/plantShaderPrewarm';
+import type { PlantSpriteAtlas } from '../../generators/plant/lib/plantSpriteAtlas';
 import { Flowers } from '../../generators/plant/parts/flowers';
 import { Leaves } from '../../generators/plant/parts/leaves';
-import { PlantBillboardBatch } from '../../generators/plant/parts/PlantBillboard';
+import { usePlantCards } from '../../generators/plant/parts/PlantSpriteBatch';
 import { Stems } from '../../generators/plant/parts/stems';
 import { Thorns } from '../../generators/plant/parts/thorns';
 import { Vegetables } from '../../generators/plant/parts/vegetables';
@@ -73,6 +73,7 @@ export interface RaisedBedGeneratedPlantBatchInstance {
 }
 
 interface RaisedBedGeneratedPlantBatchProps {
+    atlas?: PlantSpriteAtlas;
     definition: PlantDefinition;
     flowerGrowth?: number;
     fruitGrowth?: number;
@@ -113,10 +114,12 @@ function RaisedBedDetailedPlantBatch({
     batchedData,
     definition,
     geometryDetail,
+    stemGeometryDetail,
 }: {
     batchedData: PackedPlantRenderData;
     definition: PlantDefinition;
     geometryDetail: PlantGeometryDetail;
+    stemGeometryDetail: PlantGeometryDetail;
 }) {
     const gl = useThree((state) => state.gl);
     const swaySeed = `raised-bed:${definition.name}:near`;
@@ -163,6 +166,7 @@ function RaisedBedDetailedPlantBatch({
                 seed={swaySeed}
                 packed={batchedData.stems}
                 stem={definition.stem}
+                geometryDetail={stemGeometryDetail}
                 castShadow={false}
                 debugName={`RaisedBedPlantStems:${definition.name}:segments:${batchedData.stems.count}`}
             />
@@ -208,6 +212,7 @@ function RaisedBedDetailedPlantBatch({
 }
 
 export function RaisedBedGeneratedPlantBatch({
+    atlas,
     definition,
     flowerGrowth = 1,
     fruitGrowth = 1,
@@ -273,7 +278,16 @@ export function RaisedBedGeneratedPlantBatch({
                 scale:
                     instance.scale *
                     (instanceVariations[index]?.scaleMultiplier ?? 1),
-                seed: instance.seed,
+                variation: instanceVariations[index],
+                request: {
+                    definition,
+                    generation: instance.generation,
+                    seed: instance.seed,
+                    flowerGrowth,
+                    fruitGrowth,
+                    showFlowers,
+                    showProduce,
+                },
                 summary: buildApproximatePlantLodSummary({
                     flowerGrowth,
                     fruitGrowth,
@@ -679,14 +693,13 @@ export function RaisedBedGeneratedPlantBatch({
                 : 0,
         [batchBuild.partsByField, canRenderDetailedGeometry],
     );
-    const clusterPrimitiveTriangleCount = useMemo(
-        () =>
-            getPlantBillboardPrimitiveTriangleCount(
-                lodLevel === 'far' ? 'far' : 'mid',
-                pendingBillboards.map((billboard) => billboard.summary),
-            ),
-        [lodLevel, pendingBillboards],
-    );
+    const { cards, triangles: clusterPrimitiveTriangleCount } = usePlantCards({
+        atlas,
+        level: lodLevel === 'far' ? 'far' : 'mid',
+        sources: pendingBillboards,
+        cachedOnly: true,
+        debugName: `RaisedBedPlantBillboards:${definition.name}:${lodLevel}`,
+    });
     useEffect(
         () =>
             registerGeneratedPlantRenderBatch(profileBatchId, {
@@ -774,26 +787,14 @@ export function RaisedBedGeneratedPlantBatch({
         pendingBillboards.length,
     ]);
 
-    if (lodLevel !== 'near') {
-        return (
-            <PlantBillboardBatch
-                billboards={billboards}
-                debugName={`RaisedBedPlantBillboards:${definition.name}`}
-                level={lodLevel}
-            />
-        );
-    }
+    if (lodLevel !== 'near') return cards;
 
     if (!canRenderDetailedGeometry) {
         return (
             <group
                 name={`RaisedBedPlantBatch:${definition.name}:prewarming-near`}
             >
-                <PlantBillboardBatch
-                    billboards={billboards}
-                    debugName={`RaisedBedPlantBillboards:${definition.name}:prewarming-near`}
-                    level="mid"
-                />
+                {cards}
                 <RaisedBedPlantShadowProxy
                     key="plant-shadow-proxy"
                     plants={shadowPlants}
@@ -805,11 +806,7 @@ export function RaisedBedGeneratedPlantBatch({
     if (!batchedData && batchBuild.resolvedChunks.length === 0) {
         return (
             <group name={`RaisedBedPlantBatch:${definition.name}:pending-near`}>
-                <PlantBillboardBatch
-                    billboards={pendingBillboards}
-                    debugName={`RaisedBedPlantBillboards:${definition.name}:pending-near`}
-                    level="mid"
-                />
+                {cards}
                 <RaisedBedPlantShadowProxy
                     key="plant-shadow-proxy"
                     plants={shadowPlants}
@@ -818,6 +815,10 @@ export function RaisedBedGeneratedPlantBatch({
         );
     }
 
+    // Keep the five-sided stems during inspection even on devices where
+    // close-up leaves and produce use the compact meshes.
+    const stemGeometryDetail =
+        taskPriority === 'focused' ? 'full' : geometryDetail;
     if (!batchedData) {
         return (
             <group
@@ -829,13 +830,10 @@ export function RaisedBedGeneratedPlantBatch({
                         batchedData={chunk.data}
                         definition={definition}
                         geometryDetail={geometryDetail}
+                        stemGeometryDetail={stemGeometryDetail}
                     />
                 ))}
-                <PlantBillboardBatch
-                    billboards={pendingBillboards}
-                    debugName={`RaisedBedPlantBillboards:${definition.name}:progressive-near`}
-                    level="mid"
-                />
+                {cards}
                 <RaisedBedPlantShadowProxy
                     key="plant-shadow-proxy"
                     plants={shadowPlants}
@@ -850,6 +848,7 @@ export function RaisedBedGeneratedPlantBatch({
                 batchedData={batchedData}
                 definition={definition}
                 geometryDetail={geometryDetail}
+                stemGeometryDetail={stemGeometryDetail}
             />
             <RaisedBedPlantShadowProxy
                 key="plant-shadow-proxy"

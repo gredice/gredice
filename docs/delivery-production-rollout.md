@@ -96,6 +96,29 @@ If any query includes an address, coordinate, customer/driver identity, raw
 provider response, exception message, or stack, stop the rollout and treat it
 as a privacy incident.
 
+## Browser rehearsal before device testing
+
+Run from the repository root with Node 26 and the pinned pnpm version. Install
+the browsers once. The normal Delivery CI scripts select Chromium. These
+commands also run the mobile WebKit project.
+
+```sh
+pnpm --filter delivery exec playwright install chromium webkit
+pnpm --filter delivery typecheck
+pnpm --filter delivery test:unit
+pnpm --filter delivery exec playwright test --project=chromium --project=mobile-webkit --workers=3
+pnpm --filter delivery test:prepare
+pnpm --filter delivery exec playwright test --config=playwright-e2e.config.ts --workers=2
+```
+
+The browser journeys run the local production build with synthetic accounts
+and intercepted API responses. They exercise QR decoding from generated video
+at pickup and handoff, offline pickup confirmation rules, an offline arrival
+followed by bulk delivery, loss of a receipt and replay with the same operation
+ID, and two tabs sharing a failed scan. Customer tests cover a stalled
+refresh, retry focus and map expiry offline before a receipt arrives. Keep
+these results separate from deployed evidence and physical observations.
+
 ## Pre-deployment gate
 
 - [ ] The change has a reviewed PR, green required checks, and an immutable
@@ -110,8 +133,6 @@ as a privacy incident.
 - [ ] The driver and customer journey suite from
       [#4146](https://github.com/gredice/gredice/issues/4146) is linked. If that
       issue is still open, the rollout cannot advance beyond synthetic testing.
-- [ ] All rows in the physical-device matrix below have deployed-build
-      evidence. Pending is a release blocker, not an implicit pass.
 - [ ] Notification producers remain disabled until their defaults/backfill and
       separate channel gate in the
       [notification runbook](./delivery-notification-lifecycle.md) are complete.
@@ -126,10 +147,12 @@ as a privacy incident.
    abandonment recovery.
 3. Confirm the operations view changes only through bounded metadata and that
    the notification view remains independent.
-4. Complete the existing
-   [driver action checklist](./delivery-driver-mobile-validation.md) and
-   [tracking protocol](./delivery-tracking-mobile-validation.md) on every
-   supported target.
+4. Finish with the [physical matrix](#physical-driver-and-customer-evidence-matrix)
+   on the deployed candidate. Reuse the same non-customer routes and evidence
+   across [#4131](https://github.com/gredice/gredice/issues/4131),
+   [#4134](https://github.com/gredice/gredice/issues/4134) and
+   [#4147](https://github.com/gredice/gredice/issues/4147). Complete every
+   required device size and installation mode before assigning a live route.
 
 Exit only when there are no critical alerts, every synthetic action is
 reconciled, and the four physical rows are signed off.
@@ -206,6 +229,17 @@ Use the production deployment, not emulation. Camera testing must include fast
 multi-scan pickup and advisory destination verification. Weak-connectivity
 testing must prove queued actions remain idempotent and the UI never reports an
 unknown server state as synchronized.
+
+1. On small and large iPhones and Android phones, run the one-handed checks
+   with both hands, including ten routine and ten bulk/override attempts.
+2. For each browser and installed-app row, run the paired 60-minute,
+   eight-stop tracking protocol with and without wake lock. Include the
+   two-minute app switch, lock and network interruptions. Record acknowledgement
+   gaps, recovery, permission prompts, battery and thermal observations.
+3. During these routes, pair a test customer with the driver. Check both QR
+   flows, offline retries, map expiry, recovery and the final receipt. Link
+   the observations to the same build and time window in each applicable row.
+   Leave unobserved cells pending.
 
 | Supported target | Driver route, camera, and current stop | Weak network and queue recovery | GPS foreground, resume, and truthful stale state | Customer live, stale/recovery, and receipt | Evidence | Sign-off |
 | --- | --- | --- | --- | --- | --- | --- |

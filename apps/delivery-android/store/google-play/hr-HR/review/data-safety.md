@@ -1,10 +1,14 @@
-# Data safety notes for fixture build 1
+# Data safety review for the paired companion
 
-- No ads.
-- No telemetry or crash-reporting SDK is included in the native fixture.
-- No native location permission is requested.
-- The two stops are static public-place fixtures; no customer or order data is bundled.
-- Selecting a stop sends only its coordinates to the driver's chosen navigation app through an implicit system intent.
-- The phone launcher opens `https://dostava.gredice.com`, whose authenticated web behavior and data disclosures remain governed by the Gredice privacy policy.
+Working assessment for the integrated release. Reconcile all active versions, the controlled phone experience, SDKs and service providers using [Play’s Data safety definitions](https://support.google.com/googleplay/android-developer/answer/10787469). Confirm the deployed privacy notice, retention, deletion process and applicable sharing exceptions before submitting. Do not submit a blanket “no data collected” answer.
 
-Reassess every answer before replacing the fixture repository with authentication, route projection, cache, or telemetry.
+| Flow | Data and purpose | Review decision |
+| --- | --- | --- |
+| Browser sign-in and native pairing | Email or provider identity, user and selected account identifiers, authorization grant and rotating session credentials. Authentication, account management and security. | Required for assigned stops. Verify identity providers, personal information and retention. The short-lived callback carries only code and state. |
+| Route read | The API receives bearer authentication and an optional opaque cache validator. It returns assigned addresses, destination coordinates, order and estimates. | App functionality. Destinations can be personal data. Distinguish downloaded delivery addresses from the driver's own position. Review address handling in the phone workflow separately. |
+| Device storage | Access token in memory. Refresh credential, pending pairing material and one route snapshot encrypted with Android Keystore. Minimal handoff metadata and one-way notification fingerprints in private preferences. Backup excluded. | Local storage alone does not describe server retention. Offline navigation is limited to two minutes after verification. An older snapshot can remain on disk until cleared or replaced. Logout clears local data even if server revocation fails. |
+| Driver-selected navigation | One coordinate goes off-app to the chosen navigator only on tap. No labels, contacts or authentication in the intent. Generic local notification if permitted. | Review user-initiated transfer and expected-use exceptions. Record the decision and receiving-party policy. |
+| Diagnostics and abuse protection | Bounded local Android events, API result counts and latency buckets, platform HTTP logs, hashed client address for auth rate limiting and Play vitals. | No native analytics or crash-upload SDK added. Verify server log retention, IP handling, diagnostics, device identifiers, analytics providers and platform reporting before choosing answers. |
+| Phone web app | Delivery controls browser content. Review web login, optional driver location and route tracking, camera scans, delivery actions, offline replay, analytics and any enabled review tools. | Assess actual outbound transfers, purposes, required versus optional use and recipients. Verify Vercel Analytics exclusions on pairing and callback pages. Do not extend the native location claim to the web app. |
+
+The companion uses fixed HTTPS origins, disables cleartext traffic and declines API redirects. It requests Internet, the POI map template and optional notification access. It requests no native foreground or background location, camera, contact or microphone permission. Confirm the final merged manifest and all web transports before declaring encryption in transit. Confirm whether sign-up is accessible from the shipped experience and verify the corresponding account and data deletion options. Disconnecting Android Auto does not delete the user's account.

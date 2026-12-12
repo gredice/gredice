@@ -37,7 +37,6 @@ public final class NavigationHandoffControllerTest {
         assertEquals("delivery", fixture.store.pending.getKind());
         assertEquals(20_000L, fixture.store.pending.getLaunchedAtMillis());
         assertEquals("LAUNCHED", fixture.telemetry.resultCode);
-        assertEquals("delivery:opaque-1", fixture.telemetry.navigationId);
         assertEquals(1, fixture.notifier.postCount);
     }
 
@@ -386,7 +385,6 @@ public final class NavigationHandoffControllerTest {
     }
 
     private static final class FakeTelemetry implements DeliveryRouteTelemetry {
-        private String navigationId;
         private String resultCode;
         private String quickReturnError;
         private boolean fail;
@@ -411,12 +409,10 @@ public final class NavigationHandoffControllerTest {
         @Override
         public void recordNavigationHandoff(
                 long routeRevision,
-                String navigationId,
                 String kind,
                 String resultCode
         ) {
             if (fail) throw new IllegalStateException("telemetry unavailable");
-            this.navigationId = navigationId;
             this.resultCode = resultCode;
         }
 

@@ -12,7 +12,9 @@ final class DeliveryRouteRefreshController {
     private final Scheduler scheduler;
     private final Executor callbackExecutor;
     private final Runnable invalidate;
-    private volatile boolean resumed;
+    private boolean resumed;
+    private boolean awaitingReturn;
+    private int lifecycleGeneration;
 
     DeliveryRouteRefreshController(
             DeliveryStopRepository repository,
@@ -27,6 +29,7 @@ final class DeliveryRouteRefreshController {
     }
 
     void onStart() {
+        awaitingReturn = true;
         refresh(false);
     }
 
@@ -51,9 +54,23 @@ final class DeliveryRouteRefreshController {
         refresh(resumed);
     }
 
+    void refreshFromQuickReturn() {
+        awaitingReturn = true;
+        invalidate.run();
+        refreshNow();
+    }
+
+    boolean awaitingReturn() {
+        return awaitingReturn;
+    }
+
     private void refresh(boolean scheduleNext) {
+        int generation = lifecycleGeneration;
         repository.refresh(stateChanged -> callbackExecutor.execute(() -> {
-            if (stateChanged) invalidate.run();
+            if (generation != lifecycleGeneration) return;
+            boolean returning = awaitingReturn;
+            awaitingReturn = false;
+            if (returning || stateChanged) invalidate.run();
             if (scheduleNext && resumed) {
                 scheduler.replace(this::poll, REFRESH_INTERVAL_MILLIS);
             }
@@ -66,6 +83,8 @@ final class DeliveryRouteRefreshController {
 
     private void stopVisibleWork() {
         resumed = false;
+        lifecycleGeneration++;
+        awaitingReturn = true;
         scheduler.cancel();
         repository.cancelRefresh();
     }

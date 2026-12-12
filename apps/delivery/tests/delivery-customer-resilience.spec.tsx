@@ -7,19 +7,22 @@ import {
 import '../app/globals.css';
 
 test('skips the account header and continues through delivery controls', async ({
+    browserName,
     mount,
     page,
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mount(<CustomerDashboardResilienceStory />);
 
-    await page.keyboard.press('Tab');
+    // Safari uses Option+Tab to include links and buttons in keyboard navigation.
+    const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+    await page.keyboard.press(tab);
     await expect(
         page.getByRole('link', { name: 'Preskoči na glavni sadržaj' }),
     ).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('main')).toBeFocused();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
     await expect(
         page.getByRole('button', { name: 'Osvježi podatke' }),
     ).toBeFocused();
@@ -172,7 +175,9 @@ test('failed retry leaves the cached dashboard and recovery action available', a
     mount,
     page,
 }) => {
-    await mount(<CustomerDashboardResilienceStory retrySucceeds={false} />);
+    const component = await mount(
+        <CustomerDashboardResilienceStory retrySucceeds={false} />,
+    );
 
     const retry = page.getByRole('button', { name: 'Osvježi podatke' });
     await retry.click();
@@ -187,4 +192,76 @@ test('failed retry leaves the cached dashboard and recovery action available', a
     await expect(
         page.getByText('Rajčica iz spremljenog prikaza', { exact: true }),
     ).toBeVisible();
+
+    const traceLink = page.getByRole('link', {
+        name: 'Otvori trag uroda: Rajčica iz spremljenog prikaza',
+    });
+    await traceLink.focus();
+    await component.update(<CustomerDashboardResilienceStory failure={null} />);
+    await expect(
+        page.getByRole('status', { name: 'Podaci su ponovno ažurni' }),
+    ).toBeVisible();
+    await expect(traceLink).toBeFocused();
+});
+
+test('a late successful retry leaves focus on a link selected after automatic recovery', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install();
+    const component = await mount(
+        <CustomerDashboardResilienceStory retryDelayMs={30_000} />,
+    );
+    const retry = page.getByRole('button', { name: 'Osvježi podatke' });
+    await retry.click();
+    await expect(retry).toBeDisabled();
+    await component.update(<CustomerDashboardResilienceStory failure={null} />);
+    await expect(
+        page.getByRole('status', { name: 'Podaci su ponovno ažurni' }),
+    ).toBeVisible();
+    const traceLink = page.getByRole('link', {
+        name: 'Otvori trag uroda: Rajčica iz spremljenog prikaza',
+    });
+    await traceLink.focus();
+    await page.clock.fastForward(30_001);
+    await expect(traceLink).toBeFocused();
+});
+
+test('a late failed retry cannot focus a poll recovery or affect a new outage', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install();
+    const component = await mount(
+        <CustomerDashboardResilienceStory
+            retrySucceeds={false}
+            retryDelayMs={30_000}
+        />,
+    );
+    const retry = page.getByRole('button', { name: 'Osvježi podatke' });
+    const traceLink = page.getByRole('link', {
+        name: 'Otvori trag uroda: Rajčica iz spremljenog prikaza',
+    });
+    const recovered = page.getByRole('status', {
+        name: 'Podaci su ponovno ažurni',
+    });
+    await retry.click();
+    await expect(retry).toBeDisabled();
+    await traceLink.focus();
+    await component.update(<CustomerDashboardResilienceStory failure={null} />);
+    await expect(recovered).toBeVisible();
+    await expect(traceLink).toBeFocused();
+
+    await component.update(
+        <CustomerDashboardResilienceStory failure="offline" />,
+    );
+    await expect(retry).toBeEnabled();
+    await page.clock.fastForward(30_001);
+    await expect(
+        page.getByRole('status', { name: 'Osvježavanje nije uspjelo' }),
+    ).toHaveCount(0);
+    await expect(traceLink).toBeFocused();
+    await component.update(<CustomerDashboardResilienceStory failure={null} />);
+    await expect(recovered).toBeVisible();
+    await expect(traceLink).toBeFocused();
 });

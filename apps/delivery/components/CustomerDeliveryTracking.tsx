@@ -5,7 +5,7 @@ import {
 import { Alert } from '@gredice/ui/Alert';
 import { MyLocation, Timer, Warning } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CustomerDeliveryTrackingSummary } from '../lib/deliveryDashboardTypes';
 import { formatDeliveryDateTime } from '../lib/deliveryFormatting';
 import { deliveryTrackingMapVersion } from '../lib/deliveryTrackingPresentation';
@@ -75,26 +75,25 @@ function useExactLocationAging(
     tracking: CustomerDeliveryTrackingSummary,
     requestTiming: CustomerDeliveryTrackingRequestTiming | null,
 ) {
+    const expiry = useRef<{ acceptedAt: string; monotonicMs: number } | null>(
+        null,
+    );
     const [agedTracking, setAgedTracking] = useState<{
         acceptedAt: string;
         phase: ClientTrackingPhase;
-    } | null>(() => {
-        const phase = clientTrackingPhase(
-            tracking,
-            exactLocationRemainingMs(tracking, requestTiming),
-        );
-        return phase && tracking.lastAcceptedAt
-            ? { acceptedAt: tracking.lastAcceptedAt, phase }
-            : null;
-    });
+    } | null>(null);
     const remainingMs = exactLocationRemainingMs(tracking, requestTiming);
     const calculatedPhase = clientTrackingPhase(tracking, remainingMs);
-    const phase =
-        calculatedPhase ??
-        (tracking.lastAcceptedAt !== null &&
+    // A wall-clock correction after sleep must never revive an expired fix.
+    const previousPhase =
+        tracking.mapAvailable &&
         agedTracking?.acceptedAt === tracking.lastAcceptedAt
             ? agedTracking.phase
-            : null);
+            : null;
+    const phase =
+        previousPhase === 'offline'
+            ? 'offline'
+            : (calculatedPhase ?? previousPhase);
 
     useEffect(() => {
         if (!tracking.mapAvailable) {
@@ -104,12 +103,27 @@ function useExactLocationAging(
         let timeoutId: number | null = null;
         const updateAging = () => {
             if (timeoutId !== null) window.clearTimeout(timeoutId);
-            const remaining = exactLocationRemainingMs(tracking, requestTiming);
+            const now = performance.now();
+            let remaining = exactLocationRemainingMs(tracking, requestTiming);
+            // Carry time spent asleep forward even if the device clock is
+            // corrected before the map expires. Only a new fix can add time.
+            if (remaining !== null && tracking.lastAcceptedAt) {
+                if (expiry.current?.acceptedAt === tracking.lastAcceptedAt) {
+                    remaining = Math.min(
+                        remaining,
+                        expiry.current.monotonicMs - now,
+                    );
+                }
+                expiry.current = {
+                    acceptedAt: tracking.lastAcceptedAt,
+                    monotonicMs: now + remaining,
+                };
+            }
             const nextPhase = clientTrackingPhase(tracking, remaining);
             if (nextPhase) {
                 setAgedTracking((current) =>
                     current?.acceptedAt === tracking.lastAcceptedAt &&
-                    current.phase === nextPhase
+                    (current.phase === nextPhase || current.phase === 'offline')
                         ? current
                         : tracking.lastAcceptedAt
                           ? {
@@ -126,7 +140,6 @@ function useExactLocationAging(
                 }
                 return;
             }
-            setAgedTracking(null);
             if (remaining === null) return;
             const untilNextPhase =
                 tracking.status === 'live'

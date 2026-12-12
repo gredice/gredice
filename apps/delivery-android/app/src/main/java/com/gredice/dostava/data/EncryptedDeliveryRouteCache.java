@@ -24,11 +24,11 @@ public final class EncryptedDeliveryRouteCache implements DeliveryRouteCache {
     }
 
     @Override
-    public synchronized DeliveryRouteSnapshot read() {
+    public synchronized DeliveryRouteSnapshot read(String sessionBinding) {
         String encrypted = preferences.getString(SNAPSHOT, null);
         if (encrypted == null) return null;
         try {
-            return codec.decode(cipher.decrypt(encrypted));
+            return codec.decode(sessionBinding, cipher.decrypt(encrypted));
         } catch (RuntimeException exception) {
             clear();
             return null;
@@ -36,8 +36,8 @@ public final class EncryptedDeliveryRouteCache implements DeliveryRouteCache {
     }
 
     @Override
-    public synchronized void write(DeliveryRouteSnapshot snapshot) {
-        String encrypted = cipher.encrypt(codec.encode(snapshot));
+    public synchronized void write(String sessionBinding, DeliveryRouteSnapshot snapshot) {
+        String encrypted = cipher.encrypt(codec.encode(sessionBinding, snapshot));
         if (!preferences.edit().putString(SNAPSHOT, encrypted).commit()) {
             throw new IllegalStateException("Unable to persist native route cache");
         }
@@ -45,6 +45,6 @@ public final class EncryptedDeliveryRouteCache implements DeliveryRouteCache {
 
     @Override
     public synchronized void clear() {
-        preferences.edit().remove(SNAPSHOT).apply();
+        preferences.edit().remove(SNAPSHOT).commit();
     }
 }

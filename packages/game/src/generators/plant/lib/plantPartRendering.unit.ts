@@ -6,12 +6,18 @@ import {
 } from './plantPartRendering';
 
 describe('plant part rendering', () => {
-    it('only constrained quality tiers select compact leaves and produce', () => {
-        assert.equal(resolvePlantGeometryDetail('low'), 'compact');
-        assert.equal(resolvePlantGeometryDetail('auto-constrained'), 'compact');
-        assert.equal(resolvePlantGeometryDetail('medium'), 'full');
-        assert.equal(resolvePlantGeometryDetail('high'), 'full');
-        assert.equal(resolvePlantGeometryDetail('custom'), 'full');
+    it('uses compact geometry for nearby beds until the player focuses one', () => {
+        for (const tier of ['medium', 'high', 'custom'] as const) {
+            assert.equal(resolvePlantGeometryDetail(tier, false), 'compact');
+            assert.equal(resolvePlantGeometryDetail(tier, true), 'full');
+        }
+    });
+
+    it('keeps compact leaves and produce in focused beds on constrained devices', () => {
+        for (const tier of ['low', 'auto-constrained'] as const) {
+            assert.equal(resolvePlantGeometryDetail(tier, false), 'compact');
+            assert.equal(resolvePlantGeometryDetail(tier, true), 'compact');
+        }
     });
 
     it('casts shadows by default', () => {

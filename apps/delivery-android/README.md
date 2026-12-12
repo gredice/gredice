@@ -10,7 +10,7 @@ It intentionally does **not** provide turn-by-turn navigation, request native lo
 
 - JDK 17
 - Android SDK Platform 37.2 and Build Tools 36.0.0
-- The checked-in Gradle wrapper (Gradle 9.5.1)
+- The checked-in Gradle wrapper (Gradle 9.9.3)
 
 From the monorepo root:
 
@@ -21,6 +21,12 @@ pnpm --filter @gredice/delivery-android android:verify
 To exercise the car UI, install `app/build/outputs/apk/debug/app-debug.apk`, enable Android Auto developer mode, start the Desktop Head Unit, and open **Gredice Dostava**. A real DHU/device capture is a release gate; generated UI mockups are not accepted as Store screenshots.
 
 The complete packaging, signing, Digital Asset Links, Play-track, and recovery procedure is in [`docs/android-play-release.md`](../../docs/android-play-release.md).
+
+The release version comes from [version.properties](version.properties). The
+[verification matrix](../../docs/delivery-android-verification.md) includes the
+disposable PostgreSQL reviewer exercise and the two emulator runs. Synthetic
+destinations live only in the instrumentation APK. Production never falls back
+to them.
 
 ## App icon
 
@@ -42,6 +48,12 @@ The Play-delivered phone surface is associated with `https://dostava.gredice.com
 The manifest must keep Android Browser Helper's `ManageDataLauncherActivity` declaration and `manageSpaceActivity` application attribute. The launcher registers the browser site-settings shortcut during startup; omitting that component causes an immediate native crash before the web surface opens.
 
 The launcher is a small native pairing/logout shell; the operational phone UI remains the Delivery TWA. Pairing uses the system browser, the fixed `gredice-delivery-android` public client, S256 PKCE, and the exact verified callback `/android/auth/callback`. The rotating refresh credential and one bounded active-route snapshot are persisted with separate Android Keystore AES-GCM keys and excluded from backup. Access credentials remain process memory only. The route snapshot is usable offline for at most two minutes; stale, invalid, signed-out, revoked, and confirmed no-route states cannot expose cached navigation actions.
+
+Route responses retain server execution order, including retry lanes. The
+encrypted snapshot is bound to the local pairing. Returning to the car waits for
+refresh before enabling actions. A row is rechecked at tap time against the
+current session, route, freshness and stops. Missing estimates during rerouting
+cannot produce a metric-free navigation action.
 
 A navigation tap persists only a backup-excluded process-recovery marker containing the local session binding, route/revision, opaque navigation ID, kind, and launch time. It never persists the destination coordinates, address, label, token, or customer data. The marker is removed after a failed handoff, logout, account change, missing run, or route revision change. Missing handlers and host/security failures show one provider-neutral Croatian message and leave the route screen usable.
 
