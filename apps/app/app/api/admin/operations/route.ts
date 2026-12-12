@@ -13,6 +13,7 @@ import {
 } from '../../../admin/operations/operationsListData';
 import {
     normalizeOperationsListRecordType,
+    operationConditions,
     parseOperationsListOperationEntityIds,
 } from '../../../admin/operations/operationsListQuery';
 
@@ -46,10 +47,13 @@ export async function GET(request: Request) {
                     ),
                 },
                 operationEntityIds: parseOperationsListOperationEntityIds(
-                    searchParams.get('operations') ?? undefined,
+                    searchParams.get('operations')?.replace(/^!/, ''),
                 ),
                 recordType: normalizeOperationsListRecordType(
                     searchParams.get('type'),
+                ),
+                conditions: operationConditions(
+                    Object.fromEntries(searchParams),
                 ),
                 ...pagination,
             });

@@ -9,12 +9,11 @@ import {
     getEntityTypeByName,
     getInventoryConfigByEntityTypeName,
     getInventoryItemsByConfig,
+    normalizeDirectorySearchText,
 } from '@gredice/storage';
-import { filterEntitiesByCompletionAndState } from '@gredice/storage/entityCompleteness';
 import { defaultDirectoryEntityListSort } from './directoryEntityListConfig';
 import type {
     DirectoryAttributeDefinition,
-    DirectoryEntityFilterOption,
     DirectoryEntityInventoryItem,
     DirectoryEntityListEntity,
     DirectoryEntityListPage,
@@ -22,6 +21,7 @@ import type {
     DirectoryEntityListSortDirection,
     DirectoryEntityListSortKey,
 } from './directoryEntityListTypes';
+import { filterDirectorySelection } from './directoryFilters';
 import { aggregateRelatedInventoryItems } from './inventoryDisplay';
 
 type RawEntities = Awaited<ReturnType<typeof getEntitiesRaw>>;
@@ -37,23 +37,10 @@ type DirectoryEntityListBaseContext = {
 
 export type DirectoryEntityListContext = DirectoryEntityListBaseContext & {
     refLabelsByDefinitionId: Record<number, Record<string, string>>;
-    operationFilterOptions: DirectoryEntityFilterOption[];
 };
 
 export const directoryEntityListPageSize = 40;
 export const maxDirectoryEntityListPageSize = 100;
-
-export function parseDirectoryEntityOperationIds(value: string | undefined) {
-    if (!value) {
-        return [];
-    }
-
-    return value
-        .split(',')
-        .map((part) => part.trim())
-        .filter((part) => /^\d+$/.test(part))
-        .map((part) => Number.parseInt(part, 10));
-}
 
 export function normalizeDirectoryEntitySortDirection(
     value: string | null,
@@ -381,43 +368,15 @@ async function getRefLabelsByDefinitionId(
     );
 }
 
-async function getOperationFilterOptions(entityTypeName: string) {
-    if (entityTypeName !== 'operation') {
-        return [];
-    }
-
-    const operationEntities = await getEntitiesRaw('operation');
-
-    return operationEntities
-        .map(
-            (entity): DirectoryEntityFilterOption => ({
-                value: entity.id.toString(),
-                label: entityDisplayName(entity),
-            }),
-        )
-        .toSorted((left, right) =>
-            left.label.localeCompare(right.label, 'hr', {
-                numeric: true,
-                sensitivity: 'base',
-            }),
-        );
-}
-
 export async function getDirectoryEntityListContext(
     entityTypeName: string,
 ): Promise<DirectoryEntityListContext> {
     const baseContext = await getDirectoryEntityListBaseContext(entityTypeName);
-    const [refLabelsByDefinitionId, operationFilterOptions] = await Promise.all(
-        [
-            getRefLabelsByDefinitionId(baseContext.attributeDefinitions),
-            getOperationFilterOptions(entityTypeName),
-        ],
-    );
-
     return {
         ...baseContext,
-        refLabelsByDefinitionId,
-        operationFilterOptions,
+        refLabelsByDefinitionId: await getRefLabelsByDefinitionId(
+            baseContext.attributeDefinitions,
+        ),
     };
 }
 
@@ -426,7 +385,7 @@ function filteredDirectoryEntities({
     completion,
     entities,
     entityTypeName,
-    operationIds,
+    operations,
     search,
     state,
 }: {
@@ -434,37 +393,23 @@ function filteredDirectoryEntities({
     completion?: string;
     entities: RawEntities;
     entityTypeName: string;
-    operationIds?: number[];
+    operations?: string;
     search?: string;
     state?: string;
 }) {
-    const statusFilteredEntities = filterEntitiesByCompletionAndState(
-        entities,
-        attributeDefinitions,
-        {
-            completion,
-            state,
-        },
-    );
-    const operationIdSet =
-        entityTypeName === 'operation' && operationIds?.length
-            ? new Set(operationIds)
-            : null;
-    const normalizedSearch = search?.trim().toLocaleLowerCase('hr') ?? '';
-
-    return statusFilteredEntities.filter((entity) => {
-        if (operationIdSet && !operationIdSet.has(entity.id)) {
-            return false;
-        }
-
-        if (!normalizedSearch) {
-            return true;
-        }
-
-        return entityDisplayName(entity)
-            .toLocaleLowerCase('hr')
-            .includes(normalizedSearch);
+    const selected = filterDirectorySelection(entities, attributeDefinitions, {
+        completion,
+        state,
+        operations: entityTypeName === 'operation' ? operations : undefined,
     });
+    const normalizedSearch = normalizeDirectorySearchText(search);
+    return normalizedSearch
+        ? selected.filter((entity) =>
+              normalizeDirectorySearchText(entityDisplayName(entity)).includes(
+                  normalizedSearch,
+              ),
+          )
+        : selected;
 }
 
 export async function listDirectoryEntitiesPageFromContext({
@@ -473,7 +418,7 @@ export async function listDirectoryEntitiesPageFromContext({
     entityTypeName,
     limit,
     cursor,
-    operationIds,
+    operations,
     search,
     sort = defaultDirectoryEntityListSort,
     state,
@@ -483,7 +428,7 @@ export async function listDirectoryEntitiesPageFromContext({
     entityTypeName: string;
     limit?: number;
     cursor?: string;
-    operationIds?: number[];
+    operations?: string;
     search?: string;
     sort?: DirectoryEntityListSort;
     state?: string;
@@ -495,8 +440,8 @@ export async function listDirectoryEntitiesPageFromContext({
             entityTypeName,
             completion ?? '',
             state ?? '',
-            search?.trim().toLocaleLowerCase('hr') ?? '',
-            [...new Set(operationIds ?? [])].sort((a, b) => a - b),
+            normalizeDirectorySearchText(search),
+            operations ?? '',
             sort.key,
             sort.direction,
         ]),
@@ -525,7 +470,7 @@ export async function listDirectoryEntitiesPageFromContext({
         completion,
         entities,
         entityTypeName,
-        operationIds,
+        operations,
         search,
         state,
     });

@@ -1,51 +1,48 @@
 'use client';
 
-import { Row } from '@gredice/ui/Row';
-import {
-    type FilterOption,
-    TableFilter,
-    TIME_FILTER_OPTIONS,
-} from '../../../components/shared/filters';
-import { OperationEntityMultiSelectFilter } from './OperationEntityMultiSelectFilter';
-import { operationsListRecordTypeParam } from './operationsListQuery';
+import { Calendar, ListTodo } from '@gredice/ui/icons';
+import { ListSearch } from '../../../components/admin/ListSearch';
+import { TableFilter } from '../../../components/shared/filters';
+import { operationsFilterOptions } from './operationsFilterOptions';
 import type { OperationEntityFilterOption } from './operationsListTypes';
-
-const OPERATIONS_RECORD_TYPE_FILTER_OPTIONS: FilterOption = {
-    key: operationsListRecordTypeParam,
-    label: 'Vrsta zapisa',
-    activeLabel: 'Vrsta',
-    options: [
-        { value: '', label: 'Svi zapisi' },
-        { value: 'operation', label: 'Radnje' },
-        { value: 'sowing', label: 'Sijanje' },
-    ],
-};
-
-const OPERATIONS_FILTER_OPTIONS = [
-    TIME_FILTER_OPTIONS,
-    OPERATIONS_RECORD_TYPE_FILTER_OPTIONS,
-];
 
 export function OperationsFilters({
     operationOptions,
-    selectedOperationEntityIds,
+    resultCount,
 }: {
     operationOptions: OperationEntityFilterOption[];
-    selectedOperationEntityIds: number[];
+    resultCount: number;
 }) {
+    const filters = operationsFilterOptions(operationOptions).map((field) => ({
+        ...field,
+        icon:
+            field.key === 'from' ? (
+                <Calendar className="size-4" />
+            ) : field.key === 'operations' ? (
+                <ListTodo className="size-4" />
+            ) : undefined,
+    }));
     return (
-        <Row spacing={2} className="flex-wrap">
+        <div className="space-y-2">
             <TableFilter
-                filters={OPERATIONS_FILTER_OPTIONS}
-                defaultValues={{ from: 'last-14-days', type: '' }}
-                className="flex"
+                filters={filters}
+                advanced
+                resultCount={resultCount}
+                defaultValues={{ from: 'last-14-days' }}
+                presets={[
+                    { name: 'Sve radnje i sijanja', values: { from: 'all' } },
+                    { name: 'Danas', values: { from: 'today' } },
+                    {
+                        name: 'Čeka verifikaciju',
+                        values: { from: 'all', status: 'pendingVerification' },
+                    },
+                    {
+                        name: 'Blokirano',
+                        values: { from: 'all', status: 'blocked' },
+                    },
+                ]}
             />
-            {operationOptions.length ? (
-                <OperationEntityMultiSelectFilter
-                    options={operationOptions}
-                    selectedOperationEntityIds={selectedOperationEntityIds}
-                />
-            ) : null}
-        </Row>
+            <ListSearch placeholder="Naziv radnje, mjesto ili korisnik" />
+        </div>
     );
 }

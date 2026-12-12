@@ -5,6 +5,7 @@ import {
     createOperationsListSearchParams,
     filterOperationsByEntityIds,
     normalizeOperationsListRecordType,
+    operationConditions,
     operationsListFilters,
     parseOperationsListOperationEntityIds,
     serializeOperationsListOperationEntityIds,
@@ -94,4 +95,47 @@ test('operation and sowing links keep list filters separate from the schedule an
         type: '',
         operations: '',
     });
+});
+
+test('filter state survives paging and navigating back from operation details', () => {
+    const conditions = {
+        excluded: true,
+        status: 'planned,new',
+        q: 'Ana',
+        rules: 'group',
+    };
+    const params = createOperationsListSearchParams({
+        conditions,
+        operationEntityIds: [42, 7],
+        fromFilter: 'all',
+        recordType: 'operation',
+        limit: 1,
+        sortKey: 'status',
+        direction: 'asc',
+    });
+    assert.equal(params.get('operations'), '!42,7');
+    assert.deepEqual(operationsListFilters(Object.fromEntries(params)), {
+        type: 'operation',
+        operations: '!42,7',
+        q: 'Ana',
+        rules: 'group',
+        sort: 'status',
+        direction: 'asc',
+        status: 'planned,new',
+        from: 'all',
+    });
+});
+
+test('malformed dates or operation IDs cannot produce unfiltered pages', () => {
+    for (const params of [
+        { operations: '!7,' },
+        { operations: 'abc' },
+        { type: 'old' },
+        { from: 'bad-time' },
+        { operations: ['2', '3'] },
+    ])
+        assert.ok(operationConditions(params).invalid);
+    assert.ok(
+        !operationConditions({ operations: '!7,42', from: 'all' }).invalid,
+    );
 });

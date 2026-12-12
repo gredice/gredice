@@ -1,9 +1,15 @@
+import {
+    getAllTimeSlots,
+    getDeliveryRequestsWithEvents,
+} from '@gredice/storage';
 import { Card, CardOverflow } from '@gredice/ui/Card';
 import { Stack } from '@gredice/ui/Stack';
+import { ListSearch } from '../../../../components/admin/ListSearch';
 import { auth } from '../../../../lib/auth/auth';
 import { DeliveryGroupReviewProvider } from './DeliveryGroupReviewProvider';
 import { DeliveryRequestsFilters } from './DeliveryRequestsFilters';
 import { DeliveryRequestsList } from './DeliveryRequestsList';
+import { filterDeliveryRequests } from './deliveryRequestFilters';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,16 +19,34 @@ export default async function AdminDeliveryRequestsPage({
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
     await auth(['admin']);
-
-    const params = await searchParams;
+    const [params, requests, timeSlots] = await Promise.all([
+        searchParams,
+        getDeliveryRequestsWithEvents(),
+        getAllTimeSlots(),
+    ]);
+    const now = new Date();
+    const { counts, ...results } = filterDeliveryRequests(
+        requests,
+        params,
+        now,
+    );
 
     return (
         <Stack spacing={4}>
-            <DeliveryRequestsFilters />
-            <DeliveryGroupReviewProvider>
+            <DeliveryRequestsFilters
+                resultCount={results.visible.length}
+                counts={counts}
+            />
+            <ListSearch placeholder="Kontakt, grad, lokacija ili broj radnje" />
+            <DeliveryGroupReviewProvider key={JSON.stringify(params)}>
                 <Card>
                     <CardOverflow>
-                        <DeliveryRequestsList searchParams={params} />
+                        <DeliveryRequestsList
+                            {...results}
+                            total={requests.length}
+                            timeSlots={timeSlots}
+                            now={now}
+                        />
                     </CardOverflow>
                 </Card>
             </DeliveryGroupReviewProvider>

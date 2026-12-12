@@ -28,6 +28,12 @@ export function getTimeFilterRange(
     switch (filterValue) {
         case 'today':
             return range(today);
+        case 'tomorrow': {
+            const tomorrow = addCalendarDays(today, 1);
+            return range(tomorrow, tomorrow);
+        }
+        case 'next-7-days':
+            return range(today, addCalendarDays(today, 6));
         case 'yesterday': {
             const yesterday = addCalendarDays(today, -1);
             return range(yesterday, yesterday);
@@ -57,6 +63,7 @@ export function getTimeFilterRange(
                 !extra.length &&
                 isCalendarDateKey(start) &&
                 isCalendarDateKey(end) &&
+                end < '9999-12-31' &&
                 start <= end
             ) {
                 return range(start, end);
