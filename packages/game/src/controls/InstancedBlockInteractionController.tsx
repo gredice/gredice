@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { BlockMovePointer } from '../blockOptions/blockEditingState';
 import {
     type ActiveDragPreviewTarget,
@@ -322,6 +323,7 @@ export function InstancedBlockInteractionController({
     const raycaster = useRef(new Raycaster());
     const pointerVector = useRef(new Vector2());
 
+    const snowContacts = useSnowContacts();
     const effectsAudioMixer = useGameState((state) => state.audio.effects);
     const gameCamera = useGameState((state) => state.gameCamera);
     const setIsDragging = useGameState((state) => state.setIsDragging);
@@ -1060,6 +1062,10 @@ export function InstancedBlockInteractionController({
             radius: animalPickupDisturbanceRadius,
         });
         pickupSound.play();
+        snowContacts?.block(
+            session.target.block.name,
+            session.target.stack.position,
+        );
         triggerPickHaptic(isLocalHudPreview);
         spawn(
             resolveBlockParticleType(session.target.block.name),
@@ -1111,6 +1117,7 @@ export function InstancedBlockInteractionController({
                 scale: 0.1,
             });
             dropSound.play();
+            snowContacts?.block(target.block.name, target.stack.position);
             triggerPlaceHaptic(isLocalHudPreview);
             try {
                 await deleteBlocks.mutateAsync({
@@ -1190,6 +1197,11 @@ export function InstancedBlockInteractionController({
                 scale: 0.1,
             });
             dropSound.play();
+            snowContacts?.block(
+                target.block.name,
+                target.stack.position,
+                previewDropPosition,
+            );
             triggerPlaceHaptic(isLocalHudPreview);
             spawn(
                 resolveBlockParticleType(target.block.name),
@@ -1263,6 +1275,11 @@ export function InstancedBlockInteractionController({
             scale: 1,
         });
         dropSound.play();
+        snowContacts?.block(
+            target.block.name,
+            target.stack.position,
+            previewDropPosition,
+        );
         triggerPlaceHaptic(isLocalHudPreview);
         spawn(
             resolveBlockParticleType(target.block.name),

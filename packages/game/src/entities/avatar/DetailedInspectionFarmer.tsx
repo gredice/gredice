@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { Group } from 'three';
 import { MathUtils } from 'three';
+import { useSnowContacts } from '../../audio/SnowContactsProvider';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     sceneFrameRates,
@@ -55,8 +56,10 @@ export function DetailedInspectionFarmer({
         return { ...prepareGardenAvatarModel(scene), scene };
     }, [gltf.scene]);
     const castsRealShadow = localAvatarView !== 'overview';
+    const snowContacts = useSnowContacts();
+    const actorId = `detailed-inspection-farmer-${id}`;
     const updateActorGroundingShadow = useActorGroundingShadow({
-        id: `detailed-inspection-farmer-${id}`,
+        id: actorId,
         primaryCasterCount: castsRealShadow ? model.primaryCasterCount : 0,
         species: 'avatar',
     });
@@ -162,6 +165,14 @@ export function DetailedInspectionFarmer({
             delta,
         );
 
+        snowContacts?.walk(
+            actor,
+            actorId,
+            actor.position,
+            frameElapsed,
+            true,
+            groundYRef.current,
+        );
         animateGardenAvatarRig({
             crouchAmount: 0,
             delta,

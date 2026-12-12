@@ -3,24 +3,24 @@ import { autumnSeed } from '../scene/autumnState';
 
 // A full left/right cycle, shared with the avatar rig.
 export const avatarStrideLength = 0.82;
-export const leafStepMinimumInterval = 0.28;
+export const footstepMinimumInterval = 0.28;
 
-export type LeafStepSample = GardenAvatarPoint & {
+export type FootstepSample = GardenAvatarPoint & {
     time: number;
     distance: number;
     grounded: boolean;
 };
 
 /** Samples the existing movement clock; never catches up missed contacts. */
-export function createLeafStepCadence(seed: string) {
-    let previous: LeafStepSample | undefined;
+export function createFootstepCadence(seed: string) {
+    let previous: FootstepSample | undefined;
     let lastSound = Number.NEGATIVE_INFINITY;
     return {
         reset() {
             previous = undefined;
             lastSound = Number.NEGATIVE_INFINITY;
         },
-        update(sample: LeafStepSample) {
+        update(sample: FootstepSample) {
             const before = previous;
             previous = { ...sample };
             if (!before) return null;
@@ -53,7 +53,7 @@ export function createLeafStepCadence(seed: string) {
             const step = contact(sample.distance);
             if (
                 step === contact(before.distance) ||
-                sample.time - lastSound < leafStepMinimumInterval
+                sample.time - lastSound < footstepMinimumInterval
             )
                 return null;
             // Sparse deterministic variation, including occasional quiet contacts.

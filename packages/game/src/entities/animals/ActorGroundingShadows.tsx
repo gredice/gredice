@@ -21,6 +21,7 @@ import {
     ShaderMaterial,
     Vector3,
 } from 'three';
+import { useSnowContacts } from '../../audio/SnowContactsProvider';
 import {
     actorGroundingShadowTintScale,
     contactShadowMultiplyBlending,
@@ -292,6 +293,7 @@ function ActorGroundingShadowBatch({
                 registry,
             });
     }, [project, registry, scene]);
+    const snowContacts = useSnowContacts();
     const snowCoverage = useOptionalGameState((state) => state.snowCoverage, 0);
     // Local snow cover (the magic snow block) lifts a blob where it lies.
     const localSnowCover =
@@ -376,6 +378,8 @@ function ActorGroundingShadowBatch({
                 nativeResources?.opacity.array.fill(0, 0, drawCount);
                 let visibleCount = 0;
                 for (const entry of entries) {
+                    // Reuse the grounded actor poses already collected on every tier.
+                    snowContacts?.animal(entry, frameElapsed);
                     const resolved = resolveGroundingShadow({
                         profile:
                             entry.kind === 'placement'

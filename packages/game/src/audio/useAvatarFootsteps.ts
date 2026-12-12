@@ -4,12 +4,15 @@ import {
     useSceneRuntimeVisible,
 } from '../scene/SceneTime';
 import { useGameState, useGameStateStore } from '../useGameState';
+import { createFootstepCadence, type FootstepSample } from './footstepState';
 import { useLeafStepCoverage } from './LeafStepCoverageProvider';
-import { createLeafStepCadence, type LeafStepSample } from './leafStepState';
+import { useSnowContacts } from './SnowContactsProvider';
+import { snowContactPath } from './snowContacts';
 
 /** Owned by the local avatar, with no extra frame subscription or render lease. */
-export function useAvatarLeafCrunch(seed: string) {
+export function useAvatarFootsteps(seed: string) {
     const store = useGameStateStore();
+    const snowContacts = useSnowContacts();
     const coverage = useLeafStepCoverage();
     const fixedTime = useSceneFixedTimeSeconds();
     const visible = useSceneRuntimeVisible();
@@ -17,10 +20,11 @@ export function useAvatarLeafCrunch(seed: string) {
         (state) => state.weatherVisualizationDisabled,
     );
     const controller = useMemo(() => {
-        const cadence = createLeafStepCadence(seed);
+        const cadence = createFootstepCadence(seed);
         const audio = store.getState().audio;
         let pending: AbortController | undefined;
-        let lastSample: LeafStepSample | undefined;
+        let playingSnow = false;
+        let lastSample: FootstepSample | undefined;
         const audible = () => {
             const state = audio.getState();
             return (
@@ -44,7 +48,7 @@ export function useAvatarLeafCrunch(seed: string) {
                 audio.subscribe(() => {
                     if (!audible()) reset();
                 }),
-            update(sample: LeafStepSample) {
+            update(sample: FootstepSample) {
                 const state = store.getState();
                 if (
                     !visible ||
@@ -67,7 +71,9 @@ export function useAvatarLeafCrunch(seed: string) {
                             sample.x - lastSample.x,
                             sample.z - lastSample.z,
                         ) > 1 ||
-                        !coverage?.hasLeaves(sample))
+                        (playingSnow
+                            ? !snowContacts?.covered(sample)
+                            : !coverage?.hasLeaves(sample)))
                 ) {
                     pending?.abort();
                     pending = undefined;
@@ -77,20 +83,24 @@ export function useAvatarLeafCrunch(seed: string) {
                 if (!step) return;
                 pending?.abort();
                 pending = undefined;
-                if (!coverage?.hasLeaves(sample)) return;
+                playingSnow = snowContacts?.covered(sample) ?? false;
+                if (!playingSnow && !coverage?.hasLeaves(sample)) return;
                 pending = new AbortController();
                 void audio.playOneShot(
                     'ambient',
-                    `${state.appBaseUrl}/assets/sounds/autumn-leaf-step-v1-${step.variant + 1}.wav`,
+                    playingSnow
+                        ? state.appBaseUrl + snowContactPath(step.variant)
+                        : `${state.appBaseUrl}/assets/sounds/autumn-leaf-step-v1-${step.variant + 1}.wav`,
                     {
-                        volume:
-                            step.volume *
-                            (1 -
-                                Math.min(
-                                    1,
-                                    Math.max(0, state.rainSurfaceIntensity),
-                                ) *
-                                    0.65),
+                        volume: playingSnow
+                            ? step.volume
+                            : step.volume *
+                              (1 -
+                                  Math.min(
+                                      1,
+                                      Math.max(0, state.rainSurfaceIntensity),
+                                  ) *
+                                      0.65),
                         queueWhenLocked: false,
                         signal: pending.signal,
                         maxDelayMs: 100,
@@ -99,7 +109,7 @@ export function useAvatarLeafCrunch(seed: string) {
                 );
             },
         };
-    }, [store, seed, coverage, visible, fixedTime, disabled]);
+    }, [store, seed, coverage, snowContacts, visible, fixedTime, disabled]);
     useEffect(() => {
         const unsubscribe = controller.subscribe();
         return () => {
