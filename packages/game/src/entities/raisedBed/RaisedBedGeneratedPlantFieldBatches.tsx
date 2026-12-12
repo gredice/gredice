@@ -1054,6 +1054,11 @@ export function RaisedBedGeneratedPlantFieldBatches({
         (view === 'closeup' || closeupCameraActive);
     const spriteAtlas = useMemo(() => createPlantSpriteAtlas(), []);
     useEffect(() => () => spriteAtlas.dispose(), [spriteAtlas]);
+    // Collect changes from every card batch after the priority-90 camera
+    // updates. A scene shares one sheet, including pending 3D promotions.
+    useFrame(({ renderer }) => spriteAtlas.flushUploads(renderer), {
+        priority: 91,
+    });
     const generatedPlantInstanceCount = useMemo(
         () =>
             generatedFields.reduce(

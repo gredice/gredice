@@ -421,8 +421,8 @@ export const midBillboardVertexShader = /* glsl */ `
         attribute vec3 instanceTint;
         attribute float instanceSwayPhase;
         #ifdef PLANT_SPRITE
-            attribute vec3 instanceTile;
-            attribute vec2 instanceCenter;
+            attribute vec4 instanceTile;
+            attribute vec4 instanceCenter;
         #else
             attribute vec4 instanceAccent;
         #endif
@@ -512,8 +512,8 @@ export const midBillboardVertexShader = /* glsl */ `
             #ifdef PLANT_SPRITE
                 // Sprites rotate around their planting point. The center
                 // offset belongs in the view plane, including on slopes.
-                cardPosition.xy += instanceCenter;
-                worldSway *= smoothstep(0.0, 1.0, cardPosition.y);
+                cardPosition.xy += instanceCenter.xy;
+                worldSway *= mix(instanceCenter.z, instanceCenter.w, uv.y);
             #endif
             vec3 viewOffset = (
                 instanceMatrix * vec4(cardPosition * breathScale, 0.0)
@@ -530,7 +530,7 @@ export const midBillboardVertexShader = /* glsl */ `
         #endif
 
         #ifdef PLANT_SPRITE
-            vMidBillboardUv = instanceTile.xy + uv * instanceTile.z;
+            vMidBillboardUv = instanceTile.xy + uv * instanceTile.zw;
         #else
             vMidBillboardUv = uv;
         #endif

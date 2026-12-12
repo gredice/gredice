@@ -67,7 +67,14 @@ export function usePlantCards({
         let view: ReturnType<typeof getPlantSpriteView> | undefined;
         let leases: PlantSpriteLease[] = [];
         const refresh = () => {
-            setSnapshot({ sources, tiles: leases.map((lease) => lease.tile) });
+            const tiles = leases.map((lease) => lease.tile);
+            // A promotion with no cached views already displays the right
+            // fallback. Avoid another full commit just to publish nulls.
+            if (cachedOnly && !tiles.some(Boolean)) {
+                setSnapshot(null);
+                return;
+            }
+            setSnapshot({ sources, tiles });
             requestRender('plant-sprites');
         };
         const syncView = () => {
@@ -98,9 +105,9 @@ export function usePlantCards({
         };
     }, [atlas, camera, gameCamera, sources, requestRender, level, cachedOnly]);
     useFrame(
-        () => {
-            if (avatar !== 'overview') update.current?.();
-        },
+        avatar !== 'overview' && atlas && level === 'mid' && sources.length
+            ? () => update.current?.()
+            : undefined,
         { priority: 90 },
     );
     // Keep the previous source/tile pairs together until the next layout

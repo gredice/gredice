@@ -1819,8 +1819,23 @@ bands limit rebakes. Rotation can reuse an earlier projection until the next
 one arrives. A promotion can retain the cached sprite while its meshes load.
 Missing tiles, a full atlas or an unavailable worker fall back to the existing
 analytic cards. Those cards use 96 bytes of instance data each. Sprites use
-100 bytes each including the matrix, tile coordinates, root offset, tint and
-sway phase. Texture uploads are separate from instance-buffer counters.
+112 bytes each. The worker bounds each sprite to nontransparent pixels plus
+two pixels of filtering padding. The instance stores the cropped UVs and sway
+weights at both edges so the root and motion match the full tile.
+
+The CPU keeps the full atlas for recovery. After its initial upload, WebGL
+updates the changed span of each tile row once per frame, merging matching
+spans in adjacent rows. WebGPU, failed copies and updates spanning at least
+75% of the atlas use a full upload. Texture uploads are separate from
+instance-buffer counters.
+
+Camera changes drop queued 3D work without subscribers. While the scene is
+visible, one dispatched message can finish so a returning field can reuse
+the result and the worker keeps its template cache. The first focused task
+travels alone. Subsequent focused tasks for the same runtime and profile
+session travel in groups of up to four. Failed groups retry each remaining
+task separately. Compare `workerTaskCount` (tasks) with `workerRequestCount`
+(messages) and `transferCount` (packed responses).
 
 Run `GAME_PROFILE_SCENARIO_SET=high-target-foliage-budget pnpm --dir apps/garden run profile:game`
 to check the dense fixture. Both variants use the same centered wheel motion

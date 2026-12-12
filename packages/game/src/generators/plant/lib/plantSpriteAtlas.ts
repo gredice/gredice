@@ -1,4 +1,7 @@
-import { DataTexture, LinearFilter, SRGBColorSpace } from 'three';
+import {
+    isWebGpuRenderer,
+    type SceneRenderer,
+} from '../../../scene/sceneRenderer';
 import { resolveGeneratedPlantTemplateVariant } from './generatedPlantTemplates';
 import {
     MAX_PLANT_GENERATION,
@@ -8,6 +11,7 @@ import type {
     PlantSpriteBake,
     PlantSpriteBatch,
 } from './plantSpriteAtlasRaster';
+import { createPlantSpriteSheet } from './plantSpriteAtlasUploads';
 
 export interface PlantSpriteRequest {
     definition: PlantDefinition;
@@ -27,6 +31,8 @@ export interface PlantSpriteTile {
     u: number;
     v: number;
     uvSize: number;
+    /** Visible rectangle in tile-local UVs, including filtering padding. */
+    crop: { x: number; y: number; width: number; height: number };
     /** Projected offset from the root and square side before instance scale. */
     centerX: number;
     centerY: number;
@@ -115,15 +121,6 @@ interface Entry {
     failed: boolean;
 }
 
-function createSheet() {
-    const pixels = new Uint8Array(WIDTH * WIDTH * 4);
-    const texture = new DataTexture(pixels, WIDTH, WIDTH);
-    texture.colorSpace = SRGBColorSpace;
-    texture.minFilter = texture.magFilter = LinearFilter;
-    texture.name = 'GeneratedPlantSpriteAtlas';
-    return { pixels, texture };
-}
-
 function coordinates(slot: number) {
     return {
         u: (slot % GRID) / GRID,
@@ -149,7 +146,7 @@ export type PlantSpriteAtlas = ReturnType<typeof createPlantSpriteAtlas>;
  * an unbounded queue of old requests.
  */
 export function createPlantSpriteAtlas(launch = launchWorker) {
-    let sheet: ReturnType<typeof createSheet> | null = null;
+    let sheet: ReturnType<typeof createPlantSpriteSheet> | null = null;
     const definitions = new WeakMap<PlantDefinition, number>();
     const entries = new Map<string, Entry>();
     let definitionId = 0;
@@ -168,8 +165,6 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
     }
 
     function receive({ tiles, durationMs }: PlantSpriteBatch) {
-        sheet ??= createSheet();
-        const { pixels, texture } = sheet;
         const listeners = new Set<() => void>();
         bakeMs += durationMs;
         for (const [index, entry] of inFlight.entries()) {
@@ -179,15 +174,18 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
                 entry.failed = true;
                 continue;
             }
+            sheet ??= createPlantSpriteSheet(GRID, TILE_SIZE);
             for (let row = 0; row < TILE_SIZE; row++) {
                 const offset = row * TILE_SIZE * 4;
-                pixels.set(
+                sheet.pixels.set(
                     tile.pixels.subarray(offset, offset + TILE_SIZE * 4),
                     pixelOffset(entry.slot, row),
                 );
             }
+            sheet.changed(entry.slot);
             entry.tile = {
                 ...coordinates(entry.slot),
+                crop: tile.crop,
                 centerX: tile.centerX,
                 centerY: tile.centerY,
                 extent: tile.extent,
@@ -197,7 +195,6 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
             for (const { notify } of entry.listeners) listeners.add(notify);
         }
         inFlight = [];
-        texture.needsUpdate = true;
         for (const notify of listeners) notify();
         pump();
     }
@@ -277,7 +274,7 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
                     from + TILE_SIZE * 4,
                 );
             }
-            sheet.texture.needsUpdate = true;
+            sheet.changed(slot);
         }
         return { tile: { ...tile, ...coordinates(slot) }, view };
     }
@@ -351,8 +348,11 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
 
     return {
         get texture() {
-            sheet ??= createSheet();
+            sheet ??= createPlantSpriteSheet(GRID, TILE_SIZE);
             return sheet.texture;
+        },
+        flushUploads(renderer: SceneRenderer) {
+            sheet?.flushUploads(isWebGpuRenderer(renderer) ? null : renderer);
         },
         acquire,
         getStats() {
@@ -389,7 +389,7 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
             entries.clear();
             // Strict-mode effect replays can keep materials referencing this
             // texture. Release its GPU allocation but preserve its identity.
-            sheet?.texture.dispose();
+            sheet?.dispose();
         },
     };
 }

@@ -39,6 +39,7 @@ function schedulerSnapshot(
         failedTaskCount: 0,
         focusedPromotionCount: 0,
         focusedQueuedTaskCount: 0,
+        inFlightTaskCount: 0,
         inFlightTaskKey: null,
         peakQueuedTaskCount: 0,
         priorityPromotionCount: 0,
@@ -380,6 +381,7 @@ test('generated plant profile reports per-session pipeline deltas and gauges', (
             enqueuedTaskCount: 8,
             focusedPromotionCount: 2,
             focusedQueuedTaskCount: 1,
+            inFlightTaskCount: 4,
             inFlightTaskKey: 'focused-task',
             peakQueuedTaskCount: 10,
             priorityPromotionCount: 3,
@@ -430,7 +432,7 @@ test('generated plant profile reports per-session pipeline deltas and gauges', (
     assert.equal(pipeline?.scheduler.queuedTaskCount, 4);
     assert.equal(pipeline?.scheduler.peakQueuedTaskCount, 10);
     assert.equal(pipeline?.scheduler.lifetimePeakQueuedTaskCount, 10);
-    assert.equal(pipeline?.scheduler.inFlightTaskCount, 1);
+    assert.equal(pipeline?.scheduler.inFlightTaskCount, 4);
     assert.equal(pipeline?.templateCache.hitCount, 9);
     assert.equal(pipeline?.templateCache.missCount, 4);
     assert.equal(pipeline?.templateCache.evictionCount, 2);
@@ -463,6 +465,7 @@ test('generated plant profile reports per-session pipeline deltas and gauges', (
             enqueuedTaskCount: 8,
             focusedPromotionCount: 2,
             focusedQueuedTaskCount: 1,
+            inFlightTaskCount: 1,
             inFlightTaskKey: 'focused-task',
             peakQueuedTaskCount: 10,
             priorityPromotionCount: 3,

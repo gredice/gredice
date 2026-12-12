@@ -9,6 +9,7 @@ const TASK_PRIORITY_WEIGHT = {
 export interface GeneratedPlantTaskExecutionContext {
     key: string;
     priority: GeneratedPlantTaskPriority;
+    retryAlone?: boolean;
     signal: AbortSignal;
 }
 
@@ -29,6 +30,7 @@ export interface GeneratedPlantTaskSchedulerSnapshot {
     failedTaskCount: number;
     focusedPromotionCount: number;
     focusedQueuedTaskCount: number;
+    inFlightTaskCount: number;
     inFlightTaskKey: string | null;
     peakQueuedTaskCount: number;
     priorityPromotionCount: number;
@@ -44,6 +46,17 @@ type GeneratedPlantTaskExecutor<Task, Result> = (
     context: GeneratedPlantTaskExecutionContext,
 ) => Promise<Result> | Result;
 
+const MAX_FOCUSED_BATCH_SIZE = 4;
+
+interface SchedulerOptions<Task, Result> {
+    keepInFlight?: (task: Task) => boolean;
+    onSettled?: (task: Task) => void;
+    focusedBatch?: {
+        sameGroup: (first: Task, next: Task) => boolean;
+        execute: (tasks: Task[], signal: AbortSignal) => Promise<Result[]>;
+    };
+}
+
 type TaskEntryState = 'queued' | 'in-flight';
 
 interface TaskSubscriber<Result> {
@@ -55,7 +68,7 @@ interface TaskSubscriber<Result> {
 }
 
 interface TaskEntry<Task, Result> {
-    executionController: AbortController | null;
+    retryAlone?: boolean;
     key: string;
     priority: GeneratedPlantTaskPriority;
     sequence: number;
@@ -78,13 +91,15 @@ function getAbortReason(signal: AbortSignal) {
  * A single-lane scheduler for expensive generated-plant work.
  *
  * Task keys are authoritative: subscribers requesting the same key share the
- * queued or in-flight execution. Subscriber cancellation never interrupts the
- * atomic in-flight executor, but queued work is removed when it has no active
- * subscribers and in-flight results with no subscribers are counted as stale.
+ * queued or in-flight execution. Orphaned queued work is removed immediately.
+ * The worker may finish one dispatched message across camera changes, so a
+ * new subscriber for the same key can still use its result.
  */
 export class GeneratedPlantTaskScheduler<Task, Result> {
     private readonly entriesByKey = new Map<string, TaskEntry<Task, Result>>();
-    private inFlight: TaskEntry<Task, Result> | null = null;
+    private inFlight: TaskEntry<Task, Result>[] = [];
+    private executionController: AbortController | null = null;
+    private lastFocusedTask: Task | null = null;
     private drainScheduled = false;
     private nextSequence = 0;
 
@@ -104,6 +119,7 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
 
     constructor(
         private readonly execute: GeneratedPlantTaskExecutor<Task, Result>,
+        private readonly options: SchedulerOptions<Task, Result> = {},
     ) {}
 
     schedule({
@@ -124,7 +140,6 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
             this.promoteEntry(entry, priority);
         } else {
             entry = {
-                executionController: null,
                 key,
                 priority,
                 sequence: this.nextSequence,
@@ -182,7 +197,8 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
             failedTaskCount: this.failedTaskCount,
             focusedPromotionCount: this.focusedPromotionCount,
             focusedQueuedTaskCount,
-            inFlightTaskKey: this.inFlight?.key ?? null,
+            inFlightTaskCount: this.inFlight.length,
+            inFlightTaskKey: this.inFlight[0]?.key ?? null,
             peakQueuedTaskCount: this.peakQueuedTaskCount,
             priorityPromotionCount: this.priorityPromotionCount,
             queuedTaskCount,
@@ -246,10 +262,13 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
             entry.state === 'in-flight' &&
             entry.subscribers.size === 0
         ) {
-            if (this.entriesByKey.get(entry.key) === entry) {
-                this.entriesByKey.delete(entry.key);
-            }
-            entry.executionController?.abort(reason);
+            if (
+                this.options.keepInFlight?.(entry.task) ||
+                this.inFlight.some((item) => item.subscribers.size > 0)
+            )
+                return;
+            for (const item of this.inFlight) this.finishEntry(item);
+            this.executionController?.abort(reason);
         }
     }
 
@@ -288,45 +307,101 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
     }
 
     private scheduleDrain() {
-        if (this.inFlight || this.drainScheduled) {
+        if (this.inFlight.length || this.drainScheduled) {
             return;
         }
 
         this.drainScheduled = true;
         queueMicrotask(() => {
             this.drainScheduled = false;
-            this.startNext();
+            void this.startNext();
         });
     }
 
-    private startNext() {
-        if (this.inFlight) {
-            return;
+    private collectEntries(next: TaskEntry<Task, Result>) {
+        next.state = 'in-flight';
+        const entries = [next];
+        const batch = this.options.focusedBatch;
+        // Deliver the first chunk immediately. Only group the backlog of
+        // the same focused run, keeping other priorities and sessions apart.
+        if (
+            batch &&
+            next.priority === 'focused' &&
+            !next.retryAlone &&
+            this.lastFocusedTask !== null &&
+            batch.sameGroup(this.lastFocusedTask, next.task)
+        ) {
+            while (entries.length < MAX_FOCUSED_BATCH_SIZE) {
+                const candidate = this.getNextEntry();
+                if (
+                    candidate?.priority !== 'focused' ||
+                    candidate.retryAlone ||
+                    !batch.sameGroup(next.task, candidate.task)
+                )
+                    break;
+                candidate.state = 'in-flight';
+                entries.push(candidate);
+            }
         }
+        return entries;
+    }
 
+    private async startNext() {
         const next = this.getNextEntry();
         if (!next) {
+            this.lastFocusedTask = null;
             return;
         }
 
-        next.state = 'in-flight';
-        const executionController = new AbortController();
-        next.executionController = executionController;
-        this.inFlight = next;
-        this.startedTaskCount += 1;
-
-        void Promise.resolve()
-            .then(() =>
-                this.execute(next.task, {
-                    key: next.key,
-                    priority: next.priority,
-                    signal: executionController.signal,
-                }),
+        const entries = this.collectEntries(next);
+        const batch = this.options.focusedBatch;
+        this.lastFocusedTask = null;
+        this.inFlight = entries;
+        this.executionController = new AbortController();
+        const { signal } = this.executionController;
+        if (!next.retryAlone) this.startedTaskCount += entries.length;
+        try {
+            const results =
+                batch && entries.length > 1
+                    ? await batch.execute(
+                          entries.map((item) => item.task),
+                          signal,
+                      )
+                    : [
+                          await this.execute(next.task, {
+                              key: next.key,
+                              priority: next.priority,
+                              retryAlone: next.retryAlone,
+                              signal,
+                          }),
+                      ];
+            if (results.length !== entries.length) {
+                throw new Error('Generated plant batch result count mismatch');
+            }
+            if (
+                next.priority === 'focused' &&
+                entries.some((item) => item.subscribers.size > 0)
             )
-            .then(
-                (result) => this.completeEntry(next, result),
-                (error: unknown) => this.failEntry(next, error),
-            );
+                this.lastFocusedTask = next.task;
+            for (const [index, entry] of entries.entries()) {
+                this.completeEntry(entry, results[index]);
+            }
+        } catch (error) {
+            for (const entry of entries) {
+                // A bad template should only fail its own subscribers.
+                if (entries.length > 1 && entry.subscribers.size > 0) {
+                    entry.state = 'queued';
+                    entry.retryAlone = true;
+                } else {
+                    this.failEntry(entry, error);
+                }
+            }
+        } finally {
+            this.executionController = null;
+            this.inFlight = [];
+            this.scheduleDrain();
+            this.options.onSettled?.(next.task);
+        }
     }
 
     private getNextEntry() {
@@ -363,13 +438,14 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
                 subscriber.resolve(result);
             }
         }
-
-        this.scheduleDrain();
     }
 
     private failEntry(entry: TaskEntry<Task, Result>, error: unknown) {
         this.finishEntry(entry);
-        if (error instanceof Error && error.name === 'AbortError') {
+        if (
+            !entry.subscribers.size ||
+            (error instanceof Error && error.name === 'AbortError')
+        ) {
             this.staleResultCount += 1;
         } else {
             this.failedTaskCount += 1;
@@ -379,15 +455,9 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
             this.removeSubscriber(entry, subscriber);
             subscriber.reject(error);
         }
-
-        this.scheduleDrain();
     }
 
     private finishEntry(entry: TaskEntry<Task, Result>) {
-        entry.executionController = null;
-        if (this.inFlight === entry) {
-            this.inFlight = null;
-        }
         if (this.entriesByKey.get(entry.key) === entry) {
             this.entriesByKey.delete(entry.key);
         }

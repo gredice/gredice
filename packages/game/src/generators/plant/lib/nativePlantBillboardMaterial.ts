@@ -3,6 +3,7 @@ import {
     attribute,
     cameraViewMatrix,
     mat4,
+    mix,
     modelWorldMatrix,
     modelWorldMatrixInverse,
     positionGeometry,
@@ -43,7 +44,7 @@ export type PlantCardUniforms = ReturnType<typeof usePlantSway> &
 const cardPosition = wgslFn(`
 fn grediceCropCardPosition(
     p: vec3f, model: mat4x4f, inverseModel: mat4x4f, view: mat4x4f, instance: mat4x4f,
-    t: f32, sway: vec4f, breath: vec4f, wind: vec2f, depthBias: f32, batched: f32, rooted: f32
+    t: f32, sway: vec4f, breath: vec4f, wind: vec2f, depthBias: f32, batched: f32, weight: f32
 ) -> vec3f {
     let center = (model * instance[3]).xyz;
     let height = smoothstep(0.0, 1.5, max(center.y, 0.0));
@@ -60,7 +61,6 @@ fn grediceCropCardPosition(
     let scale = 1.0 + breath.x * sin(t * breath.y * jitter + breath.z);
     if (batched > 0.5) {
         let cardInView = (instance * vec4f(p * scale, 0)).xyz;
-        let weight = mix(1.0, smoothstep(0.0, 1.0, p.y), rooted);
         return instance[3].xyz + (inverseModel * vec4f(worldFromView * cardInView + shift * weight, 0)).xyz;
     }
     return p * scale + (inverseModel * vec4f(shift, 0)).xyz;
@@ -183,13 +183,12 @@ function createNativeCardPosition(
         () => u.uWindDirection.value[0],
     );
     const windZ = uniform(0).onRenderUpdate(() => u.uWindDirection.value[1]);
-    const sprite = depthBias === undefined;
+    const spriteCenter =
+        depthBias === undefined ? attribute('instanceCenter', 'vec4') : null;
     const positionNode = new ConvertNode<'vec3'>(
         cardPosition({
-            p: sprite
-                ? positionGeometry.add(
-                      vec3(attribute('instanceCenter', 'vec2'), 0),
-                  )
+            p: spriteCenter
+                ? positionGeometry.add(vec3(spriteCenter.xy, 0))
                 : positionGeometry,
             model: modelWorldMatrix,
             inverseModel: modelWorldMatrixInverse,
@@ -211,7 +210,9 @@ function createNativeCardPosition(
             wind: vec2(direction, windZ),
             depthBias: depthBias ? live(depthBias) : 0,
             batched: instanced ? 1 : 0,
-            rooted: sprite ? 1 : 0,
+            weight: spriteCenter
+                ? mix(spriteCenter.z, spriteCenter.w, uv().y)
+                : 1,
         }),
         'vec3',
     );
@@ -227,9 +228,9 @@ export function createNativePlantSprite(
         alphaTest: plantSpriteAlphaTest,
     });
     material.positionNode = createNativeCardPosition(u, true).positionNode;
-    const tile = varying(attribute('instanceTile', 'vec3'));
+    const tile = varying(attribute('instanceTile', 'vec4'));
     const tint = varying(attribute('instanceTint', 'vec3'));
-    const color = texture(atlas, tile.xy.add(uv().mul(tile.z)));
+    const color = texture(atlas, tile.xy.add(uv().mul(tile.zw)));
     material.colorNode = vec4(color.rgb.mul(tint), color.a);
     material.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
     return material;

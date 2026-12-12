@@ -97,7 +97,10 @@ function drawTriangle(
 function resolveCoverage(samples: Uint8ClampedArray, size: number) {
     const pixels = new Uint8Array(size * size * 4);
     const offsets = [0, 4, size * 8, size * 8 + 4];
-    let coverage = 0;
+    let left = size,
+        bottom = size,
+        right = 0,
+        top = 0;
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
             const base = (y * size * 2 + x) * 8;
@@ -119,10 +122,24 @@ function resolveCoverage(samples: Uint8ClampedArray, size: number) {
             pixels[p + 1] = g / count;
             pixels[p + 2] = b / count;
             pixels[p + 3] = Math.round((255 * count) / 4);
-            coverage += count;
+            left = Math.min(left, x);
+            bottom = Math.min(bottom, y);
+            right = Math.max(right, x + 1);
+            top = y + 1;
         }
     }
-    return coverage ? pixels : null;
+    if (left === size) return null;
+    // Keep even partially covered texels and the two transparent texels
+    // reserved by drawTriangle. Trim the card only, never resample the tile.
+    return {
+        pixels,
+        crop: {
+            x: (left - GUTTER) / size,
+            y: (bottom - GUTTER) / size,
+            width: (right - left + 2 * GUTTER) / size,
+            height: (top - bottom + 2 * GUTTER) / size,
+        },
+    };
 }
 
 /**
@@ -265,6 +282,6 @@ export function bakePlantSprite(request: PlantSpriteBake) {
             );
         }
     }
-    const pixels = resolveCoverage(samples, size);
-    return pixels ? { centerX, centerY, extent, pixels } : null;
+    const tile = resolveCoverage(samples, size);
+    return tile ? { centerX, centerY, extent, ...tile } : null;
 }

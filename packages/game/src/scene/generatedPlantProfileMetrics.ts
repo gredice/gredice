@@ -786,7 +786,7 @@ export function recordGeneratedPlantProfileSchedulerSnapshot(
             baseline.focusedPromotionCount,
         ),
         focusedQueuedTaskCount: snapshot.focusedQueuedTaskCount,
-        inFlightTaskCount: snapshot.inFlightTaskKey === null ? 0 : 1,
+        inFlightTaskCount: snapshot.inFlightTaskCount,
         lifetimePeakQueuedTaskCount: snapshot.peakQueuedTaskCount,
         observed: true,
         peakQueuedTaskCount: Math.max(
