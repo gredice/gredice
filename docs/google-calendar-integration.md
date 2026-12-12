@@ -10,7 +10,8 @@ currently wired from `apps/api/app/api/_handlers/deliveryRoutes.ts` through
 The preferred configuration path is the internal admin UI:
 
 - Page: `apps/app` admin settings, `Postavke` > `Integracije` >
-  `Google kalendar`
+  `Google kalendar`. Expand the row with `Poveži` or `Uredi`. Leave the private
+  key blank when editing to keep the stored key.
 - Storage key: `settings.key = 'integrations.google_calendar'`
 - Stored value: service account email, private key, and calendar ID
 

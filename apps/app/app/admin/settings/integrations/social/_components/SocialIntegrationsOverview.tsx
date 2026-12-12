@@ -1,154 +1,136 @@
-import type {
-    SelectSocialAccount,
-    SocialAccountStatus,
-    SocialProvider,
-} from '@gredice/storage';
+import type { SocialProvider } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
-import { Chip } from '@gredice/ui/Chip';
 import { Add } from '@gredice/ui/icons';
-import Link from 'next/link';
+import { Link } from '@gredice/ui/Link';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { socialProviderDefinitions } from '../../../../../../src/social/providers/definitions';
+import {
+    SocialAccountLink,
+    type SocialAccountSummary,
+} from './SocialAccountLink';
 import { SocialIntegrationIcon } from './SocialIntegrationIcon';
 
 type SocialIntegrationsOverviewProps = {
-    accounts: SelectSocialAccount[];
+    accounts: SocialAccountSummary[];
 };
 
-function accountStatusLabel(status: SocialAccountStatus) {
-    if (status === 'active')
-        return { label: 'Aktivan', color: 'success' as const };
-    if (status === 'needs_reauth')
-        return { label: 'Treba prijavu', color: 'warning' as const };
-    return { label: 'Onemogućen', color: 'neutral' as const };
-}
+const providerDescriptions: Record<SocialProvider, string> = {
+    facebook: 'Objave na stranici',
+    google_business: 'Novosti o lokaciji',
+    instagram: 'Fotografije, video i priče',
+    linkedin: 'Profil ili stranica tvrtke',
+    reddit: 'Objave u zajednicama',
+    threads: 'Tekst i multimedija',
+    tiktok: 'Video i fotografije',
+    whatsapp: 'Poruke primateljima',
+    x: 'Kratke objave i poveznice',
+};
 
-function providerAccounts(
-    accounts: SelectSocialAccount[],
-    provider: SocialProvider,
-) {
-    return accounts.filter((account) => account.provider === provider);
-}
+const providers = socialProviderDefinitions.toSorted((a, b) =>
+    a.label.localeCompare(b.label, 'hr'),
+);
 
 export function SocialIntegrationsOverview({
     accounts,
 }: SocialIntegrationsOverviewProps) {
+    const byProvider = Map.groupBy(accounts, (account) => account.provider);
+    const available = providers.filter(({ name }) => !byProvider.has(name));
+
     return (
-        // Two columns follow the width this overview is given, which differs
-        // between the settings page and social publishing.
-        <div className="@container">
-            <div className="grid gap-3 @2xl:grid-cols-2">
-                {socialProviderDefinitions.map((definition) => {
-                    const installedAccounts = providerAccounts(
-                        accounts,
-                        definition.name,
-                    );
-                    const installed = installedAccounts.length > 0;
-
-                    return (
-                        <section
-                            key={definition.name}
-                            className="flex flex-col gap-4 rounded-lg border p-4"
-                        >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <SocialIntegrationIcon
-                                        provider={definition.name}
-                                        className="size-10 shrink-0"
-                                    />
-                                    <div className="min-w-0">
-                                        <h3 className="text-base font-semibold">
-                                            {definition.label}
-                                        </h3>
-                                        <p className="text-sm text-muted-foreground">
-                                            {installed
-                                                ? `${installedAccounts.length} instalirano`
-                                                : 'Nije instalirano'}
-                                        </p>
-                                    </div>
-                                </div>
-                                {installed ? (
-                                    <Link
-                                        href={KnownPages.SocialIntegrationInstall(
-                                            definition.name,
-                                        )}
-                                    >
-                                        <Button variant="outlined" size="sm">
-                                            <Add className="size-4" />
-                                            Dodaj račun
-                                        </Button>
-                                    </Link>
-                                ) : (
-                                    <Link
-                                        href={KnownPages.SocialIntegrationInstall(
-                                            definition.name,
-                                        )}
-                                    >
-                                        <Button variant="solid" size="sm">
+        <div className="@container space-y-6">
+            {accounts.length > 0 && (
+                <div className="space-y-3">
+                    <h3 className="text-base font-semibold">Dodani računi</h3>
+                    <div className="grid items-start gap-3 @2xl:grid-cols-2">
+                        {providers.map(({ name, label }) => {
+                            const installed = byProvider.get(name);
+                            if (!installed) return null;
+                            return (
+                                <section
+                                    key={name}
+                                    className="min-w-0 divide-y overflow-clip rounded-lg border bg-card shadow-xs"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                                        <h4 className="flex items-center gap-2.5 text-sm font-semibold">
                                             <SocialIntegrationIcon
-                                                provider={definition.name}
-                                                className="size-4 shrink-0"
+                                                provider={name}
+                                                className="size-6 shrink-0"
                                             />
-                                            Instaliraj
+                                            {label}
+                                        </h4>
+                                        <Button
+                                            href={KnownPages.SocialIntegrationInstall(
+                                                name,
+                                            )}
+                                            size="sm"
+                                            variant="outlined"
+                                            startDecorator={
+                                                <Add
+                                                    className="size-4"
+                                                    aria-hidden
+                                                />
+                                            }
+                                        >
+                                            Dodaj račun
+                                            <span className="sr-only">
+                                                {' '}
+                                                – {label}
+                                            </span>
                                         </Button>
-                                    </Link>
-                                )}
-                            </div>
-
-                            {installed ? (
-                                <div className="space-y-2">
-                                    {installedAccounts.map((account) => {
-                                        const status = accountStatusLabel(
-                                            account.status,
-                                        );
-
-                                        return (
-                                            <div
-                                                key={account.id}
-                                                className="flex flex-col gap-2 rounded-md border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between"
-                                            >
-                                                {/* Long labels and account keys wrap instead of running under the button. */}
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="min-w-0 font-medium wrap-anywhere">
-                                                            {account.label}
-                                                        </span>
-                                                        <Chip
-                                                            color={status.color}
-                                                            size="sm"
-                                                        >
-                                                            {status.label}
-                                                        </Chip>
-                                                    </div>
-                                                    <p className="text-sm text-muted-foreground wrap-anywhere">
-                                                        {
-                                                            account.providerAccountKey
-                                                        }
-                                                    </p>
-                                                </div>
-                                                <Link
-                                                    href={KnownPages.SocialIntegrationAccount(
-                                                        account.provider,
-                                                        account.id,
-                                                    )}
-                                                    className="shrink-0"
-                                                >
-                                                    <Button
-                                                        variant="outlined"
-                                                        size="sm"
-                                                    >
-                                                        Konfiguriraj
-                                                    </Button>
-                                                </Link>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : null}
-                        </section>
-                    );
-                })}
-            </div>
+                                    </div>
+                                    {installed.map((account) => (
+                                        <SocialAccountLink
+                                            key={account.id}
+                                            account={account}
+                                        />
+                                    ))}
+                                </section>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+            {available.length > 0 && (
+                <div className="space-y-3">
+                    <h3 className="text-base font-semibold">
+                        {accounts.length
+                            ? 'Ostale platforme'
+                            : 'Dodaj račun za objave'}
+                    </h3>
+                    <ul className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @3xl:grid-cols-3">
+                        {available.map(({ name, label }) => (
+                            <li key={name} className="min-w-0">
+                                <Link
+                                    href={KnownPages.SocialIntegrationInstall(
+                                        name,
+                                    )}
+                                    className="group flex h-full items-center gap-3 rounded-lg border bg-card p-4 shadow-xs transition-colors hover:border-foreground/30 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                    <SocialIntegrationIcon
+                                        provider={name}
+                                        className="size-8 shrink-0"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm font-semibold">
+                                            <span className="sr-only">
+                                                Dodaj račun –{' '}
+                                            </span>
+                                            {label}
+                                        </span>
+                                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                                            {providerDescriptions[name]}
+                                        </span>
+                                    </span>
+                                    <Add
+                                        className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                                        aria-hidden
+                                    />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
         </div>
     );
 }

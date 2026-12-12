@@ -65,10 +65,23 @@ test('follows deep links, search, history and unsaved edits', async ({
     await mount(<SettingsLayoutStory />);
     const panel = page.locator('[data-gredice-admin-nav-panel]');
     const integrations = panel.getByRole('link', { name: 'Integracije' });
-    const draft = page.getByRole('textbox', { name: 'Integracije' });
+    const draft = page.getByRole('textbox', { name: 'ID kalendara' });
+    await expect(draft).toBeHidden();
+    await expect(
+        page.getByRole('link', { name: /Dodaj račun – / }),
+    ).toHaveCount(9);
+    await expect(
+        page.getByRole('link', { name: /Dodaj račun – Instagram/ }),
+    ).toHaveAttribute(
+        'href',
+        '/admin/settings/integrations/social/instagram/install',
+    );
+    await page.getByText('Google kalendar', { exact: true }).click();
     await expect(integrations).toHaveAttribute('aria-current', 'location');
     await draft.fill('nedovršeno');
     const search = panel.getByRole('searchbox');
+    await search.fill('instagram');
+    await expect(integrations).toBeVisible();
     await search.fill('postavke slack');
     await search.press('Enter');
     await expect(page).toHaveURL(/#notification-settings$/);

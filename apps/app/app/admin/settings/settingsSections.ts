@@ -1,4 +1,5 @@
 import { KnownPages } from '../../../src/KnownPages';
+import { socialProviderDefinitions } from '../../../src/social/providers/definitions';
 
 // Existing links, including the Slack redirect, use these fragment ids.
 export const settingsSections = {
@@ -20,7 +21,7 @@ export const settingsSections = {
     integrations: {
         id: 'integration-settings',
         title: 'Integracije',
-        keywords: 'Google kalendar društvene platforme',
+        keywords: `Google kalendar društvene platforme mreže objave ${socialProviderDefinitions.map(({ label }) => label).join(' ')}`,
     },
     notifications: {
         id: 'notification-settings',
