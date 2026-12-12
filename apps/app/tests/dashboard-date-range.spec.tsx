@@ -95,3 +95,23 @@ test('single-day statistics render one daily row', async ({ mount }) => {
     await expect(table.locator('tbody tr')).toHaveCount(1);
     await expect(table.locator('tbody td')).toHaveText('1');
 });
+
+test('dashboard destinations are keyboard-accessible links', async ({
+    mount,
+}) => {
+    const dashboard = await mount(<AdminDashboardHarness />);
+    for (const [name, href] of [
+        [/^Računi /, '/admin/accounts'],
+        [/^Korisnici /, '/admin/users'],
+        [/^Raspored$/, '/admin/schedule'],
+        [/^Registracije$/, '/admin/statistics/users'],
+    ] as const) {
+        const link = dashboard.getByRole('link', { name });
+        await expect(link).toHaveAttribute('href', href);
+        await link.focus();
+        await expect(link).toBeFocused();
+    }
+    await expect(
+        dashboard.getByRole('link', { name: /^(Blokovi|Događaji)/ }),
+    ).toHaveCount(0);
+});

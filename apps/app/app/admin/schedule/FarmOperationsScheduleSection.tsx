@@ -104,10 +104,6 @@ export function FarmOperationsScheduleSection({
     }
 
     const dayOperations = scheduledOperations
-        .filter(
-            (operation) =>
-                operation.farmId === farm.id && operation.raisedBedId === null,
-        )
         .map((operation) => ({
             ...operation,
             ...getOperationPatch(operation.id),

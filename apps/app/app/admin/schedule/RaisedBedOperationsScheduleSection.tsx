@@ -41,6 +41,7 @@ import {
     createOperationAssignedUsers,
     parseScheduledDateInput,
 } from './scheduleOptimisticHelpers';
+import type { scheduleBedOperations } from './schedulePresentation';
 import {
     canAcceptOperationTask,
     getOperationDurationMinutes,
@@ -53,7 +54,6 @@ import {
     scheduleGroupHeaderClassName,
     scheduleGroupTasksClassName,
 } from './scheduleShared';
-import type { Operation, RaisedBed } from './types';
 import { useOptimisticScheduleActions } from './useOptimisticScheduleActions';
 import { VerifyOperationModal } from './VerifyOperationModal';
 
@@ -61,9 +61,8 @@ interface RaisedBedOperationsScheduleSectionProps {
     dateKey: string;
     timeZone: string;
     physicalId: string;
-    raisedBeds: RaisedBed[];
-    scheduledOperations: Operation[];
-    plantSorts: EntityStandardized[] | null | undefined;
+    firstBedId: number;
+    scheduledOperations: ReturnType<typeof scheduleBedOperations>;
     operationsData: EntityStandardized[] | null | undefined;
     assignableFarmUsersByOperationId: Record<
         number,
@@ -75,24 +74,15 @@ export function RaisedBedOperationsScheduleSection({
     dateKey,
     timeZone,
     physicalId,
-    raisedBeds,
+    firstBedId,
     scheduledOperations,
-    plantSorts,
     operationsData,
     assignableFarmUsersByOperationId,
 }: RaisedBedOperationsScheduleSectionProps) {
     const { getOperationPatch, runOptimisticAction } =
         useOptimisticScheduleActions();
 
-    if (raisedBeds.length === 0) {
-        return null;
-    }
-
-    const sortedRaisedBeds = [...raisedBeds].sort((a, b) => a.id - b.id);
-    const firstRaisedBed = sortedRaisedBeds.at(0);
-    const raisedBedDetailsLink = firstRaisedBed
-        ? KnownPages.RaisedBed(firstRaisedBed.id)
-        : null;
+    const raisedBedDetailsLink = KnownPages.RaisedBed(firstBedId);
 
     const operationDataById = new Map<number, EntityStandardized>();
     if (operationsData) {
@@ -101,62 +91,10 @@ export function RaisedBedOperationsScheduleSection({
         }
     }
 
-    const dayOperations = scheduledOperations
-        .filter(
-            (operation) =>
-                operation.raisedBedId !== null &&
-                sortedRaisedBeds.some(
-                    (raisedBed) => raisedBed.id === operation.raisedBedId,
-                ),
-        )
-        .map((operation) => {
-            const field = operation.raisedBedFieldId
-                ? sortedRaisedBeds
-                      .flatMap((raisedBed) => raisedBed.fields)
-                      .find(
-                          (raisedBedField) =>
-                              raisedBedField.id === operation.raisedBedFieldId,
-                      )
-                : undefined;
-            const planting = sortedRaisedBeds
-                .flatMap((bed) => bed.plantings ?? [])
-                .find((planting) => planting.id === operation.plantingId);
-            const plantSortId = planting?.plantSortId ?? field?.plantSortId;
-            const sort = plantSortId
-                ? plantSorts?.find((plantSort) => plantSort.id === plantSortId)
-                : null;
-
-            const physicalPositionIndex = planting
-                ? planting.memberships
-                      .filter(
-                          (membership) =>
-                              !membership.isDeleted &&
-                              !membership.raisedBedField.isDeleted,
-                      )
-                      .map(
-                          (membership) =>
-                              membership.raisedBedField.positionIndex + 1,
-                      )
-                      .sort((a, b) => a - b)
-                      .join(', ')
-                : field
-                  ? (field.positionIndex + 1).toString()
-                  : '';
-
-            return {
-                ...operation,
-                ...getOperationPatch(operation.id),
-                physicalPositionIndex,
-                sort,
-            };
-        })
-        .sort((a, b) =>
-            a.physicalPositionIndex.localeCompare(
-                b.physicalPositionIndex,
-                undefined,
-                { numeric: true },
-            ),
-        );
+    const dayOperations = scheduledOperations.map((operation) => ({
+        ...operation,
+        ...getOperationPatch(operation.id),
+    }));
 
     const operationsToApprove = dayOperations
         .filter(
@@ -169,7 +107,7 @@ export function RaisedBedOperationsScheduleSection({
             const operationData = operationDataById.get(operation.entityId);
             const isFullRaisedBed =
                 operationData?.attributes?.application === 'raisedBedFull';
-            const label = `${isFullRaisedBed || !operation.physicalPositionIndex ? '' : `${operation.physicalPositionIndex} - `}${operationData?.information?.label ?? operation.entityId}${operation.sort ? `: ${operation.sort.information?.name ?? 'Nepoznato'}` : ''}`;
+            const label = `${isFullRaisedBed || !operation.physicalPositionIndex ? '' : `${operation.physicalPositionIndex} - `}${operationData?.information?.label ?? operation.entityId}${operation.plantName !== null ? `: ${operation.plantName}` : ''}`;
 
             return {
                 id: operation.id,
@@ -294,7 +232,7 @@ export function RaisedBedOperationsScheduleSection({
                     const isFullRaisedBed =
                         operationData?.attributes?.application ===
                         'raisedBedFull';
-                    const operationLabel = `${isFullRaisedBed || !operation.physicalPositionIndex ? '' : `${operation.physicalPositionIndex} - `}${operationData?.information?.label ?? operation.entityId}${operation.sort ? `: ${operation.sort.information?.name ?? 'Nepoznato'}` : ''}`;
+                    const operationLabel = `${isFullRaisedBed || !operation.physicalPositionIndex ? '' : `${operation.physicalPositionIndex} - `}${operationData?.information?.label ?? operation.entityId}${operation.plantName !== null ? `: ${operation.plantName}` : ''}`;
 
                     const operationPendingVerification =
                         isOperationPendingVerification(operation.status);

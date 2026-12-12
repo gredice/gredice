@@ -1,4 +1,4 @@
-import { getAccounts } from '@gredice/storage';
+import { getAdminAccountList } from '@gredice/storage';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -7,20 +7,9 @@ import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDat
 import { KnownPages } from '../../../src/KnownPages';
 
 export async function AccountsTable({ from }: { from?: Date | null }) {
-    // Get all accounts
-    const allAccounts = await getAccounts();
+    const accounts = await getAdminAccountList(from);
 
-    // Apply filters
-    let filteredAccounts = allAccounts;
-
-    // Apply date filter
-    if (from) {
-        filteredAccounts = filteredAccounts.filter((account) => {
-            return account.createdAt && account.createdAt >= from;
-        });
-    }
-
-    if (filteredAccounts.length === 0) {
+    if (accounts.length === 0) {
         return (
             <div className="p-4">
                 <NoDataPlaceholder>Nema računa</NoDataPlaceholder>
@@ -30,7 +19,7 @@ export async function AccountsTable({ from }: { from?: Date | null }) {
 
     return (
         <ul className="min-w-0 divide-y">
-            {filteredAccounts.map((account) => {
+            {accounts.map((account) => {
                 const user = account.accountUsers.at(0)?.user;
                 const username = user?.displayName || user?.userName || 'N/A';
 
@@ -43,6 +32,7 @@ export async function AccountsTable({ from }: { from?: Date | null }) {
                             <Stack spacing={1} className="min-w-0">
                                 {user ? (
                                     <Link
+                                        prefetch={false}
                                         href={KnownPages.User(user.id)}
                                         className="min-w-0 truncate text-sm font-medium text-primary underline-offset-4 hover:underline"
                                     >
@@ -71,6 +61,7 @@ export async function AccountsTable({ from }: { from?: Date | null }) {
                                 >
                                     <span className="shrink-0">ID</span>
                                     <Link
+                                        prefetch={false}
                                         href={KnownPages.Account(account.id)}
                                         title={account.id}
                                         className="min-w-0 truncate font-mono text-primary underline-offset-4 hover:underline"

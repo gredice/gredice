@@ -29,7 +29,6 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { UserAvatar } from '@gredice/ui/UserAvatar';
 import { useMemo, useRef, useState } from 'react';
-import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
 import {
     assignSelectedPlantingTaskAction,
     blockSelectedPlantingTaskAction,
@@ -452,13 +451,13 @@ export function SelectedPlantingScheduleTaskRow({
     farmUsers,
     item,
     physicalId,
-    plantSort,
+    coverUrl,
     timeZone,
 }: {
     farmUsers: readonly RaisedBedFieldAssignableFarmUser[];
     item: AdminSelectedPlantingScheduleItem;
     physicalId: string;
-    plantSort: EntityStandardized | undefined;
+    coverUrl?: string;
     timeZone: string;
 }) {
     const runSelectedAction = useSelectedPlantingScheduleAction(item.identity);
@@ -504,7 +503,7 @@ export function SelectedPlantingScheduleTaskRow({
                     )}
                     <SchedulePlantVisual
                         label={item.label}
-                        plantSort={plantSort}
+                        coverUrl={coverUrl}
                     />
                     <div className="min-w-0 flex-1">
                         <Typography

@@ -5,6 +5,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { RaisedBedPlantingScheduleSection } from './RaisedBedPlantingScheduleSection';
 import { ScheduleDayPlantingsBulkActions } from './ScheduleDayPlantingsBulkActions';
 import { getScheduleDayData, getSchedulePlantSorts } from './scheduleData';
+import { scheduleBedFields } from './schedulePresentation';
 import {
     activePlantCycleEventId,
     activePlantCycleVersionEventId,
@@ -205,7 +206,7 @@ export async function ScheduleDayPlantingsSection({
             </Row>
             {raisedBedGroups.map(({ key, physicalId, raisedBeds: beds }) => {
                 const bedIds = new Set(beds.map((bed) => bed.id));
-                const firstBedId = beds.at(0)?.id;
+                const firstBedId = beds[0].id;
                 const selectedPlantingItems =
                     scheduledSelectedPlantings.flatMap(
                         ({ planting, raisedBedId }) => {
@@ -231,10 +232,9 @@ export async function ScheduleDayPlantingsSection({
                                                 : 10),
                                     ];
                                 });
-                            const plantName = plantSorts?.find(
-                                (plantSort) =>
-                                    plantSort.id === planting.plantSortId,
-                            )?.information?.name;
+                            const plantName = plantSorts.get(
+                                planting.plantSortId,
+                            )?.name;
                             const item = buildAdminSelectedPlantingScheduleItem(
                                 {
                                     physicalPositionNumbers,
@@ -243,7 +243,16 @@ export async function ScheduleDayPlantingsSection({
                                     raisedBedId,
                                 },
                             );
-                            return item ? [item] : [];
+                            return item
+                                ? [
+                                      {
+                                          ...item,
+                                          coverUrl: plantSorts.get(
+                                              item.identity.expectedPlantSortId,
+                                          )?.coverUrl,
+                                      },
+                                  ]
+                                : [];
                         },
                     );
                 return (
@@ -252,10 +261,13 @@ export async function ScheduleDayPlantingsSection({
                         dateKey={dateKey}
                         timeZone={timeZone}
                         physicalId={physicalId}
-                        raisedBeds={beds}
-                        scheduledFields={scheduledFields}
+                        firstBedId={firstBedId}
+                        scheduledFields={scheduleBedFields(
+                            beds,
+                            scheduledFields,
+                            plantSorts,
+                        )}
                         scheduledSelectedPlantings={selectedPlantingItems}
-                        plantSorts={plantSorts}
                         assignableFarmUsersByRaisedBedFieldId={
                             assignableFarmUsersByRaisedBedFieldId
                         }

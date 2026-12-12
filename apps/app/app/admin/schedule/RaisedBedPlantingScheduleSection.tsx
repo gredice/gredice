@@ -11,7 +11,6 @@ import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
 import { KnownPages } from '../../../src/KnownPages';
 import {
     acceptRaisedBedFieldAction,
@@ -36,6 +35,7 @@ import { SchedulePlantVisual } from './ScheduleTaskVisual';
 import { SelectedPlantingScheduleTaskRow } from './SelectedPlantingScheduleTaskRow';
 import { resolveScheduleFormVersion } from './scheduleActionQueue';
 import { parseScheduledDateInput } from './scheduleOptimisticHelpers';
+import type { scheduleBedFields } from './schedulePresentation';
 import {
     activePlantCycleEventId,
     activePlantCycleVersionEventId,
@@ -50,7 +50,7 @@ import {
     scheduleGroupTasksClassName,
 } from './scheduleShared';
 import type { AdminSelectedPlantingScheduleItem } from './selectedPlantingSchedulePresentation';
-import type { RaisedBed, RaisedBedField } from './types';
+import type { RaisedBedField } from './types';
 import { useOptimisticScheduleActions } from './useOptimisticScheduleActions';
 import { VerifyPlantingModal } from './VerifyPlantingModal';
 
@@ -58,10 +58,11 @@ interface RaisedBedPlantingScheduleSectionProps {
     dateKey: string;
     timeZone: string;
     physicalId: string;
-    raisedBeds: RaisedBed[];
-    scheduledFields: RaisedBedField[];
-    scheduledSelectedPlantings: AdminSelectedPlantingScheduleItem[];
-    plantSorts: EntityStandardized[] | null | undefined;
+    firstBedId: number;
+    scheduledFields: ReturnType<typeof scheduleBedFields>;
+    scheduledSelectedPlantings: (AdminSelectedPlantingScheduleItem & {
+        coverUrl?: string;
+    })[];
     assignableFarmUsersByRaisedBedFieldId: Record<
         number,
         RaisedBedFieldAssignableFarmUser[]
@@ -110,51 +111,18 @@ export function RaisedBedPlantingScheduleSection({
     dateKey,
     timeZone,
     physicalId,
-    raisedBeds,
+    firstBedId,
     scheduledFields,
-    scheduledSelectedPlantings,
-    plantSorts,
+    scheduledSelectedPlantings: selectedPlantingTasks,
     assignableFarmUsersByRaisedBedFieldId,
 }: RaisedBedPlantingScheduleSectionProps) {
     const { getFieldPatch, runOptimisticAction } =
         useOptimisticScheduleActions();
 
-    if (raisedBeds.length === 0) {
-        return null;
-    }
-
-    const sortedRaisedBeds = [...raisedBeds].sort((a, b) => a.id - b.id);
-    const firstRaisedBed = sortedRaisedBeds.at(0);
-    const raisedBedDetailsLink = firstRaisedBed
-        ? KnownPages.RaisedBed(firstRaisedBed.id)
-        : null;
-
+    const raisedBedDetailsLink = KnownPages.RaisedBed(firstBedId);
     const dayFields = scheduledFields
-        .filter((field) =>
-            sortedRaisedBeds.some(
-                (raisedBed) => raisedBed.id === field.raisedBedId,
-            ),
-        )
-        .map((field) => {
-            const optimisticPatch = getFieldPatch(field.id);
-            return {
-                ...field,
-                ...optimisticPatch,
-                physicalPositionIndex: sortedRaisedBeds
-                    .at(0)
-                    ?.fields.find(
-                        (raisedBedField) => raisedBedField.id === field.id,
-                    )
-                    ? field.positionIndex + 1
-                    : field.positionIndex + 10,
-            };
-        })
-        .filter((field) => !field.isDeleted)
-        .sort((a, b) => a.physicalPositionIndex - b.physicalPositionIndex);
-
-    const selectedPlantingTasks = scheduledSelectedPlantings.filter((item) =>
-        sortedRaisedBeds.some((raisedBed) => raisedBed.id === item.raisedBedId),
-    );
+        .map((field) => ({ ...field, ...getFieldPatch(field.id) }))
+        .filter((field) => !field.isDeleted);
 
     const fieldsToApprove = dayFields
         .filter(
@@ -170,14 +138,11 @@ export function RaisedBedPlantingScheduleSection({
             if (!taskIdentity) {
                 return [];
             }
-            const sortData = plantSorts?.find(
-                (plantSort) => plantSort.id === field.plantSortId,
-            );
+            const sortData = field.plantSort;
             const numberOfPlants =
                 Math.floor(
                     FIELD_SIZE_CM /
-                        (sortData?.information?.plant?.attributes
-                            ?.seedingDistance || FIELD_SIZE_CM),
+                        (sortData?.seedingDistance || FIELD_SIZE_CM),
                 ) ** 2;
 
             return {
@@ -188,7 +153,7 @@ export function RaisedBedPlantingScheduleSection({
                 label: getSowingTaskLabel({
                     physicalPositionIndex: field.physicalPositionIndex,
                     plantName: field.plantSortId
-                        ? (sortData?.information?.name ?? 'Nepoznato')
+                        ? (sortData?.name ?? 'Nepoznato')
                         : 'Nepoznato',
                     sowingLocation: field.sowingLocation,
                     totalPlants: numberOfPlants,
@@ -320,14 +285,11 @@ export function RaisedBedPlantingScheduleSection({
                     </Typography>
                 )}
                 {dayFields.map((field) => {
-                    const sortData = plantSorts?.find(
-                        (plantSort) => plantSort.id === field.plantSortId,
-                    );
+                    const sortData = field.plantSort;
                     const numberOfPlants =
                         Math.floor(
                             FIELD_SIZE_CM /
-                                (sortData?.information?.plant?.attributes
-                                    ?.seedingDistance || FIELD_SIZE_CM),
+                                (sortData?.seedingDistance || FIELD_SIZE_CM),
                         ) ** 2;
                     const taskIdentity = getPlantingTaskIdentity(field);
 
@@ -360,7 +322,7 @@ export function RaisedBedPlantingScheduleSection({
                     const fieldLabel = getSowingTaskLabel({
                         physicalPositionIndex: field.physicalPositionIndex,
                         plantName: field.plantSortId
-                            ? (sortData?.information?.name ?? 'Nepoznato')
+                            ? (sortData?.name ?? 'Nepoznato')
                             : 'Nepoznato',
                         sowingLocation: field.sowingLocation,
                         totalPlants: numberOfPlants,
@@ -506,7 +468,7 @@ export function RaisedBedPlantingScheduleSection({
                                         <Checkbox disabled />
                                     )}
                                     <SchedulePlantVisual
-                                        plantSort={sortData}
+                                        coverUrl={sortData?.coverUrl}
                                         label={fieldLabel}
                                     />
                                     <Typography
@@ -685,7 +647,7 @@ export function RaisedBedPlantingScheduleSection({
                                                     field.plantScheduledDate,
                                             }}
                                             fieldLabel={
-                                                sortData?.information?.name ??
+                                                sortData?.name ??
                                                 field.plantSortId?.toString() ??
                                                 '?'
                                             }
@@ -807,11 +769,7 @@ export function RaisedBedPlantingScheduleSection({
                         item={item}
                         key={`selected-planting-${item.plantingId.toString()}`}
                         physicalId={physicalId}
-                        plantSort={plantSorts?.find(
-                            (plantSort) =>
-                                plantSort.id ===
-                                item.identity.expectedPlantSortId,
-                        )}
+                        coverUrl={item.coverUrl}
                         timeZone={timeZone}
                     />
                 ))}
