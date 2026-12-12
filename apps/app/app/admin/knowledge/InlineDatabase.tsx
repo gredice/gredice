@@ -1,0 +1,87 @@
+'use client';
+import { Button } from '@gredice/ui/Button';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { DatabaseWorkspace } from './DatabaseWorkspace';
+import { type EmbeddedData, useKnowledgeContext } from './knowledgeHooks';
+
+export function InlineDatabase({ id }: { id: string }) {
+    const context = useKnowledgeContext();
+    const row = context?.rows.find(
+        (r) => r.id === id && r.isDatabase && !r.isPlanner,
+    );
+    const [loaded, setLoaded] = useState<{
+        attempt: number;
+        data: EmbeddedData | null;
+    }>();
+    const [attempt, setAttempt] = useState(0);
+    const data = loaded?.attempt === attempt ? loaded.data : undefined;
+    const sectionId = context?.sectionId;
+    const load = context?.loadDatabaseAction;
+    const valid = !!row && id !== context?.currentId;
+    const rows = context?.rows;
+    useEffect(() => {
+        if (!load || !sectionId || !valid || !rows) return;
+        let active = true;
+        void load(sectionId, id)
+            .then((result) => {
+                if (active) setLoaded({ attempt, data: result });
+            })
+            .catch(() => {
+                if (active) setLoaded({ attempt, data: null });
+            });
+        return () => {
+            active = false;
+        };
+    }, [load, sectionId, id, valid, rows, attempt]);
+    if (!context || !valid)
+        return (
+            <span className="text-sm text-muted-foreground">
+                Baza podataka nije dostupna.
+            </span>
+        );
+    return (
+        <div
+            contentEditable={false}
+            className="not-prose my-4 min-w-0 space-y-2"
+            data-knowledge-database=""
+        >
+            <Link
+                href={`${context.base}/${id}`}
+                className="font-semibold hover:underline"
+                prefetch={false}
+            >
+                {row.title} ↗
+            </Link>
+            {data?.parent.id === id &&
+            data.parent.sectionId === context.sectionId ? (
+                <DatabaseWorkspace
+                    key={id}
+                    parent={data.parent}
+                    initialRows={data.rows}
+                    base={context.base}
+                    today={context.today}
+                    canEdit={context.canEdit}
+                    relations={context.rows.map(({ id, title }) => ({
+                        id,
+                        title,
+                    }))}
+                    saveAction={context.saveAction}
+                    trashAction={context.trashAction}
+                />
+            ) : data === null ? (
+                <Button
+                    size="sm"
+                    variant="plain"
+                    onClick={() => setAttempt((a) => a + 1)}
+                >
+                    Učitaj ponovno
+                </Button>
+            ) : (
+                <p className="text-xs text-muted-foreground">
+                    Učitavanje baze…
+                </p>
+            )}
+        </div>
+    );
+}

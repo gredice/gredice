@@ -5,11 +5,15 @@ import type {
     KnowledgeSave,
 } from '@gredice/storage/knowledge';
 
-export type Summary = Omit<KnowledgeItem, 'body' | 'fields' | 'updatedBy'>;
+export type Summary = Omit<KnowledgeItem, 'body' | 'fields' | 'updatedBy'> & {
+    isDatabase?: boolean;
+    isPlanner?: boolean;
+    icon?: string;
+};
 export type KnowledgeQuery = Record<string, string | string[] | undefined>;
 export const kindLabels: Record<KnowledgeKind, string> = {
     page: 'Stranica',
-    archive: 'Arhiva',
+    archive: 'Baza podataka',
     project: 'Projekt',
     social: 'Plan objave',
 };

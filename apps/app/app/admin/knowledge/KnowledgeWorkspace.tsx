@@ -1,25 +1,40 @@
+import { createHash } from 'node:crypto';
+import { timeZoneDayKey } from '@gredice/js/dates';
 import {
     listKnowledge,
     listKnowledgeFiles,
     listKnowledgeMembers,
+    listKnowledgePeople,
     listKnowledgeTable,
     readKnowledge,
 } from '@gredice/storage';
-import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
+import { knowledgePlanner } from '@gredice/storage/knowledge';
 import { cx } from '@gredice/ui/utils';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AdminPageHeader } from '../../../components/admin/navigation';
-import { KnownPages } from '../../../src/KnownPages';
-import { searchKnowledge } from './actions';
-import { knowledgeActor } from './data';
+import { scopePlanner } from '../projects/boardModel';
+import { Projects } from '../projects/Projects';
+import { SocialPlanner } from '../social-planner/SocialPlanner';
+import {
+    duplicateKnowledge,
+    loadKnowledgeDatabase,
+    moveKnowledge,
+    renameKnowledge,
+    reorderKnowledge,
+    saveKnowledge,
+    searchKnowledge,
+    trashKnowledge,
+} from './actions';
+import { DatabaseWorkspace } from './DatabaseWorkspace';
+import { getPlannerData, knowledgeActor } from './data';
+import { databaseFor } from './databaseModel';
+import { KnowledgeContextProvider } from './KnowledgeContext';
 import { KnowledgeCreate } from './KnowledgeCreate';
+import { KnowledgeDiscussion } from './KnowledgeDiscussion';
 import { KnowledgeDocument } from './KnowledgeDocument';
 import { KnowledgeFiles } from './KnowledgeFiles';
-import { KnowledgeSearch } from './KnowledgeSearch';
-import { KnowledgeTable } from './KnowledgeTable';
-import { KnowledgeTree } from './KnowledgeTree';
+import { KnowledgeShell } from './KnowledgeShell';
 import {
     ancestors,
     type KnowledgeQuery,
@@ -57,6 +72,7 @@ export async function KnowledgeWorkspace({
     const section =
         detail?.section ??
         sections.find((s) => s.id === query.section) ??
+        sections.find((s) => items.some((item) => item.sectionId === s.id)) ??
         sections[0];
     if (!section)
         return (
@@ -71,115 +87,123 @@ export async function KnowledgeWorkspace({
             : [...inSection]
                   .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
                   .slice(0, 15);
+    const item = detail?.item;
     const canEdit =
-        section.canEdit && (actor.admin || detail?.item.kind === 'page');
-    const [files, members, table] = await Promise.all([
-        view === 'files' ||
-        (detail && canEdit && detail.item.kind !== 'archive')
+        section.canEdit &&
+        (actor.admin || item?.kind === 'page' || item?.kind === 'archive');
+    const record = item?.kind === 'archive' && !!item.fields.properties;
+    const containerId =
+        item?.kind === 'archive'
+            ? record
+                ? item.parentId
+                : item.id
+            : item?.fields.linkedDatabaseId;
+    const [files, members, table, container, people] = await Promise.all([
+        view === 'files' || (detail && canEdit)
             ? listKnowledgeFiles(actor, section.id)
             : [],
         view === 'settings' && section.canManage
             ? listKnowledgeMembers(actor, section.id)
             : undefined,
-        detail ? listKnowledgeTable(actor, detail.item.id) : [],
+        containerId ? listKnowledgeTable(actor, containerId) : [],
+        containerId && containerId !== id
+            ? readKnowledge(actor, containerId)
+            : containerId
+              ? detail
+              : null,
+        detail && !detail.item.trashedAt
+            ? listKnowledgePeople(actor, section.id)
+            : [],
     ]);
-    const links = [
-        ['recent', 'Nedavno'],
-        ['files', 'Datoteke'],
-        ...(section.canEdit ? [['trash', 'Smeće']] : []),
-        ...(admin ? [['settings', 'Prostori i pristup']] : []),
-    ];
+    const database =
+        container?.item.sectionId === section.id &&
+        container.item.kind === 'archive' &&
+        !container.item.trashedAt &&
+        !container.item.fields.properties
+            ? container.item
+            : undefined;
+    const planner = database && knowledgePlanner(database);
+    const scoped =
+        planner && actor.admin
+            ? scopePlanner(await getPlannerData(planner), section.id)
+            : undefined;
+    const today = timeZoneDayKey(new Date(), 'Europe/Zagreb');
+    const siblings = new Map(
+        table.map((row) => [row.id, row.fields.properties]),
+    );
+    const relations = inSection.map(({ id, title }) => ({
+        id,
+        title,
+        properties: record ? siblings.get(id) : undefined,
+    }));
+    const preferenceScope = createHash('sha256')
+        .update(JSON.stringify([actor.userId, section.id]))
+        .digest('hex');
     const children = detail
         ? inSection.filter(
-              (row) => row.parentId === id && row.kind !== 'archive',
+              (row) =>
+                  row.parentId === id &&
+                  (row.kind !== 'archive' || row.isDatabase),
           )
         : [];
     return (
-        <div className="ph-no-capture @container/wiki min-w-0 space-y-4">
-            {admin && <AdminPageHeader />}
-            <header className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-xl font-semibold">
-                    <Link href={base}>Baza znanja</Link>
-                </h1>
-                <div className="flex flex-wrap items-center gap-2">
-                    {admin && (
-                        <>
-                            <Button
-                                className="hidden @lg/wiki:inline-flex"
-                                variant="outlined"
-                                href={KnownPages.Projects}
-                            >
-                                Projekti
-                            </Button>
-                            <Button
-                                className="hidden @lg/wiki:inline-flex"
-                                variant="outlined"
-                                href={KnownPages.SocialPlanner}
-                            >
-                                Planer objava
-                            </Button>
-                        </>
-                    )}
-                    {section.canEdit && (
-                        <KnowledgeCreate
-                            sectionId={section.id}
-                            base={base}
-                            related={related}
-                        />
-                    )}
-                </div>
-            </header>
-            <KnowledgeSearch
-                key={id ?? section.id + view}
-                base={base}
-                searchAction={searchKnowledge}
-            />
-            <div className="grid min-w-0 gap-4 @3xl/wiki:grid-cols-[15rem_minmax(0,1fr)]">
-                <aside className="min-w-0 space-y-3">
-                    <div className="flex flex-wrap gap-1">
-                        {sections.map((s) => (
-                            <Link
-                                className={cx(
-                                    'break-all rounded-md border px-2 py-1 text-sm',
-                                    section.id === s.id &&
-                                        'bg-accent text-accent-foreground font-semibold',
-                                )}
-                                href={`${base}?section=${s.id}${related ? `&related=${encodeURIComponent(related)}` : ''}`}
-                                key={s.id}
-                            >
-                                {s.name}
-                            </Link>
-                        ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                        {section.restricted
-                            ? 'Ograničen pristup'
-                            : 'Administratori i članovi'}{' '}
-                        · {section.canEdit ? 'Uređivanje' : 'Čitanje'}
-                    </p>
-                    <nav aria-label="Prikazi" className="flex flex-wrap gap-1">
-                        {links.map(([key, label]) => (
-                            <Link
-                                key={key}
-                                className={cx(
-                                    'rounded-md px-2 py-1 text-sm hover:bg-muted',
-                                    view === key && 'bg-muted font-semibold',
-                                )}
-                                href={`${base}?section=${section.id}&view=${key}`}
-                            >
-                                {label}
-                            </Link>
-                        ))}
-                    </nav>
-                    <KnowledgeTree
-                        key={section.id}
-                        rows={inSection}
-                        selected={id}
-                        base={base}
-                    />
-                </aside>
-                <Card className="min-w-0">
-                    <CardContent className="space-y-4">
+        <KnowledgeContextProvider
+            base={base}
+            rows={inSection}
+            sectionId={section.id}
+            today={today}
+            files={files}
+            people={people}
+            canEdit={section.canEdit}
+            saveAction={saveKnowledge}
+            trashAction={trashKnowledge}
+            loadDatabaseAction={loadKnowledgeDatabase}
+            currentId={id}
+        >
+            <div className="ph-no-capture min-w-0">
+                {admin && <AdminPageHeader />}
+                <KnowledgeShell
+                    key={preferenceScope}
+                    preferenceScope={preferenceScope}
+                    base={base}
+                    sections={sections}
+                    section={section}
+                    selected={id}
+                    view={view}
+                    rows={inSection}
+                    related={related}
+                    moveAction={section.canEdit ? moveKnowledge : undefined}
+                    reorderAction={
+                        section.canEdit ? reorderKnowledge : undefined
+                    }
+                    commands={
+                        section.canEdit
+                            ? {
+                                  rename: renameKnowledge,
+                                  duplicate: duplicateKnowledge,
+                                  trash: trashKnowledge,
+                              }
+                            : undefined
+                    }
+                    searchAction={searchKnowledge}
+                    createSlot={
+                        section.canEdit ? (
+                            <KnowledgeCreate
+                                base={base}
+                                sectionId={section.id}
+                                related={related}
+                            />
+                        ) : undefined
+                    }
+                >
+                    <div
+                        className={cx(
+                            'mx-auto min-w-0 space-y-4 pb-8',
+                            detail &&
+                                !database &&
+                                'max-w-[52rem] has-[[data-knowledge-wide=true]]:max-w-none',
+                        )}
+                    >
                         {related && view === 'recent' && (
                             <p className="break-all text-sm">
                                 Nova stranica sadržavat će vezu na {related}.
@@ -230,16 +254,92 @@ export async function KnowledgeWorkspace({
                                     files={files}
                                     canEdit={canEdit}
                                     editing={query.edit === '1'}
+                                    databaseColumns={
+                                        database && record
+                                            ? databaseFor(
+                                                  database,
+                                                  table.length
+                                                      ? table
+                                                      : [detail.item],
+                                              ).columns
+                                            : undefined
+                                    }
+                                    relationRows={
+                                        record ? relations : undefined
+                                    }
                                 />
                                 {!detail.item.trashedAt && (
                                     <>
-                                        {section.canEdit && (
-                                            <KnowledgeCreate
-                                                base={base}
-                                                sectionId={section.id}
-                                                parentId={detail.item.id}
-                                            />
+                                        {database && !record && (
+                                            <>
+                                                {database.id !== id && (
+                                                    <h2 className="font-semibold">
+                                                        <Link
+                                                            href={`${base}/${database.id}`}
+                                                            className="hover:underline"
+                                                        >
+                                                            {database.title} ↗
+                                                        </Link>
+                                                    </h2>
+                                                )}
+                                                {planner === 'project' &&
+                                                scoped ? (
+                                                    <Projects
+                                                        items={scoped.items}
+                                                        sections={
+                                                            scoped.sections
+                                                        }
+                                                        scoped
+                                                        today={today}
+                                                    />
+                                                ) : planner === 'social' &&
+                                                  scoped ? (
+                                                    <SocialPlanner
+                                                        {...scoped}
+                                                        scoped
+                                                        today={today}
+                                                    />
+                                                ) : !planner ? (
+                                                    <DatabaseWorkspace
+                                                        key={database.id}
+                                                        parent={database}
+                                                        initialRows={table}
+                                                        canEdit={
+                                                            section.canEdit
+                                                        }
+                                                        base={base}
+                                                        relations={relations}
+                                                        today={today}
+                                                        saveAction={
+                                                            saveKnowledge
+                                                        }
+                                                        trashAction={
+                                                            trashKnowledge
+                                                        }
+                                                    />
+                                                ) : null}
+                                            </>
                                         )}
+                                        {item?.fields.linkedDatabaseId &&
+                                            !database && (
+                                                <p className="text-sm text-muted-foreground">
+                                                    Povezana baza više nije
+                                                    dostupna.
+                                                </p>
+                                            )}
+                                        {section.canEdit && (
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <KnowledgeCreate
+                                                    base={base}
+                                                    sectionId={section.id}
+                                                    parentId={detail.item.id}
+                                                />
+                                            </div>
+                                        )}
+                                        <KnowledgeDiscussion
+                                            key={detail.item.id}
+                                            id={detail.item.id}
+                                        />
                                         {children.length > 0 && (
                                             <ul className="divide-y border-t">
                                                 {children.map((row) => (
@@ -255,10 +355,6 @@ export async function KnowledgeWorkspace({
                                                 ))}
                                             </ul>
                                         )}
-                                        <KnowledgeTable
-                                            rows={table}
-                                            base={base}
-                                        />
                                     </>
                                 )}
                             </>
@@ -318,9 +414,9 @@ export async function KnowledgeWorkspace({
                                 </ul>
                             </>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </KnowledgeShell>
             </div>
-        </div>
+        </KnowledgeContextProvider>
     );
 }

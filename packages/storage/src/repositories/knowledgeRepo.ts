@@ -12,11 +12,12 @@ import {
     sql,
 } from 'drizzle-orm';
 import { z } from 'zod';
-import type {
-    KnowledgeInput,
-    KnowledgeItem,
-    KnowledgeSave,
-    KnowledgeSection,
+import {
+    type KnowledgeInput,
+    type KnowledgeItem,
+    type KnowledgeSave,
+    knowledgePlanner,
+    knowledgeTitleKey,
 } from '../knowledge';
 import {
     knowledgeFiles as files,
@@ -28,13 +29,21 @@ import {
 } from '../schema';
 import { storage } from '../storage';
 import {
+    type Actor,
+    access,
+    type DB,
+    forbidden,
+    lockSection,
+    uuid,
+} from './knowledgeAccess';
+import {
     knowledgeHash,
     readKnowledgeObject,
     writeKnowledgeObject,
 } from './knowledgeObjects';
+import { positionPage, treeKey } from './knowledgeOrder';
 import {
-    defaultKnowledgeSection,
-    defaultSection,
+    knowledgePropertiesSchema,
     knowledgeSaveSchema,
     knowledgeSearchText,
     normalizeKnowledge,
@@ -44,97 +53,8 @@ import {
 
 export { KnowledgeError } from './knowledgeValidation';
 
-type DB = ReturnType<typeof storage>;
-type Actor = { userId: string; admin: boolean };
-const forbidden = 'Nemate pristup ovom prostoru.';
 const stale =
     'Sadržaj je u međuvremenu izmijenjen. Kopirajte svoje promjene i osvježite stranicu.';
-function uuid(value: string) {
-    requireKnowledge(z.uuid().safeParse(value).success);
-    return value;
-}
-
-async function access(db: DB, actor: Actor, sectionId?: string) {
-    const rows = await db
-        .select({
-            id: sections.id,
-            name: sections.name,
-            restricted: sections.restricted,
-            ownerId: sections.ownerId,
-            access: members.access,
-        })
-        .from(sections)
-        .leftJoin(
-            members,
-            and(
-                eq(members.sectionId, sections.id),
-                eq(members.userId, actor.userId),
-            ),
-        )
-        .where(
-            and(
-                sectionId ? eq(sections.id, uuid(sectionId)) : undefined,
-                or(
-                    isNotNull(members.userId),
-                    actor.admin
-                        ? or(
-                              eq(sections.restricted, false),
-                              eq(sections.ownerId, actor.userId),
-                          )
-                        : undefined,
-                ),
-            ),
-        )
-        .orderBy(asc(sections.name));
-    const list: KnowledgeSection[] = rows.map((row) => {
-        const canManage =
-            actor.admin &&
-            (row.ownerId === actor.userId ||
-                row.id === defaultKnowledgeSection);
-        return {
-            id: row.id,
-            name: row.name,
-            restricted: row.restricted,
-            canManage,
-            canEdit:
-                canManage ||
-                row.access === 'editor' ||
-                (!row.access && actor.admin && !row.restricted),
-        };
-    });
-    if (
-        actor.admin &&
-        (!sectionId || sectionId === defaultKnowledgeSection) &&
-        !list.some((s) => s.id === defaultKnowledgeSection)
-    ) {
-        list.unshift({
-            id: defaultKnowledgeSection,
-            name: defaultSection.name,
-            restricted: false,
-            canEdit: true,
-            canManage: true,
-        });
-    }
-    return list.sort(
-        (a, b) =>
-            Number(b.id === defaultKnowledgeSection) -
-            Number(a.id === defaultKnowledgeSection),
-    );
-}
-
-async function lockSection(db: DB, actor: Actor, id: string, manage = false) {
-    if (id === defaultKnowledgeSection && actor.admin)
-        await db.insert(sections).values(defaultSection).onConflictDoNothing();
-    const [locked] = await db
-        .select({ id: sections.id })
-        .from(sections)
-        .where(eq(sections.id, uuid(id)))
-        .for('update');
-    requireKnowledge(locked, forbidden);
-    const [section] = await access(db, actor, id);
-    requireKnowledge(manage ? section?.canManage : section?.canEdit, forbidden);
-}
-
 export async function createKnowledgeSection(
     actor: Actor,
     name: string,
@@ -246,7 +166,13 @@ export async function listKnowledge(
         .filter(Boolean);
     const rows = spaces.length
         ? await storage()
-              .select(summary)
+              .select({
+                  ...summary,
+                  treeOrder: sql<string | null>`${items.fields}->>'treeOrder'`,
+                  icon: sql<string | null>`${items.fields}->>'icon'`,
+                  isPlanner: sql<boolean>`coalesce(${items.kind}='archive' and ${items.fields}->'properties' is null and (${items.fields}->>'planner' in ('project','social') or (${items.fields}->'database' is null and ${items.body} in ('[Projekti](/admin/projects)', '[Planer objava](/admin/social-planner)'))),false)`,
+                  isDatabase: sql<boolean>`${items.kind}='archive' and ${items.fields}->'properties' is null`,
+              })
               .from(items)
               .where(
                   and(
@@ -266,7 +192,12 @@ export async function listKnowledge(
               )
               .orderBy(asc(items.position), asc(items.title), asc(items.id))
         : [];
-    return { sections: spaces, items: rows };
+    const ranked = rows.map(({ treeOrder, icon, ...row }) => ({
+        key: treeKey({ ...row, treeOrder }),
+        item: { ...row, ...(icon ? { icon } : {}) },
+    }));
+    ranked.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    return { sections: spaces, items: ranked.map(({ item }) => item) };
 }
 export async function listPlannerItems(
     actor: Actor,
@@ -357,10 +288,173 @@ async function checkParent(db: DB, item: KnowledgeInput, id: string) {
     }
 }
 
+// The first imported revision is immutable. Subsequent edits share the normal
+// document lock, optimistic version check, search update and revision log.
+async function validateRecord(
+    db: DB,
+    data: KnowledgeInput,
+    current: KnowledgeInput | undefined,
+) {
+    const values = data.fields.properties;
+    const old = current?.fields.properties;
+    if (current)
+        requireKnowledge(
+            !!values === !!old,
+            'Vrsta zapisa ne može se promijeniti.',
+        );
+    if (!values) {
+        const planner = current && knowledgePlanner(current);
+        requireKnowledge(
+            (current && !current.fields.database) || data.fields.database,
+            'Odaberite strukturu baze podataka.',
+        );
+        if (current?.fields.database)
+            requireKnowledge(
+                data.fields.database?.titleKey ===
+                    current.fields.database.titleKey,
+                'Izvorno svojstvo naslova nije moguće promijeniti.',
+            );
+        requireKnowledge(
+            (!data.fields.planner || data.fields.planner === planner) &&
+                !(planner && data.fields.database),
+        );
+        // Legacy imports use an exact Markdown link as a planner marker.
+        // A body edit must never turn an ordinary imported table into one.
+        requireKnowledge(
+            planner || !knowledgePlanner(data),
+            'Prije dodavanja ove poveznice spremite prikaz baze podataka.',
+        );
+        if (planner) data.fields.planner = planner;
+        return;
+    }
+    requireKnowledge(
+        data.parentId && (!current || data.parentId === current.parentId),
+        'Zapis mora ostati u svojoj bazi podataka.',
+    );
+    const [parent] = await db
+        .select(full)
+        .from(items)
+        .where(
+            and(
+                eq(items.id, data.parentId),
+                eq(items.sectionId, data.sectionId),
+                isNull(items.trashedAt),
+            ),
+        );
+    requireKnowledge(
+        parent?.kind === 'archive' &&
+            !parent.fields.properties &&
+            !knowledgePlanner(parent),
+        'Baza podataka nije dostupna.',
+    );
+    const schema = parent.fields.database;
+    const title =
+        schema?.titleKey ??
+        (!schema ? knowledgeTitleKey(old ?? values) : undefined);
+    if (title) {
+        // The title cell is hidden. A follow-up autosave can still carry its
+        // pre-rename value. Keep the stored cell until the title itself changes,
+        // including blank/long CSV titles with a generated display name.
+        const canonical =
+            current &&
+            current.title === data.title &&
+            old &&
+            Object.hasOwn(old, title)
+                ? old[title]
+                : data.title;
+        if (values[title] !== canonical) {
+            values[title] = canonical;
+            requireKnowledge(
+                knowledgePropertiesSchema.safeParse(values).success,
+                'Svojstva zapisa s naslovom prelaze dopuštenu duljinu.',
+            );
+        }
+    }
+    requireKnowledge(
+        !old || Object.keys(old).every((k) => Object.hasOwn(values, k)),
+        'Svojstva se ne mogu izostaviti pri spremanju.',
+    );
+    const columns = new Map(schema?.columns.map((c) => [c.key, c]));
+    const links = new Set<string>();
+    for (const [key, value] of Object.entries(values)) {
+        if (old && Object.hasOwn(old, key) && old[key] === value) continue;
+        const column = columns.get(key);
+        requireKnowledge(
+            !schema ||
+                column ||
+                key === title ||
+                (old && Object.hasOwn(old, key)),
+            'Svojstvo više nije dostupno.',
+        );
+        if (!column) continue;
+        requireKnowledge(
+            column.type !== 'formula' && column.type !== 'rollup',
+            'Izračunata svojstva dostupna su samo za čitanje.',
+        );
+        if (!value) continue;
+        switch (column.type) {
+            case 'number':
+                requireKnowledge(
+                    /^-?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value) &&
+                        Number.isFinite(Number(value.replace(',', '.'))),
+                    'Unesite broj.',
+                );
+                break;
+            case 'date':
+                requireKnowledge(
+                    z.iso.date().safeParse(value).success ||
+                        (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) &&
+                            z.iso
+                                .datetime({ local: true, precision: -1 })
+                                .safeParse(value).success),
+                    'Unesite ispravan datum.',
+                );
+                break;
+            case 'url':
+                requireKnowledge(
+                    z
+                        .url({ protocol: /^https?$/ })
+                        .max(2048)
+                        .safeParse(value).success,
+                    'Unesite HTTP ili HTTPS poveznicu.',
+                );
+                break;
+            case 'checkbox':
+                requireKnowledge(value === 'true' || value === 'false');
+                break;
+            case 'relation':
+                for (const part of value.split(','))
+                    links.add(uuid(part.trim()));
+                break;
+        }
+    }
+    if (links.size) {
+        requireKnowledge(links.size <= 200);
+        const found = await db
+            .select({ id: items.id })
+            .from(items)
+            .where(
+                and(
+                    inArray(items.id, [...links]),
+                    eq(items.sectionId, data.sectionId),
+                    isNull(items.trashedAt),
+                ),
+            );
+        requireKnowledge(
+            found.length === links.size,
+            'Veza mora voditi na zapis u istom prostoru.',
+        );
+    }
+}
+
 async function mutate(
     actor: Actor,
     change:
-        | { action: 'save'; input: KnowledgeSave }
+        | {
+              action: 'save';
+              input: KnowledgeSave;
+              placement?: { relativeId: string; after: boolean };
+          }
         | {
               action: 'trash' | 'restore';
               id: string;
@@ -398,18 +492,11 @@ async function mutate(
         if (saving) {
             source = change.input;
             requireKnowledge(
-                (!current || current.kind === source.kind) &&
-                    source.kind !== 'archive',
-                'Arhivski zapisi dostupni su samo za čitanje.',
+                !current || current.kind === source.kind,
+                forbidden,
             );
-            requireKnowledge(actor.admin || source.kind === 'page', forbidden);
         } else {
             requireKnowledge(current, stale);
-            requireKnowledge(
-                current.kind !== 'archive',
-                'Arhivski zapisi dostupni su samo za čitanje.',
-            );
-            requireKnowledge(actor.admin || current.kind === 'page', forbidden);
             source = current;
             if (isRestore && change.revision !== undefined) {
                 requireKnowledge(Number.isInteger(change.revision));
@@ -431,6 +518,53 @@ async function mutate(
             } else if (isRestore) requireKnowledge(current.trashedAt);
         }
         const data = validateDocument(source);
+        requireKnowledge(
+            actor.admin || data.kind === 'page' || data.kind === 'archive',
+            forbidden,
+        );
+        if (saving) {
+            if (change.placement) {
+                requireKnowledge(
+                    current &&
+                        (data.kind === 'page' ||
+                            (data.kind === 'archive' &&
+                                !data.fields.properties)),
+                );
+                data.fields.treeOrder = await positionPage(
+                    tx,
+                    id,
+                    data,
+                    change.placement,
+                );
+            } else if (
+                current?.fields.treeOrder &&
+                data.position === current.position &&
+                data.parentId === current.parentId
+            ) {
+                data.fields.treeOrder = current.fields.treeOrder;
+            } else delete data.fields.treeOrder;
+        }
+        const linked = data.fields.linkedDatabaseId;
+        if (linked && linked !== current?.fields.linkedDatabaseId) {
+            const [target] = await tx
+                .select({ id: items.id })
+                .from(items)
+                .where(
+                    and(
+                        eq(items.id, linked),
+                        eq(items.sectionId, sectionId),
+                        eq(items.kind, 'archive'),
+                        isNull(items.trashedAt),
+                        sql`${items.fields}->'properties' is null`,
+                    ),
+                );
+            requireKnowledge(
+                target,
+                'Odaberite bazu podataka u istom prostoru.',
+            );
+        }
+        if (data.kind === 'archive' && saving)
+            await validateRecord(tx, data, current);
         if (change.action === 'trash') {
             const [child] = await tx
                 .select({ id: items.id })
@@ -443,6 +577,19 @@ async function mutate(
             );
         } else await checkParent(tx, data, id);
         const media = new Set(data.fields.media ?? []);
+        const cover = data.fields.cover;
+        if (cover && z.uuid().safeParse(cover).success) {
+            const [file] = await tx
+                .select({ mime: files.mime })
+                .from(files)
+                .where(
+                    and(eq(files.id, cover), eq(files.sectionId, sectionId)),
+                );
+            requireKnowledge(
+                file && /^image\/(?:png|jpeg|gif|webp|avif)$/.test(file.mime),
+                'Odaberite sliku iz ovog prostora.',
+            );
+        }
         if (media.size) {
             const existing = await tx
                 .select({ id: files.id })
@@ -487,6 +634,28 @@ async function mutate(
             action: current ? change.action : 'create',
         });
         return item;
+    });
+}
+export async function reorderKnowledgePage(
+    actor: Actor,
+    id: string,
+    version: number,
+    parentId: string | null,
+    relativeId: string,
+    after: boolean,
+) {
+    const item = await readKnowledge(actor, uuid(id));
+    requireKnowledge(
+        item?.section.canEdit &&
+            item.item.version === version &&
+            typeof after === 'boolean',
+        stale,
+    );
+    const input = knowledgeSaveSchema.parse({ ...item.item, parentId });
+    return mutate(actor, {
+        action: 'save',
+        input,
+        placement: { relativeId: uuid(relativeId), after },
     });
 }
 export async function writeKnowledge(actor: Actor, input: KnowledgeSave) {
@@ -566,13 +735,7 @@ export async function downloadKnowledgeFile(actor: Actor, id: string) {
 export async function listKnowledgeTable(actor: Actor, parentId: string) {
     const spaces = await access(storage(), actor);
     return storage()
-        .select({
-            id: items.id,
-            title: items.title,
-            properties: sql<
-                Record<string, string>
-            >`${items.fields}->'properties'`,
-        })
+        .select(full)
         .from(items)
         .where(
             and(
@@ -582,10 +745,11 @@ export async function listKnowledgeTable(actor: Actor, parentId: string) {
                 ),
                 eq(items.parentId, uuid(parentId)),
                 eq(items.kind, 'archive'),
+                sql`${items.fields}->'properties' is not null`,
                 isNull(items.trashedAt),
             ),
         )
-        .orderBy(asc(items.position));
+        .orderBy(asc(items.position), asc(items.id));
 }
 
 export async function listKnowledgeBacklinks(actor: Actor, path: string) {

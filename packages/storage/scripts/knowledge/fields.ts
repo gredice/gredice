@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { KnowledgeFields, KnowledgeKind } from '../../src/knowledge';
+import {
+    knowledgeDay as isoDay,
+    type KnowledgeFields,
+    type KnowledgeKind,
+} from '../../src/knowledge';
 
 const idPattern = /^[a-f\d]{32}$/i;
 export const notionId = z
@@ -65,52 +69,6 @@ const socialStates = new Map([
     ['Ready for Review', 'review'],
     ['Published', 'published'],
 ]);
-const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-];
-
-function isoDay(value: string) {
-    const english = /^([a-z]+) (\d{1,2}), (\d{4})$/i.exec(value);
-    const croatian = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?$/.exec(value);
-    const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
-    if (english) {
-        const month = months.indexOf(english[1]) + 1;
-        value = [
-            english[3],
-            String(month).padStart(2, '0'),
-            english[2].padStart(2, '0'),
-        ].join('-');
-    } else if (us) {
-        value = [us[3], us[1].padStart(2, '0'), us[2].padStart(2, '0')].join(
-            '-',
-        );
-    } else if (croatian) {
-        value = [
-            croatian[3],
-            croatian[2].padStart(2, '0'),
-            croatian[1].padStart(2, '0'),
-        ].join('-');
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
-    const parsed = new Date(value);
-    if (
-        Number.isFinite(parsed.getTime()) &&
-        parsed.toISOString().slice(0, 10) === value
-    )
-        return value;
-}
-
 export function recordFields(
     kind: KnowledgeKind,
     properties: Record<string, string>,

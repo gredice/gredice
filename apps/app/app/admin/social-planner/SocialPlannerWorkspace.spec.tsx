@@ -298,3 +298,98 @@ test('a private upload is scoped to the chosen section and kept in order', async
     expect(uploads[0]).toContain('marketing');
     expect(saved[0].fields.media).toEqual(['photo', 'logo', 'flyer']);
 });
+
+test('quick capture and inline updates preserve private editorial details and do not open the composer', async ({
+    mount,
+    page,
+}) => {
+    const saves: KnowledgeSave[] = [];
+    const routes: string[] = [];
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            scoped
+            openComposer={(url) => routes.push(url)}
+            saveKnowledge={async (input) => {
+                saves.push(input);
+                return props.saveKnowledge(input);
+            }}
+        />,
+    );
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    const input = page.getByLabel('Brzo dodaj plan – Skica');
+    await input.fill('Salata');
+    await input.press('Enter');
+    await expect(input).toHaveValue('');
+    expect(saves[0]).toMatchObject({
+        title: 'Salata',
+        sectionId: 'marketing',
+        fields: { status: 'draft' },
+    });
+    const card = page.getByRole('listitem', { name: 'Čili' });
+    await expect(
+        card.getByRole('link', { name: /Otvori dokument/ }),
+    ).toHaveAttribute('href', '/admin/knowledge/example');
+    await card.getByRole('button', { name: 'Uredi svojstva' }).click();
+    await card.getByLabel('Planirani datum').fill('2026-04-04');
+    await card.getByRole('button', { name: 'Spremi svojstva' }).click();
+    await expect(card.getByRole('form')).toHaveCount(0);
+    expect(saves[1]).toMatchObject({
+        id: sample.id,
+        version: 7,
+        body: sample.body,
+        fields: { ...sample.fields, plannedDate: '2026-04-04' },
+    });
+    await card.getByRole('combobox').selectOption('published');
+    await expect.poll(() => saves.length).toBe(3);
+    expect(saves[2].fields.status).toBe('published');
+    expect(routes).toEqual([]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('quick capture requires an explicit destination across writable sections and retains failed input', async ({
+    mount,
+    page,
+}) => {
+    const saves: KnowledgeSave[] = [];
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            sections={[
+                section,
+                { ...section, id: 'private', name: 'Privatno' },
+                {
+                    ...section,
+                    id: 'read-only',
+                    name: 'Čitanje',
+                    canEdit: false,
+                },
+            ]}
+            saveKnowledge={async (input) => {
+                saves.push(input);
+                return { ok: false, error: 'Neuspjela izmjena.' };
+            }}
+        />,
+    );
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    const column = page.getByRole('region', { name: 'Skica' });
+    const capture = column.getByRole('textbox');
+    await capture.fill('Salata');
+    await expect(
+        column.getByRole('button', { name: 'Dodaj', exact: true }),
+    ).toBeDisabled();
+    const destination = column.getByRole('combobox');
+    await expect(
+        destination.getByRole('option', { name: 'Čitanje' }),
+    ).toHaveCount(0);
+    await destination.selectOption('private');
+    await capture.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Neuspjela izmjena.');
+    await expect(capture).toHaveValue('Salata');
+    expect(saves).toHaveLength(1);
+    expect(saves[0]).toMatchObject({
+        title: 'Salata',
+        sectionId: 'private',
+        fields: { status: 'draft' },
+    });
+});
