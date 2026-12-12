@@ -337,6 +337,14 @@ records seven refreshed renderer hashes and adds the frame provider,
 weather camera and projection modules to the tracked inputs. The approved
 images and review decisions are unchanged.
 
+On 2026-12-12 the [arrangement capture](autumn-arrangements-2026.md#capture-matrix-and-reproduction)
+from clean `35853663e` refreshed 72 images, three previews and six capture
+records for the narrower tree canopies (#5920). The closest edges of the
+adjacent tree and pine bounds now have a gap of 0.141 tile units. All
+placements stayed the same. The images also reflect the earlier reduction
+in autumn wildflowers (#6015). The original approvals remain on record.
+The new images await owner review and the promotions remain retired.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

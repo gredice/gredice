@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "44aeb845ad1aae15c0fae6721bac86a1ca19282d94c3d0b814bab55627499af4",
+        "captureSha256": "f9f0af59caed557f918649fdda215bc5cd169df2473f7f66917ae82209aad79b",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -440,7 +440,7 @@
                 ]
             }
         ],
-        "previewSha256": "5b9831b74b19e8619f277c9d2203d3db740cec0e12f752b90bd8a14099b2206a",
+        "previewSha256": "af591333efe471bf0eee3d85d46db539c062a224f08ac826df710215a321d06a",
         "models": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -594,7 +594,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Pine.glb",
-                "sha256": "c949b835c4586f222571b7cb5b8507b74443786a129c19c482cadbd153f50f5e"
+                "sha256": "0e3e4a5111763711afd7dd3ab26433cf251312d06b5017ab44242a723448ca36"
             },
             {
                 "path": "apps/garden/public/assets/models/StoneWalkway.glb",
@@ -602,7 +602,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "2ce458db5d02cd4b34f2ea3393e0e1f49d7ce1149426b84f51cac7e5e3fd7c00"
+                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
             },
             {
                 "path": "assets/game-assets/BlockGrass.blend",
@@ -626,7 +626,7 @@
             },
             {
                 "path": "assets/game-assets/Pine.blend",
-                "sha256": "8abc0d06e8c88b6294796189007caa91452250d78a9025f9b92fa34d6efca2ed"
+                "sha256": "c2246ee33b4751d837bd533020cdc6eb873f3ab3ee1b1a3774352d561f8a6b71"
             },
             {
                 "path": "assets/game-assets/StoneWalkway.blend",
@@ -634,7 +634,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "0844d55a8efd9edd15165358c1216b9baefa284008f825cc4a984ffa23a71c9a"
+                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
             },
             {
                 "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "3204a285bbdc0cc53b56b0fdcead834edfac285d33d6c4b3f3be39fc9901df59"
+                "sha256": "2ea367e96fa54608ad269f812ebf4c853c7efd27a5259f259b4381cb4b6cf101"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -944,17 +944,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "de18c2a70721078a10512ce60c5a85144d2af4ed",
-                "tree": "8fb6c4bb9d61981a65a8dadac5ea649ecff4da62",
+                "commit": "35853663e9208f0484825ff438d92ff53bce3709",
+                "tree": "74725e7122a9223fb6a557f30cfff2e559dbcc1f",
                 "status": ""
             },
-            "previousCaptureSha256": "ff957c72daaebf72ed71e4c8c1f2082c4f8ba9d5eb0bb38328253d0e7f08c1a5",
+            "previousCaptureSha256": "44aeb845ad1aae15c0fae6721bac86a1ca19282d94c3d0b814bab55627499af4",
             "previousPreviewSha256": "5b9831b74b19e8619f277c9d2203d3db740cec0e12f752b90bd8a14099b2206a"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "c7f5a6ae18de15e5d843915c4813290b62ebc0c4c2258123d9c6054c717e18d4",
+        "captureSha256": "87106f44bad0f5b6bfa54eca7d19e644bb79ab525b7b47d70f8db030564546a4",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1397,7 +1397,7 @@
                 ]
             }
         ],
-        "previewSha256": "8a480c230ce22204419339d9941ee6f863b63430c3edc87158341ad5889b6f89",
+        "previewSha256": "29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a",
         "models": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1542,7 +1542,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Pine.glb",
-                "sha256": "c949b835c4586f222571b7cb5b8507b74443786a129c19c482cadbd153f50f5e"
+                "sha256": "0e3e4a5111763711afd7dd3ab26433cf251312d06b5017ab44242a723448ca36"
             },
             {
                 "path": "apps/garden/public/assets/models/StoneMedium.glb",
@@ -1554,7 +1554,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "2ce458db5d02cd4b34f2ea3393e0e1f49d7ce1149426b84f51cac7e5e3fd7c00"
+                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
             },
             {
                 "path": "apps/garden/public/assets/models/WoodlandMushrooms.glb",
@@ -1574,7 +1574,7 @@
             },
             {
                 "path": "assets/game-assets/Pine.blend",
-                "sha256": "8abc0d06e8c88b6294796189007caa91452250d78a9025f9b92fa34d6efca2ed"
+                "sha256": "c2246ee33b4751d837bd533020cdc6eb873f3ab3ee1b1a3774352d561f8a6b71"
             },
             {
                 "path": "assets/game-assets/StoneMedium.blend",
@@ -1586,7 +1586,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "0844d55a8efd9edd15165358c1216b9baefa284008f825cc4a984ffa23a71c9a"
+                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
             },
             {
                 "path": "assets/game-assets/WoodlandMushrooms.blend",
@@ -1598,7 +1598,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "3204a285bbdc0cc53b56b0fdcead834edfac285d33d6c4b3f3be39fc9901df59"
+                "sha256": "2ea367e96fa54608ad269f812ebf4c853c7efd27a5259f259b4381cb4b6cf101"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1900,17 +1900,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "de18c2a70721078a10512ce60c5a85144d2af4ed",
-                "tree": "8fb6c4bb9d61981a65a8dadac5ea649ecff4da62",
+                "commit": "35853663e9208f0484825ff438d92ff53bce3709",
+                "tree": "74725e7122a9223fb6a557f30cfff2e559dbcc1f",
                 "status": ""
             },
-            "previousCaptureSha256": "612292e86fd7b1bd8ed4e7e903279c7513757e42fc7fe4e3353bb3d166a8fc5d",
+            "previousCaptureSha256": "c7f5a6ae18de15e5d843915c4813290b62ebc0c4c2258123d9c6054c717e18d4",
             "previousPreviewSha256": "8a480c230ce22204419339d9941ee6f863b63430c3edc87158341ad5889b6f89"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "48377663981ae9ff105ae73a4fce806ec2392da13a955fc00ca57513f8b496d2",
+        "captureSha256": "acd93d0c7b793c3cb4341750005e503acc7e54a96156fa375e97d574052ca7af",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2353,7 +2353,7 @@
                 ]
             }
         ],
-        "previewSha256": "5ff4f80f45e659b9a85c828d18263c08616de38b8fc43a464d222ca57594d225",
+        "previewSha256": "79bffab7306108a3a907375940013ce885debeebd885f0322af5470a91a8a8dc",
         "models": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2507,7 +2507,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Pine.glb",
-                "sha256": "c949b835c4586f222571b7cb5b8507b74443786a129c19c482cadbd153f50f5e"
+                "sha256": "0e3e4a5111763711afd7dd3ab26433cf251312d06b5017ab44242a723448ca36"
             },
             {
                 "path": "apps/garden/public/assets/models/StoneWalkway.glb",
@@ -2515,7 +2515,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "2ce458db5d02cd4b34f2ea3393e0e1f49d7ce1149426b84f51cac7e5e3fd7c00"
+                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
             },
             {
                 "path": "assets/game-assets/AutumnAsterPot.blend",
@@ -2539,7 +2539,7 @@
             },
             {
                 "path": "assets/game-assets/Pine.blend",
-                "sha256": "8abc0d06e8c88b6294796189007caa91452250d78a9025f9b92fa34d6efca2ed"
+                "sha256": "c2246ee33b4751d837bd533020cdc6eb873f3ab3ee1b1a3774352d561f8a6b71"
             },
             {
                 "path": "assets/game-assets/StoneWalkway.blend",
@@ -2547,7 +2547,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "0844d55a8efd9edd15165358c1216b9baefa284008f825cc4a984ffa23a71c9a"
+                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
             },
             {
                 "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -2555,7 +2555,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "3204a285bbdc0cc53b56b0fdcead834edfac285d33d6c4b3f3be39fc9901df59"
+                "sha256": "2ea367e96fa54608ad269f812ebf4c853c7efd27a5259f259b4381cb4b6cf101"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2861,11 +2861,11 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "de18c2a70721078a10512ce60c5a85144d2af4ed",
-                "tree": "8fb6c4bb9d61981a65a8dadac5ea649ecff4da62",
+                "commit": "35853663e9208f0484825ff438d92ff53bce3709",
+                "tree": "74725e7122a9223fb6a557f30cfff2e559dbcc1f",
                 "status": ""
             },
-            "previousCaptureSha256": "369f13db993b38dd0838b512b2d80216234802f69ac07b7dbfa086de4605856d",
+            "previousCaptureSha256": "48377663981ae9ff105ae73a4fce806ec2392da13a955fc00ca57513f8b496d2",
             "previousPreviewSha256": "5ff4f80f45e659b9a85c828d18263c08616de38b8fc43a464d222ca57594d225"
         }
     }
