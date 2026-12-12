@@ -4,96 +4,100 @@ import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 test.setTimeout(120_000);
 const expect = baseExpect.configure({ timeout: 30_000 });
 
-snapshotTest('frozen flames repeat, follow rotated/raised props, and leave selection available', async ({
-    mount,
-    page,
-}) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    const fixture = await mount(<WarmPropsFixture />);
-    const root = page.getByTestId('warm-props');
-    const sample = async () =>
-        JSON.parse((await root.getAttribute('data-sample')) ?? '{}');
-    await expect.poll(async () => (await sample()).count).toBe(6);
-    const first = await sample();
-    expect(
-        await page.evaluate(
-            () =>
-                window.__grediceGameProfile?.runtimeFrameLoop
-                    ?.renderLeaseOwners ?? [],
-        ),
-    ).not.toContain('warm-props');
-    expect(first.smoke).toBeGreaterThan(0);
-    expect(first.smoke).toBeLessThanOrEqual(18);
-    expect(first.emberIntensities.some((n: number) => n > 0)).toBe(true);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'warm-props-high.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-    const bounds = await page.locator('canvas').boundingBox();
-    if (!bounds) throw new Error('Missing canvas');
-    await page.mouse.click(
-        bounds.x + first.target.x,
-        bounds.y + first.target.y,
-    );
-    await expect(root).toHaveAttribute('data-selected', 'warm:0');
-    await fixture.update(<WarmPropsFixture mounted={false} />);
-    await expect.poll(async () => (await sample()).count).toBe(0);
-    expect(
-        (await sample()).emberIntensities.every((n: number) => n === 0),
-    ).toBe(true);
-    await fixture.update(<WarmPropsFixture />);
-    await expect.poll(async () => (await sample()).count).toBe(6);
-    expect((await sample()).matrices).toEqual(first.matrices);
-    expect((await sample()).sourceIntensity).toBe(first.sourceIntensity);
-    await fixture.update(<WarmPropsFixture fixedTime={12.5} />);
-    await expect
-        .poll(async () => JSON.stringify((await sample()).matrices))
-        .not.toBe(JSON.stringify(first.matrices));
-    await fixture.update(<WarmPropsFixture rotation={1} />);
-    await expect
-        .poll(async () => JSON.stringify((await sample()).matrices))
-        .not.toBe(JSON.stringify(first.matrices));
-    expect(errors).toEqual([]);
-});
-
-snapshotTest('quality, reduced motion, weather and frozen seasons obey bounded policies', async ({
-    mount,
-    page,
-}) => {
-    const fixture = await mount(<WarmPropsFixture tier="low" />);
-    const sample = async () =>
-        JSON.parse(
-            (await page
-                .getByTestId('warm-props')
-                .getAttribute('data-sample')) ?? '{}',
-        );
-    await expect.poll(async () => (await sample()).count).toBe(2);
-    expect((await sample()).smoke).toBe(0);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'warm-props-low.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-    for (const date of ['summer', 'lateAutumn', 'winter'] as const) {
-        await fixture.update(<WarmPropsFixture date={date} />);
+snapshotTest(
+    'frozen flames repeat, follow rotated/raised props, and leave selection available',
+    async ({ mount, page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        const fixture = await mount(<WarmPropsFixture />);
+        const root = page.getByTestId('warm-props');
+        const sample = async () =>
+            JSON.parse((await root.getAttribute('data-sample')) ?? '{}');
         await expect.poll(async () => (await sample()).count).toBe(6);
-    }
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect.poll(async () => (await sample()).smoke).toBe(0);
-    const still = (await sample()).matrices;
-    await fixture.update(<WarmPropsFixture fixedTime={30} />);
-    expect((await sample()).matrices).toEqual(still);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const props of [{ enabled: false }, { rain: 0.8 }, { snow: 0.2 }]) {
-        await fixture.update(<WarmPropsFixture {...props} />);
+        const first = await sample();
+        expect(
+            await page.evaluate(
+                () =>
+                    window.__grediceGameProfile?.runtimeFrameLoop
+                        ?.renderLeaseOwners ?? [],
+            ),
+        ).not.toContain('warm-props');
+        expect(first.smoke).toBeGreaterThan(0);
+        expect(first.smoke).toBeLessThanOrEqual(18);
+        expect(first.emberIntensities.some((n: number) => n > 0)).toBe(true);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'warm-props-high.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+        const bounds = await page.locator('canvas').boundingBox();
+        if (!bounds) throw new Error('Missing canvas');
+        await page.mouse.click(
+            bounds.x + first.target.x,
+            bounds.y + first.target.y,
+        );
+        await expect(root).toHaveAttribute('data-selected', 'warm:0');
+        await fixture.update(<WarmPropsFixture mounted={false} />);
         await expect.poll(async () => (await sample()).count).toBe(0);
         expect(
             (await sample()).emberIntensities.every((n: number) => n === 0),
         ).toBe(true);
-    }
-    await fixture.update(<WarmPropsFixture rain={0.3} />);
-    await expect.poll(async () => (await sample()).count).toBe(6);
-});
+        await fixture.update(<WarmPropsFixture />);
+        await expect.poll(async () => (await sample()).count).toBe(6);
+        expect((await sample()).matrices).toEqual(first.matrices);
+        expect((await sample()).sourceIntensity).toBe(first.sourceIntensity);
+        await fixture.update(<WarmPropsFixture fixedTime={12.5} />);
+        await expect
+            .poll(async () => JSON.stringify((await sample()).matrices))
+            .not.toBe(JSON.stringify(first.matrices));
+        await fixture.update(<WarmPropsFixture rotation={1} />);
+        await expect
+            .poll(async () => JSON.stringify((await sample()).matrices))
+            .not.toBe(JSON.stringify(first.matrices));
+        expect(errors).toEqual([]);
+    },
+);
+
+snapshotTest(
+    'quality, reduced motion, weather and frozen seasons obey bounded policies',
+    async ({ mount, page }) => {
+        const fixture = await mount(<WarmPropsFixture tier="low" />);
+        const sample = async () =>
+            JSON.parse(
+                (await page
+                    .getByTestId('warm-props')
+                    .getAttribute('data-sample')) ?? '{}',
+            );
+        await expect.poll(async () => (await sample()).count).toBe(2);
+        expect((await sample()).smoke).toBe(0);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'warm-props-low.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+        for (const date of ['summer', 'lateAutumn', 'winter'] as const) {
+            await fixture.update(<WarmPropsFixture date={date} />);
+            await expect.poll(async () => (await sample()).count).toBe(6);
+        }
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect.poll(async () => (await sample()).smoke).toBe(0);
+        const still = (await sample()).matrices;
+        await fixture.update(<WarmPropsFixture fixedTime={30} />);
+        expect((await sample()).matrices).toEqual(still);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        for (const props of [
+            { enabled: false },
+            { rain: 0.8 },
+            { snow: 0.2 },
+        ]) {
+            await fixture.update(<WarmPropsFixture {...props} />);
+            await expect.poll(async () => (await sample()).count).toBe(0);
+            expect(
+                (await sample()).emberIntensities.every((n: number) => n === 0),
+            ).toBe(true);
+        }
+        await fixture.update(<WarmPropsFixture rain={0.3} />);
+        await expect.poll(async () => (await sample()).count).toBe(6);
+    },
+);
 
 for (const [tier, capacity, draws, triangles] of [
     ['low', 2, 1, 60],

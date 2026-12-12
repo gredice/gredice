@@ -4,54 +4,54 @@ import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.setTimeout(90_000);
 
-snapshotTest('frozen mist repeats, follows the shared clock and stays below interactive props', async ({
-    mount,
-    page,
-}) => {
-    const errors: string[] = [];
-    page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text());
-    });
-    page.on('pageerror', (error) => errors.push(error.message));
-    const fixture = await mount(<MorningMistFixture />);
-    const sample = async () =>
-        JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}');
-    await expect.poll(async () => (await sample()).density).toBe(1);
-    const first = await sample();
-    expect(first.count).toBe(32);
-    expect(first.time).toBe(12);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'morning-mist-high.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-    await fixture.update(<MorningMistFixture mounted={false} />);
-    await expect.poll(async () => (await sample()).count).toBe(0);
-    const disposed = (await sample()).disposed;
-    expect(disposed.geometry).toBeGreaterThan(0);
-    expect(disposed.material).toBeGreaterThan(0);
-    expect(disposed.mesh).toBeGreaterThan(0);
-    await fixture.update(<MorningMistFixture />);
-    await expect.poll(async () => (await sample()).density).toBe(1);
-    const second = await sample();
-    expect(second.matrices).toEqual(first.matrices);
-    expect(second.seeds).toEqual(first.seeds);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'morning-mist-high.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-    await fixture.update(<MorningMistFixture fixedTime={24} />);
-    await expect.poll(async () => (await sample()).time).toBe(24);
-    expect(
-        await page.evaluate(
-            () =>
-                window.__grediceGameProfile?.runtimeFrameLoop
-                    ?.renderLeaseOwners,
-        ),
-    ).not.toContain('morning-mist');
-    expect(
-        errors.filter((error) => /shader|WebGL|MorningMist/.test(error)),
-    ).toEqual([]);
-});
+snapshotTest(
+    'frozen mist repeats, follows the shared clock and stays below interactive props',
+    async ({ mount, page }) => {
+        const errors: string[] = [];
+        page.on('console', (message) => {
+            if (message.type() === 'error') errors.push(message.text());
+        });
+        page.on('pageerror', (error) => errors.push(error.message));
+        const fixture = await mount(<MorningMistFixture />);
+        const sample = async () =>
+            JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}');
+        await expect.poll(async () => (await sample()).density).toBe(1);
+        const first = await sample();
+        expect(first.count).toBe(32);
+        expect(first.time).toBe(12);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'morning-mist-high.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+        await fixture.update(<MorningMistFixture mounted={false} />);
+        await expect.poll(async () => (await sample()).count).toBe(0);
+        const disposed = (await sample()).disposed;
+        expect(disposed.geometry).toBeGreaterThan(0);
+        expect(disposed.material).toBeGreaterThan(0);
+        expect(disposed.mesh).toBeGreaterThan(0);
+        await fixture.update(<MorningMistFixture />);
+        await expect.poll(async () => (await sample()).density).toBe(1);
+        const second = await sample();
+        expect(second.matrices).toEqual(first.matrices);
+        expect(second.seeds).toEqual(first.seeds);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'morning-mist-high.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+        await fixture.update(<MorningMistFixture fixedTime={24} />);
+        await expect.poll(async () => (await sample()).time).toBe(24);
+        expect(
+            await page.evaluate(
+                () =>
+                    window.__grediceGameProfile?.runtimeFrameLoop
+                        ?.renderLeaseOwners,
+            ),
+        ).not.toContain('morning-mist');
+        expect(
+            errors.filter((error) => /shader|WebGL|MorningMist/.test(error)),
+        ).toEqual([]);
+    },
+);
 
 test('mist respects quality, weather, morning time, drag and reduced motion', async ({
     mount,
