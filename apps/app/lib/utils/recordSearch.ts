@@ -1,3 +1,4 @@
+import { parseSelection } from '@gredice/ui/TableFilter/model';
 import { normalizeAdminNavSearch } from '../../components/admin/navigation/adminNavModel';
 import { type ListSearchParams, listValue } from './listQuery';
 
@@ -21,7 +22,10 @@ export function recordSearch(term: string, role = '') {
     const id = query.replace(/^#/, '');
     const matchesId = (value: string) =>
         Boolean(id && normalizeAdminNavSearch(value).includes(id));
-    const matchesRole = (user: Member) => !role || role === user.role;
+    const roles = parseSelection(role);
+    const matchesRole = (user: Member) =>
+        !roles.values.length ||
+        roles.values.includes(user.role) !== roles.excluded;
 
     function matchesUser(user: Member) {
         return (
@@ -40,7 +44,7 @@ export function recordSearch(term: string, role = '') {
     }) {
         if (!query || matchesId(account.id)) {
             return (
-                !role ||
+                !roles.values.length ||
                 account.accountUsers.some(({ user }) => matchesRole(user))
             );
         }

@@ -34,8 +34,10 @@ function getActionRequest(request: DeliveryRequestDetails) {
 
 export function DeliveryRequestListItem({
     group,
+    hiddenCount = 0,
 }: {
     group: DeliveryRequestGroup;
+    hiddenCount?: number;
 }) {
     const primaryRequest = group.requests[0];
 
@@ -71,11 +73,22 @@ export function DeliveryRequestListItem({
                                 </Chip>
                             ) : null}
                         </div>
+                        {hiddenCount > 0 && (
+                            <p className="text-sm text-muted-foreground">
+                                U grupi je prikazano {groupedRequestCount} od{' '}
+                                {groupedRequestCount + hiddenCount}. Promjene
+                                vrijede samo za prikazane zahtjeve.
+                            </p>
+                        )}
                         <DeliveryDestinationDetails request={primaryRequest} />
                     </Stack>
                     <div className="flex shrink-0 justify-start lg:justify-end">
                         <DeliveryRequestGroupStatusAction
-                            title={destinationTitle}
+                            title={
+                                hiddenCount
+                                    ? `${destinationTitle} · Samo prikazani zahtjevi (${groupedRequestCount} od ${groupedRequestCount + hiddenCount})`
+                                    : destinationTitle
+                            }
                             requests={groupActionRequests}
                         />
                     </div>

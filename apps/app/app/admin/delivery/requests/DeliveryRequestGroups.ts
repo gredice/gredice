@@ -85,7 +85,7 @@ function getSlotKey(request: GroupableDeliveryRequest) {
     ].join(':');
 }
 
-function getDeliveryRequestGroupKey(request: GroupableDeliveryRequest) {
+export function getDeliveryRequestGroupKey(request: GroupableDeliveryRequest) {
     return [getAccountKey(request), getSlotKey(request)].join('|');
 }
 

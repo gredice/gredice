@@ -71,24 +71,15 @@ for (const width of [390, 1280]) {
             .getByRole('button', { name: /Ukloni filtar: Zadnjih 90 dana/ })
             .click();
         await expect(page).toHaveURL(/users\?q=test&from=all$/);
-        await expect(list.getByText('Sve vrijeme')).toBeVisible();
-        const open = list.getByRole('button', { name: /^Filtri/ });
+        await expect(list.getByText('Sve vrijeme')).toHaveCount(0);
+        const open = list.getByRole('button', { name: 'Dodaj filtar' });
         await open.click();
-        if (width < 768) {
-            await page.getByLabel('Uloga korisnika').selectOption('farmer');
-            await page
-                .getByRole('button', { name: 'Primijeni filtre' })
-                .click();
-        } else {
-            await page
-                .getByRole('menuitem', { name: 'Poljoprivrednik' })
-                .click();
-        }
+        await page.getByRole('button', { name: 'Uloga korisnika' }).click();
+        await page.getByRole('checkbox', { name: 'Poljoprivrednik' }).check();
+        await page.getByRole('button', { name: 'Primijeni filtre' }).click();
         await expect(page).toHaveURL(/q=test&from=all&role=farmer/);
-        await open.click();
         await page.getByText('Očisti filtre', { exact: true }).click();
         await expect(page).toHaveURL(/users\?q=test&from=all$/);
-        await open.click();
         await page.getByText('Vrati zadano', { exact: true }).click();
         await expect(page).toHaveURL(/users\?q=test$/);
         await expect(list.getByText('Zadnjih 30 dana')).toBeVisible();
@@ -111,8 +102,9 @@ test('account search can widen the period without losing the role or member name
 }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     const list = await mount(<AdminFiltersHarness accounts />);
-    await list.getByRole('button', { name: /^Filtri/ }).click();
-    await page.getByLabel('Uloga korisnika').selectOption('farmer');
+    await list.getByRole('button', { name: 'Dodaj filtar' }).click();
+    await page.getByRole('button', { name: 'Uloga korisnika' }).click();
+    await page.getByRole('checkbox', { name: 'Poljoprivrednik' }).check();
     await page.getByRole('button', { name: 'Primijeni filtre' }).click();
     await expect(list.getByRole('status')).toHaveText('Računi: 0');
     await expect(
@@ -133,4 +125,38 @@ test('phone visits leave an unset desktop preference alone', async ({
     expect(
         await page.evaluate((key) => localStorage.getItem(key), preference),
     ).toBeNull();
+});
+
+test('operation types share the period chip count, keyboard editing and clear action', async ({
+    page,
+    mount,
+}) => {
+    await page.route('**/api/admin/filter-views**', (route) =>
+        route.fulfill({ json: [] }),
+    );
+    await page.setViewportSize({ width: 1280, height: 840 });
+    const list = await mount(<AdminFiltersHarness operations />);
+    const add = list.getByRole('button', { name: 'Dodaj filtar' });
+    await add.focus();
+    await page.keyboard.press('Enter');
+    await page
+        .getByRole('searchbox', { name: 'Pretraži svojstva' })
+        .fill('vrsta radnje');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await page.getByRole('checkbox', { name: 'Zalijevanje' }).check();
+    await page.getByRole('checkbox', { name: 'Plijevljenje' }).check();
+    await page.getByRole('button', { name: 'Primijeni filtre' }).click();
+    await expect(add).toHaveText('Filtar2');
+    await list.getByRole('button', { name: /Uredi filtar: Razdoblje/ }).click();
+    await page.getByRole('radio', { name: 'Danas', exact: true }).check();
+    await page.getByRole('button', { name: 'Primijeni filtre' }).click();
+    const params = new URL(page.url()).searchParams;
+    expect(params.get('operations')).toBe('42,7');
+    expect(params.get('from')).toBe('today');
+    await list.getByRole('button', { name: 'Očisti filtre' }).click();
+    await expect(page).toHaveURL(/operations\?q=test&from=all$/);
+    await expect(
+        list.getByRole('button', { name: /Uredi filtar:/ }),
+    ).toHaveCount(0);
 });

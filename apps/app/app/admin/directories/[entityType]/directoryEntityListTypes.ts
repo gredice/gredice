@@ -56,8 +56,3 @@ export type DirectoryEntityListPage = {
     pageSize: number;
     totalCount: number;
 };
-
-export type DirectoryEntityFilterOption = {
-    value: string;
-    label: string;
-};
