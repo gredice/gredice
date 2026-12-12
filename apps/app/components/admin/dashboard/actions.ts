@@ -116,7 +116,7 @@ function analyticsCacheKey(
     from?: string,
     to?: string,
 ) {
-    return `dashboard:admin:analytics:days:${cacheKeyPart(days)}:from:${cacheKeyPart(from)}:to:${cacheKeyPart(to)}:v4`;
+    return `dashboard:admin:analytics:days:${cacheKeyPart(days)}:from:${cacheKeyPart(from)}:to:${cacheKeyPart(to)}:v5`;
 }
 
 function parseDuration(value: unknown) {
@@ -486,10 +486,12 @@ async function getAnalyticsDataUncached(
     from?: string,
     to?: string,
 ) {
+    const now = new Date();
     const { startDate, endDate, dateKeys } = createAnalyticsDateRange(
         days,
         from,
         to,
+        now,
     );
     const rangeDays = dateKeys.length;
 
@@ -505,7 +507,11 @@ async function getAnalyticsDataUncached(
         sunflowersDailyTotalsRaw,
         sowingEvents,
     ] = await Promise.all([
-        getAnalyticsTotals(rangeDays),
+        getAnalyticsTotals(rangeDays, {
+            dateKeys,
+            timeZone: analyticsTimeZone,
+            now,
+        }),
         getEntityTypes(),
         getAllOperations({
             completedFrom: startDate,

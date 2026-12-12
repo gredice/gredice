@@ -1,4 +1,5 @@
-import { and, count, eq, gte, lt, lte, sql } from 'drizzle-orm';
+import { and, count, countDistinct, eq, gte, lt, lte, sql } from 'drizzle-orm';
+import { getTimeZoneDateKey } from '../helpers/timezoneUtils';
 import {
     accounts,
     accountUsers,
@@ -14,57 +15,67 @@ import {
 import { storage } from '../storage';
 import { knownEventTypes } from './events/knownEventTypes';
 
-type ActiveUserRow = {
-    userId: string;
-    activityDate: Date | string;
+type ActivityRange = {
+    dateKeys: string[];
+    timeZone: string;
+    now: Date;
 };
 
-type ActiveUsersMetrics = {
-    daily: number;
-    weekly: number;
-    monthly: number;
-};
+async function getActiveUsers(now: Date, range?: ActivityRange) {
+    const timeZone = range?.timeZone ?? 'UTC';
+    const today = getTimeZoneDateKey(now, timeZone);
+    const first = range?.dateKeys[0] ?? today;
+    const last = range?.dateKeys.at(-1) ?? today;
 
-function calculateActiveUsersMetrics(
-    rows: ActiveUserRow[],
-    now: Date,
-    lastMonthThreshold: Date,
-): ActiveUsersMetrics {
-    const lastDayThreshold = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const lastWeekThreshold = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const monthlyThreshold = new Date(lastMonthThreshold);
+    // Sample completed days just before the next local midnight. Convert that
+    // boundary to UTC before subtracting fixed rolling windows, even across DST.
+    // Always include the live snapshot for the card, even for historical ranges.
+    const snapshots = sql`(
+        select day, ((day + interval '1 day') at time zone ${timeZone}) at time zone 'UTC' as cutoff
+        from generate_series(
+            ${first}::timestamp,
+            least(${last}::timestamp, ${today}::timestamp - interval '1 day'),
+            interval '1 day'
+        ) as days(day)
+        union all
+        select ${today}::timestamp, ${now.toISOString()}::timestamp
+    ) as snapshots`;
+    const points = await storage()
+        .select({
+            date: sql<string>`to_char(snapshots.day, 'YYYY-MM-DD')`,
+            daily: sql<number>`count(distinct ${accountUsers.userId}) filter (where ${events.createdAt} >= snapshots.cutoff - interval '24 hours')::integer`,
+            weekly: sql<number>`count(distinct ${accountUsers.userId}) filter (where ${events.createdAt} >= snapshots.cutoff - interval '7 days')::integer`,
+            monthly: countDistinct(accountUsers.userId),
+        })
+        .from(snapshots)
+        .leftJoin(
+            events,
+            and(
+                eq(events.type, knownEventTypes.accounts.earnSunflowers),
+                sql`${events.data}->>'reason' like 'daily:%'`,
+                sql`${events.createdAt} >= snapshots.cutoff - interval '30 days'`,
+                sql`${events.createdAt} < snapshots.cutoff`,
+            ),
+        )
+        .leftJoin(accountUsers, eq(accountUsers.accountId, events.aggregateId))
+        .groupBy(sql`snapshots.day`)
+        .orderBy(sql`snapshots.day`);
 
-    const dailyActiveUsers = new Set<string>();
-    const weeklyActiveUsers = new Set<string>();
-    const monthlyActiveUsers = new Set<string>();
-
-    for (const row of rows) {
-        const activityDate = new Date(row.activityDate);
-
-        if (activityDate >= lastDayThreshold) {
-            dailyActiveUsers.add(row.userId);
-        }
-        if (activityDate >= lastWeekThreshold) {
-            weeklyActiveUsers.add(row.userId);
-        }
-        if (activityDate >= monthlyThreshold) {
-            monthlyActiveUsers.add(row.userId);
-        }
-    }
-
+    const { daily, weekly, monthly } = points[points.length - 1];
     return {
-        daily: dailyActiveUsers.size,
-        weekly: weeklyActiveUsers.size,
-        monthly: monthlyActiveUsers.size,
+        daily,
+        weekly,
+        monthly,
+        history: points.filter(({ date }) => date >= first && date <= last),
     };
 }
 
-export async function getAnalyticsTotals(days: number = 7) {
-    const now = new Date();
+export async function getAnalyticsTotals(
+    days: number = 7,
+    range?: ActivityRange,
+) {
+    const now = range?.now ?? new Date();
     const beforeDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-    const lastMonthThreshold = new Date(
-        now.getTime() - 30 * 24 * 60 * 60 * 1000,
-    );
 
     const [
         usersCount,
@@ -85,7 +96,7 @@ export async function getAnalyticsTotals(days: number = 7) {
         transactionsBeforeCount,
         deliveryRequestsCount,
         deliveryRequestsBeforeCount,
-        activeUsersRows,
+        activeUsers,
     ] = await Promise.all([
         storage().select({ count: count() }).from(users),
         storage()
@@ -132,28 +143,8 @@ export async function getAnalyticsTotals(days: number = 7) {
             .select({ count: count() })
             .from(deliveryRequests)
             .where(lt(deliveryRequests.createdAt, beforeDate)),
-        storage()
-            .select({
-                userId: accountUsers.userId,
-                activityDate: sql<Date>`max(${events.createdAt})`,
-            })
-            .from(accountUsers)
-            .innerJoin(events, eq(events.aggregateId, accountUsers.accountId))
-            .where(
-                and(
-                    eq(events.type, knownEventTypes.accounts.earnSunflowers),
-                    gte(events.createdAt, lastMonthThreshold),
-                    sql`${events.data}->>'reason' like 'daily:%'`,
-                ),
-            )
-            .groupBy(accountUsers.userId),
+        getActiveUsers(now, range),
     ]);
-
-    const activeUsers = calculateActiveUsersMetrics(
-        activeUsersRows as ActiveUserRow[],
-        now,
-        lastMonthThreshold,
-    );
 
     return {
         users: usersCount[0].count,

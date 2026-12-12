@@ -95,6 +95,11 @@ compatibility, and dependency-audit decisions.
   Registrations, operation durations and sunflowers share that range; charts show
   daily columns for up to seven days and at most seven contiguous date buckets
   for longer periods. The expandable chart tables expose each bucket's exact dates.
+- Active users always show daily points, including for longer dashboard periods.
+  Each point counts distinct users on accounts with a daily sunflower reward
+  in the preceding 24 hours, 7 days and 30 days. Completed days end at Zagreb
+  midnight. Today's point and the live percentages use the same snapshot.
+  Future dates are omitted, and the expandable table lists exact daily counts.
 - The dashboard period picker and custom date inputs sit in the page-level
   period control group, rendered as `AdminPageHeader` actions on the right of
   the breadcrumb row; they wrap below the breadcrumbs on narrow screens.
