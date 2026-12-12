@@ -14,6 +14,7 @@ import {
 import { blobGuardLaunchArgs } from '../../scripts/blob-test-fixtures.mjs';
 import { faunaPoseOraclePlugin } from './playwright/faunaPoseOraclePlugin.mjs';
 import { gardenTestFlagsSecret } from './playwright/gardenFlagTestSupport';
+import { metalArgs, webglLaunchOptions } from './playwright/webgl';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = getAppByName('garden');
@@ -22,7 +23,7 @@ const reporter: PlaywrightTestConfig['reporter'] = [
     ['html', { open: 'never' }],
 ];
 const webglComponentTestPattern =
-    /(pumpkin-trail|kestenijada|pack-layouts|distant-bird-flocks|chestnut-steam|leaf-raking|autumn-photo-prompts|warm-props|localized-steam|model-lod|magic-snow-cover|hedgehog-lifecycle|autumn-prop-wind|cold-weather|rain-ripples|autumn-season|actor-speech-bubble|cursor-anchored-zoom|detailed-inspection-farmer|fauna-navigation|fauna-runtime|fauna-trajectory|rigid-fauna-batches|garden-palette-packets|garden-preview-capture|hover-outline|instanced-mesh-material-swap|ladybug-suspense-visibility|precipitation-camera-follow|public-garden-switch|r3f-root-isolation|raised-bed-closeup-scene|raised-bed-notification-bubble|scene-query-data|scene-root-isolation|solar-eclipse|spatial-interaction|stars-depth|static-prop-instances)\.spec\.tsx/;
+    /(webgl-renderer|pumpkin-trail|kestenijada|pack-layouts|distant-bird-flocks|chestnut-steam|leaf-raking|autumn-photo-prompts|warm-props|localized-steam|model-lod|magic-snow-cover|hedgehog-lifecycle|autumn-prop-wind|cold-weather|rain-ripples|autumn-season|actor-speech-bubble|cursor-anchored-zoom|detailed-inspection-farmer|fauna-navigation|fauna-runtime|fauna-trajectory|rigid-fauna-batches|garden-palette-packets|garden-preview-capture|hover-outline|instanced-mesh-material-swap|ladybug-suspense-visibility|precipitation-camera-follow|public-garden-switch|r3f-root-isolation|raised-bed-closeup-scene|raised-bed-notification-bubble|scene-query-data|scene-root-isolation|solar-eclipse|spatial-interaction|stars-depth|static-prop-instances)\.spec\.tsx/;
 // Block options specs drive the full garden scene through long gestures, so
 // they run as their own WebGL project and CI shards them separately.
 const blockOptionsComponentTestPattern =
@@ -56,9 +57,7 @@ const squirrelCachingComponentTestPattern = /squirrel-caching\.spec\.tsx/;
 
 export const nativeWebGpuLaunchArgs = [
     '--enable-unsafe-webgpu',
-    ...(process.platform === 'darwin'
-        ? ['--use-gl=angle', '--use-angle=metal']
-        : []),
+    ...(process.platform === 'darwin' ? metalArgs : []),
 ];
 
 export const config: PlaywrightTestConfig = {
@@ -128,17 +127,7 @@ export const config: PlaywrightTestConfig = {
                 '{snapshotDir}/{testFilePath}-snapshots/{arg}{ext}',
             use: {
                 ...devices['Desktop Chrome'],
-                launchOptions: {
-                    // GPU-less CI runners must explicitly opt in to Chromium's
-                    // software WebGL fallback. Keep the lower-security switch
-                    // isolated to our trusted 3D capture fixture.
-                    args: [
-                        ...blobGuardLaunchArgs(),
-                        '--use-gl=angle',
-                        '--use-angle=swiftshader',
-                        '--enable-unsafe-swiftshader',
-                    ],
-                },
+                launchOptions: webglLaunchOptions,
             },
         },
         {
@@ -149,14 +138,7 @@ export const config: PlaywrightTestConfig = {
                 '{snapshotDir}/{testFilePath}-snapshots/{arg}{ext}',
             use: {
                 ...devices['Desktop Chrome'],
-                launchOptions: {
-                    args: [
-                        ...blobGuardLaunchArgs(),
-                        '--use-gl=angle',
-                        '--use-angle=swiftshader',
-                        '--enable-unsafe-swiftshader',
-                    ],
-                },
+                launchOptions: webglLaunchOptions,
             },
         },
         {
@@ -167,14 +149,7 @@ export const config: PlaywrightTestConfig = {
             use: {
                 ...devices['Desktop Chrome'],
                 actionTimeout: 60_000,
-                launchOptions: {
-                    args: [
-                        ...blobGuardLaunchArgs(),
-                        '--use-gl=angle',
-                        '--use-angle=swiftshader',
-                        '--enable-unsafe-swiftshader',
-                    ],
-                },
+                launchOptions: webglLaunchOptions,
             },
         },
     ],

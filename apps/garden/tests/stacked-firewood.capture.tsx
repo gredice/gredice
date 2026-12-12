@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { StackedFirewoodFixture } from '../../../packages/game/tests/StackedFirewoodFixture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkFirewood(
     fixture: Locator,

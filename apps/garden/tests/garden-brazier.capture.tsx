@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { GardenBrazierFixture } from '../../../packages/game/tests/GardenBrazierFixture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkBrazier(
     fixture: Locator,

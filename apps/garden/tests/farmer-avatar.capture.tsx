@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import {
     GardenAvatarFixture,
     type GardenAvatarShot,
 } from '../../../packages/game/tests/GardenAvatarFixture';
+import { expect, test } from './webglSnapshotTest';
 
 const shots: { name: string; night?: boolean; shot: GardenAvatarShot }[] = [
     { name: 'turnaround', shot: 'turnaround' },

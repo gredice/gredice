@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import release from '../../../docs/garden-tea-table-2026/release-manifest.json' with {
     type: 'json',
 };
 import { GardenTeaTableFixture } from '../../../packages/game/tests/GardenTeaTableFixture';
 import { captureAnimatedDecoration } from './autumnDecorationCapture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkTable(
     fixture: Locator,

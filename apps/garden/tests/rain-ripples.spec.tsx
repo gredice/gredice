@@ -1,7 +1,7 @@
 import { RainRippleFixture } from '../../../packages/game/tests/RainRippleFixture';
 import { settledSample } from './rippleSamples';
 import { settleWebglScene } from './webglCapture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 // Shared weather eases per rendered frame (at most 64 ms of easing each), so
 // the ground needs about 17 frames to turn fully wet, and software WebGL
@@ -9,83 +9,87 @@ import { expect as baseExpect, test } from './webglComponentTest';
 const expect = baseExpect.configure({ timeout: 60_000 });
 test.setTimeout(180_000);
 
-test('frozen ripples repeat across remounts and change with the shared clock', async ({
-    mount,
-    page,
-}) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text());
-    });
-    const fixture = await mount(<RainRippleFixture />);
-    await expect
-        .poll(
-            async () =>
-                JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}')
-                    .wetness,
-        )
-        .toBeGreaterThanOrEqual(0.995);
-    const first = JSON.parse(
-        (await fixture.getAttribute('data-sample')) ?? '{}',
-    );
-    expect(first.count).toBe(48);
-    expect(first.time).toBe(12);
-    expect(
-        await page.evaluate(
-            () =>
-                window.__grediceGameProfile?.runtimeFrameLoop
-                    ?.renderLeaseOwners,
-        ),
-    ).not.toContain('rain-ripples');
-    // Screenshots hold a still scene: the probe's render lease and the last
-    // of the wetness easing would otherwise queue software-rendered frames
-    // ahead of the capture.
-    await fixture.update(<RainRippleFixture capture />);
-    await settleWebglScene(page);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'rain-ripples-high.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-    await fixture.update(<RainRippleFixture mounted={false} />);
-    await expect
-        .poll(
-            async () =>
-                JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}')
-                    .count,
-        )
-        .toBe(0);
-    await fixture.update(<RainRippleFixture />);
-    await expect
-        .poll(
-            async () =>
-                JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}')
-                    .count,
-        )
-        .toBe(48);
-    const remounted = JSON.parse(
-        (await fixture.getAttribute('data-sample')) ?? '{}',
-    );
-    expect(remounted.matrices).toEqual(first.matrices);
-    expect(remounted.seeds).toEqual(first.seeds);
-    await fixture.update(<RainRippleFixture capture />);
-    await settleWebglScene(page);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'rain-ripples-high.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-    await fixture.update(<RainRippleFixture fixedTime={12.5} />);
-    await expect
-        .poll(
-            async () =>
-                JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}')
-                    .time,
-        )
-        .toBe(12.5);
-    expect(
-        errors.filter((error) => /shader|WebGL|RainRipple/.test(error)),
-    ).toEqual([]);
-});
+snapshotTest(
+    'frozen ripples repeat across remounts and change with the shared clock',
+    async ({ mount, page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        page.on('console', (message) => {
+            if (message.type() === 'error') errors.push(message.text());
+        });
+        const fixture = await mount(<RainRippleFixture />);
+        await expect
+            .poll(
+                async () =>
+                    JSON.parse(
+                        (await fixture.getAttribute('data-sample')) ?? '{}',
+                    ).wetness,
+            )
+            .toBeGreaterThanOrEqual(0.995);
+        const first = JSON.parse(
+            (await fixture.getAttribute('data-sample')) ?? '{}',
+        );
+        expect(first.count).toBe(48);
+        expect(first.time).toBe(12);
+        expect(
+            await page.evaluate(
+                () =>
+                    window.__grediceGameProfile?.runtimeFrameLoop
+                        ?.renderLeaseOwners,
+            ),
+        ).not.toContain('rain-ripples');
+        // Screenshots hold a still scene: the probe's render lease and the last
+        // of the wetness easing would otherwise queue software-rendered frames
+        // ahead of the capture.
+        await fixture.update(<RainRippleFixture capture />);
+        await settleWebglScene(page);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'rain-ripples-high.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+        await fixture.update(<RainRippleFixture mounted={false} />);
+        await expect
+            .poll(
+                async () =>
+                    JSON.parse(
+                        (await fixture.getAttribute('data-sample')) ?? '{}',
+                    ).count,
+            )
+            .toBe(0);
+        await fixture.update(<RainRippleFixture />);
+        await expect
+            .poll(
+                async () =>
+                    JSON.parse(
+                        (await fixture.getAttribute('data-sample')) ?? '{}',
+                    ).count,
+            )
+            .toBe(48);
+        const remounted = JSON.parse(
+            (await fixture.getAttribute('data-sample')) ?? '{}',
+        );
+        expect(remounted.matrices).toEqual(first.matrices);
+        expect(remounted.seeds).toEqual(first.seeds);
+        await fixture.update(<RainRippleFixture capture />);
+        await settleWebglScene(page);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'rain-ripples-high.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+        await fixture.update(<RainRippleFixture fixedTime={12.5} />);
+        await expect
+            .poll(
+                async () =>
+                    JSON.parse(
+                        (await fixture.getAttribute('data-sample')) ?? '{}',
+                    ).time,
+            )
+            .toBe(12.5);
+        expect(
+            errors.filter((error) => /shader|WebGL|RainRipple/.test(error)),
+        ).toEqual([]);
+    },
+);
 
 test('rain ripples follow wetness, snow, quality and weather preferences', async ({
     mount,
@@ -317,68 +321,74 @@ for (const surface of [
     });
 }
 
-test('mixed water and ground keep one capped batch across rain transitions', async ({
-    mount,
-    page,
-}) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text());
-    });
-    const fixture = await mount(<RainRippleFixture mixedSurfaces />);
-    const sample = async () =>
-        JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}');
-    await expect
-        .poll(async () => (await sample()).wetness)
-        .toBeGreaterThanOrEqual(0.995);
-    const active = await settledSample(page, sample);
-    expect(active.count).toBe(48);
-    const kinds = active.surfaces.filter((_: number, i: number) => i % 2 === 0);
-    expect(kinds).toContain(0);
-    expect(kinds).toContain(1);
-    await fixture.update(<RainRippleFixture mixedSurfaces capture />);
-    await settleWebglScene(page);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'rain-ripples-mixed.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-    await fixture.update(<RainRippleFixture mixedSurfaces mounted={false} />);
-    await expect.poll(async () => (await sample()).count).toBe(0);
-    const baseline = await settledSample(page, sample);
-    expect(active.calls - baseline.calls).toBe(1);
-    expect(active.triangles - baseline.triangles).toBe(96);
-    await fixture.update(<RainRippleFixture mixedSurfaces rain={0.4} />);
-    await expect.poll(async () => (await sample()).count).toBeGreaterThan(0);
-    expect(
-        (await sample()).surfaces
-            .filter((_: number, i: number) => i % 2 === 0)
-            .every((water: number) => water === 1),
-    ).toBe(true);
-    expect(
-        errors.filter((error) => /shader|WebGL|RainRipple/.test(error)),
-    ).toEqual([]);
-});
+snapshotTest(
+    'mixed water and ground keep one capped batch across rain transitions',
+    async ({ mount, page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        page.on('console', (message) => {
+            if (message.type() === 'error') errors.push(message.text());
+        });
+        const fixture = await mount(<RainRippleFixture mixedSurfaces />);
+        const sample = async () =>
+            JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}');
+        await expect
+            .poll(async () => (await sample()).wetness)
+            .toBeGreaterThanOrEqual(0.995);
+        const active = await settledSample(page, sample);
+        expect(active.count).toBe(48);
+        const kinds = active.surfaces.filter(
+            (_: number, i: number) => i % 2 === 0,
+        );
+        expect(kinds).toContain(0);
+        expect(kinds).toContain(1);
+        await fixture.update(<RainRippleFixture mixedSurfaces capture />);
+        await settleWebglScene(page);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'rain-ripples-mixed.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+        await fixture.update(
+            <RainRippleFixture mixedSurfaces mounted={false} />,
+        );
+        await expect.poll(async () => (await sample()).count).toBe(0);
+        const baseline = await settledSample(page, sample);
+        expect(active.calls - baseline.calls).toBe(1);
+        expect(active.triangles - baseline.triangles).toBe(96);
+        await fixture.update(<RainRippleFixture mixedSurfaces rain={0.4} />);
+        await expect
+            .poll(async () => (await sample()).count)
+            .toBeGreaterThan(0);
+        expect(
+            (await sample()).surfaces
+                .filter((_: number, i: number) => i % 2 === 0)
+                .every((water: number) => water === 1),
+        ).toBe(true);
+        expect(
+            errors.filter((error) => /shader|WebGL|RainRipple/.test(error)),
+        ).toEqual([]);
+    },
+);
 
-test('water rings sit inside exposed rotated shorelines', async ({
-    mount,
-    page,
-}) => {
-    const fixture = await mount(
-        <RainRippleFixture surface="Block_Water" waterOnSlopes />,
-    );
-    const sample = async () =>
-        JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}');
-    await expect.poll(async () => (await sample()).count).toBe(16);
-    await expect
-        .poll(async () => (await sample()).wetness)
-        .toBeGreaterThanOrEqual(0.995);
-    await fixture.update(
-        <RainRippleFixture surface="Block_Water" waterOnSlopes capture />,
-    );
-    await settleWebglScene(page);
-    await expect(page.locator('canvas')).toHaveScreenshot(
-        'rain-ripples-shore.png',
-        { maxDiffPixelRatio: 0.005 },
-    );
-});
+snapshotTest(
+    'water rings sit inside exposed rotated shorelines',
+    async ({ mount, page }) => {
+        const fixture = await mount(
+            <RainRippleFixture surface="Block_Water" waterOnSlopes />,
+        );
+        const sample = async () =>
+            JSON.parse((await fixture.getAttribute('data-sample')) ?? '{}');
+        await expect.poll(async () => (await sample()).count).toBe(16);
+        await expect
+            .poll(async () => (await sample()).wetness)
+            .toBeGreaterThanOrEqual(0.995);
+        await fixture.update(
+            <RainRippleFixture surface="Block_Water" waterOnSlopes capture />,
+        );
+        await settleWebglScene(page);
+        await expect(page.locator('canvas')).toHaveScreenshot(
+            'rain-ripples-shore.png',
+            { maxDiffPixelRatio: 0.005 },
+        );
+    },
+);

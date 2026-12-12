@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { webglArgs } from './playwright/webgl';
 
 const baseURL =
     process.env.GREDICE_PUMPKIN_TRAIL_TEST_ORIGIN ?? 'http://127.0.0.1:5491';
@@ -13,13 +14,7 @@ export default defineConfig({
         baseURL,
         viewport: { width: 390, height: 1000 },
         hasTouch: true,
-        launchOptions: {
-            args: [
-                '--use-gl=angle',
-                '--use-angle=swiftshader',
-                '--enable-unsafe-swiftshader',
-            ],
-        },
+        launchOptions: { args: webglArgs },
     },
     webServer: {
         command: 'node tests/fixtures/pumpkin-trail-server.mjs',

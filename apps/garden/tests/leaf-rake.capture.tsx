@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import release from '../../../docs/leaf-rake-2026/release-manifest.json' with {
     type: 'json',
 };
 import { LeafRakeFixture } from '../../../packages/game/tests/LeafRakeFixture';
 import { captureAnimatedDecoration } from './autumnDecorationCapture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkRake(
     fixture: Locator,

@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { AutumnShrubFixture } from '../../../packages/game/tests/AutumnShrubFixture';
 import type { AutumnShrubReviewCase } from '../../../packages/game/tests/autumnShrubReviewCases';
 import { captureAnimatedDecoration } from './autumnDecorationCapture';
+import { expect, test } from './webglSnapshotTest';
 
 const stages: Record<AutumnShrubReviewCase, string[]> = {
     summer: ['full'],

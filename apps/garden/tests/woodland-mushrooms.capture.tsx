@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import release from '../../../docs/woodland-mushrooms-2026/release-manifest.json' with {
     type: 'json',
 };
 import { WoodlandMushroomsFixture } from '../../../packages/game/tests/WoodlandMushroomsFixture';
 import { captureAnimatedDecoration } from './autumnDecorationCapture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkClusters(
     fixture: Locator,

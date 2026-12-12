@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { AutumnEntrancesFixture } from '../../../packages/game/tests/AutumnEntrancesFixture';
+import { expect, test } from './webglSnapshotTest';
 
 type SceneData = {
     cropMeshes: number;

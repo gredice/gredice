@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import { HarvestCratesFixture } from '../../../packages/game/tests/HarvestCratesFixture';
+import { expect, test } from './webglSnapshotTest';
 
 for (const night of [false, true]) {
     for (const rotation of [0, 1, 2, 3]) {

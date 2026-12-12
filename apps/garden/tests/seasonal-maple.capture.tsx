@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import release from '../../../docs/seasonal-maple-2026/release-manifest.json' with {
     type: 'json',
@@ -6,6 +5,7 @@ import release from '../../../docs/seasonal-maple-2026/release-manifest.json' wi
 import type { AutumnShrubReviewCase } from '../../../packages/game/tests/autumnShrubReviewCases';
 import { SeasonalMapleFixture } from '../../../packages/game/tests/SeasonalMapleFixture';
 import { captureAnimatedDecoration } from './autumnDecorationCapture';
+import { expect, test } from './webglSnapshotTest';
 
 const stages: Record<AutumnShrubReviewCase, string[]> = {
     summer: ['full'],

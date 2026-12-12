@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { HedgehogShelterFixture } from '../../../packages/game/tests/HedgehogShelterFixture';
 import { drainWebglCanvases } from './webglCapture';
-import { expect as baseExpect, test } from './webglComponentTest';
+import { expect as baseExpect, snapshotTest, test } from './webglComponentTest';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.setTimeout(90_000);
@@ -247,7 +247,7 @@ for (const pose of [
     { clip: 'HedgehogSniff', seconds: 8 },
     { clip: 'HedgehogIdle', seconds: 10 },
 ])
-    test(`hedgehog close-up ${pose.clip}`, async ({ mount, page }) => {
+    snapshotTest(`hedgehog close-up ${pose.clip}`, async ({ mount, page }) => {
         const fixture = await mount(
             <HedgehogShelterFixture
                 rotation={0}

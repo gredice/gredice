@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import release from '../../../docs/hedgehog-shelter-2026/release-manifest.json' with {
     type: 'json',
 };
 import { HedgehogShelterFixture } from '../../../packages/game/tests/HedgehogShelterFixture';
 import { captureAnimatedDecoration } from './autumnDecorationCapture';
+import { expect, test } from './webglSnapshotTest';
 
 async function checkShelter(
     fixture: Locator,
