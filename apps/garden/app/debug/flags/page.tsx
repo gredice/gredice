@@ -37,6 +37,7 @@ export default function GardenFeatureFlagOverridePage() {
     return (
         <FeatureFlagOverridePage
             appName="Vrt"
+            hasOverview
             load={overrides.load}
             saveAction={saveAction}
         />

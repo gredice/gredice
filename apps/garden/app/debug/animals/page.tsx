@@ -1,5 +1,6 @@
 import { GameScene } from '@gredice/game';
 import type { ComponentProps } from 'react';
+import { DebugScenePage } from '../DebugScenePage';
 import { AnimalDebugActions } from './AnimalDebugActions';
 
 const animalDebugStorageKey = 'gredice.debug.sandbox.animals.v1';
@@ -22,7 +23,10 @@ const animalDebugWeather = {
 
 export default function DebugAnimalsPage() {
     return (
-        <main className="relative h-screen w-screen overflow-hidden bg-game-sky">
+        <DebugScenePage
+            title="Životinje"
+            actions={<AnimalDebugActions storageKey={animalDebugStorageKey} />}
+        >
             <GameScene
                 className="h-full w-full"
                 dayNightCycleDisabled={false}
@@ -33,7 +37,6 @@ export default function DebugAnimalsPage() {
                 noSound
                 weather={animalDebugWeather}
             />
-            <AnimalDebugActions storageKey={animalDebugStorageKey} />
-        </main>
+        </DebugScenePage>
     );
 }

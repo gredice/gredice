@@ -12,7 +12,7 @@ export async function FeatureFlagOverridePanel({
     const state = await load();
     if ('message' in state) {
         return (
-            <p className="rounded-lg border bg-card p-4 text-sm">
+            <p className="rounded-2xl border bg-card p-5 text-sm">
                 {state.message}
             </p>
         );

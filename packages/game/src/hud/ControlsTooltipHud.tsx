@@ -210,6 +210,7 @@ export function ControlsTooltipHud({
                 arrowPadding={10}
                 aria-labelledby="game-controls-tooltip-title"
                 className="relative w-[min(18rem,calc(100vw-1.5rem-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)))] max-w-[calc(100vw-1rem)] rounded-none border-0 bg-transparent p-0 shadow-none sm:w-[22.5rem]"
+                collisionBoundary={marker?.closest('[data-game-viewport]')}
                 collisionPadding={8}
                 data-controls-tooltip-hud="open"
                 id="game-controls-tooltip"

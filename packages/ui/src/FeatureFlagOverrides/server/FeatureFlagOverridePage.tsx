@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { Button } from '../../Button';
+import { DebugPage } from '../../DebugPage';
+import { Timer } from '../../icons';
 import type { FeatureFlagOverrideAction } from '../featureFlagOverrideTypes';
 import { FeatureFlagOverridePanel } from './FeatureFlagOverridePanel';
 import type { createFeatureFlagOverrides } from './featureFlagOverrides';
@@ -12,37 +13,44 @@ export const metadata: Metadata = {
 
 export function FeatureFlagOverridePage({
     appName,
-    homePath = '/',
+    homePath,
+    hasOverview,
     load,
     saveAction,
 }: {
     appName: string;
     homePath?: string;
+    hasOverview?: boolean;
     load: ReturnType<typeof createFeatureFlagOverrides>['load'];
     saveAction: FeatureFlagOverrideAction;
 }) {
     return (
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
-            <header className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-bold">
-                        Zastavice značajki · {appName}
-                    </h1>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                        Promjene vrijede jedan sat u ovom pregledniku.
+        <DebugPage
+            appName={appName}
+            homePath={homePath}
+            activePage={hasOverview ? 'flags' : undefined}
+        >
+            <div className="mb-4 flex min-h-9 flex-wrap items-center justify-between gap-2">
+                <h1 className="text-2xl font-bold tracking-tight">
+                    Zastavice značajki
+                </h1>
+                <p className="flex items-center gap-2 text-sm text-foreground/70">
+                    <Timer aria-hidden className="size-4 shrink-0" />
+                    Promjene vrijede jedan sat u ovom pregledniku.
+                </p>
+            </div>
+            <Suspense
+                fallback={
+                    <p
+                        role="status"
+                        className="rounded-2xl border bg-card p-5 text-sm"
+                    >
+                        Učitavanje zastavica…
                     </p>
-                </div>
-                <Button
-                    href={homePath}
-                    navigation="document"
-                    variant="outlined"
-                >
-                    Otvori aplikaciju
-                </Button>
-            </header>
-            <Suspense fallback={<p role="status">Učitavanje zastavica…</p>}>
+                }
+            >
                 <FeatureFlagOverridePanel load={load} saveAction={saveAction} />
             </Suspense>
-        </div>
+        </DebugPage>
     );
 }

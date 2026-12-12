@@ -635,6 +635,11 @@ test('controls instructions tail follows its button when the card is pushed in f
         page.locator('[data-controls-tooltip-hud="open"]'),
     ).toBeVisible();
     await expectTailOnToggleCentre(page);
+    await expect(
+        page
+            .locator('[data-controls-tooltip-hud="open"]')
+            .getByRole('button', { name: 'Zatvori' }),
+    ).toBeInViewport({ ratio: 1 });
 
     // Push the button row inward so the card is clamped against the
     // viewport's right edge instead of starting at the row's inset.
