@@ -2,6 +2,8 @@
 
 Public status page for Gredice services. The app reads current monitor state from the Checkly Public API on the server side so the Checkly API key is never sent to the browser.
 
+The status page and `/api/status` require all six observations for an all-operational summary. Missing, invalid, future or older-than-45-minute observations are unknown. This allows 15 minutes of delay on a 30-minute schedule. The page timestamp is the newest actual observation, or an empty string in the feed if there is none.
+
 ## Runtime environment
 
 ```bash
@@ -61,7 +63,7 @@ The Checkly account has API checks tagged with `gredice-status` for:
 - `https://www.gredice.com/`
 - `https://vrt.gredice.com/`
 - `https://farma.gredice.com/`
-- `https://app.gredice.com/`
+- `https://app.gredice.com/admin` (401 without credentials)
 - `https://storybook.dev.gredice.com/`
 - `https://api.gredice.com/`
 
@@ -96,7 +98,6 @@ disconnects (including abrupt TCP closure), active query/transaction termination
 failed rollback and commit, concurrent delivery deduplication, and signed ingest
 failure/retry responses.
 Only Next's cache is bypassed; database operations use real PostgreSQL.
-
 
 ## Buffered ingestion and rollout
 
