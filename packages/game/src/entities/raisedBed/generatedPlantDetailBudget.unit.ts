@@ -241,13 +241,14 @@ test('a bed can mix detail levels and its admitted fields share one bed count', 
     assert.equal(stats.requestedInstanceCount, 4);
 });
 
-test('camera notifications do not consume frame promotions and an idle camera reaches a stable result', () => {
+test('zooming out retains admitted fields and an idle camera resumes promotions', () => {
     let requests = Array.from({ length: 6 }, (_, i) =>
         nearRequest(1, { instanceCount: 1, projectedBenefit: 6 - i }),
     );
     for (const [promotionBudget, count, pending] of [
         [0, 0, true],
         [2, 2, true],
+        [0, 2, true],
         [2, 4, true],
         [2, 5, false],
         [2, 5, false],
@@ -259,7 +260,10 @@ test('camera notifications do not consume frame promotions and an idle camera re
             });
         assert.equal(stats.admittedInstanceCount, count);
         assert.equal(hasPendingPromotions, pending);
-        assert.equal(stats.promotedBedCount, count === 2 ? 1 : 0);
+        assert.equal(
+            stats.promotedBedCount,
+            count === 2 && promotionBudget > 0 ? 1 : 0,
+        );
         requests = requests.map((request, index) => ({
             ...request,
             wasAdmitted: decisions[index].detailAdmitted,
