@@ -15,7 +15,11 @@ import {
 } from './animalHomePalette';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WaterSurfaceMaterial } from './helpers/WaterSurfaceMaterial';
-import { dogHouseWoodColors } from './woodPalette';
+import {
+    defaultGameWoodColor,
+    gameWoodRoughness,
+    lightGameWoodColor,
+} from './woodPalette';
 
 type DogHouseNodeName = Extract<
     keyof GLTFResult['nodes'],
@@ -25,14 +29,10 @@ type DogHouseNode = GLTFResult['nodes'][DogHouseNodeName];
 
 const dogHouseScale = 0.72;
 
-// Wood keeps the doghouse palette in woodPalette.ts and sits in the satin
-// band of GAME_ART.md.
-const woodRoughness = 0.55;
-
 const wallMaterial = {
-    color: dogHouseWoodColors.wall,
+    color: defaultGameWoodColor,
     metalness: 0,
-    roughness: woodRoughness,
+    roughness: gameWoodRoughness,
     side: DoubleSide,
 };
 
@@ -45,9 +45,9 @@ const roofMaterial = {
 };
 
 const trimMaterial = {
-    color: dogHouseWoodColors.trim,
+    color: lightGameWoodColor,
     metalness: 0,
-    roughness: woodRoughness,
+    roughness: gameWoodRoughness,
     side: DoubleSide,
 };
 

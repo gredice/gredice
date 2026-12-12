@@ -25,6 +25,9 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import party_style  # noqa: E402
+
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 TEXTURES_DIR = Path(__file__).resolve().parents[1] / "game-textures"
 
@@ -1089,6 +1092,7 @@ def main():
         path = ASSETS_DIR / file_name
         bpy.ops.wm.open_mainfile(filepath=str(path))
         apply_palette(file_name)
+        party_style.apply_timber_palette(path.stem)
         restyle = RESTYLERS.get(file_name)
         if restyle:
             restyle()

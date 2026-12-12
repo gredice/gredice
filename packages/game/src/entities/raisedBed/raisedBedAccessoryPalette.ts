@@ -1,6 +1,6 @@
 import { cropLeafPalette } from '../../generators/plant/lib/cropPalette';
 import { seasonalRoles } from '../../scene/seasonalRoles';
-import { defaultGameWoodColor } from '../woodPalette';
+import { defaultGameWoodColor, gameWoodRoughness } from '../woodPalette';
 
 /**
  * Colours of the raised-bed field accessories (weeds, frost fleece, insect
@@ -16,7 +16,7 @@ export const raisedBedAccessoryPalette = {
         roughness: seasonalRoles.cream.roughness,
     },
     /** Stakes and net anchors: the shared wood profile, satin band. */
-    wood: { color: defaultGameWoodColor, roughness: 0.55 },
+    wood: { color: defaultGameWoodColor, roughness: gameWoodRoughness },
     /** Sown seed rows: bed soil (`#8f5530` on screen) at its roughness. */
     seed: { color: '#522f19', roughness: 0.85 },
 } as const;

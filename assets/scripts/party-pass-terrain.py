@@ -9,9 +9,8 @@ Terrain keeps flush outer walls. Exposed sides are rounded at runtime by
 the floor, slopes and treads. A top bevel marks every shared block edge,
 including on polished stone, which keeps a smooth surface inside the tile.
 
-Timber keeps the shared wood profile: plank, stringer and peg materials of the
-walkway and bridge are reference materials for every other wooden prop and are
-only reshaped, never recoloured. Object names, origins and material slots stay
+Planks, stringers and pegs use the shared timber roles.
+Object names, origins and material slots stay
 as they were, so the runtime finds the same nodes.
 
 Run from the repository root, then export the touched assets:
@@ -68,8 +67,6 @@ SCREEN = {
     "walk_stone_light": ("#c3cce0", 0.6),
     "walk_stone": ("#b3bdd3", 0.6),
     "walk_stone_warm": ("#d8c3a0", 0.6),
-    # Walkway pegs: a dark wood accent, kept above the darkest soil value.
-    "peg": ("#9c5424", 0.55),
     # Ground cover. Hay and straw take the seasonal hay role.
     "hay": party_style.SEASONAL_ROLES["hay"],
     # Mulch: the main piece colour of each layout in mulch_layouts.py, which
@@ -132,9 +129,7 @@ MATERIAL_ROLES = {
         "Material.StoneWalkway.MidStone": "walk_stone",
         "Material.StoneWalkway.WarmStone": "walk_stone_warm",
     },
-    # Plank colours are the shared wood profile; only the pegs change.
-    "WoodenWalkway.blend": {"Material.WoodenWalkway.Pegs": "peg"},
-    # Every bridge material is a shared wood profile reference.
+    "WoodenWalkway.blend": {},
     "SmallWoodenBridge.blend": {},
     "MulchCoconut.blend": {"Material.ColorPaletteMain": "mulch_coconut"},
     "MulchHey.blend": {"Material.ColorPaletteMain": "mulch_hay"},
@@ -1100,6 +1095,7 @@ def main():
         bpy.ops.wm.open_mainfile(filepath=str(path))
         print(f"Restyling {file_name}")
         apply_palette(file_name)
+        party_style.apply_timber_palette(path.stem)
         RESTYLERS[file_name]()
         report()
         bpy.ops.wm.save_mainfile(filepath=str(path))

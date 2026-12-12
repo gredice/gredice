@@ -24,8 +24,8 @@ What changes:
   base role from party_style: through its old->new table
   (party_style.seasonal_role), with the per-asset overrides in
   COLOUR_OVERRIDES, and one role per part where PART_ROLES names one, so
-  rebuilt parts show one clean colour instead of sampled shading. Wood keeps
-  its authored tones: the shared wood profile is not seasonal.
+  rebuilt parts show one clean colour instead of sampled shading. Timber uses
+  the same three roles in every season.
 
 What does not change:
 
@@ -168,9 +168,16 @@ def woodland_cap(name, centre, _normal):
 
 # One role per part, by vertex-group pattern (first match wins). A callable
 # picks the role per face (or per point) from its position and normal. Parts
-# not listed keep their colours mapped one by one; wood stays as authored.
+# not listed keep their colours mapped one by one.
 PART_ROLES = {
     "ChestnutRoastingCart": [
+        ("CartBody", "timber_dark"),
+        ("SidePlank*", "timber_dark"),
+        ("ServingTop", "timber_light"),
+        ("SupportLeg*", "timber_deep"),
+        ("HandleRail*", "timber_dark"),
+        ("HandleGrip", "timber_deep"),
+        ("SignPost*", "timber_dark"),
         ("FestiveLettering", "cream"),
         ("PaperCone", "cream"),
         ("SignBoard", "evergreen"),
@@ -191,7 +198,22 @@ PART_ROLES = {
         ("Foot*", "iron"),
         ("CharredBillet*", "conker"),
     ],
-    "HedgehogShelter": [("Bedding", "hay")],
+    "FriendlyGhost": [
+        ("Foot*", "timber_deep"),
+        ("Pole", "timber_dark"),
+        ("CrossArm", "timber_light"),
+    ],
+    "SupportedCobweb": [
+        ("Foot", "timber_deep"),
+        ("Post", "timber_dark"),
+        ("TopBeam", "timber_light"),
+    ],
+    "HedgehogShelter": [
+        ("ArchedRoof", "timber_light"),
+        ("Side*", "timber_dark"),
+        ("Back", "timber_deep"),
+        ("Bedding", "hay"),
+    ],
     # Leaf beds take the gold leaf colour: leaf_pile is too close to the
     # nuts and conkers lying on it to keep them readable.
     "WoodlandAcorns": [
@@ -263,7 +285,7 @@ def recolour(asset):
         if obj.type == "MESH":
             recolour_vertices(obj, asset, kept)
     if kept:
-        print(f"  kept as authored (wood): {sorted(kept)}")
+        print(f"  kept as authored: {sorted(kept)}")
 
 
 def recolour_vertices(obj, asset, kept):
@@ -1805,7 +1827,7 @@ def restyle_ghost():
     smile = sorted(rebuilder.find("Smile*"), key=lambda part: part.name)
     rebuilder.resweep(smile, 0.015, sides=8, smooth=1)
     rebuilder.finish()
-    set_roughness("Material.FriendlyGhost.Palette", 0.75)
+    set_roughness("Material.FriendlyGhost.Palette", SATIN)
 
 
 WEB_CENTRE = Vector((-0.25, 0.035, 0.865))
@@ -2107,6 +2129,7 @@ def main():
         source_path = open_source(asset)
         RESTYLERS[asset]()
         recolour(asset)
+        party_style.apply_timber_palette(asset)
         report(asset)
         save(asset, source_path)
         print(f"Restyled {asset}")

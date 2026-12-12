@@ -24,7 +24,7 @@ targets; it does not add models, publish catalogue items, or change customer sta
 >
 > | Old role | Old albedo | New role, on screen |
 > | --- | --- | --- |
-> | Timber, crates, tool handles | `#764024`, `#905935` | Shared wood profile, unchanged |
+> | Timber, crates, tool handles | `#764024`, `#905935` | [Timber](../GAME_ART.md#timber) `#dc8427` and `#f2a53a` |
 > | Limestone, linen, mushroom stems | `#D5C6A3`, `#EEE3CB` | Cream `#f2e4c6` |
 > | Pumpkin | `#E08A3C` | Pumpkin `#f0803a`, with light `#f2a640` and shade `#e2662a` |
 > | Pumpkin stem | `#4E7F35` | Crop leaf `#5fc93a` |

@@ -1079,8 +1079,8 @@ Things to know before merging:
 - The `party-pass-*.py` scripts are the sources of truth for the restyled
   models. The older `generate-*.py` scripts still build the old shapes: run
   the matching party pass after any of them. Re-export structures only with
-  `party-pass-structures.py -- --export`, which keeps the scene node order
-  and the exact fence plank colour.
+  `party-pass-structures.py -- --export`, which keeps the gate nodes in
+  order. The shared timber pass sets the fence and gate colours in Blender.
 - Each asset version in `assets/game-assets.json` and
   `gameAssetModels.generated.ts` is the first 12 hex characters of the GLB's
   sha256.
@@ -1290,7 +1290,7 @@ improvements below to follow-ups under #5933.
 
 - 1: the full party style ships.
 - 3: new assets follow the shape rules in [GAME_ART.md](../GAME_ART.md).
-- 2 and 5, timber and shared wood: #5919.
+- 2 and 5, timber and shared wood, settled in #5919. See [Timber](../GAME_ART.md#timber).
 - 6, oversized props: #5920.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
@@ -1300,8 +1300,8 @@ improvements below to follow-ups under #5933.
 
 1. How far to go: the full party style, or stop at "Renderer only" plus bevels
    on the core set? The branch implements the full style.
-2. Timber colour: the shared wood moved one step toward the example's gold.
-   Go further, or stay here?
+2. Timber colour moved to the golden roles in the guide. The default
+   plank shows `#dc8427` on a sunlit face.
 3. Do new assets follow the shape rules in [GAME_ART.md](../GAME_ART.md) from
    now on, before the renderer work lands?
 4. ~~Seasonal collections: the autumn palette in
@@ -1311,12 +1311,9 @@ improvements below to follow-ups under #5933.
    do every other season and every time of day: night, dawn and sunrise,
    morning, sunset and dusk. See "Time of day and seasons" in
    [GAME_ART.md](../GAME_ART.md).
-5. Shared wood: the catalogue has the default plank (`#875627`, roughness
-   0.78, in the matte band), three bridge woods and the dog house's own
-   tones, while the animal homes use 0.55. The bridge deep wood shows at a
-   value of about 0.49 on the wooden bench and the bridge stringers, under
-   the 0.55 floor. Lift the deep wood for everything that uses it, or move the
-   bench to the default plank? And which roughness does the shared wood use?
+5. Shared timber uses roughness 0.55. The bridge and bench use the walkway
+   peg colour for deep wood, lifting its sunlit value from 0.49 to 0.61.
+   The dog house shares the plank and trim colours with other homes.
 6. Oversized props: the watering can is about 1.07 × 0.40 in the game (the
    galvanised can of 2026-12-01; the can before it was 1.25 × 0.39), and
    the tree (1.12) and pine (1.09) canopies are wider than the 0.9 × 0.9 of a

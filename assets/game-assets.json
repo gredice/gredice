@@ -28,7 +28,7 @@
             "name": "HedgehogShelter",
             "source": "HedgehogShelter.blend",
             "output": "HedgehogShelter.glb",
-            "version": "803583fcbcfc",
+            "version": "46c7d04b83c1",
             "preload": "lazy",
             "objects": [
                 "HedgehogShelter_Arrangement"
@@ -38,7 +38,7 @@
             "name": "FriendlyGhost",
             "source": "FriendlyGhost.blend",
             "output": "FriendlyGhost.glb",
-            "version": "12673452e9a0",
+            "version": "d56c6521ed7b",
             "preload": "lazy",
             "objects": [
                 "FriendlyGhost_Arrangement"
@@ -48,7 +48,7 @@
             "name": "SupportedCobweb",
             "source": "SupportedCobweb.blend",
             "output": "SupportedCobweb.glb",
-            "version": "f423245e268a",
+            "version": "97b051e66b73",
             "preload": "lazy",
             "objects": [
                 "SupportedCobweb_Arrangement"
@@ -127,7 +127,7 @@
             "name": "AutumnFenceGate",
             "source": "AutumnFenceGate.blend",
             "output": "AutumnFenceGate.glb",
-            "version": "a788947e18e7",
+            "version": "42a7a3d22b3e",
             "preload": "lazy",
             "objects": [
                 "AutumnFenceGate_Posts",
@@ -222,7 +222,7 @@
             "name": "ChestnutRoastingCart",
             "source": "ChestnutRoastingCart.blend",
             "output": "ChestnutRoastingCart.glb",
-            "version": "d702158b838c",
+            "version": "2ffb284425e1",
             "preload": "lazy",
             "objects": [
                 "ChestnutRoastingCart_Cart",
@@ -335,7 +335,7 @@
             "name": "HarvestWheelbarrow",
             "source": "HarvestWheelbarrow.blend",
             "output": "HarvestWheelbarrow.glb",
-            "version": "7a83ade03246",
+            "version": "d03c44a680a4",
             "preload": "lazy",
             "objects": [
                 "HarvestWheelbarrow_Timber",
@@ -350,7 +350,7 @@
             "name": "HarvestCrate",
             "source": "HarvestCrate.blend",
             "output": "HarvestCrate.glb",
-            "version": "3195ac77e52b",
+            "version": "a0acd3005f74",
             "preload": "lazy",
             "objects": [
                 "HarvestCrate_Timber",
@@ -364,7 +364,7 @@
             "name": "HarvestCrateOrchard",
             "source": "HarvestCrateOrchard.blend",
             "output": "HarvestCrateOrchard.glb",
-            "version": "ea8d6ff9b0b2",
+            "version": "12ba7e872d1c",
             "preload": "lazy",
             "objects": [
                 "HarvestCrateOrchard_Timber",
@@ -378,7 +378,7 @@
             "name": "GardenScarecrow",
             "source": "GardenScarecrow.blend",
             "output": "GardenScarecrow.glb",
-            "version": "67d63104339a",
+            "version": "d861cd1580e9",
             "preload": "lazy",
             "objects": [
                 "GardenScarecrow_Timber",
@@ -395,7 +395,10 @@
             "output": "BlockGround.glb",
             "version": "92b777c03fcc",
             "preload": "ground",
-            "objects": ["Block Ground 1", "Block Ground 2"]
+            "objects": [
+                "Block Ground 1",
+                "Block Ground 2"
+            ]
         },
         {
             "name": "BlockGroundAngle",
@@ -403,7 +406,9 @@
             "output": "BlockGroundAngle.glb",
             "version": "3f97c0ed502b",
             "preload": "ground",
-            "objects": ["Block Ground Angle 1"]
+            "objects": [
+                "Block Ground Angle 1"
+            ]
         },
         {
             "name": "BlockGrass",
@@ -411,7 +416,9 @@
             "output": "BlockGrass.glb",
             "version": "806501a9803d",
             "preload": "ground",
-            "objects": ["Block Grass 1"]
+            "objects": [
+                "Block Grass 1"
+            ]
         },
         {
             "name": "BlockGrassAngle",
@@ -419,7 +426,9 @@
             "output": "BlockGrassAngle.glb",
             "version": "10a09dcd1bf8",
             "preload": "ground",
-            "objects": ["Block Grass Angle 1"]
+            "objects": [
+                "Block Grass Angle 1"
+            ]
         },
         {
             "name": "BlockSand",
@@ -427,7 +436,9 @@
             "output": "BlockSand.glb",
             "version": "1fe950f9107f",
             "preload": "ground",
-            "objects": ["Block Sand 1"]
+            "objects": [
+                "Block Sand 1"
+            ]
         },
         {
             "name": "BlockSandAngle",
@@ -435,7 +446,9 @@
             "output": "BlockSandAngle.glb",
             "version": "546936f51007",
             "preload": "ground",
-            "objects": ["Block Sand Angle 1"]
+            "objects": [
+                "Block Sand Angle 1"
+            ]
         },
         {
             "name": "BlockStone",
@@ -515,7 +528,9 @@
             "output": "BlockPolishedStone.glb",
             "version": "80696598b4d4",
             "preload": "ground",
-            "objects": ["Block_Polished_Stone"]
+            "objects": [
+                "Block_Polished_Stone"
+            ]
         },
         {
             "name": "BlockPolishedStoneAngle",
@@ -523,7 +538,9 @@
             "output": "BlockPolishedStoneAngle.glb",
             "version": "d2e5f1abd0c7",
             "preload": "ground",
-            "objects": ["Block_Polished_Stone_Angle"]
+            "objects": [
+                "Block_Polished_Stone_Angle"
+            ]
         },
         {
             "name": "BlockPolishedStoneStairs",
@@ -531,7 +548,9 @@
             "output": "BlockPolishedStoneStairs.glb",
             "version": "6ce5fd2776d7",
             "preload": "ground",
-            "objects": ["Block_Polished_Stone_Stairs"]
+            "objects": [
+                "Block_Polished_Stone_Stairs"
+            ]
         },
         {
             "name": "BlockPolishedStoneStairsCorner",
@@ -539,7 +558,9 @@
             "output": "BlockPolishedStoneStairsCorner.glb",
             "version": "a8f0caab336e",
             "preload": "ground",
-            "objects": ["Block_Polished_Stone_Stairs_Corner"]
+            "objects": [
+                "Block_Polished_Stone_Stairs_Corner"
+            ]
         },
         {
             "name": "BlockTerrainCorner",
@@ -569,7 +590,7 @@
             "name": "RaisedBed",
             "source": "RaisedBed.blend",
             "output": "RaisedBed.glb",
-            "version": "f47aa5034a41",
+            "version": "139ba2ba7c0c",
             "preload": "primary",
             "objects": [
                 "Raised Bed O",
@@ -583,9 +604,12 @@
             "name": "GardenBox",
             "source": "GardenBox.blend",
             "output": "GardenBox.glb",
-            "version": "0f334e7a3b37",
+            "version": "c7ba72bbd779",
             "preload": "primary",
-            "objects": ["GardenBox_Body_Planks", "GardenBox_Lid_HingeOrigin"]
+            "objects": [
+                "GardenBox_Body_Planks",
+                "GardenBox_Lid_HingeOrigin"
+            ]
         },
         {
             "name": "GiftBox",
@@ -593,7 +617,11 @@
             "output": "GiftBox.glb",
             "version": "7bd9d8cca30f",
             "preload": "primary",
-            "objects": ["GiftBox_Bow", "GiftBox_Strip", "GiftBox_Box"]
+            "objects": [
+                "GiftBox_Bow",
+                "GiftBox_Strip",
+                "GiftBox_Box"
+            ]
         },
         {
             "name": "Seed",
@@ -601,15 +629,19 @@
             "output": "Seed.glb",
             "version": "f393ebc386df",
             "preload": "primary",
-            "objects": ["Seed"]
+            "objects": [
+                "Seed"
+            ]
         },
         {
             "name": "Stick",
             "source": "Stick.blend",
             "output": "Stick.glb",
-            "version": "73c6d8687388",
+            "version": "13cbed3ac7fa",
             "preload": "primary",
-            "objects": ["Stick"]
+            "objects": [
+                "Stick"
+            ]
         },
         {
             "name": "Tree",
@@ -617,7 +649,12 @@
             "output": "Tree.glb",
             "preload": "primary",
             "version": "2ce458db5d02",
-            "objects": ["Tree 1", "Tree_AutumnThinning", "Tree_AutumnSparse", "Tree_AutumnBranches"]
+            "objects": [
+                "Tree 1",
+                "Tree_AutumnThinning",
+                "Tree_AutumnSparse",
+                "Tree_AutumnBranches"
+            ]
         },
         {
             "name": "Pine",
@@ -625,7 +662,9 @@
             "output": "Pine.glb",
             "version": "c949b835c458",
             "preload": "primary",
-            "objects": ["Tree 2"]
+            "objects": [
+                "Tree 2"
+            ]
         },
         {
             "name": "DeadTreeTall",
@@ -675,7 +714,9 @@
             "output": "StoneSmall.glb",
             "version": "5ba5ea4b9122",
             "preload": "primary",
-            "objects": ["Stone Small"]
+            "objects": [
+                "Stone Small"
+            ]
         },
         {
             "name": "MulchHey",
@@ -683,7 +724,9 @@
             "output": "MulchHey.glb",
             "version": "a119c07b59ae",
             "preload": "primary",
-            "objects": ["Mulch Hey"]
+            "objects": [
+                "Mulch Hey"
+            ]
         },
         {
             "name": "MulchCoconut",
@@ -691,7 +734,9 @@
             "output": "MulchCoconut.glb",
             "version": "20ca45f849c4",
             "preload": "primary",
-            "objects": ["Mulch Coconut"]
+            "objects": [
+                "Mulch Coconut"
+            ]
         },
         {
             "name": "MulchWood",
@@ -699,7 +744,9 @@
             "output": "MulchWood.glb",
             "version": "ef9b9ed01179",
             "preload": "primary",
-            "objects": ["Mulch Wood"]
+            "objects": [
+                "Mulch Wood"
+            ]
         },
         {
             "name": "BaleHey",
@@ -707,7 +754,9 @@
             "output": "BaleHey.glb",
             "version": "07ba87a4da15",
             "preload": "lazy",
-            "objects": ["BaleHey"]
+            "objects": [
+                "BaleHey"
+            ]
         },
         {
             "name": "BirdSmall",
@@ -2671,7 +2720,7 @@
             "name": "WoodenRobotAvatar",
             "source": "WoodenRobotAvatar.blend",
             "output": "WoodenRobotAvatar.glb",
-            "version": "4cca02c3b3a2",
+            "version": "e4264ae228c1",
             "preload": "lazy",
             "objects": [
                 "WoodenRobotAvatar_ElbowPivot_L",
@@ -3302,9 +3351,12 @@
             "name": "Bucket",
             "source": "Bucket.blend",
             "output": "Bucket.glb",
-            "version": "da06a91d6954",
+            "version": "8650767ba841",
             "preload": "lazy",
-            "objects": ["Bucket", "Bucket - Handle"]
+            "objects": [
+                "Bucket",
+                "Bucket - Handle"
+            ]
         },
         {
             "name": "WateringCan",
@@ -3505,7 +3557,7 @@
             "name": "WaterWell",
             "source": "WaterWell.blend",
             "output": "WaterWell.glb",
-            "version": "58dc49337198",
+            "version": "4a737c6684ab",
             "preload": "lazy",
             "objects": [
                 "WaterWell_Stone_Mid",
@@ -3520,7 +3572,7 @@
             "name": "LemonadeStand",
             "source": "LemonadeStand.blend",
             "output": "LemonadeStand.glb",
-            "version": "d47dc28a232b",
+            "version": "b64ed8d51e80",
             "preload": "lazy",
             "objects": [
                 "LemonadeStand_cart_body_cream",
@@ -3678,7 +3730,7 @@
             "name": "IceCreamCart",
             "source": "IceCreamCart.blend",
             "output": "IceCreamCart.glb",
-            "version": "5b782b371f8f",
+            "version": "4298cb54f36a",
             "preload": "lazy",
             "objects": [
                 "IceCreamCart_cart_body_cream",
@@ -3889,7 +3941,7 @@
             "name": "BeachChair",
             "source": "BeachChair.blend",
             "output": "BeachChair.glb",
-            "version": "bfd3038c1073",
+            "version": "405815a089bd",
             "preload": "lazy",
             "objects": [
                 "BeachChair_FrameLeft",
@@ -3912,7 +3964,7 @@
             "name": "WoodenBench",
             "source": "WoodenBench.blend",
             "output": "WoodenBench.glb",
-            "version": "4d07e3affe72",
+            "version": "f83a5adb0d60",
             "preload": "lazy",
             "objects": [
                 "WoodenBench_SeatSlatFront",
@@ -3936,7 +3988,7 @@
             "name": "OutletDisplayTable",
             "source": "OutletDisplayTable.blend",
             "output": "OutletDisplayTable.glb",
-            "version": "3b6b67f46111",
+            "version": "83903b52f0b8",
             "preload": "lazy",
             "objects": [
                 "OutletDisplayTable_TopPlanks",
@@ -4054,15 +4106,17 @@
             "name": "Composter",
             "source": "Composter.blend",
             "output": "Composter.glb",
-            "version": "f25cf216dc1f",
+            "version": "5da2ca910bfe",
             "preload": "lazy",
-            "objects": ["Composter"]
+            "objects": [
+                "Composter"
+            ]
         },
         {
             "name": "BirdHouse",
             "source": "BirdHouse.blend",
             "output": "BirdHouse.glb",
-            "version": "980eab6d61de",
+            "version": "3ad0b53bbfcf",
             "preload": "lazy",
             "objects": [
                 "Birdhouse_Angled_Supports",
@@ -4096,13 +4150,16 @@
             "output": "CatPillow.glb",
             "version": "b93310c7d89e",
             "preload": "lazy",
-            "objects": ["CatPillow_Cushion", "CatPillow_Seam"]
+            "objects": [
+                "CatPillow_Cushion",
+                "CatPillow_Seam"
+            ]
         },
         {
             "name": "DogHouse",
             "source": "DogHouse.blend",
             "output": "DogHouse.glb",
-            "version": "ce862f3a1904",
+            "version": "9fee5b6341d0",
             "preload": "lazy",
             "objects": [
                 "DogHouse_Root",
@@ -4126,7 +4183,7 @@
             "name": "ChickenCoop",
             "source": "ChickenCoop.blend",
             "output": "ChickenCoop.glb",
-            "version": "e6530ab941d5",
+            "version": "532cc62efe1c",
             "preload": "lazy",
             "objects": [
                 "ChickenCoop_WoodDark",
@@ -4143,7 +4200,7 @@
             "name": "PigletPen",
             "source": "PigletPen.blend",
             "output": "PigletPen.glb",
-            "version": "a25c5ae93017",
+            "version": "bb7a759275ef",
             "preload": "lazy",
             "objects": [
                 "PigletPen_Wood",
@@ -4160,7 +4217,7 @@
             "name": "RabbitHutch",
             "source": "RabbitHutch.blend",
             "output": "RabbitHutch.glb",
-            "version": "6b9c39b6596c",
+            "version": "f3b47cc49ffd",
             "preload": "lazy",
             "objects": [
                 "RabbitHutch_Oak",
@@ -4174,7 +4231,7 @@
             "name": "HorseStable",
             "source": "HorseStable.blend",
             "output": "HorseStable.glb",
-            "version": "1d8966060d9c",
+            "version": "799c00161248",
             "preload": "lazy",
             "objects": [
                 "HorseStable_Stone",
@@ -4189,7 +4246,7 @@
             "name": "CowShelter",
             "source": "CowShelter.blend",
             "output": "CowShelter.glb",
-            "version": "930b9321db4e",
+            "version": "6787374f7cf7",
             "preload": "lazy",
             "objects": [
                 "CowShelter_Stone",
@@ -4203,7 +4260,7 @@
             "name": "GoatShelter",
             "source": "GoatShelter.blend",
             "output": "GoatShelter.glb",
-            "version": "014fb7061462",
+            "version": "c1369d2e56c0",
             "preload": "lazy",
             "objects": [
                 "GoatShelter_Stone",
@@ -4217,7 +4274,7 @@
             "name": "SheepFold",
             "source": "SheepFold.blend",
             "output": "SheepFold.glb",
-            "version": "67ba86205ebc",
+            "version": "85ea05fe8523",
             "preload": "lazy",
             "objects": [
                 "SheepFold_Stone",
@@ -4232,7 +4289,7 @@
             "name": "SmallWoodenBridge",
             "source": "SmallWoodenBridge.blend",
             "output": "SmallWoodenBridge.glb",
-            "version": "88e0f1cd811d",
+            "version": "48b2b06973f9",
             "preload": "lazy",
             "objects": [
                 "SmallWoodenBridge_PlanksLight",
@@ -4245,7 +4302,7 @@
             "name": "WoodenWalkway",
             "source": "WoodenWalkway.blend",
             "output": "WoodenWalkway.glb",
-            "version": "4f6313398387",
+            "version": "dad8738d5195",
             "preload": "lazy",
             "objects": [
                 "WoodenWalkway_PlanksLight",
@@ -4269,7 +4326,7 @@
             "name": "EnamelGardenLamp",
             "source": "EnamelGardenLamp.blend",
             "output": "EnamelGardenLamp.glb",
-            "version": "478b7455a56d",
+            "version": "64507d068c92",
             "preload": "lazy",
             "objects": [
                 "EnamelGardenLamp_WoodPost",
@@ -4283,7 +4340,7 @@
             "name": "DoubleGardenLightPole",
             "source": "DoubleGardenLightPole.blend",
             "output": "DoubleGardenLightPole.glb",
-            "version": "189204d75d57",
+            "version": "7dec13046169",
             "preload": "lazy",
             "objects": [
                 "DoubleGardenLightPole_LimestoneBase",
@@ -4298,7 +4355,7 @@
             "name": "HazelLightArch",
             "source": "HazelLightArch.blend",
             "output": "HazelLightArch.glb",
-            "version": "1e98e8a83b65",
+            "version": "0a4786fcf0c9",
             "preload": "lazy",
             "objects": [
                 "HazelLightArch_Poles",
@@ -4336,7 +4393,7 @@
             "name": "WoodenHandLantern",
             "source": "WoodenHandLantern.blend",
             "output": "WoodenHandLantern.glb",
-            "version": "48f99984961f",
+            "version": "7669f8707b32",
             "preload": "lazy",
             "objects": [
                 "WoodenHandLantern_Frame",
@@ -4350,7 +4407,7 @@
             "name": "MoonRainBarrel",
             "source": "MoonRainBarrel.blend",
             "output": "MoonRainBarrel.glb",
-            "version": "0a3d8f87793e",
+            "version": "f3700ce76b69",
             "preload": "lazy",
             "objects": [
                 "MoonRainBarrel_Staves",
@@ -4367,7 +4424,7 @@
             "name": "FishingBoat",
             "source": "FishingBoat.blend",
             "output": "FishingBoat.glb",
-            "version": "10186fe0c761",
+            "version": "5ab7176206f0",
             "preload": "lazy",
             "objects": [
                 "FishingBoat_HullWoodDark",
@@ -4386,7 +4443,7 @@
             "name": "Fence",
             "source": "Fence.blend",
             "output": "Fence.glb",
-            "version": "f7794501aeac",
+            "version": "e88216c283c8",
             "preload": "lazy",
             "objects": [
                 "Fence Corner",
@@ -4451,9 +4508,12 @@
             "name": "FenceGate",
             "source": "FenceGate.blend",
             "output": "FenceGate.glb",
-            "version": "546d1923e0fd",
+            "version": "fdce26878e10",
             "preload": "lazy",
-            "objects": ["FenceGate_Posts", "FenceGate_Leaf"]
+            "objects": [
+                "FenceGate_Posts",
+                "FenceGate_Leaf"
+            ]
         },
         {
             "name": "WhiteFenceGate",
@@ -4461,7 +4521,10 @@
             "output": "WhiteFenceGate.glb",
             "version": "084147ed5097",
             "preload": "lazy",
-            "objects": ["WhiteFenceGate_Posts", "WhiteFenceGate_Leaf"]
+            "objects": [
+                "WhiteFenceGate_Posts",
+                "WhiteFenceGate_Leaf"
+            ]
         },
         {
             "name": "StoneFenceGate",
@@ -4469,7 +4532,10 @@
             "output": "StoneFenceGate.glb",
             "version": "fc781c095b4c",
             "preload": "lazy",
-            "objects": ["StoneFenceGate_Posts", "StoneFenceGate_Leaf"]
+            "objects": [
+                "StoneFenceGate_Posts",
+                "StoneFenceGate_Leaf"
+            ]
         },
         {
             "name": "PolishedStoneFenceGate",
@@ -4488,13 +4554,16 @@
             "output": "GroundEnvironment.glb",
             "version": "c38d965ec2c0",
             "preload": "lazy",
-            "objects": ["Gound Cube", "Grass 1"]
+            "objects": [
+                "Gound Cube",
+                "Grass 1"
+            ]
         },
         {
             "name": "Shade",
             "source": "Shade.blend",
             "output": "Shade.glb",
-            "version": "760ac363c6d6",
+            "version": "6ba8b770a6e6",
             "preload": "lazy",
             "objects": [
                 "Shade E",
@@ -4527,7 +4596,9 @@
             "output": "ShovelSmall.glb",
             "version": "16f067a259b9",
             "preload": "lazy",
-            "objects": ["Shovel Small"]
+            "objects": [
+                "Shovel Small"
+            ]
         },
         {
             "name": "Snowman",
@@ -4535,7 +4606,9 @@
             "output": "Snowman.glb",
             "version": "a2a9cf0a24e0",
             "preload": "lazy",
-            "objects": ["Snowman"]
+            "objects": [
+                "Snowman"
+            ]
         },
         {
             "name": "StoneMedium",
@@ -4543,7 +4616,9 @@
             "output": "StoneMedium.glb",
             "version": "7fb239c52fa7",
             "preload": "lazy",
-            "objects": ["Stone Medium"]
+            "objects": [
+                "Stone Medium"
+            ]
         },
         {
             "name": "StoneLarge",
@@ -4551,7 +4626,9 @@
             "output": "StoneLarge.glb",
             "version": "7e50b081ea99",
             "preload": "lazy",
-            "objects": ["Stone Large"]
+            "objects": [
+                "Stone Large"
+            ]
         },
         {
             "name": "DesertStoneSmall",
@@ -4559,7 +4636,10 @@
             "output": "DesertStoneSmall.glb",
             "version": "fabb487360f4",
             "preload": "lazy",
-            "objects": ["DesertStoneSmall_Body", "DesertStoneSmall_Crevices"]
+            "objects": [
+                "DesertStoneSmall_Body",
+                "DesertStoneSmall_Crevices"
+            ]
         },
         {
             "name": "DesertStoneMedium",
@@ -4567,7 +4647,10 @@
             "output": "DesertStoneMedium.glb",
             "version": "7b021b7f03c4",
             "preload": "lazy",
-            "objects": ["DesertStoneMedium_Body", "DesertStoneMedium_Crevices"]
+            "objects": [
+                "DesertStoneMedium_Body",
+                "DesertStoneMedium_Crevices"
+            ]
         },
         {
             "name": "DesertStoneLarge",
@@ -4575,15 +4658,20 @@
             "output": "DesertStoneLarge.glb",
             "version": "459dba734cef",
             "preload": "lazy",
-            "objects": ["DesertStoneLarge_Body", "DesertStoneLarge_Crevices"]
+            "objects": [
+                "DesertStoneLarge_Body",
+                "DesertStoneLarge_Crevices"
+            ]
         },
         {
             "name": "Stool",
             "source": "Stool.blend",
             "output": "Stool.glb",
-            "version": "2f49e872868e",
+            "version": "29386807684f",
             "preload": "lazy",
-            "objects": ["Stool"]
+            "objects": [
+                "Stool"
+            ]
         },
         {
             "name": "Tulip",
@@ -4591,7 +4679,10 @@
             "output": "Tulip.glb",
             "version": "433ce2cb0711",
             "preload": "lazy",
-            "objects": ["Tulip", "Tulip_Leaves"]
+            "objects": [
+                "Tulip",
+                "Tulip_Leaves"
+            ]
         },
         {
             "name": "GardenFlower",
@@ -4708,7 +4799,10 @@
             "output": "CactusBarrel.glb",
             "version": "07a9e7e30083",
             "preload": "lazy",
-            "objects": ["Cactus_Barrel_Body", "Cactus_Barrel_Spines"]
+            "objects": [
+                "Cactus_Barrel_Body",
+                "Cactus_Barrel_Spines"
+            ]
         },
         {
             "name": "CactusColumnCluster",
@@ -4727,7 +4821,10 @@
             "output": "CactusPricklyPear.glb",
             "version": "1c86f9dd4d37",
             "preload": "lazy",
-            "objects": ["Cactus_PricklyPear_Body", "Cactus_PricklyPear_Spines"]
+            "objects": [
+                "Cactus_PricklyPear_Body",
+                "Cactus_PricklyPear_Spines"
+            ]
         },
         {
             "name": "PotLowBowl",
@@ -4735,7 +4832,10 @@
             "output": "PotLowBowl.glb",
             "version": "7e09ec514f9a",
             "preload": "lazy",
-            "objects": ["PotVariant_01_Low_Bowl", "PotVariant_Soil_01"]
+            "objects": [
+                "PotVariant_01_Low_Bowl",
+                "PotVariant_Soil_01"
+            ]
         },
         {
             "name": "PotRoundedBowl",
@@ -4743,7 +4843,10 @@
             "output": "PotRoundedBowl.glb",
             "version": "1b281fef4091",
             "preload": "lazy",
-            "objects": ["PotVariant_02_Rounded_Bowl", "PotVariant_Soil_02"]
+            "objects": [
+                "PotVariant_02_Rounded_Bowl",
+                "PotVariant_Soil_02"
+            ]
         },
         {
             "name": "PotBulbousNeck",
@@ -4751,7 +4854,10 @@
             "output": "PotBulbousNeck.glb",
             "version": "477d000b2f0d",
             "preload": "lazy",
-            "objects": ["PotVariant_03_Bulbous_Neck", "PotVariant_Soil_03"]
+            "objects": [
+                "PotVariant_03_Bulbous_Neck",
+                "PotVariant_Soil_03"
+            ]
         },
         {
             "name": "PotTallTapered",
@@ -4759,7 +4865,10 @@
             "output": "PotTallTapered.glb",
             "version": "d328ef4d5a38",
             "preload": "lazy",
-            "objects": ["PotVariant_04_Tall_Tapered", "PotVariant_Soil_04"]
+            "objects": [
+                "PotVariant_04_Tall_Tapered",
+                "PotVariant_Soil_04"
+            ]
         },
         {
             "name": "PotHourglass",
@@ -4767,7 +4876,10 @@
             "output": "PotHourglass.glb",
             "version": "ee77aa2a1e55",
             "preload": "lazy",
-            "objects": ["PotVariant_05_Hourglass", "PotVariant_Soil_05"]
+            "objects": [
+                "PotVariant_05_Hourglass",
+                "PotVariant_Soil_05"
+            ]
         },
         {
             "name": "PotStraightShortTub",
@@ -4786,7 +4898,10 @@
             "output": "PotNarrowFootBowl.glb",
             "version": "c6b10152288c",
             "preload": "lazy",
-            "objects": ["PotVariant_07_Narrow_Foot_Bowl", "PotVariant_Soil_07"]
+            "objects": [
+                "PotVariant_07_Narrow_Foot_Bowl",
+                "PotVariant_Soil_07"
+            ]
         },
         {
             "name": "PotSquatRidged",
@@ -4794,7 +4909,10 @@
             "output": "PotSquatRidged.glb",
             "version": "3465a0d49ab8",
             "preload": "lazy",
-            "objects": ["PotVariant_08_Squat_Ridged_Pot", "PotVariant_Soil_08"]
+            "objects": [
+                "PotVariant_08_Squat_Ridged_Pot",
+                "PotVariant_Soil_08"
+            ]
         },
         {
             "name": "PotTallSlenderCone",
@@ -4802,7 +4920,10 @@
             "output": "PotTallSlenderCone.glb",
             "version": "7430cb13cbbd",
             "preload": "lazy",
-            "objects": ["PotVariant_09_Tall_Slender_Cone", "PotVariant_Soil_09"]
+            "objects": [
+                "PotVariant_09_Tall_Slender_Cone",
+                "PotVariant_Soil_09"
+            ]
         },
         {
             "name": "PotWideLippedCup",
@@ -4810,7 +4931,10 @@
             "output": "PotWideLippedCup.glb",
             "version": "ab13ae8a0abd",
             "preload": "lazy",
-            "objects": ["PotVariant_10_Wide_Lipped_Cup", "PotVariant_Soil_10"]
+            "objects": [
+                "PotVariant_10_Wide_Lipped_Cup",
+                "PotVariant_Soil_10"
+            ]
         },
         {
             "name": "HarvestPumpkinSquat",
@@ -4873,7 +4997,7 @@
             "name": "ArrowSign",
             "source": "ArrowSign.blend",
             "output": "ArrowSign.glb",
-            "version": "48adac4de443",
+            "version": "30be752bf79f",
             "preload": "lazy",
             "objects": [
                 "ArrowSign_Post",
@@ -4885,7 +5009,7 @@
             "name": "WoodenSign",
             "source": "WoodenSign.blend",
             "output": "WoodenSign.glb",
-            "version": "f7b024df9fde",
+            "version": "38a70ea6c935",
             "preload": "lazy",
             "objects": [
                 "WoodenSign_Post",

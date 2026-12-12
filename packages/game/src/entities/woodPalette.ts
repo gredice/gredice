@@ -1,9 +1,5 @@
-// Matches Material.WoodenWalkway.WarmWood, the walkway's warmer plank tone.
-export const defaultGameWoodColor = '#875627';
-
-// Preserve the doghouse's intentional pre-migration contrast between parts.
-export const dogHouseWoodColors = {
-    darkWall: '#3f2618',
-    trim: '#b8793d',
-    wall: '#7a4f2b',
-} as const;
+// Authored sRGB albedos for the timber_dark and timber_light roles in
+// party_style.py. The model palette test checks both against the exported GLBs.
+export const defaultGameWoodColor = '#855224';
+export const lightGameWoodColor = '#9d6a28';
+export const gameWoodRoughness = 0.55;

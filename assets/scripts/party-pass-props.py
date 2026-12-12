@@ -1851,6 +1851,7 @@ def main():
         path = ASSETS_DIR / f"{name}.blend"
         bpy.ops.wm.open_mainfile(filepath=str(path))
         RESTYLERS[name]()
+        party_style.apply_timber_palette(name)
         zero_metalness_everywhere()
         bpy.ops.wm.save_mainfile(filepath=str(path))
         backup = path.with_suffix(".blend1")
