@@ -99,7 +99,6 @@ import { RaisedBedNotificationBubbles } from './hud/RaisedBedNotificationBubbles
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
 import { PlacementGrid } from './indicators/PlacementGrid';
 import { isOperationVisualRewardDebugProfile } from './operationVisualRewardDebugProfile';
-import { PackLayoutPreviewScene } from './packLayouts/PackLayoutPreviewScene';
 import { ParticleSystemProvider } from './particles/ParticleSystem';
 import {
     type AdaptiveHighQualityLevelProfile,
@@ -186,10 +185,6 @@ export type GameSceneProps = HTMLAttributes<HTMLDivElement> & {
     // Development purposes
     adaptiveHighQuality?: boolean;
     authenticatedGardenQueriesEnabled?: boolean;
-    /** Owned pack inventory rollout, disabled until the server is configured. */
-    gardenPacksEnabled?: boolean;
-    /** Optional private autumn activity UI. Server configuration is authoritative. */
-    autumnActivityEnabled?: boolean;
     continuousRenderLeasesEnabled?: boolean;
     /** Capture first overview route timing through the app's analytics provider. */
     trackAvatarFirstRoute?: boolean;
@@ -683,10 +678,6 @@ export function GameScene({
             setGardenAvatarView('overview');
         }
     }, [gardenAvatarEnabled, gardenAvatarView, setGardenAvatarView]);
-    const packLayoutPreviewActive = useGameState(
-        (state) =>
-            state.packLayoutPreview !== null || state.packLayoutPreviewLocked,
-    );
     const isLoading = gardenLoading && transitionedGardenData === undefined;
     const interactWithAvatarBlock = useCallback(
         (block: Block): GardenAvatarInteractionResult => {
@@ -884,7 +875,6 @@ export function GameScene({
                         <BlockInteractionRegistryProvider>
                             <PlacementGrid />
                             <CosmeticLeafRaking noSound={noSound} />
-                            <PackLayoutPreviewScene />
                             {!hideHud ? <HudPlacementDragPreview /> : null}
                             {!hideHud ? (
                                 <PendingHudPlacementPreview
@@ -920,10 +910,7 @@ export function GameScene({
                                             !noControls && Boolean(garden)
                                         }
                                         farmId={garden?.farmId}
-                                        noControl={
-                                            noControls ||
-                                            packLayoutPreviewActive
-                                        }
+                                        noControl={noControls}
                                         weather={weather}
                                         weatherDisabled={weatherDisabled}
                                     />
@@ -978,9 +965,7 @@ export function GameScene({
                                 <BlockInteractionLayer
                                     scene={retainedScene}
                                     controlsEnabled={
-                                        !noControls &&
-                                        !gardenAvatarActive &&
-                                        !packLayoutPreviewActive
+                                        !noControls && !gardenAvatarActive
                                     }
                                     sharedControllerEnabled
                                     stacks={retainedScene.stacks}
@@ -1233,13 +1218,8 @@ export function GameScene({
                                 )}
                             </ModelLodGroup>
                             <GameCameraRig
-                                minZoom={
-                                    packLayoutPreviewActive ? 1 : undefined
-                                }
                                 controlsEnabled={
-                                    !noControls &&
-                                    !gardenAvatarActive &&
-                                    !packLayoutPreviewActive
+                                    !noControls && !gardenAvatarActive
                                 }
                                 initialPosition={sceneCameraPosition}
                                 initialSnapshot={gardenHomeCamera}

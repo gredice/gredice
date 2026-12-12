@@ -26,7 +26,7 @@ export default function PumpkinTrailPage() {
                     prefetch={false}
                     className="ml-4 underline"
                 >
-                    Posjeti Kestenijadu
+                    Pogledaj primjer vrta
                 </Link>
             </nav>
         </>

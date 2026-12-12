@@ -130,6 +130,3 @@ export function prepareAutumnActivityCampaign(
     assertAutumnActivityRewardDirectory(campaign, blocks);
     return campaign;
 }
-export function isAutumnActivityEnabled() {
-    return process.env.GREDICE_AUTUMN_ACTIVITY_ENABLED === 'true';
-}

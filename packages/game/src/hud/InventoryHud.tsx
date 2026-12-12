@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import {
     GARDEN_BOX_BLOCK_STACK_LIMIT,
@@ -25,7 +25,6 @@ import { useAdventInventoryPlaceBlock } from '../hooks/useAdventInventoryPlaceBl
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useGardenBoxPlaceBlock } from '../hooks/useGardenBoxPlaceBlock';
-import { useGardenPackInventory } from '../hooks/useGardenPackInventory';
 import { useInventory } from '../hooks/useInventory';
 import { useOperations } from '../hooks/useOperations';
 import { useSorts } from '../hooks/usePlantSorts';
@@ -43,10 +42,8 @@ import {
     useBackpackOpenParam,
     useBackpackTabParam,
 } from '../useUrlState';
-import { GardenPackInventory } from './GardenPackInventory';
 import railStyles from './HudRail.module.css';
 import styles from './InventoryHud.module.css';
-import type { GardenPackInventoryPlacement } from './ownedGardenPackInventory';
 
 const BACKPACK_GRID_SIZE = 24;
 const inventoryBackpackIconSrc = '/assets/hud/inventory-backpack.webp';
@@ -614,28 +611,25 @@ const inventoryHelp: GameModalHelp = {
 
 export function InventoryHud({
     hideTrigger = false,
-    packPlacement,
-    previewLayouts = true,
+    extraTab,
 }: {
     // The avatar walk-through opens garden boxes straight from the world, so
     // the modal is mounted without its HUD shell and backpack button.
     hideTrigger?: boolean;
-    packPlacement?: GardenPackInventoryPlacement;
-    previewLayouts?: boolean;
+    extraTab?: {
+        value: string;
+        label: string;
+        count: string;
+        content: ReactNode;
+    };
 } = {}) {
     const { data: inventory } = useInventory();
     const { data: operations } = useOperations();
-    const blockCatalogue = useBlockData();
-    const { data: blockData } = blockCatalogue;
+    const { data: blockData } = useBlockData();
     const { track } = useGameAnalytics();
     const [isOpen, setIsOpen] = useBackpackOpenParam();
-    const packs = useGardenPackInventory(isOpen);
     const [backpackTabParam, setBackpackTabParam] = useBackpackTabParam();
-    const requestedTab = normalizeBackpackTab(backpackTabParam);
-    const backpackTab =
-        requestedTab === 'gardenPacks' && !packs.visible
-            ? 'backpack'
-            : requestedTab;
+    const backpackTab = normalizeBackpackTab(backpackTabParam, extraTab?.value);
     const openGardenBoxBlockId = useGameState(
         (state) => state.openGardenBoxBlockId,
     );
@@ -754,7 +748,7 @@ export function InventoryHud({
         }
     };
     const handleTabChange = (value: string) => {
-        setBackpackTabParam(normalizeBackpackTab(value));
+        setBackpackTabParam(normalizeBackpackTab(value, extraTab?.value));
     };
 
     const tabCountClassName =
@@ -854,32 +848,24 @@ export function InventoryHud({
                                 </span>
                             </Row>
                         </TabsTrigger>
-                        {packs.visible && (
+                        {extraTab && (
                             <TabsTrigger
                                 className={gameChipTabClassName}
-                                value="gardenPacks"
+                                value={extraTab.value}
                             >
                                 <Row spacing={1} alignItems="center">
                                     <BackpackIcon className="size-4 shrink-0" />
-                                    <Typography>Paketi</Typography>
+                                    <Typography>{extraTab.label}</Typography>
                                     <span className={tabCountClassName}>
-                                        {packs.purchases.length}
-                                        {packs.hasNextPage ? '+' : ''}
+                                        {extraTab.count}
                                     </span>
                                 </Row>
                             </TabsTrigger>
                         )}
                     </TabsList>
-                    {packs.visible && (
-                        <TabsContent value="gardenPacks" className="mt-4">
-                            <GardenPackInventory
-                                inventory={packs}
-                                blockData={blockData}
-                                catalogue={blockCatalogue}
-                                placement={packPlacement}
-                                previewLayouts={previewLayouts}
-                                onPlaced={() => handleOpenChange(false)}
-                            />
+                    {extraTab && (
+                        <TabsContent value={extraTab.value} className="mt-4">
+                            {extraTab.content}
                         </TabsContent>
                     )}
                     <TabsContent value="backpack" className="mt-4">

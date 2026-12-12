@@ -51,7 +51,11 @@ test('owned state follows remaining units and never sale dates', () => {
         getOwnedPackStateLabel({ remainingQuantity: 0, totalQuantity: 3 }),
         'Iskorišten',
     );
-    assert.equal(normalizeBackpackTab('gardenPacks'), 'gardenPacks');
+});
+
+test('retired pack links fall back to the backpack without hiding garden boxes', () => {
+    assert.equal(normalizeBackpackTab('gardenPacks'), 'backpack');
+    assert.equal(normalizeBackpackTab('gardenBoxes'), 'gardenBoxes');
     assert.equal(normalizeBackpackTab('bad-tab'), 'backpack');
 });
 

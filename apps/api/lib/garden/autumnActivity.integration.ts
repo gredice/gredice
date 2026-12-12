@@ -366,6 +366,36 @@ test('invalid/stale/closed/unsupported actions and account changes never grant o
         false,
     );
 });
+test('legacy campaign settings cannot reopen the album or issue new rewards after retirement', async (t) => {
+    const owner = await account();
+    const input = command(owner);
+    const original = await service().act(owner, input);
+    assert.ok(original.ok);
+    t.mock.property(process, 'env', {
+        ...process.env,
+        GREDICE_GARDEN_PACKS_ENABLED: 'true',
+        GREDICE_AUTUMN_ACTIVITY_ENABLED: 'true',
+        GREDICE_AUTUMN_ACTIVITY_CAMPAIGN: JSON.stringify(campaign),
+    });
+    const api = createAutumnActivityService({
+        ...autumnActivityDependencies,
+        now: () => new Date(campaign.startsAt),
+        ready: async () => true,
+        blocks: async () => directory,
+    });
+    const state = await api.getState(owner);
+    assert.equal(state.enabled, false);
+    assert.equal(state.actionAvailable, false);
+    assert.equal(state.readiness, 'disabled');
+    assert.deepEqual(state.progress, original.response.progress);
+    const replay = await api.act(owner, input);
+    assert.ok(replay.ok && replay.response.replayed);
+    const newcomer = await account();
+    const blocked = await api.act(newcomer, command(newcomer));
+    assert.ok(!blocked.ok && blocked.code === 'ACTIVITY_DISABLED');
+    assert.deepEqual(await purchases(newcomer), []);
+});
+
 test('disabled and absent configuration never probe unavailable pack tables, and reads never grant', async () => {
     const owner = await account();
     for (const enabled of [false, true]) {

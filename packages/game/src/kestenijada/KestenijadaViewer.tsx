@@ -1,21 +1,12 @@
 'use client';
 import { type BlockData, getDirectoryEntities } from '@gredice/client';
+import { isNightTimeOfDay } from '@gredice/js/blocks';
 import {
     getKestenijadaAvailability,
-    isKestenijadaEventActive,
-    type KestenijadaEventWindow,
     kestenijadaCanonicalUrl,
-    kestenijadaPhotoTitle,
 } from '@gredice/js/kestenijada';
 import { Button } from '@gredice/ui/Button';
-import {
-    type ReactNode,
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Vector3 } from 'three';
 import { KnownPages } from '../knownPages';
 import { gameQualityProfiles } from '../scene/gameQuality';
@@ -45,14 +36,18 @@ const desktopView = {
 };
 const mobileView = { ...desktopView, cameraZoom: 53 };
 
+function nightOffersAvailable(now: number) {
+    return isNightTimeOfDay(
+        getGameTimeOfDay(defaultGameLocation, new Date(now)),
+    );
+}
+
 export function KestenijadaViewer({
     referenceInstant,
-    eventWindow,
     appBaseUrl,
     sceneChildren,
 }: {
     referenceInstant: string;
-    eventWindow: KestenijadaEventWindow | null;
     appBaseUrl?: string;
     sceneChildren?: ReactNode;
 }) {
@@ -63,12 +58,9 @@ export function KestenijadaViewer({
         'loading' | 'ready' | 'error'
     >('loading');
     const [retry, setRetry] = useState(0);
-    const [now, setNow] = useState(() => Date.parse(referenceInstant));
-    const [photoKey, setPhotoKey] = useState<string | null>(null);
-    const activePhoto = useRef<string | null>(null);
-    const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-    const photoUrlRef = useRef<string | null>(null);
-    const [photoError, setPhotoError] = useState(false);
+    const [night, setNight] = useState(() =>
+        nightOffersAvailable(Date.parse(referenceInstant)),
+    );
     const [shareMessage, setShareMessage] = useState('');
     const [shareError, setShareError] = useState(false);
     useEffect(() => {
@@ -81,11 +73,15 @@ export function KestenijadaViewer({
     useEffect(() => {
         const start = performance.now();
         const baseline = Date.parse(referenceInstant);
-        const timer = window.setInterval(
-            () => setNow(baseline + performance.now() - start),
-            1000,
-        );
-        return () => window.clearInterval(timer);
+        // The shop uses minute precision. Preview lighting never changes eligibility.
+        let timer: number;
+        function update() {
+            const now = baseline + performance.now() - start;
+            setNight(nightOffersAvailable(now));
+            timer = window.setTimeout(update, 60_000 - (now % 60_000));
+        }
+        update();
+        return () => window.clearTimeout(timer);
     }, [referenceInstant]);
     // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly restarts the aborted public-directory request.
     useEffect(() => {
@@ -107,37 +103,9 @@ export function KestenijadaViewer({
             });
         return () => controller.abort();
     }, [retry]);
-    const time = getGameTimeOfDay(defaultGameLocation, new Date(now));
-    const available = getKestenijadaAvailability(
-        directoryState === 'ready' ? rows : null,
-        time <= 0.2 || time >= 0.8,
-    );
-    const collection = getKestenijadaCollection(
-        directoryState === 'ready' ? rows : null,
-        time <= 0.2 || time >= 0.8,
-    );
-    const active =
-        isKestenijadaEventActive(eventWindow, now) &&
-        directoryState === 'ready' &&
-        available.every((entry) => entry.row);
-    const cancelPhoto = useCallback(() => {
-        activePhoto.current = null;
-        setPhotoKey(null);
-        setPhotoError(false);
-        if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
-        photoUrlRef.current = null;
-        setPhotoUrl(null);
-    }, []);
-    useEffect(() => {
-        if (!active) cancelPhoto();
-    }, [active, cancelPhoto]);
-    useEffect(
-        () => () => {
-            activePhoto.current = null;
-            if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
-        },
-        [],
-    );
+    const published = directoryState === 'ready' ? rows : null;
+    const available = getKestenijadaAvailability(published, night);
+    const collection = getKestenijadaCollection(published, night);
     const date = useMemo(
         () =>
             createDateForGameTimeOfDay(
@@ -147,18 +115,6 @@ export function KestenijadaViewer({
             ),
         [referenceInstant, phase],
     );
-    const viewerProps = {
-        stacks: kestenijadaStacks,
-        renderOnlyBlockData: renderData,
-        fixedTime: date,
-        appBaseUrl,
-        noControls: true,
-        noSound: true,
-        noWeather: true,
-        renderDetails: false,
-        deferDetails: false,
-        renderGroundDecorations: false,
-    };
     async function share() {
         setShareError(false);
         setShareMessage('');
@@ -189,10 +145,8 @@ export function KestenijadaViewer({
                     primjer uređenja i njegove ukrase.
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                    {active
-                        ? 'Jesenski susret u virtualnom vrtu.'
-                        : 'Primjer uređenja za inspiraciju.'}{' '}
-                    Hrana i poslužni detalji dio su ukrasa.
+                    Primjer uređenja za inspiraciju. Hrana i poslužni detalji
+                    dio su ukrasa.
                 </p>
             </header>
             <fieldset
@@ -209,10 +163,8 @@ export function KestenijadaViewer({
                                 key === 'day' ||
                                 key === 'evening' ||
                                 key === 'night'
-                            ) {
-                                cancelPhoto();
+                            )
                                 setPhase(key);
-                            }
                         }}
                     >
                         {value.label}
@@ -230,7 +182,16 @@ export function KestenijadaViewer({
             >
                 <PublicGardenViewer
                     key={`${phase}-${mobile}`}
-                    {...viewerProps}
+                    stacks={kestenijadaStacks}
+                    renderOnlyBlockData={renderData}
+                    fixedTime={date}
+                    appBaseUrl={appBaseUrl}
+                    noControls
+                    noSound
+                    noWeather
+                    renderDetails={false}
+                    deferDetails={false}
+                    renderGroundDecorations={false}
                     initialView={mobile ? mobileView : desktopView}
                     qualityOverride={
                         mobile ? gameQualityProfiles.low : undefined
@@ -325,114 +286,14 @@ export function KestenijadaViewer({
                     </ul>
                 </section>
             )}
-            <div className="flex flex-wrap gap-2">
-                <Button variant="outlined" onClick={share}>
-                    Podijeli primjer
-                </Button>
-                {active && (
-                    <Button
-                        onClick={() => {
-                            cancelPhoto();
-                            const key = crypto.randomUUID();
-                            activePhoto.current = key;
-                            setPhotoKey(key);
-                        }}
-                    >
-                        {kestenijadaPhotoTitle}
-                    </Button>
-                )}
-            </div>
+            <Button variant="outlined" onClick={share}>
+                Podijeli primjer
+            </Button>
             {shareMessage && <p role="status">{shareMessage}</p>}
             {shareError && (
                 <p role="alert">
                     Poveznicu nije moguće podijeliti. Pokušaj ponovno.
                 </p>
-            )}
-            {photoKey && (
-                <div role="status">
-                    <p>Pripremamo fotografiju…</p>
-                    <Button variant="outlined" onClick={cancelPhoto}>
-                        Odustani
-                    </Button>
-                </div>
-            )}
-            {photoError && (
-                <p role="alert">
-                    Fotografiju nije moguće pripremiti. Pokušaj ponovno gumbom „
-                    {kestenijadaPhotoTitle}”.
-                </p>
-            )}
-            {photoUrl && (
-                <section aria-label={kestenijadaPhotoTitle}>
-                    {/* biome-ignore lint/performance/noImgElement: Local sanitized PNG Blob URL must never pass through an image proxy. */}
-                    <img
-                        src={photoUrl}
-                        alt="Kestenijada, primjer uređenja"
-                        className="max-w-full rounded-xl"
-                    />
-                    <a
-                        href={photoUrl}
-                        download="trenutak-uz-kestene.png"
-                        className="underline"
-                    >
-                        Preuzmi PNG
-                    </a>
-                    <Button variant="outlined" onClick={cancelPhoto}>
-                        Zatvori fotografiju
-                    </Button>
-                    <p className="text-sm">
-                        Fotografija ostaje na tvom uređaju. Nije objavljena ni
-                        prenesena.
-                    </p>
-                </section>
-            )}
-            {photoKey && (
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none fixed top-0 -z-50"
-                    style={{ left: -20000, width: 780, height: 600 }}
-                >
-                    <PublicGardenViewer
-                        key={photoKey}
-                        {...viewerProps}
-                        initialView={desktopView}
-                        capture={{
-                            key: photoKey,
-                            dayNightCycleDisabled: false,
-                            output: {
-                                width: 780,
-                                height: 600,
-                                contentType: 'image/png',
-                                maxSizeBytes: 16 * 1024 * 1024,
-                            },
-                            onCapture: (blob) => {
-                                if (activePhoto.current !== photoKey) return;
-                                if (
-                                    blob.type !== 'image/png' ||
-                                    blob.size > 16 * 1024 * 1024 ||
-                                    blob.size === 0
-                                ) {
-                                    activePhoto.current = null;
-                                    setPhotoKey(null);
-                                    setPhotoError(true);
-                                    return;
-                                }
-                                const url = URL.createObjectURL(blob);
-                                photoUrlRef.current = url;
-                                setPhotoUrl(url);
-                                activePhoto.current = null;
-                                setPhotoKey(null);
-                            },
-                            onError: () => {
-                                if (activePhoto.current === photoKey) {
-                                    activePhoto.current = null;
-                                    setPhotoKey(null);
-                                    setPhotoError(true);
-                                }
-                            },
-                        }}
-                    />
-                </div>
             )}
         </main>
     );

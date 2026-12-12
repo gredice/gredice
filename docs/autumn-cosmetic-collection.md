@@ -1,6 +1,10 @@
 # Private autumn cosmetic album
 
-Issue #4996 adds an optional account-private album. Its six fixed leaf/acorn
+[Autumn retirement](autumn-release-verification-2026.md#retired-promotions) ended the album before activation. The API refuses new actions regardless of campaign settings. Stored progress and completed receipts are preserved.
+
+## Original design and test fixtures
+
+Issue #4996 described an optional account-private album. Its six fixed leaf/acorn
 motifs are acknowledgements revealed in an album, **not proof of finding a
 physical object in a garden**. No purchase, crop action, daily streak, seasonal
 currency, wallet debit or garden visit is required. The optional welcome claim
@@ -9,11 +13,9 @@ one AutumnWreathPost decoration atomically. Rules and exact reward snapshots are
 readable before either action. A configured collection window must last at least
 28 days, with an inclusive opening and exclusive closing time from the server.
 
-## Configuration and release prerequisites
+## Offline configuration
 
-Everything is default-off and no real campaign is supplied. Set
-`GREDICE_AUTUMN_ACTIVITY_ENABLED=true` only after preparing and reviewing a
-campaign. `GREDICE_AUTUMN_ACTIVITY_CAMPAIGN` accepts at most 64 KB of strict JSON
+The campaign parser accepts at most 64 KB of strict JSON
 matching `autumnActivityCampaignSchema`. Missing JSON returns no configured
 campaign. Malformed or stale prepared identities fail closed. The loader validates
 a trusted prepared identity; it does not rename supplied version IDs.
@@ -38,11 +40,7 @@ availability do not determine a free entitlement. The latest local public export
 observed on 2026-10-03 at 09:42:54 UTC contained 144 rows and neither proposed
 reward model; **publication and production readiness remain unverified**.
 
-New actions also require `GREDICE_GARDEN_PACKS_ENABLED=true` and complete pack,
-placement and lifecycle provenance readiness. The pack sales switch is irrelevant.
-Existing schema and source-owned integrity guards must already be deployed in the
-ordered pack rollout. This change adds no schema or migration. An activity flag
-cannot bypass missing pack tables/guards, publish products, or enable sales.
+Isolated tests inject an active campaign to exercise provenance and recovery. Storage readiness and sales settings cannot reactivate the album.
 
 ## Identity, persistence and ownership
 

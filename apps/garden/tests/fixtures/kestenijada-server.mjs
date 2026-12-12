@@ -1,22 +1,18 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { getLocalSandboxBlockData } from '../../../../packages/game/src/localSandboxBlockData.ts';
-import { kestenijadaItems } from '../../../../packages/js/src/kestenijada/index.ts';
 
-const offers = getLocalSandboxBlockData()
-    .filter((row) =>
-        kestenijadaItems.some((item) => item.name === row.information.name),
-    )
-    .map((row, i) => ({ ...row, id: 900 + i, prices: { sunflowers: 10 } }));
+const serverLog = '.next/kestenijada-route-server.log';
+// The sample gets its catalogue through the browser. Keep any unexpected
+// server-side requests isolated from real accounts and catalogue services.
 const server = createServer((req, res) => {
-    res.setHeader('Content-Type', 'application/json');
     if (req.url?.startsWith('/api/directories/entities/block'))
-        res.end(JSON.stringify({ items: offers, nextCursor: null }));
-    else {
-        res.statusCode = 404;
-        res.end('{}');
-    }
+        appendFileSync(
+            serverLog,
+            'Unexpected server-side block directory read\n',
+        );
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end('{}');
 });
 const appOrigin = new URL(
     process.env.GREDICE_KESTENIJADA_TEST_ORIGIN ?? 'http://127.0.0.1:5486',
@@ -35,9 +31,9 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const apiAddress = server.address();
 if (!apiAddress || typeof apiAddress === 'string')
     throw new Error('Fixture API did not bind');
-const now = Date.now();
-const serverLog = '.next/kestenijada-route-server.log';
 writeFileSync(serverLog, '');
+// Simulate a deployment that still has the old event window configured.
+const now = Date.now();
 const child = spawn(
     process.execPath,
     [

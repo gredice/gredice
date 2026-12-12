@@ -28,7 +28,6 @@ import {
     assertAutumnActivityCampaignIdentity,
     assertAutumnActivityRewardDirectory,
     getAutumnActivityCampaign,
-    isAutumnActivityEnabled,
 } from './autumnActivityCampaign';
 import { settleGardenEconomicMutationDependency } from './gardenEconomicMutationDependency';
 import { isGardenPackStorageEnabled } from './gardenPackRollout';
@@ -40,7 +39,8 @@ const emptyProgress = (): AutumnActivityProgress => ({
     completionPurchaseId: null,
 });
 export const autumnActivityDependencies = {
-    enabled: isAutumnActivityEnabled,
+    // The album is retired. Keep stored progress and receipt replay available.
+    enabled: () => false,
     packEnabled: isGardenPackStorageEnabled,
     ready: async () =>
         (await isGardenPackStorageReady()) &&
