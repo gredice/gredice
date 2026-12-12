@@ -486,10 +486,12 @@ async function getAnalyticsDataUncached(
     from?: string,
     to?: string,
 ) {
+    const now = new Date();
     const { startDate, endDate, dateKeys } = createAnalyticsDateRange(
         days,
         from,
         to,
+        now,
     );
 
     const [
@@ -504,7 +506,14 @@ async function getAnalyticsDataUncached(
         sunflowersDailyTotalsRaw,
         sowingEvents,
     ] = await Promise.all([
-        getAnalyticsTotals({ from: startDate, to: endDate }),
+        getAnalyticsTotals(
+            { from: startDate, to: endDate },
+            {
+                dateKeys,
+                timeZone: analyticsTimeZone,
+                now,
+            },
+        ),
         getEntityTypes(),
         getAllOperations({
             completedFrom: startDate,

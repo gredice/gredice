@@ -148,3 +148,63 @@ test('dashboard links carry the visible dates and bypass independent list defaul
         );
     }
 });
+
+for (const [width, days] of [
+    [1280, 7],
+    [768, 1],
+    [390, 30],
+]) {
+    test(`active user chart keeps all ${days} daily snapshots at ${width}px`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 900 });
+        const dashboard = await mount(
+            <AdminDashboardHarness days={days} custom={days === 30} />,
+        );
+        const name = 'Aktivni korisnici po danu';
+        const chart = dashboard.getByRole('application', { name });
+        await expect(chart).toBeVisible();
+        if (days === 1) {
+            await expect(chart.locator('.recharts-line-dot')).toHaveCount(3);
+        } else {
+            await expect(chart.locator('.recharts-line-curve')).toHaveCount(3);
+        }
+        const section = dashboard.getByRole('region', {
+            name: 'Računi i korisnici',
+        });
+        await chart.focus();
+        await chart.press('ArrowRight');
+        await expect(
+            section.locator('.recharts-tooltip-wrapper'),
+        ).toContainText('2026.');
+        const summary = section.locator('summary');
+        await summary.press('Enter');
+        const table = section.getByRole('table', { name });
+        await expect(table.locator('thead th')).toHaveText([
+            'Period',
+            'DAU',
+            'WAU',
+            'MAU',
+        ]);
+        await expect(table.locator('tbody tr')).toHaveCount(days);
+        await expect(
+            table.locator('tbody tr').first().locator('td'),
+        ).toHaveText(['2', '8', '14']);
+        await expect(
+            table.locator('tbody tr').last().locator('th'),
+        ).toContainText(`${days}. 10. 2026.`);
+        expect(
+            await page.evaluate(
+                () => document.documentElement.scrollWidth <= window.innerWidth,
+            ),
+        ).toBeTruthy();
+    });
+}
+
+test('active user chart explains an inactive period', async ({ mount }) => {
+    const dashboard = await mount(<AdminDashboardHarness emptyActivity />);
+    await expect(
+        dashboard.getByText('Nema aktivnih korisnika u odabranom periodu.'),
+    ).toBeVisible();
+});

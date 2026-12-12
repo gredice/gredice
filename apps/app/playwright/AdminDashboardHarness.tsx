@@ -9,13 +9,22 @@ import { AdminDashboardHeaderFrame } from './AdminDashboardHeaderFrame';
 export function AdminDashboardHarness({
     days = 30,
     custom = false,
+    emptyActivity = false,
 }: {
     days?: number;
     custom?: boolean;
+    emptyActivity?: boolean;
 }) {
     const dates = Array.from({ length: days }, (_, index) =>
         new Date(Date.UTC(2026, 9, index + 1)).toISOString().slice(0, 10),
     );
+    const history = dates.map((date, index) => ({
+        date,
+        daily: emptyActivity ? 0 : 2 + ((index * 3) % 5),
+        weekly: emptyActivity ? 0 : 8 + Math.floor(index / 3),
+        monthly: emptyActivity ? 0 : 14 + Math.floor(index / 5),
+    }));
+    const current = history[history.length - 1];
     return (
         <AppRouterContext.Provider
             value={{
@@ -35,10 +44,10 @@ export function AdminDashboardHarness({
                     <AdminDashboardHeaderFrame>
                         <AdminDashboardClient
                             initialAnalyticsData={{
-                                users: 0,
-                                usersBefore: 0,
-                                accounts: 0,
-                                accountsBefore: 0,
+                                users: 241,
+                                usersBefore: 237,
+                                accounts: 236,
+                                accountsBefore: 232,
                                 farms: 0,
                                 farmsBefore: 0,
                                 gardens: 0,
@@ -65,9 +74,10 @@ export function AdminDashboardHarness({
                                     deliveryRequests: 0,
                                 },
                                 activeUsers: {
-                                    daily: 0,
-                                    weekly: 0,
-                                    monthly: 0,
+                                    daily: current.daily,
+                                    weekly: current.weekly,
+                                    monthly: current.monthly,
+                                    history,
                                 },
                             }}
                             initialEntitiesData={[]}

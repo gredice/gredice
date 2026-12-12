@@ -353,8 +353,8 @@ export function AdminDashboardClient({
                 })}
             </Row>
             <DashboardSection title="Računi i korisnici" busy={isPending}>
-                <Stack spacing={2}>
-                    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                <div className="grid gap-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:grid-rows-2">
                         <DashboardStatTile
                             label="Računi"
                             value={accountsCount}
@@ -369,16 +369,14 @@ export function AdminDashboardClient({
                             period={period}
                             href={KnownPages.Users}
                         />
-                        <div className="col-span-2">
-                            <ActiveUsersCard
-                                daily={activeUsers.daily}
-                                weekly={activeUsers.weekly}
-                                monthly={activeUsers.monthly}
-                                users={usersCount}
-                            />
-                        </div>
                     </div>
-                </Stack>
+                    <div className="min-w-0 lg:col-span-3">
+                        <ActiveUsersCard
+                            activeUsers={activeUsers}
+                            users={usersCount}
+                        />
+                    </div>
+                </div>
             </DashboardSection>
             <DashboardSection title="Vrtovi" busy={isPending}>
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">

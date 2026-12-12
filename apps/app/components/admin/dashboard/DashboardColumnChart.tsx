@@ -1,4 +1,5 @@
 import { cx } from '@gredice/ui/utils';
+import { DashboardChartTable } from './DashboardChartTable';
 import { DashboardColumnStack } from './DashboardColumnStack';
 
 export type DashboardColumnChartSeries<TKey extends string> = {
@@ -228,43 +229,12 @@ export function DashboardColumnChart<TKey extends string>({
                 ))}
             </div>
             {hasData ? (
-                <details className="mt-2 min-w-0 text-xs">
-                    <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        Prikaži podatke
-                    </summary>
-                    <div className="mt-2 overflow-x-auto">
-                        <table className="w-full text-left tabular-nums [&_th]:px-2 [&_th]:py-1 [&_td]:px-2 [&_td]:py-1">
-                            <caption>{title}</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Period</th>
-                                    {series.map((item) => (
-                                        <th key={item.key} scope="col">
-                                            {item.label}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {dataColumns.map((column) => (
-                                    <tr key={column.key}>
-                                        <th scope="row">
-                                            {column.description}
-                                        </th>
-                                        {series.map((item) => (
-                                            <td key={item.key}>
-                                                {formatValue(
-                                                    column.values?.[item.key] ??
-                                                        0,
-                                                )}
-                                            </td>
-                                        ))}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </details>
+                <DashboardChartTable
+                    title={title}
+                    series={series}
+                    columns={dataColumns}
+                    formatValue={formatValue}
+                />
             ) : null}
         </div>
     );
