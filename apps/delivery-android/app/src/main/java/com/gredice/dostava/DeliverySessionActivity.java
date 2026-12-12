@@ -2,6 +2,8 @@ package com.gredice.dostava;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -13,6 +15,7 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.browser.customtabs.CustomTabsIntent;
@@ -47,34 +50,35 @@ public final class DeliverySessionActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setPadding(dp(24), dp(48), dp(24), dp(24));
-        content.setBackgroundColor(Color.rgb(248, 251, 248));
+        content.setPadding(dp(24), dp(48), dp(24), dp(48));
 
         TextView title = new TextView(this);
         title.setText(R.string.native_shell_title);
         title.setTextSize(26);
         title.setTextColor(Color.rgb(5, 46, 22));
         title.setGravity(Gravity.CENTER);
-        content.addView(title, matchWidth(dp(72)));
+        title.setMinHeight(dp(72));
+        content.addView(title, matchWidth());
 
         TextView status = new TextView(this);
         status.setText(paired ? R.string.native_paired : R.string.native_unpaired);
         status.setTextSize(17);
         status.setTextColor(Color.DKGRAY);
         status.setGravity(Gravity.CENTER);
-        content.addView(status, matchWidth(dp(48)));
+        status.setMinHeight(dp(48));
+        content.addView(status, matchWidth());
 
         Button web = button(R.string.open_delivery_web);
         web.setOnClickListener(view -> startActivity(
                 new Intent(this, DeliveryLauncherActivity.class)
         ));
-        content.addView(web, matchWidth(dp(56)));
+        content.addView(web, matchWidth());
 
         if (paired) {
             if (!notificationsEnabled()) {
                 Button quickReturn = button(R.string.native_enable_quick_return);
                 quickReturn.setOnClickListener(view -> enableQuickReturn());
-                content.addView(quickReturn, matchWidth(dp(56)));
+                content.addView(quickReturn, matchWidth());
             }
 
             Button logout = button(R.string.native_logout);
@@ -85,14 +89,27 @@ public final class DeliverySessionActivity extends Activity {
                     runOnUiThread(this::render);
                 });
             });
-            content.addView(logout, matchWidth(dp(56)));
+            content.addView(logout, matchWidth());
         } else {
             Button pair = button(R.string.native_pair);
+            pair.setId(R.id.pair_android_auto);
             pair.setOnClickListener(view -> beginPairing());
-            content.addView(pair, matchWidth(dp(56)));
+            content.addView(pair, matchWidth());
         }
 
-        setContentView(content);
+        Button privacy = button(R.string.privacy_and_deletion);
+        privacy.setId(R.id.account_help);
+        privacy.setOnClickListener(view -> {
+            Uri url = Uri.parse(getString(R.string.launchUrl)).buildUpon()
+                    .appendPath("privatnost").build();
+            if (!openBrowser(url)) showHelp(R.string.privacy_offline);
+        });
+        content.addView(privacy, matchWidth());
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.rgb(248, 251, 248));
+        scroll.addView(content);
+        setContentView(scroll);
     }
 
     @Override
@@ -139,24 +156,40 @@ public final class DeliverySessionActivity extends Activity {
                 System.currentTimeMillis()
         );
         services.getCredentialStore().setPairingRequest(request);
-        CustomTabsIntent browser = new CustomTabsIntent.Builder().build();
-        browser.launchUrl(
-                this,
-                Uri.parse(NativeAuthProtocol.authorizationUrl(request))
-        );
+        if (!openBrowser(Uri.parse(NativeAuthProtocol.authorizationUrl(request)))) {
+            services.getCredentialStore().clearPairingRequest();
+            showHelp(R.string.pairing_browser_required);
+        }
+    }
+
+    private boolean openBrowser(Uri url) {
+        try {
+            new CustomTabsIntent.Builder().build().launchUrl(this, url);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    private void showHelp(int message) {
+        new AlertDialog.Builder(this)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private Button button(int label) {
         Button button = new Button(this);
         button.setText(label);
+        button.setMinHeight(dp(56));
         button.setAllCaps(false);
         return button;
     }
 
-    private LinearLayout.LayoutParams matchWidth(int height) {
+    private LinearLayout.LayoutParams matchWidth() {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                height
+                ViewGroup.LayoutParams.WRAP_CONTENT
         );
         params.setMargins(0, dp(8), 0, dp(8));
         return params;
