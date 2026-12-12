@@ -1,8 +1,11 @@
 import {
     Bookmark,
+    Check,
+    Close,
     Delete,
     Duplicate,
     Edit,
+    Link,
     MoreHorizontal,
     Move,
 } from '@gredice/ui/icons';
@@ -13,6 +16,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@gredice/ui/Menu';
+import { useCopyKnowledgeLink } from './copyKnowledgeLink';
 import type { Summary } from './knowledgeModel';
 
 export type PageCommand = 'rename' | 'duplicate' | 'trash';
@@ -30,6 +34,7 @@ export function KnowledgeTreeMenu({
     onMove?: () => void;
     onCommand?: (action: PageCommand) => void;
 }) {
+    const { copied, copy } = useCopyKnowledgeLink(row.id);
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
@@ -37,9 +42,25 @@ export function KnowledgeTreeMenu({
                 title={`Radnje · ${row.title}`}
                 aria-label={`Radnje · ${row.title}`}
             >
-                <MoreHorizontal className="size-4" />
+                {copied === undefined ? (
+                    <MoreHorizontal className="size-4" />
+                ) : copied ? (
+                    <Check className="size-4 text-primary" />
+                ) : (
+                    <Close className="size-4 text-destructive" />
+                )}
+                {copied !== undefined && (
+                    <span role="status" className="sr-only">
+                        {copied
+                            ? 'Poveznica je kopirana.'
+                            : 'Kopiranje nije uspjelo.'}
+                    </span>
+                )}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="ph-no-capture">
+                <DropdownMenuItem onSelect={copy}>
+                    <Link className="mr-2 size-4" /> Kopiraj poveznicu
+                </DropdownMenuItem>
                 {onFavorite && (
                     <DropdownMenuItem onSelect={onFavorite}>
                         <Bookmark className="mr-2 size-4" />

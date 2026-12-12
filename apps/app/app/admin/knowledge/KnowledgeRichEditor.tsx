@@ -117,7 +117,7 @@ export function KnowledgeRichEditor({
     upload: (file: File) => Promise<string>;
     rows: Summary[];
     focusOnMount: boolean;
-    people?: { id: string; name: string }[];
+    people?: { id: string; name: string; mentionKey?: string }[];
     createPage?: (title: string) => Promise<{ id: string; title: string }>;
 }) {
     const [error, setError] = useState('');

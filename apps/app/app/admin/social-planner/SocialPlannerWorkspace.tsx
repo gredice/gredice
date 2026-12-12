@@ -6,19 +6,19 @@ import type {
 } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
-import { Chip } from '@gredice/ui/Chip';
-import { Input } from '@gredice/ui/Input';
-import { Add, Search } from '@gredice/ui/icons';
-import { SelectItems } from '@gredice/ui/SelectItems';
+import { Add } from '@gredice/ui/icons';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { useState } from 'react';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
 import { KnownPages } from '../../../src/KnownPages';
 import type { saveKnowledge, trashKnowledge } from '../knowledge/actions';
 import { documentDraft } from '../knowledge/knowledgeModel';
-import { BoardQuickEntry, type QuickEntry } from '../projects/BoardQuickEntry';
+import { BoardLanes } from '../projects/BoardLanes';
+import type { QuickEntry } from '../projects/BoardQuickEntry';
 import { compareCards } from '../projects/boardModel';
+import { PlannerToolbar } from '../projects/PlannerToolbar';
 import { useBoardActions } from '../projects/useBoardActions';
+import { usePlannerView } from '../projects/usePlannerView';
 import { SocialPlanCalendar } from './SocialPlanCalendar';
 import { SocialPlanForm } from './SocialPlanForm';
 import { SocialPlanRow } from './SocialPlanRow';
@@ -37,6 +37,7 @@ export type SocialPlannerData = {
     files: KnowledgeAttachment[];
     today: string;
     scoped?: boolean;
+    preferenceScope?: string;
 };
 
 type SocialPlannerProps = SocialPlannerData & {
@@ -54,6 +55,7 @@ export function SocialPlannerWorkspace({
     files,
     today,
     scoped,
+    preferenceScope,
     saveKnowledge,
     trashKnowledge,
     refresh,
@@ -61,11 +63,18 @@ export function SocialPlannerWorkspace({
 }: SocialPlannerProps) {
     const [editor, setEditor] = useState<KnowledgeSave | null>(null);
     const [query, setQuery] = useState('');
-    const [owner, setOwner] = useState('');
-    const [status, setStatus] = useState('');
-    const [channel, setChannel] = useState('');
-    const [sectionId, setSectionId] = useState('');
-    const [month, setMonth] = useState(today.slice(0, 7));
+
+    const { view, filters, collapsed, month, embedded, update } =
+        usePlannerView({
+            planner: 'social',
+            month: today.slice(0, 7),
+            scope: preferenceScope,
+            statuses: plannerStatuses,
+        });
+    const { owner = '', status = '', channel = '', sectionId = '' } = filters;
+    function setMonth(next: string) {
+        update({ month: next });
+    }
     const [message, setMessage] = useState('');
     const drag = useBoardActions(sections, save);
     const destinations = sections.filter(
@@ -168,141 +177,128 @@ export function SocialPlannerWorkspace({
     }
 
     return (
-        <div className="ph-no-capture @container/planner space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 className="text-xl font-semibold">Planer objava</h1>
-                    {scoped && (
-                        <span className="text-sm text-muted-foreground">
-                            {sections[0]?.name}
-                        </span>
-                    )}
-                    <p className="text-sm text-muted-foreground">
-                        Promjena statusa ili datuma ne pokreće slanje objave.
-                    </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    {scoped && (
-                        <Button href={KnownPages.SocialPlanner} variant="link">
-                            Svi odjeljci
-                        </Button>
-                    )}
-                    <Button
-                        href={KnownPages.SocialPublishing}
-                        variant="outlined"
-                    >
-                        Društvene objave
-                    </Button>
-                    {editableSection && (
-                        <Button
-                            startDecorator={<Add className="size-4" />}
-                            onClick={() => startPlan()}
-                        >
-                            Novi plan
-                        </Button>
-                    )}
-                </div>
-            </div>
-            <div className="grid min-w-0 gap-2 grid-cols-2 @3xl/planner:grid-cols-[minmax(12rem,2fr)_repeat(4,minmax(0,1fr))]">
-                <div className="col-span-2 @3xl/planner:col-span-1">
-                    <Input
-                        label="Pretraži planove"
-                        type="search"
-                        fullWidth
-                        startDecorator={<Search className="ml-3 size-4" />}
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                    />
-                </div>
-                <SelectItems
-                    label="Status"
-                    items={[
-                        { value: '', label: 'Svi statusi' },
-                        ...plannerStatuses,
-                    ]}
-                    value={status}
-                    onValueChange={setStatus}
-                />
-                <SelectItems
-                    label="Kanal"
-                    items={[
-                        { value: '', label: 'Svi kanali' },
-                        ...channels.map((value) => ({ value, label: value })),
-                    ]}
-                    value={channel}
-                    onValueChange={setChannel}
-                />
-                <SelectItems
-                    label="Zaduženje"
-                    items={[
-                        { value: '', label: 'Svi' },
-                        ...owners.map((value) => ({ value, label: value })),
-                    ]}
-                    value={owner}
-                    onValueChange={setOwner}
-                />
-                {!scoped && (
-                    <SelectItems
-                        label="Odjeljak"
-                        items={[
-                            { value: '', label: 'Svi odjeljci' },
-                            ...sections.map((s) => ({
-                                value: s.id,
-                                label: s.name,
-                            })),
-                        ]}
-                        value={sectionId}
-                        onValueChange={setSectionId}
-                    />
-                )}
-            </div>
-            {drag.pending ? (
-                <p role="status" className="text-sm">
-                    Spremanje plana…
-                </p>
-            ) : drag.error ? (
-                <p role="alert" className="text-sm text-red-600">
-                    {drag.error}
-                </p>
-            ) : (
-                message && (
-                    <p
-                        role="status"
-                        className="text-sm text-green-700 dark:text-green-300"
-                    >
-                        {message}
-                    </p>
-                )
-            )}
-            <Tabs defaultValue="calendar">
+        <div className="ph-no-capture @container/planner min-w-0 space-y-3">
+            {!embedded && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h1 className="text-xl font-semibold">
+                        Planer objava
+                        {scoped && (
+                            <span className="text-sm font-normal text-muted-foreground">
+                                {' '}
+                                · {sections[0]?.name}
+                            </span>
+                        )}
+                    </h1>
+                </div>
+            )}
+            <Tabs value={view} onValueChange={(next) => update({ view: next })}>
+                <PlannerToolbar
+                    searchLabel="Pretraži planove"
+                    query={query}
+                    onQuery={setQuery}
+                    groups={[
+                        {
+                            key: 'status',
+                            label: 'Status',
+                            options: plannerStatuses,
+                        },
+                        {
+                            key: 'channel',
+                            label: 'Kanal',
+                            options: channels.map((value) => ({
+                                value,
+                                label: value,
+                            })),
+                        },
+                        {
+                            key: 'owner',
+                            label: 'Zaduženje',
+                            options: owners.map((value) => ({
+                                value,
+                                label: value,
+                            })),
+                        },
+                        {
+                            key: 'sectionId',
+                            label: 'Odjeljak',
+                            options: scoped
+                                ? []
+                                : sections.map((s) => ({
+                                      value: s.id,
+                                      label: s.name,
+                                  })),
+                        },
+                    ].filter((group) => group.options.length > 0)}
+                    filters={filters}
+                    onFilters={(next) => update({ filters: next })}
+                    count={`Ukupno ${matches.length}`}
+                    actions={
+                        <>
+                            {scoped && (
+                                <Button
+                                    href={KnownPages.SocialPlanner}
+                                    size="sm"
+                                    variant="link"
+                                >
+                                    Svi odjeljci
+                                </Button>
+                            )}
+                            <Button
+                                size="sm"
+                                href={KnownPages.SocialPublishing}
+                                variant="outlined"
+                                className="max-md:min-h-11"
+                            >
+                                Društvene objave
+                            </Button>
+                            {editableSection && (
+                                <Button
+                                    size="sm"
+                                    className="max-md:min-h-11"
+                                    startDecorator={<Add className="size-4" />}
+                                    disabled={drag.pending}
+                                    onClick={() => startPlan()}
+                                >
+                                    Novi plan
+                                </Button>
+                            )}
+                        </>
+                    }
+                >
                     <TabsList aria-label="Prikaz plana">
-                        <TabsTrigger value="calendar">Kalendar</TabsTrigger>
+                        <TabsTrigger value="calendar">
+                            <span className="@2xl/planner:hidden">
+                                Raspored
+                            </span>
+                            <span className="hidden @2xl/planner:inline">
+                                Kalendar
+                            </span>
+                        </TabsTrigger>
                         <TabsTrigger value="list">Popis</TabsTrigger>
                         <TabsTrigger value="board">Ploča</TabsTrigger>
                     </TabsList>
-                    {(query || status || channel || owner || sectionId) && (
-                        <Button
-                            size="sm"
-                            variant="link"
-                            onClick={() => {
-                                setQuery('');
-                                setSectionId('');
-                                setStatus('');
-                                setChannel('');
-                                setOwner('');
-                            }}
+                </PlannerToolbar>
+                <p className="mt-1 text-xs text-muted-foreground">
+                    Promjena statusa ili datuma ne pokreće slanje objave.
+                </p>
+                {drag.pending ? (
+                    <p role="status" className="text-sm">
+                        Spremanje plana…
+                    </p>
+                ) : drag.error ? (
+                    <p role="alert" className="text-sm text-red-600">
+                        {drag.error}
+                    </p>
+                ) : (
+                    message && (
+                        <p
+                            role="status"
+                            className="text-sm text-green-700 dark:text-green-300"
                         >
-                            Očisti filtre
-                        </Button>
-                    )}
-                    <span
-                        className="text-sm text-muted-foreground"
-                        aria-live="polite"
-                    >
-                        Ukupno {matches.length}
-                    </span>
-                </div>
+                            {message}
+                        </p>
+                    )
+                )}
                 <TabsContent value="calendar" className="space-y-4">
                     <SocialPlanCalendar
                         items={matches}
@@ -326,8 +322,16 @@ export function SocialPlannerWorkspace({
                     <Card>{planList(matches)}</Card>
                 </TabsContent>
                 <TabsContent value="board">
-                    <div className="grid gap-3 @xl/planner:grid-cols-2 @5xl/planner:grid-cols-4">
-                        {plannerStatuses
+                    <BoardLanes
+                        noun="plan"
+                        destinations={destinations}
+                        actions={drag}
+                        create={(stage, entry) =>
+                            startPlan(undefined, stage, entry)
+                        }
+                        collapsed={collapsed}
+                        onCollapse={(next) => update({ collapsed: next })}
+                        lanes={plannerStatuses
                             .filter(
                                 (stage) => !status || status === stage.value,
                             )
@@ -339,61 +343,13 @@ export function SocialPlannerWorkspace({
                                             stage.value,
                                     )
                                     .sort(compareCards);
-                                return (
-                                    <section
-                                        key={stage.value}
-                                        aria-label={stage.label}
-                                        {...drag.target(
-                                            'status',
-                                            stage.value,
-                                            rows,
-                                        )}
-                                        className="min-w-0 rounded-lg bg-muted/50 p-2 data-[plan-over]:ring-2 data-[plan-over]:ring-primary"
-                                    >
-                                        <h2 className="mb-2 flex items-center justify-between gap-2 text-sm font-medium">
-                                            <Chip
-                                                variant="soft"
-                                                color={stage.color}
-                                            >
-                                                {stage.label} · {rows.length}
-                                            </Chip>
-                                            {editableSection && (
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="plain"
-                                                    aria-label={`Dodaj plan – ${stage.label}`}
-                                                    onClick={() =>
-                                                        startPlan(
-                                                            undefined,
-                                                            stage.value,
-                                                        )
-                                                    }
-                                                >
-                                                    <Add className="size-4" />
-                                                </Button>
-                                            )}
-                                        </h2>
-                                        {editableSection && (
-                                            <BoardQuickEntry
-                                                key={sectionId}
-                                                label={`Brzo dodaj plan – ${stage.label}`}
-                                                pending={drag.pending}
-                                                destinations={destinations}
-                                                create={(entry) =>
-                                                    startPlan(
-                                                        undefined,
-                                                        stage.value,
-                                                        entry,
-                                                    )
-                                                }
-                                            />
-                                        )}
-                                        {planList(rows, true)}
-                                    </section>
-                                );
+                                return {
+                                    ...stage,
+                                    items: rows,
+                                    content: planList(rows, true),
+                                };
                             })}
-                    </div>
+                    />
                 </TabsContent>
             </Tabs>
             {editor && (

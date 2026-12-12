@@ -7,6 +7,7 @@ import { Link } from '@gredice/ui/Link';
 import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import type { DatabaseViewProps } from './databaseModel';
+import { useKnowledgeContext } from './knowledgeHooks';
 import type { useDatabaseViewDrag } from './useDatabaseViewDrag';
 
 type RecordProps = Pick<DatabaseViewProps, 'base' | 'canEdit' | 'pending'> & {
@@ -25,6 +26,7 @@ export function DatabaseCalendarRecord({
     pending,
     onScheduled,
 }: RecordProps) {
+    const activeId = useKnowledgeContext()?.activeRecordId;
     const [open, setOpen] = useState(false);
     async function schedule(value: string) {
         setOpen(false);
@@ -38,6 +40,7 @@ export function DatabaseCalendarRecord({
             {...drag.source(row)}
             className={cx(
                 'flex min-w-0 items-center gap-0.5 rounded-md pl-2 pr-0.5 text-xs font-medium [&[draggable=true]]:cursor-grab [&[draggable=true]]:active:cursor-grabbing',
+                activeId === row.id && 'ring-2 ring-inset ring-primary',
                 day
                     ? 'bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100'
                     : 'bg-muted',
@@ -46,6 +49,7 @@ export function DatabaseCalendarRecord({
             <Link
                 prefetch={false}
                 href={`${base}/${row.id}`}
+                aria-current={activeId === row.id ? true : undefined}
                 draggable={false}
                 title={row.title}
                 className="min-w-0 flex-1 py-1.5 hover:underline"

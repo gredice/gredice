@@ -13,6 +13,7 @@ type Message = ThreadData['messages'][number];
 type Props = Pick<Workspace, 'canEdit' | 'sectionId' | 'people'> & {
     id: string;
     version?: number;
+    target?: string;
     request: typeof discussKnowledge;
     refresh: () => void;
 };
@@ -25,13 +26,15 @@ const dateFormat = new Intl.DateTimeFormat('hr-HR', {
 export function KnowledgeDiscussionPanel({
     id,
     sectionId,
+    target,
     version,
     canEdit,
     people,
     request,
     refresh,
 }: Props) {
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(Boolean(target));
+    const revealed = useRef<string>(undefined);
     const [live, setLive] = useState(false);
     const lastRequested = useRef(0);
     const [data, setData] = useState<ThreadData>();
@@ -72,7 +75,12 @@ export function KnowledgeDiscussionPanel({
                     setResolved(false);
                     setMentionFilter(false);
                 }
-                if (command) setConfirm('');
+                if (command) {
+                    setConfirm('');
+                    document.dispatchEvent(
+                        new Event('knowledge-discussion-change'),
+                    );
+                }
             } catch {
                 setError('Provjerite vezu pa pokušajte ponovno.');
             } finally {
@@ -128,6 +136,27 @@ export function KnowledgeDiscussionPanel({
         lastRequested.current = data.version;
         refresh();
     }, [data, version, live, refresh]);
+    useEffect(() => {
+        if (!target || revealed.current === target) return;
+        setOpen(true);
+        if (!data) return;
+        const message = data.messages.find((m) => m.id === target);
+        if (!message) return;
+        const root = message.parentId
+            ? data.messages.find((m) => m.id === message.parentId)
+            : message;
+        setMentionFilter(false);
+        setResolved(Boolean(root?.resolvedAt));
+        const frame = requestAnimationFrame(() => {
+            const element = document.getElementById(`komentar-${target}`);
+            if (element) {
+                element.scrollIntoView({ block: 'center' });
+                element.focus({ preventScroll: true });
+                revealed.current = target;
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [target, data]);
     const draft = !!(text || mentions.length);
     useEffect(() => {
         if (!draft) return;
@@ -186,7 +215,12 @@ export function KnowledgeDiscussionPanel({
     const count = roots.filter((r) => !r.resolvedAt).length;
     function message(m: Message) {
         return (
-            <div key={m.id} className="min-w-0 space-y-1 py-2">
+            <div
+                id={`komentar-${m.id}`}
+                key={m.id}
+                tabIndex={-1}
+                className="min-w-0 scroll-mt-24 space-y-1 rounded py-2 target:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            >
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                     <strong>{m.mine ? 'Vi' : (m.author ?? 'Član')}</strong>
                     <time

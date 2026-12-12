@@ -10,7 +10,11 @@ import dynamic from 'next/dynamic';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { KnownPages } from '../../../src/KnownPages';
 import { KnowledgeFiles } from './KnowledgeFiles';
-import { parentOptions, type Summary } from './knowledgeModel';
+import {
+    knowledgeTemplates,
+    parentOptions,
+    type Summary,
+} from './knowledgeModel';
 
 const RichEditor = dynamic(
     () => import('./KnowledgeRichEditor').then((m) => m.KnowledgeRichEditor),
@@ -29,6 +33,7 @@ export function KnowledgeEditor({
     focusOnMount,
     createPage,
     people,
+    newBody,
 }: {
     draft: KnowledgeSave;
     rows: Summary[];
@@ -38,8 +43,9 @@ export function KnowledgeEditor({
     uploading: boolean;
     properties: ReactNode;
     focusOnMount: boolean;
-    people: { id: string; name: string }[];
-    createPage: (title: string) => Promise<{ id: string; title: string }>;
+    people: { id: string; name: string; mentionKey?: string }[];
+    newBody?: string;
+    createPage?: (title: string) => Promise<{ id: string; title: string }>;
     update: (changes: Partial<KnowledgeSave>) => void;
 }) {
     const database = draft.kind === 'archive' && !draft.fields.properties;
@@ -47,6 +53,9 @@ export function KnowledgeEditor({
     const [mode, setMode] = useState<'rich' | 'markdown'>('rich');
     const root = useRef<HTMLDivElement>(null);
     const title = useRef<HTMLTextAreaElement>(null);
+    useEffect(() => {
+        if (newBody !== undefined) title.current?.focus();
+    }, [newBody]);
     useEffect(() => {
         const input = title.current;
         if (!input || input.value !== draft.title) return;
@@ -97,7 +106,6 @@ export function KnowledgeEditor({
                 className="block w-full resize-none overflow-hidden border-none bg-transparent p-0 text-3xl font-bold leading-tight tracking-tight placeholder:text-muted-foreground/60 focus:outline-none @2xl/wiki:text-4xl"
                 rows={1}
                 placeholder="Bez naslova"
-                required
                 maxLength={512}
                 value={draft.title}
                 onChange={(event) =>
@@ -121,6 +129,32 @@ export function KnowledgeEditor({
                 }}
             />
             {properties}
+            {newBody !== undefined && draft.body === newBody && (
+                <div className="flex flex-wrap items-center gap-1">
+                    <span className="mr-1 text-xs text-muted-foreground">
+                        Predlošci
+                    </span>
+                    {knowledgeTemplates.slice(1).map((template) => (
+                        <Button
+                            key={template.label}
+                            variant="plain"
+                            size="xs"
+                            onClick={() => {
+                                update({
+                                    title: draft.title.trim()
+                                        ? draft.title
+                                        : template.label,
+                                    body: [newBody, template.body]
+                                        .filter(Boolean)
+                                        .join('\n\n'),
+                                });
+                            }}
+                        >
+                            {template.label}
+                        </Button>
+                    ))}
+                </div>
+            )}
             {database && (
                 <Button
                     size="sm"
@@ -215,6 +249,14 @@ export function KnowledgeEditor({
                                     </li>
                                     <li>
                                         <kbd>Ctrl / ⌘ + S</kbd> · Spremi
+                                    </li>
+                                    <li>
+                                        <kbd>Ctrl / ⌘ + Alt + N</kbd> · Nova
+                                        stranica
+                                    </li>
+                                    <li>
+                                        <kbd>Ctrl / ⌘ + Alt + C</kbd> · Kopiraj
+                                        poveznicu
                                     </li>
                                 </ul>
                             </details>

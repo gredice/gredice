@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { timeZoneDayKey } from '@gredice/js/dates';
 import { notFound } from 'next/navigation';
 import { auth } from '../../../lib/auth/auth';
@@ -14,7 +15,7 @@ export default async function ProjectsPage({
         section?: string | string[];
     }>;
 }) {
-    await auth(['admin']);
+    const { userId } = await auth(['admin']);
     const [data, params] = await Promise.all([
         getPlannerData('project'),
         searchParams,
@@ -29,6 +30,9 @@ export default async function ProjectsPage({
             items={scoped.items}
             sections={scoped.sections}
             scoped={params.section !== undefined}
+            preferenceScope={createHash('sha256')
+                .update(JSON.stringify([userId, params.section]))
+                .digest('hex')}
             today={timeZoneDayKey(new Date(), 'Europe/Zagreb')}
             category={category}
             status={status}

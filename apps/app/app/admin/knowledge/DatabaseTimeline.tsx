@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { type DatabaseViewProps, dateValue, property } from './databaseModel';
 import { dayOffset, shiftDay } from './databaseTimelineModel';
+import { useKnowledgeContext } from './knowledgeHooks';
 import { useDatabaseViewDrag } from './useDatabaseViewDrag';
 
 const dayLabel = new Intl.DateTimeFormat('hr-HR', {
@@ -30,6 +31,7 @@ export function DatabaseTimeline(
         onMove: (row: KnowledgeItem, date: string) => Promise<boolean>;
     },
 ) {
+    const activeId = useKnowledgeContext()?.activeRecordId;
     const {
         today,
         rows,
@@ -168,7 +170,12 @@ export function DatabaseTimeline(
                                     <Link
                                         prefetch={false}
                                         href={`${base}/${row.id}`}
-                                        className="min-w-0 flex-1 truncate hover:underline"
+                                        aria-current={
+                                            activeId === row.id
+                                                ? true
+                                                : undefined
+                                        }
+                                        className="min-w-0 flex-1 truncate hover:underline aria-[current=true]:bg-primary/10 aria-[current=true]:font-semibold"
                                         title={row.title}
                                     >
                                         {row.title}
@@ -226,6 +233,11 @@ export function DatabaseTimeline(
                                             <Link
                                                 prefetch={false}
                                                 href={`${base}/${row.id}`}
+                                                aria-current={
+                                                    activeId === row.id
+                                                        ? true
+                                                        : undefined
+                                                }
                                                 draggable={false}
                                                 aria-label={`${row.title} · ${text}`}
                                                 className="hover:underline"

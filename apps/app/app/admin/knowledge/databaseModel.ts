@@ -1,6 +1,7 @@
 import {
     type KnowledgeColumn,
     type KnowledgeDatabase,
+    type KnowledgeFilter,
     type KnowledgeItem,
     type KnowledgeView,
     knowledgeDay,
@@ -15,6 +16,7 @@ export type DatabaseViewProps = {
     allRows: KnowledgeItem[];
     column: KnowledgeColumn;
     canEdit: boolean;
+    compact?: boolean;
     pending: boolean;
     today: string;
     base: '/knowledge' | '/admin/knowledge';
@@ -61,6 +63,12 @@ export const operatorLabels = {
     filled: 'nije prazno',
     before: 'manje od',
     after: 'veće od',
+    has: 'uključuje',
+    hasNot: 'ne uključuje',
+    today: 'danas',
+    thisWeek: 'ovaj tjedan',
+    overdue: 'prošao rok',
+    next30: 'sljedećih 30 dana',
 };
 export const titleKey = '';
 export const titleColumn: KnowledgeColumn = {
@@ -216,11 +224,73 @@ export function databaseFor(
         ],
     };
 }
+
+type Operator = KnowledgeFilter['operator'];
+export function filterChoices(column: KnowledgeColumn): Operator[] {
+    const choices: Operator[] = ['equals', 'not'];
+    switch (column.type) {
+        case 'date':
+            choices.push(
+                'before',
+                'after',
+                'today',
+                'thisWeek',
+                'overdue',
+                'next30',
+            );
+            break;
+        case 'number':
+        case 'formula':
+        case 'rollup':
+            choices.push('before', 'after');
+            break;
+        case 'multi':
+        case 'relation':
+            return ['has', 'hasNot', 'empty', 'filled'];
+        case 'url':
+        case 'text':
+            choices.unshift('contains');
+            break;
+    }
+    return [...choices, 'empty', 'filled'];
+}
+export function needsValue(operator: Operator) {
+    return ![
+        'empty',
+        'filled',
+        'today',
+        'thisWeek',
+        'overdue',
+        'next30',
+    ].includes(operator);
+}
+export function filterLabel(operator: Operator, column?: KnowledgeColumn) {
+    if (column?.type === 'date') {
+        if (operator === 'before') return 'prije';
+        if (operator === 'after') return 'nakon';
+    }
+    return operatorLabels[operator];
+}
+
+export function layoutColumns(columns: KnowledgeColumn[], view: KnowledgeView) {
+    if (!view.layout) return columns;
+    const remaining = new Map(columns.map((c) => [c.key, c]));
+    const ordered: KnowledgeColumn[] = [];
+    for (const entry of view.layout) {
+        const column = remaining.get(entry.key);
+        if (!column) continue;
+        ordered.push({ ...column, width: entry.width ?? column.width });
+        remaining.delete(entry.key);
+    }
+    return [...ordered, ...remaining.values()];
+}
+
 export function visibleRows(
     rows: KnowledgeItem[],
     columns: KnowledgeColumn[],
     view: KnowledgeView,
     query: string,
+    today?: string,
 ) {
     const norm = (value: string) =>
         value
@@ -241,6 +311,10 @@ export function visibleRows(
             return normalizedDate(a).localeCompare(normalizedDate(b));
         return a.localeCompare(b, 'hr', { numeric: true, sensitivity: 'base' });
     };
+    // Dates represent local calendar days. Use UTC for day arithmetic only,
+    // with the workspace supplying today's Europe/Zagreb date.
+    const now = today ? Date.parse(today) : Number.NaN;
+    const monday = now - ((new Date(now).getUTCDay() + 6) % 7) * 86400000;
     const filtered = rows.filter((row) => {
         if (words.length) {
             const text = norm(
@@ -254,6 +328,51 @@ export function visibleRows(
         }
         return matchGroup(view, ({ key, operator, value }) => {
             const raw = property(row, key);
+            const column = byKey.get(key);
+            if (column?.type === 'date') {
+                const day = dateValue(raw);
+                const date = Date.parse(day);
+                switch (operator) {
+                    case 'today':
+                        return !!day && day === today;
+                    case 'overdue':
+                        return date < now;
+                    case 'thisWeek':
+                        return date >= monday && date < monday + 7 * 86400000;
+                    case 'next30':
+                        return date >= now && date < now + 30 * 86400000;
+                }
+                const filter = dateParts(value);
+                if (filter) {
+                    // An explicit legacy timestamp still compares to the minute.
+                    const left = filter.time ? normalizedDate(raw) : day;
+                    const right = filter.time
+                        ? normalizedDate(value)
+                        : filter.day;
+                    if (operator === 'equals') return left === right;
+                    if (operator === 'not') return left !== right;
+                    if (operator === 'before') return !!day && left < right;
+                    if (operator === 'after') return !!day && left > right;
+                }
+            }
+            if (column && (column.type === 'number' || computed(column))) {
+                const target = numeric(value),
+                    current = numeric(raw);
+                if (target !== undefined) {
+                    if (operator === 'equals') return current === target;
+                    if (operator === 'not') return current !== target;
+                    if (operator === 'before')
+                        return current !== undefined && current < target;
+                    if (operator === 'after')
+                        return current !== undefined && current > target;
+                }
+            }
+            if (operator === 'has' || operator === 'hasNot') {
+                const found = raw
+                    .split(',')
+                    .some((v) => norm(v.trim()) === norm(value));
+                return operator === 'has' ? found : !found;
+            }
             switch (operator) {
                 case 'contains':
                     return norm(raw).includes(norm(value));

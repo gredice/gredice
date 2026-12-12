@@ -1,12 +1,14 @@
 'use client';
 import {
     type KnowledgeColumn,
+    type KnowledgeItem,
     type KnowledgeView,
     viewTypes,
 } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
+import type { RelationRow } from './DatabaseCell';
 import { DatabaseFilters } from './DatabaseFilters';
 
 import { DatabaseSorts } from './DatabaseSorts';
@@ -15,6 +17,8 @@ import { orderBy, ruleCount } from './databaseRules';
 export function DatabaseViewSettings({
     view,
     columns,
+    rows,
+    relations,
     update,
     editColumn,
     moveColumn,
@@ -23,6 +27,8 @@ export function DatabaseViewSettings({
 }: {
     view: KnowledgeView;
     columns: KnowledgeColumn[];
+    rows: KnowledgeItem[];
+    relations: RelationRow[];
     update: (changes: Partial<KnowledgeView>) => void;
     editColumn: (column: KnowledgeColumn) => void;
     moveColumn: (index: number, delta: number) => void;
@@ -108,7 +114,9 @@ export function DatabaseViewSettings({
             </div>
             <DatabaseFilters
                 node={view}
-                fields={sorted}
+                fields={[titleColumn, ...columns]}
+                rows={rows}
+                relations={relations}
                 remaining={20 - ruleCount(view)}
                 update={update}
             />
