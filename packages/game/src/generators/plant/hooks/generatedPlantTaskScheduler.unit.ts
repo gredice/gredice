@@ -403,7 +403,7 @@ test('sends first focus result solo, then bounded groups within a session', asyn
             return task;
         },
         {
-            focusedBatch: {
+            batch: {
                 sameGroup: (a, b) => a[0] === b[0],
                 execute: async (items) => {
                     dispatches.push(items);
@@ -431,6 +431,44 @@ test('sends first focus result solo, then bounded groups within a session', asyn
     assert.equal(scheduler.snapshot().startedTaskCount, 11);
 });
 
+test('zoom promotions share a bounded message without delaying queued focus or grouping background work', async () => {
+    const dispatches: string[][] = [];
+    const scheduler = new GeneratedPlantTaskScheduler(
+        (task: string) => {
+            dispatches.push([task]);
+            return task;
+        },
+        {
+            batch: {
+                sameGroup: () => true,
+                execute: async (items) => {
+                    dispatches.push(items);
+                    return items;
+                },
+            },
+        },
+    );
+    const zoom = ['a', 'b', 'c', 'd', 'e'].map((task) =>
+        scheduler.schedule({ key: task, task }),
+    );
+    const focus = scheduler.schedule({
+        key: 'focus',
+        task: 'focus',
+        priority: 'focused',
+    });
+    const background = ['f', 'g'].map((task) =>
+        scheduler.schedule({ key: task, task, priority: 'background' }),
+    );
+    await Promise.all([...zoom, focus, ...background]);
+    assert.deepEqual(dispatches, [
+        ['focus'],
+        ['a', 'b', 'c', 'd'],
+        ['e'],
+        ['f'],
+        ['g'],
+    ]);
+});
+
 test('a late focused response discards cancelled members, preserves indices and reports stale work', async () => {
     const response = createDeferred<string[]>();
     const controller = new AbortController();
@@ -440,7 +478,7 @@ test('a late focused response discards cancelled members, preserves indices and 
         onSettled: () => {
             stale = scheduler.snapshot().staleResultCount;
         },
-        focusedBatch: {
+        batch: {
             sameGroup: () => true,
             execute: () => response.promise,
         },
@@ -470,7 +508,7 @@ test('hiding the scene aborts one grouped dispatch when the last subscriber leav
     let stops = 0;
     const scheduler = new GeneratedPlantTaskScheduler((task: string) => task, {
         keepInFlight: () => visible,
-        focusedBatch: {
+        batch: {
             sameGroup: () => true,
             execute: (_tasks, signal) =>
                 new Promise<string[]>((_resolve, reject) => {
@@ -516,7 +554,7 @@ test('failed focus group retries each surviving task once and isolates the bad t
             return task;
         },
         {
-            focusedBatch: {
+            batch: {
                 sameGroup: () => true,
                 execute: async () => {
                     throw new Error('worker failed');

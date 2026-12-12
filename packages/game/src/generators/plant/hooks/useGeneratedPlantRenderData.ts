@@ -535,7 +535,7 @@ const generatedPackedPlantRenderTaskScheduler = new GeneratedPlantTaskScheduler<
         keepInFlight: (task) => task.getRuntimeVisible(),
         // Also report a late response when every original subscriber left.
         onSettled: (task) => recordSchedulerSnapshot(task.profileSessionId),
-        focusedBatch: {
+        batch: {
             sameGroup: (first, next) =>
                 workerInstance !== null &&
                 first.profileSessionId === next.profileSessionId &&

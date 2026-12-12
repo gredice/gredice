@@ -95,7 +95,6 @@ function workerHarness() {
                 centerX: 0,
                 centerY: 0.4,
                 extent: 1,
-                crop: { x: 0, y: 0, width: 1, height: 1 },
                 pixels: new Uint8Array(size * size * 4).fill(index + 1),
             })),
         });
@@ -240,7 +239,6 @@ test('rotations borrow only the nearest matching crop and growth, then replace i
     );
     assert.ok(rotating.tile && front.tile && back.tile);
     assert.notEqual(rotating.tile.u, front.tile.u);
-    assert.deepEqual(rotating.tile.crop, front.tile.crop);
     const { width, data } = atlas.texture.image;
     assert.ok(data);
     const offset = Math.round(rotating.tile.u * width) * 4;

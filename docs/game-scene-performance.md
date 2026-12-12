@@ -1808,6 +1808,9 @@ Near fields return to sprites below 80% of their entry size. The High,
 Medium and constrained tiers admit up to 179, 96 and 48 background instances
 and promote up to 12, 8 and 4 new instances per frame respectively. A field
 larger than the frame allowance can advance alone if it fits the total.
+While zooming out, newly visible fields keep their sprites until the first
+frame at a stable or increasing zoom. Existing detail follows the usual
+exit threshold. Focused fields still get immediate priority.
 While a bed is focused, all other visible fields use sprites or far cards.
 Focused `low` and `auto-constrained` keep compact leaves and produce.
 Standalone plant previews keep their existing geometry.
@@ -1819,9 +1822,8 @@ bands limit rebakes. Rotation can reuse an earlier projection until the next
 one arrives. A promotion can retain the cached sprite while its meshes load.
 Missing tiles, a full atlas or an unavailable worker fall back to the existing
 analytic cards. Those cards use 96 bytes of instance data each. Sprites use
-112 bytes each. The worker bounds each sprite to nontransparent pixels plus
-two pixels of filtering padding. The instance stores the cropped UVs and sway
-weights at both edges so the root and motion match the full tile.
+100 bytes each including the matrix, tile coordinates, root offset, tint and
+sway phase.
 
 The CPU keeps the full atlas for recovery. After its initial upload, WebGL
 updates the changed span of each tile row once per frame, merging matching
@@ -1832,9 +1834,10 @@ instance-buffer counters.
 Camera changes drop queued 3D work without subscribers. While the scene is
 visible, one dispatched message can finish so a returning field can reuse
 the result and the worker keeps its template cache. The first focused task
-travels alone. Subsequent focused tasks for the same runtime and profile
-session travel in groups of up to four. Failed groups retry each remaining
-task separately. Compare `workerTaskCount` (tasks) with `workerRequestCount`
+travels alone. Subsequent focused tasks and ordinary zoom promotions
+travel in groups of up to four with the same priority, runtime and profile
+session. Failed groups retry each remaining task separately. Compare
+`workerTaskCount` (tasks) with `workerRequestCount`
 (messages) and `transferCount` (packed responses).
 
 Run `GAME_PROFILE_SCENARIO_SET=high-target-foliage-budget pnpm --dir apps/garden run profile:game`

@@ -31,8 +31,6 @@ export interface PlantSpriteTile {
     u: number;
     v: number;
     uvSize: number;
-    /** Visible rectangle in tile-local UVs, including filtering padding. */
-    crop: { x: number; y: number; width: number; height: number };
     /** Projected offset from the root and square side before instance scale. */
     centerX: number;
     centerY: number;
@@ -185,7 +183,6 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
             sheet.changed(entry.slot);
             entry.tile = {
                 ...coordinates(entry.slot),
-                crop: tile.crop,
                 centerX: tile.centerX,
                 centerY: tile.centerY,
                 extent: tile.extent,

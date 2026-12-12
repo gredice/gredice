@@ -333,6 +333,7 @@ function useGeneratedPlantFieldLods({
     const readCameraFrame = useCameraFrame();
     const requestRender = useSceneRenderRequest();
     const pendingPromotions = useRef(false);
+    const previousFrameZoom = useRef(0);
     const evaluatedFrameRef = useRef<{
         frame: CameraFrame;
         version: number;
@@ -595,6 +596,8 @@ function useGeneratedPlantFieldLods({
 
     useFrame(
         () => {
+            const zoomingOut = camera.zoom < previousFrameZoom.current;
+            previousFrameZoom.current = camera.zoom;
             // Overview changes already publish through the camera subscription.
             // Avatar movement writes the camera directly and needs this fallback.
             if (
@@ -611,7 +614,10 @@ function useGeneratedPlantFieldLods({
                 evaluatedFrameRef.current.version === frame.version
             )
                 return;
-            updateLods(true);
+            // Fields entering the edges of a widening view often leave the
+            // near band a few frames later. Keep their sprites until zoom
+            // stabilizes. Existing detail and focused beds stay eligible.
+            updateLods(!zoomingOut);
         },
         { priority: 90 },
     );

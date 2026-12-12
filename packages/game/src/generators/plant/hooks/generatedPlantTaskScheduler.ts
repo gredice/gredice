@@ -46,12 +46,12 @@ type GeneratedPlantTaskExecutor<Task, Result> = (
     context: GeneratedPlantTaskExecutionContext,
 ) => Promise<Result> | Result;
 
-const MAX_FOCUSED_BATCH_SIZE = 4;
+const MAX_BATCH_SIZE = 4;
 
 interface SchedulerOptions<Task, Result> {
     keepInFlight?: (task: Task) => boolean;
     onSettled?: (task: Task) => void;
-    focusedBatch?: {
+    batch?: {
         sameGroup: (first: Task, next: Task) => boolean;
         execute: (tasks: Task[], signal: AbortSignal) => Promise<Result[]>;
     };
@@ -321,20 +321,21 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
     private collectEntries(next: TaskEntry<Task, Result>) {
         next.state = 'in-flight';
         const entries = [next];
-        const batch = this.options.focusedBatch;
-        // Deliver the first chunk immediately. Only group the backlog of
-        // the same focused run, keeping other priorities and sessions apart.
+        const batch = this.options.batch;
+        // Zoom promotions arrive together. For a selected bed, deliver its
+        // first chunk alone before grouping the rest of the same run.
         if (
             batch &&
-            next.priority === 'focused' &&
             !next.retryAlone &&
-            this.lastFocusedTask !== null &&
-            batch.sameGroup(this.lastFocusedTask, next.task)
+            (next.priority === 'normal' ||
+                (next.priority === 'focused' &&
+                    this.lastFocusedTask !== null &&
+                    batch.sameGroup(this.lastFocusedTask, next.task)))
         ) {
-            while (entries.length < MAX_FOCUSED_BATCH_SIZE) {
+            while (entries.length < MAX_BATCH_SIZE) {
                 const candidate = this.getNextEntry();
                 if (
-                    candidate?.priority !== 'focused' ||
+                    candidate?.priority !== next.priority ||
                     candidate.retryAlone ||
                     !batch.sameGroup(next.task, candidate.task)
                 )
@@ -354,7 +355,7 @@ export class GeneratedPlantTaskScheduler<Task, Result> {
         }
 
         const entries = this.collectEntries(next);
-        const batch = this.options.focusedBatch;
+        const batch = this.options.batch;
         this.lastFocusedTask = null;
         this.inFlight = entries;
         this.executionController = new AbortController();
