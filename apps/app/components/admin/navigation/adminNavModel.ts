@@ -9,7 +9,8 @@ export type AdminNavModuleKey =
     | 'administration'
     | 'management'
     | 'communication'
-    | 'systems';
+    | 'systems'
+    | 'settings';
 
 export type AdminNavLink = {
     kind: 'link';
@@ -18,6 +19,7 @@ export type AdminNavLink = {
     icon: ReactNode;
     badge?: number;
     strictMatch?: boolean;
+    keywords?: string;
 };
 
 export type AdminNavGroup = {
@@ -144,7 +146,9 @@ export function searchAdminNav(
         if (seenHrefs.has(link.href)) {
             return;
         }
-        const haystack = normalizeAdminNavSearch(names.join(' '));
+        const haystack = normalizeAdminNavSearch(
+            [...names, link.keywords ?? ''].join(' '),
+        );
         if (!words.every((word) => haystack.includes(word))) {
             return;
         }

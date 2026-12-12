@@ -44,6 +44,9 @@ test('shows only the error of the last device action', async ({
         'Uređaj nije ažuriran. Pokušaj ponovno.',
     );
     await expect(devices.getByText('Aktivan')).toBeVisible();
+    await expect(devices.getByText(device.userAgent)).toBeHidden();
+    await devices.getByText('Podaci o pregledniku').click();
+    await expect(devices.getByText(device.userAgent)).toBeVisible();
 
     await devices.getByRole('button', { name: 'Ukloni' }).click();
     await expect(removalError).toBeVisible();

@@ -1,8 +1,8 @@
 'use client';
 
-import { Settings } from '@gredice/ui/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@gredice/ui/Tooltip';
 import { cx } from '@gredice/ui/utils';
+import { usePathname } from 'next/navigation';
 import {
     type AdminNavModule,
     type AdminNavModuleKey,
@@ -78,6 +78,8 @@ export function NavRail({
     onSelectModule: (key: AdminNavModuleKey) => void;
     onItemClick?: () => void;
 }) {
+    const pathname = usePathname();
+    const settings = modules.find((module) => module.key === 'settings');
     return (
         <div
             className="flex w-14 flex-none flex-col items-center gap-1 overflow-x-hidden overflow-y-auto border-border/60 border-r py-1 *:shrink-0 md:py-4"
@@ -86,27 +88,37 @@ export function NavRail({
             <ProfileNavItem onItemClick={onItemClick} compact />
             <div aria-hidden className="my-1 h-px w-6 shrink-0 bg-border" />
             <ul aria-label="Moduli" className="flex flex-col gap-1">
-                {modules.map((module) => (
-                    <li key={module.key}>
-                        <NavRailModuleButton
-                            module={module}
-                            pressed={module.key === pressedModuleKey}
-                            highlighted={
-                                pressedModuleKey === null &&
-                                module.key === currentModuleKey
-                            }
-                            panelId={panelId}
-                            onSelect={onSelectModule}
-                        />
-                    </li>
-                ))}
+                {modules
+                    .filter((module) => module.key !== 'settings')
+                    .map((module) => (
+                        <li key={module.key}>
+                            <NavRailModuleButton
+                                module={module}
+                                pressed={module.key === pressedModuleKey}
+                                highlighted={
+                                    pressedModuleKey === null &&
+                                    module.key === currentModuleKey
+                                }
+                                panelId={panelId}
+                                onSelect={onSelectModule}
+                            />
+                        </li>
+                    ))}
             </ul>
             <div className="min-h-2 flex-1" />
             <NavItem
                 href={adminPages.Settings.href}
                 label={adminPages.Settings.label}
-                icon={<Settings className="size-5" />}
-                onClick={onItemClick}
+                icon={settings?.icon}
+                selected={(pressedModuleKey ?? currentModuleKey) === 'settings'}
+                onClick={(event) => {
+                    onSelectModule('settings');
+                    if (pathname === adminPages.Settings.href) {
+                        event.preventDefault();
+                        return;
+                    }
+                    onItemClick?.();
+                }}
                 compact
             />
         </div>

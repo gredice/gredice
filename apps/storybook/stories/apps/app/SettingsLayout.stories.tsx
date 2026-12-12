@@ -5,6 +5,8 @@ import { SettingsFormMessage } from '@apps/app/app/admin/settings/_components/Se
 import { SettingsLayout } from '@apps/app/app/admin/settings/_components/SettingsLayout';
 import { SettingsSection } from '@apps/app/app/admin/settings/_components/SettingsSection';
 import { settingsSectionGroups } from '@apps/app/app/admin/settings/settingsSections';
+import { DesktopNavCollapseOnMount } from '@apps/app/components/admin/navigation/DesktopNavCollapseOnMount';
+import { DesktopNavProvider } from '@apps/app/components/admin/navigation/DesktopNavProvider';
 import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
@@ -19,12 +21,19 @@ const meta = {
     title: 'apps/app/Admin/Settings/SettingsLayout',
     component: SettingsLayout,
     tags: ['autodocs'],
+    decorators: [
+        (Story) => (
+            <DesktopNavProvider>
+                <Story />
+            </DesktopNavProvider>
+        ),
+    ],
     parameters: {
         layout: 'fullscreen',
         docs: {
             description: {
                 component:
-                    'SettingsLayout is the frame of the admin settings page. Its section links (SettingsSectionNav) sit beside the content when there is room and become a sticky scrolling row above it otherwise, following the available width rather than the screen. Each SettingsSection holds the setting cards of one section.',
+                    'SettingsLayout displays one category from the admin sidebar. On phones and with the panel closed, the heading opens a category menu. Switch categories and return to check that edits persist.',
             },
         },
     },
@@ -70,16 +79,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** With room, the section links are a sticky column beside the content. */
+/** The full sidebar supplies category navigation outside this content panel. */
 export const Default: Story = {};
 
-/**
- * Without room, for example on a phone or beside the open admin navigation,
- * the section links are a sticky row that scrolls sideways.
- */
-export const Narrow: Story = {
+/** The same grouped menu is available on phones and with the panel closed. */
+export const Collapsed: Story = {
     render: (args) => (
         <div className="max-w-md border-x">
+            <DesktopNavCollapseOnMount />
             <div className={panelClassName}>
                 <SettingsLayout {...args} />
             </div>

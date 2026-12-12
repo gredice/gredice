@@ -28,7 +28,8 @@ export function AdminGeneralSettingForm({
         () =>
             timeZones.map((tz) => ({
                 value: tz.name,
-                label: `${tz.currentTimeFormat} (${tz.name})`,
+                label: `${tz.name.replaceAll('_', ' ')} (UTC${tz.currentTimeFormat.split(' ')[0]})`,
+                title: tz.currentTimeFormat,
             })),
         [],
     );
@@ -45,7 +46,8 @@ export function AdminGeneralSettingForm({
                 <div className="max-w-xl">
                     <SelectItems
                         name="timeZone"
-                        label="Vremenska zona backofficea"
+                        label="Zadana vremenska zona"
+                        searchPlaceholder="Traži grad ili vremensku zonu…"
                         value={timeZone}
                         onValueChange={setTimeZone}
                         items={timeZoneOptions}

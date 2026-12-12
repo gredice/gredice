@@ -1,11 +1,10 @@
-import { Typography } from '@gredice/ui/Typography';
-import type { ReactNode } from 'react';
-import type { SettingsSectionInfo } from '../settingsSections';
+'use client';
 
-/**
- * One section of the settings page: a heading with a short description,
- * followed by the section's setting cards.
- */
+import { Activity, type ReactNode, useContext } from 'react';
+import type { SettingsSectionInfo } from '../settingsSections';
+import { ActiveSettingsSection } from './SettingsLayout';
+
+/** Preserve edits across categories without running inactive panels' effects. */
 export function SettingsSection({
     section,
     description,
@@ -15,27 +14,19 @@ export function SettingsSection({
     description: ReactNode;
     children: ReactNode;
 }) {
-    const headingId = `${section.id}-heading`;
-
+    const active = useContext(ActiveSettingsSection);
     return (
-        <section
-            id={section.id}
-            aria-labelledby={headingId}
-            // Leaves room for the sticky row of section links above the content.
-            className="scroll-mt-16 space-y-4 @4xl/settings-page:scroll-mt-4"
-        >
-            <div className="space-y-1">
-                <Typography id={headingId} level="h5" component="h2" semiBold>
-                    {section.title}
-                </Typography>
-                <Typography
-                    level="body2"
-                    className="max-w-2xl text-muted-foreground"
-                >
+        <Activity mode={section.id === active.id ? 'visible' : 'hidden'}>
+            <section
+                id={section.id}
+                aria-label={section.title}
+                className="scroll-mt-32"
+            >
+                <p className="mt-1 mb-5 max-w-2xl text-sm text-muted-foreground">
                     {description}
-                </Typography>
-            </div>
-            <div className="space-y-4">{children}</div>
-        </section>
+                </p>
+                <div className="space-y-5">{children}</div>
+            </section>
+        </Activity>
     );
 }

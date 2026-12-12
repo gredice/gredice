@@ -4,6 +4,9 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { MouseEvent, ReactNode } from 'react';
+import { openSettingsSection } from '../../../app/admin/settings/useSettingsSection';
+import { isSelectedPath } from './adminNavigationPath';
+import { adminPages } from './adminPages';
 
 export const navBadgeClassName =
     'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-primary-foreground text-xs font-medium';
@@ -12,7 +15,7 @@ export function NavItem({
     href,
     label,
     icon,
-    strictMatch,
+    selected: selectedOverride,
     onClick,
     isDragging = false,
     badge,
@@ -21,26 +24,31 @@ export function NavItem({
     href: Route;
     label: string;
     icon: ReactNode;
-    strictMatch?: boolean;
-    onClick?: () => void;
+    selected?: boolean;
+    onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
     isDragging?: boolean;
     badge?: number;
     compact?: boolean;
 }) {
     const pathname = usePathname();
-    const selected = strictMatch
-        ? pathname === href
-        : pathname === href || pathname.startsWith(`${href}/`);
+    const selected = selectedOverride ?? isSelectedPath(pathname, href);
+    const localSection =
+        pathname === adminPages.Settings.href &&
+        href.startsWith(`${pathname}#`);
 
-    const handleClick = (e: MouseEvent) => {
+    const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
         if (isDragging) {
             e.preventDefault();
             e.stopPropagation();
             return;
         }
-        if (onClick) {
-            onClick();
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)
+            return;
+        if (localSection) {
+            e.preventDefault();
+            openSettingsSection(e.currentTarget.hash);
         }
+        onClick?.(e);
     };
 
     const itemClassName = [
@@ -59,7 +67,9 @@ export function NavItem({
             onClick={handleClick}
             title={label}
             aria-label={compact ? label : undefined}
-            aria-current={selected ? 'page' : undefined}
+            aria-current={
+                selected ? (localSection ? 'location' : 'page') : undefined
+            }
             className={itemClassName}
         >
             <span className={iconClassName}>{icon}</span>

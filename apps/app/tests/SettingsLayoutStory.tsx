@@ -1,50 +1,102 @@
+import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { SettingsCard } from '../app/admin/settings/_components/SettingsCard';
 import { SettingsCardBody } from '../app/admin/settings/_components/SettingsCardBody';
 import { SettingsLayout } from '../app/admin/settings/_components/SettingsLayout';
 import { SettingsSection } from '../app/admin/settings/_components/SettingsSection';
-import { settingsSectionGroups } from '../app/admin/settings/settingsSections';
+import { AdminGeneralSettingForm } from '../app/admin/settings/AdminGeneralSettingForm';
+import { DashboardQuickActionsSettingForm } from '../app/admin/settings/DashboardQuickActionsSettingForm';
+import {
+    settingsSectionGroups,
+    settingsSections,
+} from '../app/admin/settings/settingsSections';
+import { AdminDesktopFrame } from '../components/admin/navigation/AdminDesktopFrame';
+import { AdminPageCardHeader } from '../components/admin/navigation/AdminPageCardHeader';
+import { AdminPageHeaderProvider } from '../components/admin/navigation/AdminPageHeaderProvider';
+import { DesktopNavProvider } from '../components/admin/navigation/DesktopNavProvider';
+import { buildDashboardQuickActionOptions } from '../src/dashboardQuickActions';
+import { KnownPages } from '../src/KnownPages';
 
-const sections = settingsSectionGroups.flatMap((group) => [...group.sections]);
-// The personal sections at the end are short, like on the real page, so they
-// cannot scroll up to the top of the screen.
-const shortSectionCount = 2;
+const options = buildDashboardQuickActionOptions([
+    { name: 'plants', label: 'Biljka' },
+    { name: 'seeds', label: 'Sjeme' },
+]);
+const otherSections = settingsSectionGroups
+    .flatMap((group) => [...group.sections])
+    .filter(
+        (section) =>
+            section !== settingsSections.dashboard &&
+            section !== settingsSections.general,
+    );
 
-export function SettingsLayoutStory() {
+export function SettingsLayoutStory({
+    pathname = KnownPages.Settings,
+}: {
+    pathname?: string;
+}) {
     return (
-        // Matches the admin content panel that frames every admin page.
-        <div className="border bg-[var(--admin-page-content-background)] p-3 md:p-4">
-            <SettingsLayout>
-                {sections.map((section, index) => (
-                    <SettingsSection
-                        key={section.id}
-                        section={section}
-                        description={`Opis odjeljka ${section.title}.`}
-                    >
-                        <SettingsCard title={`Postavka: ${section.title}`}>
-                            <SettingsCardBody>
-                                <label className="block text-sm">
-                                    Polje: {section.title}
-                                    <input
-                                        className="block w-full rounded-md border px-3 py-2"
-                                        name={`${section.id}-field`}
-                                    />
-                                </label>
-                                <div
-                                    className={
-                                        index >=
-                                        sections.length - shortSectionCount
-                                            ? 'h-24'
-                                            : 'h-[520px]'
-                                    }
-                                />
-                                <button type="button">
-                                    Spremi: {section.title}
-                                </button>
-                            </SettingsCardBody>
-                        </SettingsCard>
-                    </SettingsSection>
-                ))}
-            </SettingsLayout>
-        </div>
+        <PathnameContext.Provider value={pathname}>
+            <DesktopNavProvider>
+                <div className="min-h-screen bg-secondary/40">
+                    <AdminDesktopFrame>
+                        <div className="min-h-full border bg-[var(--admin-page-content-background)] p-3 md:rounded-2xl md:p-4">
+                            <AdminPageHeaderProvider>
+                                <AdminPageCardHeader />
+                            </AdminPageHeaderProvider>
+                            {pathname === KnownPages.Settings && (
+                                <main>
+                                    <SettingsLayout>
+                                        <SettingsSection
+                                            section={settingsSections.general}
+                                            description="Ove postavke vrijede za sve administratore."
+                                        >
+                                            <SettingsCard
+                                                title="Vremenska zona"
+                                                description="Raspored i integracije koriste ovu vremensku zonu."
+                                            >
+                                                <AdminGeneralSettingForm initialTimeZone="Europe/Zagreb" />
+                                            </SettingsCard>
+                                        </SettingsSection>
+                                        <SettingsSection
+                                            section={settingsSections.dashboard}
+                                            description="Odabrane poveznice prikazuju se na početnoj stranici i u izborniku „Prikvačeno” za sve administratore."
+                                        >
+                                            <SettingsCard title="Brze poveznice">
+                                                <DashboardQuickActionsSettingForm
+                                                    options={options}
+                                                    selectedActionIds={[
+                                                        'builtin:schedule',
+                                                        'builtin:raised-beds',
+                                                        'builtin:approvals',
+                                                    ]}
+                                                />
+                                            </SettingsCard>
+                                        </SettingsSection>
+                                        {otherSections.map((section) => (
+                                            <SettingsSection
+                                                key={section.id}
+                                                section={section}
+                                                description={section.title}
+                                            >
+                                                <SettingsCard
+                                                    title={section.title}
+                                                >
+                                                    <SettingsCardBody>
+                                                        <input
+                                                            aria-label={
+                                                                section.title
+                                                            }
+                                                        />
+                                                    </SettingsCardBody>
+                                                </SettingsCard>
+                                            </SettingsSection>
+                                        ))}
+                                    </SettingsLayout>
+                                </main>
+                            )}
+                        </div>
+                    </AdminDesktopFrame>
+                </div>
+            </DesktopNavProvider>
+        </PathnameContext.Provider>
     );
 }

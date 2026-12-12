@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Route } from 'next';
+import {
+    settingsNavPath,
+    settingsSectionHref,
+    settingsSections,
+} from '../../../app/admin/settings/settingsSections';
 import { KnownPages } from '../../../src/KnownPages';
 import {
     type AdminNavLink,
@@ -103,7 +108,27 @@ test('locates the module and group of the current page', () => {
         moduleKey: 'home',
         groupKey: 'home.pinned',
     });
-    assert.equal(findAdminNavLocation(modules, KnownPages.Settings), null);
+    assert.equal(findAdminNavLocation(modules, '/admin/unlisted'), null);
+});
+
+test('maps each settings category to its bookmark and social setup to integrations', () => {
+    for (const section of Object.values(settingsSections)) {
+        assert.equal(
+            settingsNavPath(KnownPages.Settings, section),
+            `/admin/settings#${section.id}`,
+        );
+    }
+    assert.equal(
+        settingsNavPath(
+            KnownPages.SocialIntegrationInstall('reddit'),
+            settingsSections.general,
+        ),
+        settingsSectionHref(settingsSections.integrations),
+    );
+    assert.equal(
+        settingsNavPath(KnownPages.Schedule, settingsSections.dashboard),
+        KnownPages.Schedule,
+    );
 });
 
 test('prefers the most specific matching page', () => {

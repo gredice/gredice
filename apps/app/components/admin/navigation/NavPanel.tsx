@@ -5,6 +5,7 @@ import { Down, Search } from '@gredice/ui/icons';
 import { UierReviewButton } from '@gredice/ui/UierReview';
 import { cx } from '@gredice/ui/utils';
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
+import { isSelectedPath } from './adminNavigationPath';
 import {
     type AdminNavGroup,
     type AdminNavLink,
@@ -59,25 +60,6 @@ function NavPanelGroup({
     );
 }
 
-function NavPanelLink({
-    link,
-    onClick,
-}: {
-    link: AdminNavLink;
-    onClick?: () => void;
-}) {
-    return (
-        <NavItem
-            href={link.href}
-            label={link.label}
-            icon={link.icon}
-            badge={link.badge}
-            strictMatch={link.strictMatch}
-            onClick={onClick}
-        />
-    );
-}
-
 /** One module's pages, or search results from every module. */
 export function NavPanel({
     id,
@@ -85,6 +67,7 @@ export function NavPanel({
     layout,
     open,
     module,
+    currentPath,
     query,
     searchSections,
     isGroupOpen,
@@ -98,6 +81,7 @@ export function NavPanel({
     layout: NavPanelLayout;
     open: boolean;
     module: AdminNavModule;
+    currentPath: string;
     query: string;
     searchSections: AdminNavSearchSection[] | null;
     isGroupOpen: (key: string) => boolean;
@@ -113,6 +97,24 @@ export function NavPanel({
             (total, section) => total + section.links.length,
             0,
         ) ?? 0;
+
+    function renderLink(link: AdminNavLink) {
+        return (
+            <NavItem
+                key={link.href}
+                href={link.href}
+                label={link.label}
+                icon={link.icon}
+                badge={link.badge}
+                selected={isSelectedPath(
+                    currentPath,
+                    link.href,
+                    link.strictMatch,
+                )}
+                onClick={searchSections ? onSearchItemClick : onItemClick}
+            />
+        );
+    }
 
     function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
         if (event.key === 'Escape' && query) {
@@ -186,13 +188,7 @@ export function NavPanel({
                             {section.heading}
                         </h3>
                         <div className="space-y-1">
-                            {section.links.map((link) => (
-                                <NavPanelLink
-                                    key={link.href}
-                                    link={link}
-                                    onClick={onSearchItemClick}
-                                />
-                            ))}
+                            {section.links.map(renderLink)}
                         </div>
                     </section>
                 ))}
@@ -200,11 +196,7 @@ export function NavPanel({
                     ? null
                     : module.entries.map((entry) =>
                           entry.kind === 'link' ? (
-                              <NavPanelLink
-                                  key={entry.href}
-                                  link={entry}
-                                  onClick={onItemClick}
-                              />
+                              renderLink(entry)
                           ) : (
                               <NavPanelGroup
                                   key={entry.key}
@@ -219,13 +211,7 @@ export function NavPanel({
                                           onItemClick={onItemClick}
                                       />
                                   ) : (
-                                      entry.links.map((link) => (
-                                          <NavPanelLink
-                                              key={link.href}
-                                              link={link}
-                                              onClick={onItemClick}
-                                          />
-                                      ))
+                                      entry.links.map(renderLink)
                                   )}
                               </NavPanelGroup>
                           ),
