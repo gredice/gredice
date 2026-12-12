@@ -205,3 +205,16 @@ scripts/dev/.caddy-data/
 
 ## Claude Code worktrees
 .claude/worktrees/
+
+# Terraform state, local inputs, and saved plans can contain credentials.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.tfvars
+*.tfvars.json
+*.tfbackend
+.terraform.tfstate.lock.info
+crash.log
+crash.*.log
