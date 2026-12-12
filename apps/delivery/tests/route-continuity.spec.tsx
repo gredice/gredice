@@ -264,6 +264,26 @@ test('shows unsupported and browser-release recovery states truthfully', async (
     ).toBeVisible();
 });
 
+test('a lock released before the request resolves never appears active', async ({
+    mount,
+    page,
+}) => {
+    await installWakeLockBrowser(page, { deferFirstRequest: true });
+    const component = await mount(<DriverRouteContinuityStory />);
+    const toggle = component.getByRole('switch', {
+        name: 'Drži zaslon uključenim',
+    });
+    await toggle.click();
+    await page.evaluate(() => {
+        window.dispatchEvent(new Event('wake-lock-test-resolve'));
+        window.dispatchEvent(new Event('wake-lock-test-browser-release'));
+    });
+    await expect(component).toHaveAttribute('data-wake-lock-status', 'error');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await component.getByRole('button', { name: 'Pokušaj ponovno' }).click();
+    await expect(component).toHaveAttribute('data-wake-lock-status', 'active');
+});
+
 test('recovers from a rejected request without claiming GPS is active', async ({
     mount,
     page,

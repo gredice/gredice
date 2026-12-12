@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
+    accounts,
+    accountUsers,
     createAccount as createAccountDirect,
+    events,
     getAnalyticsTotals,
     getUserRegistrationsByWeekday,
     getUserRegistrationsDaily,
+    knownEventTypes,
     storage,
     users,
 } from '@gredice/storage';
@@ -145,4 +149,81 @@ test('daily registrations preserve repeated weekdays and Zagreb midnight boundar
         ),
         [],
     );
+});
+
+test('active users count distinct members in rolling windows through Zagreb midnight and DST', async () => {
+    const db = createTestDb();
+    const [shared, repeat, month, week, recent] = Array.from(
+        { length: 5 },
+        () => randomUUID(),
+    );
+    const members = Array.from({ length: 5 }, () => randomUUID());
+    await db
+        .insert(accounts)
+        .values([shared, repeat, month, week, recent].map((id) => ({ id })));
+    await db
+        .insert(users)
+        .values(
+            members.map((id) => ({
+                id,
+                userName: `active-${id}@test.com`,
+                role: 'user',
+            })),
+        );
+    await db.insert(accountUsers).values([
+        { accountId: shared, userId: members[0] },
+        { accountId: shared, userId: members[1] },
+        { accountId: repeat, userId: members[0] },
+        { accountId: month, userId: members[2] },
+        { accountId: week, userId: members[3] },
+        { accountId: recent, userId: members[4] },
+    ]);
+    function reward(aggregateId: string, date: string, reason = 'daily:1') {
+        return {
+            aggregateId,
+            createdAt: new Date(date),
+            type: knownEventTypes.accounts.earnSunflowers,
+            version: 1,
+            data: { reason },
+        };
+    }
+    await db.insert(events).values([
+        // The first point needs the full lookback before the displayed range.
+        reward(month, '2038-10-01T22:00:00Z'),
+        reward(week, '2038-10-23T22:00:00Z'),
+        reward(shared, '2038-10-30T20:00:00Z'),
+        reward(repeat, '2038-10-30T21:00:00Z'),
+        // On the 25-hour day this falls outside the final 24 hours.
+        reward(shared, '2038-10-30T22:30:00Z'),
+        reward(month, '2038-10-31T12:00:00Z', 'registration'),
+        reward(recent, '2038-10-31T23:00:00Z'),
+        reward(recent, '2038-11-01T08:00:00Z'),
+        reward(month, '2038-11-01T14:00:00Z'),
+    ]);
+
+    const range = {
+        dateKeys: ['2038-10-30', '2038-10-31', '2038-11-01', '2038-11-02'],
+        timeZone: 'Europe/Zagreb',
+        now: new Date('2038-11-01T12:00:00Z'),
+    };
+    const { activeUsers } = await getAnalyticsTotals(4, range);
+    assert.deepEqual(activeUsers, {
+        daily: 1,
+        weekly: 3,
+        monthly: 4,
+        history: [
+            { date: '2038-10-30', daily: 2, weekly: 3, monthly: 4 },
+            { date: '2038-10-31', daily: 0, weekly: 2, monthly: 3 },
+            { date: '2038-11-01', daily: 1, weekly: 3, monthly: 4 },
+        ],
+    });
+
+    const historical = await getAnalyticsTotals(1, {
+        ...range,
+        dateKeys: ['2038-09-01'],
+    });
+    assert.deepEqual(historical.activeUsers, {
+        ...activeUsers,
+        history: [{ date: '2038-09-01', daily: 0, weekly: 0, monthly: 0 }],
+    });
 });

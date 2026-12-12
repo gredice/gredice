@@ -21,51 +21,54 @@ export function CustomerDashboardFreshness({
 }) {
     const stale = failure !== null;
     const previousStaleRef = useRef(stale);
-    const manualRetryRef = useRef(false);
-    const focusRecoveredRef = useRef(false);
+    const retryGeneration = useRef(0);
+    const focusAtRetry = useRef<Element | null>(null);
     const recoveredRef = useRef<HTMLDivElement>(null);
-    const [retrying, setRetrying] = useState(false);
-    const [retryFailed, setRetryFailed] = useState(false);
+    const [retryState, setRetryState] = useState<
+        'idle' | 'pending' | 'succeeded' | 'failed'
+    >('idle');
+    const retrying = retryState === 'pending';
     const [showRecovered, setShowRecovered] = useState(false);
 
     useEffect(() => {
         const wasStale = previousStaleRef.current;
         previousStaleRef.current = stale;
         if (stale) {
-            focusRecoveredRef.current = false;
+            // An earlier retry may still settle after a new outage begins.
+            retryGeneration.current += 1;
+            setRetryState('idle');
             setShowRecovered(false);
             return;
         }
-        if (!wasStale) return;
-
-        setRetryFailed(false);
-        focusRecoveredRef.current = manualRetryRef.current;
-        manualRetryRef.current = false;
-        setShowRecovered(true);
+        if (wasStale) setShowRecovered(true);
     }, [stale]);
 
     useEffect(() => {
-        if (!showRecovered || !focusRecoveredRef.current) return;
-        focusRecoveredRef.current = false;
+        // The dashboard may recover through polling before the retry settles.
+        if (stale || !showRecovered || retryState !== 'succeeded') return;
+        // A tap in WebKit can leave focus on the surrounding main region.
+        // Respect navigation to another control while the request was pending.
+        if (
+            document.activeElement !== focusAtRetry.current &&
+            document.activeElement !== document.body
+        )
+            return;
         recoveredRef.current?.focus({ preventScroll: true });
-    }, [showRecovered]);
+    }, [stale, showRecovered, retryState]);
 
     const retry = async () => {
         if (retrying) return;
-        manualRetryRef.current = true;
-        setRetryFailed(false);
-        setRetrying(true);
+        const generation = ++retryGeneration.current;
+        focusAtRetry.current = document.activeElement;
+        setRetryState('pending');
         let recovered = false;
         try {
             recovered = await onRetry();
         } catch {
             recovered = false;
-        } finally {
-            setRetrying(false);
-            if (!recovered) {
-                manualRetryRef.current = false;
-                setRetryFailed(true);
-            }
+        }
+        if (generation === retryGeneration.current) {
+            setRetryState(recovered ? 'succeeded' : 'failed');
         }
     };
 
@@ -116,7 +119,7 @@ export function CustomerDashboardFreshness({
                 >
                     {retrying ? 'Osvježavanje…' : 'Osvježi podatke'}
                 </Button>
-                {retryFailed ? (
+                {retryState === 'failed' ? (
                     <div
                         aria-atomic="true"
                         aria-label="Osvježavanje nije uspjelo"

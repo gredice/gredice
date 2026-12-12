@@ -30,6 +30,7 @@ import {
     DeliveryActionQueue,
     type DeliveryActionQueueCoordinator,
     type DeliveryActionQueueSnapshot,
+    type DeliveryReplayMode,
     type DeliveryRouteActionCommand,
     deliveryActionQueueCanReplay,
     isDeliveryHandoffCommand,
@@ -182,10 +183,12 @@ export function useDeliveryActionSync({
         [channel, queue, runId, userId],
     );
 
-    const replay =
-        useCallback(async (): Promise<DeliveryActionQueueSnapshot> => {
+    const replay = useCallback(
+        async (
+            mode: DeliveryReplayMode = 'retry-handoffs',
+        ): Promise<DeliveryActionQueueSnapshot> => {
             const before = queue.getSnapshot();
-            const next = await queue.replay();
+            const next = await queue.replay(mode);
             announceChange();
             const changedServerEntries = next.entries.filter((entry) => {
                 if (isDeliveryHandoffCommand(entry.command)) return false;
@@ -250,63 +253,73 @@ export function useDeliveryActionSync({
             if (
                 refreshed &&
                 navigator.onLine &&
-                deliveryActionQueueCanReplay(reconciled)
+                deliveryActionQueueCanReplay(reconciled, 'queued-only')
             ) {
-                return await replay();
+                return await replay('queued-only');
             }
             return reconciled;
-        }, [announceChange, finishCompletedRun, queue, runId]);
+        },
+        [announceChange, finishCompletedRun, queue, runId],
+    );
 
-    const reconcilePendingServerState = useCallback(async () => {
-        const completion = deliveryRunCompletionFromSnapshot(
-            queue.getSnapshot(),
-        );
-        if (completion) {
-            await finishCompletedRun(completion, true);
-            await refreshServerStateRef.current({
-                runId,
-                runCompleted: true,
-            });
-            return true;
-        }
-        const entries = queue
-            .getSnapshot()
-            .entries.filter(
-                (entry) =>
-                    !isDeliveryHandoffCommand(entry.command) &&
-                    entry.acknowledgement?.kind === 'server' &&
-                    !entry.acknowledgement.runCompleted,
+    const reconcilePendingServerState = useCallback(
+        async (mode: DeliveryReplayMode = 'queued-only') => {
+            const completion = deliveryRunCompletionFromSnapshot(
+                queue.getSnapshot(),
             );
-        if (entries.length === 0) return true;
-        const highestRevision = Math.max(
-            ...entries.flatMap((entry) =>
-                entry.acknowledgement?.routeRevision === undefined
-                    ? []
-                    : [entry.acknowledgement.routeRevision],
-            ),
-        );
-        const refreshed = await refreshServerStateRef.current({
-            runId,
-            ...(Number.isFinite(highestRevision)
-                ? { minimumRouteRevision: highestRevision }
-                : {}),
-        });
-        if (!refreshed) return false;
-        for (const entry of entries) {
-            await queue.completeServerReconciliation(entry.command.operationId);
-        }
-        announceChange();
-        if (
-            navigator.onLine &&
-            deliveryActionQueueCanReplay(queue.getSnapshot())
-        ) {
-            await replay();
-        }
-        return true;
-    }, [announceChange, finishCompletedRun, queue, replay, runId]);
+            if (completion) {
+                await finishCompletedRun(completion, true);
+                await refreshServerStateRef.current({
+                    runId,
+                    runCompleted: true,
+                });
+                return true;
+            }
+            const entries = queue
+                .getSnapshot()
+                .entries.filter(
+                    (entry) =>
+                        !isDeliveryHandoffCommand(entry.command) &&
+                        entry.acknowledgement?.kind === 'server' &&
+                        !entry.acknowledgement.runCompleted,
+                );
+            if (entries.length === 0) return true;
+            const highestRevision = Math.max(
+                ...entries.flatMap((entry) =>
+                    entry.acknowledgement?.routeRevision === undefined
+                        ? []
+                        : [entry.acknowledgement.routeRevision],
+                ),
+            );
+            const refreshed = await refreshServerStateRef.current({
+                runId,
+                ...(Number.isFinite(highestRevision)
+                    ? { minimumRouteRevision: highestRevision }
+                    : {}),
+            });
+            if (!refreshed) return false;
+            for (const entry of entries) {
+                await queue.completeServerReconciliation(
+                    entry.command.operationId,
+                );
+            }
+            announceChange();
+            if (
+                navigator.onLine &&
+                deliveryActionQueueCanReplay(queue.getSnapshot(), mode)
+            ) {
+                await replay(mode);
+            }
+            return true;
+        },
+        [announceChange, finishCompletedRun, queue, replay, runId],
+    );
 
     const processRestoredSnapshot = useCallback(
-        async (restored: DeliveryActionQueueSnapshot) => {
+        async (
+            restored: DeliveryActionQueueSnapshot,
+            mode: DeliveryReplayMode = 'retry-handoffs',
+        ) => {
             const completion = deliveryRunCompletionFromSnapshot(restored);
             if (completion) {
                 await finishCompletedRun(completion, true);
@@ -322,14 +335,14 @@ export function useDeliveryActionSync({
                     entry.acknowledgement?.kind === 'server',
             );
             if (hasServerAcknowledgement) {
-                const reconciled = await reconcilePendingServerState();
-                if (!reconciled) return;
+                await reconcilePendingServerState(mode);
+                return;
             }
             if (
                 navigator.onLine &&
-                deliveryActionQueueCanReplay(queue.getSnapshot())
+                deliveryActionQueueCanReplay(queue.getSnapshot(), mode)
             ) {
-                await replay();
+                await replay(mode);
             }
         },
         [finishCompletedRun, queue, reconcilePendingServerState, replay, runId],
@@ -369,7 +382,9 @@ export function useDeliveryActionSync({
             }
             void queue
                 .restore()
-                .then(processRestoredSnapshot)
+                .then((restored) =>
+                    processRestoredSnapshot(restored, 'queued-only'),
+                )
                 .catch(() => undefined);
         };
         channel.addEventListener('message', handleMessage);
@@ -384,7 +399,11 @@ export function useDeliveryActionSync({
             const entry = await queue.enqueue(command);
             announceChange();
             if (navigator.onLine) {
-                void replay().catch(() => undefined);
+                // A peer may send a new scan first. Only a deliberate repeat
+                // of a previously failed scan should request another attempt.
+                void replay(
+                    entry.state === 'failed' ? 'retry-handoffs' : 'queued-only',
+                ).catch(() => undefined);
             }
             return entry;
         },
@@ -413,7 +432,7 @@ export function useDeliveryActionSync({
         async (operationIdValue: string) => {
             const changed = await queue.retry(operationIdValue);
             if (changed) announceChange();
-            if (changed && navigator.onLine) await replay();
+            if (changed && navigator.onLine) await replay('queued-only');
             return changed;
         },
         [announceChange, queue, replay],

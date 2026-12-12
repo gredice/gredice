@@ -644,6 +644,13 @@ test('advisory handoff failures remain visible without blocking later route repl
         deliveryActionPendingEntryForStop(replayed, 101)?.command.operationId,
         'arrive-1',
     );
+    // A peer may have observed a queued scan before acquiring the replay lock.
+    assert.equal(deliveryActionQueueCanReplay(replayed, 'queued-only'), false);
+    await actionQueue.replay('queued-only');
+    assert.equal(transported.length, 3);
+    assert.equal(deliveryActionQueueCanReplay(replayed), true);
+    await actionQueue.replay();
+    assert.deepEqual(transported.slice(3), ['scan-failure-0001']);
 });
 
 test('rapid mark duplicates collapse while later semantic corrections stay ordered', async () => {

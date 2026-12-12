@@ -32,6 +32,10 @@ export default defineConfig({
             name: 'chromium',
             use: { ...devices['Desktop Chrome'] },
         },
+        {
+            name: 'mobile-webkit',
+            use: { ...devices['iPhone 13'] },
+        },
     ],
     webServer: {
         command: 'node ../../scripts/run-app-command.mjs start',

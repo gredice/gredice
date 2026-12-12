@@ -20,7 +20,7 @@ import {
 } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
-import { deliveryActionPermanentFailureMessage } from '../lib/deliveryActionPresentation';
+import { deliveryActionSyncMessage } from '../lib/deliveryActionPresentation';
 import type { DeliveryActionQueueEntry } from '../lib/deliveryActionQueue';
 import type { DeliveryStopSummary } from '../lib/deliveryDashboardTypes';
 import {
@@ -416,21 +416,7 @@ export function DeliveryStopCard({
                             >
                                 <div className="space-y-2">
                                     <Typography level="body3" semiBold>
-                                        {syncEntry.state === 'conflicted'
-                                            ? deliveryActionPermanentFailureMessage(
-                                                  syncEntry.errorCode,
-                                                  'stop',
-                                              )
-                                            : syncEntry.state === 'failed'
-                                              ? 'Radnja je spremljena na uređaju, ali slanje nije uspjelo.'
-                                              : syncEntry.state ===
-                                                  'reconciling'
-                                                ? 'Problem je potvrđen, ali novi plan rute još nije učitan.'
-                                                : syncEntry.state === 'sending'
-                                                  ? 'Radnja se šalje i još nije potvrđena.'
-                                                  : syncEntry.state === 'synced'
-                                                    ? 'Poslužitelj je potvrdio radnju. Čeka se osvježeno stanje rute.'
-                                                    : 'Radnja je spremljena na uređaju i čeka potvrdu.'}
+                                        {deliveryActionSyncMessage(syncEntry)}
                                     </Typography>
                                     {syncEntry.state === 'failed' ? (
                                         <Button

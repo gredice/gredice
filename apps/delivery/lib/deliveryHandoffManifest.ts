@@ -10,6 +10,10 @@ import {
     type DeliveryHandoffOperationOutcome,
     isDeliveryHandoffCommand,
 } from './deliveryActionQueue';
+import {
+    deliverySyncFailure,
+    fetchDeliverySyncJson,
+} from './deliverySyncRequest';
 import { normalizeHarvestTraceScanValue } from './harvestTraceScan';
 
 export type DeliveryHandoffManifest = DeliveryRunHandoffManifest;
@@ -254,16 +258,13 @@ export async function fetchDeliveryHandoffManifest({
     signal?: AbortSignal;
     fetcher?: typeof fetch;
 }): Promise<DeliveryHandoffManifestFetchResult> {
-    let response: Response;
-    try {
-        response = await fetcher(
-            `/api/driver/runs/${encodeURIComponent(runId)}/stops/${targetStopId}/handoff/mutations`,
-            { method: 'GET', signal },
-        );
-    } catch {
-        return { status: 'retryable-failure', code: 'offline' };
-    }
-    const value: unknown = await response.json().catch(() => null);
+    const result = await fetchDeliverySyncJson(
+        `/api/driver/runs/${encodeURIComponent(runId)}/stops/${targetStopId}/handoff/mutations`,
+        { method: 'GET', signal },
+        fetcher,
+    ).catch(deliverySyncFailure);
+    if ('status' in result) return result;
+    const { response, data: value } = result;
     if (!response.ok) {
         const code = responseCode(value);
         return response.status === 408 ||

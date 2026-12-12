@@ -352,8 +352,16 @@ export class DriverTrackingController {
     private acceptedAt: string | null = null;
     private retryCount = 0;
     private retryNotBeforeMonotonicMs: number | null = null;
-    private blockedReason: 'permission' | 'server' | null = null;
+    private permissionDenied = false;
+    private serverRejected = false;
     private highestObservedRecordedAtMs: number | null = null;
+
+    // Permission and run eligibility recover independently. Granting location
+    // access must never restart GPS for a run that rejected uploads.
+    get blockedReason() {
+        if (this.permissionDenied) return 'permission';
+        return this.serverRejected ? 'server' : null;
+    }
 
     get hasPendingSample() {
         return this.pending !== null;
@@ -405,14 +413,7 @@ export class DriverTrackingController {
     ): DriverTrackingAttemptResult {
         if (this.blockedReason !== null) return { kind: 'blocked' };
         if (this.inFlight || !this.pending) return { kind: 'none' };
-        if (
-            driverLocationSampleIsExpired(
-                this.pending,
-                nowMonotonicMs,
-                nowWallMs,
-            )
-        ) {
-            this.pending = null;
+        if (this.dropExpiredPending(nowMonotonicMs, nowWallMs)) {
             return { kind: 'expired' };
         }
         const eligibleAtMonotonicMs = this.nextAttemptAt(nowMonotonicMs);
@@ -464,10 +465,10 @@ export class DriverTrackingController {
         nowWallMs: number,
         minimumInitialAgeMs = 0,
     ) {
+        if (this.blockedReason !== null) return false;
         this.inFlight = null;
         this.retryCount = 0;
         this.retryNotBeforeMonotonicMs = null;
-        this.blockedReason = null;
         const acceptedAtMs = Date.parse(acknowledgement.acceptedAt);
         if (
             this.latestAcceptedAtMs !== null &&
@@ -499,8 +500,10 @@ export class DriverTrackingController {
         this.inFlight = null;
         this.retryCount = 0;
         this.retryNotBeforeMonotonicMs = null;
-        this.blockedReason = acceptNewSample ? null : 'server';
-        if (this.blockedReason) this.pending = null;
+        if (!acceptNewSample) {
+            this.serverRejected = true;
+            this.pending = null;
+        }
     }
 
     reconcileInFlight() {
@@ -514,11 +517,11 @@ export class DriverTrackingController {
         this.inFlight = null;
         this.retryCount = 0;
         this.retryNotBeforeMonotonicMs = null;
-        this.blockedReason = 'permission';
+        this.permissionDenied = true;
     }
 
     allowPermissionUploads() {
-        if (this.blockedReason === 'permission') this.blockedReason = null;
+        this.permissionDenied = false;
     }
 
     discard() {
@@ -526,7 +529,7 @@ export class DriverTrackingController {
         this.inFlight = null;
         this.retryCount = 0;
         this.retryNotBeforeMonotonicMs = null;
-        this.blockedReason = 'server';
+        this.serverRejected = true;
     }
 
     nextAttemptAt(nowMonotonicMs: number) {
@@ -549,33 +552,47 @@ export class DriverTrackingController {
     }
 
     dropExpiredPending(nowMonotonicMs: number, nowWallMs: number) {
+        if (!this.pending) return false;
         if (
-            !this.pending ||
-            !driverLocationSampleIsExpired(
+            driverLocationSampleIsExpired(
                 this.pending,
                 nowMonotonicMs,
                 nowWallMs,
             )
         ) {
-            return false;
+            this.pending = null;
+            return true;
         }
-        this.pending = null;
-        return true;
+        // Sleep can pause the monotonic timer. Preserve the time already
+        // spent asleep when rescheduling, even if the wall clock changes.
+        const deadline =
+            nowMonotonicMs + (this.pending.expiresAtWallMs - nowWallMs);
+        if (deadline < this.pending.expiresAtMonotonicMs) {
+            this.pending = { ...this.pending, expiresAtMonotonicMs: deadline };
+        }
+        return false;
     }
 
-    acknowledgementStatus(nowMonotonicMs: number, nowWallMs: number) {
+    acknowledgementAgeMs(nowMonotonicMs: number, nowWallMs: number) {
         if (
             this.acknowledgedAtMonotonicMs === null ||
             this.acknowledgedAtWallMs === null
         ) {
             return null;
         }
-        return driverTrackingStatusAfterElapsed(
-            Math.max(
-                nowMonotonicMs - this.acknowledgedAtMonotonicMs,
-                nowWallMs - this.acknowledgedAtWallMs,
-            ),
+        const ageMs = Math.max(
+            nowMonotonicMs - this.acknowledgedAtMonotonicMs,
+            nowWallMs - this.acknowledgedAtWallMs,
         );
+        // Some browsers pause performance.now() during sleep. Carry that
+        // elapsed time forward even if the device clock is later set back.
+        this.acknowledgedAtMonotonicMs = nowMonotonicMs - ageMs;
+        return ageMs;
+    }
+
+    acknowledgementStatus(nowMonotonicMs: number, nowWallMs: number) {
+        const ageMs = this.acknowledgementAgeMs(nowMonotonicMs, nowWallMs);
+        return ageMs === null ? null : driverTrackingStatusAfterElapsed(ageMs);
     }
 
     reconcileServerSeed(
@@ -594,25 +611,29 @@ export class DriverTrackingController {
         ) {
             return null;
         }
-        if (
-            parsed.acceptedAtMs === this.latestAcceptedAtMs &&
-            this.acknowledgedAtMonotonicMs !== null &&
-            this.acknowledgedAtWallMs !== null
-        ) {
-            const currentAgeMs = Math.max(
-                nowMonotonicMs - this.acknowledgedAtMonotonicMs,
-                nowWallMs - this.acknowledgedAtWallMs,
+        const initialAgeMs =
+            parsed.status === 'active'
+                ? parsed.ageAtRefreshMs
+                : Math.max(
+                      parsed.ageAtRefreshMs,
+                      driverTrackingLiveThresholdMs + 1,
+                  );
+        if (parsed.acceptedAtMs === this.latestAcceptedAtMs) {
+            const currentAgeMs = this.acknowledgementAgeMs(
+                nowMonotonicMs,
+                nowWallMs,
             );
-            if (parsed.ageAtRefreshMs <= currentAgeMs) return null;
+            if (currentAgeMs !== null && initialAgeMs <= currentAgeMs)
+                return null;
         }
         this.latestAcceptedAtMs = parsed.acceptedAtMs;
         this.acceptedAt = parsed.acceptedAt;
-        this.acknowledgedAtMonotonicMs = nowMonotonicMs - parsed.ageAtRefreshMs;
-        this.acknowledgedAtWallMs = nowWallMs - parsed.ageAtRefreshMs;
+        this.acknowledgedAtMonotonicMs = nowMonotonicMs - initialAgeMs;
+        this.acknowledgedAtWallMs = nowWallMs - initialAgeMs;
         if (strictlyNewer) {
             this.retryCount = 0;
             this.retryNotBeforeMonotonicMs = null;
-            if (this.blockedReason === 'server') this.blockedReason = null;
+            this.serverRejected = false;
         }
         return parsed;
     }

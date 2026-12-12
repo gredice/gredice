@@ -31,16 +31,17 @@ Run from the repository root:
 
 ```sh
 pnpm --filter delivery test:unit
-pnpm --filter delivery exec playwright test tests/driver-current-stop.spec.tsx tests/delivery-handoff-verification.spec.tsx --project=chromium
+pnpm --filter delivery exec playwright test tests/driver-current-stop.spec.tsx tests/delivery-handoff-verification.spec.tsx tests/driver-mobile-completion.spec.tsx --project=chromium --project=mobile-webkit --workers=2
 pnpm --filter delivery typecheck
 pnpm --filter delivery build
 ```
 
-The component suite covers the constrained 320 by 568 touch viewport and the
-default desktop viewport, minimum target geometry, focus return, reduced motion,
-single and bulk completion, scan/no-scan states, loading, explicit overrides,
-and same-frame repeat submits. The physical-device matrix supplies the remaining
-large-phone and browser-specific evidence.
+Chromium and mobile WebKit run ten single and ten bulk/override attempts at
+both 320 by 568 and 430 by 932. Each attempt taps the same coordinates twice
+and checks for one command. The tests also check geometry, keyboard focus,
+reduced motion and clearing the override on cancel. Chromium additionally
+covers partial and reassigned stops, loading, scan/no-scan states and conflict
+recovery. Thumb reach, missed touches and OS keyboard behavior need real phones.
 
 ## Physical-device matrix
 

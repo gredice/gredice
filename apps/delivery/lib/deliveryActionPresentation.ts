@@ -32,6 +32,25 @@ export function deliveryActionPermanentFailureMessage(
         : 'Poslužitelj nije prihvatio ovu radnju. Učitaj trenutačno stanje prije nastavka.';
 }
 
+export function deliveryActionSyncMessage(entry: DeliveryActionQueueEntry) {
+    if (entry.state === 'conflicted') {
+        return deliveryActionPermanentFailureMessage(entry.errorCode, 'stop');
+    }
+    if (entry.state === 'failed') {
+        return 'Radnja je spremljena na uređaju. Potvrda poslužitelja nije stigla.';
+    }
+    if (entry.state === 'reconciling') {
+        return 'Problem je potvrđen, ali novi plan rute još nije učitan.';
+    }
+    if (entry.state === 'sending') {
+        return 'Radnja se šalje i još nije potvrđena.';
+    }
+    if (entry.state === 'synced') {
+        return 'Poslužitelj je potvrdio radnju. Čeka se osvježeno stanje rute.';
+    }
+    return 'Radnja je spremljena na uređaju i čeka potvrdu.';
+}
+
 export function deliveryActionLocallyCompletesStop(
     entry: DeliveryActionQueueEntry | undefined,
 ) {

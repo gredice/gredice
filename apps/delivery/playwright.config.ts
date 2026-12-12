@@ -54,6 +54,18 @@ export const config: PlaywrightTestConfig = {
             name: 'chromium',
             use: { ...devices['Desktop Chrome'] },
         },
+        {
+            name: 'mobile-webkit',
+            use: { ...devices['iPhone 13'] },
+            testMatch: [
+                '**/driver-mobile-completion.spec.tsx',
+                '**/driver-tracking.spec.tsx',
+                '**/route-continuity.spec.tsx',
+                '**/delivery-scanner-live.spec.tsx',
+                '**/delivery-customer-resilience.spec.tsx',
+                '**/delivery-tracking.spec.tsx',
+            ],
+        },
     ],
 };
 

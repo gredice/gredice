@@ -102,7 +102,7 @@ test('offers an explicit retry for a durable failed action', async ({
     await mount(<DeliveryFailedActionStory />);
     await expect(
         page.getByText(
-            'Radnja je spremljena na uređaju, ali slanje nije uspjelo.',
+            'Radnja je spremljena na uređaju. Potvrda poslužitelja nije stigla.',
         ),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Pokušaj ponovno' }).click();
@@ -277,7 +277,7 @@ test('completed-stop copy never tells the driver to continue through a queue bar
     await expect(page.getByText(/Možeš nastaviti/)).toHaveCount(0);
     await expect(
         page.getByText(
-            'Prva nesinkronizirana radnja nije poslana. Kasnije radnje čekaju iza nje.',
+            'Za prvu radnju još nema potvrde poslužitelja. Kasnije radnje čekaju.',
         ),
     ).toBeVisible();
 });
