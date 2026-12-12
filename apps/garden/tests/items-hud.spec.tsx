@@ -1362,6 +1362,50 @@ test('item picker price buttons use the sunflower chip', async ({
     );
 });
 
+for (const viewport of [MOBILE_VIEWPORT, { width: 1280, height: 800 }]) {
+    test(`item details cover the price buttons behind them at ${viewport.width} px`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await mount(<ItemsHudAlignmentStory />);
+        await page.getByRole('button', { name: 'Dekoracija' }).click();
+        await page
+            .getByRole('button', {
+                name: autumnShrub.information.label,
+                exact: true,
+            })
+            .click();
+
+        const details = page
+            .locator('[data-items-picker-content]')
+            .getByRole('dialog');
+        await expect(details).toBeVisible();
+
+        // A visible card can still have a clickable price painted over it.
+        const hits = await details.evaluate((card) => {
+            const prices = document.querySelectorAll(
+                '[data-items-hud-entity] + button',
+            );
+            const hits = [];
+            for (const price of prices) {
+                const { x, y, width, height } = price.getBoundingClientRect();
+                const layers = document.elementsFromPoint(
+                    x + width / 2,
+                    y + height / 2,
+                );
+                if (layers.includes(price) && layers.includes(card)) {
+                    hits.push(card.contains(layers[0]));
+                }
+            }
+            return hits;
+        });
+        expect(hits.length).toBeGreaterThan(0);
+        expect(hits).not.toContain(false);
+    });
+}
+
 test('the flyout tail opens out of the card rim above its socket', async ({
     mount,
     page,

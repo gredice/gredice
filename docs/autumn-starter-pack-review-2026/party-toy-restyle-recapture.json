@@ -939,6 +939,12 @@
         "note": "PR #6134 delays picker image preloading until the opening HUD is visible. The arrangement fixture renders the scene without the picker."
       },
       {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "6e57922f8d162f125e6d713b85db262dd512b6adeb2e6164d4c50eee47d2e6cd",
+        "currentSha256": "9f3fc3a6987d9f153c74cc7639779144be18ddd8eee923e09ff9ae4939951e6a",
+        "note": "The item grid isolates its price chips so they stay behind the details card. The arrangement captures omit the picker and are unchanged."
+      },
+      {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
         "previousSha256": "5936bd2ac52183b4cb2a0c6ac7b494beddfc30add8ed1dabc2c606179e81cd5a",
         "currentSha256": "9a667f2b96d5f0aa38c459c4cda5b3b2dce4150d7d658370dc29b997a4a05b91"
