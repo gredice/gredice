@@ -7,6 +7,10 @@
                 "CHECKLY_ACCOUNT_ID",
                 "CHECKLY_API_KEY",
                 "CHECKLY_STATUS_TAG",
+                "STATUS_SOURCE",
+                "STATUS_AZURE_TENANT_ID",
+                "STATUS_AZURE_READER_ID",
+                "STATUS_AZURE_WRITER_ID",
                 "GREDICE_LIVE_DATABASE_URL",
                 "GREDICE_LIVE_GITHUB_WEBHOOK_SECRET",
                 "GREDICE_LIVE_VERCEL_DRAIN_SECRET"
