@@ -154,7 +154,10 @@ describe('generated plant shader prewarm', () => {
         const midBillboard = meshesByVariant.get('mid-billboard');
         assert.ok(midBillboard);
         assert.ok(midBillboard.geometry.hasAttribute('instanceTint'));
-        assert.ok(midBillboard.geometry.hasAttribute('instanceOpacity'));
+        assert.equal(
+            midBillboard.geometry.hasAttribute('instanceOpacity'),
+            false,
+        );
         assert.ok(midBillboard.geometry.hasAttribute('instanceSwayPhase'));
         assert.ok(midBillboard.geometry.hasAttribute('instanceAccent'));
         const midBillboardMaterials = midBillboard.material;
@@ -190,8 +193,7 @@ describe('generated plant shader prewarm', () => {
             ],
         );
 
-        // Distant clumps and standalone cards share the mid card programs
-        // pass by pass; only uniforms differ.
+        // One instanced pair covers the cloud layer, the other plain cards.
         const getProgramKeys = (mesh: THREE.Mesh | undefined) =>
             (Array.isArray(mesh?.material) ? mesh.material : []).map(
                 (material) => material.customProgramCacheKey(),
@@ -200,7 +202,9 @@ describe('generated plant shader prewarm', () => {
         assert.ok(billboard?.geometry.hasAttribute('instanceTint'));
         assert.deepEqual(
             getProgramKeys(billboard),
-            getProgramKeys(midBillboard),
+            getProgramKeys(midBillboard).map(
+                (key) => `${key}|gredice-cloud-shadow-ellipses-v1`,
+            ),
         );
 
         const singleMidBillboard = meshesByVariant.get('mid-billboard-single');
@@ -212,7 +216,10 @@ describe('generated plant shader prewarm', () => {
             getProgramKeys(midBillboard),
         );
 
+        const cards = [billboard, midBillboard, singleMidBillboard];
+        const cardKeys = cards.map(getProgramKeys);
         const customShaderMaterials = meshes.flatMap((mesh) => {
+            if (cards.includes(mesh)) return [];
             const materials = Array.isArray(mesh.material)
                 ? mesh.material
                 : [mesh.material];
@@ -224,6 +231,7 @@ describe('generated plant shader prewarm', () => {
             material.customProgramCacheKey(),
         );
         resources.prepareReactUpdatedMaterials();
+        assert.deepEqual(cards.map(getProgramKeys), cardKeys);
         const updatedProgramKeys = customShaderMaterials.map((material) =>
             material.customProgramCacheKey(),
         );

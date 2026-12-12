@@ -22,10 +22,7 @@ import {
     finalizeStaticInstanceMatrixUpload,
     markStaticInstancedAttributeForUpload,
 } from '../lib/plantInstanceBuffers';
-import {
-    getPlantLeafGeometry,
-    type PlantLeafGeometryDetail,
-} from '../lib/plantLeafGeometry';
+import { getPlantLeafGeometry } from '../lib/plantLeafGeometry';
 import {
     leafColorFragmentShader,
     leafColorVertexShader,
@@ -33,6 +30,7 @@ import {
 import {
     PLANT_LEAF_ROUGHNESS,
     PLANT_LEAF_SPECULAR_INTENSITY,
+    type PlantGeometryDetail,
     resolvePlantPartCastShadow,
 } from '../lib/plantPartRendering';
 import { NativePlantPartMaterial } from './NativePlantPartMaterial';
@@ -47,7 +45,7 @@ interface LeavesProps {
     animate?: boolean;
     castShadow?: boolean;
     debugName?: string;
-    geometryDetail?: PlantLeafGeometryDetail;
+    geometryDetail?: PlantGeometryDetail;
 }
 
 const EMPTY_LEAF_COLORS: THREE.Color[] = [];
