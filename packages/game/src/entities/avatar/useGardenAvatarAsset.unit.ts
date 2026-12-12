@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it, type TestContext } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { createRoot } from '@react-three/fiber/legacy';
 import { act, createElement } from 'react';
 import { Scene } from 'three';
@@ -146,11 +147,14 @@ async function renderVisitorAsset(
 }
 
 async function settle(until: () => boolean) {
-    for (let attempt = 0; attempt < 100 && !until(); attempt++) {
+    // Let the mocked fetch and React's resulting state updates drain.
+    for (let attempt = 0; attempt < 100; attempt++) {
         await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await setImmediate();
         });
+        if (until()) return;
     }
+    assert.fail('Avatar load did not settle');
 }
 
 function restoreGlobal(
@@ -224,6 +228,7 @@ describe('useGardenAvatarAsset', () => {
     });
 
     it('tries each failing avatar once when nothing can load', async (context) => {
+        context.mock.timers.enable({ apis: ['setTimeout'] });
         const { requested } = serveModels(context, [
             'RabbitAvatar',
             'FarmerAvatar',
@@ -234,8 +239,10 @@ describe('useGardenAvatarAsset', () => {
         );
         try {
             await settle(() => requested.length >= 2);
-            // Give a retry loop time to show itself.
-            await settle(() => false);
+            // Advance the retry window without sleeping between renders.
+            await act(async () => {
+                context.mock.timers.tick(1000);
+            });
             assert.equal(visitor.latest(), null);
             assert.deepEqual(
                 requested.map((url) =>
@@ -249,7 +256,7 @@ describe('useGardenAvatarAsset', () => {
     });
 
     it('keeps the worn avatar until a changed one has loaded', async (context) => {
-        serveModels(context, ['HedgehogAvatar']);
+        const { requested } = serveModels(context, ['HedgehogAvatar']);
         const visitor = await renderVisitorAsset(
             'https://swap.test',
             'GardenFrogAvatar',
@@ -260,7 +267,9 @@ describe('useGardenAvatarAsset', () => {
 
             // A failing change leaves the frog on.
             await visitor.render('HedgehogAvatar');
-            await settle(() => false);
+            await settle(() =>
+                requested.some((url) => url.includes('/HedgehogAvatar.glb')),
+            );
             assert.equal(visitor.latest(), 'GardenFrogAvatar');
 
             await visitor.render('GardenCatAvatar');
@@ -315,9 +324,11 @@ describe('useGardenAvatarAsset', () => {
 
             // Another visitor wearing it loads it once the CDN recovers.
             failing.clear();
-            await loadGameGLTF(
-                resolveGameAssetModelUrl(appBaseUrl, 'OrchardKeeperAvatar'),
-            );
+            await act(async () => {
+                await loadGameGLTF(
+                    resolveGameAssetModelUrl(appBaseUrl, 'OrchardKeeperAvatar'),
+                );
+            });
             // No re-render from the visitor's side: the cache tells the hook.
             await settle(() => visitor.latest() === 'OrchardKeeperAvatar');
             assert.equal(visitor.latest(), 'OrchardKeeperAvatar');

@@ -29,7 +29,7 @@ Gredice is a Next.js/Turborepo monorepo with apps, shared packages, docs, and as
 
 ## Validation
 
-Run commands from the repo root. Use the narrowest relevant checks from [QUALITY_SCORE.md](./QUALITY_SCORE.md), usually filtered `lint`, `typecheck`, `test`, or `build`. For docs-only edits, `git diff --check` is enough.
+Run commands from the repo root. Start with the [focused checks](./QUALITY_SCORE.md#validation) for the change. For Game and API, use `pnpm --filter <workspace> unit <workspace-relative-test-files...>` during iteration. Group related files in one run and widen coverage when the change crosses boundaries. For docs-only edits, `git diff --check` is enough.
 
 If a check cannot run, state the skipped command and reason.
 

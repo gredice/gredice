@@ -31,6 +31,19 @@ const isoBasis: ViewBasis = {
 
 const lookup = createGardenFootprintBlockLookup(getLocalSandboxBlockData());
 
+// These calculations are synchronous. Count work on this thread so parallel
+// builds and test workers cannot consume the budget while it is descheduled.
+function checkCpuBudget<T>(label: string, budgetMs: number, run: () => T) {
+    let result = run(); // Warm up before sampling.
+    const started = process.threadCpuUsage();
+    const runs = 3;
+    for (let index = 0; index < runs; index++) result = run();
+    const { user, system } = process.threadCpuUsage(started);
+    const perRun = (user + system) / 1000 / runs;
+    assert.ok(perRun < budgetMs, `${label} took ${perRun} ms of CPU per run`);
+    return result;
+}
+
 function stack(x: number, z: number, ...names: string[]): GardenStack {
     return {
         position: { x, y: 0, z },
@@ -165,10 +178,10 @@ describe('garden footprint', () => {
         const volumes = resolveGardenFootprintVolumes(stacks, lookup);
         assert.ok(volumes.columns.length <= 400, `${volumes.columns.length}`);
         assert.ok(volumes.columns.length >= 100);
-        const started = performance.now();
-        projectGardenFootprint(volumes, isoBasis);
-        const elapsed = performance.now() - started;
-        assert.ok(elapsed < 20, `projection took ${elapsed} ms`);
+        const footprint = checkCpuBudget('projection', 20, () =>
+            projectGardenFootprint(volumes, isoBasis),
+        );
+        assert.equal(footprint.projectedColumnCount, volumes.columns.length);
     });
 
     it('lays out the game islands quickly and off the garden', () => {
@@ -178,8 +191,9 @@ describe('garden footprint', () => {
                 garden.stacks,
                 lookup,
             );
-            // Warm up, then time a camera change: projection plus layout.
-            const run = () => {
+            // The tighter in-game budget is measured by
+            // __grediceWeatherFrame.timings.cameraChangeMs.
+            const result = checkCpuBudget(profile, 15, () => {
                 const footprint = projectGardenFootprint(volumes, isoBasis);
                 const layout = layoutSky({
                     cloudy: 1,
@@ -193,18 +207,7 @@ describe('garden footprint', () => {
                     windClass: 3,
                 });
                 return { footprint, layout };
-            };
-            run();
-            const started = performance.now();
-            const runs = 20;
-            let result = run();
-            for (let index = 1; index < runs; index += 1) result = run();
-            const perChange = (performance.now() - started) / runs;
-            // A loose bound against a regression only: the budget (0.3 ms
-            // per camera change) is measured in the game
-            // (`__grediceWeatherFrame.timings.cameraChangeMs`), and a full
-            // parallel test run slows wall-clock timing here.
-            assert.ok(perChange < 15, `${profile}: ${perChange} ms`);
+            });
             // Bolts in free sky never touch the garden; the short fallback
             // over the far edge never crosses a standing object.
             for (const anchor of result.layout.boltAnchors) {

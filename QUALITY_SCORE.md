@@ -15,7 +15,19 @@ Aim for `3` on small low-risk changes and `4+` for shared, public, payment, inve
 
 ## Validation
 
-Run commands from the repo root. Pick the smallest reliable filtered check:
+Run from the repo root. During iteration, run the tests for the behavior you changed. Group related files in one invocation. A full app test through Turbo also builds the app.
+
+```bash
+pnpm --filter @gredice/game unit src/scene/weather/gardenFootprint.unit.ts
+pnpm --filter api unit 'lib/auth/temporary*.node.spec.ts'
+pnpm --filter @gredice/storage test:node accountsRepo.node.spec.ts
+pnpm --filter www test:cms-pages
+pnpm --filter garden test:webgl tests/stars-depth.spec.tsx
+```
+
+For Game and API, `unit` accepts workspace-relative paths and quoted globs. Explicit selections run in isolated processes. With no paths it runs all [local units](./WORKSPACE.md#local-unit-tests). Use the existing package scripts for other suites.
+
+For broader checks, choose the relevant commands below.
 
 ```bash
 pnpm lint --filter <workspace>
@@ -24,7 +36,7 @@ pnpm run test --filter <workspace>
 pnpm build --filter <workspace>
 ```
 
-Shared package changes need checks for the package and relevant consumers. For ordinary `@gredice/game` updates, use package checks plus `garden` and `www` typechecks; reserve app builds and Playwright suites for routing, static assets, bundling, production behavior, visual changes, or user flows.
+Shared package changes need checks for the package and relevant consumers. For ordinary `@gredice/game` updates, check the package and run `pnpm --filter @gredice/game --filter garden --filter www typecheck` once. Reserve app builds and Playwright suites for routing, static assets, bundling, production behavior, visual changes, or user flows.
 
 Docs-only changes: `git diff --check`.
 

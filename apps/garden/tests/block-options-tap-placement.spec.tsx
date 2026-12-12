@@ -51,6 +51,8 @@ async function tapStone(page: Page) {
         .tap();
     const handle = page.locator('[data-pending-placement-handle]');
     await expect(handle).toBeVisible();
+    // Drei mounts the handle offscreen until the first camera projection.
+    await expect(handle).toBeInViewport();
     return handle;
 }
 
