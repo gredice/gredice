@@ -19,7 +19,7 @@ export const defaultServices: DefaultService[] = [
     {
         id: 'app',
         name: 'Administracija',
-        url: 'https://app.gredice.com/',
+        url: 'https://app.gredice.com/admin',
     },
     {
         id: 'storybook',

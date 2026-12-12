@@ -1,5 +1,6 @@
 import 'server-only';
 import { defaultServices } from './defaultServices';
+import { historyLimit, snapshot } from './snapshot';
 import type {
     CheckDetails,
     CheckHistoryItem,
@@ -14,64 +15,20 @@ import type {
 
 const CHECKLY_API_BASE_URL = 'https://api.checklyhq.com';
 const CHECKLY_CHECKS_PAGE_SIZE = 100;
-const CHECK_HISTORY_LIMIT = 24;
 const DEFAULT_STATUS_TAG = 'gredice-status';
 
 export async function getStatusPageData(): Promise<StatusPageData> {
-    const updatedAt = new Date().toISOString();
     const statusTag =
         readOptionalEnv('CHECKLY_STATUS_TAG') ?? DEFAULT_STATUS_TAG;
     const apiKey = readOptionalEnv('CHECKLY_API_KEY');
 
-    if (!apiKey) {
-        return {
-            isConfigured: false,
-            overallStatus: 'unknown',
-            services: createUnknownServices(),
-            sourceError:
-                'CHECKLY_API_KEY is not configured for this deployment.',
-            statusTag,
-            updatedAt,
-        };
-    }
+    if (!apiKey) return snapshot([], { isConfigured: false, statusTag });
 
     try {
         const credentials = await getCredentials(apiKey);
-
-        if (!credentials) {
-            return {
-                isConfigured: true,
-                overallStatus: 'unknown',
-                services: createUnknownServices(),
-                sourceError:
-                    'Unable to resolve a Checkly account for this API key.',
-                statusTag,
-                updatedAt,
-            };
-        }
-
+        if (!credentials) throw new Error('Missing account');
         const checks = await listDetailedChecks(credentials, statusTag);
-
-        if (checks.length === 0) {
-            return {
-                isConfigured: true,
-                overallStatus: 'unknown',
-                services: createUnknownServices(),
-                sourceError: `No Checkly checks found with tag "${statusTag}".`,
-                statusTag,
-                updatedAt,
-            };
-        }
-
-        const checkStatuses = await listCheckStatuses(credentials).catch(
-            (error: unknown) => {
-                if (isChecklyNotFoundError(error)) {
-                    return [];
-                }
-
-                throw error;
-            },
-        );
+        const checkStatuses = await listCheckStatuses(credentials);
         const statusByCheckId = new Map(
             checkStatuses.map((status) => [status.checkId, status]),
         );
@@ -87,23 +44,17 @@ export async function getStatusPageData(): Promise<StatusPageData> {
             ),
         );
 
-        return {
-            isConfigured: true,
-            overallStatus: getOverallStatus(services),
-            services,
-            sourceError: null,
+        return snapshot(services, {
             statusTag,
-            updatedAt,
-        };
-    } catch (error) {
-        return {
-            isConfigured: true,
-            overallStatus: 'unknown',
-            services: createUnknownServices(),
-            sourceError: getSafeErrorMessage(error),
+            sourceError: services.some((service) => !service.history.length)
+                ? 'Povijest nekih provjera trenutačno nije dostupna.'
+                : null,
+        });
+    } catch {
+        return snapshot([], {
             statusTag,
-            updatedAt,
-        };
+            sourceError: 'Podaci o provjerama trenutačno nisu dostupni.',
+        });
     }
 }
 
@@ -154,7 +105,7 @@ async function listCheckSummaries(
     const results: CheckSummary[] = [];
     let page = 1;
 
-    while (true) {
+    while (page <= 2) {
         const params = new URLSearchParams({
             applyGroupSettings: 'true',
             limit: CHECKLY_CHECKS_PAGE_SIZE.toString(),
@@ -179,6 +130,7 @@ async function listCheckSummaries(
 
         page += 1;
     }
+    return results;
 }
 
 async function retrieveCheck(
@@ -226,7 +178,7 @@ async function listCheckHistory(
     const from = now - 30 * 24 * 60 * 60;
     const params = new URLSearchParams({
         from: from.toString(),
-        limit: CHECK_HISTORY_LIMIT.toString(),
+        limit: historyLimit.toString(),
         resultType: 'FINAL',
         to: now.toString(),
     });
@@ -245,6 +197,7 @@ async function listAccounts(apiKey: string): Promise<ChecklyAccountSummary[]> {
             Accept: 'application/json',
             Authorization: `Bearer ${apiKey}`,
         },
+        signal: AbortSignal.timeout(5000),
         next: {
             revalidate: 3600,
         },
@@ -267,6 +220,7 @@ async function fetchChecklyJson(
             Authorization: `Bearer ${credentials.apiKey}`,
             'X-Checkly-Account': credentials.accountId,
         },
+        signal: AbortSignal.timeout(5000),
         next: {
             revalidate: 60,
         },
@@ -276,27 +230,6 @@ async function fetchChecklyJson(
 
     const payload: unknown = await response.json();
     return payload;
-}
-
-function createUnknownServices(): ServiceStatusItem[] {
-    return defaultServices.map((service) => ({
-        checkId: null,
-        checkType: null,
-        hasErrors: null,
-        hasFailures: null,
-        history: [],
-        id: service.id,
-        isDegraded: null,
-        lastCheckRunId: null,
-        lastRunLocation: null,
-        longestRun: null,
-        name: service.name,
-        shortestRun: null,
-        sslDaysRemaining: null,
-        status: 'unknown',
-        updatedAt: null,
-        url: service.url,
-    }));
 }
 
 function createServiceStatus(
@@ -321,7 +254,7 @@ function createServiceStatus(
         shortestRun: status?.shortestRun ?? null,
         sslDaysRemaining: status?.sslDaysRemaining ?? null,
         status: getServiceStatus(status),
-        updatedAt: status?.updatedAt ?? history[0]?.startedAt ?? null,
+        updatedAt: status?.updatedAt ?? null,
         url: check.url,
     };
 }
@@ -378,26 +311,6 @@ function getServiceStatus(status: CheckStatus | null): StatusLevel {
     }
 
     return 'operational';
-}
-
-function getOverallStatus(services: ServiceStatusItem[]): StatusLevel {
-    if (services.length === 0) {
-        return 'unknown';
-    }
-
-    if (services.some((service) => service.status === 'down')) {
-        return 'down';
-    }
-
-    if (services.some((service) => service.status === 'degraded')) {
-        return 'degraded';
-    }
-
-    if (services.every((service) => service.status === 'operational')) {
-        return 'operational';
-    }
-
-    return 'unknown';
 }
 
 function parseCheckSummary(value: unknown): CheckSummary | null {
@@ -615,26 +528,6 @@ function readOptionalEnv(name: string): string | null {
     return value;
 }
 
-function getSafeErrorMessage(error: unknown): string {
-    if (error instanceof Error && error.message) {
-        return error.message;
-    }
-
-    return 'Unable to load Checkly status.';
-}
-
 function assertChecklyResponse(response: Response) {
-    if (!response.ok) {
-        throw new ChecklyApiError(response.status);
-    }
-}
-
-function isChecklyNotFoundError(error: unknown) {
-    return error instanceof ChecklyApiError && error.status === 404;
-}
-
-class ChecklyApiError extends Error {
-    constructor(readonly status: number) {
-        super(`Checkly returned HTTP ${status}.`);
-    }
+    if (!response.ok) throw new Error('Checkly request failed');
 }
