@@ -33,11 +33,6 @@ export const settingsSections = {
         title: 'Osobne obavijesti',
         keywords: 'push uređaji',
     },
-    feedback: {
-        id: 'feedback-settings',
-        title: 'Povratne informacije',
-        keywords: 'alatna traka UIer',
-    },
 } as const;
 
 export type SettingsSectionInfo =
@@ -58,10 +53,7 @@ export const settingsSectionGroups = [
     {
         id: 'settings-group-personal',
         label: 'Osobno',
-        sections: [
-            settingsSections.personalNotifications,
-            settingsSections.feedback,
-        ],
+        sections: [settingsSections.personalNotifications],
     },
 ] as const;
 

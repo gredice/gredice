@@ -276,9 +276,9 @@ After the certificate is trusted, browsers should accept the local `gredice.test
 
 ## UIer interface reviews
 
-UIer is opt-in. Admin has a **Povratne informacije** switch at
-`/admin/settings#feedback-settings`, Farm has the switch in `/settings`, and
-Delivery has it in the authenticated app header. Public review links for WWW,
+UIer is opt-in. In Admin, use the **Povratne informacije** megaphone button
+in the sidebar. Farm has a switch in `/settings` and Delivery has one in the
+authenticated app header. Public review links for WWW,
 Novosti, Vrt, API documentation, Status, and Storybook are available from
 [the development center](https://www.gredice.com/development).
 

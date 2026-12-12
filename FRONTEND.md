@@ -101,8 +101,8 @@ compatibility, and dependency-audit decisions.
 - Dashboard bucket descriptions include years throughout ranges spanning New Year.
 - The exported dashboard analytics action requires admin access before cache lookup.
 - The admin nav profile shows the user's display name (falling back to the
-  user name) with a megaphone `UierReviewButton` beside it that toggles the
-  UIer review toolbar, like the settings `UierReviewToggle`.
+  user name). The megaphone `UierReviewButton` beside the module heading
+  toggles the UIer review toolbar.
 - The admin settings module uses the gear at the bottom of the rail. Its
   sidebar groups and the compact menu in the heading share the definitions
   in `settingsSections.ts`. Keep the section ids stable for links such as
