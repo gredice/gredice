@@ -68,7 +68,7 @@ export async function updateGoogleCalendarSettingsAction(
 
         return {
             success: true,
-            message: 'Google kalendar je uspješno povezan.',
+            message: 'Postavke Google kalendara su spremljene.',
         };
     } catch (error) {
         console.error('Failed to update Google Calendar setting', {
