@@ -104,13 +104,19 @@ function KestenijadaProbe({ onReady }: { onReady: (value: string) => void }) {
     });
     return null;
 }
-export function KestenijadaFixture({ active = false }: { active?: boolean }) {
+export function KestenijadaFixture({
+    active = false,
+    referenceInstant = '2026-10-03T12:00:00Z',
+}: {
+    active?: boolean;
+    referenceInstant?: string;
+}) {
     const [ready, setReady] = useState('');
     return (
         <div data-testid="kestenijada-fixture" data-ready={ready}>
             <NuqsAdapter>
                 <KestenijadaViewer
-                    referenceInstant="2026-10-03T12:00:00Z"
+                    referenceInstant={referenceInstant}
                     eventWindow={
                         active
                             ? {
