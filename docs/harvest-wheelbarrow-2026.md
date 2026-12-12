@@ -90,8 +90,8 @@ close-up HUD or a live purchase.
 
 Day/night captures use September 23 at noon and 22:30, Europe/Zagreb, clear calm
 weather, camera direction `[-100,100,-100]`, zoom 90, 680×520, DPR 1. The small
-low-quality view is 390×440 at zoom 57. Fixture time is frozen; night comparisons
-allow 20 pixels for existing random stars.
+low-quality view is 390×440 at zoom 57. The fixture freezes time and fixes the
+star pattern. Day and night comparisons both allow zero differing pixels.
 
 ## Reproduction and release gate
 

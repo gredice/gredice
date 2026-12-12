@@ -49,8 +49,8 @@ are structural, not physical-device performance measurements.
 The Croatian label is **Grablje s hrpom lišća**, proposed price **45 sunflowers**.
 The decoration occupies one tile, works on compatible ground, walkways and
 display surfaces, cannot sit on water and cannot support another item.
-Appearance persists through the year. Rain and a thin snow layer use shared
-overlays, respecting global and per-entity weather disablement.
+Appearance persists through the year. Rain falls across the scene. Disabling
+weather on the rake or globally suppresses its thin snow layer.
 
 The item does not attach to other props or require a general surface-placement
 system. Its pile, tool and handle always move together. Placement neither
@@ -77,9 +77,9 @@ also asserts zero mutating HTTP requests during these interactions.
 Captures use September 23, 2026, Europe/Zagreb, noon or 22:30; dusk is the shared
 0.8 time-of-day value. Animation time is frozen at 12 seconds. Camera direction
 is `[-100,100,-100]`, zoom 90, 680×520, DPR 1. Small view is 390×440 at zoom 57.
-Rain/snow images are reviewed instead of compared as fixed particle baselines;
-night comparisons allow 20 pixels for existing stars. This is component
-acceptance, not an authenticated purchase or the full close-up HUD.
+Rain and snow images receive visual review. Night captures use a fixed star seed
+and allow zero differing pixels. Authenticated purchases and the full close-up
+HUD require separate testing.
 
 ## Reproduction and release
 

@@ -32,8 +32,8 @@ support it; it cannot sit on water or support another block.
 
 The **Dekoracija** picker hides the item while its catalogue row is absent.
 Local sandbox data and the offline draft importer share the same specification
-from `@gredice/js/autumnShrub`. Existing `Bush` assets, materials, identity and
-behaviour remain unchanged.
+from `@gredice/js/autumnShrub`. The existing `Bush` has its own seasonal canopy
+and keeps its separate catalogue identity.
 
 ## Seasonal policy
 
@@ -47,7 +47,7 @@ The entity reads `useAutumnState` and `useSeasonState`, including the common
 | Late autumn | ID-seeded thinning and sparse stages; red at the end |
 | Winter | Bare branches once retention reaches 0.1 |
 | Spring | Bare initially, then green buds, thinning foliage and full green regrowth |
-| Per-entity or global weather disabled | Full green crown, without shrub rain/snow overlays |
+| Per-entity or global weather disabled | Full green crown without snow on the shrub |
 
 Each foliage mesh owns its runtime material. Seasonal updates never recolour
 cached GLTF materials or add vertex colours to cached geometry. The wood remains
@@ -69,17 +69,18 @@ colours, as albedo, are wood `#6E442D` (trunk role, `#B56A3C` on screen), gold
 spring foliage uses the canopy green `#30712C` (`#43B93A`) on both masses; in
 autumn the main mass turns gold and then red (`#8A3327`, `#E44A2E`), the side
 mass orange. Roughness is 0.6 for wood and 0.55 for foliage; all materials are
-nonmetallic and nonemissive. Shared
-weather overlays provide rain and light snow when enabled.
+nonmetallic and nonemissive. The scene renders rain and the shrub can carry
+a light snow layer.
 
-The lazy GLB is **62,664 bytes**, with seven stored meshes, three material roles
-and **3,120 stored triangles**. Only the wood plus one foliage pair is mounted:
+The lazy GLB is **60,260 bytes**, with seven stored meshes, three material roles
+and **2,996 stored triangles**. The renderer mounts the wood and up to one
+foliage pair.
 
 | Stage | Rendered triangles | Base-pass draws |
 | --- | ---: | ---: |
 | Full | 2,032 | 3 |
-| Thinning | 1,156 | 3 |
-| Sparse/buds | 1,068 | 3 |
+| Thinning | 1,164 | 3 |
+| Sparse/buds | 936 | 3 |
 | Bare | 568 | 1 |
 
 Shadow/weather passes add their usual cost. There are no textures, animations,
@@ -89,7 +90,7 @@ records exact source/model/image hashes, the versioned URL and unpublished
 catalogue specification.
 
 The 4×4 review garden places the shrub on ground and a display table, alongside
-an independently weather-disabled shrub, an existing green bush and a planted
+an independently weather-disabled shrub, a reference bush and a planted
 raised bed. Three decorative cells leave a connected approach to the bed. Tests
 inspect actual geometry bounds, owned material identities, ray selection of each
 shrub and a clickable production crop button at a representative anchor.
@@ -100,11 +101,17 @@ Captures use the shared 2026 seasonal milestones in Europe/Zagreb, noon or 22:30
 Spring samples are 10, 28 and 64 days after spring starts. Camera direction is
 `[-100,100,-100]`, zoom 90, 680×520, DPR 1. The low-quality small view is 390×440,
 zoom 57. Calendar time is frozen and animation time is fixed at 12 seconds.
-Readiness checks loaded meshes and the resolved shared date; rain/snow cases also
-wait for their actual overlays. Animated precipitation captures are review images,
-not pixel-comparison baselines. A live mounted-scene test changes the shared date
-through autumn, winter, spring, disablement and summer while verifying cached
-materials and the existing bush remain unchanged.
+Night captures use a fixed star seed and allow zero differing pixels.
+The fixture waits for loaded meshes and the expected shared date. Weather cases
+also wait for visible raindrops or snow on the shrub. Reviewers inspect the
+animated precipitation captures in the test output. Updating snapshots also
+refreshes the review images here.
+
+The clock test keeps the same scene mounted through autumn, winter, spring,
+weather disablement and summer. It checks that cached materials stay unchanged.
+The reference bush replaces its sprigs with branches as it thins, retains a
+sparse crown when the shrub goes bare and regrows a full canopy in spring.
+Disabling weather also restores the full canopy.
 
 ## Reproduction and release gate
 

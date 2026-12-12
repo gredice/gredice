@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/pumpkin-lanterns-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { PumpkinLanternsFixture } from '../../../packages/game/tests/PumpkinLanternsFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 
 async function checkLanterns(
     fixture: Locator,
@@ -11,6 +15,7 @@ async function checkLanterns(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         cropMeshes: number;
         neighbors: { id: string; x: number; y: number }[];
         clusters: {
@@ -29,7 +34,7 @@ async function checkLanterns(
             colorCount: number;
             triangles: number;
             snow: number;
-            rain: number;
+            wetOverlays: number;
             emission: number;
             lightShadow: boolean;
             x: number;
@@ -37,10 +42,15 @@ async function checkLanterns(
         }[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(2);
     expect(new Set(data.clusters.map((item) => item.materialId)).size).toBe(2);
     for (const item of data.clusters) {
-        expect(item.triangles).toBe(item.id === 'smile' ? 1560 : 1578);
+        const model =
+            item.id === 'smile' ? 'PumpkinLanternSmile' : 'PumpkinLanternWink';
+        expect(item.triangles).toBe(
+            release.models.find((entry) => entry.name === model)?.triangles,
+        );
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
         expect(item.height).toBeGreaterThan(0.54);
@@ -56,7 +66,7 @@ async function checkLanterns(
         expect(item.lightShadow).toBe(false);
         if (weather === 'night') expect(item.emission).toBeGreaterThan(0.1);
         if (weather === 'day') expect(item.emission).toBeCloseTo(0.025, 5);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
@@ -129,9 +139,7 @@ for (const light of ['cloudy', 'dusk', 'rain', 'snow'] satisfies (
         );
         await checkLanterns(fixture, page, 0, light);
         if (light === 'rain' || light === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/pumpkin-lanterns-2026/${light}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${light}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${light}.png`, {
                 maxDiffPixels: 250,

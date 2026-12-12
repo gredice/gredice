@@ -1,6 +1,8 @@
 import { useThree } from '@react-three/fiber';
 import {
+    createContext,
     useCallback,
+    useContext,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -24,6 +26,7 @@ import {
     useSceneTimeUniform,
 } from './SceneTime';
 import { isWebGpuRenderer } from './sceneRenderer';
+import { mulberry32 } from './weather/sky/cloudBand';
 import { createNativeStars } from './webgpu/nativeCelestialMaterials';
 
 const STAR_VISIBILITY = {
@@ -85,6 +88,11 @@ const STAR_RENDERING = {
     pointSize: 2.8,
 };
 
+// Capture fixtures can reproduce a sky without seeding unrelated scene randomness.
+export const StarFieldSeedContext = createContext<number | undefined>(
+    undefined,
+);
+
 type StarsProps = {
     visibility?: number;
 };
@@ -107,17 +115,19 @@ export function Stars({ visibility = 1 }: StarsProps) {
         Math.max(STAR_VISIBILITY.min, visibility),
     );
 
+    const seed = useContext(StarFieldSeedContext);
     const starField = useMemo(() => {
+        const random = seed === undefined ? Math.random : mulberry32(seed);
         const stars = Array.from({ length: STAR_FIELD.count }, () => {
             const radius =
-                STAR_FIELD.radiusBase + Math.random() * STAR_FIELD.radiusRange;
-            const theta = Math.random() * Math.PI * 2;
+                STAR_FIELD.radiusBase + random() * STAR_FIELD.radiusRange;
+            const theta = random() * Math.PI * 2;
             // Uniform area distribution on a camera-facing spherical cap:
             // sample the forward dot product uniformly so stars stay centered
             // in view instead of clustering toward screen-top.
             let forwardDot =
                 STAR_FIELD.minForwardDot +
-                Math.random() * (1 - STAR_FIELD.minForwardDot);
+                random() * (1 - STAR_FIELD.minForwardDot);
             // Soft edge fade: thin the population near the edge of the view.
             if (forwardDot < STAR_FIELD.edgeFadeStart) {
                 const edgeT = Math.max(
@@ -125,33 +135,33 @@ export function Stars({ visibility = 1 }: StarsProps) {
                     (forwardDot - STAR_FIELD.minForwardDot) /
                         (STAR_FIELD.edgeFadeStart - STAR_FIELD.minForwardDot),
                 );
-                if (Math.random() > edgeT) {
+                if (random() > edgeT) {
                     // Re-roll toward the center of the view to fade gracefully.
                     forwardDot =
                         STAR_FIELD.edgeFadeStart +
-                        Math.random() * (1 - STAR_FIELD.edgeFadeStart);
+                        random() * (1 - STAR_FIELD.edgeFadeStart);
                 }
             }
             const edgeRadius = Math.sqrt(
                 Math.max(0, 1 - forwardDot * forwardDot),
             );
             const brightness =
-                STAR_BRIGHTNESS.base + Math.random() * STAR_BRIGHTNESS.range;
+                STAR_BRIGHTNESS.base + random() * STAR_BRIGHTNESS.range;
             const tone =
                 STAR_COLOR.toneBase + brightness * STAR_COLOR.toneRange;
             const twinkleStrength =
-                Math.random() <= STAR_TWINKLE.activeChance
+                random() <= STAR_TWINKLE.activeChance
                     ? STAR_TWINKLE.intensityBase +
-                      Math.random() * STAR_TWINKLE.intensityRange
+                      random() * STAR_TWINKLE.intensityRange
                     : 0;
             const direction = new Vector3(
                 Math.cos(theta) * edgeRadius,
                 Math.sin(theta) * edgeRadius,
                 -forwardDot,
             );
-            const worldY = Math.random() * 2 - 1;
+            const worldY = random() * 2 - 1;
             const worldRadius = Math.sqrt(Math.max(0, 1 - worldY * worldY));
-            const worldTheta = Math.random() * Math.PI * 2;
+            const worldTheta = random() * Math.PI * 2;
 
             const baseColor = {
                 r: tone,
@@ -168,24 +178,23 @@ export function Stars({ visibility = 1 }: StarsProps) {
                 twinkleColor: {
                     r:
                         STAR_TWINKLE_COLOR.minFactor +
-                        Math.random() *
+                        random() *
                             (STAR_TWINKLE_COLOR.maxFactor -
                                 STAR_TWINKLE_COLOR.minFactor),
                     g:
                         STAR_TWINKLE_COLOR.minFactor +
-                        Math.random() *
+                        random() *
                             (STAR_TWINKLE_COLOR.maxFactor -
                                 STAR_TWINKLE_COLOR.minFactor),
                     b:
                         STAR_TWINKLE_COLOR.minFactor +
-                        Math.random() *
+                        random() *
                             (STAR_TWINKLE_COLOR.maxFactor -
                                 STAR_TWINKLE_COLOR.minFactor),
                 },
-                twinkleOffset: Math.random() * STAR_TWINKLE.offsetRange,
+                twinkleOffset: random() * STAR_TWINKLE.offsetRange,
                 twinkleSpeed:
-                    STAR_TWINKLE.speedBase +
-                    Math.random() * STAR_TWINKLE.speedRange,
+                    STAR_TWINKLE.speedBase + random() * STAR_TWINKLE.speedRange,
                 twinkleStrength,
                 worldX: Math.cos(worldTheta) * worldRadius * radius,
                 worldY: worldY * radius,
@@ -237,7 +246,7 @@ export function Stars({ visibility = 1 }: StarsProps) {
             twinkleParams,
             worldPositions,
         };
-    }, []);
+    }, [seed]);
 
     const visibleCount = useMemo(() => {
         if (clampedVisibility <= STAR_VISIBILITY.min) {

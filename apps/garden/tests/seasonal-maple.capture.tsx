@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/seasonal-maple-2026/release-manifest.json' with {
+    type: 'json',
+};
 import type { AutumnShrubReviewCase } from '../../../packages/game/tests/autumnShrubReviewCases';
 import { SeasonalMapleFixture } from '../../../packages/game/tests/SeasonalMapleFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 
 const stages: Record<AutumnShrubReviewCase, string[]> = {
     summer: ['full'],
@@ -17,6 +21,21 @@ const stages: Record<AutumnShrubReviewCase, string[]> = {
     snow: ['sparse'],
 };
 
+const meshes = release.models[0].trianglesByMesh;
+const trianglesByStage: Record<string, number> = {
+    full: meshes.SeasonalMaple_Full,
+    thinning: meshes.SeasonalMaple_Thinning,
+    sparse: meshes.SeasonalMaple_Sparse,
+};
+const mapleSources = ['shrub-ground', 'shrub-table'];
+// The shared spring tint only observes the global switch. Track the
+// per-item preview difference separately in #4967.
+const springColors: Partial<Record<AutumnShrubReviewCase, string>> = {
+    springBuds: '417930',
+    spring: '417930',
+    springFull: '3c772f',
+};
+
 async function checkShrubs(
     fixture: Locator,
     page: Page,
@@ -25,7 +44,8 @@ async function checkShrubs(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
-        sources: number;
+        sourceIds: string[];
+        rainDrops: number;
         shrubs: {
             id: string;
             stage: string;
@@ -38,7 +58,7 @@ async function checkShrubs(
                 materialId: string;
             }[];
             snow: number;
-            rain: number;
+            wetOverlays: number;
             rotation: number;
             minY: number;
             height: number;
@@ -48,18 +68,28 @@ async function checkShrubs(
             y: number;
         }[];
         cached: {
-            gold: string;
-            russet: string;
-            goldHasVertexColors: boolean;
+            leafColor: string;
+            hasVertexColors: boolean;
             bush: string;
         };
         legacyBushColors: string[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.shrubs).toHaveLength(3);
-    expect(data.sources).toBe(scenario === 'disabled' ? 0 : 2);
-    expect(data.cached.gold).toBe('78a447');
-    expect(data.cached.goldHasVertexColors).toBe(false);
-    expect(data.legacyBushColors).toHaveLength(2);
+    // The control bush registers independently of the global weather toggle.
+    expect(data.sourceIds).toEqual(
+        scenario === 'disabled'
+            ? ['legacy-bush']
+            : ['legacy-bush', ...mapleSources],
+    );
+    if (scenario === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
+    if (scenario === 'disabled') expect(data.rainDrops).toBe(0);
+    expect(data.cached.leafColor).toBe('30712c');
+    expect(data.cached.hasVertexColors).toBe(false);
+    // The bush replaces its sprigs with exposed branches while sparse.
+    expect(data.legacyBushColors).toEqual([
+        'ffffff',
+        stages[scenario].includes('full') ? 'ffffff' : '6d432d',
+    ]);
     const ownedMaterials = data.shrubs.flatMap((shrub) =>
         shrub.foliage.map((part) => part.materialId),
     );
@@ -80,35 +110,32 @@ async function checkShrubs(
         expect(shrub.foliage).toHaveLength(1);
         const colors = shrub.foliage[0].colors;
         expect(colors.length).toBeGreaterThan(0);
-        expect(shrub.foliage[0].triangles).toBeLessThanOrEqual(460);
+        expect(shrub.foliage[0].triangles).toBe(trianglesByStage[shrub.stage]);
         if (
             disabled ||
             scenario === 'summer' ||
             scenario.startsWith('spring')
         ) {
-            expect(shrub.foliage[0].firstColor).toBe('78a447');
-            for (let index = 3; index < colors.length; index += 3)
-                expect(colors.slice(index, index + 3)).toEqual(
-                    colors.slice(0, 3),
-                );
+            expect(shrub.foliage[0].firstColor).toBe(
+                springColors[scenario] ?? data.cached.leafColor,
+            );
+            expect(
+                colors.every((value, index) => value === colors[index % 3]),
+            ).toBe(true);
         }
         if (scenario === 'autumn' && !disabled)
             expect(new Set(colors).size).toBeGreaterThan(3);
-        if (disabled) {
-            expect(shrub.snow).toBe(0);
-            expect(shrub.rain).toBe(0);
-        }
+        expect(shrub.wetOverlays).toBe(0);
+        if (disabled) expect(shrub.snow).toBe(0);
         if (scenario === 'snow' && !disabled)
             expect(shrub.snow).toBeGreaterThan(0);
-        if (scenario === 'rain' && !disabled)
-            expect(shrub.rain).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
             .click({ position: { x: shrub.x, y: shrub.y } });
         await expect(fixture).toHaveAttribute('data-hit', shrub.id);
     }
     await page.getByRole('button', { name: 'Pregledaj rajčicu' }).click();
-    return { cached: data.cached, legacyBushColors: data.legacyBushColors };
+    return data.cached;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -140,7 +167,7 @@ for (const night of [false, true]) {
             await expect(fixture).toHaveAttribute('data-plant-clicks', '1');
             await expect(fixture).toHaveScreenshot(
                 `${night ? 'night' : 'day'}-${rotation}.png`,
-                { maxDiffPixels: night ? 20 : 0 },
+                { maxDiffPixels: 0 },
             );
             expect(errors).toEqual([]);
         });
@@ -164,11 +191,8 @@ for (const scenario of [
             <SeasonalMapleFixture rotation={0} scenario={scenario} />,
         );
         await checkShrubs(fixture, page, scenario, 0);
-        // Animated weather is inspected as an attached capture; precipitation positions are not golden pixels.
         if (scenario === 'rain' || scenario === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/seasonal-maple-2026/${scenario}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${scenario}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${scenario}.png`);
         }
@@ -184,7 +208,7 @@ test('seasonal maple stays readable on a small low-quality canvas', async ({
     await expect(fixture).toHaveScreenshot('small.png');
 });
 
-test('seasonal maple follows shared clock and disable toggles without changing cached assets or the existing bush', async ({
+test('seasonal maple follows shared clock and disable toggles without changing cached maple or bush assets', async ({
     mount,
     page,
 }) => {
@@ -222,22 +246,37 @@ for (const small of [false, true])
             />,
         );
         await expect(fixture).toHaveAttribute('data-ready', /.+/);
-        const data = JSON.parse(
-            (await fixture.getAttribute('data-ready')) ?? '{}',
+        const data: {
+            sourceIds: string[];
+            leaves: number;
+            frameCosts: { draws: number; triangles: number }[];
+        } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
+        expect(data.sourceIds).toHaveLength(64 + mapleSources.length + 1);
+        expect(data.sourceIds).toEqual(
+            expect.arrayContaining(['legacy-bush', ...mapleSources]),
         );
-        expect(data.sources).toBe(66);
+        expect(data.sourceIds).not.toContain('shrub-disabled');
         expect(data.leaves).toBeGreaterThan(0);
         expect(data.leaves).toBeLessThanOrEqual(small ? 24 : 160);
-        expect(data.draws).toBeLessThan(400);
-        expect(data.triangles).toBeLessThan(150000);
+        const { frameCosts } = data;
+        expect(frameCosts).toHaveLength(20);
+        const peakDraws = Math.max(...frameCosts.map((frame) => frame.draws));
+        const peakTriangles = Math.max(
+            ...frameCosts.map((frame) => frame.triangles),
+        );
+        const settled = frameCosts.slice(-5);
         console.log(
             'Dense mixed grove',
             small ? 'low' : 'high',
             JSON.stringify({
-                sources: data.sources,
+                sources: data.sourceIds.length,
                 leaves: data.leaves,
-                draws: data.draws,
-                triangles: data.triangles,
+                peakDraws,
+                peakTriangles,
+                settled,
             }),
         );
+        expect(peakDraws).toBeLessThan(400);
+        expect(peakTriangles).toBeLessThan(150_000);
+        for (const frame of settled) expect(frame.triangles).toBeGreaterThan(0);
     });

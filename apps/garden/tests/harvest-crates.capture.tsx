@@ -60,7 +60,7 @@ for (const night of [false, true]) {
             }
             await expect(fixture).toHaveScreenshot(
                 `${night ? 'night' : 'day'}-${rotation}.png`,
-                { maxDiffPixels: night ? 20 : 0 },
+                { maxDiffPixels: 0 },
             );
             expect(errors).toEqual([]);
         });

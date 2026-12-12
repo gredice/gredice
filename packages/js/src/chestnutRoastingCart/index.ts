@@ -3,7 +3,7 @@ export const chestnutRoastingCart = {
     information: {
         label: 'Kolica s pečenim kestenima',
         shortDescription:
-            'Kolica s pečenim kestenima s presavijenom krem dekom i prugama u boji hrđe.',
+            'Drvena kolica s tavom punom pečenih kestena i natpisom KESTENI.',
         fullDescription:
             'Mala kestenijada u vrtu: drvena kolica s pečenim kestenima, dva papirnata tuljca i natpis KESTENI čine jedan ukras. Zauzimaju dva susjedna polja. Ne proizvode hranu, ne griju vrt i ne utječu na biljke. Poslužni detalji ne premještaju se zasebno i na kolica se ne slažu drugi predmeti.',
     },

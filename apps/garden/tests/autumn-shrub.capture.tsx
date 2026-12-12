@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import { AutumnShrubFixture } from '../../../packages/game/tests/AutumnShrubFixture';
 import type { AutumnShrubReviewCase } from '../../../packages/game/tests/autumnShrubReviewCases';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 
 const stages: Record<AutumnShrubReviewCase, string[]> = {
     summer: ['full'],
@@ -25,12 +26,13 @@ async function checkShrubs(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         shrubs: {
             id: string;
             stage: string;
             foliage: { name: string; color: string; materialId: string }[];
             snow: number;
-            rain: number;
+            wetOverlays: number;
             rotation: number;
             minY: number;
             height: number;
@@ -44,15 +46,28 @@ async function checkShrubs(
             russet: string;
             goldHasVertexColors: boolean;
             bush: string;
+            bushBranches: string;
         };
+        legacyBushStage: string;
         legacyBushColors: string[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.shrubs).toHaveLength(3);
+    if (scenario === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     // The cached GLTF keeps the autumn gold and orange role albedos.
     expect(data.cached.gold).toBe('987f25');
     expect(data.cached.russet).toBe('944523');
     expect(data.cached.goldHasVertexColors).toBe(false);
-    expect(data.legacyBushColors).toHaveLength(2);
+    // The reference bush retains a sparse crown in winter. Its white
+    // vertex-coloured sprigs give way to the branch mesh as it thins.
+    const bushStages = stages[scenario].map((stage) =>
+        stage === 'bare' ? 'sparse' : stage,
+    );
+    expect(bushStages).toContain(data.legacyBushStage);
+    expect(data.legacyBushColors.sort()).toEqual(
+        data.legacyBushStage === 'full'
+            ? ['ffffff', 'ffffff']
+            : [data.cached.bushBranches, 'ffffff'],
+    );
     const ownedMaterials = data.shrubs.flatMap((shrub) =>
         shrub.foliage.map((part) => part.materialId),
     );
@@ -88,21 +103,17 @@ async function checkShrubs(
                 '#30712c',
             );
         }
-        if (disabled) {
-            expect(shrub.snow).toBe(0);
-            expect(shrub.rain).toBe(0);
-        }
+        expect(shrub.wetOverlays).toBe(0);
+        if (disabled) expect(shrub.snow).toBe(0);
         if (scenario === 'snow' && !disabled)
             expect(shrub.snow).toBeGreaterThan(0);
-        if (scenario === 'rain' && !disabled)
-            expect(shrub.rain).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
             .click({ position: { x: shrub.x, y: shrub.y } });
         await expect(fixture).toHaveAttribute('data-hit', shrub.id);
     }
     await page.getByRole('button', { name: 'Pregledaj rajčicu' }).click();
-    return { cached: data.cached, legacyBushColors: data.legacyBushColors };
+    return data.cached;
 }
 
 test.beforeEach(async ({ page }) => {
@@ -134,7 +145,7 @@ for (const night of [false, true]) {
             await expect(fixture).toHaveAttribute('data-plant-clicks', '1');
             await expect(fixture).toHaveScreenshot(
                 `${night ? 'night' : 'day'}-${rotation}.png`,
-                { maxDiffPixels: night ? 20 : 0 },
+                { maxDiffPixels: 0 },
             );
             expect(errors).toEqual([]);
         });
@@ -158,11 +169,8 @@ for (const scenario of [
             <AutumnShrubFixture rotation={0} scenario={scenario} />,
         );
         await checkShrubs(fixture, page, scenario, 0);
-        // Animated weather is inspected as an attached capture; precipitation positions are not golden pixels.
         if (scenario === 'rain' || scenario === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/autumn-shrub-2026/${scenario}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${scenario}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${scenario}.png`);
         }
@@ -178,7 +186,7 @@ test('autumn shrub stays readable on a small low-quality canvas', async ({
     await expect(fixture).toHaveScreenshot('small.png');
 });
 
-test('autumn shrub follows shared clock and disable toggles without changing cached assets or the existing bush', async ({
+test('autumn shrub and bush follow the shared clock and disable toggles without changing cached assets', async ({
     mount,
     page,
 }) => {

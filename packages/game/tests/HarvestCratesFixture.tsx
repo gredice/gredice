@@ -7,7 +7,6 @@ import { EntityFactory } from '../src/entities/EntityFactory';
 import { EntityInstances } from '../src/entities/EntityInstances';
 import { createMockGarden } from '../src/hooks/useCurrentGarden';
 import { getLocalSandboxBlockData } from '../src/localSandboxBlockData';
-import { Environment } from '../src/scene/Environment';
 import { gameQualityProfiles } from '../src/scene/gameQuality';
 import { Scene } from '../src/scene/Scene';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
@@ -16,6 +15,7 @@ import {
     GameStateContext,
     useDisposeGameStateStore,
 } from '../src/useGameState';
+import { CaptureEnvironment } from './CaptureEnvironment';
 
 function CrateProbe({ onReady }: { onReady: (value: string) => void }) {
     const { scene, camera, size } = useThree();
@@ -179,7 +179,7 @@ export function HarvestCratesFixture({
                             animateSprings={false}
                             style={{ width: '100%', height: '100%' }}
                         >
-                            <Environment
+                            <CaptureEnvironment
                                 quality={quality}
                                 weather={weather}
                                 noSound

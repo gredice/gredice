@@ -77,7 +77,7 @@ for (const light of ['day', 'night', 'cloudy', 'dusk'] satisfies (
                 .click();
             await expect(fixture).toHaveAttribute('data-plant-clicks', '1');
             await expect(fixture).toHaveScreenshot(`${light}-${rotation}.png`, {
-                maxDiffPixels: light === 'night' ? 20 : 0,
+                maxDiffPixels: 0,
             });
             expect(errors).toEqual([]);
         });

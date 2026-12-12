@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/woodland-mushrooms-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { WoodlandMushroomsFixture } from '../../../packages/game/tests/WoodlandMushroomsFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 
 async function checkClusters(
     fixture: Locator,
@@ -10,6 +14,7 @@ async function checkClusters(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         cropMeshes: number;
         clusters: {
             id: string;
@@ -23,18 +28,22 @@ async function checkClusters(
             colorCount: number;
             triangles: number;
             snow: number;
-            rain: number;
+            wetOverlays: number;
             x: number;
             y: number;
         }[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(2);
     expect(new Set(data.clusters.map((item) => item.materialId)).size).toBe(1);
     for (const item of data.clusters) {
         expect(item.vertexColors).toBe(true);
         expect(item.colorCount).toBeGreaterThan(0);
-        expect(item.triangles).toBe(1160);
+        const model = 'WoodlandMushrooms';
+        expect(item.triangles).toBe(
+            release.models.find((entry) => entry.name === model)?.triangles,
+        );
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(
             item.id === 'mushrooms-table' ? 1.07 : 0.4,
@@ -44,7 +53,7 @@ async function checkClusters(
         expect(item.height).toBeLessThanOrEqual(0.4);
         expect(item.width).toBeLessThanOrEqual(0.9);
         expect(item.depth).toBeLessThanOrEqual(0.9);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
@@ -82,7 +91,7 @@ for (const light of ['day', 'night'] satisfies ('day' | 'night')[]) {
             );
             await checkClusters(fixture, page, rotation);
             await expect(fixture).toHaveScreenshot(`${light}-${rotation}.png`, {
-                maxDiffPixels: light === 'night' ? 20 : 0,
+                maxDiffPixels: 0,
             });
             expect(errors).toEqual([]);
         });
@@ -100,9 +109,7 @@ for (const light of ['cloudy', 'dusk', 'rain', 'snow'] satisfies (
         );
         await checkClusters(fixture, page, 0, light);
         if (light === 'rain' || light === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/woodland-mushrooms-2026/${light}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${light}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${light}.png`);
         }

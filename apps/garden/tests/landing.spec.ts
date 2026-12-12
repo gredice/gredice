@@ -2,6 +2,10 @@ import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { encryptOverrides } from 'flags';
 import type { AdventReceipt } from '../../../packages/game/src/hooks/adventCampaignRequests';
 import { getLocalSandboxBlockData } from '../../../packages/game/src/localSandboxBlockData';
+import {
+    autumnLaunchFirstWaveNames,
+    createAutumnLaunchFixture,
+} from '../app/debug/profile/game/profileAutumnLaunch';
 import { returningUserStorageKey } from '../lib/auth/returningUser';
 import { gardenTestFlagsSecret } from '../playwright/gardenFlagTestSupport';
 
@@ -1025,6 +1029,87 @@ test('opens the React-only garden page from the existing HUD', async ({
     await expect(page).toHaveURL(/\/pregled-vrta\?vrt=1$/u);
     await expect(page.locator('[data-garden-renderer="2d"]')).toBeVisible();
     await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+test('2D overview loads every autumn pilot piece at all four rotations', async ({
+    page,
+}) => {
+    test.setTimeout(30_000);
+    const failures = collectRuntimeFailures(page);
+    const fixture = createAutumnLaunchFixture('small');
+    const stacks: Record<
+        number,
+        Record<number, (typeof fixture.stacks)[number]['blocks']>
+    > = {};
+    for (const { x, y, blocks } of fixture.stacks) {
+        stacks[x] ??= {};
+        stacks[x][y] = blocks;
+    }
+    const names = new Set([
+        ...autumnLaunchFirstWaveNames,
+        'StoneMedium',
+        'EnamelGardenLamp',
+    ]);
+    const pieces = fixture.stacks.flatMap(({ blocks }) =>
+        blocks.filter(({ name }) => names.has(name)),
+    );
+    expect(pieces).toHaveLength(26);
+    expect(new Set(pieces.map(({ name }) => name))).toEqual(names);
+    await mockGardenApi(page, true, { withGarden: true, withBlockData: true });
+    await page.route(/\/api\/gardens\/1(?:\?.*)?$/u, (route) =>
+        route.fulfill({
+            json: { ...gardenOverviewDetail, raisedBeds: [], stacks },
+        }),
+    );
+    await page.goto('/pregled-vrta?vrt=1');
+    const grid = page.getByRole('region', { name: 'Tlocrt vrta Testni vrt' });
+    const twoCells = new Set([
+        'HarvestWheelbarrow',
+        'FallenLog',
+        'AutumnBlanketBench',
+    ]);
+    for (const turn of [0, 1, 2, 3]) {
+        if (turn) await page.getByTitle('Okreni desno').click();
+        await expect(grid).toHaveAttribute('data-world-rotation', String(turn));
+        const expected = pieces.map(({ name, rotation }) => {
+            const angle = (rotation + turn) % 4;
+            const wide = twoCells.has(name);
+            return {
+                file: `${name}_${angle + 1}.webp`,
+                columns: wide && angle % 2 === 0 ? 'span 2' : 'span 1',
+                rows: wide && angle % 2 === 1 ? 'span 2' : 'span 1',
+            };
+        });
+        await expect
+            .poll(() =>
+                grid.locator('img').evaluateAll((images) =>
+                    images.flatMap((image) => {
+                        if (
+                            !(image instanceof HTMLImageElement) ||
+                            !image.complete ||
+                            !image.naturalWidth
+                        )
+                            return [];
+                        const file = decodeURIComponent(image.currentSrc).match(
+                            /\/top-down\/([^/?&]+\.webp)/u,
+                        )?.[1];
+                        const style = image.parentElement?.style;
+                        return file
+                            ? [
+                                  {
+                                      file,
+                                      columns: style?.gridColumnEnd,
+                                      rows: style?.gridRowEnd,
+                                  },
+                              ]
+                            : [];
+                    }),
+                ),
+            )
+            .toEqual(expect.arrayContaining(expected));
+    }
+    await expect(page.locator('canvas')).toHaveCount(0);
+    expect(failures).toEqual([]);
 });
 
 test('renders the shared HUD over a React-only 2D garden overview', async ({

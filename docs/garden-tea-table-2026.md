@@ -12,7 +12,7 @@ First-party references inspected: [OutletDisplayTable](../apps/www/public/assets
 
 Bounds: **0.864 × 0.714 × 0.955 tiles**. Hitbox **0.9 × 0.9 × 1**, footprint **1×1**, nonstackable and not placeable on water. It can sit on compatible ground, paths or display surfaces, but its composed mugs do not create a general attachment contract. Proposed catalogue entry: **Vrtni stolić s čajem**, **70 sunflowers**. Shared metadata drives runtime fixtures, picker and the offline draft importer. Missing catalogue rows remain hidden.
 
-The GLB is **78,664 bytes**, **2,944 triangles** (1,384 timber + 1,560 tea set), two meshes/primitives/materials and two base-pass draws. Materials and geometry remain immutable/shared across instances. These are structural costs, not measured device frame rates. Outdoor surfaces use shared rain/snow overlays; global or per-entity weather disablement suppresses both. The static prop is identical on low quality and without audio.
+The GLB is **78,664 bytes**, **2,944 triangles** (1,384 timber + 1,560 tea set), two meshes/primitives/materials and two base-pass draws. Materials and geometry remain immutable/shared across instances. Device frame rates require separate measurement. Rain falls across the scene. Disabling weather on the table or globally suppresses its snow layer. The static prop is identical on low quality and without audio.
 
 ## Authored mug anchors for #4972
 
@@ -29,7 +29,7 @@ Both sit 0.01 above the rim and 0.034 above tea. A downward geometry ray validat
 
 A 4×4 garden keeps the tea table, mushrooms and tree in a 2×3 corner beside a real planted bed and connected approach. Dedicated captures check four day/night rotations, cloudy/dusk/rain/snow, a small low-quality canvas, and raised support rotations. Geometry clicks select the table and neighbours; a production crop button remains usable. These are local component checks, not authenticated purchase acceptance.
 
-Scene date is September 23, 2026, Europe/Zagreb, noon/22:30 or shared dusk 0.8, with animation time fixed to 12 seconds. Camera direction `[-100,100,-100]`, zoom 90, 680×520/DPR 1; small view is 390×440/zoom 57. Night comparisons allow 20 pixels for existing stars; rain/snow are visual captures. Covers use October 22 noon.
+Scene date is September 23, 2026, Europe/Zagreb, noon/22:30 or shared dusk 0.8, with animation time fixed to 12 seconds. Camera direction is `[-100,100,-100]` with zoom 90 at 680×520/DPR 1. The small view uses zoom 57 at 390×440. Night captures use a fixed star seed and allow zero differing pixels. Rain and snow images receive visual review. Covers use October 22 noon.
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python assets/scripts/generate-garden-tea-table.py

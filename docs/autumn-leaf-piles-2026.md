@@ -52,9 +52,9 @@ contract. Compatible ground, walkways and display surfaces can support them;
 water cannot. Placement does not request or complete farm work, alter crops,
 add rewards or change any real operation.
 
-The runtime has no seasonal visibility/removal branch. Snow adds a thin shared
-overlay and rain adds shared wet shading; neither changes owned block records.
-Global or per-entity weather disablement suppresses those overlays. Both models
+The runtime has no seasonal visibility/removal branch. Rain falls across the
+scene. Snow adds a thin layer on the piles unless weather is disabled globally
+or on the pile. Weather leaves owned block records unchanged. Both models
 remain geometry ray targets. Existing ambient foliage retains its own date,
 weather and density rules and cannot intercept selection rays. No owned pile is
 registered as an ambient source or additional leaf resting surface.
@@ -94,9 +94,9 @@ The default calendar is October 22, 2026, Europe/Zagreb, noon or 22:30; shared
 dusk value is 0.8. Animation time is 12 seconds; camera direction
 `[-100,100,-100]`, zoom 90, 680×520, DPR 1. The small view is 390×440 at zoom 57.
 Seasonal captures use March 21, July 15, November 20 and January 15. Moving
-rain/snow captures are reviewed images rather than pixel baselines. Night
-comparisons allow 20 pixels for existing stars. This is component acceptance,
-not the full authenticated close-up HUD.
+rain/snow captures receive visual review. Night captures use a fixed star seed
+and allow zero differing pixels. The full authenticated close-up HUD requires
+separate testing.
 
 ## Reproduction and publication
 

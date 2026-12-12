@@ -52,7 +52,7 @@ sunlit face shows: a terracotta bowl `#e4764a` (roughness 0.4), bed soil
 `#8f5530` (0.85) and crop-leaf foliage `#5fc93a` (0.5). Petals and centres
 use roughness 0.6. `@gredice/js/autumnAsterPots` stores the authored albedo
 of each petal and centre role. All materials are nonmetallic and nonemissive.
-Existing shared weather overlays provide rain and snow. The lazy GLB is
+Rain falls across the scene and snow can settle on the pot. The lazy GLB is
 **48,456 bytes**, with **2,300 triangles, five meshes and five
 material roles**, with no textures, animations, lights, sounds or particles.
 Five base-pass draws are supplemented by the existing shadow/weather passes.
@@ -79,8 +79,8 @@ not a live purchase or the complete authenticated close-up HUD.
 Captures use September 23, Europe/Zagreb, noon or 22:30; dusk uses the game's
 time-of-day value 0.8. Overcast uses cloudiness 1 with no rain, fog or wind.
 Camera direction is `[-100,100,-100]`, zoom 90, 680×520, DPR 1; the low-quality
-view uses zoom 57 at 390×440. Time is frozen. Night comparisons allow 20 pixels
-for existing random stars. Readiness checks loaded geometry, not a frame delay.
+view uses zoom 57 at 390×440. Time is frozen. Night captures use a fixed star
+seed and allow zero differing pixels. Readiness checks wait for loaded geometry.
 
 ## Reproduction and release gate
 

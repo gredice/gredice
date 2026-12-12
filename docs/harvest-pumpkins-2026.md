@@ -78,9 +78,9 @@ The WebGL fixture freezes September 23 at noon or 22:30, Europe/Zagreb, with
 zero rain/wind/snow. It uses the existing Environment, default camera direction
 `[-100,100,-100]`, zoom 90 (small canvas 62), and all four object rotations.
 Checks cover all nine simultaneous material colours, rendered rotation,
-ground contact and mesh ray selection. The normal capture is 680×520; the
-small one is 390×440, both DPR 1. Night screenshot comparisons allow 20 pixels
-for the existing randomly positioned stars; object assertions stay exact.
+ground contact and mesh ray selection. The normal capture is 680×520 and the
+small one is 390×440, both DPR 1. The fixture fixes the star pattern so day
+and night comparisons both allow zero differing pixels.
 This is local Chromium evidence, not a live purchase or physical-device test.
 
 ## Reproduce and publish later

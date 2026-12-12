@@ -81,8 +81,8 @@ close-up HUD or a live purchase. Existing full HUD tests cover that surface.
 All four object rotations are captured at noon and 22:30 on September 23,
 Europe/Zagreb. The camera direction is `[-100,100,-100]`, zoom 90, 680×520,
 DPR 1; the low-quality view is 390×440 at zoom 57. Weather is clear and calm;
-time is frozen only in the fixture. Night comparisons tolerate 20 pixels for
-the existing random stars. The model has no dependency on wind or particles.
+the fixture freezes time and fixes the star pattern. Day and night comparisons
+both allow zero differing pixels. The model has no dependency on wind or particles.
 
 ## Reproduction and release gate
 

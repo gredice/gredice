@@ -1,13 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
-import {
-    Box3,
-    Mesh,
-    MeshStandardMaterial,
-    ShaderMaterial,
-    Vector3,
-} from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+} from './autumnDecorationProbe';
 
 export function ChestnutRoastingCartProbe({
     onReady,
@@ -30,6 +28,8 @@ export function ChestnutRoastingCartProbe({
             if (node instanceof Mesh) cropMeshes++;
         });
         if (!cropMeshes) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (weather === 'rain' && !rainDrops) return;
         scene.updateMatrixWorld(true);
         const clusters = ['cart'].map((id) => {
             const root = scene.getObjectByName(`ChestnutRoastingCart:${id}`);
@@ -41,21 +41,10 @@ export function ChestnutRoastingCartProbe({
             )
                 throw new Error('Missing chestnut cart geometry/material');
             const bounds = new Box3().setFromObject(root);
-            // The pan contents is a stable real-geometry ray target in every rotation.
+            // Aim at the chestnuts in the pan in every rotation.
             const point = root
                 .localToWorld(new Vector3(-0.275, 0.95, 0))
                 .project(camera);
-            let snow = 0;
-            let rain = 0;
-            root.traverse((node) => {
-                if (node.name === 'SnowOverlay') snow++;
-                if (
-                    node instanceof Mesh &&
-                    node.material instanceof ShaderMaterial &&
-                    'uWetness' in node.material.uniforms
-                )
-                    rain++;
-            });
             return {
                 id,
                 rotation: root.rotation.y,
@@ -83,13 +72,11 @@ export function ChestnutRoastingCartProbe({
                             : 0),
                     0,
                 ),
-                snow,
-                rain,
+                ...countDecorationOverlays(root),
                 x: ((point.x + 1) * size.width) / 2,
                 y: ((1 - point.y) * size.height) / 2,
             };
         });
-        if (weather === 'rain' && clusters.some((item) => !item.rain)) return;
         if (weather === 'snow' && clusters.some((item) => !item.snow)) return;
         const neighbors = [
             { id: 'serving-table', name: 'review:serving-table' },
@@ -114,7 +101,7 @@ export function ChestnutRoastingCartProbe({
             };
         });
         reported.current = true;
-        onReady(JSON.stringify({ cropMeshes, clusters, neighbors }));
+        onReady(JSON.stringify({ rainDrops, cropMeshes, clusters, neighbors }));
     });
     return null;
 }

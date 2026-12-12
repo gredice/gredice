@@ -1,12 +1,14 @@
 # Autumn 2026 release verification
 
-Latest dated continuation: [10 November preparation and qualification](autumn-release-2026/2026-11-10-preparation/README.md).
-It records 24 actual unpublished CMS drafts, a guarded publication plan, 283
-matching deployed asset URLs, 120 passing selected browser cases and a clean
-18-case native-Metal production profile. Production pack storage, full hosted
-release-suite CI, physical-device/combined acceptance, catalogue/products and
-live commerce remain open. The October checkpoints below retain their original
-dates and limits.
+On 12 December, **24 individual decorations were published**. The
+[publication receipt](autumn-release-2026/2026-12-12-qa/receipt.json)
+lists the live IDs, prices and links and the three disabled pack candidates.
+The [verification record](autumn-release-2026/2026-12-12-qa/README.md)
+covers the deployed shop, isolated purchase tests, visual comparisons,
+2D and audio checks, physical-device waiver and 18-case performance profile.
+The [10 November preparation](autumn-release-2026/2026-11-10-preparation/README.md)
+records the original 24 CMS drafts and publication plan. The earlier checkpoints
+below retain their original dates and limits.
 
 Evidence checkpoint: **2026-10-02**, baseline
 `047d73c46840954757a28bb43c039c05a02c1386` (storefront #5114).

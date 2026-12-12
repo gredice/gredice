@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/chestnut-cart-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { ChestnutRoastingCartFixture } from '../../../packages/game/tests/ChestnutRoastingCartFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 
 async function checkCart(
     fixture: Locator,
@@ -11,6 +15,7 @@ async function checkCart(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         cropMeshes: number;
         neighbors: { id: string; x: number; y: number }[];
         clusters: {
@@ -29,18 +34,19 @@ async function checkCart(
             colorCount: number;
             triangles: number;
             snow: number;
-            rain: number;
+            wetOverlays: number;
             x: number;
             y: number;
         }[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(1);
     expect(new Set(data.clusters.map((item) => item.materialId)).size).toBe(1);
     for (const item of data.clusters) {
         expect(item.vertexColors).toBe(true);
         expect(item.colorCount).toBeGreaterThan(0);
-        expect(item.triangles).toBe(2016);
+        expect(item.triangles).toBe(release.models[0].triangles);
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
         expect(item.height).toBeGreaterThan(1.41);
@@ -51,7 +57,7 @@ async function checkCart(
         expect(item.minZ).toBeGreaterThanOrEqual(-1.45);
         expect(item.maxX).toBeLessThanOrEqual(rotation % 2 ? -1.55 : -0.55);
         expect(item.maxZ).toBeLessThanOrEqual(rotation % 2 ? 0.45 : -0.55);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
@@ -95,7 +101,7 @@ for (const light of ['day', 'night'] satisfies ('day' | 'night')[]) {
             );
             await checkCart(fixture, page, rotation);
             await expect(fixture).toHaveScreenshot(`${light}-${rotation}.png`, {
-                maxDiffPixels: light === 'night' ? 20 : 0,
+                maxDiffPixels: 0,
             });
             expect(errors).toEqual([]);
         });
@@ -113,9 +119,7 @@ for (const light of ['cloudy', 'dusk', 'rain', 'snow'] satisfies (
         );
         await checkCart(fixture, page, 0, light);
         if (light === 'rain' || light === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/chestnut-cart-2026/${light}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${light}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${light}.png`);
         }

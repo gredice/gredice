@@ -76,8 +76,8 @@ The review fixture places both crates beside an empty table and on separate
 tables in a 3×4 garden. All four object rotations are captured at noon and
 22:30 on September 23, Europe/Zagreb. The default camera direction is
 `[-100,100,-100]`, zoom 82, 680×520, DPR 1; the low-quality view is 390×440 at
-zoom 52. Clear, calm weather and fixture-only frozen time keep the comparisons
-repeatable. Night comparisons allow 20 pixels for existing random stars.
+zoom 52. The fixture freezes time and fixes the star pattern in clear, calm
+weather. Day and night comparisons both allow zero differing pixels.
 
 ## Reproduction and release gate
 
