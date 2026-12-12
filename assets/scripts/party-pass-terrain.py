@@ -77,8 +77,8 @@ SCREEN = {
     "grass": ("#7bd03a", 0.7),
 }
 
-# Material name -> colour role, per source file. Materials not listed (the
-# shared wood profile) keep their values.
+# Material name -> colour role, per source file. The shared timber pass
+# handles walkway and bridge slots after this palette.
 MATERIAL_ROLES = {
     "BlockStone.blend": {
         "Material.BlockStone.Large": "stone_light",

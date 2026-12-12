@@ -1037,9 +1037,8 @@ def restyle_birdhouse():
 
     # BirdHouse.tsx paints the walls wood, the roof red and the ridge cream.
     # The file carries the same colours, so the asset is right on its own
-    # in viewers and the block renderer: the walls use the light wood, and
-    # the roof material (old name, a near-black placeholder) takes the roof
-    # red of entities/birdHousePalette.ts.
+    # in viewers and the block renderer. Both legacy wood slots now use
+    # the default plank. The roof takes the red of birdHousePalette.ts.
     walls = bpy.data.objects["Birdhouse_Cabin_Walls"]
     light_wood = bpy.data.materials["BH_flat_light_wood"]
     for slot in walls.material_slots:

@@ -327,8 +327,9 @@ What changed in the palette:
   tree, snow, dry and swamp ground, and the raised-bed accessories (weeds,
   frost fleece, insect net, supports and sown seeds,
   `raisedBedAccessoryPalette.ts`).
-- **Wood.** The default plank moved a step toward gold (`#7d4422` to
-  `#875627`), and the fence gate, autumn fence gate and stick now use it.
+- **Wood.** The restyle moved the default plank from `#7d4422` to
+  `#875627`. The [shared timber palette](../GAME_ART.md#timber) in #5919
+  now gives the plank, gates and stick the same golden albedo, `#855224`.
 
 What changed in the catalogue:
 
