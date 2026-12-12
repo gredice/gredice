@@ -8,6 +8,7 @@
         "./utilities.css": "./src/utilities.css",
         "./patrick-hand.css": "./src/PaperNote/PatrickHand.css",
         "./public-environment-stars": "./src/PublicChrome/PublicEnvironmentStars.tsx",
+        "./TableFilter/model": "./src/TableFilter/model.ts",
         "./*": "./src/*/index.ts"
     },
     "scripts": {

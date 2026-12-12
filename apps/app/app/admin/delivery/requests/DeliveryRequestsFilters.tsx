@@ -1,65 +1,57 @@
 'use client';
 
-import { Check, Truck } from '@gredice/ui/icons';
+import { Calendar, Check, Truck } from '@gredice/ui/icons';
+import { TableFilter } from '../../../../components/shared/filters';
 import {
-    type FilterOption,
-    TableFilter,
-    TIME_FILTER_OPTIONS,
-} from '../../../../components/shared/filters';
+    deliveryRequestDefaults,
+    deliveryRequestFields,
+} from './deliveryRequestFilterOptions';
 
-// Status filter options for delivery requests
-const STATUS_FILTER_OPTIONS: FilterOption = {
-    key: 'status',
-    label: 'Status zahtjeva',
-    icon: <Check className="size-4" />,
-    options: [
-        { value: 'active', label: 'Aktivni statusi' },
-        { value: 'all', label: 'Svi statusi' },
-        { value: 'pending', label: 'Na čekanju' },
-        { value: 'confirmed', label: 'Potvrđen' },
-        { value: 'preparing', label: 'U pripremi' },
-        { value: 'ready', label: 'Spreman' },
-        { value: 'fulfilled', label: 'Ispunjen' },
-        { value: 'cancelled', label: 'Otkazan' },
-    ],
-};
+const filters = deliveryRequestFields.map((field) => {
+    const Icon =
+        field.kind === 'date'
+            ? Calendar
+            : field.key === 'status'
+              ? Check
+              : field.key === 'mode'
+                ? Truck
+                : undefined;
+    return Icon ? { ...field, icon: <Icon className="size-4" /> } : field;
+});
 
-// Delivery mode filter options
-const MODE_FILTER_OPTIONS: FilterOption = {
-    key: 'mode',
-    label: 'Način dostave',
-    icon: <Truck className="size-4" />,
-    options: [
-        { value: '', label: 'Svi načini' },
-        { value: 'delivery', label: 'Dostava' },
-        { value: 'pickup', label: 'Preuzimanje' },
-    ],
-};
-
-export function DeliveryRequestsFilters() {
-    const filters = [
-        TIME_FILTER_OPTIONS,
-        {
-            key: 'date',
-            label: 'Filtriraj prema',
-            options: [
-                { value: '', label: 'Datumu izrade' },
-                { value: 'slot', label: 'Terminu dostave' },
-            ],
-        },
-        STATUS_FILTER_OPTIONS,
-        MODE_FILTER_OPTIONS,
-    ];
-
+export function DeliveryRequestsFilters({
+    resultCount,
+    counts,
+}: {
+    resultCount: number;
+    counts?: Record<string, number>;
+}) {
+    const choices = filters.map((field) => {
+        if (!counts || field.kind !== 'multi') return field;
+        return {
+            ...field,
+            options: field.options.map((option) => ({
+                ...option,
+                count: counts[`${field.key}:${option.value}`] ?? 0,
+            })),
+        };
+    });
     return (
         <TableFilter
-            filters={filters}
-            defaultValues={{
-                from: 'last-30-days',
-                status: 'active',
-                mode: '',
-            }}
-            className="flex"
+            filters={choices}
+            defaultValues={deliveryRequestDefaults}
+            advanced
+            legacyDate
+            resultCount={resultCount}
+            presets={[
+                { name: 'Svi', values: { from: 'all', status: 'all' } },
+                { name: 'Za danas', values: { from: 'all', slot: 'today' } },
+                {
+                    name: 'Bez termina',
+                    values: { from: 'all', slot: 'missing' },
+                },
+                { name: 'Aktivni', values: { from: 'all', status: 'active' } },
+            ]}
         />
     );
 }

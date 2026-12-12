@@ -4,11 +4,12 @@ import { IconButton } from '@gredice/ui/IconButton';
 import { Close, PanelRightClose } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { Typography } from '@gredice/ui/Typography';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useAdminMobileMenu } from './AdminNavPanelContext';
 import { Nav } from './Nav';
 
 export function MobileNav() {
-    const [isOpen, setIsOpen] = useState(false);
+    const { open: isOpen, setOpen: setIsOpen } = useAdminMobileMenu();
 
     useEffect(() => {
         const desktop = window.matchMedia('(min-width: 768px)');
@@ -17,7 +18,7 @@ export function MobileNav() {
         };
         desktop.addEventListener('change', closeOnDesktop);
         return () => desktop.removeEventListener('change', closeOnDesktop);
-    }, []);
+    }, [setIsOpen]);
 
     return (
         <Modal

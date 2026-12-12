@@ -23,17 +23,9 @@ const thirdPartyPlatforms = [
                 name: 'Azure',
                 category: 'Infrastruktura u oblaku',
                 description:
-                    'Platforma za upravljanje i distribuciju aplikacija u oblaku.',
+                    'Infrastruktura u oblaku za slanje e-pošte, pohranu rezultata provjera dostupnosti usluga i slanje upozorenja.',
                 iconUrl: 'https://azure.microsoft.com/favicon.ico',
                 website: 'https://azure.microsoft.com',
-            },
-            {
-                name: 'Checkly',
-                category: 'Nadzor dostupnosti',
-                description:
-                    'Platforma za provjeru dostupnosti, performansi i ispravnosti web usluga.',
-                iconUrl: 'https://www.checklyhq.com/favicon.ico',
-                website: 'https://www.checklyhq.com',
             },
             {
                 name: 'Cloudflare DNS',

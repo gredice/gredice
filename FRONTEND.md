@@ -121,6 +121,12 @@ compatibility, and dependency-audit decisions.
   status per account. Keep the platform catalog in Settings. Social publishing
   shows connected channels, a queue and post history. Filter by provider and
   account key before paging. Processing the queue applies to every channel.
+  The composer shares a caption, media and delivery time across selected
+  channels. Resolve each destination, format and caption override separately
+  for both preview and submission. Validate the entire selection before
+  writing posts. Retain only confirmed failures for explicit retries.
+  Reschedule or cancel only pending posts. Claim a due post atomically before
+  delivery, since the admin action and automatic processing can overlap.
   Keep provider setup help available on both the add and edit pages. Use
   provider-specific destination fields and share normalization and validation
   with the server actions. Setup
@@ -135,6 +141,13 @@ compatibility, and dependency-audit decisions.
   Storybook reads the settings styles through the `@source` entry in
   `apps/storybook/styles.css`.
 
+- **Baza znanja** uses the normal admin module rail, panel, breadcrumbs and
+  mobile drawer. On Knowledge routes the page provides its live, editable
+  tree to the panel. From other admin pages the panel loads a section
+  preview on demand through `loadKnowledgeNavigation`. Keep that lookup
+  permission-checked and scoped to the requester. Do not fetch the outline
+  in every admin layout or put private page titles in the global module list.
+  Shared `/knowledge` links also work for members without admin access.
 - Admin mobile navigation uses the shared modal for focus entry, focus containment,
   Escape handling and focus restoration to the opener. Closed navigation is unmounted.
 - The desktop admin navigation toggle (`DesktopNavToggle`) stays a plain icon

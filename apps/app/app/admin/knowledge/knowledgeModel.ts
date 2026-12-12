@@ -11,6 +11,29 @@ export type Summary = Omit<KnowledgeItem, 'body' | 'fields' | 'updatedBy'> & {
     icon?: string;
 };
 export type KnowledgeQuery = Record<string, string | string[] | undefined>;
+
+export function adminKnowledgePath(
+    query: KnowledgeQuery,
+    id?: string,
+): `/admin/knowledge${'' | `/${string}`}${'' | `?${string}`}` | null {
+    if (
+        id !== undefined &&
+        !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
+    )
+        return null;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+        if (value === undefined) continue;
+        if (Array.isArray(value)) {
+            for (const entry of value) params.append(key, entry);
+        } else params.append(key, value);
+    }
+    const path: '/admin/knowledge' | `/admin/knowledge/${string}` = id
+        ? `/admin/knowledge/${id}`
+        : '/admin/knowledge';
+    return params.size ? `${path}?${params}` : path;
+}
+
 export const kindLabels: Record<KnowledgeKind, string> = {
     page: 'Stranica',
     archive: 'Baza podataka',

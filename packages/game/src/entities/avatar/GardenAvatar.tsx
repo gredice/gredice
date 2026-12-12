@@ -21,8 +21,8 @@ import {
     Vector3,
 } from 'three';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
-import { avatarStrideLength } from '../../audio/leafStepState';
-import { useAvatarLeafCrunch } from '../../audio/useAvatarLeafCrunch';
+import { avatarStrideLength } from '../../audio/footstepState';
+import { useAvatarFootsteps } from '../../audio/useAvatarFootsteps';
 import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInteractionResolver';
 import type { GameAssetName } from '../../data/models';
 import { useBlockData } from '../../hooks/useBlockData';
@@ -830,7 +830,7 @@ function WornGardenAvatar({
     const { data: blockData } = useBlockData();
     const gameStateStore = useGameStateStore();
     const { track } = useGameAnalytics();
-    const leafCrunch = useAvatarLeafCrunch(roamSeed);
+    const footsteps = useAvatarFootsteps(roamSeed);
     const view = useGameState((state) => state.gardenAvatarView);
     const collisionDebugVisible = useGameState(
         (state) => state.gardenAvatarCollisionDebugVisible,
@@ -1677,7 +1677,7 @@ function WornGardenAvatar({
     useSceneFrame(({ elapsed: frameElapsed }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor?.visible) {
-            leafCrunch.reset();
+            footsteps.reset();
             return;
         }
         const delta = Math.min(frameDelta, 0.05);
@@ -2232,7 +2232,7 @@ function WornGardenAvatar({
             }
         }
 
-        leafCrunch.update({
+        footsteps.update({
             x: actor.position.x,
             y: groundYRef.current,
             z: actor.position.z,

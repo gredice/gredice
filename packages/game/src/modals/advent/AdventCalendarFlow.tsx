@@ -14,6 +14,7 @@ import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import {
     getAdventDecorationProgress,
     getAdventGiftHistory,
+    getAdventRewardSummary,
 } from '../../utils/adventGiftHistory';
 import { AdventAlreadyOpenedScreen } from './AdventAlreadyOpenedScreen';
 import { AdventAwardScreen } from './AdventAwardScreen';
@@ -78,7 +79,7 @@ export function AdventCalendarFlow({
             return;
         }
         detailRef.current?.focus({ preventScroll: true });
-    }, [screen.kind]);
+    }, [screen]);
 
     function returnToCalendar(day?: number | null) {
         setFocusDay(day ?? null);
@@ -328,11 +329,18 @@ export function AdventCalendarFlow({
             break;
     }
 
+    // VoiceOver reads the focused region before the newly mounted status.
+    const reward =
+        screen.kind === 'award' ? screen.receipt.rewards[screen.index] : null;
     return (
         <section
             ref={detailRef}
             tabIndex={-1}
-            aria-label="Detalji adventskog kalendara"
+            aria-label={
+                reward
+                    ? getAdventRewardSummary(reward)
+                    : 'Detalji adventskog kalendara'
+            }
             className="outline-none"
         >
             {detail}

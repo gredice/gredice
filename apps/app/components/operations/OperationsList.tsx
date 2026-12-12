@@ -4,10 +4,8 @@ import { Button } from '@gredice/ui/Button';
 import { LoaderSpinner } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { defaultOperationsListSort } from '../../app/admin/operations/operationsListConfig';
 import {
     groupOperationsByDay,
     isOperationsListGroupedSortKey,
@@ -18,6 +16,7 @@ import {
 import {
     createOperationsListQueryKey,
     createOperationsListSearchParams,
+    type OperationConditions,
     operationsListFilters,
 } from '../../app/admin/operations/operationsListQuery';
 import type {
@@ -25,6 +24,7 @@ import type {
     OperationsListRecordType,
     OperationsListSort,
 } from '../../app/admin/operations/operationsListTypes';
+import { listHref } from '../../lib/utils/listQuery';
 import { KnownPages } from '../../src/KnownPages';
 import { NoDataPlaceholder } from '../shared/placeholders/NoDataPlaceholder';
 import { OperationListItem } from './OperationListItem';
@@ -37,6 +37,7 @@ async function fetchOperationsPage({
     limit,
     cursor,
     operationEntityIds,
+    conditions,
     recordType,
     sortKey,
 }: {
@@ -45,6 +46,7 @@ async function fetchOperationsPage({
     limit: number;
     cursor?: string;
     operationEntityIds: number[];
+    conditions: OperationConditions;
     recordType: OperationsListRecordType;
     sortKey: OperationsListSort['key'];
 }) {
@@ -54,6 +56,7 @@ async function fetchOperationsPage({
         limit,
         cursor,
         operationEntityIds,
+        conditions,
         recordType,
         sortKey,
     });
@@ -73,32 +76,43 @@ async function fetchOperationsPage({
 export function OperationsList({
     fromFilter,
     initialPage,
+    sort,
     operationEntityIds,
+    conditions,
     recordType,
 }: {
     fromFilter: string;
     initialPage: OperationsListPage;
+    sort: OperationsListSort;
     operationEntityIds: number[];
+    conditions: OperationConditions;
     recordType: OperationsListRecordType;
 }) {
     const searchParams = useSearchParams();
     const list = operationsListFilters(Object.fromEntries(searchParams));
     const sentinelRef = useRef<HTMLDivElement | null>(null);
-    const [sort, setSort] = useState<OperationsListSort>(
-        defaultOperationsListSort,
-    );
+    const router = useRouter();
+    function setSort(next: OperationsListSort) {
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete('page');
+        params.delete('cursor');
+        params.set('sort', next.key);
+        params.set('direction', next.direction);
+        router.push(
+            listHref(KnownPages.Operations, Object.fromEntries(params)),
+            { scroll: false },
+        );
+    }
     const [dayExpansionOverrides, setDayExpansionOverrides] = useState<
         Map<string, boolean>
     >(() => new Map());
     // The farm day is resolved after mount so server and client markup stay identical.
     const [todayKey, setTodayKey] = useState<string | null>(null);
-    const shouldUseInitialPage =
-        sort.key === defaultOperationsListSort.key &&
-        sort.direction === defaultOperationsListSort.direction;
     const operationsQuery = useInfiniteQuery({
         queryKey: createOperationsListQueryKey({
             fromFilter,
             operationEntityIds,
+            conditions,
             recordType,
             sort,
         }),
@@ -109,15 +123,14 @@ export function OperationsList({
                 limit: initialPage.pageSize,
                 cursor: pageParam ?? undefined,
                 operationEntityIds,
+                conditions,
                 recordType,
                 sortKey: sort.key,
             }),
-        initialData: shouldUseInitialPage
-            ? {
-                  pages: [initialPage],
-                  pageParams: [null],
-              }
-            : undefined,
+        initialData: {
+            pages: [initialPage],
+            pageParams: [null],
+        },
         initialPageParam: null as string | null,
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
         staleTime: 5000,
@@ -230,16 +243,6 @@ export function OperationsList({
                     <NoDataPlaceholder>
                         Nema zapisa za odabrane filtre.
                     </NoDataPlaceholder>
-                    {(fromFilter !== 'all' ||
-                        recordType !== 'all' ||
-                        operationEntityIds.length > 0) && (
-                        <Link
-                            className="block p-3 text-center text-sm font-medium text-primary underline"
-                            href={`${KnownPages.Operations}?from=all`}
-                        >
-                            Prikaži sve zapise
-                        </Link>
-                    )}
                 </div>
             ) : (
                 <ul className="divide-y">

@@ -148,7 +148,7 @@ import {
     resolveWaterShoreDepthSamples,
     resolveWaterShoreDepths,
 } from './waterShoreDepth';
-import { defaultGameWoodColor } from './woodPalette';
+import { defaultGameWoodColor, gameWoodRoughness } from './woodPalette';
 
 type CommonWeatherProps = Pick<
     EntityInstancesBlockBaseProps,
@@ -2943,7 +2943,7 @@ function BirdHouseInstances({
             <meshStandardMaterial
                 color={defaultGameWoodColor}
                 metalness={0}
-                roughness={0.9}
+                roughness={gameWoodRoughness}
                 side={DoubleSide}
             />
         ),

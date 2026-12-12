@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Material, MeshStandardMaterial } from 'three';
+import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { GameAssetName } from '../data/models';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
@@ -342,6 +343,19 @@ export function EntityInstances({
     }, [gardenId, stacks]);
     const qualityProfile = quality ?? resolveGameQualityProfile();
     const snowCoverage = useGameState((state) => state.snowCoverage);
+    const snowContacts = useSnowContacts();
+    useLayoutEffect(
+        () =>
+            snowContacts?.register(
+                entityBlockInstanceIndex,
+                qualityProfile.snowOverlayMinCoverage,
+            ),
+        [
+            snowContacts,
+            entityBlockInstanceIndex,
+            qualityProfile.snowOverlayMinCoverage,
+        ],
+    );
     const weatherSnowOverlaysVisible =
         snowCoverage >= qualityProfile.snowOverlayMinCoverage;
     // Local snow cover (the magic snow block) draws snow whatever the

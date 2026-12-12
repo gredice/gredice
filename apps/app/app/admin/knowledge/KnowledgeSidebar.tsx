@@ -105,7 +105,12 @@ export function KnowledgeSidebar({
         );
     }
     return (
-        <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-2">
+        <div
+            className={cx(
+                'flex h-full min-w-0 flex-col gap-2 overflow-y-auto',
+                !admin && 'p-2',
+            )}
+        >
             <div className="px-1">
                 <DropdownMenu>
                     <DropdownMenuTrigger
@@ -147,10 +152,12 @@ export function KnowledgeSidebar({
                     onClick={onSearch}
                 >
                     <Search className="size-4" />
-                    Pretraži{' '}
-                    <kbd className="ml-auto rounded border bg-card px-1 text-xs text-muted-foreground">
-                        ⌘ K
-                    </kbd>
+                    {admin ? 'Pretraži prostore' : 'Pretraži'}{' '}
+                    {view && (
+                        <kbd className="ml-auto rounded border bg-card px-1 text-xs text-muted-foreground">
+                            ⌘ K
+                        </kbd>
+                    )}
                 </button>
                 {unread !== undefined && (
                     <Link

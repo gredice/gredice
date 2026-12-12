@@ -15,8 +15,8 @@ mute controls, audio unlock, decoded-buffer cache and background lifecycle.
   retain a quiet time-of-day bed. Combined target gain stays below 0.9 before
   master/ambient volume, leaving space for leaf rustle.
 - Snowfall intensity and snow accumulation (0–30 cm) lower the time-of-day bed by
-  up to 30%. There is currently no separate falling-snow recording. Accumulation
-  changes use the same gain envelope as forecast changes.
+  up to 30%. Falling flakes have no loop of their own. Wind follows wind speed
+  independently, so even heavy snow can be calm.
 - Mixer gains use exponential time constants of **0.8 s normally**, **0.2 s with
   debug overrides**: approximately 95% settled in 2.4 s / 0.6 s. Retargeting holds
   the current gain, so rapid updates continue from the audible level.
@@ -30,6 +30,24 @@ mute controls, audio unlock, decoded-buffer cache and background lifecycle.
 The existing leaf-rustle layer independently consumes blended wind and seasonal
 leaf presence, using a 0.3 s mixer constant. Thunder remains a discrete event.
 Changing audio targets never changes HUD values or visual interpolation.
+
+## Snow contacts
+
+Footsteps use the **ambient** channel. The player’s existing step cadence picks
+snow first, then autumn leaves. Other walkers and grounded animals share a
+quieter layer capped at one contact every 350 ms across the scene. Standing
+still, flying and riding in a boat produce no footsteps.
+
+The surface check uses the quality tier’s visible accumulation threshold, local
+cover around magic snow blocks and exposed snow tiles. Lifting a snowy block
+or dropping it plays a short crunch alongside the normal **effects** sound.
+A dry block landing on snow also gets the crunch. Both block controllers use
+the same rules. Cancelling a move adds no drop sound.
+
+Run `python3 assets/generate-snow-contacts.py` to recreate the three original
+mono WAVs in both garden and WWW. They last 162–186 ms and load on demand
+through the mixer cache. A contact that misses its 100 ms playback window is
+discarded.
 
 ## QA
 
@@ -47,6 +65,12 @@ Web Audio decoding and React updates. Its rain recordings are intercepted with
 a deterministic local WAV to keep CI offline. These checks verify scheduling,
 source/cache ownership and browser gain changes; speaker/headphone mix quality
 requires listening.
+
+For snow, hold wind at zero and vary snowfall while standing still. Walk over
+settled snow and then back onto bare ground. Lift and drop blocks on each
+surface and check the effects mute separately from the ambient mute.
+`tests/leaf-steps.spec.tsx` checks walking and thaw in Chromium, and
+`tests/block-options-gesture.spec.tsx` checks both pickup paths.
 
 ## Wind layers
 

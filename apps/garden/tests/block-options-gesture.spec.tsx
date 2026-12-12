@@ -48,6 +48,7 @@ const liftTimeoutMs = 10_000;
 
 type GestureSpy = {
     store: GameStateStore;
+    sounds?: string[];
     /** Every bounce queued after the spy was installed, in order. */
     bounces: { blockId: string; kind: string }[];
 };
@@ -572,6 +573,21 @@ test.describe('mouse', () => {
                 mount,
             );
 
+            // Exercise the existing effects and the additional snow contacts
+            // on both the per-entity and instanced pickup paths.
+            await page.evaluate(() => {
+                const spy = window.__blockOptionsGestureSpy;
+                if (!spy) throw new Error('Missing gesture spy');
+                spy.store.getState().setSnowCoverage(1);
+                const sounds: string[] = [];
+                spy.sounds = sounds;
+                spy.store.getState().audio.playOneShot = async (
+                    channel,
+                    src,
+                ) => {
+                    if (channel === 'effects') sounds.push(src);
+                };
+            });
             const start = await getBlockScreenPosition(page, target.blockId);
             const delta = await cellDelta(page, target.by.x, target.by.z);
             await mouseHoldUntilLifted(page, start, target.blockId);
@@ -596,6 +612,16 @@ test.describe('mouse', () => {
             await expectSessionEnded(page);
             await page.waitForTimeout(500);
             expect(await readMode(page)).toBeNull();
+            expect(
+                await page.evaluate(
+                    () => window.__blockOptionsGestureSpy?.sounds,
+                ),
+            ).toEqual([
+                expect.stringContaining('Pick Grass 01.mp3'),
+                expect.stringContaining('/snow-contact-v1-'),
+                expect.stringContaining('Drop Grass 01.mp3'),
+                expect.stringContaining('/snow-contact-v1-'),
+            ]);
             expect(errors).toEqual([]);
         });
     }

@@ -444,7 +444,10 @@ test('previews loading, failure, and retry locally without making Advent request
     await expect(dialog.getByRole('alert')).toContainText(
         'privremeno nedostupna',
     );
-    await dialog.getByRole('button', { name: /ponovno/i }).click();
+    await expect(
+        dialog.getByRole('button', { name: /ponovno/i }),
+    ).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(
         dialog.getByText('Ogledna nagrada za provjeru kalendara.'),
     ).toBeVisible();

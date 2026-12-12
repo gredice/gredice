@@ -3,16 +3,16 @@
   "publicationIssue": 5000,
   "source": {
     "path": "assets/game-assets/GardenScarecrow.blend",
-    "bytes": 138823,
-    "sha256": "f4b1da91a55bbb57ea83b0a45573879ac11231e4eb1b98f7c432667eaed0055b"
+    "bytes": 138022,
+    "sha256": "5f2675b016237da4c550d28940b9a14f11b2f156d13453a48041032ef0f76084"
   },
   "models": [
     {
       "name": "GardenScarecrow",
       "path": "apps/garden/public/assets/models/GardenScarecrow.glb",
       "bytes": 72380,
-      "sha256": "67d63104339a4ebac006f584005a90913863d878b5c6aa9192ab44931d795456",
-      "url": "https://vrt.gredice.com/assets/models/GardenScarecrow.glb?v=67d63104339a",
+      "sha256": "d861cd1580e98fe275d1537037666395a55438178e3f42afcf64c87d69826332",
+      "url": "https://vrt.gredice.com/assets/models/GardenScarecrow.glb?v=d861cd1580e9",
       "triangles": 2896,
       "meshCount": 6,
       "materialCount": 6
@@ -45,53 +45,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/GardenScarecrow.webp",
-          "bytes": 10584,
-          "sha256": "a9801f52c46bd440d07b9d6f08fbec4f61ff07b940c49bd6315ec4ee73cf55c2"
+          "bytes": 10700,
+          "sha256": "52a045d03d02c7f07e51c5d456928eb287c4925f68d816679d6f6b0a6122220c"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenScarecrow_1.webp",
-          "bytes": 10600,
-          "sha256": "ebf3899c38d6b9bdb89930576de93d3d2cc2c5109582c33630a1cae0a8311b30"
+          "bytes": 10802,
+          "sha256": "caad43227be80edc9f77f5ebfe490c3af4e366374cdd947dd57222982f19a4a7"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenScarecrow_2.webp",
-          "bytes": 11816,
-          "sha256": "2754abd954d89957a8e10474a10abf5c2976bae240498981316b93f06a7363ff"
+          "bytes": 11996,
+          "sha256": "7d6013cdef8a1ce5d3d0a4a02d30032323e76522b170dedd90a0622b6c79990a"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenScarecrow_3.webp",
-          "bytes": 10584,
-          "sha256": "a9801f52c46bd440d07b9d6f08fbec4f61ff07b940c49bd6315ec4ee73cf55c2"
+          "bytes": 10700,
+          "sha256": "52a045d03d02c7f07e51c5d456928eb287c4925f68d816679d6f6b0a6122220c"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenScarecrow_4.webp",
-          "bytes": 12248,
-          "sha256": "934377ad8b6c3c036505b06284fcbedcd4b55c0c2cce64b14bef1efde41f3073"
+          "bytes": 12284,
+          "sha256": "306a96bac18d3459354ae53753f7869857d6c7f36cd77c186a90f937fcec724c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenScarecrow.webp",
-          "bytes": 4226,
-          "sha256": "457295ce02472227c26f644dcf2b96f498561f094405d9bf68e692e2ede33a33"
+          "bytes": 4242,
+          "sha256": "99a5a928677ed51b654dd0b582072ebfa4cc6a255a986e1c37de20b8763f060c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenScarecrow_1.webp",
-          "bytes": 4226,
-          "sha256": "457295ce02472227c26f644dcf2b96f498561f094405d9bf68e692e2ede33a33"
+          "bytes": 4242,
+          "sha256": "99a5a928677ed51b654dd0b582072ebfa4cc6a255a986e1c37de20b8763f060c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenScarecrow_2.webp",
-          "bytes": 4178,
-          "sha256": "895ba4d2f2aa700c006f7c7bdd1459b2c9c92b12e4a0cbcc9817fbea5627a090"
+          "bytes": 3972,
+          "sha256": "aabe3ca97b5c6bbe567cc4aac7acba2d665846fb06df33950649ec6ba60f9c5a"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenScarecrow_3.webp",
-          "bytes": 3684,
-          "sha256": "9f1505f6bc30fb34ded7f3901f95dd017e10d1b5dd78274e192621789165f082"
+          "bytes": 3816,
+          "sha256": "21dee47436a6bb15f6ef3cb4ecb66c97b7598268010dc7b8dde11418c504245a"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenScarecrow_4.webp",
-          "bytes": 3860,
-          "sha256": "90094b82e6a73c4122dd015ece24d08214b594e8a7fea36f3c4b11e31d78973d"
+          "bytes": 3882,
+          "sha256": "f575811d206d80b7d79f29e64a682cfa14ef7eead3ca5b04c0f2be95576babb5"
         }
       ]
     }

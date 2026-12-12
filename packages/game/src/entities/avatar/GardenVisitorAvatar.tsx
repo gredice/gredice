@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { type Group, MathUtils, Vector3 } from 'three';
+import { useSnowContacts } from '../../audio/SnowContactsProvider';
 import type { GameAssetName } from '../../data/models';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
@@ -61,8 +62,10 @@ function GardenVisitorActor({
         return { ...prepareGardenAvatarModel(scene, assetName), scene };
     }, [assetName, gltf.scene]);
     const castsRealShadow = localView !== 'overview';
+    const snowContacts = useSnowContacts();
+    const actorId = `garden-visitor-${presence.id}`;
     const updateActorGroundingShadow = useActorGroundingShadow({
-        id: `garden-visitor-${presence.id}`,
+        id: actorId,
         primaryCasterCount: castsRealShadow ? model.primaryCasterCount : 0,
         species: 'avatar',
     });
@@ -152,6 +155,14 @@ function GardenVisitorActor({
             targetCrouchAmountRef.current,
             12,
             delta,
+        );
+        snowContacts?.walk(
+            actor,
+            actorId,
+            actor.position,
+            frameElapsed,
+            targetGroundedRef.current && !targetSeatedRef.current,
+            actor.position.y,
         );
         animateGardenAvatarRig({
             crouchAmount: crouchAmountRef.current,

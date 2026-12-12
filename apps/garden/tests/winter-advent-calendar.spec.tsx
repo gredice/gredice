@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { Page } from '@playwright/test';
 import { AdventDateSimulationFixture } from './AdventDateSimulationFixture';
 
 test.use({ timezoneId: 'Europe/Zagreb' });
@@ -176,11 +177,7 @@ test('keyboard opens one door, restores focus, and shows it opened without its g
     await expect(trigger).toBeFocused();
 });
 
-test('retries a transient failure from the matching card', async ({
-    mount,
-    page,
-}) => {
-    await mount(<AdventDateSimulationFixture redesign showControls />);
+async function openCalendarWithGiftError(page: Page) {
     await page
         .getByRole('combobox', { name: 'Ogledno stanje kalendara' })
         .click();
@@ -188,10 +185,18 @@ test('retries a transient failure from the matching card', async ({
         .getByRole('option', { name: 'Greška pri otvaranju polja' })
         .click();
     await page.getByRole('button', { name: previewButton }).click();
-    const dialog = page.getByRole('dialog', { name: previewButton });
+    return page.getByRole('dialog', { name: previewButton });
+}
+
+test('Enter retries the failed door without moving focus first', async ({
+    mount,
+    page,
+}) => {
+    await mount(<AdventDateSimulationFixture redesign showControls />);
+    const dialog = await openCalendarWithGiftError(page);
     await dialog
         .getByRole('button', { name: 'Dan 12 – danas, dostupno za otvaranje' })
-        .click();
+        .press('Enter');
     await expect(dialog.getByRole('alert')).toContainText(/ponovno/i);
     const retry = dialog.getByRole('button', {
         name: /Dan 12.*pokušaj ponovno/,
@@ -200,11 +205,30 @@ test('retries a transient failure from the matching card', async ({
     await expect(
         dialog.getByRole('button', { name: 'Provjeri ponovno', exact: true }),
     ).toHaveCount(0);
-    await retry.focus();
+    await expect(retry).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(
-        dialog.getByText('Ogledna nagrada za provjeru kalendara.'),
-    ).toBeVisible();
+        dialog.getByRole('region', { name: '120 suncokreta' }),
+    ).toBeFocused();
+});
+
+test('a failed gift does not take focus back from another control', async ({
+    mount,
+    page,
+}) => {
+    const now = new Date('2026-12-12T12:00:00+01:00');
+    await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+    await mount(<AdventDateSimulationFixture redesign showControls />);
+    const dialog = await openCalendarWithGiftError(page);
+    const previous = dialog.getByRole('button', { name: /^Dan 11,/ });
+    const help = dialog.getByRole('button', { name: 'O kalendaru' });
+    await page.clock.pauseAt(now);
+    await previous.press('Enter');
+    await expect(dialog.getByRole('status')).toContainText('Provjeravam');
+    await help.focus();
+    await page.clock.runFor(750);
+    await expect(dialog.getByRole('alert')).toContainText(/ponovno/i);
+    await expect(help).toBeFocused();
 });
 
 test('exposes calendar, rules, retry and reward to assistive technology while zoomed', async ({
@@ -219,13 +243,7 @@ test('exposes calendar, rules, retry and reward to assistive technology while zo
     await page.setViewportSize({ width: 640, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mount(<AdventDateSimulationFixture redesign showControls />);
-    await page
-        .getByRole('combobox', { name: 'Ogledno stanje kalendara' })
-        .click();
-    await page
-        .getByRole('option', { name: 'Greška pri otvaranju polja' })
-        .click();
-    await page.getByRole('button', { name: previewButton }).click();
+    const dialog = await openCalendarWithGiftError(page);
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
@@ -243,7 +261,6 @@ test('exposes calendar, rules, retry and reward to assistive technology while zo
         )
         .toEqual({ scale: 2, width: 320 });
 
-    const dialog = page.getByRole('dialog', { name: previewButton });
     const calendar = dialog.getByRole('region', { name: 'Zimski vrt' });
     const board = calendar.getByRole('group', {
         name: 'Dani adventskog kalendara',
@@ -286,8 +303,11 @@ test('exposes calendar, rules, retry and reward to assistive technology while zo
         name: `${todayName}, pokušaj ponovno`,
     });
     await expect(retry).toHaveAccessibleDescription('12. prosinca');
-    await retry.focus();
+    await expect(retry).toBeFocused();
     await page.keyboard.press('Enter');
+    await expect(
+        dialog.getByRole('region', { name: '120 suncokreta' }),
+    ).toBeFocused();
     const award = dialog.getByRole('status');
     await expect(
         award.getByRole('heading', { name: '120 suncokreta' }),

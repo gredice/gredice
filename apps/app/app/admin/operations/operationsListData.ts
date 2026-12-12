@@ -12,10 +12,22 @@ import {
     getGardens,
     getUsers,
 } from '@gredice/storage';
+import {
+    isValidFilterValue,
+    matchesGroup,
+    normalizeFilterText,
+    parseGroup,
+    parseSelection,
+} from '@gredice/ui/TableFilter/model';
 import type { EntityStandardized } from '../../../lib/@types/EntityStandardized';
+import { getTimeFilterRange } from '../../../lib/utils/timeFilters';
 import { serializeOperationDefinitionForList } from './operationListDefinitionVisual';
+import { operationsFilterOptions } from './operationsFilterOptions';
 import { defaultOperationsListSort } from './operationsListConfig';
-import { filterOperationsByEntityIds } from './operationsListQuery';
+import {
+    filterOperationsByEntityIds,
+    type OperationConditions,
+} from './operationsListQuery';
 import type {
     OperationEntityFilterOption,
     OperationsListOperation,
@@ -706,6 +718,76 @@ export async function getOperationsListContext(): Promise<OperationsListContext>
     };
 }
 
+function operationPredicate(
+    context: OperationsListContext,
+    conditions: OperationConditions | undefined,
+    ids: number[],
+) {
+    if (!conditions) return () => true;
+    const fields = operationsFilterOptions(context.operationFilterOptions);
+    const group = conditions.rules
+        ? parseGroup(conditions.rules, fields)
+        : null;
+    const status = fields.find((field) => field.key === 'status');
+    if (
+        conditions.invalid ||
+        (conditions.rules && !group) ||
+        !status ||
+        !isValidFilterValue(status, conditions.status) ||
+        (conditions.excluded && !ids.length) ||
+        ids.some(
+            (id) =>
+                !context.operationFilterOptions.some(
+                    (option) => option.value === String(id),
+                ),
+        )
+    )
+        return () => false;
+    const words = normalizeFilterText(conditions.q)
+        .split(/\s+/)
+        .filter(Boolean);
+    const selection = parseSelection(conditions.status);
+    const dates = new Map<string, ReturnType<typeof getTimeFilterRange>>();
+    const now = new Date();
+    return (row: OperationsListOperation) => {
+        if (
+            selection.values.length &&
+            selection.values.includes(row.status) === selection.excluded
+        )
+            return false;
+        if (words.length) {
+            const text = normalizeFilterText(
+                [
+                    row.id,
+                    row.label,
+                    operationPlaceLabel(row),
+                    ...row.accountUserNames,
+                    ...row.assignedUserNames,
+                ].join(' '),
+            );
+            if (!words.every((word) => text.includes(word))) return false;
+        }
+        return (
+            !group ||
+            matchesGroup(group, (key, value) => {
+                if (key === 'type') return row.kind === value;
+                if (key === 'from') {
+                    const range =
+                        dates.get(value) ?? getTimeFilterRange(value, now);
+                    dates.set(value, range);
+                    return operationInPeriod(row, range.fromDate, range.toDate);
+                }
+                const { values, excluded } = parseSelection(value);
+                return (
+                    values.includes(
+                        key === 'status' ? row.status : String(row.entityId),
+                    ) !== excluded
+                );
+            })
+        );
+    };
+}
+
 export function buildOperationsListPage({
     context,
     fromDate,
@@ -714,6 +796,7 @@ export function buildOperationsListPage({
     cursor,
     operations,
     operationEntityIds = [],
+    conditions,
     recordType = 'all',
     sort = defaultOperationsListSort,
 }: {
@@ -724,6 +807,7 @@ export function buildOperationsListPage({
     cursor?: string;
     operations: RawOperations;
     operationEntityIds?: number[];
+    conditions?: OperationConditions;
     recordType?: OperationsListRecordType;
     sort?: OperationsListSort;
 }): OperationsListPage {
@@ -731,9 +815,14 @@ export function buildOperationsListPage({
     const filteredOperations =
         recordType === 'sowing'
             ? []
-            : filterOperationsByEntityIds(operations, operationEntityIds);
+            : filterOperationsByEntityIds(
+                  operations,
+                  operationEntityIds,
+                  conditions?.excluded,
+              );
     const includeSowingTasks =
-        recordType !== 'operation' && operationEntityIds.length === 0;
+        recordType !== 'operation' &&
+        (!operationEntityIds.length || conditions?.excluded);
     const codec = cursorCodec(
         JSON.stringify([
             'admin-operations',
@@ -745,16 +834,22 @@ export function buildOperationsListPage({
             ),
             sort.key,
             sort.direction,
+            conditions,
         ]),
         operationCursorSchema,
     );
     const boundary = cursor === undefined ? undefined : codec.decode(cursor);
+    const matches = operationPredicate(context, conditions, operationEntityIds);
     const serializedOperations = [
         ...filteredOperations.map((operation) =>
             serializeOperation(operation, context),
         ),
         ...(includeSowingTasks ? serializeSowingTasks(context) : []),
-    ].filter((operation) => operationInPeriod(operation, fromDate, toDate));
+    ].filter(
+        (operation) =>
+            operationInPeriod(operation, fromDate, toDate) &&
+            matches(operation),
+    );
     const rows = serializedOperations.map((operation) => ({
         operation,
         position: operationSortPosition(operation, sort),
@@ -785,6 +880,7 @@ export async function listOperationsPageFromContext({
     limit,
     cursor,
     operationEntityIds = [],
+    conditions,
     recordType = 'all',
     sort = defaultOperationsListSort,
 }: {
@@ -794,9 +890,17 @@ export async function listOperationsPageFromContext({
     limit?: number;
     cursor?: string;
     operationEntityIds?: number[];
+    conditions?: OperationConditions;
     recordType?: OperationsListRecordType;
     sort?: OperationsListSort;
 }): Promise<OperationsListPage> {
+    if (conditions?.invalid)
+        return {
+            items: [],
+            totalCount: 0,
+            nextCursor: null,
+            pageSize: normalizeLimit(limit),
+        };
     const [operationsInRange, blockedOperationsInRange] = await Promise.all([
         getAllOperations(
             fromDate || toDate ? { from: fromDate, to: toDate } : undefined,
@@ -820,6 +924,7 @@ export async function listOperationsPageFromContext({
         limit,
         cursor,
         operationEntityIds,
+        conditions,
         operations,
         recordType,
         sort,

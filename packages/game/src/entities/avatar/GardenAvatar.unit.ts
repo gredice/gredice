@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Object3D, Vector3 } from 'three';
-import { avatarStrideLength } from '../../audio/leafStepState';
+import { avatarStrideLength } from '../../audio/footstepState';
 import {
     animateGardenAvatarRig,
     hasGardenAvatarRoamWaitElapsed,

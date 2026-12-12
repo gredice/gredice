@@ -324,11 +324,21 @@ export function buildAdminNavModules(
             ],
         },
         {
+            key: 'knowledge',
+            label: adminPages.Knowledge.label,
+            icon: <Book className="size-5" />,
+            entries: [
+                {
+                    ...link(adminPages.Knowledge, <Book className="size-5" />),
+                    keywords: 'dokumentacija wiki stranice notion',
+                },
+            ],
+        },
+        {
             key: 'management',
             label: 'Upravljanje',
             icon: <ListTodo className="size-5" />,
             entries: [
-                link(adminPages.Knowledge, <Book className="size-5" />),
                 link(adminPages.Projects, <ListTodo className="size-5" />),
                 link(adminPages.Schedule, <Calendar className="size-5" />, {
                     badge: quickActionBadgeCounts.unconfirmedScheduleTasksCount,

@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { socialProviderDefinitions } from '../../src/social/providers/definitions.ts';
+import { socialProviderEnvVar } from '../../src/social/providers/setupAccess.ts';
 import { sanitizeProviderErrorDetails } from '../../src/social/socialPublishingQueue.ts';
 import * as actions from './socialPublishActions.ts';
-import { normalizePayload, validatePayload } from './socialPublishPayload.ts';
+import { publishSocialBatch } from './socialPublishBatch.ts';
+import {
+    normalizePayload,
+    type SocialPublishTarget,
+    type ValidatedPayload,
+    validatePayload,
+    validateSubmission,
+} from './socialPublishPayload.ts';
 
 const objectiveProviderRequirements = [
     { provider: 'reddit', postTypes: ['text', 'link'] },
@@ -296,4 +304,306 @@ test('the social publish server action module only exports async functions at ru
     for (const [name, action] of Object.entries(actions)) {
         assert.equal(action.constructor.name, 'AsyncFunction', name);
     }
+});
+
+const instagram: SocialPublishTarget = {
+    id: 'ig',
+    provider: 'instagram',
+    accountId: 7,
+    providerAccountKey: 'brand-main',
+    destination: '12345',
+    postType: 'image',
+};
+const reddit: SocialPublishTarget = {
+    id: 'rd',
+    provider: 'reddit',
+    providerAccountKey: 'manual',
+    destination: 'r/gardening',
+    postType: 'text',
+    mediaUrls: '',
+};
+
+function submission(targets: unknown[]) {
+    const data = new FormData();
+    data.set('targets', JSON.stringify(targets));
+    data.set('submissionToken', 'one-token-for-all');
+    data.set('intent', 'queue');
+    data.set('body', 'Prva berba');
+    data.set('title', 'Berba');
+    data.set('mediaUrls', 'https://example.com/slika.jpg');
+    return data;
+}
+
+test('targets inherit shared fields and can override or clear them independently', () => {
+    const data = submission([
+        instagram,
+        { ...reddit, body: 'Nova berba', title: 'Vrt', url: '' },
+    ]);
+    data.set('url', 'https://example.com/');
+    data.set('intent', 'schedule');
+    data.set('scheduledAt', '2040-02-01T10:00:00Z');
+    const result = validateSubmission(data, new Date('2039-01-01'));
+    assert.ok(result.ok);
+    const [image, text] = result.targets.map((target) => target.payload);
+    assert.equal(image.body, 'Prva berba');
+    assert.equal(image.title, 'Berba');
+    assert.equal(image.url, 'https://example.com/');
+    assert.deepEqual(image.mediaUrls, [
+        { url: 'https://example.com/slika.jpg', type: 'image' },
+    ]);
+    assert.equal(text.title, 'Vrt');
+    assert.equal(text.destination, 'gardening');
+    assert.equal(text.body, 'Nova berba');
+    assert.equal(text.url, '');
+    assert.deepEqual(text.mediaUrls, []);
+    assert.deepEqual(text.scheduledAtDate, new Date('2040-02-01T10:00:00Z'));
+    assert.deepEqual(text.scheduledAtDate, image.scheduledAtDate);
+});
+
+test('rejects invalid batches and normalized duplicates without falling back to the single form', () => {
+    const data = submission([instagram]);
+    data.set('provider', 'instagram');
+    data.set('providerAccountKey', 'default');
+    data.set('postType', 'image');
+    data.set('destination', '12345');
+    for (const raw of [
+        'invalid',
+        'null',
+        '[]',
+        '{}',
+        '[null]',
+        JSON.stringify(
+            Array.from({ length: 21 }, (_, i) => ({
+                ...reddit,
+                id: String(i),
+                destination: String(i),
+            })),
+        ),
+        JSON.stringify([{ ...instagram, accountId: '7' }]),
+        JSON.stringify([{ ...instagram, body: {} }]),
+        JSON.stringify([instagram, { ...reddit, id: 'ig' }]),
+        JSON.stringify([
+            reddit,
+            { ...reddit, id: 'other', destination: 'Gardening' },
+        ]),
+        JSON.stringify([
+            instagram,
+            { ...instagram, id: 'other', providerAccountKey: 'BRAND_MAIN' },
+        ]),
+    ]) {
+        data.set('targets', raw);
+        assert.equal(validateSubmission(data).ok, false);
+    }
+    data.delete('targets');
+    assert.ok(validateSubmission(data).ok);
+});
+
+test('one invalid target stops every write and identifies the channel before reserving a token', async () => {
+    for (const target of [
+        { ...instagram, postType: 'video' },
+        { ...instagram, destination: '@not-an-id' },
+        { ...instagram, destination: '54321' },
+        { ...instagram, accountId: 8 },
+        { ...instagram, providerAccountKey: 'gone' },
+        {
+            ...instagram,
+            accountId: undefined,
+            providerAccountKey: 'BRAND_MAIN',
+        },
+        { ...instagram, providerAccountKey: 'inactive', accountId: undefined },
+    ]) {
+        const result = await publishSocialBatch(submission([reddit, target]), {
+            listAccounts: async () => [
+                {
+                    ...instagram,
+                    id: 7,
+                    allowedDestinations: ['12345'],
+                    status: 'active',
+                },
+                {
+                    ...instagram,
+                    id: 9,
+                    providerAccountKey: 'inactive',
+                    allowedDestinations: null,
+                    status: 'disabled',
+                },
+            ],
+            reserve: async () => assert.fail('Unexpected reservation'),
+            save: async () => assert.fail('Unexpected write'),
+        });
+        assert.equal(result.errorCode, 'invalid_payload');
+        assert.equal(result.targetId, 'ig');
+        assert.equal(result.results, undefined);
+    }
+});
+
+test('a partial send reports outcomes in target order and blocks a replay on the same token', async () => {
+    const data = submission([
+        instagram,
+        reddit,
+        { ...reddit, id: 'other', destination: 'gardens' },
+    ]);
+    data.set('intent', 'publish');
+    const tokens = new Set<string>();
+    const sent: string[] = [];
+    const publish = () =>
+        publishSocialBatch(data, {
+            listAccounts: async () => [
+                {
+                    ...instagram,
+                    id: 7,
+                    status: 'active',
+                    allowedDestinations: ['12345'],
+                },
+            ],
+            reserve: async (token) => {
+                if (tokens.has(token)) return false;
+                tokens.add(token);
+                return true;
+            },
+            save: async ({ destination }: ValidatedPayload) => {
+                sent.push(destination);
+                if (destination === 'gardens') throw new Error('private');
+                if (destination === 'gardening')
+                    return {
+                        ok: false,
+                        errorCode: 'provider_error',
+                        socialPostId: 12,
+                        message: 'Odbijeno',
+                    };
+                return {
+                    ok: true,
+                    socialPostId: 11,
+                    status: 'published',
+                    message: 'Objavljeno',
+                };
+            },
+        });
+    const result = await publish();
+    assert.equal(result.ok, false);
+    assert.deepEqual(
+        result.results?.map(({ id, ok, socialPostId }) => [
+            id,
+            ok,
+            socialPostId,
+        ]),
+        [
+            ['ig', true, 11],
+            ['rd', false, 12],
+            ['other', false, undefined],
+        ],
+    );
+    assert.ok(result.results?.[2].uncertain);
+    assert.doesNotMatch(JSON.stringify(result), /private/);
+    assert.equal((await publish()).errorCode, 'duplicate_submission');
+    assert.deepEqual(sent.sort(), ['12345', 'gardening', 'gardens']);
+});
+
+test('different handles cannot duplicate a post on the same authenticated X profile', async () => {
+    const first = {
+        ...reddit,
+        provider: 'x',
+        destination: '@vrt',
+        providerAccountKey: 'testprofile',
+    };
+    const original = process.env.SOCIAL_PROVIDER_X_TESTPROFILE_ACCESS_TOKEN;
+    try {
+        process.env.SOCIAL_PROVIDER_X_TESTPROFILE_ACCESS_TOKEN =
+            'fixture-token';
+        const result = await publishSocialBatch(
+            submission([
+                first,
+                { ...first, id: 'second', destination: '@berba' },
+            ]),
+            {
+                listAccounts: async () => [],
+                reserve: async () => assert.fail('Unexpected reservation'),
+                save: async () => assert.fail('Unexpected write'),
+            },
+        );
+        assert.equal(result.targetId, 'second');
+        assert.equal(result.errorCode, 'invalid_payload');
+        assert.doesNotMatch(JSON.stringify(result), /fixture-token/);
+    } finally {
+        if (original === undefined)
+            delete process.env.SOCIAL_PROVIDER_X_TESTPROFILE_ACCESS_TOKEN;
+        else process.env.SOCIAL_PROVIDER_X_TESTPROFILE_ACCESS_TOKEN = original;
+    }
+});
+
+test('one Buffer batch accepts a Facebook photo story and rejects a Meta route mismatch before writes', async (t) => {
+    const providerAccountKey = 'batch-fixture';
+    const targets: SocialPublishTarget[] = [
+        {
+            id: 'tt',
+            provider: 'tiktok',
+            providerAccountKey,
+            destination: '@vrt',
+            postType: 'image',
+        },
+        {
+            id: 'ig',
+            provider: 'instagram',
+            providerAccountKey,
+            destination: 'buffer:aaaaaaaaaaaaaaaaaaaaaaaa',
+            postType: 'image',
+        },
+        {
+            id: 'fb',
+            provider: 'facebook',
+            providerAccountKey,
+            destination: 'buffer:bbbbbbbbbbbbbbbbbbbbbbbb',
+            postType: 'story',
+        },
+    ];
+    for (const { provider, destination } of targets) {
+        for (const [field, value] of Object.entries({
+            PUBLISH_VIA: 'buffer',
+            ALLOWED_DESTINATIONS: destination,
+            DEFAULT_DESTINATION: '',
+        })) {
+            const key = socialProviderEnvVar(
+                provider,
+                field,
+                providerAccountKey,
+            );
+            const original = process.env[key];
+            t.after(() => {
+                if (original === undefined) delete process.env[key];
+                else process.env[key] = original;
+            });
+            process.env[key] = value;
+        }
+    }
+
+    const saved: ValidatedPayload[] = [];
+    let reservations = 0;
+    const publish = () =>
+        publishSocialBatch(submission(targets), {
+            listAccounts: async () => [],
+            reserve: async () => ++reservations === 1,
+            save: async (payload) => {
+                saved.push(payload);
+                return { ok: true, message: 'U redu' };
+            },
+        });
+    const result = await publish();
+    assert.ok(result.ok);
+    assert.deepEqual(
+        saved.map(({ destination }) => destination).sort(),
+        targets.map(({ destination }) => destination).sort(),
+    );
+    const story = saved.find(({ provider }) => provider === 'facebook');
+    assert.equal(story?.postType, 'story');
+    assert.equal(story?.mediaUrls[0]?.type, 'image');
+
+    // Keep the channel allowlisted so the route itself must reject the Buffer ID.
+    process.env[
+        socialProviderEnvVar('instagram', 'PUBLISH_VIA', providerAccountKey)
+    ] = 'direct';
+    const mismatch = await publish();
+    assert.equal(mismatch.errorCode, 'invalid_payload');
+    assert.equal(mismatch.targetId, 'ig');
+    assert.equal(reservations, 1);
+    assert.equal(saved.length, 3);
 });

@@ -1,4 +1,5 @@
 import type { SelectSocialPost } from '@gredice/storage';
+import type { SocialPublishTarget } from '../app/(actions)/socialPublishPayload';
 import {
     type PublishingAccount,
     publishingFeed,
@@ -45,12 +46,19 @@ const post: SelectSocialPost = {
 export function SocialPublishingStory({
     mode = 'empty',
 }: {
-    mode?: 'empty' | 'queue' | 'plan' | 'manual' | 'multiple';
+    mode?:
+        | 'empty'
+        | 'queue'
+        | 'plan'
+        | 'manual'
+        | 'multiple'
+        | 'all'
+        | 'buffer';
 }) {
     const accounts: PublishingAccount[] =
         mode === 'manual'
             ? []
-            : mode === 'multiple'
+            : mode === 'multiple' || mode === 'all'
               ? [
                     account,
                     {
@@ -62,6 +70,20 @@ export function SocialPublishingStory({
                     },
                 ]
               : [account];
+    if (mode === 'buffer') {
+        for (const [index, provider] of (
+            ['instagram', 'facebook'] as const
+        ).entries()) {
+            const destination = `buffer:${String(index + 1).repeat(24)}`;
+            accounts.push({
+                ...account,
+                id: index + 2,
+                provider,
+                allowedDestinations: [destination],
+                defaultDestination: destination,
+            });
+        }
+    }
     const posts: SelectSocialPost[] =
         mode === 'queue'
             ? [
@@ -88,21 +110,52 @@ export function SocialPublishingStory({
                 accounts={accounts}
                 feed={publishingFeed(accounts, posts, {})}
                 handoff={
-                    mode === 'plan'
+                    mode === 'all'
                         ? {
-                              provider: 'instagram',
+                              provider: 'tiktok',
+                              providers: ['tiktok', 'facebook'],
                               postType: 'image',
                               caption: 'Iz planera',
                           }
-                        : null
+                        : mode === 'plan'
+                          ? {
+                                provider: 'instagram',
+                                postType: 'image',
+                                caption: 'Iz planera',
+                            }
+                          : null
                 }
                 publishAction={async (_, data) => {
-                    document.documentElement.dataset.post = JSON.stringify(
-                        Object.fromEntries(data),
+                    const targets: SocialPublishTarget[] = JSON.parse(
+                        String(data.get('targets')),
                     );
+                    document.documentElement.dataset.post = JSON.stringify({
+                        ...Object.fromEntries(data),
+                        targets,
+                    });
+                    if (data.get('body') === 'Djelomično' && targets.length > 1)
+                        return {
+                            ok: false,
+                            message: 'Djelomično poslano.',
+                            results: targets.map(({ id, provider }) => ({
+                                id,
+                                ok: provider === 'tiktok',
+                                message:
+                                    provider === 'tiktok'
+                                        ? 'Poslano.'
+                                        : 'Provjeri odredište.',
+                            })),
+                        };
+                    if (data.get('body') === 'Nepoznato')
+                        throw new Error('Prekid veze');
                     return data.get('body') === 'Greška'
                         ? { ok: false, message: 'Provjeri sadržaj.' }
                         : { ok: true, message: 'Objava je spremljena.' };
+                }}
+                changeSchedule={async (change) => {
+                    document.documentElement.dataset.schedule =
+                        JSON.stringify(change);
+                    return { ok: true, message: 'Spremljeno.' };
                 }}
                 processQueueAction={async () => ({
                     ok: true,

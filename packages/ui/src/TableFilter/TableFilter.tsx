@@ -1,32 +1,23 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { Button } from '../Button';
-import { Chip } from '../Chip';
-import { Calendar, Close, Filter } from '../icons';
+import { Add, Calendar, Close, Filter, LoaderSpinner } from '../icons';
+import { cx } from '../utils';
+import { FilterTrigger } from './FilterTrigger';
+import { filterLabel, groupLabel } from './labels';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '../Menu';
-import { Modal } from '../Modal';
-import { Row } from '../Row';
+    type FilterOption,
+    isActive,
+    isValidFilterValue,
+    parseGroup,
+    TIME_FILTER_OPTIONS as period,
+} from './model';
 
-export interface FilterOption {
-    key: string;
-    label: string;
-    activeLabel?: string | null;
-    icon?: ReactNode;
-    options: Array<{
-        value: string;
-        label: string;
-        icon?: ReactNode;
-    }>;
-}
+export type { FilterChoice, FilterOption } from './model';
+
+export const TIME_FILTER_OPTIONS: FilterOption = {
+    ...period,
+    icon: <Calendar className="size-4" />,
+};
 
 export interface TableFilterProps {
     filters: FilterOption[];
@@ -35,27 +26,11 @@ export interface TableFilterProps {
     onClearAll: () => void;
     onReset?: () => void;
     onApply?: (values: Record<string, string>) => void;
+    advanced?: boolean;
+    pending?: boolean;
+    resultCount?: number;
     className?: string;
 }
-
-export const TIME_FILTER_OPTIONS: FilterOption = {
-    key: 'from',
-    label: 'Vremenski period',
-    icon: <Calendar className="size-4" />,
-    options: [
-        { value: '', label: 'Sve vrijeme' },
-        { value: 'today', label: 'Danas' },
-        { value: 'yesterday', label: 'Jučer' },
-        { value: 'last-7-days', label: 'Zadnjih 7 dana' },
-        { value: 'last-14-days', label: 'Zadnjih 14 dana' },
-        { value: 'last-30-days', label: 'Zadnjih 30 dana' },
-        { value: 'last-90-days', label: 'Zadnjih 90 dana' },
-        { value: 'this-month', label: 'Ovaj mjesec' },
-        { value: 'last-month', label: 'Prošli mjesec' },
-        { value: 'this-year', label: 'Ova godina' },
-        { value: 'last-year', label: 'Prošla godina' },
-    ],
-};
 
 export function TableFilter({
     filters,
@@ -64,235 +39,152 @@ export function TableFilter({
     onClearAll,
     onReset,
     onApply,
+    advanced,
+    pending,
+    resultCount,
     className,
 }: TableFilterProps) {
-    const [open, setOpen] = useState(false);
-    const activeFilterCount = Object.values(currentFilters).filter(
-        (value) => value && value !== 'all',
-    ).length;
-    const label = (
-        <>
-            Filtri
-            {activeFilterCount > 0 && (
-                <span className="ml-1 rounded-full bg-muted px-2 text-xs">
-                    {activeFilterCount}
+    const active = filters.filter((field) =>
+        isActive(currentFilters[field.key]),
+    );
+    const chips = active.map((field) => {
+        const value = currentFilters[field.key];
+        return {
+            key: field.key,
+            name: field.activeLabel || field.label,
+            icon: field.icon,
+            label: filterLabel(field, value),
+            valid: isValidFilterValue(field, value),
+        };
+    });
+    if (advanced && currentFilters.rules) {
+        const group = parseGroup(currentFilters.rules, filters);
+        chips.push({
+            key: 'rules',
+            name: 'Grupa',
+            icon: <Filter className="size-4" />,
+            label: group ? groupLabel(group, filters) : 'Neispravni uvjeti',
+            valid: !!group,
+        });
+    }
+    function apply(changes: Record<string, string>) {
+        if (onApply) onApply(changes);
+        else
+            for (const [key, value] of Object.entries(changes))
+                onFilterChange(key, value);
+    }
+    const props = { filters, currentFilters, advanced, apply };
+    const last = chips.at(-1);
+    return (
+        <div className={cx('min-w-0 flex-col gap-2', className)}>
+            <div
+                className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
+                aria-busy={pending}
+            >
+                {chips.map(({ key, name, label, icon, valid }) => (
+                    <div
+                        key={key}
+                        className={cx(
+                            'inline-flex max-w-full items-stretch overflow-hidden rounded-lg border font-medium',
+                            valid
+                                ? 'border-primary/20 bg-primary/5 text-primary'
+                                : 'border-destructive/50 text-destructive',
+                        )}
+                    >
+                        <FilterTrigger
+                            {...props}
+                            initialKey={key}
+                            trigger={
+                                <button
+                                    type="button"
+                                    className="flex min-h-9 min-w-0 items-center gap-1.5 rounded-l-lg px-2.5 text-left hover:bg-primary/10 focus-visible:outline-offset-[-2px]"
+                                    aria-label={`Uredi filtar: ${name} ${label}`}
+                                    title={`${name} · ${label}`}
+                                >
+                                    {icon}
+                                    <span className="max-w-40 truncate text-xs opacity-80">
+                                        {name}
+                                    </span>
+                                    <span className="max-w-60 truncate">
+                                        {label}
+                                    </span>
+                                </button>
+                            }
+                        />
+                        <button
+                            type="button"
+                            className="grid w-9 shrink-0 place-items-center rounded-r-lg hover:bg-primary/10 focus-visible:outline-offset-[-2px]"
+                            aria-label={`Ukloni filtar: ${label} (${name})`}
+                            onClick={() => onFilterChange(key, '')}
+                        >
+                            <Close className="size-4" />
+                        </button>
+                    </div>
+                ))}
+                <FilterTrigger
+                    {...props}
+                    trigger={
+                        <button
+                            type="button"
+                            aria-label="Dodaj filtar"
+                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 font-medium hover:bg-muted"
+                        >
+                            <Add className="size-4" />
+                            Filtar
+                            {!!chips.length && (
+                                <span className="ml-1 rounded bg-muted px-1.5 text-xs tabular-nums">
+                                    {chips.length}
+                                </span>
+                            )}
+                        </button>
+                    }
+                />
+                {chips.length > 0 && (
+                    <button
+                        type="button"
+                        className="min-h-9 px-1 text-xs text-muted-foreground hover:underline"
+                        onClick={onClearAll}
+                    >
+                        Očisti filtre
+                    </button>
+                )}
+                {onReset && (
+                    <button
+                        type="button"
+                        className="min-h-9 px-1 text-xs text-muted-foreground hover:underline"
+                        onClick={onReset}
+                    >
+                        Vrati zadano
+                    </button>
+                )}
+                {pending && (
+                    <LoaderSpinner
+                        aria-label="Ažuriranje"
+                        className="size-4 animate-spin"
+                    />
+                )}
+            </div>
+            {chips.some((chip) => !chip.valid) && (
+                <p role="alert" className="text-sm text-destructive">
+                    Neke vrijednosti više nisu dostupne. Uredite ili uklonite
+                    označene filtre.
+                </p>
+            )}
+            {resultCount !== undefined && (
+                <span role="status" className="sr-only">
+                    {!pending && `Broj rezultata: ${resultCount}`}
                 </span>
             )}
-        </>
-    );
-    return (
-        <div className={className}>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {onApply && (
-                    <Modal
-                        title="Filtri"
-                        open={open}
-                        onOpenChange={setOpen}
-                        trigger={
-                            <Button
-                                variant="outlined"
-                                className="rounded-full md:hidden"
-                                startDecorator={<Filter className="size-4" />}
-                            >
-                                {label}
-                            </Button>
-                        }
-                    >
-                        <form
-                            className="space-y-4"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                const form = new FormData(event.currentTarget);
-                                onApply(
-                                    Object.fromEntries(
-                                        filters.map(({ key }) => [
-                                            key,
-                                            String(form.get(key) ?? ''),
-                                        ]),
-                                    ),
-                                );
-                                setOpen(false);
-                            }}
-                        >
-                            <h2 className="font-semibold">Filtri</h2>
-                            {filters.map((filter) => (
-                                <label
-                                    key={filter.key}
-                                    className="block space-y-1 text-sm"
-                                >
-                                    <span>{filter.label}</span>
-                                    <select
-                                        name={filter.key}
-                                        className="h-11 w-full rounded-md border bg-background px-2"
-                                        defaultValue={
-                                            currentFilters[filter.key] ?? ''
-                                        }
-                                    >
-                                        {filter.options.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                            ))}
-                            <div className="flex flex-wrap gap-2">
-                                <Button
-                                    type="button"
-                                    variant="plain"
-                                    onClick={() => {
-                                        onClearAll();
-                                        setOpen(false);
-                                    }}
-                                >
-                                    Očisti filtre
-                                </Button>
-                                {onReset && (
-                                    <Button
-                                        type="button"
-                                        variant="plain"
-                                        onClick={() => {
-                                            onReset();
-                                            setOpen(false);
-                                        }}
-                                    >
-                                        Vrati zadano
-                                    </Button>
-                                )}
-                            </div>
-                            <Button type="submit" className="w-full">
-                                Primijeni filtre
-                            </Button>
-                        </form>
-                    </Modal>
-                )}
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant="outlined"
-                            size="sm"
-                            startDecorator={
-                                <Filter className="size-4 shrink-0" />
-                            }
-                            className={
-                                onApply
-                                    ? 'hidden rounded-full md:inline-flex'
-                                    : 'rounded-full'
-                            }
-                        >
-                            {label}
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-64">
-                        <DropdownMenuLabel>Filtriraj po</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-
-                        {filters.map((filter, filterIndex) => (
-                            <div key={filter.key}>
-                                <DropdownMenuLabel className="text-xs text-muted-foreground px-3 py-1 flex items-center gap-2">
-                                    {filter.icon}
-                                    {filter.label}
-                                </DropdownMenuLabel>
-                                {filter.options.map((option) => (
-                                    <DropdownMenuItem
-                                        key={`${filter.key}-${option.value}`}
-                                        onClick={() =>
-                                            onFilterChange(
-                                                filter.key,
-                                                option.value,
-                                            )
-                                        }
-                                        className="justify-between cursor-pointer pl-6"
-                                    >
-                                        <Row
-                                            spacing={4}
-                                            className="items-center"
-                                        >
-                                            {option.icon}
-                                            <span>{option.label}</span>
-                                        </Row>
-                                        {currentFilters[filter.key] ===
-                                            option.value && (
-                                            <div className="w-2 h-2 bg-primary rounded-full" />
-                                        )}
-                                    </DropdownMenuItem>
-                                ))}
-                                {filterIndex < filters.length - 1 && (
-                                    <DropdownMenuSeparator />
-                                )}
-                            </div>
-                        ))}
-
-                        {activeFilterCount > 0 && (
-                            <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    onClick={onClearAll}
-                                    className="text-destructive cursor-pointer"
-                                >
-                                    <Close className="size-4 mr-2" />
-                                    Očisti filtre
-                                </DropdownMenuItem>
-                            </>
-                        )}
-                        {onReset && (
-                            <DropdownMenuItem onClick={onReset}>
-                                Vrati zadano
-                            </DropdownMenuItem>
-                        )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-
-                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 md:w-auto">
-                    {Object.entries(currentFilters).map(([key, value]) => {
-                        const filter = filters.find((f) => f.key === key);
-                        if (!filter) return null;
-                        const optionLabel =
-                            filter.options.find(
-                                (option) => option.value === value,
-                            )?.label ?? value;
-                        const activeLabel =
-                            filter.activeLabel === undefined
-                                ? filter.label
-                                : filter.activeLabel;
-
-                        return (
-                            <Chip
-                                key={key}
-                                color="neutral"
-                                size="sm"
-                                className="min-h-9 max-w-full whitespace-normal text-left md:min-h-7"
-                                aria-label={
-                                    value === 'all'
-                                        ? undefined
-                                        : `Ukloni filtar: ${optionLabel}`
-                                }
-                                onClick={
-                                    value === 'all'
-                                        ? undefined
-                                        : () => onFilterChange(key, '')
-                                }
-                            >
-                                <Row spacing={2} className="items-center">
-                                    {filter.icon}
-                                    <span>
-                                        {activeLabel
-                                            ? `${activeLabel}: `
-                                            : null}
-                                        {optionLabel}
-                                    </span>
-                                    {value !== 'all' && (
-                                        <Close className="size-3 shrink-0" />
-                                    )}
-                                </Row>
-                            </Chip>
-                        );
-                    })}
-                </div>
-            </div>
+            {resultCount === 0 && last && !pending && (
+                <button
+                    type="button"
+                    className="self-start text-sm text-primary underline"
+                    onClick={() => onFilterChange(last.key, '')}
+                >
+                    Proširi rezultate — ukloni{' '}
+                    {last.name.toLocaleLowerCase('hr')}
+                </button>
+            )}
         </div>
     );
 }

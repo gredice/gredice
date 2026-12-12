@@ -2,15 +2,17 @@ import { isAbsoluteUrl, validateHostedImageUrl } from '@gredice/js/urls';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Chip, type ColorPaletteProp } from '@gredice/ui/Chip';
-import { ExternalLink, Paperclip, Play } from '@gredice/ui/icons';
+import { Copy, ExternalLink, Paperclip, Play } from '@gredice/ui/icons';
 import Image from 'next/image';
 import {
     getSocialProviderDefinition,
     socialPostTypeLabels,
 } from '../../../src/social/providers/definitions';
-import { SocialIntegrationIcon } from '../settings/integrations/social/_components/SocialIntegrationIcon';
+import type { changeSocialPostScheduleAction } from '../../(actions)/socialPublishActions';
 import { PublishingAvatar } from './PublishingAvatar';
+import { PublishingProviderIcon } from './PublishingProviderIcon';
 import type { PublishingAccount, PublishingPost } from './publishingModel';
+import { SocialPostScheduleMenu } from './SocialPostScheduleMenu';
 
 const postStatuses = {
     created: { label: 'Kreirano', color: 'neutral' },
@@ -41,9 +43,13 @@ function mediaLink(item: unknown) {
 export function SocialPostCard({
     post,
     account,
+    onCopy,
+    changeSchedule,
 }: {
     post: PublishingPost;
     account?: PublishingAccount;
+    onCopy?: (post: PublishingPost) => void;
+    changeSchedule?: typeof changeSocialPostScheduleAction;
 }) {
     const status = postStatuses[post.status];
     const provider = getSocialProviderDefinition(post.provider);
@@ -60,7 +66,7 @@ export function SocialPostCard({
                                 compact
                             />
                         ) : (
-                            <SocialIntegrationIcon
+                            <PublishingProviderIcon
                                 provider={post.provider}
                                 className="size-8 shrink-0"
                             />
@@ -105,10 +111,13 @@ export function SocialPostCard({
                         aria-label={
                             first.video ? 'Otvori video' : 'Otvori sliku'
                         }
-                        className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border bg-muted text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @sm/post:size-28 @xl/post:size-36"
+                        className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border bg-linear-to-br from-emerald-800 via-teal-950 to-slate-950 text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring @sm/post:size-28 @xl/post:size-36"
                     >
                         {first.video ? (
-                            <Play aria-hidden className="size-6" />
+                            <Play
+                                aria-hidden
+                                className="size-9 rounded-full border border-white/40 bg-white/10 p-2"
+                            />
                         ) : validateHostedImageUrl(first.url) ? (
                             <Paperclip aria-hidden className="size-6" />
                         ) : (
@@ -141,6 +150,20 @@ export function SocialPostCard({
                     <span className="sr-only">Odredište </span>
                     {post.destination}
                 </span>
+                {onCopy && (
+                    <Button
+                        type="button"
+                        size="xs"
+                        variant="plain"
+                        title="Kopiraj u novu objavu"
+                        startDecorator={
+                            <Copy aria-hidden className="size-3.5" />
+                        }
+                        onClick={() => onCopy(post)}
+                    >
+                        Kopiraj
+                    </Button>
+                )}
                 {post.providerPermalink &&
                     isAbsoluteUrl(post.providerPermalink) && (
                         <Button
@@ -159,6 +182,14 @@ export function SocialPostCard({
                         >
                             Otvori objavu
                         </Button>
+                    )}
+                {changeSchedule &&
+                    (post.status === 'scheduled' ||
+                        post.status === 'queued') && (
+                        <SocialPostScheduleMenu
+                            post={post}
+                            changeSchedule={changeSchedule}
+                        />
                     )}
             </div>
         </Card>

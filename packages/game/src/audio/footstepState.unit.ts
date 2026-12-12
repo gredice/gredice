@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    createLeafStepCadence,
-    type LeafStepSample,
-    leafStepMinimumInterval,
-} from './leafStepState';
+    createFootstepCadence,
+    type FootstepSample,
+    footstepMinimumInterval,
+} from './footstepState';
 
-function sample(distance: number, time: number): LeafStepSample {
+function sample(distance: number, time: number): FootstepSample {
     return { distance, time, x: distance, y: 0.4, z: 0, grounded: true };
 }
 function walk(speed = 2.15, fps = 60) {
-    const cadence = createLeafStepCadence('garden:2024');
+    const cadence = createFootstepCadence('garden:2024');
     const sounds = [];
     for (let frame = 0; frame < fps * 10; frame++) {
         const time = frame / fps;
@@ -31,7 +31,7 @@ test('walking, crouching and running have seeded sparse contacts and a bounded r
                 if (index)
                     assert(
                         step.time - sounds[index - 1].time >=
-                            leafStepMinimumInterval,
+                            footstepMinimumInterval,
                     );
             });
         }
@@ -40,7 +40,7 @@ test('walking, crouching and running have seeded sparse contacts and a bounded r
 });
 test('idle/camera frames, blocked movement and airborne movement never step', () => {
     for (const mode of ['idle', 'blocked', 'airborne', 'frozen']) {
-        const cadence = createLeafStepCadence(mode);
+        const cadence = createFootstepCadence(mode);
         for (let frame = 0; frame < 300; frame++) {
             const value = sample(frame * 0.03, frame / 60);
             if (mode === 'idle' || mode === 'blocked') value.x = 0;
@@ -52,7 +52,7 @@ test('idle/camera frames, blocked movement and airborne movement never step', ()
     }
 });
 test('spawn, teleport, resume, clock rewind and reset discard contact backlog', () => {
-    const cadence = createLeafStepCadence('reset');
+    const cadence = createFootstepCadence('reset');
     assert.equal(cadence.update(sample(100, 0)), null);
     assert.equal(cadence.update(sample(200, 0.016)), null);
     assert.equal(cadence.update(sample(200.1, 50)), null);

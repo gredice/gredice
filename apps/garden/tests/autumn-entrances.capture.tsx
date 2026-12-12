@@ -1,9 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/autumn-entrances-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { AutumnEntrancesFixture } from '../../../packages/game/tests/AutumnEntrancesFixture';
 import { expect, test } from './webglSnapshotTest';
 
 type SceneData = {
     cropMeshes: number;
+    rainDrops: number;
     gateAngle: number;
     gateVariant: number;
     storageKey: string;
@@ -17,7 +21,7 @@ type SceneData = {
         triangles: number;
         materials: number;
         snow: number;
-        rain: number;
+        wetOverlays: number;
         decorHits: number;
         x: number;
         y: number;
@@ -40,19 +44,25 @@ async function checkScene(
         .toBeCloseTo(open ? -Math.PI / 2 : 0, 4);
     const data = await readScene(fixture);
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(3);
     for (const item of data.clusters) {
-        expect(item.triangles).toBe(
-            item.id === 'wreath' ? 920 : item.id === 'garland' ? 696 : 1972,
-        );
-        expect(item.materials).toBe(item.id === 'gate' ? 3 : 2);
+        const modelName =
+            item.id === 'wreath'
+                ? 'AutumnWreathPost'
+                : item.id === 'garland'
+                  ? 'AutumnGarland'
+                  : 'AutumnFenceGate';
+        const model = release.models.find((entry) => entry.name === modelName);
+        expect(item.triangles).toBe(model?.triangles);
+        expect(item.materials).toBe(model?.materialCount);
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
         expect(item.height).toBeGreaterThan(
-            item.id === 'wreath' ? 1.01 : item.id === 'garland' ? 0.89 : 0.73,
+            item.id === 'wreath' ? 0.98 : item.id === 'garland' ? 0.89 : 0.73,
         );
         expect(item.height).toBeLessThanOrEqual(
-            item.id === 'wreath' ? 1.05 : item.id === 'garland' ? 0.95 : 0.8,
+            item.id === 'wreath' ? 1 : item.id === 'garland' ? 0.95 : 0.8,
         );
         expect(item.width).toBeLessThanOrEqual(
             item.id === 'gate' ? (open ? 1.3 : 1.05) : 0.9,
@@ -61,7 +71,7 @@ async function checkScene(
             item.id === 'gate' ? (open ? 1.3 : 1.05) : 0.9,
         );
         expect(item.decorHits).toBe(0);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         if (item.id !== 'gate') {
             await fixture

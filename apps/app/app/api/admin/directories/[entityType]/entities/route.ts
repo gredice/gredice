@@ -8,7 +8,6 @@ import {
     maxDirectoryEntityListPageSize,
     normalizeDirectoryEntitySortDirection,
     normalizeDirectoryEntitySortKey,
-    parseDirectoryEntityOperationIds,
 } from '../../../../../../app/admin/directories/[entityType]/directoryEntityListData';
 import { withAuth } from '../../../../../../lib/auth/auth';
 
@@ -42,9 +41,7 @@ export async function GET(
                 entityTypeName: entityType,
                 completion: searchParams.get('completion') ?? '',
                 state: searchParams.get('state') ?? '',
-                operationIds: parseDirectoryEntityOperationIds(
-                    searchParams.get('operations') ?? undefined,
-                ),
+                operations: searchParams.get('operations') ?? '',
                 search: searchParams.get('search') ?? '',
                 sort: {
                     key: normalizeDirectoryEntitySortKey(

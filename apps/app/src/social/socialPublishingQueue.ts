@@ -1,6 +1,7 @@
 import 'server-only';
 
 import {
+    claimSocialPost,
     listReadySocialPosts,
     type SelectSocialPost,
     type SocialPostMediaUrl,
@@ -16,6 +17,7 @@ export type SubmitSocialPostResult = {
     socialPostId: number;
     status: SocialPostStatus;
     providerPermalink?: string | null;
+    uncertain?: boolean;
 };
 
 export type ProcessReadySocialPostsResult = {
@@ -23,33 +25,36 @@ export type ProcessReadySocialPostsResult = {
     failed: number;
 };
 
+const uncertainMessage =
+    'Slanje nije potvrđeno. Prije ponovnog slanja provjeri objavu na odredišnom kanalu.';
+
 export async function processReadySocialPosts({
     limit,
 }: {
     limit: number;
 }): Promise<ProcessReadySocialPostsResult> {
     const readyPosts = await listReadySocialPosts({ limit });
+    let processed = 0;
     let failed = 0;
     for (const post of readyPosts) {
         const result = await submitSocialPost(post);
+        if (!result) continue;
+        processed += 1;
         if (!result.ok) failed += 1;
     }
 
-    return {
-        processed: readyPosts.length,
-        failed,
-    };
+    return { processed, failed };
 }
 
 export async function submitSocialPost(
-    post: SelectSocialPost,
-): Promise<SubmitSocialPostResult> {
+    candidate: SelectSocialPost,
+): Promise<SubmitSocialPostResult | null> {
+    const post = await claimSocialPost({
+        id: candidate.id,
+        source: candidate.status === 'created' ? 'immediate' : 'queue',
+    });
+    if (!post) return null;
     try {
-        await updateSocialPostStatus({
-            id: post.id,
-            status: 'submitting',
-        });
-
         const adapter = createSocialProviderAdapter(post.provider);
         const configError = adapter.validateConfig({
             providerAccountKey: post.providerAccountKey,
@@ -84,11 +89,17 @@ export async function submitSocialPost(
         });
 
         if (!providerResult.ok) {
+            const uncertain =
+                providerResult.code === 'provider_unavailable' ||
+                providerResult.code === 'unknown_error';
+            const message = uncertain
+                ? `${providerResult.message} ${uncertainMessage}`
+                : providerResult.message;
             await updateSocialPostStatus({
                 id: post.id,
                 status: 'failed',
                 failureCode: providerResult.code,
-                failureMessage: providerResult.message,
+                failureMessage: message,
                 failureMetadata: sanitizeProviderErrorDetails(
                     providerResult.details,
                 ),
@@ -97,7 +108,8 @@ export async function submitSocialPost(
             return {
                 ok: false,
                 errorCode: 'provider_error',
-                message: providerResult.message,
+                message,
+                uncertain,
                 socialPostId: post.id,
                 status: 'failed',
             };
@@ -125,18 +137,21 @@ export async function submitSocialPost(
             providerPermalink: providerResult.permalink || null,
         };
     } catch (error) {
+        // A final status update can commit even if its response was lost.
         await updateSocialPostStatus({
             id: post.id,
+            expectedStatus: 'submitting',
             status: 'failed',
             failureCode: 'unexpected_publish_error',
-            failureMessage: 'Neočekivana greška tijekom slanja objave.',
+            failureMessage: uncertainMessage,
             failureMetadata: sanitizeUnexpectedErrorDetails(error),
         });
 
         return {
             ok: false,
             errorCode: 'internal_error',
-            message: 'Objava nije uspješno poslana zbog neočekivane greške.',
+            uncertain: true,
+            message: uncertainMessage,
             socialPostId: post.id,
             status: 'failed',
         };

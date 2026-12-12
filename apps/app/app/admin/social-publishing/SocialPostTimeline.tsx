@@ -1,8 +1,10 @@
 import { Button } from '@gredice/ui/Button';
+import type { changeSocialPostScheduleAction } from '../../(actions)/socialPublishActions';
 import {
     belongsToAccount,
     type PublishingAccount,
     type PublishingFeed,
+    type PublishingPost,
     publishingHref,
 } from './publishingModel';
 import { SocialPostCard } from './SocialPostCard';
@@ -19,9 +21,13 @@ const clock = new Intl.DateTimeFormat('hr-HR', {
 export function SocialPostTimeline({
     accounts,
     feed,
+    onCopy,
+    changeSchedule,
 }: {
     accounts: PublishingAccount[];
     feed: PublishingFeed;
+    onCopy: (post: PublishingPost) => void;
+    changeSchedule: typeof changeSocialPostScheduleAction;
 }) {
     const { account, view, page, pages, posts } = feed;
     const days = Map.groupBy(posts, (post) => day.format(post.time));
@@ -48,6 +54,8 @@ export function SocialPostTimeline({
                                     </time>
                                     <SocialPostCard
                                         post={post}
+                                        onCopy={onCopy}
+                                        changeSchedule={changeSchedule}
                                         account={accounts.find((item) =>
                                             belongsToAccount(post, item),
                                         )}

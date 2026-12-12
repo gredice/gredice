@@ -57,7 +57,7 @@ existing behaviour; the API's authoritative rotation validator is unchanged.
 
 | Role | sRGB albedo (on screen) |
 | --- | --- |
-| Timber / frame | `#905935` / `#764024`, shared wood |
+| Timber / frame | `#9d6a28` / `#855224`, [shared timber](../GAME_ART.md#timber) |
 | Wheel band and axle | `#555C6E` (iron `#8A95B5`) |
 | Pumpkins / cream pumpkin | `#98522A` / `#9D9380` (pumpkin `#F0803A` / cream `#F2E4C6`) |
 | Stems | `#3E7A2C` (crop leaf `#5FC93A`) |
