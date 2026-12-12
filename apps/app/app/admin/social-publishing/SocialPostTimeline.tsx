@@ -1,0 +1,101 @@
+import { Button } from '@gredice/ui/Button';
+import {
+    belongsToAccount,
+    type PublishingAccount,
+    type PublishingFeed,
+    publishingHref,
+} from './publishingModel';
+import { SocialPostCard } from './SocialPostCard';
+
+const day = new Intl.DateTimeFormat('hr-HR', {
+    dateStyle: 'full',
+    timeZone: 'Europe/Zagreb',
+});
+const clock = new Intl.DateTimeFormat('hr-HR', {
+    timeStyle: 'short',
+    timeZone: 'Europe/Zagreb',
+});
+
+export function SocialPostTimeline({
+    accounts,
+    feed,
+}: {
+    accounts: PublishingAccount[];
+    feed: PublishingFeed;
+}) {
+    const { account, view, page, pages, posts } = feed;
+    const days = Map.groupBy(posts, (post) => day.format(post.time));
+    return (
+        <div className="mx-auto max-w-3xl space-y-8 py-6">
+            {Array.from(days, ([date, rows]) => (
+                <section key={date} className="space-y-4">
+                    <h2 className="text-sm font-semibold first-letter:uppercase">
+                        {date}
+                    </h2>
+                    <ul className="space-y-4">
+                        {rows.map((post) => {
+                            const { time } = post;
+                            return (
+                                <li
+                                    key={post.id}
+                                    className="grid gap-1.5 @lg/publishing:grid-cols-[4rem_minmax(0,1fr)] @lg/publishing:gap-4"
+                                >
+                                    <time
+                                        dateTime={time.toISOString()}
+                                        className="text-sm font-medium tabular-nums text-muted-foreground @lg/publishing:pt-4"
+                                    >
+                                        {clock.format(time)}
+                                    </time>
+                                    <SocialPostCard
+                                        post={post}
+                                        account={accounts.find((item) =>
+                                            belongsToAccount(post, item),
+                                        )}
+                                    />
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            ))}
+            {pages > 1 && (
+                <nav
+                    aria-label="Stranice objava"
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                >
+                    <span className="text-muted-foreground">
+                        {page} / {pages}
+                    </span>
+                    <div className="flex gap-2">
+                        {page > 1 && (
+                            <Button
+                                href={publishingHref(
+                                    account?.id,
+                                    view.key,
+                                    page - 1,
+                                )}
+                                size="sm"
+                                variant="outlined"
+                            >
+                                Prethodna
+                            </Button>
+                        )}
+                        {page < pages && (
+                            <Button
+                                href={publishingHref(
+                                    account?.id,
+                                    view.key,
+                                    page + 1,
+                                )}
+                                size="sm"
+                                variant="outlined"
+                            >
+                                Sljedeća
+                            </Button>
+                        )}
+                    </div>
+                </nav>
+            )}
+        </div>
+    );
+}
