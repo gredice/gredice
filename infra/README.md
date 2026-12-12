@@ -8,7 +8,7 @@ Terraform 1.17.3 manages production from independent roots. [Declarative imports
 | --- | --- | --- |
 | [access](access/) | Reviewed infrastructure environment, Azure identity, federation and grants, GitHub main ruleset, status webhook, Storybook and Google Play release environments, branch policies, deployment mode and Android certificate fingerprints | Operator only. Signing material, webhook secret, Play version counter and auto-created deployment environments stay with their owners. |
 | [backend](backend/) | Dedicated state resource group, storage account, Blob service, container and operator role | Operator only. Bootstrap and disaster recovery require independent Azure access. |
-| [azure](azure/) | Existing shared resource group, Communication Services, Email Communication Services, two domains and four senders | Table Storage is staged and disabled. |
+| [azure](azure/) | Existing shared resource group, Communication Services, Email Communication Services, two domains and four senders, dedicated status Table Storage, identities and grants | Weather storage stays disabled. |
 | [vercel](vercel/) | Nine projects, ten custom domains, retention, analytics, delivery firewall, three Blob stores, six Blob links, two Edge Config stores, seven Garden flag definitions and their rollout configurations, Neon installation, 21 Marketplace links, Storybook OIDC and live log drain | Deployments, generated Hypertune content, app secrets, preview resources, cron schedules in app configuration and unrelated Arbi projects stay with their owners. |
 | [checkly](checkly/) | Six production API checks and the email alert channel | Private destination address lives in the inventory. |
 | [neon](neon/) | The storage project, root branch, compute settings, default database and role | Vercel owns preview branches. Database schema and migrations remain in packages/storage. |
@@ -120,6 +120,14 @@ rmdir "$work"
 ```
 
 Resolve any diff against the provider first. Do not apply a DNS change to make an import pass.
+
+## Availability storage
+
+[Status storage](azure/status.tf) lives in `gredicestatus`, separate from
+`gredicetfstate`. Only the production status project can exchange Vercel
+OIDC for the table reader and writer identities. A separate Azure observer
+has read access to that table. See the [status runbook](../apps/status/README.md#availability-rollout)
+for settings, retention, verification and rollback.
 
 ## Weather migration
 
