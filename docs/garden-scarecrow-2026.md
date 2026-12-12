@@ -46,7 +46,7 @@ publication. Runtime registration remains available for already-owned items.
 
 | Role | sRGB albedo (on screen) | Roughness / metalness |
 | --- | --- | --- |
-| Timber | `#905935`, shared wood | 0.55 / 0 |
+| Timber | `#9d6a28` (light timber `#f2a53a`) | 0.55 / 0 |
 | Straw | `#9D833B` (hay `#F2CB5A`) | 0.8 / 0 |
 | Linen | `#9D9380` (cream `#F2E4C6`) | 0.8 / 0 |
 | Shirt | `#2C5B98` (enamel blue `#3F8FF0`) | 0.8 / 0 |

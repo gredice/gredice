@@ -12,12 +12,12 @@ import {
     birdHouseRoofRoughness,
 } from './birdHousePalette';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
-import { defaultGameWoodColor } from './woodPalette';
+import { defaultGameWoodColor, gameWoodRoughness } from './woodPalette';
 
 const birdHouseWoodMaterial = {
     color: defaultGameWoodColor,
     metalness: 0,
-    roughness: 0.9,
+    roughness: gameWoodRoughness,
     side: DoubleSide,
 };
 

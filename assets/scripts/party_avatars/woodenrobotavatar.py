@@ -37,10 +37,10 @@ PORTRAIT = "wooden-robot"  # packages/ui/src/Avatar/assets/<PORTRAIT>.webp
 FROM_SCRATCH = True
 
 COLOURS = {
-    "Wood": ("#e9aa48", 0.6),  # honey wood: the game's light timber, a little paler
-    "WoodLight": ("#f2bd68", 0.6),  # the face panel, the crown plate and the chest plate: end grain
-    "WoodDark": ("#bf6e2e", 0.6),  # plank strips, bolts, hips, hands and feet
-    "Dowel": ("#8e4f2e", 0.6),  # joints, neck, hubs and brows
+    "Wood": ("#e9aa48", 0.55),  # honey wood: the game's light timber, a little paler
+    "WoodLight": ("#f2bd68", 0.55),  # the face panel, the crown plate and the chest plate: end grain
+    "WoodDark": ("#bf6e2e", 0.55),  # plank strips, bolts, hips, hands and feet
+    "Dowel": ("#8e4f2e", 0.55),  # joints, neck, hubs and brows
     "Rosy": ("#f08a4c", 0.6),
     "Moss": ("#93b83a", 0.6),  # olive, apart from the sprout's leaf green
     "Leaf": ("#43b93a", 0.5),  # the game's canopy green

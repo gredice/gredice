@@ -25,6 +25,9 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import party_style  # noqa: E402
+
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 TEXTURES_DIR = Path(__file__).resolve().parents[1] / "game-textures"
 
@@ -1034,9 +1037,8 @@ def restyle_birdhouse():
 
     # BirdHouse.tsx paints the walls wood, the roof red and the ridge cream.
     # The file carries the same colours, so the asset is right on its own
-    # in viewers and the block renderer: the walls use the light wood, and
-    # the roof material (old name, a near-black placeholder) takes the roof
-    # red of entities/birdHousePalette.ts.
+    # in viewers and the block renderer. Both legacy wood slots now use
+    # the default plank. The roof takes the red of birdHousePalette.ts.
     walls = bpy.data.objects["Birdhouse_Cabin_Walls"]
     light_wood = bpy.data.materials["BH_flat_light_wood"]
     for slot in walls.material_slots:
@@ -1089,6 +1091,7 @@ def main():
         path = ASSETS_DIR / file_name
         bpy.ops.wm.open_mainfile(filepath=str(path))
         apply_palette(file_name)
+        party_style.apply_timber_palette(path.stem)
         restyle = RESTYLERS.get(file_name)
         if restyle:
             restyle()

@@ -3,16 +3,16 @@
   "publicationIssue": 5000,
   "source": {
     "path": "assets/game-assets/HarvestWheelbarrow.blend",
-    "bytes": 163870,
-    "sha256": "a178734b065cf9c64035ff6d5f97c5c93c5fffdd9a6989cfde284653335f9da0"
+    "bytes": 162361,
+    "sha256": "3f7b4499eca0d83372958a8ac316719152950f3c5a021b73fc9d957b08128930"
   },
   "models": [
     {
       "name": "HarvestWheelbarrow",
       "path": "apps/garden/public/assets/models/HarvestWheelbarrow.glb",
       "bytes": 104908,
-      "sha256": "7a83ade0324696e72562bd745f6681709d4e0156c21b5aebe2993cf55027c3c8",
-      "url": "https://vrt.gredice.com/assets/models/HarvestWheelbarrow.glb?v=7a83ade03246",
+      "sha256": "d03c44a680a4edf8a79d179781f3288e02c3f3a752c2566cba9ad910e5c7789a",
+      "url": "https://vrt.gredice.com/assets/models/HarvestWheelbarrow.glb?v=d03c44a680a4",
       "triangles": 4824,
       "meshCount": 6,
       "materialCount": 6
@@ -45,53 +45,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow.webp",
-          "bytes": 28044,
-          "sha256": "b52cf31eb8832d0d422fee970485b1bd314ffd96e741e46e9e323b9afff59782"
+          "bytes": 28366,
+          "sha256": "c66d582f87743b03ac2694966cfe3d2a8080c0b940c28c9241c7425a5c4fabbc"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_1.webp",
-          "bytes": 21146,
-          "sha256": "028f03e5bfd743a5ff88b59b10c91715316633d15fecb5fb70f7d68299ebe0f7"
+          "bytes": 21838,
+          "sha256": "fe438c32c40e09e96a6c7be6488ced0ae189244a38357cfcdfa08be84a61ac39"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_2.webp",
-          "bytes": 28044,
-          "sha256": "b52cf31eb8832d0d422fee970485b1bd314ffd96e741e46e9e323b9afff59782"
+          "bytes": 28366,
+          "sha256": "c66d582f87743b03ac2694966cfe3d2a8080c0b940c28c9241c7425a5c4fabbc"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_3.webp",
-          "bytes": 25208,
-          "sha256": "ac21cc650fa19dcd792627e037ad8f82369e15916ffdef915b2646a213ae9071"
+          "bytes": 25482,
+          "sha256": "0dfc95259d0aed2116596bcedff527ea6e453e1e5ceaa8bd2bed2865b6394721"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_4.webp",
-          "bytes": 22472,
-          "sha256": "3a88b456fd4d45533ea531419555589d68c56e5e0319f188cfdbaee2e2796cfb"
+          "bytes": 23224,
+          "sha256": "9d5f71e3facb0b95fb4aa938f68fe6e9b5b8a0625560a0e9a050c299b7f82d51"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow.webp",
-          "bytes": 4272,
-          "sha256": "31c1cb8b253c04db16d261c1a7d3fc151fdc7b4d3893cb9d1dad1cae249b6bf7"
+          "bytes": 4484,
+          "sha256": "71a247f6fa4a4bd19dc791a5d46f9e8a2943a5a77965757cac421fc71c55cd88"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_1.webp",
-          "bytes": 4272,
-          "sha256": "31c1cb8b253c04db16d261c1a7d3fc151fdc7b4d3893cb9d1dad1cae249b6bf7"
+          "bytes": 4484,
+          "sha256": "71a247f6fa4a4bd19dc791a5d46f9e8a2943a5a77965757cac421fc71c55cd88"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_2.webp",
-          "bytes": 4208,
-          "sha256": "9afcb5d9083a41a254645c7b209d6c93500591ac82d199aa173042bc62d30e8d"
+          "bytes": 4532,
+          "sha256": "ba9f788d5c45778c65defe9cce4e6a33cf3454e09eaba713372c12602d8ec45c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_3.webp",
-          "bytes": 4740,
-          "sha256": "e716ea81eae7f0057fafef3c07ce1b9339f27aac63e4fe030609e6e01f8985f7"
+          "bytes": 4800,
+          "sha256": "d223e0d3b8dd9700d85fab985e7bd17561d7fa95fc5e7cab7246c3b8875756de"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_4.webp",
-          "bytes": 4208,
-          "sha256": "38a7ab90a5e3ccf27e336cd712f9b7d3ee18f848d511cc8efe0de5decd3f29c1"
+          "bytes": 4256,
+          "sha256": "123e49b5953d8572b326cbcba8e44ff5df912c3e7f8dfd0a84569bcb8ef6f30f"
         }
       ]
     }

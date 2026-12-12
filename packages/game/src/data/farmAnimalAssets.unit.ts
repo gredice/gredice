@@ -219,18 +219,8 @@ describe('farm animal assets', () => {
             0x62 / 255,
             0x68 / 255,
         ]);
-        // Home timber uses the shared walkway wood, defaultGameWoodColor
-        // (assets/scripts/party-pass-homes.py).
-        assertLinearMaterial('ChickenCoop', 'Material.ChickenCoop.Oak', [
-            0x87 / 255,
-            0x56 / 255,
-            0x27 / 255,
-        ]);
-        assertLinearMaterial('PigletPen', 'Material.PigletPen.Oak', [
-            0x87 / 255,
-            0x56 / 255,
-            0x27 / 255,
-        ]);
+        // timberAssetPalette.unit.ts checks ChickenCoop and PigletPen
+        // against the same linear plank factors as every other home.
         // Sheep wool: screen_to_albedo('#f2ddbe') as 8-bit sRGB
         // (assets/scripts/party_animals/sheep.py).
         assertLinearMaterial('Sheep', 'Material.Sheep.Wool', [
