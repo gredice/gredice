@@ -650,7 +650,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "7a465f0ef584a1b94381b3cf7c5b1567fd7039fe170b3830d2e04aa2f2cadb4c"
+                "sha256": "a74ceadc8d3a43942f6b0d0c8fa98ed3dbbc8bac96e2618a0012420cfed671dd"
             },
             {
                 "path": "packages/game/src/entities/GardenScarecrow.tsx",
@@ -674,7 +674,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "158823d35f42f6f626f9791b5379da6a03bede655de3d0733f70e467c3be8b28"
+                "sha256": "bfa313078d0d9fe2632d740b6076d69824c45e3c8ed2dc2d4911fab4732798e3"
             },
             {
                 "path": "packages/game/src/entities/entityNameMap.ts",
@@ -698,7 +698,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
-                "sha256": "00678b802ff3f99651867cb607df11e2d269d610ed539f3ce0595c4074adb542"
+                "sha256": "8c9c16fa35eb9d0afa61d53abecef9b92bc641eb6d07ec1aa3f190760bba0d1b"
             },
             {
                 "path": "packages/game/src/entities/helpers/nightGardenLight.ts",
@@ -734,7 +734,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "c22dd8215cc2282b9c892875ffd10bf6855ec473816f9c1fc5ee060f71031ec9"
+                "sha256": "8a7e572a377d6bee0534cfc5b4b5eaa0d6b027f545ffe8f64cc235d3752947cc"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -742,7 +742,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "dcf2c51b35b69e99fa0df40e230399072c2864b2c8469a4bb980baa1099da1ed"
+                "sha256": "c1d16e0e87b7ad4fbd8d27fa96e2344fb3726380e41794aae8d753aafae6ed16"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -770,7 +770,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "6a889eea1a9bb71e25142f7dd389cf37ff33e44f238751a220179b4869567cba"
+                "sha256": "c8badc1a79feb7896ac85d2e6fbe7469e53de821de8d710dd3bfd531e1c129e3"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -794,7 +794,7 @@
             },
             {
                 "path": "packages/game/src/utils/useGameGLTF.ts",
-                "sha256": "d387e6726072d1edb7213cae71c793852c2533bee3e9dd68b38ad4e17f666a9b"
+                "sha256": "00a03a261afc5e8d3f5a936641aa04e5089216b9558d21a4cf9533cbe44ae2c5"
             },
             {
                 "path": "packages/game/tests/AutumnArrangementFixture.tsx",
@@ -822,7 +822,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "697a08d48953005d2b386527b924b1db3ac9772d40a3274430960fb60b2f205c"
+                "sha256": "f0612e2fc5d68f3e4fb6be2d7c140a0911d04172576bbc956651bf9c7c5363ac"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -830,7 +830,7 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "4695d108e3522757616852e22b5bf0e7e69b9c1e82dae8b9d971be6471087099"
+                "sha256": "585b2a20766b3c93d84049af4fb4a13afd866a419c67a032eaad1024a72daef1"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
@@ -878,7 +878,7 @@
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
-                "sha256": "e471df37b5724e68ba049ac31363cfcd5c778d8dfd77d75f0372a0781ff65279"
+                "sha256": "fffba5749856c2a9e03dee5a5faed912169d3c2abbfab6b1f45952749e474de7"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
@@ -926,7 +926,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnPropWind.ts",
-                "sha256": "6553eb0e1df5a13408cd20d3c862890836ba9890694ae7d924025d5ba56ee79a"
+                "sha256": "8077ef3b9d28f16259f5c4d7b712451803d78f2e0da76e183b9d8b1ff42d4b8f"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
@@ -1598,7 +1598,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "7a465f0ef584a1b94381b3cf7c5b1567fd7039fe170b3830d2e04aa2f2cadb4c"
+                "sha256": "a74ceadc8d3a43942f6b0d0c8fa98ed3dbbc8bac96e2618a0012420cfed671dd"
             },
             {
                 "path": "packages/game/src/entities/FallenLog.tsx",
@@ -1618,7 +1618,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "158823d35f42f6f626f9791b5379da6a03bede655de3d0733f70e467c3be8b28"
+                "sha256": "bfa313078d0d9fe2632d740b6076d69824c45e3c8ed2dc2d4911fab4732798e3"
             },
             {
                 "path": "packages/game/src/entities/WoodlandMushrooms.tsx",
@@ -1646,7 +1646,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
-                "sha256": "00678b802ff3f99651867cb607df11e2d269d610ed539f3ce0595c4074adb542"
+                "sha256": "8c9c16fa35eb9d0afa61d53abecef9b92bc641eb6d07ec1aa3f190760bba0d1b"
             },
             {
                 "path": "packages/game/src/entities/helpers/nightGardenLight.ts",
@@ -1682,7 +1682,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "c22dd8215cc2282b9c892875ffd10bf6855ec473816f9c1fc5ee060f71031ec9"
+                "sha256": "8a7e572a377d6bee0534cfc5b4b5eaa0d6b027f545ffe8f64cc235d3752947cc"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -1690,7 +1690,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "dcf2c51b35b69e99fa0df40e230399072c2864b2c8469a4bb980baa1099da1ed"
+                "sha256": "c1d16e0e87b7ad4fbd8d27fa96e2344fb3726380e41794aae8d753aafae6ed16"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -1718,7 +1718,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "6a889eea1a9bb71e25142f7dd389cf37ff33e44f238751a220179b4869567cba"
+                "sha256": "c8badc1a79feb7896ac85d2e6fbe7469e53de821de8d710dd3bfd531e1c129e3"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -1742,7 +1742,7 @@
             },
             {
                 "path": "packages/game/src/utils/useGameGLTF.ts",
-                "sha256": "d387e6726072d1edb7213cae71c793852c2533bee3e9dd68b38ad4e17f666a9b"
+                "sha256": "00a03a261afc5e8d3f5a936641aa04e5089216b9558d21a4cf9533cbe44ae2c5"
             },
             {
                 "path": "packages/game/tests/AutumnArrangementFixture.tsx",
@@ -1770,7 +1770,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "697a08d48953005d2b386527b924b1db3ac9772d40a3274430960fb60b2f205c"
+                "sha256": "f0612e2fc5d68f3e4fb6be2d7c140a0911d04172576bbc956651bf9c7c5363ac"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -1778,7 +1778,7 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "4695d108e3522757616852e22b5bf0e7e69b9c1e82dae8b9d971be6471087099"
+                "sha256": "585b2a20766b3c93d84049af4fb4a13afd866a419c67a032eaad1024a72daef1"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
@@ -1826,7 +1826,7 @@
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
-                "sha256": "e471df37b5724e68ba049ac31363cfcd5c778d8dfd77d75f0372a0781ff65279"
+                "sha256": "fffba5749856c2a9e03dee5a5faed912169d3c2abbfab6b1f45952749e474de7"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
@@ -2551,7 +2551,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "7a465f0ef584a1b94381b3cf7c5b1567fd7039fe170b3830d2e04aa2f2cadb4c"
+                "sha256": "a74ceadc8d3a43942f6b0d0c8fa98ed3dbbc8bac96e2618a0012420cfed671dd"
             },
             {
                 "path": "packages/game/src/entities/GardenTeaTable.tsx",
@@ -2567,7 +2567,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "158823d35f42f6f626f9791b5379da6a03bede655de3d0733f70e467c3be8b28"
+                "sha256": "bfa313078d0d9fe2632d740b6076d69824c45e3c8ed2dc2d4911fab4732798e3"
             },
             {
                 "path": "packages/game/src/entities/entityNameMap.ts",
@@ -2591,7 +2591,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
-                "sha256": "00678b802ff3f99651867cb607df11e2d269d610ed539f3ce0595c4074adb542"
+                "sha256": "8c9c16fa35eb9d0afa61d53abecef9b92bc641eb6d07ec1aa3f190760bba0d1b"
             },
             {
                 "path": "packages/game/src/entities/helpers/nightGardenLight.ts",
@@ -2627,7 +2627,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "c22dd8215cc2282b9c892875ffd10bf6855ec473816f9c1fc5ee060f71031ec9"
+                "sha256": "8a7e572a377d6bee0534cfc5b4b5eaa0d6b027f545ffe8f64cc235d3752947cc"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -2635,7 +2635,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "dcf2c51b35b69e99fa0df40e230399072c2864b2c8469a4bb980baa1099da1ed"
+                "sha256": "c1d16e0e87b7ad4fbd8d27fa96e2344fb3726380e41794aae8d753aafae6ed16"
             },
             {
                 "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -2663,7 +2663,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "6a889eea1a9bb71e25142f7dd389cf37ff33e44f238751a220179b4869567cba"
+                "sha256": "c8badc1a79feb7896ac85d2e6fbe7469e53de821de8d710dd3bfd531e1c129e3"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -2687,7 +2687,7 @@
             },
             {
                 "path": "packages/game/src/utils/useGameGLTF.ts",
-                "sha256": "d387e6726072d1edb7213cae71c793852c2533bee3e9dd68b38ad4e17f666a9b"
+                "sha256": "00a03a261afc5e8d3f5a936641aa04e5089216b9558d21a4cf9533cbe44ae2c5"
             },
             {
                 "path": "packages/game/tests/AutumnArrangementFixture.tsx",
@@ -2719,7 +2719,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "697a08d48953005d2b386527b924b1db3ac9772d40a3274430960fb60b2f205c"
+                "sha256": "f0612e2fc5d68f3e4fb6be2d7c140a0911d04172576bbc956651bf9c7c5363ac"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -2727,7 +2727,7 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "4695d108e3522757616852e22b5bf0e7e69b9c1e82dae8b9d971be6471087099"
+                "sha256": "585b2a20766b3c93d84049af4fb4a13afd866a419c67a032eaad1024a72daef1"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
@@ -2775,7 +2775,7 @@
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
-                "sha256": "e471df37b5724e68ba049ac31363cfcd5c778d8dfd77d75f0372a0781ff65279"
+                "sha256": "fffba5749856c2a9e03dee5a5faed912169d3c2abbfab6b1f45952749e474de7"
             },
             {
                 "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
