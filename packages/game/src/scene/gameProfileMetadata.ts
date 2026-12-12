@@ -4,6 +4,7 @@ import type { GameCameraSnapshot } from '../controls/GameCameraRigApi';
 import type { FaunaSimulationProfileStats } from '../entities/animals/faunaSimulationProfile';
 import type { FaunaWorldStats } from '../entities/animals/faunaWorld';
 import type { PlantInstanceBufferMetricsSnapshot } from '../generators/plant/lib/plantInstanceBufferMetrics';
+import type { PlantSpriteAtlas } from '../generators/plant/lib/plantSpriteAtlas';
 import type { CameraFrame } from '../spatial/cameraFrame';
 import type { GardenSpatialIndex } from '../spatial/GardenSpatialIndex';
 import type { ChunkCompilerMetrics } from './compiler/chunkCompilerMetrics';
@@ -495,6 +496,8 @@ export type GameProfileMetadata = {
     generatedPlantProfile?: GeneratedPlantProfileSnapshot | null;
     generatedPlantRenderBatchCount?: number;
     generatedPlantRenderNearInstanceCount?: number;
+    generatedPlantSpriteInstanceCount?: number;
+    generatedPlantSpriteAtlas?: ReturnType<PlantSpriteAtlas['getStats']>;
     generatedPlantVisibleFieldCount?: number;
     generatedPlantVisibleInstanceCount?: number;
     gameCameraSnapshot?: GameCameraSnapshot;

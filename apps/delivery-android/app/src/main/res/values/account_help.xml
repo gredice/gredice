@@ -1,0 +1,7 @@
+<resources>
+    <item type="id" name="account_help" />
+    <item type="id" name="pair_android_auto" />
+    <string name="privacy_and_deletion">Privatnost i brisanje računa</string>
+    <string name="privacy_offline">Za brisanje računa Gredice i povezanih podataka pošaljite zahtjev na kontakt@gredice.com. Nemojte slati zaporku ili kod za prijavu. Pojedinosti potražite na dostava.gredice.com/privatnost.</string>
+    <string name="pairing_browser_required">Za povezivanje s aplikacijom potreban je preglednik. Omogućite preglednik pa pokušajte ponovno.</string>
+</resources>

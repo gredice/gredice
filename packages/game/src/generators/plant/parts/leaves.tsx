@@ -106,8 +106,8 @@ export function Leaves({
                 return;
             }
 
-            mesh.geometry.setAttribute('leafInstanceColor', colorAttribute);
-            mesh.geometry.setAttribute('instanceSwayPhase', swayPhase);
+            geometry.setAttribute('leafInstanceColor', colorAttribute);
+            geometry.setAttribute('instanceSwayPhase', swayPhase);
             if (packed) {
                 copyPackedStaticInstanceMatrices(
                     mesh,
@@ -153,6 +153,7 @@ export function Leaves({
         bounds,
         colors,
         fallbackColor,
+        geometry,
         leafInstanceColor,
         matrices,
         packed,
