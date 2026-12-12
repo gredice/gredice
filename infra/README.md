@@ -12,7 +12,7 @@ Terraform 1.17.3 manages production from independent roots. [Declarative imports
 | [vercel](vercel/) | Nine linked projects, ten custom domains, retention, analytics, two Blob stores, five Blob links, two Edge Config stores, 21 Marketplace connections, Storybook OIDC and live log drain | Deployments, feature values, crons in app configuration, app secrets, preview resources and the unrelated Arbi projects stay with their existing owners. |
 | [checkly](checkly/) | Six production API checks and the email alert channel | Private destination address lives in the inventory. |
 | [neon](neon/) | The storage project, root branch, compute settings, default database and role | Vercel owns preview branches. Database schema and migrations remain in packages/storage. |
-| [cloudflare](cloudflare/) | Pending adoption of gredice.com, eligible DNS records, the EU R2 bucket and its CDN domain | Exclude provider-managed records, Arbi and stored objects. See below. |
+| [cloudflare](cloudflare/) | gredice.com, 48 DNS records at adoption, the EU R2 bucket and its CDN domain | R2 owns the CDN DNS record. Arbi, other provider-managed records and stored objects are excluded. |
 
 The Vercel Marketplace links cover Neon, both Upstash stores, Checkly and PostHog. Upstash database settings, PostHog project settings, billing, payment settings and third-party accounts are outside this baseline. The unlinked Vercel project and disconnected TUNE store are excluded. The provider rejects the existing uppercase TUNE name. Vercel generates connection credentials and manages the production ACS secret for the API and admin app.
 
@@ -59,9 +59,13 @@ The identity uses [GitHub OIDC](https://learn.microsoft.com/en-us/azure/develope
 
 For other stacks configure dedicated environment secrets named `INFRA_` plus each provider variable above. The workflow fails closed when credentials are missing. Never copy interactive CLI sessions into GitHub. No background job applies production changes on merge.
 
-## Cloudflare adoption
+## Cloudflare
 
-Use a scoped token with Zone Read, DNS Read and R2 metadata read access. An R2 object key or a dashboard login cannot authenticate the Terraform provider. The helper uses read-only API requests, verifies the EU bucket binding, paginates DNS and refuses unsupported types. Review the file privately before uploading it. Keep TXT values and private comments out of Git. The web targets and TTLs in [dns.tf](cloudflare/dns.tf) are explicit. Remaining records use the approved snapshot until described in code.
+For routine checks, use `bash infra/run.sh cloudflare plan` with the existing Azure inventory. Scope Zone Read and DNS Read to `gredice.com`. Cloudflare's [Workers R2 Storage Read](https://developers.cloudflare.com/r2/api/tokens/#permission-groups) permission covers bucket configuration and also allows reading and listing objects across the account. Bucket item credentials alone cannot read the configuration. The read-only token cannot apply changes.
+
+The web targets and TTLs in [dns.tf](cloudflare/dns.tf) are explicit. Remaining records use the approved snapshot until described in code. Keep TXT values and private comments out of Git. Leave `force_destroy` unset on the R2 bucket. It defaults to false and the provider imports it as null. Explicitly setting false adds a state update that the import policy rejects.
+
+The following steps are for initial adoption only. The helper verifies the EU bucket binding, paginates DNS and refuses unsupported types. Review the file privately before uploading it. Never replace the reviewed inventory with a live snapshot to resolve drift.
 
 ```sh
 work=$(mktemp -d)
