@@ -55,6 +55,16 @@ const canceled = {
     header: 'Radnja je otkazana',
     content: 'Zalijevanje je otkazano zbog kiše. Sredstva su ti vraćena.',
 };
+const note: SelectedRaisedBedGardenNotification = {
+    ...action,
+    id: 'plant-removed',
+    kind: 'fieldOrPlantUpdate',
+    type: 'plant_removed',
+    header: '🧹 Biljka Rajčica mini red cherry je uklonjena!',
+    content:
+        'U gredici Hrabra Jabuka na poziciji 8 biljka Rajčica mini red cherry je uklonjena. Polje je spremno za novu sadnju.',
+    metadata: {},
+};
 
 const meta = {
     title: 'packages/game/HUD/RaisedBedNotifications',
@@ -84,4 +94,18 @@ export const Action: Story = {};
 export const Photo: Story = { args: { notifications: [photo] } };
 export const Gallery: Story = {
     args: { notifications: [photo, action, canceled] },
+};
+export const LongGallery: Story = {
+    args: {
+        notifications: [
+            note,
+            photo,
+            canceled,
+            ...Array.from({ length: 10 }, (_, index) => ({
+                ...action,
+                id: `watering-${index}`,
+                content: `Zaliveno je polje ${index + 1} na gredici Ljupki Vjetar.`,
+            })),
+        ],
+    },
 };

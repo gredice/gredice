@@ -79,6 +79,8 @@ export function RaisedBedNotificationBubbleContent({
     if (!notification) return null;
 
     const multiple = notifications.length > 1;
+    // Keep the indicator clear of both arrow targets on narrow screens.
+    const showDots = notifications.length <= 12;
     const isOperation = isOperationNotification(notification);
     const operation = isOperation
         ? operations?.find(
@@ -147,12 +149,10 @@ export function RaisedBedNotificationBubbleContent({
                 type="button"
                 aria-label={actionLabel}
                 className={cx(
-                    'relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-[19px] p-0 text-left text-inherit focus-visible:outline-3 focus-visible:outline-primary',
-                    multiple && 'min-h-20 rounded-b-none',
-                    mediaUrl &&
-                        (multiple
-                            ? 'h-24 [@media(max-height:740px)]:h-20'
-                            : 'h-[71px]'),
+                    'relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-[19px] p-0 text-center text-inherit focus-visible:outline-3 focus-visible:outline-primary',
+                    multiple &&
+                        'h-24 rounded-b-none [@media(max-height:740px)]:h-20',
+                    mediaUrl && !multiple && 'h-[71px]',
                 )}
                 onClick={handleOpen}
             >
@@ -180,19 +180,26 @@ export function RaisedBedNotificationBubbleContent({
                         ) : null}
                     </>
                 ) : (
-                    <span className="block px-3 py-2 [@media(max-height:740px)]:py-1.5">
-                        <span className="flex min-h-7 items-center gap-2 pr-9">
+                    <span
+                        className={cx(
+                            'block px-3',
+                            multiple
+                                ? 'pt-1.5 pb-0.5'
+                                : 'py-2 [@media(max-height:740px)]:py-1.5',
+                        )}
+                    >
+                        <span className="flex min-h-7 items-center justify-center gap-1.5 px-4">
                             {artwork}
-                            <span className="line-clamp-2 min-w-0 break-words font-extrabold">
+                            <span className="line-clamp-2 min-w-0 text-balance break-words font-extrabold leading-tight">
                                 {notification.header}
                             </span>
                         </span>
                         {showContent ? (
                             <span
                                 className={cx(
-                                    'mt-1 line-clamp-3 break-words text-xs font-medium text-foreground/75',
+                                    'mt-1 line-clamp-3 text-balance break-words text-xs font-medium text-foreground/75',
                                     multiple &&
-                                        'px-1 text-center [@media(max-height:740px)]:line-clamp-2',
+                                        '[@media(max-height:740px)]:line-clamp-2',
                                 )}
                             >
                                 {content}
@@ -205,16 +212,16 @@ export function RaisedBedNotificationBubbleContent({
                 type="button"
                 aria-label={dismissLabel}
                 title="Odbaci"
-                className="absolute right-0 top-0 grid size-11 cursor-pointer place-items-center focus-visible:rounded-full focus-visible:outline-3 focus-visible:outline-primary"
+                className="absolute -right-4 -top-4 grid size-11 cursor-pointer place-items-center focus-visible:rounded-full focus-visible:outline-3 focus-visible:outline-primary"
                 data-raised-bed-notification-dismiss
                 onClick={() => onDismiss(notification)}
             >
                 <BlockOptionsMedallion art="cancel" size="sm" />
             </button>
             {multiple ? (
-                <div className="relative flex h-5 items-center justify-center">
+                <div className="relative flex h-6 items-center justify-center">
                     <GameMedallionButton
-                        className="absolute! -left-7 bottom-0 size-11"
+                        className="absolute! -left-7 top-1/2 size-11 -translate-y-1/2"
                         icon={
                             <span className="text-xl font-extrabold leading-none">
                                 ‹
@@ -225,15 +232,49 @@ export function RaisedBedNotificationBubbleContent({
                         onClick={gallery.previous}
                     />
                     <span
-                        aria-live="polite"
-                        aria-atomic="true"
-                        className="text-xs font-extrabold tabular-nums"
+                        className="flex items-center gap-1.5"
+                        data-notification-progress={showDots ? 'dots' : 'bar'}
                     >
-                        {gallery.index + 1} / {notifications.length}
-                        <span className="sr-only"> {notification.header}</span>
+                        {showDots ? (
+                            notifications.map(({ id }, index) => (
+                                <span
+                                    key={id}
+                                    aria-current={
+                                        index === gallery.index
+                                            ? 'step'
+                                            : undefined
+                                    }
+                                    className="size-1.5 rounded-full bg-foreground/30 aria-[current=step]:h-2 aria-[current=step]:w-5 aria-[current=step]:bg-primary"
+                                />
+                            ))
+                        ) : (
+                            <span className="h-1.5 w-20 overflow-hidden rounded-full bg-foreground/20">
+                                <span
+                                    className="block h-full min-w-1.5 rounded-full bg-primary"
+                                    style={{
+                                        width: `${((gallery.index + 1) / notifications.length) * 100}%`,
+                                    }}
+                                />
+                            </span>
+                        )}
+                        <span
+                            aria-live="polite"
+                            aria-atomic="true"
+                            className={
+                                showDots
+                                    ? 'sr-only'
+                                    : 'text-xs font-extrabold tabular-nums'
+                            }
+                        >
+                            {gallery.index + 1} / {notifications.length}
+                            <span className="sr-only">
+                                {' '}
+                                {notification.header}
+                            </span>
+                        </span>
                     </span>
                     <GameMedallionButton
-                        className="absolute! -right-7 bottom-0 size-11"
+                        className="absolute! -right-7 top-1/2 size-11 -translate-y-1/2"
                         icon={
                             <span className="text-xl font-extrabold leading-none">
                                 ›
