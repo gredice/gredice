@@ -20,7 +20,8 @@
         "./gardenPackGroupPlacementContract": "./src/gardenPackGroupPlacementContract.ts",
         "./gardenBlockBatchPurchaseContract": "./src/gardenBlockBatchPurchaseContract.ts",
         "./autumnActivityContract": "./src/autumnActivityContract.ts",
-        "./adventPhysicalGiftSurveyContract": "./src/adventPhysicalGiftSurveyContract.ts"
+        "./adventPhysicalGiftSurveyContract": "./src/adventPhysicalGiftSurveyContract.ts",
+        "./knowledge": "./src/knowledge.ts"
     },
     "scripts": {
         "clean": "rimraf .turbo dist build out coverage tsconfig.tsbuildinfo",
@@ -76,9 +77,11 @@
         "environment-animals:slug:upsert": "tsx --conditions=react-server --env-file=.env ./scripts/upsertEnvironmentAnimalSlug.ts",
         "blocks:raised-bed:update": "tsx --conditions=react-server --env-file=.env ./scripts/updateRaisedBedBlockEntity.ts",
         "harvest-traces:backfill": "tsx --conditions=react-server --env-file=.env ./scripts/backfillHarvestTraceLinks.ts",
-        "payout-items:backfill": "tsx --conditions=react-server --env-file=.env ./scripts/backfillPayoutRequestItems.ts"
+        "payout-items:backfill": "tsx --conditions=react-server --env-file=.env ./scripts/backfillPayoutRequestItems.ts",
+        "knowledge": "tsx --conditions=react-server ./scripts/knowledge/cli.ts"
     },
     "devDependencies": {
+        "@aws-sdk/client-s3": "3.1184.0",
         "@biomejs/biome": "2.6.9",
         "@electric-sql/pglite": "0.6.1",
         "@gredice/directory-types": "workspace:*",
@@ -86,10 +89,13 @@
         "@neondatabase/serverless": "1.2.2",
         "@types/ws": "8.18.2",
         "@upstash/redis": "1.41.1",
+        "@vercel/blob": "2.9.0",
         "ai": "7.0.187",
+        "csv-parse": "6.1.0",
         "dotenv": "18.0.10",
         "drizzle-kit": "0.31.11",
         "drizzle-orm": "0.45.4",
+        "mdast-util-from-markdown": "2.0.3",
         "openapi-types": "12.1.3",
         "pg": "8.23.1",
         "server-only": "0.0.1",

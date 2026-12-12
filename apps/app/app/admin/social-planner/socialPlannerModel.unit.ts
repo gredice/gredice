@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { KnowledgeItem } from '@gredice/storage/knowledge';
+import { documentDraft } from '../knowledge/knowledgeModel';
+import {
+    changeMonth,
+    createPlan,
+    filterPlans,
+    moveMedia,
+    planHandoff,
+    plannerChannels,
+    plannerDate,
+    plannerDateLabel,
+    planProviders,
+    validPlanCaption,
+} from './socialPlannerModel';
+
+const sample: KnowledgeItem = {
+    ...createPlan('space'),
+    id: 'sample',
+    version: 7,
+    title: 'Čili i rajčice',
+    body: 'Povjerljivo [slika](/api/knowledge/files/a)',
+    tags: ['Jesen'],
+    trashedAt: null,
+    fields: {
+        status: 'review',
+        channels: ['Instagram', 'Facebook', 'Story', 'Lokalni portal'],
+        owner: 'Tomislav',
+        plannedDate: '2026-10-25',
+        media: ['a', 'b'],
+        caption: '  Jutarnja berba  ',
+        properties: { 'Post name': 'Čili' },
+    },
+    updatedAt: new Date(),
+    updatedBy: 'a',
+};
+
+test('editorial dates use real days, reject invalid dates and roll over years', () => {
+    assert.equal(plannerDate('2026-02-29'), '');
+    assert.equal(plannerDate('2028-02-29'), '2028-02-29');
+    assert.equal(plannerDate('2026-04-04T00:00:00Z'), '');
+    assert.equal(plannerDateLabel(undefined), 'Bez datuma');
+    assert.equal(changeMonth('2026-12', 1), '2027-01');
+    assert.equal(changeMonth('2026-01', -1), '2025-12');
+    assert.equal(changeMonth('9999-12', 1), '9999-12');
+});
+
+test('filter respects channel, owner, section, archived state, and Croatian normalization', () => {
+    const filters = {
+        query: 'cili jesen BERBA',
+        status: 'review',
+        channel: 'Instagram',
+        owner: 'Tomislav',
+        sectionId: 'space',
+    };
+    const items: KnowledgeItem[] = [
+        sample,
+        { ...sample, trashedAt: new Date() },
+        { ...sample, kind: 'project' },
+        { ...sample, sectionId: 'other' },
+    ];
+    assert.deepEqual(filterPlans(items, filters), [sample]);
+    for (const key of Object.keys(filters))
+        assert.deepEqual(filterPlans(items, { ...filters, [key]: 'none' }), []);
+    assert.ok(plannerChannels(items).includes('Lokalni portal'));
+});
+
+test('editing preserves imported metadata, version and order without mutating the source', () => {
+    const draft = documentDraft(sample);
+    const media = draft.fields.media ?? [];
+    assert.equal(draft.version, 7);
+    assert.deepEqual(draft.fields.properties, { 'Post name': 'Čili' });
+    assert.deepEqual(moveMedia(media, 1, -1), ['b', 'a']);
+    assert.deepEqual(moveMedia(media, 0, -1), ['a', 'b']);
+    assert.deepEqual(sample.fields.media, ['a', 'b']);
+    assert.equal(createPlan('space', '2026-01-02').fields.status, 'idea');
+});
+
+test('only the designated caption reaches a supported composer on the reviewed version', () => {
+    assert.deepEqual(
+        planProviders(sample.fields.channels).map((p) => p.name),
+        ['instagram', 'facebook'],
+    );
+    assert.deepEqual(planHandoff(sample, true, 'instagram', '7'), {
+        caption: 'Jutarnja berba',
+        provider: 'instagram',
+        postType: 'image',
+    });
+    assert.equal(planHandoff(sample, false, 'facebook', '7'), null);
+    assert.equal(planHandoff(sample, true, 'instagram', '6'), null);
+    assert.equal(planHandoff(sample, true, 'reddit', '7'), null);
+    assert.equal(planHandoff(sample, true, 'story', '7'), null);
+    assert.equal(
+        planHandoff(
+            { ...sample, trashedAt: new Date() },
+            true,
+            'facebook',
+            '7',
+        ),
+        null,
+    );
+    assert.equal(
+        planHandoff({ ...sample, kind: 'page' }, true, 'facebook', '7'),
+        null,
+    );
+    for (const status of ['idea', 'draft', 'published']) {
+        assert.equal(
+            planHandoff(
+                { ...sample, fields: { ...sample.fields, status } },
+                true,
+                'instagram',
+                '7',
+            ),
+            null,
+        );
+    }
+    for (const caption of [
+        '  ',
+        '/api/knowledge/files/example',
+        'https://app.gredice.com/admin/knowledge/a',
+        'notion-file-block://example',
+    ]) {
+        assert.equal(validPlanCaption(caption), false);
+        assert.equal(
+            planHandoff(
+                { ...sample, fields: { ...sample.fields, caption } },
+                true,
+                'instagram',
+                '7',
+            ),
+            null,
+        );
+    }
+});

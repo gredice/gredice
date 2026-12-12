@@ -1,0 +1,296 @@
+import type { KnowledgeItem } from '@gredice/storage/knowledge';
+import { Button } from '@gredice/ui/Button';
+import { buildEventCalendarMonths } from '@gredice/ui/EventCalendar';
+import { IconButton } from '@gredice/ui/IconButton';
+import { Add, ArrowLeft, ArrowRight } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
+import { useState } from 'react';
+import { SocialPlanRow } from './SocialPlanRow';
+import {
+    changeMonth,
+    plannerDate,
+    plannerDateLabel,
+    plannerStatus,
+} from './socialPlannerModel';
+import type { PlanDrag } from './usePlanDrag';
+
+type CalendarProps = {
+    items: KnowledgeItem[];
+    today: string;
+    month: string;
+    onMonth: (month: string) => void;
+    onOpen: (item: KnowledgeItem) => void;
+    onCreate?: (date: string) => void;
+    drag: PlanDrag;
+};
+
+const week = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
+const monthLabel = new Intl.DateTimeFormat('hr-HR', {
+    month: 'long',
+    year: 'numeric',
+});
+
+function monthIndex(month: string) {
+    return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
+}
+
+function closestMonth(items: KnowledgeItem[], month: string) {
+    const current = monthIndex(month);
+    let nearest = '';
+    let distance = Number.POSITIVE_INFINITY;
+    for (const item of items) {
+        const date = plannerDate(item.fields.plannedDate);
+        if (!date) continue;
+        const gap = Math.abs(monthIndex(date) - current);
+        if (gap < distance) {
+            distance = gap;
+            nearest = date.slice(0, 7);
+        }
+    }
+    return nearest;
+}
+
+const eventColor = {
+    neutral: 'bg-muted text-foreground',
+    info: 'bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-100',
+    warning:
+        'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100',
+    success:
+        'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-100',
+};
+
+export function SocialPlanCalendar({
+    items,
+    today,
+    month,
+    onMonth,
+    onOpen,
+    onCreate,
+    drag,
+}: CalendarProps) {
+    const [activeDay, setActiveDay] = useState('');
+    const plans = items.filter((item) =>
+        plannerDate(item.fields.plannedDate).startsWith(month),
+    );
+    const nearest = plans.length ? '' : closestMonth(items, month);
+    const byId = new Map(plans.map((item) => [item.id, item]));
+    // The shared grid builds local day keys. Parse without an offset so a
+    // calendar-only editorial date never shifts when the browser is abroad.
+    const [calendar] = buildEventCalendarMonths({
+        visibleFrom: new Date(`${month}-01T12:00`),
+        entries: plans.map((item) => ({
+            id: item.id,
+            date: `${item.fields.plannedDate}T12:00`,
+            label: item.title,
+        })),
+    });
+    const selectedDay = activeDay.startsWith(month)
+        ? activeDay
+        : (plans.at(-1)?.fields.plannedDate ??
+          (today.startsWith(month) ? today : `${month}-01`));
+    const selectedItems = plans.filter(
+        (item) => item.fields.plannedDate === selectedDay,
+    );
+    return (
+        <section
+            aria-label="Kalendar objava"
+            className="@container/calendar space-y-3"
+        >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1">
+                    <IconButton
+                        title="Prethodni mjesec"
+                        onClick={() => onMonth(changeMonth(month, -1))}
+                    >
+                        <ArrowLeft className="size-4" />
+                    </IconButton>
+                    <input
+                        className="min-w-0 rounded-md border bg-field px-2 py-1 text-sm font-medium"
+                        type="month"
+                        min="1000-01"
+                        max="9999-12"
+                        aria-label="Mjesec"
+                        value={month}
+                        onChange={(event) => {
+                            const next = event.target.value;
+                            if (plannerDate(`${next}-01`)) onMonth(next);
+                        }}
+                    />
+                    <IconButton
+                        title="Sljedeći mjesec"
+                        onClick={() => onMonth(changeMonth(month, 1))}
+                    >
+                        <ArrowRight className="size-4" />
+                    </IconButton>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span
+                        className="text-xs text-muted-foreground"
+                        aria-live="polite"
+                    >
+                        U mjesecu {plans.length}
+                    </span>
+                    {nearest && (
+                        <Button
+                            variant="outlined"
+                            size="sm"
+                            onClick={() => {
+                                setActiveDay('');
+                                onMonth(nearest);
+                            }}
+                        >
+                            Prikaži planove za{' '}
+                            {monthLabel.format(new Date(`${nearest}-01T12:00`))}
+                        </Button>
+                    )}
+                    <Button
+                        variant="outlined"
+                        size="sm"
+                        onClick={() => {
+                            onMonth(today.slice(0, 7));
+                            setActiveDay(today);
+                        }}
+                    >
+                        Danas
+                    </Button>
+                </div>
+            </div>
+            <div className="grid grid-cols-7 overflow-hidden rounded-lg border bg-border gap-px">
+                {week.map((label) => (
+                    <span
+                        key={label}
+                        className="bg-card py-2 text-center text-xs font-medium text-muted-foreground"
+                    >
+                        {label}
+                    </span>
+                ))}
+                {calendar.weeks.flat().map((day, index) => {
+                    if (!day)
+                        return (
+                            <div
+                                key={`${month}-${index < 7 ? 'before' : 'after'}-${week[index % 7]}`}
+                                className="bg-muted"
+                            />
+                        );
+                    const label = plannerDateLabel(day.key);
+                    return (
+                        <div
+                            key={day.key}
+                            {...drag.target('plannedDate', day.key)}
+                            className="min-w-0 bg-card @2xl/calendar:min-h-28 @2xl/calendar:p-1 data-[plan-over]:bg-primary/15"
+                        >
+                            <div className="hidden items-center justify-between @2xl/calendar:flex">
+                                <span
+                                    className={cx(
+                                        'grid size-7 place-items-center rounded-full text-xs tabular-nums',
+                                        day.key === today &&
+                                            'bg-primary font-medium text-primary-foreground',
+                                    )}
+                                >
+                                    {day.dayOfMonth}
+                                </span>
+                                {onCreate && (
+                                    <IconButton
+                                        size="xs"
+                                        title={`Dodaj plan – ${label}`}
+                                        onClick={() => onCreate(day.key)}
+                                    >
+                                        <Add className="size-3.5 text-muted-foreground" />
+                                    </IconButton>
+                                )}
+                            </div>
+                            <div className="hidden space-y-1 @2xl/calendar:block">
+                                {day.entries.map((entry) => {
+                                    const item = byId.get(entry.id);
+                                    if (!item) return null;
+                                    const stage = plannerStatus(item);
+                                    const description = [
+                                        entry.label,
+                                        stage.label,
+                                        item.fields.channels?.join(', '),
+                                        item.fields.owner,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ');
+                                    return (
+                                        <button
+                                            key={entry.id}
+                                            type="button"
+                                            {...drag.source(item)}
+                                            className={cx(
+                                                'w-full rounded-md p-1.5 text-left text-xs hover:underline focus-visible:ring-2 focus-visible:ring-ring [&[draggable=true]]:cursor-grab',
+                                                eventColor[stage.color],
+                                            )}
+                                            title={description}
+                                            aria-label={description}
+                                            onClick={() => onOpen(item)}
+                                        >
+                                            <span className="line-clamp-2 [overflow-wrap:anywhere] font-medium">
+                                                {entry.label}
+                                            </span>
+                                            <span className="block truncate">
+                                                {stage.label}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <button
+                                className={cx(
+                                    'flex min-h-12 w-full flex-col items-center justify-center gap-1 text-sm tabular-nums @2xl/calendar:hidden',
+                                    day.key === selectedDay &&
+                                        'bg-primary text-primary-foreground',
+                                    day.key === today && 'font-bold underline',
+                                )}
+                                type="button"
+                                aria-label={`${label} · planova ${day.entries.length}`}
+                                aria-pressed={day.key === selectedDay}
+                                onClick={() => setActiveDay(day.key)}
+                            >
+                                {day.dayOfMonth}
+                                <span
+                                    className={cx(
+                                        'h-1 w-3 rounded-full',
+                                        day.entries.length > 0 && 'bg-current',
+                                    )}
+                                />
+                            </button>
+                        </div>
+                    );
+                })}
+            </div>
+            <div className="@2xl/calendar:hidden">
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-medium">
+                        {plannerDateLabel(selectedDay)}
+                    </h2>
+                    {onCreate && (
+                        <Button
+                            size="sm"
+                            variant="outlined"
+                            onClick={() => onCreate(selectedDay)}
+                        >
+                            Dodaj plan
+                        </Button>
+                    )}
+                </div>
+                {selectedItems.length === 0 ? (
+                    <p className="p-3 text-center text-sm text-muted-foreground">
+                        Nema planova za taj dan.
+                    </p>
+                ) : (
+                    <ul className="divide-y">
+                        {selectedItems.map((item) => (
+                            <SocialPlanRow
+                                key={item.id}
+                                compact={false}
+                                item={item}
+                                onOpen={onOpen}
+                            />
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </section>
+    );
+}

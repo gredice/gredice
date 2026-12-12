@@ -11,7 +11,9 @@ import { DropdownMenuItem } from '@gredice/ui/Menu';
 import { SplitButton } from '@gredice/ui/SplitButton';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { Suspense } from 'react';
 import { AdminPageHeader } from '../../../../components/admin/navigation';
+import { RelatedKnowledge } from '../../../../components/admin/RelatedKnowledge';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
 import { DocumentationChangeTypeBadge } from './DocumentationChangeTypeBadge';
@@ -213,6 +215,9 @@ export default async function FarmerDocumentationPage({
                 />
             </div>
 
+            <Suspense fallback={null}>
+                <RelatedKnowledge path={KnownPages.FarmerDocumentation} />
+            </Suspense>
             <PayoutPriceDocumentationCard
                 payoutPrices={documentationPackage.payoutPrices}
             />

@@ -1,0 +1,106 @@
+'use client';
+import { Button } from '@gredice/ui/Button';
+import { Input } from '@gredice/ui/Input';
+import Link from 'next/link';
+import { useState, useTransition } from 'react';
+import type { searchKnowledge } from './actions';
+import { kindLabels } from './knowledgeModel';
+
+export function KnowledgeSearch({
+    base,
+    searchAction,
+}: {
+    base: '/admin/knowledge' | '/knowledge';
+    searchAction: typeof searchKnowledge;
+}) {
+    const [query, setQuery] = useState('');
+    const [results, setResults] =
+        useState<Awaited<ReturnType<typeof searchKnowledge>>>();
+    const [error, setError] = useState(false);
+    const [pending, start] = useTransition();
+    function change(next: string) {
+        setQuery(next);
+        setError(false);
+        setResults(undefined);
+    }
+    return (
+        <div className="space-y-2">
+            <form
+                method="post"
+                className="flex min-w-0 flex-wrap gap-2"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (pending || !query.trim()) return;
+                    setError(false);
+                    start(async () => {
+                        try {
+                            setResults(await searchAction(query.trim()));
+                        } catch {
+                            setError(true);
+                        }
+                    });
+                }}
+            >
+                <div className="min-w-32 flex-1">
+                    <Input
+                        type="search"
+                        fullWidth
+                        maxLength={200}
+                        aria-label="Pretraži sve prostore"
+                        placeholder="Naslov, sadržaj ili oznaka…"
+                        value={query}
+                        disabled={pending}
+                        onChange={(event) => change(event.target.value)}
+                    />
+                </div>
+                <Button
+                    type="submit"
+                    variant="outlined"
+                    disabled={pending || !query.trim()}
+                >
+                    {pending ? 'Pretraživanje…' : 'Pretraži'}
+                </Button>
+                {results && (
+                    <Button
+                        type="button"
+                        variant="plain"
+                        disabled={pending}
+                        onClick={() => change('')}
+                    >
+                        Zatvori
+                    </Button>
+                )}
+            </form>
+            {error && (
+                <p role="alert">Pretraga nije uspjela. Pokušajte ponovno.</p>
+            )}
+            {results && (
+                <section className="rounded-lg border p-3">
+                    <h2 className="text-sm font-semibold" aria-live="polite">
+                        Rezultati pretrage · {results.length}
+                    </h2>
+                    <ul className="max-h-80 divide-y overflow-y-auto">
+                        {results.map((row) => (
+                            <li key={row.id}>
+                                <Link
+                                    prefetch={false}
+                                    href={`${base}/${row.id}`}
+                                    className="block rounded py-2 hover:bg-muted [overflow-wrap:anywhere]"
+                                >
+                                    {row.title}
+                                    <div className="text-xs text-muted-foreground">
+                                        {[
+                                            row.section,
+                                            kindLabels[row.kind],
+                                            ...row.tags,
+                                        ].join(' · ')}
+                                    </div>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+        </div>
+    );
+}

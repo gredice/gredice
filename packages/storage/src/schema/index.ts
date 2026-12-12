@@ -15,6 +15,7 @@ export * from './gardenSchema';
 export * from './harvestTraceSchema';
 export * from './inventoryManagementSchema';
 export * from './invoiceSchema';
+export * from './knowledgeSchema';
 export * from './newsletterSchema';
 export * from './notificationSettingsSchema';
 export * from './notificationsSchema';

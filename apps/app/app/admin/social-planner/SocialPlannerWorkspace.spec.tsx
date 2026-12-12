@@ -1,0 +1,300 @@
+import type { KnowledgeItem, KnowledgeSave } from '@gredice/storage/knowledge';
+import { expect, test } from '@playwright/experimental-ct-react';
+import { SocialPlannerWorkspace } from './SocialPlannerWorkspace';
+
+const sample: KnowledgeItem = {
+    kind: 'social',
+    id: 'example',
+    sectionId: 'marketing',
+    version: 7,
+    parentId: null,
+    position: 0,
+    title: 'Čili',
+    body: 'Privatne bilješke',
+    tags: [],
+    trashedAt: null,
+    updatedAt: new Date(),
+    updatedBy: 'editor',
+    fields: {
+        status: 'review',
+        plannedDate: '2026-03-27',
+        channels: ['Instagram', 'Facebook'],
+        owner: 'Ana',
+        caption: 'Proljetna berba',
+        properties: { 'Post name': 'Čili' },
+        media: ['photo', 'logo'],
+    },
+};
+const section = {
+    id: 'marketing',
+    name: 'Marketing',
+    canEdit: true,
+    canManage: false,
+    restricted: true,
+};
+const file = {
+    id: 'photo',
+    hash: 'abc',
+    sectionId: 'marketing',
+    name: 'Čili.pdf',
+    mime: 'application/pdf',
+    size: 40,
+};
+const props = {
+    items: [
+        sample,
+        {
+            ...sample,
+            id: 'example2',
+            title: 'Objava bez datuma',
+            fields: { status: 'idea' },
+        },
+    ],
+    sections: [section],
+    today: '2026-03-07',
+    files: [file, { ...file, id: 'logo', name: 'Logo.pdf' }],
+    async saveKnowledge(input: KnowledgeSave) {
+        return { ok: true as const, item: { ...sample, ...input, version: 8 } };
+    },
+    async trashKnowledge() {
+        return { ok: true as const, item: sample };
+    },
+    refresh() {},
+    openComposer() {},
+};
+
+test('calendar, agenda, board and searchable list work on desktop and phone', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SocialPlannerWorkspace {...props} />);
+    await expect(page.getByText('U mjesecu 1')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Čili/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Sljedeći mjesec' }).click();
+    await expect(page.getByText('U mjesecu 0')).toBeVisible();
+    await page.getByRole('button', { name: 'Prethodni mjesec' }).click();
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByRole('button', { name: /27.*planova 1/ }).click();
+    await expect(page.getByRole('button', { name: /Čili/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Dodaj plan' }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal.getByLabel('Planirani datum')).toHaveValue('2026-03-27');
+    await modal
+        .getByRole('button', { name: 'Zatvori', exact: true })
+        .first()
+        .click();
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    await expect(
+        page.getByRole('heading', { name: /Za pregled · 1/ }),
+    ).toBeVisible();
+    await page.getByRole('tab', { name: 'Popis' }).click();
+    await expect(page.getByRole('listitem')).toHaveCount(2);
+    await page.getByRole('searchbox').fill('cili');
+    await expect(page.getByRole('listitem')).toHaveCount(1);
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+});
+
+test('empty months offer the nearest dated plans matching the search', async ({
+    mount,
+    page,
+}) => {
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            today="2026-01-15"
+            items={[
+                ...props.items,
+                {
+                    ...sample,
+                    id: 'previous',
+                    title: 'Kupus',
+                    fields: { plannedDate: '2025-12-01' },
+                },
+            ]}
+        />,
+    );
+    const shortcut = page.getByRole('button', { name: /Prikaži planove za/ });
+    await expect(page.getByText('U mjesecu 0')).toBeVisible();
+    await expect(shortcut).toContainText('prosinac 2025');
+    await page.getByRole('searchbox').fill('bez datuma');
+    await expect(shortcut).toHaveCount(0);
+    await page.getByRole('searchbox').fill('cili');
+    await expect(shortcut).toContainText('ožujak 2026');
+    await expect(page.getByLabel('Mjesec', { exact: true })).toHaveValue(
+        '2026-01',
+    );
+    await shortcut.click();
+    await expect(page.getByText('U mjesecu 1')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Čili/ })).toBeVisible();
+    await expect(shortcut).toHaveCount(0);
+});
+
+test('editing channels and media changes the versioned plan without a handoff', async ({
+    mount,
+    page,
+}) => {
+    const saved: KnowledgeSave[] = [];
+    const routes: string[] = [];
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            openComposer={(url) => routes.push(url)}
+            saveKnowledge={async (input) => {
+                saved.push(input);
+                return props.saveKnowledge(input);
+            }}
+        />,
+    );
+    await page.getByRole('button', { name: /Čili/ }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Zadužena osoba').fill('Iva');
+    await modal.getByRole('checkbox', { name: 'Instagram' }).click();
+    await modal.getByRole('button', { name: 'Pomakni prilog 2 gore' }).click();
+    await modal.getByRole('button', { name: 'Dodaj kontrolni popis' }).click();
+    await modal.getByRole('button', { name: 'Spremi plan' }).click();
+    await expect(modal).toHaveCount(0);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+        id: sample.id,
+        version: 7,
+        fields: {
+            ...sample.fields,
+            channels: ['Facebook'],
+            owner: 'Iva',
+            media: ['logo', 'photo'],
+        },
+    });
+    expect(saved[0].body).toContain('- [ ] Logo');
+    expect(routes).toEqual([]);
+});
+
+test('handoff waits for a successful save and navigates with IDs only', async ({
+    mount,
+    page,
+}) => {
+    const routes: string[] = [];
+    let attempts = 0;
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            openComposer={(url) => routes.push(url)}
+            saveKnowledge={async (input) => {
+                if (attempts++ === 0)
+                    return { ok: false, error: 'Neuspjela izmjena.' };
+                return props.saveKnowledge(input);
+            }}
+        />,
+    );
+    await page.getByRole('button', { name: /Čili/ }).click();
+    const modal = page.getByRole('dialog');
+    const button = modal.getByRole('button', { name: 'Pripremi za Instagram' });
+    await button.click();
+    await expect(modal.getByRole('alert')).toHaveText('Neuspjela izmjena.');
+    expect(routes).toEqual([]);
+    await button.click();
+    await expect
+        .poll(() => routes)
+        .toEqual([
+            '/admin/social-publishing?plan=example&channel=instagram&version=8',
+        ]);
+});
+
+test('read-only sections do not offer writes or a composer handoff', async ({
+    mount,
+    page,
+}) => {
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            sections={[{ ...section, canEdit: false }]}
+        />,
+    );
+    await expect(page.getByRole('button', { name: 'Novi plan' })).toHaveCount(
+        0,
+    );
+    await page.getByRole('button', { name: /Čili/ }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal.getByLabel('Naziv plana')).toBeDisabled();
+    await expect(
+        modal.getByRole('button', { name: /Pripremi za|Spremi plan|U smeće/ }),
+    ).toHaveCount(0);
+});
+
+test('dragging a plan updates only its date or editorial status', async ({
+    mount,
+    page,
+}) => {
+    const saved: KnowledgeSave[] = [];
+    const routes: string[] = [];
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            openComposer={(url) => routes.push(url)}
+            saveKnowledge={async (input) => {
+                saved.push(input);
+                return props.saveKnowledge(input);
+            }}
+        />,
+    );
+    const plan = page.getByRole('button', { name: /Čili/ });
+    await plan.dragTo(page.getByRole('button', { name: /Dodaj plan – 26/ }));
+    await expect.poll(() => saved.length).toBe(1);
+    expect(saved[0]).toMatchObject({
+        id: sample.id,
+        version: 7,
+        fields: { ...sample.fields, plannedDate: '2026-03-26' },
+    });
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    await page
+        .getByRole('region', { name: 'Za pregled' })
+        .getByRole('button', { name: /Čili/ })
+        .dragTo(page.getByRole('region', { name: 'Objavljeno' }));
+    await expect.poll(() => saved.length).toBe(2);
+    expect(saved[1]).toMatchObject({
+        id: sample.id,
+        version: 7,
+        fields: { ...sample.fields, status: 'published' },
+    });
+    expect(routes).toEqual([]);
+});
+
+test('a private upload is scoped to the chosen section and kept in order', async ({
+    mount,
+    page,
+}) => {
+    const saved: KnowledgeSave[] = [];
+    const uploads: string[] = [];
+    await page.route('**/api/knowledge/files', async (route) => {
+        uploads.push(route.request().postData() ?? '');
+        await route.fulfill({
+            status: 201,
+            json: { file: { ...file, id: 'flyer', name: 'Flyer.pdf' } },
+        });
+    });
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            saveKnowledge={async (input) => {
+                saved.push(input);
+                return props.saveKnowledge(input);
+            }}
+        />,
+    );
+    await page.getByRole('button', { name: /Čili/ }).click();
+    const modal = page.getByRole('dialog');
+    await modal.getByLabel('Učitaj datoteke do 4 MB').setInputFiles({
+        name: 'Flyer.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('attachment'),
+    });
+    await expect(
+        modal.getByRole('link', { name: 'Flyer.pdf' }),
+    ).toHaveAttribute('href', '/api/knowledge/files/flyer');
+    await modal.getByRole('button', { name: 'Spremi plan' }).click();
+    await expect(modal).toHaveCount(0);
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0]).toContain('marketing');
+    expect(saved[0].fields.media).toEqual(['photo', 'logo', 'flyer']);
+});

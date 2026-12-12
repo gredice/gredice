@@ -6,6 +6,7 @@ import { ExternalLink } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import {
     EntityDetailsPanelCard,
     EntityDetailsPropertiesLayout,
@@ -18,6 +19,7 @@ import {
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
+import { RelatedKnowledge } from '../../../../components/admin/RelatedKnowledge';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
 import { FarmSlackChannelForm } from './FarmSlackChannelForm';
@@ -67,6 +69,9 @@ export default async function FarmPage({
             <EntityDetailsPanelCard title="Detalji">
                 <EntityDetailsPropertyList items={propertyItems} />
             </EntityDetailsPanelCard>
+            <Suspense fallback={null}>
+                <RelatedKnowledge path={KnownPages.Farm(farm.id)} />
+            </Suspense>
         </EntityDetailsPropertiesPanel>
     );
 
