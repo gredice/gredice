@@ -86,6 +86,7 @@ type HarnessOptions = Readonly<{
     failCacheBust?: boolean;
     gardenAccountId?: string;
     sandbox?: boolean;
+    withCanopy?: boolean;
 }>;
 
 function cloneState(state: TestState): TestState {
@@ -175,6 +176,20 @@ function makeHarness(options: HarnessOptions = {}) {
         receipts: new Map(),
         stacks: [{ blocks: ['ground-1'], positionX: 0, positionY: 0 }],
     };
+    if (options.withCanopy) {
+        const canopy = directoryBlock(3, 'Canopy');
+        blockData.push({
+            ...canopy,
+            attributes: { ...canopy.attributes, spanWidth: 3, spanDepth: 2 },
+        });
+        state.blocks.push({
+            id: 'canopy',
+            name: 'Canopy',
+            rotation: 0,
+            variant: null,
+        });
+        state.stacks[0]?.blocks.push('canopy');
+    }
 
     const dependencies: PurchaseGardenBlockDependencies<TestTransaction> = {
         bustScheduleCache: async () => {
@@ -408,6 +423,40 @@ function makeHarness(options: HarnessOptions = {}) {
 }
 
 describe('purchaseGardenBlock', () => {
+    it('rejects tap and drag under an elevated 3 × 2 block before writing or charging', async () => {
+        for (const rotation of [0, undefined]) {
+            const harness = makeHarness({ withCanopy: true });
+            const before = harness.state();
+            const command = harness.command({
+                expectedExistingBlocks: [],
+                position: { x: 2, y: 1 },
+                rotation,
+            });
+
+            const result = await harness.service(command);
+            assert.ok(!result.ok);
+            assert.equal(result.status, rotation === undefined ? 400 : 409);
+            assert.equal(
+                result.code,
+                rotation === undefined
+                    ? 'BLOCK_PLACEMENT_INVALID'
+                    : 'ROTATED_BLOCK_PLACEMENT_REJECTED',
+            );
+            assert.match(result.error, /incompatible support/u);
+            assert.deepEqual(harness.state(), before);
+            assert.ok(!harness.calls.includes('create-stack'));
+            assert.ok(!harness.calls.includes('debit'));
+
+            const adjacent = await harness.service({
+                ...command,
+                position: { x: 3, y: 1 },
+            });
+            assert.ok(adjacent.ok);
+            assert.deepEqual(adjacent.position, { x: 3, y: 1 });
+            assert.equal(harness.state().debits.length, 1);
+        }
+    });
+
     it('rejects rotation without a position before preparing dependencies or acquiring locks', async () => {
         const harness = makeHarness();
         const before = harness.state();

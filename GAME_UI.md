@@ -300,8 +300,11 @@ These layouts were agreed in the 2026-11-29 review.
   - "Postavi" sends one purchase with the position and the turn. The server
     checks the turned footprint before charging, so a rejected turn
     charges nothing and brings the preview back.
-  - Dragging out of the sheet still places at once. A mouse click or the
-    keyboard still opens the item's details card.
+  - Dragging out of the sheet places at once. A drag and a tap with zero
+    turns check the same footprint at the height of the chosen cell's
+    stack. Both previews show a blocked spot if the item would overlap a
+    block extending from a neighbouring cell.
+  - A mouse click or the keyboard still opens the item's details card.
 - A touch drag cancels native scrolling once it starts, so a fling cannot
   swallow the next tap.
 - While a raised bed is open on a phone:

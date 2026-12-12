@@ -1,15 +1,6 @@
 import type { BlockData } from '@gredice/client';
-import {
-    createGardenBlockPlacementValidator,
-    getGardenBlockFootprintOffsets,
-} from '@gredice/js/gardenBlocks';
-import {
-    createBlockDataByName,
-    createBlockNameById,
-    createBlockRotationById,
-    createPlacementStacks,
-    resolveRotatedBlockPlacement,
-} from '../hooks/optimisticBlockPlacement';
+import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
+import { resolveExactBlockPlacement } from '../hooks/optimisticBlockPlacement';
 import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';
 import { getStackHeight } from '../utils/stackHeightCore';
@@ -109,37 +100,25 @@ export function resolveHudPlacementPreview({
     const blockEntity = blockData.find(
         (block) => block.information.name === blockName,
     );
-    const cell = { x: position.x, y: position.z };
-    const rotatedPlacement =
-        rotation !== undefined && canRotatePlacedBlock(blockName)
-            ? resolveRotatedBlockPlacement(
-                  garden,
-                  blockData,
-                  blockName,
-                  cell,
-                  rotation,
-              )
-            : null;
-    const placement =
-        rotatedPlacement ??
-        createGardenBlockPlacementValidator({
-            blockName,
-            stacks: createPlacementStacks(garden.stacks),
-            blockNameById: createBlockNameById(garden.stacks),
-            blockRotationById: createBlockRotationById(garden.stacks),
-            blockDataByName: createBlockDataByName(blockData),
-        }).validate(cell);
-    const support = rotatedPlacement?.valid
+    const turns = canRotatePlacedBlock(blockName) ? (rotation ?? 0) : 0;
+    const placement = resolveExactBlockPlacement(
+        garden,
+        blockData,
+        blockName,
+        { x: position.x, y: position.z },
+        turns,
+    );
+    const support = placement.valid
         ? {
               baseBlocks:
                   getStackAtPosition(garden.stacks, position)?.blocks ?? [],
-              hoverHeight: rotatedPlacement.placement.baseHeight,
+              hoverHeight: placement.placement.baseHeight,
           }
         : getHudPlacementSupport({
               blockData,
               blockName,
               position,
-              rotation: rotation ?? 0,
+              rotation: turns,
               stacks: garden.stacks,
           });
 
