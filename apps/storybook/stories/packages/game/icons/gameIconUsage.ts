@@ -274,7 +274,6 @@ export const gameIconUsage = [
             'packages/game/src/controls/components/SegmentedProgress.tsx',
             'packages/game/src/hud/GardenAvatarHud.tsx',
             'packages/game/src/hud/GardenTargetHighlightHud.tsx',
-            'packages/game/src/hud/RaisedBedNotificationSurface.tsx',
             'packages/game/src/hud/SuncokretChatHud.tsx',
             'packages/game/src/hud/WhatsNewWidget.tsx',
             'packages/game/src/hud/components/shopping-cart/ShoppingCartItem.tsx',

@@ -2,15 +2,18 @@
 
 import type { BlockData } from '@gredice/client';
 import { Html } from '@react-three/drei';
+import { useEffect, useState } from 'react';
+import { useHoveredBlockStore } from '../controls/useHoveredBlockStore';
 import type { CurrentGarden } from '../hooks/useCurrentGarden';
+import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';
 import { useGameState } from '../useGameState';
 import { getRaisedBedFootprintSegments } from '../utils/raisedBedBlocks';
 import { getStackHeight } from '../utils/stackHeightCore';
 import {
     RaisedBedNotificationBubbleContent,
+    type RaisedBedNotificationBubbleProps,
     RaisedBedNotificationImageViewer,
-    type SelectedRaisedBedGardenNotification,
     useRaisedBedNotificationSurface,
 } from './RaisedBedNotificationSurface';
 
@@ -33,7 +36,13 @@ type RaisedBedNotificationAnchorGarden = {
     stacks: GardenStack[];
 };
 
-const raisedBedNotificationAnchorOffsetY = 2.25;
+// Just above the far rim in the isometric view, measured from the bed floor.
+const raisedBedNotificationAnchorOffsetY = 1.1;
+
+type RaisedBedNotificationAnchor = {
+    block: Block;
+    position: [x: number, y: number, z: number];
+};
 
 function findBlockPlacement(
     garden: RaisedBedNotificationAnchorGarden,
@@ -54,7 +63,7 @@ export function getRaisedBedNotificationAnchor(
     blockData: BlockData[] | null | undefined,
     garden: RaisedBedNotificationAnchorGarden,
     raisedBedId: number,
-): [x: number, y: number, z: number] | null {
+): RaisedBedNotificationAnchor | null {
     const blockId = garden.raisedBeds.find(
         (raisedBed) => raisedBed.id === raisedBedId,
     )?.blockId;
@@ -77,34 +86,42 @@ export function getRaisedBedNotificationAnchor(
         getStackHeight(blockData, placement.stack, placement.block) +
         raisedBedNotificationAnchorOffsetY;
 
-    return [x, y, z];
+    return { block: placement.block, position: [x, y, z] };
 }
 
 export function RaisedBedNotificationBubble({
-    notification,
-    onDismiss,
-    onOpen,
-    onOpenImage,
+    block,
     position,
-}: {
-    notification: SelectedRaisedBedGardenNotification;
-    onDismiss: (notification: SelectedRaisedBedGardenNotification) => void;
-    onOpen: (notification: SelectedRaisedBedGardenNotification) => void;
-    onOpenImage: (
-        notification: SelectedRaisedBedGardenNotification,
-        imageUrl: string,
-    ) => void;
-    position: [x: number, y: number, z: number];
-}) {
+    ...props
+}: RaisedBedNotificationBubbleProps & RaisedBedNotificationAnchor) {
+    const [hovered, setHovered] = useState(false);
+    useEffect(() => {
+        if (!hovered) return;
+        useHoveredBlockStore.getState().setHoveredBlock(block);
+        return () => {
+            const state = useHoveredBlockStore.getState();
+            if (state.hoveredBlock === block) state.setHoveredBlock(null);
+        };
+    }, [block, hovered]);
+
+    // Drei writes depth to the outer element's inline z-index every time
+    // the camera moves. Lift that stacking context, including its tail.
     return (
-        <Html position={position} zIndexRange={[45, 31]}>
-            <div className="-translate-x-1/2 -translate-y-[calc(100%+0.5rem)]">
-                <RaisedBedNotificationBubbleContent
-                    notification={notification}
-                    onDismiss={onDismiss}
-                    onOpen={onOpen}
-                    onOpenImage={onOpenImage}
-                />
+        <Html
+            position={position}
+            zIndexRange={[45, 31]}
+            wrapperClass="hover:z-[48]! has-[:focus-visible]:z-[47]!"
+        >
+            {/* On short screens let the tail overlap the far rim a little
+                so the top controls leave the close button reachable. */}
+            <div
+                className="-translate-x-1/2 -translate-y-[calc(100%+0.5rem)] [@media(max-height:740px)]:-translate-y-[calc(100%-0.75rem)]"
+                onPointerEnter={(event) =>
+                    setHovered(event.pointerType !== 'touch')
+                }
+                onPointerLeave={() => setHovered(false)}
+            >
+                <RaisedBedNotificationBubbleContent {...props} />
             </div>
         </Html>
     );
@@ -131,7 +148,8 @@ export function RaisedBedNotificationBubbles({
     const {
         closeImageViewer,
         dismissNotification,
-        notifications,
+        groups,
+        operations,
         openImageNotification,
         openNotification,
         viewerImage,
@@ -143,20 +161,21 @@ export function RaisedBedNotificationBubbles({
 
     return (
         <>
-            {notifications.map((notification) => {
-                const position = getRaisedBedNotificationAnchor(
+            {groups.map(({ raisedBedId, notifications }) => {
+                const anchor = getRaisedBedNotificationAnchor(
                     blockData,
                     garden,
-                    notification.raisedBedId,
+                    raisedBedId,
                 );
-                return position ? (
+                return anchor ? (
                     <RaisedBedNotificationBubble
-                        key={notification.id}
-                        notification={notification}
+                        key={raisedBedId}
+                        {...anchor}
+                        notifications={notifications}
+                        operations={operations}
                         onDismiss={dismissNotification}
                         onOpen={openNotification}
                         onOpenImage={openImageNotification}
-                        position={position}
                     />
                 ) : null;
             })}

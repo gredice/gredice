@@ -1,4 +1,7 @@
+import { RaisedBedCloseupSceneFixture } from './RaisedBedCloseupSceneFixture';
 import { RaisedBedNotificationBubbleFixture } from './RaisedBedNotificationBubbleFixture';
+import { raisedBedCloseupFixtureImageOrigin } from './raisedBedCloseupFixtureData';
+import { routeRaisedBedCloseupRequests } from './raisedBedCloseupTestSupport';
 import { expect, test } from './webglComponentTest';
 
 test('renders notification media edge-to-edge and follows its raised-bed anchor', async ({
@@ -14,7 +17,7 @@ test('renders notification media edge-to-edge and follows its raised-bed anchor'
     await expect(image).toBeVisible();
     await expect(bubble).toHaveCSS('padding', '0px');
     await expect(image).toHaveCSS('object-fit', 'cover');
-    // The tail opens out of the 5 px bottom rim: only its sides are drawn,
+    // The tail opens out of the 6 px bottom rim: only its sides are drawn,
     // and the drawing is cut at the rim's inner edge.
     const arrow = fixture.locator('[data-raised-bed-notification-arrow]');
     await expect(arrow).toHaveCSS('overflow', 'hidden');
@@ -30,7 +33,7 @@ test('renders notification media edge-to-edge and follows its raised-bed anchor'
         throw new Error('Expected the notification card and its tail');
     }
     expect(
-        Math.abs(arrowBox.y - (cardBox.y + cardBox.height - 5)),
+        Math.abs(arrowBox.y - (cardBox.y + cardBox.height - 6)),
     ).toBeLessThanOrEqual(0.5);
 
     const bubbleBox = await bubble.boundingBox();
@@ -61,6 +64,7 @@ test('opens notification images in the viewer, clears the bubble, and does not a
         name: 'Otvori obavijest za gredicu: Nova fotografija gredice Sjever',
     });
 
+    await expect(bubble).toBeInViewport();
     const topElementIsBubble = await bubble.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return Boolean(
@@ -84,7 +88,7 @@ test('opens notification images in the viewer, clears the bubble, and does not a
     ).toBeVisible();
 });
 
-test('shows operation context and dismisses from the small close control without opening', async ({
+test('shows operation context and dismisses from the close control without opening', async ({
     mount,
     page,
 }) => {
@@ -95,6 +99,9 @@ test('shows operation context and dismisses from the small close control without
     await expect(fixture).toHaveAttribute('data-render-ready', 'true');
     const bubble = fixture.locator('[data-raised-bed-notification-bubble]');
     await expect(bubble).toContainText('Održavajuća rezidba');
+    await expect(
+        bubble.locator('[data-notification-operation] svg'),
+    ).toBeVisible();
     await expect(bubble).toContainText('Danas je na gredici Sjever odrađena');
 
     const dismissButton = fixture.getByRole('button', {
@@ -157,4 +164,211 @@ test('falls back to a readable text bubble when notification media fails', async
     await expect(
         fixture.locator('[data-raised-bed-notification-image]'),
     ).toHaveCount(0);
+});
+
+test('brings the hovered card above its neighbour and clears its bed outline on leave or dismissal', async ({
+    mount,
+    page,
+}) => {
+    const fixture = await mount(<RaisedBedNotificationBubbleFixture overlap />);
+    const first = fixture.locator(
+        '[data-notification-id="raised-bed-photo-notification"]',
+    );
+    const second = fixture.locator('[data-notification-id="east"]');
+    await expect(first).toBeInViewport();
+    await expect(second).toBeInViewport();
+    const box = await first.boundingBox();
+    if (!box) throw new Error('Missing first card');
+    const overlap = { x: box.x + 90, y: box.y + 55 };
+    const topCard = () =>
+        page.evaluate(
+            ({ x, y }) =>
+                document
+                    .elementFromPoint(x, y)
+                    ?.closest<HTMLElement>('[data-notification-id]')?.dataset
+                    .notificationId,
+            overlap,
+        );
+    await expect.poll(topCard).toBe('east');
+    await first.hover({ position: { x: 16, y: 36 } });
+    await expect(fixture).toHaveAttribute('data-hovered', 'bed-north');
+    await expect.poll(topCard).toBe('raised-bed-photo-notification');
+    await page.mouse.move(overlap.x, overlap.y);
+    await expect(fixture).toHaveAttribute('data-hovered', 'bed-north');
+    await page.mouse.move(10, 10);
+    await expect(fixture).toHaveAttribute('data-hovered', '');
+    await expect.poll(topCard).toBe('east');
+    await first.hover({ position: { x: 15, y: 35 } });
+    await first
+        .locator('[data-raised-bed-notification-dismiss]')
+        .click({ position: { x: 2, y: 25 } });
+    await expect(first).toHaveCount(0);
+    await expect(fixture).not.toHaveAttribute('data-hovered', 'bed-north');
+});
+
+test('browses without marking items read, then dismisses only the current item', async ({
+    mount,
+    page,
+}) => {
+    const fixture = await mount(<RaisedBedNotificationBubbleFixture gallery />);
+    const card = fixture.locator('[data-raised-bed-notification-bubble]');
+    await expect(card).toContainText('1 / 3');
+    await card.hover();
+    await page.mouse.wheel(0, 100);
+    await expect(card).toHaveAttribute('data-notification-id', 'prune');
+    const next = card.getByRole('button', { name: 'Sljedeća obavijest' });
+    await next.click();
+    await expect(card).toContainText('3 / 3');
+    await next.press('ArrowRight');
+    await expect(card).toContainText('1 / 3');
+    await card.getByRole('button', { name: 'Prethodna obavijest' }).click();
+    await expect(card).toHaveAttribute('data-notification-id', 'water');
+    await page.keyboard.press('ArrowLeft');
+    await expect(card).toHaveAttribute('data-notification-id', 'prune');
+    await expect(fixture).toHaveAttribute('data-dismiss-count', '0');
+    await expect(fixture).toHaveAttribute('data-image-open-count', '0');
+    await expect(fixture).toHaveAttribute('data-bubble-open-count', '0');
+    await card.getByRole('button', { name: /Odbaci/ }).click();
+    await expect(card).toHaveAttribute('data-notification-id', 'water');
+    await expect(card).toContainText('2 / 2');
+    await card.getByRole('button', { name: /Otvori obavijest/ }).click();
+    await expect(fixture).toHaveAttribute('data-bubble-open-count', '1');
+    await expect(card).toHaveAttribute(
+        'data-notification-id',
+        'raised-bed-photo-notification',
+    );
+    await expect(next).toHaveCount(0);
+    await expect(fixture).toHaveAttribute('data-raised-bed-click-count', '0');
+});
+
+test.describe('phone gallery', () => {
+    test.use({
+        hasTouch: true,
+        viewport: { width: 360, height: 640 },
+    });
+    test('swipes across a photo without opening it and accepts a tap at the edge of the close target', async ({
+        mount,
+        page,
+    }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const fixture = await mount(
+            <RaisedBedNotificationBubbleFixture gallery />,
+        );
+        const card = fixture.locator('[data-raised-bed-notification-bubble]');
+        await expect(card).toBeInViewport();
+        const box = await card.boundingBox();
+        if (!box) throw new Error('Missing gallery');
+        const session = await page.context().newCDPSession(page);
+        const y = box.y + 58;
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x: box.x + 168, y }],
+        });
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: box.x + 80, y }],
+        });
+        await session.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+        });
+        await expect(card).toHaveAttribute('data-notification-id', 'prune');
+        const dismiss = card.getByRole('button', { name: /Odbaci/ });
+        const target = await dismiss.boundingBox();
+        if (!target) throw new Error('Missing dismiss button');
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.height).toBeGreaterThanOrEqual(44);
+        await dismiss.tap({ position: { x: 2, y: target.height - 2 } });
+        await expect(fixture).toHaveAttribute('data-dismiss-count', '1');
+        await expect(card).toHaveAttribute('data-notification-id', 'water');
+        await expect(fixture).toHaveAttribute('data-image-open-count', '0');
+        await expect(fixture).toHaveAttribute('data-bubble-open-count', '0');
+        await expect(fixture).toHaveAttribute(
+            'data-raised-bed-click-count',
+            '0',
+        );
+    });
+});
+
+test('the phone HUD leaves the gallery reachable and opening a photo reads just that item', async ({
+    mount,
+    page,
+}) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await routeRaisedBedCloseupRequests(page);
+    const date = '2026-06-10T08:00:00Z';
+    const action = {
+        id: 'water',
+        gardenId: 1,
+        raisedBedId: 1,
+        header: 'Zalijevanje',
+        category: 'garden',
+        content: 'Danas je na gredici Zabavna Plaža odrađeno zalijevanje.',
+        imageUrl: null,
+        iconUrl: null,
+        priority: 'high',
+        readAt: null,
+        createdAt: date,
+        timestamp: date,
+        linkUrl: null,
+        type: 'operation_completed',
+        metadata: { operationEntityId: 42 },
+    };
+    const photo = {
+        ...action,
+        id: 'photo',
+        type: 'raised_bed_photo_completed',
+        header: 'Fotografija',
+        imageUrl: `${raisedBedCloseupFixtureImageOrigin}/plants/carrot.svg`,
+        metadata: {},
+    };
+    const receipts: unknown[] = [];
+    await page.route('**/raised-bed-notifications', (route) =>
+        route.fulfill({
+            json: {
+                notifications: receipts.length ? [action] : [action, photo],
+            },
+        }),
+    );
+    await page.route('**/raised-bed-notifications/*/dismiss', (route) => {
+        receipts.push(route.request().postDataJSON());
+        return route.fulfill({ json: { dismissedNotificationIds: ['photo'] } });
+    });
+    await page.route('**/entities/operation**', (route) =>
+        route.fulfill({
+            json: {
+                items: [
+                    {
+                        id: 42,
+                        attributes: {
+                            stage: { information: { name: 'watering' } },
+                        },
+                        information: { name: 'watering', label: 'Zalijevanje' },
+                    },
+                ],
+                nextCursor: null,
+            },
+        }),
+    );
+    await mount(<RaisedBedCloseupSceneFixture startAtOverview renderDetails />);
+    const card = page.locator('[data-raised-bed-notification-bubble]');
+    await expect(card).toBeInViewport({ timeout: 60_000 });
+    await card.getByRole('button', { name: 'Sljedeća obavijest' }).click();
+    await expect(
+        card.locator('[data-notification-operation] svg'),
+    ).toHaveAttribute('aria-label', 'Vlažnost tla');
+    await card.getByRole('button', { name: /Odbaci/ }).click({ trial: true });
+    await card.getByRole('button', { name: 'Prethodna obavijest' }).click();
+    expect(receipts).toEqual([]);
+    await card
+        .getByRole('button', {
+            name: /Otvori obavijest za gredicu: Fotografija/,
+        })
+        .click();
+    await expect
+        .poll(() => receipts, { timeout: 15000 })
+        .toEqual([{ scope: 'selected' }]);
+    await expect(card).toHaveAttribute('data-notification-id', 'water');
 });

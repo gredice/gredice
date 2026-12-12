@@ -55,6 +55,7 @@ export type RaisedBedCloseupFixtureProps = {
     guest?: boolean;
     night?: boolean;
     startAtOverview?: boolean;
+    renderDetails?: boolean;
     startInBedDiary?: boolean;
     tutorialState?: TutorialChecklistState;
     /** The account's sunflower balance. */
@@ -343,7 +344,7 @@ export function RaisedBedCloseupSceneFixture(
                 noSound
                 noWeather
                 quality="low"
-                renderDetails={false}
+                renderDetails={props.renderDetails ?? false}
                 staticOpaqueSceneCache={false}
                 suppressOpeningHud
             />

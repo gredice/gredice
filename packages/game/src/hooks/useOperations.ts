@@ -78,7 +78,7 @@ export function useOperations() {
     });
 }
 
-export function useOperationDefinitions() {
+export function useOperationDefinitions({ enabled = true } = {}) {
     const isMock = useOptionalGameState((state) => state.isMock, false);
     const mockGardenProfile = useOptionalGameState(
         (state) => state.mockGardenProfile,
@@ -94,6 +94,7 @@ export function useOperationDefinitions() {
     );
 
     return useQuery({
+        enabled,
         queryKey: operationDefinitionsQueryKey.byProfile(
             isOperationRewardDebug || isDeterministicEmptyMock
                 ? `${mockGardenProfile}:${

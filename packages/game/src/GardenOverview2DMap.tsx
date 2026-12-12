@@ -88,7 +88,8 @@ export function GardenOverview2DMap({
     const {
         closeImageViewer: closeRaisedBedNotificationImageViewer,
         dismissNotification: dismissRaisedBedNotification,
-        notifications: raisedBedNotifications,
+        groups: raisedBedNotifications,
+        operations,
         openImageNotification: openRaisedBedNotificationImage,
         openNotification: openRaisedBedNotification,
         viewerImage: raisedBedNotificationViewerImage,
@@ -162,12 +163,15 @@ export function GardenOverview2DMap({
             }),
         [garden, layoutItemByBlockId],
     );
-    const raisedBedTargetById = useMemo(
+    const notificationsByBed = useMemo(
         () =>
             new Map(
-                raisedBedTargets.map((target) => [target.raisedBed.id, target]),
+                raisedBedNotifications.map((group) => [
+                    group.raisedBedId,
+                    group.notifications,
+                ]),
             ),
-        [raisedBedTargets],
+        [raisedBedNotifications],
     );
     const pointerPosition = useMemo(() => {
         if (!hudPlacementDrag || typeof document === 'undefined') {
@@ -409,25 +413,60 @@ export function GardenOverview2DMap({
                         );
                     })}
                     {raisedBedTargets.map(
-                        ({ area, plantedFieldCount, raisedBed }) => (
-                            <button
-                                key={raisedBed.id}
-                                type="button"
-                                aria-label={`Otvori gredicu ${raisedBed.name}, ${plantedFieldCount} posađenih polja`}
-                                data-raised-bed-name={raisedBed.name}
-                                className={cx(
-                                    'relative z-30 rounded-xl bg-lime-300/5 outline-none ring-lime-600/70 transition hover:bg-lime-300/15 hover:ring-2 focus-visible:ring-4 dark:ring-lime-300/80',
-                                    activeHudPlacementDrag &&
-                                        'pointer-events-none',
-                                )}
-                                style={gridAreaStyle(area, previewTrackPadding)}
-                                onClick={() => openRaisedBed(raisedBed.name)}
-                            >
-                                <span className="absolute inset-x-1 bottom-1 hidden truncate rounded-full bg-green-950/75 px-2 py-0.5 text-center text-[0.65rem] font-semibold text-white shadow-sm sm:block">
-                                    {raisedBed.name}
-                                </span>
-                            </button>
-                        ),
+                        ({ area, plantedFieldCount, raisedBed }) => {
+                            const notifications = notificationsByBed.get(
+                                raisedBed.id,
+                            );
+                            return (
+                                <div
+                                    key={raisedBed.id}
+                                    className="group/bed relative min-h-0 min-w-0 pointer-events-none"
+                                    style={gridAreaStyle(
+                                        area,
+                                        previewTrackPadding,
+                                    )}
+                                >
+                                    <button
+                                        type="button"
+                                        aria-label={`Otvori gredicu ${raisedBed.name}, ${plantedFieldCount} posađenih polja`}
+                                        data-raised-bed-name={raisedBed.name}
+                                        className={cx(
+                                            'pointer-events-auto absolute inset-0 z-30 rounded-xl bg-lime-300/5 outline-none ring-lime-600/70 transition group-hover/bed:bg-lime-300/15 group-hover/bed:ring-2 focus-visible:ring-4 dark:ring-lime-300/80',
+                                            activeHudPlacementDrag &&
+                                                'pointer-events-none',
+                                        )}
+                                        onClick={() =>
+                                            openRaisedBed(raisedBed.name)
+                                        }
+                                    >
+                                        <span className="absolute inset-x-1 bottom-1 hidden truncate rounded-full bg-green-950/75 px-2 py-0.5 text-center text-[0.65rem] font-semibold text-white shadow-sm sm:block">
+                                            {raisedBed.name}
+                                        </span>
+                                    </button>
+                                    {notifications &&
+                                    !activeHudPlacementDrag ? (
+                                        <div
+                                            className="pointer-events-auto absolute bottom-[calc(100%+0.375rem)] left-1/2 z-40 -translate-x-1/2 hover:z-[48] has-[:focus-visible]:z-[47]"
+                                            data-raised-bed-notification-anchor-2d
+                                        >
+                                            <RaisedBedNotificationBubbleContent
+                                                notifications={notifications}
+                                                operations={operations}
+                                                onDismiss={
+                                                    dismissRaisedBedNotification
+                                                }
+                                                onOpen={
+                                                    openRaisedBedNotification
+                                                }
+                                                onOpenImage={
+                                                    openRaisedBedNotificationImage
+                                                }
+                                            />
+                                        </div>
+                                    ) : null}
+                                </div>
+                            );
+                        },
                     )}
                     {canOpenGifts && !activeHudPlacementDrag
                         ? layout.items
@@ -449,41 +488,6 @@ export function GardenOverview2DMap({
                                       }
                                   />
                               ))
-                        : null}
-                    {!activeHudPlacementDrag
-                        ? raisedBedNotifications.map((notification) => {
-                              const target = raisedBedTargetById.get(
-                                  notification.raisedBedId,
-                              );
-                              if (!target) {
-                                  return null;
-                              }
-
-                              return (
-                                  <div
-                                      key={notification.id}
-                                      className="pointer-events-none relative z-40 min-h-0 min-w-0 overflow-visible"
-                                      data-raised-bed-notification-anchor-2d
-                                      style={gridAreaStyle(
-                                          target.area,
-                                          previewTrackPadding,
-                                      )}
-                                  >
-                                      <div className="pointer-events-auto absolute bottom-[calc(100%+0.5rem)] left-1/2 -translate-x-1/2">
-                                          <RaisedBedNotificationBubbleContent
-                                              notification={notification}
-                                              onDismiss={
-                                                  dismissRaisedBedNotification
-                                              }
-                                              onOpen={openRaisedBedNotification}
-                                              onOpenImage={
-                                                  openRaisedBedNotificationImage
-                                              }
-                                          />
-                                      </div>
-                                  </div>
-                              );
-                          })
                         : null}
                     {placementArea && activeHudPlacementDrag ? (
                         <div

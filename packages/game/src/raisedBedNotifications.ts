@@ -158,6 +158,14 @@ function compareNotifications(
         return kindDifference;
     }
 
+    // The garden endpoint places photos before icon-only notices.
+    if (left.kind === 'visual') {
+        const imageDifference =
+            Number(Boolean(right.imageUrl?.trim())) -
+            Number(Boolean(left.imageUrl?.trim()));
+        if (imageDifference !== 0) return imageDifference;
+    }
+
     const storedPriorityDifference =
         storedPriority[left.priority] - storedPriority[right.priority];
     if (storedPriorityDifference !== 0) {
@@ -208,7 +216,7 @@ function isEligibleRaisedBedGardenNotification({
     );
 }
 
-export function selectRaisedBedGardenNotifications({
+export function groupRaisedBedGardenNotifications({
     gardenId,
     notifications,
     raisedBedIds,
@@ -216,12 +224,9 @@ export function selectRaisedBedGardenNotifications({
     gardenId: number;
     notifications: readonly RaisedBedGardenNotification[];
     raisedBedIds: readonly number[];
-}): SelectedRaisedBedGardenNotification[] {
+}) {
     const eligibleRaisedBedIds = new Set(raisedBedIds);
-    const selectedByRaisedBedId = new Map<
-        number,
-        SelectedRaisedBedGardenNotification
-    >();
+    const byBed = new Map<number, SelectedRaisedBedGardenNotification[]>();
 
     for (const notification of notifications) {
         if (
@@ -240,19 +245,24 @@ export function selectRaisedBedGardenNotifications({
             kind: classifyRaisedBedGardenNotification(notification),
             raisedBedId: notification.raisedBedId,
         };
-        const selected = selectedByRaisedBedId.get(candidate.raisedBedId);
-        if (!selected || compareNotifications(candidate, selected) < 0) {
-            selectedByRaisedBedId.set(candidate.raisedBedId, candidate);
-        }
+        const group = byBed.get(candidate.raisedBedId);
+        if (group) group.push(candidate);
+        else byBed.set(candidate.raisedBedId, [candidate]);
     }
 
-    const emittedRaisedBedIds = new Set<number>();
-    return raisedBedIds.flatMap((raisedBedId) => {
-        if (emittedRaisedBedIds.has(raisedBedId)) {
-            return [];
-        }
-        emittedRaisedBedIds.add(raisedBedId);
-        const selected = selectedByRaisedBedId.get(raisedBedId);
-        return selected ? [selected] : [];
+    return Array.from(eligibleRaisedBedIds).flatMap((raisedBedId) => {
+        const group = byBed.get(raisedBedId);
+        return group
+            ? [{ raisedBedId, notifications: group.sort(compareNotifications) }]
+            : [];
     });
+}
+
+// Suncokret still chooses a single update from each bed's leading notice.
+export function selectRaisedBedGardenNotifications(
+    input: Parameters<typeof groupRaisedBedGardenNotifications>[0],
+) {
+    return groupRaisedBedGardenNotifications(input).map(
+        (group) => group.notifications[0],
+    );
 }
