@@ -148,19 +148,28 @@ export function DeliveryHandoffCompletionDialog({
     }
 
     async function confirmDelivery() {
-        if (submittingRef.current || busy) return;
+        if (
+            submittingRef.current ||
+            busy ||
+            confirmation.disabled ||
+            !confirmation.open
+        )
+            return;
         if (overrideRequired && !overrideReason) return;
         submittingRef.current = true;
         setSubmitting(true);
         setError(null);
         try {
             const result = await confirmation.onConfirm(
-                overrideReason ? { reason: overrideReason } : undefined,
+                overrideRequired && overrideReason
+                    ? { reason: overrideReason }
+                    : undefined,
             );
             if (isDriverCommandResult(result) && result.status === 'failed') {
                 setError(result.message);
                 return;
             }
+            setOverrideReason(null);
             confirmation.onOpenChange(false);
         } catch {
             setError(
@@ -350,7 +359,7 @@ export function DeliveryHandoffCompletionDialog({
                         <label className="block text-sm font-medium">
                             Razlog operativne iznimke
                             <select
-                                className="mt-1 min-h-11 w-full rounded-md border bg-field px-3 py-2 text-base text-foreground outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
+                                className="mt-1 h-11 w-full rounded-md border bg-field px-3 py-2 text-base text-foreground outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
                                 value={overrideReason ?? ''}
                                 disabled={busy}
                                 required

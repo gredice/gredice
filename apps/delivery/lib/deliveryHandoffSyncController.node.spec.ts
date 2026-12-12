@@ -725,6 +725,67 @@ test('a failed reconnect preserves queued optimistic verification work', async (
     );
 });
 
+test('a stale manifest cannot include terminal or reassigned items in manual review', async () => {
+    const { cache } = cacheHarness({ manifests: [manifest()] });
+    const { actions, queue } = actionHarness();
+    const controller = new DeliveryHandoffSyncController({
+        userId,
+        runId,
+        cache,
+        actions,
+        fetchManifest: async () => ({
+            status: 'retryable-failure',
+            code: 'offline',
+        }),
+        isOnline: () => false,
+        now,
+    });
+    const context = {
+        target: { targetStopId: 101, retryAttempt: 0 },
+        queueSnapshot: actions.getSnapshot(),
+    };
+    const deliveries = [delivery(101), delivery(102)];
+    await controller.setContext({ ...context, deliveries });
+    assert.equal(controller.getSnapshot().handoff?.expectedCount, 2);
+
+    const completed = [
+        delivery(101),
+        { ...delivery(102), stopState: 'delivered' },
+    ];
+    assert.notEqual(
+        deliveryHandoffDeliveriesFingerprint(completed),
+        deliveryHandoffDeliveriesFingerprint(deliveries),
+    );
+    await controller.setContext({ ...context, deliveries: completed });
+    assert.equal(controller.getSnapshot().handoff?.expectedCount, 1);
+    assert.equal(controller.getSnapshot().handoff?.unverifiedCount, 1);
+    assert.equal(
+        (await controller.markItem({ itemStopId: 102, outcome: 'missing' }))
+            .status,
+        'failed',
+    );
+    await controller.setContext({
+        ...context,
+        deliveries: [
+            delivery(101),
+            { ...delivery(102), requestId: 'another-request' },
+        ],
+    });
+    assert.deepEqual(await controller.markRemainingReviewed(), {
+        status: 'saved',
+    });
+    assert.deepEqual(
+        queue
+            .getSnapshot()
+            .entries.map(({ command }) =>
+                command.kind === 'verification-mark'
+                    ? command.itemStopId
+                    : null,
+            ),
+        [101],
+    );
+});
+
 test('manual review preserves manifest order without an arbitrary batch cap', async () => {
     const orderedDeliveries = [delivery(103), delivery(101), delivery(102)];
     const { cache } = cacheHarness();

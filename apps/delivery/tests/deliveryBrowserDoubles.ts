@@ -2,13 +2,14 @@ import type { Page } from '@playwright/test';
 
 export async function installCameraDouble(
     page: Page,
-    options: { errorName?: string } = {},
+    options: { errorName?: string; deferFirstRequest?: boolean } = {},
 ) {
-    await page.evaluate(({ errorName }) => {
+    await page.evaluate(({ errorName, deferFirstRequest }) => {
         let requestCount = 0;
         let stopCount = 0;
         let vibrationCount = 0;
         const root = document.documentElement;
+        root.dataset.cameraDecodeCount = '0';
         const syncMetrics = () => {
             root.dataset.cameraRequestCount = String(requestCount);
             root.dataset.cameraTrackStopCount = String(stopCount);
@@ -28,22 +29,30 @@ export async function installCameraDouble(
                 getUserMedia: async () => {
                     requestCount += 1;
                     syncMetrics();
+                    if (deferFirstRequest && requestCount === 1) {
+                        await new Promise<void>((resolve) =>
+                            window.addEventListener(
+                                'delivery-test-grant-camera',
+                                () => resolve(),
+                                { once: true },
+                            ),
+                        );
+                    }
                     if (errorName) {
                         throw new DOMException(
                             'Synthetic camera access failure.',
                             errorName,
                         );
                     }
-                    return {
-                        getTracks: () => [
-                            {
-                                stop: () => {
-                                    stopCount += 1;
-                                    syncMetrics();
-                                },
-                            },
-                        ],
+                    const track = {
+                        readyState: 'live',
+                        stop() {
+                            track.readyState = 'ended';
+                            stopCount += 1;
+                            syncMetrics();
+                        },
                     };
+                    return { getTracks: () => [track] };
                 },
             },
         });

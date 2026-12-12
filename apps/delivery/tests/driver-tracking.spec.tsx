@@ -169,12 +169,19 @@ async function installTrackingBrowser(
                     for (const watcher of stoppedWatchers) {
                         watcher.success(position);
                     }
-                } else if (target !== 'one-shot') {
+                } else if (target === undefined || target === 'watch') {
                     for (const watcher of watchers.values()) {
                         watcher.success(position);
                     }
                 }
-                if (target !== 'watch' && target !== 'stale-watch') {
+                if (target === 'oldest-one-shot') {
+                    const oldest = oneShot.values().next().value;
+                    if (oldest) {
+                        oneShot.delete(oldest);
+                        oldest.success(position);
+                        syncMetrics();
+                    }
+                } else if (target !== 'watch' && target !== 'stale-watch') {
                     for (const request of oneShot) request.success(position);
                     oneShot.clear();
                     syncMetrics();
@@ -232,6 +239,9 @@ async function installTrackingBrowser(
                 if (!(event instanceof CustomEvent)) return;
                 online = event.detail === 'online';
                 window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+            });
+            window.addEventListener('tracking-test-silent-reconnect', () => {
+                online = true;
             });
             window.addEventListener('tracking-test-visibility', (event) => {
                 if (!(event instanceof CustomEvent)) return;
@@ -325,12 +335,29 @@ async function queueResponse(page: Page, response: MockResponse) {
     }, response);
 }
 
+// The initial render can complete before the permission query registers
+// the GPS watch and its callbacks. Only then can we simulate browser events.
+async function expectActiveWatch(page: Page) {
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-tracking-watch-count',
+        '1',
+    );
+}
+
 async function emitPosition(
     page: Page,
     latitude: number,
     timestamp: number,
-    target?: 'watch' | 'one-shot' | 'stale-watch',
+    target?: 'watch' | 'one-shot' | 'oldest-one-shot' | 'stale-watch',
 ) {
+    if (target === 'one-shot') {
+        await expect(page.locator('html')).toHaveAttribute(
+            'data-tracking-one-shot-count',
+            '1',
+        );
+    } else if (target === undefined || target === 'watch') {
+        await expectActiveWatch(page);
+    }
     await page.evaluate(
         (detail) => {
             window.dispatchEvent(
@@ -530,6 +557,171 @@ test('a server seed cannot start tracking on an unsupported browser', async ({
     );
 });
 
+test('revoked watch callbacks stay invalid after location permission returns', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: clockStart });
+    await installTrackingBrowser(page);
+    const component = await mount(<DriverTrackingStory />);
+    await emitPosition(page, 45.81, clockStart.getTime());
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await setPermission(page, 'denied');
+    await setPermission(page, 'granted');
+    await expect(component).toHaveAttribute('data-status', 'requesting');
+    await page.clock.fastForward(11_000);
+    await emitPosition(
+        page,
+        45.82,
+        clockStart.getTime() + 11_000,
+        'stale-watch',
+    );
+    await emitStalePositionError(page);
+    await page.clock.fastForward(100);
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-tracking-request-count',
+        '1',
+    );
+    await emitPosition(page, 45.83, clockStart.getTime() + 11_000, 'watch');
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-tracking-request-count',
+        '2',
+    );
+});
+
+test('a quiet foreground watch requests a fresh fix without replaying the old point', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: clockStart });
+    await installTrackingBrowser(page);
+    const component = await mount(<DriverTrackingStory />);
+    const metrics = page.locator('html');
+    await emitPosition(page, 45.81, clockStart.getTime());
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await page.clock.fastForward(20_001);
+    await expect(metrics).toHaveAttribute('data-tracking-one-shot-count', '1');
+    await expect(metrics).toHaveAttribute('data-tracking-request-count', '1');
+    await emitPosition(page, 45.81, clockStart.getTime() + 20_001, 'one-shot');
+    await expect(metrics).toHaveAttribute('data-tracking-request-count', '2');
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-visibility', { detail: 'hidden' }),
+        );
+    });
+    await page.clock.fastForward(20_001);
+    await expect(metrics).toHaveAttribute('data-tracking-one-shot-count', '0');
+    await page.clock.fastForward(10_001);
+    await expect(component).toHaveAttribute('data-status', 'delayed');
+});
+
+test('a suspended GPS lookup cannot block or overwrite the next foreground fix', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: clockStart });
+    await installTrackingBrowser(page);
+    const component = await mount(<DriverTrackingStory />);
+    const metrics = page.locator('html');
+    await expect(metrics).toHaveAttribute('data-tracking-watch-count', '1');
+    await page.evaluate(() => {
+        window.dispatchEvent(new PageTransitionEvent('pageshow'));
+        window.dispatchEvent(new PageTransitionEvent('pagehide'));
+        window.dispatchEvent(new PageTransitionEvent('pageshow'));
+    });
+    await expect(metrics).toHaveAttribute('data-tracking-one-shot-count', '2');
+    await emitPosition(page, 45.81, clockStart.getTime(), 'oldest-one-shot');
+    await page.clock.fastForward(100);
+    await expect(metrics).toHaveAttribute('data-tracking-request-count', '0');
+    await emitPosition(page, 45.82, clockStart.getTime() + 100, 'one-shot');
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await expect(metrics).toHaveAttribute('data-tracking-request-count', '1');
+});
+
+test('resuming after missed connectivity events drops expired telemetry and requests a fresh fix', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: clockStart });
+    await installTrackingBrowser(page, { online: false });
+    const component = await mount(<DriverTrackingStory />);
+    const metrics = page.locator('html');
+    await emitPosition(page, 45.81, clockStart.getTime());
+    await expect(component).toHaveAttribute('data-sample-queued', 'true');
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-visibility', { detail: 'hidden' }),
+        );
+        window.dispatchEvent(new Event('tracking-test-silent-reconnect'));
+    });
+    // Let wall time advance while the page's monotonic clock and timers are suspended.
+    await page.clock.setSystemTime(new Date(clockStart.getTime() + 121_000));
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-visibility', { detail: 'visible' }),
+        );
+        window.dispatchEvent(new PageTransitionEvent('pageshow'));
+    });
+    await expect(component).toHaveAttribute('data-sample-queued', 'false');
+    await expect(metrics).toHaveAttribute('data-tracking-one-shot-count', '1');
+    await emitPosition(page, 45.81, clockStart.getTime(), 'watch');
+    await page.clock.fastForward(100);
+    await expect(metrics).toHaveAttribute('data-tracking-request-count', '0');
+    await emitPosition(page, 45.82, clockStart.getTime() + 121_000, 'one-shot');
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await expect(metrics).toHaveAttribute('data-tracking-request-count', '1');
+});
+
+test('a late acknowledgement while offline preserves the warning and ages across sleep', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: clockStart });
+    await installTrackingBrowser(page);
+    await queueResponse(page, {
+        status: 200,
+        deferred: true,
+        body: {
+            status: 'live',
+            acceptedAt: clockStart.toISOString(),
+            refreshedAt: clockStart.toISOString(),
+            replayed: false,
+        },
+    });
+    const component = await mount(<DriverTrackingStory />);
+    await emitPosition(page, 45.81, clockStart.getTime());
+    await expect(component).toHaveAttribute('data-status', 'sending');
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-network', { detail: 'offline' }),
+        );
+        window.dispatchEvent(new Event('tracking-test-resolve'));
+    });
+    await expect(component).toHaveAttribute(
+        'data-last-accepted-at',
+        clockStart.toISOString(),
+    );
+    await expect(component).toContainText('Nema internetske veze');
+    await component.update(
+        <DriverTrackingStory
+            serverStatus="live"
+            lastAcceptedAt="2026-07-15T12:00:01.000Z"
+            refreshedAt="2026-07-15T12:00:01.000Z"
+        />,
+    );
+    await expect(component).toContainText('Nema internetske veze');
+    await page.clock.setSystemTime(new Date(clockStart.getTime() + 25_000));
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-network', { detail: 'online' }),
+        );
+    });
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await page.clock.fastForward(7_000);
+    await expect(component).toHaveAttribute('data-status', 'delayed');
+});
+
 test('a newer server seed cannot bypass denied location permission', async ({
     mount,
     page,
@@ -633,7 +825,12 @@ test('run switch aborts old work and unmount removes watchers and timers', async
         'data-tracking-clear-count',
         '2',
     );
-    await emitPosition(page, 45.83, clockStart.getTime() + 2_000);
+    await emitPosition(
+        page,
+        45.83,
+        clockStart.getTime() + 2_000,
+        'stale-watch',
+    );
     await page.clock.fastForward(30_000);
     await expect(page.locator('html')).toHaveAttribute(
         'data-tracking-request-count',
@@ -657,6 +854,46 @@ test('server seed crosses the live threshold and wall resume cannot keep it fals
     await expect(component).toHaveAttribute('data-status', 'active');
     await page.clock.fastForward(30_001);
     await expect(component).toHaveAttribute('data-status', 'delayed');
+});
+
+test('a clock correction after sleep cannot revive a delayed location on reconnect', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: clockStart });
+    await installTrackingBrowser(page);
+    const component = await mount(
+        <DriverTrackingStory
+            lastAcceptedAt={clockStart.toISOString()}
+            refreshedAt={clockStart.toISOString()}
+            serverStatus="live"
+        />,
+    );
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await page.clock.setSystemTime(new Date(clockStart.getTime() + 31_000));
+    await page.evaluate(() => {
+        window.dispatchEvent(new PageTransitionEvent('pageshow'));
+    });
+    await expect(component).toHaveAttribute('data-status', 'delayed');
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-network', { detail: 'offline' }),
+        );
+    });
+    await expect(component).toHaveAttribute('data-status', 'retrying');
+    await page.clock.setSystemTime(new Date(clockStart.getTime() + 10_000));
+    await page.evaluate(() => {
+        window.dispatchEvent(
+            new CustomEvent('tracking-test-network', { detail: 'online' }),
+        );
+    });
+    await expect(component).toHaveAttribute('data-status', 'delayed');
+    await emitPosition(page, 45.81, clockStart.getTime() + 10_000, 'one-shot');
+    await expect(component).toHaveAttribute('data-status', 'active');
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-tracking-request-count',
+        '1',
+    );
 });
 
 test('equal server freshness ages an acknowledgement without hiding a failed upload', async ({
@@ -710,6 +947,17 @@ test('permanent run rejection refreshes dashboard state and does not blame GPS s
         'data-tracking-refresh-count',
         '1',
     );
+    await setPermission(page, 'denied');
+    await expect(component).toHaveAttribute('data-status', 'denied');
+    await setPermission(page, 'granted');
+    await page.evaluate(() => {
+        window.dispatchEvent(new PageTransitionEvent('pageshow'));
+    });
+    await expect(component).toContainText('ruta ili prijava');
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-tracking-one-shot-count',
+        '0',
+    );
     await expect(page.locator('html')).toHaveAttribute(
         'data-tracking-watch-count',
         '0',
@@ -722,6 +970,10 @@ test('permanent run rejection refreshes dashboard state and does not blame GPS s
         />,
     );
     await expect(component).toHaveAttribute('data-status', 'unavailable');
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-tracking-watch-count',
+        '0',
+    );
     await component.update(
         <DriverTrackingStory
             lastAcceptedAt="2026-07-15T12:00:40.000Z"
@@ -744,6 +996,7 @@ test('permanent rejection ignores a late concurrent one-shot GPS callback', asyn
     await installTrackingBrowser(page);
     await queueResponse(page, { status: 403, body: null });
     const component = await mount(<DriverTrackingStory />);
+    await expectActiveWatch(page);
     await page.evaluate(() => {
         window.dispatchEvent(new PageTransitionEvent('pageshow'));
     });
@@ -818,6 +1071,7 @@ test('reconnecting without a queued sample replaces stale offline copy with a GP
     await page.clock.install({ time: clockStart });
     await installTrackingBrowser(page);
     const component = await mount(<DriverTrackingStory />);
+    await expectActiveWatch(page);
     await page.evaluate(() => {
         window.dispatchEvent(
             new CustomEvent('tracking-test-network', { detail: 'offline' }),
@@ -872,6 +1126,7 @@ test('fresh acknowledgement survives a GPS timeout, then surfaces it when delaye
             serverStatus="live"
         />,
     );
+    await expectActiveWatch(page);
     await emitPositionError(page, 3);
     await expect(component).toHaveAttribute('data-status', 'active');
     await page.clock.fastForward(30_001);

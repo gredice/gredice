@@ -31,8 +31,20 @@ import type {
 type CameraState =
     | 'requesting-permission'
     | 'scanning'
+    | 'paused'
     | 'unsupported'
     | 'error';
+
+type CameraSession = {
+    reader?: BrowserQRCodeReader;
+    stream?: MediaStream;
+};
+
+function stopCameraTracks(stream: MediaStream) {
+    for (const track of stream.getTracks()) {
+        if (track.readyState !== 'ended') track.stop();
+    }
+}
 
 type ScanHistoryItem = {
     id: number;
@@ -235,7 +247,8 @@ export function HarvestTraceScanner({
         useState<PickupRouteConflict | null>(null);
     const [uniqueScanCount, setUniqueScanCount] = useState(0);
     const videoRef = useRef<HTMLVideoElement>(null);
-    const readerRef = useRef<BrowserQRCodeReader | null>(null);
+    const scannerContentRef = useRef<HTMLDivElement>(null);
+    const openedByKeyboard = useRef(false);
     const seenValuesRef = useRef(new Set<string>());
     const pickupRouteConflictScanValueRef = useRef<string | null>(null);
     const historyIdRef = useRef(0);
@@ -363,9 +376,43 @@ export function HarvestTraceScanner({
             return;
         }
 
-        let active = true;
+        const scanSession = scanSessionRef.current;
+        let camera: CameraSession | null = null;
+
+        function releaseCamera() {
+            const previous = camera;
+            camera = null;
+            previous?.reader?.reset();
+            if (previous?.stream) stopCameraTracks(previous.stream);
+        }
+
+        function pauseCamera() {
+            releaseCamera();
+            setCameraState('paused');
+        }
+
+        function updateCamera() {
+            if (document.visibilityState !== 'visible') {
+                pauseCamera();
+            } else if (!camera) {
+                void startScanner();
+            }
+        }
+
+        function stopScanner() {
+            document.removeEventListener('visibilitychange', updateCamera);
+            window.removeEventListener('pagehide', pauseCamera);
+            window.removeEventListener('pageshow', updateCamera);
+            releaseCamera();
+        }
 
         async function startScanner() {
+            const attempt: CameraSession = {};
+            camera = attempt;
+            const isCurrent = () =>
+                camera === attempt &&
+                scanSessionRef.current === scanSession &&
+                document.visibilityState === 'visible';
             setCameraState('requesting-permission');
             setCameraError(null);
 
@@ -376,28 +423,36 @@ export function HarvestTraceScanner({
                     FormatException,
                     NotFoundException,
                 } = await import('@zxing/library');
-                if (!active) return;
+                if (!isCurrent()) return;
+
+                // Permission may arrive after closing, hiding or reopening the
+                // scanner. Never let ZXing attach such a stream and wait for play.
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                    },
+                });
+                if (!isCurrent()) {
+                    stopCameraTracks(stream);
+                    return;
+                }
+                attempt.stream = stream;
 
                 const video = videoRef.current;
-                if (!video) {
+                if (!video?.isConnected) {
                     throw new Error('Camera preview is not available.');
                 }
 
                 const reader = new BrowserQRCodeReader(250);
-                let decodingFailed = false;
-                readerRef.current = reader;
-                await reader.decodeFromConstraints(
-                    {
-                        audio: false,
-                        video: {
-                            facingMode: { ideal: 'environment' },
-                            width: { ideal: 1280 },
-                            height: { ideal: 720 },
-                        },
-                    },
+                attempt.reader = reader;
+                await reader.decodeFromStream(
+                    stream,
                     video,
                     (result, error) => {
-                        if (!active) return;
+                        if (!isCurrent()) return;
                         if (result) {
                             void processScan(result.getText(), 'camera');
                             return;
@@ -408,9 +463,7 @@ export function HarvestTraceScanner({
                             !(error instanceof ChecksumException) &&
                             !(error instanceof FormatException)
                         ) {
-                            decodingFailed = true;
-                            reader.reset();
-                            readerRef.current = null;
+                            stopScanner();
                             setCameraState('error');
                             setCameraError(
                                 'QR kod nije moguće očitati. Pokušaj ponovno ili ga unesi ručno.',
@@ -419,35 +472,24 @@ export function HarvestTraceScanner({
                     },
                 );
 
-                if (active && !decodingFailed) {
+                if (isCurrent()) {
                     setCameraState('scanning');
-                } else if (!active) {
+                } else {
                     reader.reset();
                 }
             } catch (error) {
-                if (!active) return;
-                readerRef.current?.reset();
-                readerRef.current = null;
+                if (!isCurrent()) return;
+                stopScanner();
                 setCameraState('error');
                 setCameraError(cameraAccessError(error));
             }
         }
 
-        void startScanner();
-
-        return () => {
-            active = false;
-            readerRef.current?.reset();
-            readerRef.current = null;
-
-            const video = videoRef.current;
-            if (video?.srcObject instanceof MediaStream) {
-                for (const track of video.srcObject.getTracks()) {
-                    track.stop();
-                }
-                video.srcObject = null;
-            }
-        };
+        document.addEventListener('visibilitychange', updateCamera);
+        window.addEventListener('pagehide', pauseCamera);
+        window.addEventListener('pageshow', updateCamera);
+        updateCamera();
+        return stopScanner;
     }, [disabled, open, processScan]);
 
     function openScanner() {
@@ -504,7 +546,10 @@ export function HarvestTraceScanner({
                 size="lg"
                 variant="outlined"
                 disabled={disabled || availableTraceCount === 0}
-                onClick={openScanner}
+                onClick={(event) => {
+                    openedByKeyboard.current = event.detail === 0;
+                    openScanner();
+                }}
                 startDecorator={<Camera className="size-4" />}
             >
                 {verificationMode
@@ -516,6 +561,12 @@ export function HarvestTraceScanner({
             <Modal
                 open={open}
                 onOpenChange={changeScannerOpen}
+                initialFocus={() =>
+                    openedByKeyboard.current
+                        ? (scannerContentRef.current?.querySelector('input') ??
+                          true)
+                        : scannerContentRef.current
+                }
                 title={
                     verificationMode
                         ? 'Provjera uroda za dostavu'
@@ -532,7 +583,11 @@ export function HarvestTraceScanner({
                 }
                 className="md:max-w-xl"
             >
-                <div className="space-y-4">
+                <div
+                    ref={scannerContentRef}
+                    tabIndex={-1}
+                    className="space-y-4"
+                >
                     <div className="pr-8">
                         <Typography level="h3" semiBold>
                             {verificationMode
@@ -599,7 +654,9 @@ export function HarvestTraceScanner({
                                 <Typography component="span" level="body2">
                                     {cameraState === 'requesting-permission'
                                         ? 'Pokretanje kamere…'
-                                        : 'Kamera nije dostupna'}
+                                        : cameraState === 'paused'
+                                          ? 'Kamera je privremeno zaustavljena'
+                                          : 'Kamera nije dostupna'}
                                 </Typography>
                             </div>
                         )}

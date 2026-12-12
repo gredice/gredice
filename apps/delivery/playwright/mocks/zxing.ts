@@ -33,16 +33,19 @@ export class BrowserQRCodeReader {
         this.callback?.(undefined, error);
     };
 
-    async decodeFromConstraints(
-        constraints: MediaStreamConstraints,
-        _video: HTMLVideoElement,
+    async decodeFromStream(
+        stream: MediaStream,
+        video: HTMLVideoElement,
         callback: DecodeCallback,
     ) {
         this.callback = callback;
-        if (document.documentElement.dataset.cameraRequestCount !== undefined) {
-            this.stream =
-                await navigator.mediaDevices.getUserMedia(constraints);
-        }
+        this.stream = stream;
+        const { dataset } = document.documentElement;
+        dataset.cameraDecodeCount = String(
+            Number(dataset.cameraDecodeCount ?? 0) + 1,
+        );
+        // A detached preview cannot produce the playing event ZXing waits for.
+        if (!video.isConnected) return new Promise<void>(() => {});
         window.addEventListener('delivery-test-qr-scan', this.handleScan);
         window.addEventListener('delivery-test-qr-error', this.handleError);
     }

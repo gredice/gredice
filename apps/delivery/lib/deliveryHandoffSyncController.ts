@@ -9,6 +9,7 @@ import {
     isDeliveryHandoffCommand,
 } from './deliveryActionQueue';
 import type { DeliveryStopDeliverySummary } from './deliveryDashboardTypes';
+import { actionableDeliveryExceptionItems } from './deliveryExceptionPresentation';
 import {
     type DeliveryHandoffManifest,
     type DeliveryHandoffManifestFetchResult,
@@ -164,7 +165,7 @@ function traceItems(
 export function deliveryHandoffDeliveriesFingerprint(
     deliveries: readonly DeliveryStopDeliverySummary[],
 ) {
-    const items = deliveries
+    const items = actionableDeliveryExceptionItems(deliveries)
         .map((delivery) => [
             delivery.stopId,
             delivery.requestId,
@@ -434,7 +435,7 @@ export class DeliveryHandoffSyncController {
         const deliveriesChanged =
             this.deliveriesFingerprint !== nextDeliveriesFingerprint;
         this.target = target ? { ...target } : null;
-        this.deliveries = deliveries;
+        this.deliveries = actionableDeliveryExceptionItems(deliveries);
         this.deliveriesFingerprint = nextDeliveriesFingerprint;
         this.queueSnapshot = queueSnapshot;
         if (!changed) {
@@ -464,7 +465,7 @@ export class DeliveryHandoffSyncController {
         this.manifest = createSyntheticDeliveryHandoffManifest({
             runId: this.options.runId,
             target,
-            deliveries,
+            deliveries: this.deliveries,
         });
         this.publish();
         await this.activateTarget(generation, target);
@@ -818,8 +819,23 @@ export class DeliveryHandoffSyncController {
             return;
         }
         const currentTraceItems = traceItems(this.deliveries);
+        // A cached manifest can predate partial fulfillment at the same stop.
+        // Only expose outcomes that belong to the current actionable requests.
+        const requestByStop = new Map(
+            this.deliveries.map((delivery) => [
+                delivery.stopId,
+                delivery.requestId,
+            ]),
+        );
         const projection = projectDeliveryHandoffManifest({
-            manifest: this.manifest,
+            manifest: {
+                ...this.manifest,
+                items: this.manifest.items.filter(
+                    (item) =>
+                        requestByStop.get(item.stopId) ===
+                        item.deliveryRequestId,
+                ),
+            },
             snapshot: this.queueSnapshot,
             traceItems: currentTraceItems,
         });

@@ -449,6 +449,78 @@ test('guards a direct single completion against same-frame repeat taps', async (
     await expect(deliver).toBeDisabled();
 });
 
+test('requires a new override when a saved command is discarded after a conflict', async ({
+    mount,
+    page,
+}) => {
+    const component = await mount(
+        <DriverCurrentDeliveryCommandStory arrived withHandoff />,
+    );
+    const open = page.getByRole('button', { name: 'Dostavi 3 · dalje' });
+    const reason = page.getByLabel('Razlog operativne iznimke');
+    const confirm = page.getByRole('button', {
+        name: 'Potvrdi iznimku i dostavu',
+    });
+    await open.click();
+    await reason.selectOption('manual-handoff');
+    await confirm.click();
+    await expect(page.getByTestId('delivery-calls')).toHaveText('1');
+    await expect(
+        page.getByRole('button', { name: 'Dostava čeka potvrdu' }),
+    ).toBeDisabled();
+
+    await component.update(
+        <DriverCurrentDeliveryCommandStory
+            arrived
+            withHandoff
+            syncKind="deliver"
+            syncState="conflicted"
+        />,
+    );
+    await page
+        .getByRole('button', { name: 'Učitaj stanje poslužitelja' })
+        .click();
+    await component.update(
+        <DriverCurrentDeliveryCommandStory arrived withHandoff />,
+    );
+    await open.click();
+    await expect(reason).toHaveValue('');
+    await expect(confirm).toBeDisabled();
+    await reason.selectOption('workflow-recovery');
+    await confirm.click();
+    await expect(page.getByTestId('delivery-calls')).toHaveText('2');
+});
+
+test('a route conflict while reviewing prevents even a form submit without a button', async ({
+    mount,
+    page,
+}) => {
+    const component = await mount(
+        <DriverCurrentDeliveryCommandStory arrived withHandoff />,
+    );
+    await page.getByRole('button', { name: 'Dostavi 3 · dalje' }).click();
+    await page
+        .getByLabel('Razlog operativne iznimke')
+        .selectOption('manual-handoff');
+    await component.update(
+        <DriverCurrentDeliveryCommandStory
+            arrived
+            withHandoff
+            syncKind="deliver"
+            syncState="conflicted"
+        />,
+    );
+    const dialog = page.getByRole('dialog', { name: 'Potvrdi dostavu' });
+    await expect(
+        dialog.getByRole('button', { name: 'Potvrdi iznimku i dostavu' }),
+    ).toBeDisabled();
+    await dialog.locator('form').evaluate((form) => {
+        if (form instanceof HTMLFormElement) form.requestSubmit();
+    });
+    await expect(page.getByTestId('delivery-calls')).toHaveText('0');
+    await expect(dialog).toBeVisible();
+});
+
 test('uses section-level current-command headings in live and offline route views', async ({
     mount,
     page,

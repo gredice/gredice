@@ -12,6 +12,10 @@ import type {
 } from './deliveryActionQueue';
 import { isDeliveryHandoffCommand } from './deliveryActionQueue';
 import { assertDeliveryOfflineWritesAllowed } from './deliveryOfflineEvents';
+import {
+    deliverySyncFailure,
+    fetchDeliverySyncJson,
+} from './deliverySyncRequest';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -391,17 +395,13 @@ export async function sendDeliveryAction(
     command: DeliveryServerActionCommand,
 ): Promise<DeliveryActionTransportResult> {
     assertDeliveryOfflineWritesAllowed();
-    let response: Response;
-    try {
-        response = await fetch(endpoint(command), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(requestBody(command)),
-        });
-    } catch {
-        return { status: 'retryable-failure', code: 'offline' };
-    }
-    const value: unknown = await response.json().catch(() => null);
+    const result = await fetchDeliverySyncJson(endpoint(command), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(requestBody(command)),
+    }).catch(deliverySyncFailure);
+    if ('status' in result) return result;
+    const { response, data: value } = result;
     assertDeliveryOfflineWritesAllowed();
     if (!response.ok) return deliveryActionHttpFailure(response.status, value);
     return isDeliveryHandoffCommand(command)

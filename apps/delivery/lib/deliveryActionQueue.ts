@@ -932,14 +932,20 @@ export function deliveryActionAcknowledgementBlocksRoute(
     );
 }
 
+// A broadcast is a change notification, not a request to retry a failed
+// scan. Otherwise each tab retries the other tab's failed POST indefinitely.
+export type DeliveryReplayMode = 'queued-only' | 'retry-handoffs';
+
 export function deliveryActionQueueCanReplay(
     snapshot: DeliveryActionQueueSnapshot,
+    mode: DeliveryReplayMode = 'retry-handoffs',
 ) {
     return (
         snapshot.entries.some(
             (entry) =>
                 entry.state === 'queued' ||
-                (isDeliveryHandoffCommand(entry.command) &&
+                (mode === 'retry-handoffs' &&
+                    isDeliveryHandoffCommand(entry.command) &&
                     entry.state === 'failed'),
         ) &&
         !snapshot.entries.some(
@@ -1445,10 +1451,10 @@ export class DeliveryActionQueue {
         return cloneEntry(entry);
     }
 
-    async replay() {
+    async replay(mode: DeliveryReplayMode = 'retry-handoffs') {
         if (this.replayPromise) return await this.replayPromise;
         const generation = this.generation;
-        const task = () => this.replayEntries(generation);
+        const task = () => this.replayEntries(generation, mode);
         this.replayPromise = (
             this.options.replayCoordinator
                 ? this.options.replayCoordinator.runExclusive(
@@ -1618,7 +1624,7 @@ export class DeliveryActionQueue {
         this.publish();
     }
 
-    private async replayEntries(generation: number) {
+    private async replayEntries(generation: number, mode: DeliveryReplayMode) {
         const attemptedHandoffOperationIds = new Set<string>();
         while (generation === this.generation) {
             const command = await this.runExclusive(async () => {
@@ -1633,7 +1639,10 @@ export class DeliveryActionQueue {
                     if (!isDeliveryHandoffCommand(candidate.command)) {
                         return true;
                     }
+                    // The sending tab can have failed while we waited for the replay lock.
                     if (
+                        (mode === 'queued-only' &&
+                            candidate.state === 'failed') ||
                         candidate.state === 'conflicted' ||
                         candidate.state === 'reconciling'
                     ) {

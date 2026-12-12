@@ -103,6 +103,17 @@ Invalid and wrong-stop attempts are bounded audit outcomes, not manifest
 changes. Network failures leave the operation retryable. A retry with the same
 operation identifier is safe even if the first response was lost.
 
+The client gives dashboard, manifest and queued action requests 15 seconds
+including the response body. A timeout leaves the saved write unconfirmed.
+Other tabs observe failed scans without repeatedly resending them. A reconnect
+or explicit retry can replay the saved operation. After partial completion
+only actionable requests matching both stop and request ID remain in the
+review and bulk controls.
+
+Hiding the page releases the scanner camera. Returning to an open scanner
+resumes capture with the existing scan history and manual input. Closing the
+scanner also releases a camera granted after the dialog closed.
+
 ## Customer handoff receipt
 
 The customer receipt starts from the operation-owner-scoped delivery request,

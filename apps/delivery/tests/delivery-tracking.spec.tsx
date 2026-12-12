@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import type { CustomerDeliveryTrackingSummary } from '../lib/deliveryDashboardTypes';
 import { CustomerDeliveryTrackingFromRequest } from './CustomerDeliveryTrackingStory';
 import '../app/globals.css';
 
@@ -172,8 +173,9 @@ test('subtracts request and render transit from the server TTL remainder', async
     page,
 }) => {
     await page.clock.install({
-        time: new Date('2026-07-15T10:01:59.000Z'),
+        time: new Date('2026-07-15T10:01:50.000Z'),
     });
+    await page.clock.pauseAt(new Date('2026-07-15T10:01:59.000Z'));
     await mount(
         <CustomerDeliveryTrackingFromRequest
             requestAgeMs={900}
@@ -238,6 +240,86 @@ test('customer sees offline state without a stale exact-location map', async ({
         page.getByText(/Praćenje je trenutačno izvan mreže/),
     ).toBeVisible();
     await expect(page.getByRole('img')).toHaveCount(0);
+});
+
+test('a clock correction after a shorter sleep cannot extend the remaining map lifetime', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: new Date(lastAcceptedAt) });
+    await mount(
+        <CustomerDeliveryTrackingFromRequest
+            mapPath="/api/map/run-sleep"
+            tracking={{
+                status: 'live',
+                lastAcceptedAt,
+                mapAvailable: true,
+                exactLocationExpiresInMs: 120_000,
+            }}
+        />,
+    );
+    const map = page.getByRole('img');
+    await page.clock.setSystemTime(new Date('2026-07-15T10:01:40.000Z'));
+    await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+    await expect(page.getByRole('status')).toHaveText('Lokacija vozača kasni.');
+    await expect(map).toBeVisible();
+    await page.clock.setSystemTime(new Date('2026-07-15T10:00:10.000Z'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.clock.fastForward(20_001);
+    await expect(map).toHaveCount(0);
+});
+
+test('a clock correction after resume cannot restore an expired driver map', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.install({ time: new Date(lastAcceptedAt) });
+    const tracking = {
+        status: 'live',
+        lastAcceptedAt,
+        mapAvailable: true,
+        exactLocationExpiresInMs: 120_000,
+    } satisfies CustomerDeliveryTrackingSummary;
+    const component = await mount(
+        <CustomerDeliveryTrackingFromRequest
+            mapPath="/api/map/run-resumed"
+            tracking={tracking}
+        />,
+    );
+    const map = page.getByRole('img');
+    await expect(map).toBeVisible();
+
+    // Sleep advances wall time while the page's timers are suspended.
+    await page.clock.setSystemTime(new Date('2026-07-15T10:03:00.000Z'));
+    await page.evaluate(() =>
+        window.dispatchEvent(new PageTransitionEvent('pageshow')),
+    );
+    const status = page.getByRole('status');
+    await expect(status).toHaveText('Praćenje je trenutačno izvan mreže.');
+    await expect(map).toHaveCount(0);
+
+    await page.clock.setSystemTime(new Date('2026-07-15T10:00:10.000Z'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await component.update(
+        <CustomerDeliveryTrackingFromRequest
+            mapPath="/api/map/run-resumed"
+            tracking={tracking}
+        />,
+    );
+    await expect(status).toHaveText('Praćenje je trenutačno izvan mreže.');
+    await expect(map).toHaveCount(0);
+
+    await component.update(
+        <CustomerDeliveryTrackingFromRequest
+            mapPath="/api/map/run-resumed"
+            tracking={{
+                ...tracking,
+                lastAcceptedAt: '2026-07-15T10:00:10.000Z',
+            }}
+        />,
+    );
+    await expect(status).toHaveText('Lokacija vozača je uživo.');
+    await expect(map).toBeVisible();
 });
 
 test('customer sees unavailable state before the first accepted location', async ({
