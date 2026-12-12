@@ -1,30 +1,33 @@
 'use client';
 
+import type { OperationData } from '@gredice/client';
 import {
     operationCanceledNotificationType,
     operationCompletedNotificationType,
 } from '@gredice/js/notifications';
 import { ImageViewer } from '@gredice/ui/ImageViewer';
-import { Close } from '@gredice/ui/icons';
+import { OperationCategoryIcon } from '@gredice/ui/OperationImage';
 import { cx } from '@gredice/ui/utils';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import {
-    type MouseEvent,
-    type PointerEvent,
-    useCallback,
-    useMemo,
-    useState,
-} from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import { BlockOptionsMedallion } from '../blockOptions/BlockOptionsArt';
 import type { CurrentGarden } from '../hooks/useCurrentGarden';
 import { useDismissRaisedBedNotification } from '../hooks/useDismissRaisedBedNotification';
+import { useOperationDefinitions } from '../hooks/useOperations';
 import { useRaisedBedGardenNotifications } from '../hooks/useRaisedBedGardenNotifications';
 import {
+    groupRaisedBedGardenNotifications,
     type RaisedBedGardenNotification,
     raisedBedNotificationDisplayContent,
-    selectRaisedBedGardenNotifications,
+    type SelectedRaisedBedGardenNotification,
 } from '../raisedBedNotifications';
+import {
+    GameMedallion,
+    GameMedallionButton,
+    gameCardClassName,
+} from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import { useRaisedBedCloseupParams } from '../useUrlState';
 import {
@@ -32,80 +35,109 @@ import {
     navigateNotificationLink,
     resolveRaisedBedNotificationHref,
 } from './notificationNavigation';
+import { OperationArtwork } from './raisedBed/shared/OperationArtwork';
+import { useRaisedBedNotificationGallery } from './useRaisedBedNotificationGallery';
 
 export type RaisedBedNotificationSurfaceGarden = Pick<
     CurrentGarden,
     'id' | 'raisedBeds'
 >;
 
-export type SelectedRaisedBedGardenNotification = ReturnType<
-    typeof selectRaisedBedGardenNotifications
->[number];
-
 export type RaisedBedNotificationViewerImage = {
     alt: string;
     src: string;
 };
 
-function notificationMediaUrls(notification: RaisedBedGardenNotification) {
-    return [notification.imageUrl, notification.iconUrl].flatMap((url) => {
-        const normalizedUrl = url?.trim();
-        return normalizedUrl ? [normalizedUrl] : [];
-    });
+function isOperationNotification(notification: RaisedBedGardenNotification) {
+    return (
+        notification.type === operationCompletedNotificationType ||
+        notification.type === operationCanceledNotificationType
+    );
 }
 
-export function RaisedBedNotificationBubbleContent({
-    notification,
-    onDismiss,
-    onOpen,
-    onOpenImage,
-}: {
-    notification: SelectedRaisedBedGardenNotification;
+export type RaisedBedNotificationBubbleProps = {
+    notifications: readonly SelectedRaisedBedGardenNotification[];
+    operations?: readonly OperationData[];
     onDismiss: (notification: SelectedRaisedBedGardenNotification) => void;
     onOpen: (notification: SelectedRaisedBedGardenNotification) => void;
     onOpenImage: (
         notification: SelectedRaisedBedGardenNotification,
         imageUrl: string,
     ) => void;
-}) {
+};
+
+export function RaisedBedNotificationBubbleContent({
+    notifications,
+    operations,
+    onDismiss,
+    onOpen,
+    onOpenImage,
+}: RaisedBedNotificationBubbleProps) {
+    const gallery = useRaisedBedNotificationGallery(notifications);
+    const { notification } = gallery;
     const [failedMediaUrls, setFailedMediaUrls] = useState<string[]>([]);
-    const mediaUrl = notificationMediaUrls(notification).find(
-        (url) => !failedMediaUrls.includes(url),
-    );
-    const showMedia = Boolean(mediaUrl);
+    if (!notification) return null;
+
+    const multiple = notifications.length > 1;
+    const isOperation = isOperationNotification(notification);
+    const operation = isOperation
+        ? operations?.find(
+              ({ id }) => id === notification.metadata.operationEntityId,
+          )
+        : undefined;
+    const imageUrl = notification.imageUrl?.trim();
+    const iconUrl = notification.iconUrl?.trim();
+    const photo =
+        imageUrl && !failedMediaUrls.includes(imageUrl) ? imageUrl : null;
+    const icon = iconUrl && !failedMediaUrls.includes(iconUrl) ? iconUrl : null;
+    const mediaUrl = photo ?? (isOperation ? null : icon);
     const actionLabel = `Otvori obavijest za gredicu: ${notification.header}`;
     const dismissLabel = `Odbaci obavijest: ${notification.header}`;
-    const notificationImageUrl = notification.imageUrl?.trim();
-    const opensImageViewer =
-        Boolean(mediaUrl) && mediaUrl === notificationImageUrl;
     const content = raisedBedNotificationDisplayContent(notification.content);
     const showContent = content && content !== notification.header.trim();
 
-    function stopPointerEvent(event: PointerEvent<HTMLButtonElement>) {
-        event.stopPropagation();
+    function handleOpen() {
+        if (photo) onOpenImage(notification, photo);
+        else onOpen(notification);
     }
 
-    function handleOpen(event: MouseEvent<HTMLButtonElement>) {
-        event.stopPropagation();
-        if (mediaUrl && opensImageViewer) {
-            onOpenImage(notification, mediaUrl);
-        } else {
-            onOpen(notification);
-        }
-    }
+    const artwork = isOperation ? (
+        <GameMedallion
+            size="sm"
+            tone={
+                notification.type === operationCanceledNotificationType
+                    ? 'ripe'
+                    : 'grass'
+            }
+            data-notification-operation
+        >
+            {icon ? (
+                // biome-ignore lint/performance/noImgElement: This URL comes from the authenticated notification.
+                <img
+                    alt=""
+                    draggable={false}
+                    src={icon}
+                    onError={() =>
+                        setFailedMediaUrls((urls) => [...urls, icon])
+                    }
+                />
+            ) : operation ? (
+                <OperationArtwork operation={operation} size={26} />
+            ) : (
+                <OperationCategoryIcon variant="game" />
+            )}
+        </GameMedallion>
+    ) : null;
 
-    function handleDismiss(event: MouseEvent<HTMLButtonElement>) {
-        event.stopPropagation();
-        onDismiss(notification);
-    }
-
-    // A small cream card with the thick rim, hanging from its bed by a tail.
     return (
-        <div
-            aria-live="polite"
+        <section
+            {...gallery.cardProps}
+            aria-label="Obavijesti za gredicu"
             className={cx(
-                'group relative block overflow-visible rounded-2xl border-[3px] border-b-[5px] border-tertiary bg-background p-0 text-sm leading-snug text-foreground shadow-[0_8px_18px_rgb(42_27_15_/_0.22)] transition-transform hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100',
-                showMedia ? 'h-20 w-28' : 'w-60 max-w-[80vw]',
+                gameCardClassName,
+                'relative overflow-visible text-sm leading-snug',
+                multiple ? 'touch-none select-none' : 'touch-manipulation',
+                mediaUrl && !multiple ? 'w-28' : 'w-60 max-w-[80vw]',
             )}
             data-raised-bed-notification-bubble
             data-notification-id={notification.id}
@@ -115,40 +147,54 @@ export function RaisedBedNotificationBubbleContent({
                 type="button"
                 aria-label={actionLabel}
                 className={cx(
-                    'block size-full touch-manipulation overflow-hidden rounded-[0.8125rem] p-0 text-inherit focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-2',
-                    showMedia ? 'text-center' : 'text-left',
+                    'relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-[19px] p-0 text-left text-inherit focus-visible:outline-3 focus-visible:outline-primary',
+                    multiple && 'min-h-20 rounded-b-none',
+                    mediaUrl &&
+                        (multiple
+                            ? 'h-24 [@media(max-height:740px)]:h-20'
+                            : 'h-[71px]'),
                 )}
                 onClick={handleOpen}
-                onPointerDown={stopPointerEvent}
-                onPointerUp={stopPointerEvent}
             >
-                {showMedia ? (
-                    <span className="block size-full overflow-hidden">
+                {mediaUrl ? (
+                    <>
                         {/** biome-ignore lint/performance/noImgElement: Notification media uses runtime URLs from the authenticated API. */}
                         <img
+                            key={mediaUrl}
                             alt={notification.header}
                             className="size-full object-cover"
                             data-raised-bed-notification-image
                             draggable={false}
-                            onError={() => {
-                                if (mediaUrl) {
-                                    setFailedMediaUrls((current) =>
-                                        current.includes(mediaUrl)
-                                            ? current
-                                            : [...current, mediaUrl],
-                                    );
-                                }
-                            }}
+                            onError={() =>
+                                setFailedMediaUrls((urls) => [
+                                    ...urls,
+                                    mediaUrl,
+                                ])
+                            }
                             src={mediaUrl}
                         />
-                    </span>
+                        {artwork ? (
+                            <span className="absolute bottom-2 left-2">
+                                {artwork}
+                            </span>
+                        ) : null}
+                    </>
                 ) : (
-                    <span className="block px-3 py-2.5 pr-9">
-                        <span className="line-clamp-2 break-words font-extrabold">
-                            {notification.header}
+                    <span className="block px-3 py-2 [@media(max-height:740px)]:py-1.5">
+                        <span className="flex min-h-7 items-center gap-2 pr-9">
+                            {artwork}
+                            <span className="line-clamp-2 min-w-0 break-words font-extrabold">
+                                {notification.header}
+                            </span>
                         </span>
                         {showContent ? (
-                            <span className="mt-1 line-clamp-3 break-words text-xs font-medium text-foreground/75">
+                            <span
+                                className={cx(
+                                    'mt-1 line-clamp-3 break-words text-xs font-medium text-foreground/75',
+                                    multiple &&
+                                        'px-1 text-center [@media(max-height:740px)]:line-clamp-2',
+                                )}
+                            >
                                 {content}
                             </span>
                         ) : null}
@@ -159,14 +205,46 @@ export function RaisedBedNotificationBubbleContent({
                 type="button"
                 aria-label={dismissLabel}
                 title="Odbaci"
-                className="absolute right-1 top-1 z-10 inline-flex size-6 touch-manipulation items-center justify-center rounded-full border-2 border-tertiary bg-background p-0 text-foreground shadow-[0_2px_0_rgb(42_27_15_/_0.25)] transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#4c9a1d] focus-visible:ring-offset-1"
+                className="absolute right-0 top-0 grid size-11 cursor-pointer place-items-center focus-visible:rounded-full focus-visible:outline-3 focus-visible:outline-primary"
                 data-raised-bed-notification-dismiss
-                onClick={handleDismiss}
-                onPointerDown={stopPointerEvent}
-                onPointerUp={stopPointerEvent}
+                onClick={() => onDismiss(notification)}
             >
-                <Close className="size-3.5" strokeWidth={3} />
+                <BlockOptionsMedallion art="cancel" size="sm" />
             </button>
+            {multiple ? (
+                <div className="relative flex h-5 items-center justify-center">
+                    <GameMedallionButton
+                        className="absolute! -left-7 bottom-0 size-11"
+                        icon={
+                            <span className="text-xl font-extrabold leading-none">
+                                ‹
+                            </span>
+                        }
+                        label="Prethodna obavijest"
+                        size="xs"
+                        onClick={gallery.previous}
+                    />
+                    <span
+                        aria-live="polite"
+                        aria-atomic="true"
+                        className="text-xs font-extrabold tabular-nums"
+                    >
+                        {gallery.index + 1} / {notifications.length}
+                        <span className="sr-only"> {notification.header}</span>
+                    </span>
+                    <GameMedallionButton
+                        className="absolute! -right-7 bottom-0 size-11"
+                        icon={
+                            <span className="text-xl font-extrabold leading-none">
+                                ›
+                            </span>
+                        }
+                        label="Sljedeća obavijest"
+                        size="xs"
+                        onClick={gallery.next}
+                    />
+                </div>
+            ) : null}
             {/* The tail opens out of the rim: only its two sides are drawn,
                 and the drawing is cut at the rim's inner edge, so the face
                 flows into the tail and the rim turns into its sides. */}
@@ -183,7 +261,7 @@ export function RaisedBedNotificationBubbleContent({
                     strokeWidth={3.5}
                 />
             </svg>
-        </div>
+        </section>
     );
 }
 
@@ -223,10 +301,10 @@ export function useRaisedBedNotificationSurface(
     const dismissRaisedBedNotification = useDismissRaisedBedNotification();
     const [viewerImage, setViewerImage] =
         useState<RaisedBedNotificationViewerImage | null>(null);
-    const selectedNotifications = useMemo(
+    const groups = useMemo(
         () =>
             garden && notificationSurfaceEnabled
-                ? selectRaisedBedGardenNotifications({
+                ? groupRaisedBedGardenNotifications({
                       gardenId: garden.id,
                       notifications: notificationsQuery.data ?? [],
                       raisedBedIds: garden.raisedBeds.map(
@@ -237,14 +315,18 @@ export function useRaisedBedNotificationSurface(
         [garden, notificationSurfaceEnabled, notificationsQuery.data],
     );
 
+    const { data: operations } = useOperationDefinitions({
+        enabled: groups.some(({ notifications }) =>
+            notifications.some(isOperationNotification),
+        ),
+    });
+
     const openNotification = useCallback(
         async (notification: SelectedRaisedBedGardenNotification) => {
             const raisedBed = garden?.raisedBeds.find(
                 (candidate) => candidate.id === notification.raisedBedId,
             );
-            const isOperation =
-                notification.type === operationCompletedNotificationType ||
-                notification.type === operationCanceledNotificationType;
+            const isOperation = isOperationNotification(notification);
             const href = resolveRaisedBedNotificationHref({
                 currentOrigin: window.location.origin,
                 fieldTab: isOperation ? 'diary' : undefined,
@@ -323,7 +405,7 @@ export function useRaisedBedNotificationSurface(
                 .mutateAsync({
                     gardenId: garden.id,
                     notificationId: notification.id,
-                    scope: 'raised_bed_images',
+                    scope: 'selected',
                 })
                 .catch(() => undefined);
         },
@@ -353,7 +435,8 @@ export function useRaisedBedNotificationSurface(
     return {
         closeImageViewer: () => setViewerImage(null),
         dismissNotification,
-        notifications: selectedNotifications,
+        groups,
+        operations,
         openImageNotification,
         openNotification,
         viewerImage,

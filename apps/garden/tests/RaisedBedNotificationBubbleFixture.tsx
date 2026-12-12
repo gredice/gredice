@@ -4,6 +4,7 @@ import {
 } from '@gredice/js/notifications';
 import { Canvas } from '@react-three/fiber/legacy';
 import { useState } from 'react';
+import { useHoveredBlockStore } from '../../../packages/game/src/controls/useHoveredBlockStore';
 import {
     RaisedBedNotificationBubble,
     RaisedBedNotificationImageViewer,
@@ -50,10 +51,17 @@ function fixtureNotification({
     };
 }
 
+const block = { id: 'bed-north', name: 'Raised_Bed', rotation: 0 };
+const adjacentBlock = { ...block, id: 'bed-east' };
+
 export function RaisedBedNotificationBubbleFixture({
+    gallery = false,
+    overlap = false,
     content,
     imageUrl,
 }: {
+    gallery?: boolean;
+    overlap?: boolean;
     content?: string;
     imageUrl?: string | null;
 }) {
@@ -63,21 +71,43 @@ export function RaisedBedNotificationBubbleFixture({
     const [imageOpenCount, setImageOpenCount] = useState(0);
     const [raisedBedClickCount, setRaisedBedClickCount] = useState(0);
     const [positionX, setPositionX] = useState(0);
-    const [visible, setVisible] = useState(true);
+    const hovered = useHoveredBlockStore((state) => state.hoveredBlock);
+    const [notifications, setNotifications] = useState(() => {
+        const first = fixtureNotification({ content, imageUrl });
+        if (!gallery) return [first];
+        const operation = fixtureNotification({ imageUrl: null });
+        return [
+            first,
+            { ...operation, id: 'prune' },
+            {
+                ...operation,
+                id: 'water',
+                header: 'Zalijevanje',
+                content: 'Gredica je zalivena.',
+            },
+        ];
+    });
+    function remove(id: string) {
+        setNotifications((items) => items.filter((item) => item.id !== id));
+    }
     const [viewerImage, setViewerImage] =
         useState<RaisedBedNotificationViewerImage | null>(null);
-    const notification = fixtureNotification({ content, imageUrl });
 
     return (
         <div
             data-bubble-open-count={bubbleOpenCount}
+            data-hovered={hovered?.id ?? ''}
             data-dismiss-count={dismissCount}
             data-image-open-count={imageOpenCount}
             data-position-x={positionX}
             data-raised-bed-click-count={raisedBedClickCount}
             data-render-ready={ready ? 'true' : 'false'}
             data-testid="raised-bed-notification-bubble-fixture"
-            style={{ height: 280, position: 'relative', width: 400 }}
+            style={{
+                height: 400,
+                position: 'relative',
+                width: 'min(400px, 100vw)',
+            }}
         >
             <button
                 type="button"
@@ -102,26 +132,43 @@ export function RaisedBedNotificationBubbleFixture({
                     <planeGeometry args={[3, 2]} />
                     <meshBasicMaterial color="#589b47" />
                 </mesh>
-                {visible ? (
+                {notifications.length ? (
                     <RaisedBedNotificationBubble
-                        notification={notification}
-                        onDismiss={() => {
+                        block={block}
+                        notifications={notifications}
+                        onDismiss={({ id }) => {
                             setDismissCount((count) => count + 1);
-                            setVisible(false);
+                            remove(id);
                         }}
-                        onOpen={() => {
+                        onOpen={({ id }) => {
                             setBubbleOpenCount((count) => count + 1);
-                            setVisible(false);
+                            remove(id);
                         }}
-                        onOpenImage={(_, imageUrl) => {
+                        onOpenImage={({ id, header }, imageUrl) => {
                             setImageOpenCount((count) => count + 1);
                             setViewerImage({
-                                alt: notification.header,
+                                alt: header,
                                 src: imageUrl,
                             });
-                            setVisible(false);
+                            remove(id);
                         }}
                         position={[positionX, 0.25, 0]}
+                    />
+                ) : null}
+                {overlap ? (
+                    <RaisedBedNotificationBubble
+                        block={adjacentBlock}
+                        notifications={[
+                            {
+                                ...fixtureNotification(),
+                                raisedBedId: 18,
+                                id: 'east',
+                            },
+                        ]}
+                        onDismiss={() => undefined}
+                        onOpen={() => undefined}
+                        onOpenImage={() => undefined}
+                        position={[1, 0.25, 0]}
                     />
                 ) : null}
             </Canvas>
