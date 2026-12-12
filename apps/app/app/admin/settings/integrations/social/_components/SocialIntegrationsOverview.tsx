@@ -21,7 +21,7 @@ const providerDescriptions: Record<SocialProvider, string> = {
     linkedin: 'Profil ili stranica tvrtke',
     reddit: 'Objave u zajednicama',
     threads: 'Tekst i multimedija',
-    tiktok: 'Video i fotografije',
+    tiktok: 'Video i fotografije putem Buffera',
     whatsapp: 'Poruke primateljima',
     x: 'Kratke objave i poveznice',
 };

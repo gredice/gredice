@@ -11,9 +11,13 @@ import {
 import { revalidatePath } from 'next/cache';
 import { auth } from '../../lib/auth/auth';
 import { KnownPages } from '../../src/KnownPages';
-import { checkSocialSetup } from '../../src/social/providers/config';
+import {
+    checkSocialSetup,
+    tikTokPublishingMethod,
+} from '../../src/social/providers/config';
 import { isSocialProvider } from '../../src/social/providers/definitions';
 import { parseSetupDestinations } from '../../src/social/providers/setupDestinations';
+import { checkBufferChannels } from '../../src/social/providers/tiktok/bufferTikTok';
 
 type SocialAccountActionErrorCode =
     | 'unauthorized'
@@ -300,9 +304,16 @@ export async function checkSocialSetupAction(
         issue,
     } = parseSetupDestinations(provider, destination, allowed);
     if (issue) return null;
-    return checkSocialSetup(
-        provider,
-        destinations.length ? destinations : [target],
-        { providerAccountKey: key },
-    );
+    const targets = destinations.length ? destinations : [target];
+    const options = { providerAccountKey: key };
+    const check = checkSocialSetup(provider, targets, options);
+    const method =
+        provider === 'tiktok' ? tikTokPublishingMethod(options) : null;
+    const buffer =
+        method === 'buffer' &&
+        !check.missing.length &&
+        check.destinations === 'allowed'
+            ? await checkBufferChannels(key, targets)
+            : null;
+    return { ...check, method, buffer };
 }

@@ -68,6 +68,15 @@ export function readSocialProviderRuntimeConfig(
     };
 }
 
+export function tikTokPublishingMethod(options: SocialProviderEnvOptions) {
+    const method = readSocialProviderEnv('tiktok', 'PUBLISH_VIA', options);
+    if (method === 'buffer' || method === 'direct') return method;
+    // Preserve existing Direct Post accounts. Never guess when both routes exist.
+    if (!method && !readSocialProviderEnv('tiktok', 'BUFFER_API_KEY', options))
+        return 'direct';
+    return 'invalid';
+}
+
 export function resolveConfiguredDestination(
     provider: SocialProviderName,
     destination: string | undefined,
@@ -105,7 +114,12 @@ export function checkSocialSetup(
     const runtime = readSocialProviderRuntimeConfig(provider, options);
     const read = (field: string) =>
         readSocialProviderEnv(provider, field, options);
-    const optionsByMethod = credentialOptions(provider);
+    const method =
+        provider === 'tiktok' ? tikTokPublishingMethod(options) : null;
+    const optionsByMethod =
+        method === 'buffer' || method === 'invalid'
+            ? [['BUFFER_API_KEY']]
+            : credentialOptions(provider);
     const credentials = optionsByMethod.map((fields) =>
         fields.filter((field) => !read(field)),
     );
@@ -124,7 +138,12 @@ export function checkSocialSetup(
         );
     return {
         enabled: runtime.enabled,
-        missing: used >= 0 ? [] : credentials,
+        missing:
+            method === 'invalid'
+                ? [['PUBLISH_VIA=buffer']]
+                : used >= 0
+                  ? []
+                  : credentials,
         shared,
         destinations: runtime.allowedDestinations.size
             ? destinations.every((item) =>
@@ -132,11 +151,11 @@ export function checkSocialSetup(
               )
                 ? 'allowed'
                 : 'blocked'
-            : provider === 'reddit'
+            : provider === 'reddit' || method === 'buffer'
               ? 'blocked'
               : 'unrestricted',
         privateTikTok:
-            provider === 'tiktok' &&
+            method === 'direct' &&
             (read('PRIVACY_LEVEL') || 'SELF_ONLY') === 'SELF_ONLY',
     } as const;
 }
