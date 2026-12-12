@@ -425,7 +425,10 @@ test('two tabs retry a failed handoff only on a deliberate rescan with the origi
             .fill('https://www.gredice.com/trag/tomato-quality-4146');
         repeatRequested = attempts.length === 1;
         await page.getByRole('button', { name: 'Dodaj kod' }).tap();
+        // The new scan entry moves the finish button down in the dialog.
+        await expect(page.getByRole('log')).toContainText('Rajčica Roma');
         await page.getByRole('button', { name: 'Završi provjeru' }).tap();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
     }
     await scanTomato();
     for (const tab of [peer, page]) {
@@ -449,6 +452,7 @@ test('two tabs retry a failed handoff only on a deliberate rescan with the origi
             .filter({ hasText: 'Rajčica Roma' });
         await expect(
             item.getByText('Provjereno', { exact: true }),
+            tab === peer ? 'peer tab' : 'scanning tab',
         ).toBeVisible();
         await expect(item).not.toContainText(
             /Slanje nije uspjelo|Čeka slanje|Šalje se/,

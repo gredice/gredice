@@ -484,6 +484,21 @@ export class DeliveryHandoffSyncController {
                 activeRunId: this.options.runId,
             }) ?? Promise.resolve();
         await this.pruneTask.catch(() => undefined);
+        if (!this.isCurrent(generation, target)) return;
+        await this.restoreCachedManifest();
+        if (!this.isCurrent(generation, target)) return;
+        if (!this.options.isOnline()) {
+            this.loading = false;
+            this.publish();
+            return;
+        }
+        await this.refresh();
+    }
+
+    async restoreCachedManifest() {
+        const target = this.target;
+        if (!target) return;
+        const generation = this.generation;
         let cached = null;
         try {
             cached = await this.options.cache.load({
@@ -493,6 +508,7 @@ export class DeliveryHandoffSyncController {
                 expectedRetryAttempt: target.retryAttempt,
             });
         } catch {
+            if (!this.isCurrent(generation, target)) return;
             this.error =
                 'Spremljeni manifest nije moguće pročitati. Pokušat ćemo ga ponovno preuzeti.';
         }
@@ -502,12 +518,6 @@ export class DeliveryHandoffSyncController {
             this.loading = false;
             this.publish();
         }
-        if (!this.options.isOnline()) {
-            this.loading = false;
-            this.publish();
-            return;
-        }
-        await this.refresh();
     }
 
     updateQueueSnapshot(queueSnapshot: DeliveryActionQueueSnapshot) {
