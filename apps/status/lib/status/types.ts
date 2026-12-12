@@ -6,40 +6,6 @@ export type DefaultService = {
     url: string;
 };
 
-export type ChecklyCredentials = {
-    accountId: string;
-    apiKey: string;
-};
-
-export type ChecklyAccountSummary = {
-    id: string;
-};
-
-export type CheckSummary = {
-    checkType: string | null;
-    id: string;
-};
-
-export type CheckDetails = CheckSummary & {
-    name: string;
-    tags: string[];
-    url: string | null;
-};
-
-export type CheckStatus = {
-    checkId: string;
-    hasErrors: boolean | null;
-    hasFailures: boolean | null;
-    isDegraded: boolean | null;
-    lastCheckRunId: string | null;
-    lastRunLocation: string | null;
-    longestRun: number | null;
-    name: string;
-    shortestRun: number | null;
-    sslDaysRemaining: number | null;
-    updatedAt: string | null;
-};
-
 export type CheckHistoryItem = {
     id: string;
     responseTime: number | null;

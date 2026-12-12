@@ -5,8 +5,6 @@
         "build": {
             "env": [
                 "BLOB_READ_WRITE_TOKEN",
-                "CHECKLY_ACCOUNT_ID",
-                "CHECKLY_API_KEY",
                 "ENABLE_EXPERIMENTAL_COREPACK",
                 "FLAGS_SECRET",
                 "GREDICE_API_HOST",

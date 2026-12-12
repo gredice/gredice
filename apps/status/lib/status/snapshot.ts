@@ -41,12 +41,10 @@ export function snapshot(
     {
         isConfigured = true,
         sourceError = null,
-        statusTag = 'gredice-status',
         now = Date.now(),
     }: {
         isConfigured?: boolean;
         sourceError?: string | null;
-        statusTag?: string;
         now?: number;
     } = {},
 ): StatusPageData {
@@ -78,7 +76,7 @@ export function snapshot(
             services.some((service) => service.status === 'unknown')
                 ? 'Za neke usluge nema novijih podataka o dostupnosti. Zadnja provjera nedostaje ili je starija od 45 minuta.'
                 : null),
-        statusTag,
+        statusTag: 'gredice-status',
         updatedAt: latest ? new Date(latest).toISOString() : '',
     };
 }

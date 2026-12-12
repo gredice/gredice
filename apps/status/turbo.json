@@ -4,10 +4,6 @@
     "tasks": {
         "build": {
             "env": [
-                "CHECKLY_ACCOUNT_ID",
-                "CHECKLY_API_KEY",
-                "CHECKLY_STATUS_TAG",
-                "STATUS_SOURCE",
                 "STATUS_AZURE_TENANT_ID",
                 "STATUS_AZURE_READER_ID",
                 "STATUS_AZURE_WRITER_ID",

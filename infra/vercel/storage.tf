@@ -2,7 +2,6 @@ locals {
   environments = ["production", "preview", "development"]
   blob_clients = toset(["api", "app", "farm", "garden", "www"])
   marketplace = {
-    checkly-gredice    = ["api", "app", "farm", "garden", "status", "storybook", "www"]
     gredice-silo       = ["api", "app"]
     plants-silo        = ["api", "app"]
     posthog-production = ["api", "app", "farm", "garden", "www"]
