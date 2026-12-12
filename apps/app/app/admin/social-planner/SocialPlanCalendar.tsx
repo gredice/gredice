@@ -69,6 +69,7 @@ export function SocialPlanCalendar({
     drag,
 }: CalendarProps) {
     const [activeDay, setActiveDay] = useState('');
+    const [monthGrid, setMonthGrid] = useState(false);
     const plans = items.filter((item) =>
         plannerDate(item.fields.plannedDate).startsWith(month),
     );
@@ -86,11 +87,21 @@ export function SocialPlanCalendar({
     });
     const selectedDay = activeDay.startsWith(month)
         ? activeDay
-        : (plans.at(-1)?.fields.plannedDate ??
-          (today.startsWith(month) ? today : `${month}-01`));
+        : today.startsWith(month)
+          ? today
+          : (plans.at(-1)?.fields.plannedDate ?? `${month}-01`);
     const selectedItems = plans.filter(
         (item) => item.fields.plannedDate === selectedDay,
     );
+    const upcoming = plans
+        .filter((item) => plannerDate(item.fields.plannedDate) > selectedDay)
+        .sort((a, b) =>
+            plannerDate(a.fields.plannedDate).localeCompare(
+                plannerDate(b.fields.plannedDate),
+            ),
+        );
+    const earlier = plans.length - selectedItems.length - upcoming.length;
+
     return (
         <section
             aria-label="Kalendar objava"
@@ -144,8 +155,19 @@ export function SocialPlanCalendar({
                         </Button>
                     )}
                     <Button
+                        type="button"
+                        className="@2xl/calendar:hidden min-h-10"
+                        size="sm"
+                        variant="outlined"
+                        aria-expanded={monthGrid}
+                        onClick={() => setMonthGrid(!monthGrid)}
+                    >
+                        {monthGrid ? 'Dnevni red' : 'Kalendar'}
+                    </Button>
+                    <Button
                         variant="outlined"
                         size="sm"
+                        className="max-md:min-h-10"
                         onClick={() => {
                             onMonth(today.slice(0, 7));
                             setActiveDay(today);
@@ -155,7 +177,12 @@ export function SocialPlanCalendar({
                     </Button>
                 </div>
             </div>
-            <div className="grid grid-cols-7 overflow-hidden rounded-lg border bg-border gap-px">
+            <div
+                className={cx(
+                    'grid-cols-7 overflow-hidden rounded-lg border bg-border gap-px @2xl/calendar:grid',
+                    monthGrid ? 'grid' : 'hidden',
+                )}
+            >
                 {week.map((label) => (
                     <span
                         key={label}
@@ -259,15 +286,17 @@ export function SocialPlanCalendar({
                     );
                 })}
             </div>
-            <div className="@2xl/calendar:hidden">
+            <div className="space-y-2 @2xl/calendar:hidden">
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-medium">
+                        {selectedDay === today ? 'Danas · ' : ''}
                         {plannerDateLabel(selectedDay)}
                     </h2>
                     {onCreate && (
                         <Button
                             size="sm"
                             variant="outlined"
+                            className="min-h-10"
                             onClick={() => onCreate(selectedDay)}
                         >
                             Dodaj plan
@@ -289,6 +318,32 @@ export function SocialPlanCalendar({
                             />
                         ))}
                     </ul>
+                )}
+                {!monthGrid && upcoming.length > 0 && (
+                    <>
+                        <h2 className="pt-1 text-sm font-medium">
+                            Slijedi ovaj mjesec
+                        </h2>
+                        <ul className="divide-y">
+                            {upcoming.map((item) => (
+                                <SocialPlanRow
+                                    key={item.id}
+                                    compact={false}
+                                    item={item}
+                                    onOpen={onOpen}
+                                />
+                            ))}
+                        </ul>
+                    </>
+                )}
+                {!monthGrid && earlier > 0 && (
+                    <Button
+                        size="sm"
+                        variant="outlined"
+                        onClick={() => setActiveDay(`${month}-01`)}
+                    >
+                        Prikaži i ranije planove · {earlier}
+                    </Button>
                 )}
             </div>
         </section>

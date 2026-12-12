@@ -39,7 +39,7 @@ import { useKnowledgeSelection } from './useKnowledgeSelection';
 export const BlockContext = createContext<{
     upload: (file: File) => Promise<string>;
     rows: Summary[];
-    people: { id: string; name: string }[];
+    people: { id: string; name: string; mentionKey?: string }[];
     createPage?: (title: string) => Promise<{ id: string; title: string }>;
     onError: (message: string) => void;
 } | null>(null);

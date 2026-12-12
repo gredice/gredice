@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { timeZoneDayKey } from '@gredice/js/dates';
 import { notFound } from 'next/navigation';
 import { auth } from '../../../lib/auth/auth';
@@ -10,7 +11,7 @@ export default async function SocialPlannerPage({
 }: {
     searchParams: Promise<{ section?: string | string[] }>;
 }) {
-    await auth(['admin']);
+    const { userId } = await auth(['admin']);
     const [data, params] = await Promise.all([
         getPlannerData('social'),
         searchParams,
@@ -22,6 +23,9 @@ export default async function SocialPlannerPage({
             key={JSON.stringify(params.section)}
             {...scoped}
             scoped={params.section !== undefined}
+            preferenceScope={createHash('sha256')
+                .update(JSON.stringify([userId, params.section]))
+                .digest('hex')}
             today={timeZoneDayKey(new Date(), 'Europe/Zagreb')}
         />
     );

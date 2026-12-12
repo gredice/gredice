@@ -3,6 +3,7 @@ import { Input } from '@gredice/ui/Input';
 import { Modal } from '@gredice/ui/Modal';
 import { useState, useTransition } from 'react';
 import type { PageCommand } from './KnowledgeTreeMenu';
+import { hasKnowledgeDraft } from './knowledgeDrafts';
 import type { Summary } from './knowledgeModel';
 import { blockedPage } from './useKnowledgeTreeMove';
 
@@ -50,6 +51,12 @@ export function KnowledgeTreeCommand({
                 onSubmit={(event) => {
                     event.preventDefault();
                     if (pending) return;
+                    if (action === 'trash' && hasKnowledgeDraft()) {
+                        setError(
+                            'Najprije spremite promjene i dovršite komentar.',
+                        );
+                        return;
+                    }
                     if (blockedPage(row.id)) {
                         setError(
                             'Najprije spremite promjene na ovoj stranici.',

@@ -36,6 +36,7 @@ export function SocialPlanRow({
         <IconButton
             title={`Otvori dokument · ${item.title}`}
             size="xs"
+            className="[@media(hover:none)]:size-11"
             href={KnownPages.KnowledgePage(item.id)}
         >
             <FileText className="size-4" />
@@ -46,7 +47,7 @@ export function SocialPlanRow({
             aria-label={item.title}
             {...(lane && drag?.target('status', stage.value, lane, item))}
             className={cx(
-                'flex min-w-0 flex-wrap items-center gap-1 p-2',
+                'group/plan flex min-w-0 flex-wrap items-center gap-1 p-2',
                 compact &&
                     'rounded-lg border bg-card data-[insert=before]:border-t-primary data-[insert=after]:border-b-primary data-[insert=before]:shadow-[0_-2px_var(--primary)] data-[insert=after]:shadow-[0_2px_var(--primary)]',
             )}
@@ -103,28 +104,30 @@ export function SocialPlanRow({
                     lane={lane}
                     status={stage.value}
                     actions={drag}
+                    statusControl={
+                        <select
+                            className="h-8 max-md:h-10 rounded-md border border-input bg-card px-1 text-xs max-md:text-base"
+                            aria-label={`Status · ${item.title}`}
+                            value={stage.value}
+                            disabled={drag.pending}
+                            onChange={(event) =>
+                                drag.submit({
+                                    ...documentDraft(item),
+                                    fields: {
+                                        ...fields,
+                                        status: event.target.value,
+                                    },
+                                })
+                            }
+                        >
+                            {plannerStatuses.map((status) => (
+                                <option key={status.value} value={status.value}>
+                                    {status.label}
+                                </option>
+                            ))}
+                        </select>
+                    }
                 >
-                    <select
-                        className="h-8 rounded-md border border-input bg-card px-1 text-xs"
-                        aria-label={`Status · ${item.title}`}
-                        value={stage.value}
-                        disabled={drag.pending}
-                        onChange={(event) =>
-                            drag.submit({
-                                ...documentDraft(item),
-                                fields: {
-                                    ...fields,
-                                    status: event.target.value,
-                                },
-                            })
-                        }
-                    >
-                        {plannerStatuses.map((status) => (
-                            <option key={status.value} value={status.value}>
-                                {status.label}
-                            </option>
-                        ))}
-                    </select>
                     {pageLink}
                 </BoardCardActions>
             ) : (

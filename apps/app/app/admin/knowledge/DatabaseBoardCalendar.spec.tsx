@@ -142,8 +142,14 @@ test('read-only cards remain navigable and pending saves prevent edits', async (
         'href',
         '/knowledge/one',
     );
-    await expect(page.getByRole('combobox')).toHaveCount(0);
-    await expect(page.getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: /Faza ·/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Novi zapis/ })).toHaveCount(
+        0,
+    );
+    await page.getByRole('button', { name: 'Sažmi grupu · Ideja' }).click();
+    await expect(page.getByRole('link', { name: row.title })).toHaveCount(0);
+    await page.getByLabel('Prijeđi na grupu').selectOption('0');
+    await expect(page.getByRole('link', { name: row.title })).toBeVisible();
     await expect(page.locator('[draggable=true]')).toHaveCount(0);
     await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))

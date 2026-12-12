@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 // Client-safe types shared with the one-time Notion importer.
 export type KnowledgeKind = 'page' | 'archive' | 'project' | 'social';
 export const columnTypes = [
@@ -41,6 +43,12 @@ export const filterOperators = [
     'filled',
     'before',
     'after',
+    'has',
+    'hasNot',
+    'today',
+    'thisWeek',
+    'overdue',
+    'next30',
 ] as const;
 export type KnowledgeFilter = {
     id: string;
@@ -66,6 +74,8 @@ export type KnowledgeView = KnowledgeFilterGroup & {
     sort?: string;
     descending?: boolean;
     hidden?: string[];
+    layout?: { key: string; width?: number }[];
+    titleWidth?: number;
 };
 export type KnowledgeDatabase = {
     titleKey?: string;
@@ -118,7 +128,12 @@ export type KnowledgeItem = KnowledgeInput & {
     trashedAt: Date | null;
 };
 
-export type KnowledgeSave = KnowledgeInput & { id?: string; version?: number };
+export type KnowledgeSave = KnowledgeInput & {
+    id?: string;
+    version?: number;
+    /** A local page's stable route before the first successful save. */
+    createId?: string;
+};
 
 // Older imports have no explicit database metadata. Recognize only the
 // importer-generated landing pages, never an arbitrary link in a document.
@@ -196,3 +211,49 @@ export function knowledgeDay(value: string) {
     )
         return value;
 }
+
+// The same bounded parser validates private browser drafts and shared views.
+const label = z.string().max(512);
+const key = label
+    .min(1)
+    .refine((k) => !['__proto__', 'constructor', 'prototype'].includes(k));
+const width = z.int().min(120).max(720);
+// Bound depth at the parser rather than traversing arbitrary user input.
+const group = z.strictObject({
+    id: key,
+    combine: z.enum(['and', 'or']).optional(),
+    filters: z
+        .array(
+            z.strictObject({
+                id: key,
+                key: label,
+                operator: z.enum(filterOperators),
+                value: z.string().max(2048),
+            }),
+        )
+        .max(20)
+        .optional(),
+});
+const nested = group.extend({ groups: z.array(group).max(20).optional() });
+export const knowledgeViewSchema = group.extend({
+    name: label.trim().min(1),
+    type: z.enum(viewTypes),
+    group: key.optional(),
+    date: key.optional(),
+    endDate: key.optional(),
+    groups: z.array(nested).max(20).optional(),
+    sorts: z
+        .array(
+            z.strictObject({ key: label, descending: z.boolean().optional() }),
+        )
+        .max(10)
+        .optional(),
+    sort: label.optional(),
+    descending: z.boolean().optional(),
+    hidden: z.array(key).max(200).optional(),
+    layout: z
+        .array(z.strictObject({ key, width: width.optional() }))
+        .max(200)
+        .optional(),
+    titleWidth: width.optional(),
+});

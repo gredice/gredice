@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { DatabaseCell } from './DatabaseCell';
 import { type DatabaseViewProps, optionsFor, property } from './databaseModel';
+import { useKnowledgeContext } from './knowledgeHooks';
 import { fileUrl, imageSource } from './knowledgeModel';
 
 export function DatabaseGallery({
@@ -13,6 +14,7 @@ export function DatabaseGallery({
     base,
     onChange,
 }: Omit<DatabaseViewProps, 'column'>) {
+    const activeId = useKnowledgeContext()?.activeRecordId;
     const cards = columns
         .filter((column) => column.type !== 'relation')
         .slice(0, 3)
@@ -47,8 +49,11 @@ export function DatabaseGallery({
                         <Link
                             prefetch={false}
                             href={`${base}/${row.id}`}
+                            aria-current={
+                                activeId === row.id ? true : undefined
+                            }
                             aria-label={row.title}
-                            className="group block focus-visible:outline-offset-[-3px]"
+                            className="aria-[current=true]:bg-primary/10 group block focus-visible:outline-offset-[-3px]"
                         >
                             {cover ? (
                                 <Image
