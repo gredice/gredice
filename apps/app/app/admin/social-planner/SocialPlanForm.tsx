@@ -59,6 +59,16 @@ export function SocialPlanForm({
     const disabled = busy || !canEdit;
     const heading = draft.id ? 'Plan objave' : 'Novi plan objave';
     const providers = planProviders(selected);
+    const handoffOptions =
+        providers.length > 1
+            ? [
+                  {
+                      name: 'all',
+                      label: `sve podržane kanale (${providers.length})`,
+                  },
+                  ...providers,
+              ]
+            : providers;
 
     function change(next: Partial<KnowledgeFields>) {
         setDraft((current) => ({
@@ -293,9 +303,7 @@ export function SocialPlanForm({
                 </fieldset>
                 {canEdit && fields.status === 'review' && (
                     <section className="space-y-2 rounded-md bg-muted p-3 text-sm">
-                        <h3 className="font-medium">
-                            Pripremi objavu za odabrani kanal
-                        </h3>
+                        <h3 className="font-medium">Pripremi objavu</h3>
                         <p className="text-muted-foreground">
                             Spremit će se plan i otvoriti obrazac s tekstom za
                             objavu. Prilozi, datum i bilješke ostaju privatni.
@@ -309,26 +317,27 @@ export function SocialPlanForm({
                             </p>
                         ) : (
                             <div className="flex flex-wrap gap-2">
-                                {providers.map((provider) => (
+                                {handoffOptions.map((option) => (
                                     <Button
                                         type="button"
-                                        key={provider.name}
+                                        key={option.name}
                                         size="sm"
-                                        variant="outlined"
+                                        variant={
+                                            option.name === 'all'
+                                                ? 'solid'
+                                                : 'outlined'
+                                        }
                                         disabled={disabled}
                                         onClick={(event) => {
                                             if (
                                                 event.currentTarget.form?.reportValidity()
                                             )
                                                 void run(() =>
-                                                    onSave(
-                                                        draft,
-                                                        provider.name,
-                                                    ),
+                                                    onSave(draft, option.name),
                                                 );
                                         }}
                                     >
-                                        Pripremi za {provider.label}
+                                        Pripremi za {option.label}
                                     </Button>
                                 ))}
                             </div>

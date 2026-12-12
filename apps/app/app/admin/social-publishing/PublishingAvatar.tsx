@@ -1,7 +1,7 @@
 import type { SocialProvider } from '@gredice/storage';
 import Image from 'next/image';
 import brandIcon from '../../apple-icon.png';
-import { SocialIntegrationIcon } from '../settings/integrations/social/_components/SocialIntegrationIcon';
+import { PublishingProviderIcon } from './PublishingProviderIcon';
 
 export function PublishingAvatar({
     provider,
@@ -23,7 +23,7 @@ export function PublishingAvatar({
                 unoptimized
                 className="rounded-lg mix-blend-screen"
             />
-            <SocialIntegrationIcon
+            <PublishingProviderIcon
                 provider={provider}
                 className={`absolute -bottom-0.5 -right-0.5 bg-background ring-2 ${compact ? 'size-4 ring-card' : 'size-5 ring-background'}`}
             />

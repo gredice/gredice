@@ -54,9 +54,11 @@ test('schedules for the connected account with the browser time zone and keeps m
     await page.getByRole('button', { name: 'Zakaži objavu' }).click();
     const dialog = page.getByRole('dialog');
     await expect(
-        dialog.getByRole('combobox', { name: 'Račun', exact: true }),
-    ).toContainText('TikTok');
-    await expect(dialog.getByLabel('Tip objave')).toContainText('Slika');
+        dialog.getByRole('button', { name: /^TikTok/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+        dialog.getByRole('combobox', { name: 'Tip objave' }),
+    ).toContainText('Slika');
     await expect(dialog.getByLabel('Profil')).toHaveValue('@gredice');
     const body = page.getByLabel('Sadržaj objave');
     await body.fill('Greška');
@@ -78,10 +80,14 @@ test('schedules for the connected account with the browser time zone and keeps m
     const data = await page.locator('html').getAttribute('data-post');
     expect(JSON.parse(data ?? '{}')).toMatchObject({
         body: 'Berba',
-        provider: 'tiktok',
-        providerAccountKey: 'gredice',
-        postType: 'image',
-        destination: '@gredice',
+        targets: [
+            expect.objectContaining({
+                provider: 'tiktok',
+                providerAccountKey: 'gredice',
+                postType: 'image',
+                destination: '@gredice',
+            }),
+        ],
         mediaUrls: 'https://example.com/berba.jpg',
         intent: 'schedule',
         scheduledAt: await page.evaluate(() =>
@@ -106,6 +112,10 @@ test('planner opens for its own platform and changing the delivery method never 
     await expect(dialog.getByLabel('Platforma')).toContainText('Instagram');
     await expect(dialog.getByLabel('Sadržaj objave')).toHaveValue('Iz planera');
     await dialog.getByLabel('Instagram User ID').fill('12345');
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/slika.jpg');
     await dialog.getByRole('button', { name: 'Način slanja' }).click();
     await page.getByRole('menuitem', { name: 'Objavi sada' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-post');
@@ -118,9 +128,13 @@ test('planner opens for its own platform and changing the delivery method never 
             (await page.locator('html').getAttribute('data-post')) ?? '{}',
         ),
     ).toMatchObject({
-        provider: 'instagram',
+        targets: [
+            expect.objectContaining({
+                provider: 'instagram',
+                providerAccountKey: 'default',
+            }),
+        ],
         intent: 'publish',
-        providerAccountKey: 'default',
         body: 'Iz planera',
     });
 });
@@ -146,9 +160,13 @@ test('manual destinations remain accessible without any connected accounts', asy
         ),
     ).toMatchObject({
         intent: 'queue',
-        provider: 'reddit',
-        postType: 'text',
-        destination: 'gardening',
+        targets: [
+            expect.objectContaining({
+                provider: 'reddit',
+                postType: 'text',
+                destination: 'gardening',
+            }),
+        ],
         title: 'Vrt',
     });
 });
@@ -162,11 +180,11 @@ test('requires a channel choice for multiple accounts and preserves a draft acro
     await page.getByRole('button', { name: 'Zakaži objavu' }).click();
     const dialog = page.getByRole('dialog');
     await expect(
-        dialog.getByRole('combobox', { name: 'Račun', exact: true }),
-    ).toContainText('Odaberi račun');
+        dialog.getByRole('button', { name: 'Odaberi kanale' }),
+    ).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Zakaži' })).toBeDisabled();
-    await dialog.getByRole('combobox', { name: 'Račun', exact: true }).click();
-    await page.getByRole('option', { name: /Vrt/ }).click();
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page.getByRole('menuitem', { name: /Vrt/ }).click();
     await expect(dialog.getByLabel('Facebook Page ID')).toHaveValue('12345');
     await dialog.getByLabel('Zakazano vrijeme').fill('2030-07-14T12:15');
     await dialog.getByLabel('Sadržaj objave').fill('Berba');
@@ -184,4 +202,304 @@ test('requires a channel choice for multiple accounts and preserves a draft acro
     await page.getByRole('button', { name: 'Odbaci' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveAttribute('data-post');
+});
+
+test('one schedule shares media and keeps separate captions and previews for two accounts', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1240, height: 840 });
+    await mount(<SocialPublishingStory mode="multiple" />);
+    await page.getByRole('button', { name: 'Zakaži objavu' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page.getByRole('menuitem', { name: /Gredice.*TikTok/ }).click();
+    const body = dialog.getByLabel('Sadržaj objave');
+    await body.fill('Zajednička objava');
+    await dialog.getByRole('button', { name: 'Dodaj kanal' }).click();
+    await page.getByRole('menuitem', { name: /Vrt.*Facebook/ }).click();
+    await dialog.getByRole('button', { name: 'Prilagodi za Facebook' }).click();
+    await body.fill('Samo za Facebook');
+    await expect(
+        dialog.getByRole('article', { name: /Facebook/ }),
+    ).toContainText('Samo za Facebook');
+    await dialog.getByRole('button', { name: /^TikTok/ }).click();
+    await expect(body).toHaveValue('Zajednička objava');
+    await expect(dialog.getByRole('article', { name: /TikTok/ })).toContainText(
+        'Zajednička objava',
+    );
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    const media = 'https://example.com/vrt.mp4';
+    await dialog.getByLabel('Poveznice na medije').fill(media);
+    await expect(
+        dialog.getByRole('combobox', { name: 'Tip objave' }),
+    ).toContainText('Video');
+    await dialog.getByRole('button', { name: /^Facebook/ }).click();
+    await expect(body).toHaveValue('Samo za Facebook');
+    await dialog.getByLabel('Zakazano vrijeme').fill('2030-07-14T12:15');
+    await expect(page.locator('html')).not.toHaveAttribute('data-post');
+    await dialog.getByRole('button', { name: 'Zakaži (2)' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+        JSON.parse(
+            (await page.locator('html').getAttribute('data-post')) ?? '{}',
+        ),
+    ).toMatchObject({
+        body: 'Zajednička objava',
+        intent: 'schedule',
+        scheduledAt: await page.evaluate(() =>
+            new Date('2030-07-14T12:15').toISOString(),
+        ),
+        mediaUrls: media,
+        targets: [
+            {
+                provider: 'tiktok',
+                accountId: 1,
+                destination: '@gredice',
+                postType: 'video',
+            },
+            {
+                provider: 'facebook',
+                accountId: 2,
+                destination: '12345',
+                postType: 'video',
+                body: 'Samo za Facebook',
+            },
+        ],
+    });
+});
+
+test('plan handoff on a phone navigates a gallery without loading third-party images and edits only remaining channels', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const requests: string[] = [];
+    await page.route('https://example.com/**', (route) => {
+        requests.push(route.request().url());
+        return route.abort();
+    });
+    await mount(<SocialPublishingStory mode="all" />);
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: /^Facebook/ }).click();
+    await dialog.getByRole('button', { name: 'Dodaj u red (2)' }).click();
+    await expect(page.getByRole('alert')).toContainText('TikTok');
+    await expect(page.locator('html')).not.toHaveAttribute('data-post');
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/1.jpg\nhttps://example.com/2.jpg');
+    await dialog.getByRole('button', { name: 'Pregled' }).click();
+    await expect(dialog.getByRole('article', { name: /TikTok/ })).toContainText(
+        'Iz planera',
+    );
+    await dialog.getByRole('button', { name: 'Sljedeći medij' }).click();
+    await expect(dialog.getByRole('article')).toContainText('2 / 2');
+    await dialog.getByRole('button', { name: /^Facebook/ }).click();
+    await expect(
+        dialog.getByRole('article', { name: /Facebook/ }),
+    ).toContainText('1 / 2');
+    await dialog.getByRole('button', { name: 'Uredi', exact: true }).click();
+    await dialog.getByRole('button', { name: /Ukloni kanal TikTok/ }).click();
+    await dialog
+        .getByRole('button', { name: 'Dodaj u red', exact: true })
+        .click();
+    await expect(dialog).toHaveCount(0);
+    expect(requests).toEqual([]);
+    expect(
+        JSON.parse(
+            (await page.locator('html').getAttribute('data-post')) ?? '{}',
+        ).targets,
+    ).toEqual([
+        expect.objectContaining({ provider: 'facebook', postType: 'carousel' }),
+    ]);
+});
+
+test('a second attempt only sends to the failed channel', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SocialPublishingStory mode="all" />);
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Sadržaj objave').fill('Djelomično');
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/1.jpg');
+    await dialog.getByRole('button', { name: 'Način slanja' }).click();
+    await page.getByRole('menuitem', { name: 'Objavi sada' }).click();
+    await dialog.getByRole('button', { name: 'Objavi sada (2)' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Djelomično');
+    await expect(dialog.getByRole('button', { name: /^TikTok/ })).toHaveCount(
+        0,
+    );
+    await expect(dialog).toContainText('TikTok · @gredice · Poslano.');
+    await expect(dialog).toContainText(
+        'Facebook · 12345 · Provjeri odredište.',
+    );
+    const first = JSON.parse(
+        (await page.locator('html').getAttribute('data-post')) ?? '{}',
+    );
+    await dialog
+        .getByRole('button', { name: 'Objavi sada', exact: true })
+        .click();
+    await expect(dialog).toHaveCount(0);
+    const retry = JSON.parse(
+        (await page.locator('html').getAttribute('data-post')) ?? '{}',
+    );
+    expect(retry.targets).toEqual([first.targets[1]]);
+    expect(retry.submissionToken).not.toEqual(first.submissionToken);
+});
+
+test('copy carries only the post content, and an uncertain result blocks resending', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SocialPublishingStory mode="queue" />);
+    await page.getByRole('button', { name: 'Kopiraj' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Sadržaj objave')).toHaveValue(
+        /Kako pripremamo gredice/,
+    );
+    await expect(dialog.getByLabel('Poveznice na medije')).toHaveValue(
+        'https://example.com/vrt.mp4',
+    );
+    await expect(dialog.getByLabel('Zakazano vrijeme')).toHaveValue('');
+    await expect(page.locator('html')).not.toHaveAttribute('data-post');
+    await dialog.getByLabel('Sadržaj objave').fill('Nepoznato');
+    await dialog.getByRole('button', { name: 'Dodaj u red' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+        'Slanje nije potvrđeno',
+    );
+    await expect(
+        dialog.getByRole('button', { name: 'Dodaj u red' }),
+    ).toHaveCount(0);
+});
+
+test('pending posts can be rescheduled or canceled with confirmation', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 850 });
+    await mount(<SocialPublishingStory mode="queue" />);
+    const open = page.getByRole('button', { name: 'Opcije objave' }).first();
+    await open.click();
+    await page.getByRole('menuitem', { name: 'Otkaži objavu' }).click();
+    const confirm = page.getByRole('alertdialog');
+    await confirm.getByRole('button', { name: 'Odustani' }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-schedule');
+    await open.click();
+    await page.getByRole('menuitem', { name: 'Promijeni vrijeme' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Zakazano vrijeme').fill('2031-07-14T12:15');
+    await dialog.getByRole('button', { name: 'Spremi' }).click();
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-schedule',
+        JSON.stringify({
+            id: 1,
+            scheduledAt: await page.evaluate(() =>
+                new Date('2031-07-14T12:15').toISOString(),
+            ),
+        }),
+    );
+    await open.click();
+    await page.getByRole('menuitem', { name: 'Otkaži objavu' }).click();
+    await confirm.getByRole('button', { name: 'Otkaži objavu' }).click();
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-schedule',
+        JSON.stringify({ id: 1, scheduledAt: null }),
+    );
+});
+
+test('add all is explicit, manual channels work alongside managed ones, and Enter never posts', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SocialPublishingStory mode="multiple" />);
+    await page.getByRole('button', { name: 'Nova objava' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page
+        .getByRole('menuitem', { name: 'Svi povezani kanali (2)' })
+        .click();
+    await dialog.getByLabel('Sadržaj objave').fill('Berba');
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/1.jpg');
+    await dialog.getByRole('button', { name: 'Dodaj kanal' }).click();
+    await expect(
+        page.getByRole('menuitem', { name: 'Poveži novi račun' }),
+    ).toHaveAttribute('href', '/admin/settings#integration-settings');
+    await page.getByRole('menuitem', { name: 'Ručno odredište' }).click();
+    await dialog.getByLabel('Subreddit').fill('vrt');
+    await dialog.getByLabel('Naslov', { exact: true }).fill('Iz vrta');
+    await dialog.getByLabel('Naslov', { exact: true }).press('Enter');
+    await expect(page.locator('html')).not.toHaveAttribute('data-post');
+    await dialog.getByRole('button', { name: 'Dodaj u red (3)' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+        JSON.parse(
+            (await page.locator('html').getAttribute('data-post')) ?? '{}',
+        ),
+    ).toMatchObject({
+        body: 'Berba',
+        targets: [
+            { provider: 'tiktok', postType: 'image' },
+            { provider: 'facebook', postType: 'image' },
+            {
+                provider: 'reddit',
+                destination: 'vrt',
+                mediaUrls: '',
+                postType: 'text',
+            },
+        ],
+    });
+});
+
+test('TikTok and two Buffer Meta channels share one draft while preserving their own destinations', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1240, height: 840 });
+    await mount(<SocialPublishingStory mode="buffer" />);
+    await page.getByRole('button', { name: 'Nova objava' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page
+        .getByRole('menuitem', { name: 'Svi povezani kanali (3)' })
+        .click();
+    await dialog.getByLabel('Sadržaj objave').fill('Prva berba');
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/vrt.jpg');
+    for (const [index, platform] of ['Instagram', 'Facebook'].entries()) {
+        await dialog
+            .getByRole('button', { name: new RegExp(`^${platform}`) })
+            .click();
+        const field = dialog.getByLabel('Kanal u Bufferu');
+        await expect(field).toHaveValue(
+            `buffer:${String(index + 1).repeat(24)}`,
+        );
+        await expect(field).not.toBeEditable();
+        await expect(
+            dialog.getByRole('article', { name: new RegExp(platform) }),
+        ).toContainText('Prva berba');
+    }
+    await dialog.getByRole('button', { name: 'Dodaj u red (3)' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+        JSON.parse(
+            (await page.locator('html').getAttribute('data-post')) ?? '{}',
+        ),
+    ).toMatchObject({
+        body: 'Prva berba',
+        mediaUrls: 'https://example.com/vrt.jpg',
+        targets: [
+            { provider: 'tiktok', destination: '@gredice' },
+            { provider: 'instagram', destination: `buffer:${'1'.repeat(24)}` },
+            { provider: 'facebook', destination: `buffer:${'2'.repeat(24)}` },
+        ],
+    });
 });

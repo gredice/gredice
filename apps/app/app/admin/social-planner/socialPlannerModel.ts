@@ -2,10 +2,7 @@ import { dayKeyToUtcDate } from '@gredice/js/dates';
 import type { KnowledgeItem, KnowledgeSave } from '@gredice/storage/knowledge';
 import type { ChipProps } from '@gredice/ui/Chip';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
-import {
-    isSocialProvider,
-    socialProviderDefinitions,
-} from '../../../src/social/providers/definitions';
+import { socialProviderDefinitions } from '../../../src/social/providers/definitions';
 
 export const plannerStatuses = [
     { value: 'idea', label: 'Ideja', color: 'neutral' },
@@ -163,18 +160,21 @@ export function planHandoff(
         item.trashedAt ||
         item.fields.status !== 'review' ||
         String(item.version) !== version ||
-        !isSocialProvider(channel) ||
         !caption ||
         !validPlanCaption(caption)
     )
         return null;
-    const definition = planProviders(item.fields.channels).find(
-        (d) => d.name === channel,
-    );
+    const planned = planProviders(item.fields.channels);
+    const all = channel === 'all';
+    if (all && planned.length < 2) return null;
+    const definition = all
+        ? planned[0]
+        : planned.find(({ name }) => name === channel);
     if (!definition) return null;
     return {
-        provider: channel,
+        provider: definition.name,
         caption,
         postType: definition.supportedPostTypes[0],
+        ...(all ? { providers: planned.map(({ name }) => name) } : {}),
     };
 }
