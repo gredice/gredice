@@ -2256,7 +2256,8 @@ function PickerItem({
                 ref={scrollRef}
                 data-items-picker-scroll
                 className={cx(
-                    'grid min-h-0 flex-1 content-start justify-items-center overflow-y-auto overflow-x-hidden overscroll-contain',
+                    // Keep raised price chips below the details popover.
+                    'isolate grid min-h-0 flex-1 content-start justify-items-center overflow-y-auto overflow-x-hidden overscroll-contain',
                     isSheet
                         ? // Rows leave room for the price chips hanging off the sockets.
                           'grid-cols-4 gap-y-2.5 px-1 pb-2 pt-1.5'
