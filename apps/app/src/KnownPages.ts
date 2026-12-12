@@ -10,6 +10,10 @@ export const KnownPages = {
     CommunityEdits: '/admin/community-edits',
     CommunityEdit: (requestId: number) =>
         `/admin/community-edits/${requestId}` as Route,
+    Knowledge: '/admin/knowledge',
+    KnowledgePage: (id: string) => `/admin/knowledge/${id}` as Route,
+    Projects: '/admin/projects',
+    SocialPlanner: '/admin/social-planner',
     CmsPages: '/admin/cms/pages',
     CmsPageCreate: '/admin/cms/pages/create',
     CmsPageCreateTemplate: (template: 'blog' | 'changelog') =>

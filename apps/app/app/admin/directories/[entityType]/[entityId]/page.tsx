@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import { importEntityData } from '../../../../../app/admin/directories/(actions)/importEntityData';
 import { EntityAttributeProgress } from '../../../../../components/admin/directories/EntityAttributeProgress';
 import { EntityTypeIcon } from '../../../../../components/admin/directories/EntityTypeIcon';
@@ -29,6 +30,7 @@ import {
     AdminPageHeader,
 } from '../../../../../components/admin/navigation';
 import { AdminPageTitle } from '../../../../../components/admin/navigation/AdminPageTitle';
+import { RelatedKnowledge } from '../../../../../components/admin/RelatedKnowledge';
 import { BarcodeValue } from '../../../../../components/shared/attributes/BarcodeValue';
 import { formatAttributeValueWithUnit } from '../../../../../components/shared/attributes/formatAttributeValueWithUnit';
 import { Field } from '../../../../../components/shared/fields/Field';
@@ -414,6 +416,14 @@ export default async function EntityDetailsPage(props: {
                 />
             )}
             <EntityLinksPanel entityId={entityId} />
+            <Suspense fallback={null}>
+                <RelatedKnowledge
+                    path={KnownPages.DirectoryEntity(
+                        entity.entityTypeName,
+                        entity.id,
+                    )}
+                />
+            </Suspense>
         </EntityDetailsPropertiesPanel>
     );
 

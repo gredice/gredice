@@ -30,6 +30,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { UserAvatar } from '@gredice/ui/UserAvatar';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import {
     EntityDetailsPanelCard,
     EntityDetailsPropertiesLayout,
@@ -42,6 +43,7 @@ import {
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
+import { RelatedKnowledge } from '../../../../components/admin/RelatedKnowledge';
 import type { EntityStandardized } from '../../../../lib/@types/EntityStandardized';
 import { auth } from '../../../../lib/auth/auth';
 import { KnownPages } from '../../../../src/KnownPages';
@@ -696,6 +698,9 @@ export default async function OperationDetailsPage({
                     <EntityDetailsPropertyList items={section.items} />
                 </EntityDetailsPanelCard>
             ))}
+            <Suspense fallback={null}>
+                <RelatedKnowledge path={KnownPages.Operation(operation.id)} />
+            </Suspense>
         </EntityDetailsPropertiesPanel>
     );
 
