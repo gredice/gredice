@@ -39,8 +39,9 @@ resource "cloudflare_r2_bucket" "cdn" {
   name          = "gredice-cdn"
   jurisdiction  = "eu"
   storage_class = var.inventory.bucket_class
-  force_destroy = false
 
+  # R2 imports leave force_destroy unset. Its default is false and an
+  # explicit false would add an update to an otherwise import-only plan.
   lifecycle { prevent_destroy = true }
 }
 
