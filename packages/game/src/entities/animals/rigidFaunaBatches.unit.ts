@@ -16,6 +16,7 @@ import {
     getModelLodRadius,
     registerModelLodSource,
 } from '../../scene/modelLod/modelLod';
+import { canGenerateModelLod } from '../../scene/modelLodGeometries';
 import { buildGameGLTFGraph } from '../../scene/resources/gameGLTFResources';
 import { butterflyWingVariants } from '../butterflies/butterflyBehavior';
 import {
@@ -23,7 +24,10 @@ import {
     cloneButterflyModel,
 } from '../butterflies/butterflyModel';
 import { configureFaunaActorCulling } from './faunaActorCulling';
-import { acquireRigidFaunaBatches } from './rigidFaunaBatches';
+import {
+    acquireRigidFaunaBatches,
+    rigidFaunaDetails,
+} from './rigidFaunaBatches';
 
 function rig() {
     const root = new Group();
@@ -246,7 +250,7 @@ test('different articulation parents never share a render batch', () => {
     lease.release();
 });
 
-async function loadActor(asset: string) {
+async function loadActorGLTF(asset: string) {
     const bytes = await readFile(
         path.resolve(
             process.cwd(),
@@ -262,7 +266,61 @@ async function loadActor(asset: string) {
     );
     buildGameGLTFGraph(gltf.scene);
     registerModelLodSource(gltf.scene);
-    return gltf.scene;
+    return gltf;
+}
+
+async function loadActor(asset: string) {
+    return (await loadActorGLTF(asset)).scene;
+}
+
+for (const [asset, saved] of [
+    ['Cat', 7],
+    ['Chicken', 1],
+    ['Cow', 2],
+    ['Goat', 1],
+    ['Horse', 4],
+    ['Piglet', 3],
+    ['Rabbit', 2],
+    ['Squirrel', 4],
+] satisfies [Parameters<typeof rigidFaunaDetails>[1], number][]) {
+    test(`${asset} batches only rigid details without animation tracks or LODs`, async () => {
+        const { scene, animations } = await loadActorGLTF(asset);
+        const model = scene.clone(true);
+        const { rigidSource, rigidParents, smallPartsOnly } = rigidFaunaDetails(
+            scene,
+            asset,
+        );
+        assert.ok(rigidParents);
+        const visible: Mesh[] = [];
+        model.traverseVisible((object) => {
+            if (object instanceof Mesh) visible.push(object);
+        });
+        const lease = acquireRigidFaunaBatches(
+            model,
+            rigidSource,
+            rigidParents,
+            configureFaunaActorCulling(model).markRendered,
+            smallPartsOnly,
+        );
+        const hidden = visible.filter((mesh) => !mesh.visible);
+        assert.equal(hidden.length - lease.batches.length, saved);
+        for (const mesh of hidden) {
+            assert.equal(canGenerateModelLod(mesh.geometry), false, mesh.name);
+            for (const animation of animations) {
+                for (const track of animation.tracks) {
+                    assert.ok(
+                        !track.name.startsWith(`${mesh.name}.`),
+                        track.name,
+                    );
+                }
+            }
+        }
+        for (const mesh of lease.batches) {
+            assert.equal(getModelLodRadius(mesh.geometry), undefined);
+        }
+        lease.release();
+        assert.ok(visible.every((mesh) => mesh.visible));
+    });
 }
 
 for (const { asset, parents, savings, smallPartsOnly } of [

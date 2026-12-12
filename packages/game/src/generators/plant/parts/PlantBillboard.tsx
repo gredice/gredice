@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     type PropsWithChildren,
     useCallback,
@@ -11,6 +11,7 @@ import {
 } from 'react';
 import * as THREE from 'three';
 import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
+import { useSceneFrameJob } from '../../../scene/useSceneFrameJob';
 import { useGameState } from '../../../useGameState';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
@@ -143,7 +144,7 @@ function CameraFacingBillboard({ children }: PropsWithChildren) {
         return gameCamera.subscribe(() => updateCameraFacing());
     }, [gameCamera, updateCameraFacing]);
 
-    useFrame(
+    useSceneFrameJob(
         () => {
             if (gardenAvatarView !== 'overview') {
                 updateCameraFacing();
@@ -193,7 +194,7 @@ function BillboardInstanceMesh({
     const meshRef = useRef<THREE.InstancedMesh | null>(null);
     const instanceCapacity = items.length;
     const instances = useMemo(
-        () => createPlantBillboardInstances(instanceCapacity),
+        () => createPlantBillboardInstances(instanceCapacity, 'shared'),
         [instanceCapacity],
     );
     const swayUniforms = usePlantSway(swaySeed, {
@@ -225,7 +226,7 @@ function BillboardInstanceMesh({
         updatePlantBillboardInstances(mesh, instances, items);
     }, [instances, items]);
 
-    useLayoutEffect(() => () => instances.geometry.dispose(), [instances]);
+    useLayoutEffect(() => instances.dispose, [instances]);
 
     return (
         <instancedMesh

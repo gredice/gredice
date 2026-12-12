@@ -1,6 +1,6 @@
 'use client';
 
-import { type FrameState, useFrame, useThree } from '@react-three/fiber';
+import { type FrameState, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     MathUtils,
@@ -19,6 +19,7 @@ import {
     useSceneRenderRequest,
     useSceneTimeInvalidation,
 } from '../scene/SceneTime';
+import { useSceneFrameJob } from '../scene/useSceneFrameJob';
 import { getCameraFrame } from '../spatial/cameraFrame';
 import { useGameState } from '../useGameState';
 import {
@@ -1461,7 +1462,7 @@ export function GameCameraRig({
     }
 
     // Publish the camera before default updates project weather and sky props.
-    useFrame(updateCamera, { priority: 1 });
+    useSceneFrameJob(updateCamera, { priority: 1 });
 
     return null;
 }

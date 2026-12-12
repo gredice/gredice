@@ -36,6 +36,7 @@ import {
     useFaunaFrame,
     useFaunaRenderFrame,
 } from '../animals/FaunaRuntimeProvider';
+import { rigidFaunaDetails } from '../animals/rigidFaunaBatches';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { useFaunaAnimations } from '../animals/useFaunaAnimations';
 import type { CatPathPoint } from '../cats/catPathfinding';
@@ -349,7 +350,7 @@ export function Horse({
         );
         return { primaryCasterCount, scene };
     }, [appearance, gltf.scene]);
-    useFaunaActorCulling(model.scene);
+    useFaunaActorCulling(model.scene, rigidFaunaDetails(gltf.scene, 'Horse'));
     const { actions } = useFaunaAnimations(gltf.animations, model.scene);
     const updateActorGroundingShadow = useActorGroundingShadow({
         id: `horse:${block.id}`,

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
-import { useFrame } from '@react-three/fiber';
+import { it, type TestContext } from 'node:test';
+import { createPortal, type FrameState, useFrame } from '@react-three/fiber';
 import { createRoot } from '@react-three/fiber/legacy';
 import { act, createElement } from 'react';
+import { PerspectiveCamera, Scene } from 'three';
 import { SceneFrameProvider, useSceneFrame } from './SceneFrameProvider';
+import { useSceneFrameJob } from './useSceneFrameJob';
 
 type RecordFrame = (name: string, frame: object) => void;
 
@@ -17,14 +19,7 @@ function Listener({ name, record }: { name: string; record: RecordFrame }) {
     return null;
 }
 
-it('shares an ordered frame, updates callbacks in place and releases them on unmount', async (t) => {
-    const calls: string[] = [];
-    const frames: object[] = [];
-    const record: RecordFrame = (name, frame) => {
-        calls.push(name);
-        frames.push(frame);
-    };
-
+async function setup(t: TestContext) {
     // Fiber only needs an event target with this headless renderer.
     const root = createRoot(new EventTarget() as OffscreenCanvas);
     const gl = {
@@ -46,6 +41,18 @@ it('shares an ordered frame, updates callbacks in place and releases them on unm
             Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
         else Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', previous);
     });
+    return root;
+}
+
+it('shares an ordered frame, updates callbacks in place and releases them on unmount', async (t) => {
+    const calls: string[] = [];
+    const frames: object[] = [];
+    const record: RecordFrame = (name, frame) => {
+        calls.push(name);
+        frames.push(frame);
+    };
+
+    const root = await setup(t);
 
     async function render(name: string | null, time: number) {
         calls.length = frames.length = 0;
@@ -74,4 +81,108 @@ it('shares an ordered frame, updates callbacks in place and releases them on unm
     );
     store.getState().advance(70);
     assert.deepEqual(calls, ['standalone']);
+});
+
+function Job({
+    run,
+    phase,
+    priority,
+}: {
+    run: Parameters<typeof useSceneFrameJob>[0];
+    phase?: 'finish';
+    priority?: number;
+}) {
+    useSceneFrameJob(run, { phase, priority });
+    return null;
+}
+
+it('shares the root snapshot across priorities, isolates portals and releases phase jobs', async (t) => {
+    const root = await setup(t);
+    const portal = new Scene();
+    const ordinary: object[] = [];
+    const seen: { name: string; frame: Readonly<FrameState> }[] = [];
+    const render = (label: string) =>
+        act(async () =>
+            root.render(
+                createElement(
+                    SceneFrameProvider,
+                    null,
+                    createElement(Job, {
+                        priority: 1,
+                        run: (frame) => seen.push({ name: label, frame }),
+                    }),
+                    createElement(Job, {
+                        phase: 'finish',
+                        run: (frame) => seen.push({ name: 'finish', frame }),
+                    }),
+                    createElement(Listener, {
+                        name: 'ordinary',
+                        record: (_, frame) => ordinary.push(frame),
+                    }),
+                    createPortal(
+                        createElement(Job, {
+                            run: (frame) =>
+                                seen.push({ name: 'portal', frame }),
+                        }),
+                        portal,
+                    ),
+                ),
+            ),
+        );
+    const store = await render('first');
+    store.getState().advance(12);
+    assert.deepEqual(
+        seen.map((s) => s.name),
+        ['first', 'portal', 'finish'],
+    );
+    assert.equal(seen[0].frame.scene, store.getState().scene);
+    assert.equal(seen[1].frame.scene, portal);
+    assert.equal(ordinary.length, 1);
+    assert.equal(ordinary[0], seen[0].frame);
+    assert.equal(seen[0].frame, seen[2].frame);
+    const first = seen[0].frame;
+    seen.length = 0;
+    await render('second');
+    store.getState().advance(28);
+    assert.deepEqual(
+        seen.map((s) => s.name),
+        ['second', 'portal', 'finish'],
+    );
+    assert.equal(ordinary.length, 2);
+    assert.equal(ordinary[1], seen[0].frame);
+    assert.notEqual(seen[0].frame, first);
+    assert.equal(seen[0].frame.time, 28);
+    assert.equal(first.time, 12);
+    await act(async () => root.render(null));
+    seen.length = 0;
+    store.getState().advance(44);
+    assert.equal(seen.length, 0);
+});
+
+it('observes a camera replaced earlier in the same frame and preserves frame timing', async (t) => {
+    const root = await setup(t);
+    const camera = new PerspectiveCamera();
+    const seen: Readonly<FrameState>[] = [];
+    const store = await act(async () =>
+        root.render(
+            createElement(
+                SceneFrameProvider,
+                null,
+                createElement(Job, { run: (frame) => seen.push(frame) }),
+                createElement(Job, {
+                    priority: 1,
+                    run: (frame) => {
+                        seen.push(frame);
+                        frame.set({ camera });
+                    },
+                }),
+            ),
+        ),
+    );
+    await act(async () => store.getState().advance(42));
+    assert.equal(seen.length, 2);
+    assert.notEqual(seen[0].camera, camera);
+    assert.equal(seen[1].camera, camera);
+    assert.equal(seen[1].time, 42);
+    assert.equal(seen[1].elapsed, seen[0].elapsed);
 });

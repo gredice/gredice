@@ -1,4 +1,4 @@
-import { type FrameState, useFrame } from '@react-three/fiber';
+import type { FrameState } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -12,6 +12,7 @@ import {
 import type { Object3D } from 'three';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { useSceneResume } from '../../scene/SceneTime';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import {
     createFaunaPresentationSample,
     createFaunaSimulation,
@@ -73,7 +74,7 @@ export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
     }, [runtime]);
     useSceneResume(runtime.resume);
     // SceneTime advances shared time first. Species move before poses and shadows.
-    useFrame(
+    useSceneFrameJob(
         (state, delta) => {
             if (profileFrame?.delta === 0) return;
             runtime.advance(
@@ -86,7 +87,7 @@ export function FaunaRuntimeProvider({ children }: PropsWithChildren) {
     );
     // Central mixers precede all manual poses, including actors mounted later.
     // The shadow batch observes both in the same frame.
-    useFrame(
+    useSceneFrameJob(
         (state, delta) => {
             if (profileFrame?.delta === 0) return;
             runtime.finishRender(

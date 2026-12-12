@@ -8,6 +8,7 @@ import {
     useLayoutEffect,
     useMemo,
 } from 'react';
+import type { Object3D } from 'three';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useSceneFrame } from '../SceneFrameProvider';
@@ -18,7 +19,11 @@ import {
     type ModelLodDebugMaterials,
 } from './modelLodDebug';
 
-type FrameListener = (frame: CameraFrame, delta: number) => boolean;
+type FrameListener = (
+    frame: CameraFrame,
+    delta: number,
+    updatedMatrices: Set<Object3D>,
+) => boolean;
 const ModelLodFrames = createContext<
     ((listener: FrameListener) => () => void) | null
 >(null);
@@ -78,9 +83,12 @@ export function ModelLodProvider({
     useSceneFrame((_, delta) => {
         if (listeners.size === 0) return;
         const frame = readCamera();
+        // A camera version can span many animation frames. Share ancestor
+        // updates only for this synchronous pass, including across groups.
+        const updatedMatrices = new Set<Object3D>();
         let fading = false;
         for (const listener of listeners) {
-            if (listener(frame, delta)) fading = true;
+            if (listener(frame, delta, updatedMatrices)) fading = true;
         }
         // The scheduler counts this in-flight frame when its receipt arrives.
         // Reserve one further frame until every transition has settled.
