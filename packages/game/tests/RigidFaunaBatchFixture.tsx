@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import {
     type RefObject,
     Suspense,
+    useEffect,
     useLayoutEffect,
     useMemo,
     useRef,
@@ -9,13 +10,20 @@ import {
 } from 'react';
 import { type Group, InstancedMesh, Mesh } from 'three';
 import { useActorGroundingShadow } from '../src/entities/animals/ActorGroundingShadows';
+import type { ActorGroundingShadowSpecies } from '../src/entities/animals/actorGroundingShadowRegistry';
 import { useFaunaRenderFrame } from '../src/entities/animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../src/entities/animals/useFaunaActorCulling';
+import { getButterflyWingVariant } from '../src/entities/butterflies/butterflyBehavior';
+import {
+    butterflyRigidParents,
+    cloneButterflyModel,
+} from '../src/entities/butterflies/butterflyModel';
 import {
     gameQualityProfiles,
     resolveGameQualityProfile,
 } from '../src/scene/gameQuality';
 import { Scene } from '../src/scene/Scene';
+import { readSceneDrawCalls } from '../src/scene/sceneRenderer';
 import { useSceneAfterFrame } from '../src/scene/useSceneAfterFrame';
 import {
     createGameState,
@@ -24,33 +32,76 @@ import {
 } from '../src/useGameState';
 import { useGameGLTF } from '../src/utils/useGameGLTF';
 
-const parents = {
-    Bee: ['Bee_HeadPivot', 'Bee_BodyPivot'],
-    Ladybug: [
-        'Ladybug_ElytraPivot_L',
-        'Ladybug_ElytraPivot_R',
-        'Ladybug_HeadPivot',
-        'Ladybug_BodyPivot',
-    ],
-};
+// Frame all four actors side by side along the camera's horizontal axis.
+const actors = {
+    BirdSmall: {
+        species: 'bird',
+        parents: ['BirdSmall_HeadPivot'],
+        position: [-2.42, 0.12, 1.61],
+        scale: 1.6,
+    },
+    Bee: {
+        species: 'bee',
+        parents: ['Bee_HeadPivot', 'Bee_BodyPivot'],
+        position: [-1.12, 0.12, 0.17],
+        scale: 1.45,
+    },
+    Ladybug: {
+        species: 'ladybug',
+        parents: [
+            'Ladybug_ElytraPivot_L',
+            'Ladybug_ElytraPivot_R',
+            'Ladybug_HeadPivot',
+            'Ladybug_BodyPivot',
+        ],
+        position: [0.5, 0.12, -0.32],
+        scale: 1.09,
+    },
+    Butterfly: {
+        species: 'butterfly',
+        parents: butterflyRigidParents,
+        position: [2.4, 0.12, -1.55],
+        scale: 0.95,
+    },
+} satisfies Record<
+    string,
+    {
+        species: ActorGroundingShadowSpecies;
+        parents: string[];
+        position: [number, number, number];
+        scale: number;
+    }
+>;
 
 function Model({
     asset,
     batch,
     pose,
 }: {
-    asset: keyof typeof parents;
+    asset: keyof typeof actors;
     batch: boolean;
     pose: number;
 }) {
     const gltf = useGameGLTF(asset);
+    const actor = actors[asset];
     const group = useRef<Group>(null);
     const updateShadow = useActorGroundingShadow({
         id: asset,
-        species: asset === 'Bee' ? 'bee' : 'ladybug',
+        species: actor.species,
         primaryCasterCount: 0,
     });
-    const model = useMemo(() => {
+    const variant =
+        asset === 'Butterfly'
+            ? getButterflyWingVariant(
+                  ['sage-rose', 'adriatic-blue', 'copper-cream'][pose],
+              )
+            : undefined;
+    const { scene: model, dispose } = useMemo(() => {
+        if (variant) {
+            const butterfly = cloneButterflyModel(gltf.scene, variant);
+            butterfly.scene.name = `RigidModel:${asset}`;
+            return butterfly;
+        }
         const clone = gltf.scene.clone(true);
         clone.name = `RigidModel:${asset}`;
         clone.traverse((object) => {
@@ -59,17 +110,37 @@ function Model({
                 object.receiveShadow = true;
             }
         });
-        return clone;
-    }, [asset, gltf.scene]);
+        return { scene: clone, dispose: undefined };
+    }, [asset, gltf.scene, variant]);
+    useEffect(() => dispose, [dispose]);
     useLayoutEffect(() => {
-        for (const [index, name] of parents[asset].entries()) {
+        function rotate(name: string, axis: 'x' | 'z', amount: number) {
+            const pivot = model.getObjectByName(`${asset}_${name}`);
+            if (!pivot) throw new Error(`Missing ${asset} pivot ${name}`);
+            pivot.rotation[axis] = pose * amount;
+        }
+        if (asset === 'BirdSmall') {
+            rotate('HeadPivot', 'x', 0.27);
+            rotate('LegPivot_L', 'x', 0.24);
+            rotate('Foot_L', 'x', -0.13);
+            return;
+        }
+        if (asset === 'Butterfly') {
+            rotate('BodyPivot', 'x', 0.06);
+            rotate('HeadPivot', 'x', 0.04);
+            rotate('WingPivot_L', 'z', -0.42);
+            rotate('WingPivot_R', 'z', 0.42);
+            return;
+        }
+        for (const [index, name] of actor.parents.entries()) {
             const pivot = model.getObjectByName(name);
             if (pivot) pivot.rotation.y = pose * (index % 2 ? -0.4 : 0.3);
         }
-    }, [asset, model, pose]);
+    }, [actor.parents, asset, model, pose]);
     useFaunaActorCulling(model, {
         rigidSource: batch ? gltf.scene : undefined,
-        rigidParents: parents[asset],
+        rigidParents: actor.parents,
+        smallPartsOnly: asset === 'BirdSmall' || asset === 'Butterfly',
     });
     useFaunaRenderFrame(() => {
         if (!group.current || !updateShadow) return;
@@ -85,14 +156,16 @@ function Model({
     return (
         <group
             ref={group}
-            position={[asset === 'Bee' ? -0.85 : 0.85, 0.12, 0]}
+            position={actor.position}
             rotation={[0, pose * 0.6, 0]}
-            scale={1.6}
+            scale={actor.scale}
         >
             <primitive object={model} />
         </group>
     );
 }
+
+type BatchMode = 'none' | 'existing' | 'all';
 
 function Probe({
     output,
@@ -101,9 +174,9 @@ function Probe({
 }: {
     output: RefObject<HTMLOutputElement | null>;
     marker: string;
-    batch: boolean;
+    batch: BatchMode;
 }) {
-    const { gl, scene, camera } = useThree();
+    const { renderer, scene, camera } = useThree();
     const frames = useRef({ marker, count: 0 });
     useLayoutEffect(() => {
         frames.current = { marker, count: 0 };
@@ -128,15 +201,17 @@ function Probe({
         const ready =
             frames.current.marker === marker &&
             frames.current.count >= 3 &&
-            scene.getObjectByName('RigidModel:Bee') &&
-            scene.getObjectByName('RigidModel:Ladybug') &&
-            batchCount === (batch ? 8 : 0);
+            Object.keys(actors).every((asset) =>
+                scene.getObjectByName(`RigidModel:${asset}`),
+            ) &&
+            batchCount ===
+                (batch === 'all' ? 14 : batch === 'existing' ? 8 : 0);
         if (!output.current || !ready) return;
         const shadows = scene.getObjectByName('ActorGroundingShadows');
         output.current.dataset.ready = marker;
         output.current.dataset.result = JSON.stringify({
-            calls: gl.info.render.calls,
-            triangles: gl.info.render.triangles,
+            calls: readSceneDrawCalls(renderer),
+            triangles: renderer.info.render.triangles,
             batchCount,
             geometryIds,
             shadowCount: shadows instanceof InstancedMesh ? shadows.count : 0,
@@ -148,12 +223,14 @@ function Probe({
 export function RigidFaunaBatchFixture({
     appBaseUrl,
     batch,
+    nativeWebGpu = false,
     pose = 0,
     quality = 'high',
     night = false,
 }: {
     appBaseUrl: string;
-    batch: boolean;
+    batch: BatchMode;
+    nativeWebGpu?: boolean;
     pose?: number;
     quality?: keyof typeof gameQualityProfiles | 'auto' | 'auto-constrained';
     night?: boolean;
@@ -170,10 +247,11 @@ export function RigidFaunaBatchFixture({
     const output = useRef<HTMLOutputElement>(null);
     const marker = `${batch}:${pose}:${quality}:${night}`;
     return (
-        <div data-testid="rigid-fauna" style={{ width: 640, height: 384 }}>
+        <div data-testid="rigid-fauna" style={{ width: 1200, height: 384 }}>
             <output ref={output} data-testid="rigid-receipt" />
             <GameStateContext.Provider value={store}>
                 <Scene
+                    nativeWebGpu={nativeWebGpu}
                     position={[4, 3, 6]}
                     zoom={155}
                     pixelRatio={1}
@@ -208,8 +286,26 @@ export function RigidFaunaBatchFixture({
                         <meshStandardMaterial color="#b8ad83" />
                     </mesh>
                     <Suspense fallback={null}>
-                        <Model asset="Bee" batch={batch} pose={pose} />
-                        <Model asset="Ladybug" batch={batch} pose={pose} />
+                        <Model
+                            asset="BirdSmall"
+                            batch={batch === 'all'}
+                            pose={pose}
+                        />
+                        <Model
+                            asset="Bee"
+                            batch={batch !== 'none'}
+                            pose={pose}
+                        />
+                        <Model
+                            asset="Ladybug"
+                            batch={batch !== 'none'}
+                            pose={pose}
+                        />
+                        <Model
+                            asset="Butterfly"
+                            batch={batch === 'all'}
+                            pose={pose}
+                        />
                     </Suspense>
                     <Probe output={output} marker={marker} batch={batch} />
                 </Scene>

@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { meshGeometryLayoutSignature } from '../../scene/compiler/meshBuffers';
 import { getGardenMaterialSignature } from '../../scene/gardenMaterials';
 import { inheritModelLodRadius } from '../../scene/modelLod/modelLod';
+import { canGenerateModelLod } from '../../scene/modelLodGeometries';
 import {
     faunaCullingBoundsScale,
     hasRigidFaunaRenderCallbacks,
@@ -79,6 +80,7 @@ function acquireGeometry(
     source: Object3D,
     parent: Object3D,
     parts: RigidSource[],
+    smallPartsOnly: boolean,
 ) {
     let entries = geometries.get(source);
     if (!entries) {
@@ -87,6 +89,7 @@ function acquireGeometry(
     }
     const key = JSON.stringify([
         parent.name,
+        smallPartsOnly,
         parts[0]?.key,
         parts.map(({ mesh }) => [
             mesh.geometry.uuid,
@@ -116,13 +119,16 @@ function acquireGeometry(
             }
             const geometry = mergeGeometries(copies);
             if (!geometry) return undefined;
-            // Part transforms are baked into the batch, which lives in the pivot's local space.
-            for (const { mesh } of parts) {
-                inheritModelLodRadius(
-                    geometry,
-                    mesh.geometry,
-                    mesh.matrix.getMaxScaleOnAxis(),
-                );
+            // Tiny parts never had cheaper LODs. Keep their combined mesh
+            // out of simplification even if it crosses the triangle limit.
+            if (!smallPartsOnly) {
+                for (const { mesh } of parts) {
+                    inheritModelLodRadius(
+                        geometry,
+                        mesh.geometry,
+                        mesh.matrix.getMaxScaleOnAxis(),
+                    );
+                }
             }
             geometry.name = `FaunaRigidGeometry:${parent.name}`;
             geometry.computeBoundingBox();
@@ -153,7 +159,7 @@ function acquireGeometry(
 }
 
 /**
- * Opt-in only for known rigid siblings of the manual Bee/Ladybug pivots.
+ * Opt-in only for known rigid siblings under the same animated pivot.
  * These actors use the separate projected shadow batch. Primary shadow-map
  * casters retain their authored transform/rasterization path.
  * Logical nodes remain available to rig/pose readers; articulation parents,
@@ -164,6 +170,7 @@ export function acquireRigidFaunaBatches(
     source: Object3D,
     parentNames: readonly string[],
     markRendered: () => void,
+    smallPartsOnly = false,
 ) {
     const batches: Mesh[] = [];
     const cleanups: (() => void)[] = [];
@@ -179,6 +186,12 @@ export function acquireRigidFaunaBatches(
             if (!parent) continue;
             const groups = new Map<string, RigidSource[]>();
             for (const object of parent.children) {
+                if (
+                    smallPartsOnly &&
+                    object instanceof Mesh &&
+                    canGenerateModelLod(object.geometry)
+                )
+                    continue;
                 const part = rigidSource(object);
                 if (!part) continue;
                 const group = groups.get(part.key);
@@ -188,7 +201,12 @@ export function acquireRigidFaunaBatches(
             for (const parts of groups.values()) {
                 const first = parts[0];
                 if (!first || parts.length < 2) continue;
-                const lease = acquireGeometry(source, parent, parts);
+                const lease = acquireGeometry(
+                    source,
+                    parent,
+                    parts,
+                    smallPartsOnly,
+                );
                 if (!lease) continue;
                 const batch = Object.assign(
                     new Mesh(lease.geometry, first.material),

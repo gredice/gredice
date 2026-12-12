@@ -1,13 +1,7 @@
 import type { BlockData } from '@gredice/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Group, Material, Object3D } from 'three';
-import {
-    DoubleSide,
-    MathUtils,
-    type Mesh,
-    MeshStandardMaterial,
-    Vector3,
-} from 'three';
+import type { Group, Object3D } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useWeatherNow } from '../../hooks/useWeatherNow';
@@ -26,7 +20,6 @@ import {
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
 import { AnimalTargetDebugMarker } from '../animals/AnimalDebugIndicators';
-import { configureActorMeshShadows } from '../animals/actorMeshShadows';
 import { isFreshGardenAvatarPresence } from '../animals/animalAvatarFollowing';
 import {
     type AnimalFlightObstacle,
@@ -67,6 +60,7 @@ import {
     isButterflyActive,
     shouldButterflyApproachFlower,
 } from './butterflyBehavior';
+import { butterflyRigidParents, cloneButterflyModel } from './butterflyModel';
 
 type ButterflyWeatherOverride = Partial<NonNullable<GameState['weather']>>;
 
@@ -564,61 +558,6 @@ function disturbanceAffectsButterfly(
     );
 }
 
-function cloneButterflyMaterial(
-    material: Material,
-    objectName: string,
-    variant: ReturnType<typeof getButterflyWingVariant>,
-) {
-    const clone = material.clone();
-    if (!(clone instanceof MeshStandardMaterial)) {
-        return clone;
-    }
-
-    clone.metalness = 0;
-    // Satin wings, matte body; the ink eyes and glints keep their authored
-    // gloss (GAME_ART.md roughness bands).
-    if (objectName.includes('Wing')) {
-        clone.roughness = 0.55;
-    } else if (!objectName.includes('Eye')) {
-        clone.roughness = 0.78;
-    }
-    if (objectName.includes('WingFore')) {
-        clone.color.set(variant.primary);
-    } else if (objectName.includes('WingHind')) {
-        clone.color.set(variant.secondary);
-    } else if (objectName.includes('WingEdge')) {
-        clone.color.set(variant.edge);
-    } else if (
-        objectName.includes('WingBand') ||
-        objectName.includes('WingSpot')
-    ) {
-        clone.color.set(variant.spot);
-    }
-    if (objectName.includes('Wing')) {
-        clone.side = DoubleSide;
-    }
-    return clone;
-}
-
-function prepareButterflyMesh(
-    object: Mesh,
-    variant: ReturnType<typeof getButterflyWingVariant>,
-) {
-    if (object.name.includes('WingBand')) {
-        object.visible = variant.bandVisible;
-    } else if (object.name.includes('WingSpotOuter')) {
-        object.visible = variant.outerSpotsVisible;
-    } else if (object.name.includes('WingSpotInner')) {
-        object.visible = variant.innerSpotsVisible;
-    }
-    object.receiveShadow = !object.name.includes('Wing');
-    object.material = Array.isArray(object.material)
-        ? object.material.map((material) =>
-              cloneButterflyMaterial(material, object.name, variant),
-          )
-        : cloneButterflyMaterial(object.material, object.name, variant);
-}
-
 function getRigNode(scene: Object3D, name: string): ButterflyRigNode {
     const object = scene.getObjectByName(name) ?? null;
     return {
@@ -773,24 +712,23 @@ export function Butterfly({
     const variant = getButterflyWingVariant(descriptor.variantId);
 
     const butterflyModel = useMemo(() => {
-        const clone = gltf.scene.clone(true);
-        const { primaryCasterCount } = configureActorMeshShadows(
-            clone,
-            (object) => prepareButterflyMesh(object, variant),
-        );
+        const model = cloneButterflyModel(gltf.scene, variant);
         return {
-            primaryCasterCount,
+            ...model,
             rig: {
-                body: getRigNode(clone, 'Butterfly_BodyPivot'),
-                head: getRigNode(clone, 'Butterfly_HeadPivot'),
-                wingLeft: getRigNode(clone, 'Butterfly_WingPivot_L'),
-                wingRight: getRigNode(clone, 'Butterfly_WingPivot_R'),
+                body: getRigNode(model.scene, 'Butterfly_BodyPivot'),
+                head: getRigNode(model.scene, 'Butterfly_HeadPivot'),
+                wingLeft: getRigNode(model.scene, 'Butterfly_WingPivot_L'),
+                wingRight: getRigNode(model.scene, 'Butterfly_WingPivot_R'),
             } satisfies ButterflyRig,
-            scene: clone,
         };
     }, [gltf.scene, variant]);
+    useEffect(() => butterflyModel.dispose, [butterflyModel]);
     useFaunaActorCulling(butterflyModel.scene, {
         previewActor: `Butterfly/${descriptor.id}`,
+        rigidParents: butterflyRigidParents,
+        rigidSource: gltf.scene,
+        smallPartsOnly: true,
     });
     const updateGroundingShadow = useActorGroundingShadow({
         id: `butterfly:${descriptor.id}`,

@@ -23,10 +23,12 @@ export function useFaunaActorCulling(
         previewActor,
         rigidSource,
         rigidParents,
+        smallPartsOnly,
     }: {
         previewActor?: string;
         rigidSource?: Object3D;
         rigidParents?: readonly string[];
+        smallPartsOnly?: boolean;
     } = {},
 ) {
     const faunaWorld = useGameState((state) => state.faunaWorld);
@@ -47,14 +49,16 @@ export function useFaunaActorCulling(
     }, [meshes, previewActor, scene]);
     const culling = useMemo(() => configureFaunaActorCulling(root), [root]);
     useLayoutEffect(() => {
-        if (!rigidSource || !rigidParents) return;
+        // The opaque renderer comparison tracks each original mesh by name.
+        if (meshes || !rigidSource || !rigidParents) return;
         return acquireRigidFaunaBatches(
             root,
             rigidSource,
             rigidParents,
             culling.markRendered,
+            smallPartsOnly,
         ).release;
-    }, [culling, rigidParents, rigidSource, root]);
+    }, [culling, meshes, rigidParents, rigidSource, root, smallPartsOnly]);
 
     return useCallback(() => {
         const rendered = culling.consumeRendered();

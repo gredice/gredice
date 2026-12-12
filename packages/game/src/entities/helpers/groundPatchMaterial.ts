@@ -280,10 +280,17 @@ float groundPatchLayeredNoiseMask(vec3 p, float scale, float threshold, float ed
     float largeNoise = groundPatchFbm(
         warpedP * vec3(scale, 0.1, scale * 0.92) + vec3(seed * 0.7, 2.0, seed * 1.3)
     );
+    // Each octave is in [0, 1] and their weights sum to 0.9375.
+    // Even an upper bound of 1 for the mid layer rules out most grass pixels.
+    const float largeWeight = 0.76;
+    const float midWeight = 0.24;
+    if (largeNoise * largeWeight + midWeight < threshold) {
+        return 0.0;
+    }
     float midNoise = groundPatchFbm(
         warpedP * vec3(scale * 1.75, 0.12, scale * 1.55) + vec3(seed * 1.6, 5.0, seed * 0.4)
     );
-    float field = largeNoise * 0.76 + midNoise * 0.24;
+    float field = largeNoise * largeWeight + midNoise * midWeight;
 
     return smoothstep(threshold, threshold + edge, field);
 }
@@ -317,10 +324,12 @@ vec2 groundPatchMasks(vec3 worldPosition) {
     if (uGroundPatchMode < 1.5) {
         float warp = groundPatchFbm(p * vec3(0.62, 0.12, 0.78) + vec3(3.1, 0.0, 9.4)) * 2.0 - 1.0;
         float strips = sin(p.z * 7.2 + p.x * 1.05 + p.y * 0.25 + warp * 1.6);
+        float stripMask = smoothstep(0.86, 0.985, strips * 0.5 + 0.5);
+        if (stripMask == 0.0) {
+            return vec2(0.0);
+        }
         float continuityBreak = smoothstep(0.36, 0.82, groundPatchFbm(p * vec3(0.74, 0.08, 1.1) + vec3(8.0, 4.0, 1.3)));
-        float lightMask = smoothstep(0.86, 0.985, strips * 0.5 + 0.5) * continuityBreak;
-
-        return vec2(lightMask, 0.0);
+        return vec2(stripMask * continuityBreak, 0.0);
     }
 
     if (uGroundPatchMode < 2.5) {
@@ -446,6 +455,9 @@ float groundPatchWetMask(vec3 worldPosition) {
         vec2 halfSize = max(uGroundPatchWetPatchHalfSizes[i], vec2(0.001));
         vec2 normalized = abs(point - uGroundPatchWetPatchCenters[i]) / halfSize;
         float edge = max(normalized.x, normalized.y);
+        if (edge >= 1.0) {
+            continue;
+        }
         float wetPatch = 1.0 - smoothstep(0.58, 1.0, edge);
         float mottled = 0.74 + groundPatchFbm(
             vec3(point.x * 9.0, worldPosition.y * 1.7, point.y * 9.0) +

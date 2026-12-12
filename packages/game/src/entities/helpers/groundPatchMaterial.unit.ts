@@ -108,6 +108,37 @@ describe('ground patch material presets', () => {
         }
     });
 
+    it('skips detail noise only where the grass or sand mask is guaranteed zero', () => {
+        const top = compile(
+            applyGroundPatchMaterial(new MeshStandardMaterial(), 'grass', {}),
+        );
+        const rim = compile(
+            applyGroundPatchMaterial(new MeshStandardMaterial(), 'sand', {
+                pattern: 'vertex',
+            }),
+        );
+        for (const source of [top.fragmentShader, rim.vertexShader]) {
+            // The four octaves sum to at most 15/16, so replacing midNoise
+            // by 1 here gives a conservative upper bound on the final field.
+            assert.match(
+                source,
+                /if \(largeNoise \* largeWeight \+ midWeight < threshold\) \{\s*return 0\.0;\s*\}\s*float midNoise = groundPatchFbm\(/,
+            );
+            assert.match(
+                source,
+                /float field = largeNoise \* largeWeight \+ midNoise \* midWeight;/,
+            );
+            assert.match(
+                source,
+                /if \(stripMask == 0\.0\) \{\s*return vec2\(0\.0\);\s*\}\s*float continuityBreak = /,
+            );
+            assert.match(
+                source,
+                /return vec2\(stripMask \* continuityBreak, 0\.0\);/,
+            );
+        }
+    });
+
     it('frosts raised-bed soil with the shared frost uniforms', () => {
         const frost = createFrostSurfaceUniforms();
         const soil = applyGroundPatchMaterial(
@@ -256,6 +287,10 @@ describe('ground patch material presets', () => {
         const shader = compile(soil);
         assert.doesNotMatch(shader.vertexShader, /vGroundPatchMasks/);
         assert.match(shader.fragmentShader, /groundPatchWetMask\(/);
+        assert.match(
+            shader.fragmentShader,
+            /if \(edge >= 1\.0\) \{\s*continue;\s*\}\s*float wetPatch = 1\.0 - smoothstep\(0\.58, 1\.0, edge\);\s*float mottled = /,
+        );
         assert.doesNotMatch(soil.customProgramCacheKey(), /vertex-pattern/);
     });
 

@@ -1,4 +1,6 @@
+import { AdaptiveAmbientCadence } from './adaptiveAmbientCadence';
 import {
+    maximumSceneFramesPerSecond,
     normalizeSceneFramesPerSecond,
     resolveSceneFramesPerSecond,
 } from './sceneFrameScheduler';
@@ -250,6 +252,7 @@ function median(values: readonly number[]) {
  */
 export class GameRuntimeScheduler {
     private readonly activationListeners = new Set<() => void>();
+    private adaptiveAmbient: AdaptiveAmbientCadence | undefined;
     private ambientFramesPerSecond: number;
     private baseFramesPerSecond: number;
     private callbackSequence = 0;
@@ -653,6 +656,16 @@ export class GameRuntimeScheduler {
             : now;
         const ownedFrameReceipt = this.awaitingFrameReceipt;
         if (
+            this.adaptiveAmbient &&
+            this.targetFramesPerSecond === defaultAmbientFramesPerSecond
+        ) {
+            const previousTarget = this.getRenderFramesPerSecond();
+            this.adaptiveAmbient.recordFrame(now);
+            if (previousTarget !== this.getRenderFramesPerSecond()) {
+                this.resetRenderFrameTarget(previousTarget);
+            }
+        }
+        if (
             this.renderRequests.size > 0 ||
             this.coalescedRenderRequests.size > 0
         ) {
@@ -812,6 +825,18 @@ export class GameRuntimeScheduler {
         this.reconcileSchedule();
     }
 
+    setAdaptiveAmbientEnabled(enabled: boolean) {
+        if (this.disposed || Boolean(this.adaptiveAmbient) === enabled) return;
+        const previousTarget = this.getRenderFramesPerSecond();
+        this.adaptiveAmbient = enabled
+            ? new AdaptiveAmbientCadence()
+            : undefined;
+        if (this.getRenderFramesPerSecond() !== previousTarget) {
+            this.resetRenderFrameTarget(previousTarget);
+            this.reconcileSchedule();
+        }
+    }
+
     setVisibility(visibility: Partial<GameRuntimeSchedulerVisibility>) {
         if (this.disposed) {
             return;
@@ -851,6 +876,7 @@ export class GameRuntimeScheduler {
         this.frameIntervalCalibrationStartedAt = null;
         this.frameIntervalCalibrated = false;
         if (!isVisible) {
+            this.adaptiveAmbient?.resetWindow(true);
             this.counters.suspendCount += 1;
             if (this.hasOrdinaryActiveWork()) {
                 this.counters.deferredWorkCount += 1;
@@ -972,6 +998,14 @@ export class GameRuntimeScheduler {
     }
 
     private getTargetFramesPerSecond() {
+        // Ambient owners can request 30 explicitly or inherit it. Preserve
+        // their original rates and never elevate a zero or lower target.
+        if (
+            this.adaptiveAmbient?.boosted &&
+            this.targetFramesPerSecond === defaultAmbientFramesPerSecond
+        ) {
+            return maximumSceneFramesPerSecond;
+        }
         return this.targetFramesPerSecond;
     }
 
@@ -983,7 +1017,12 @@ export class GameRuntimeScheduler {
                 [lease.framesPerSecond ?? this.ambientFramesPerSecond],
             );
         }
-        this.targetFramesPerSecond = targetFramesPerSecond;
+        if (targetFramesPerSecond !== this.targetFramesPerSecond) {
+            this.adaptiveAmbient?.resetWindow(
+                targetFramesPerSecond < defaultAmbientFramesPerSecond,
+            );
+            this.targetFramesPerSecond = targetFramesPerSecond;
+        }
     }
 
     private getRenderFramesPerSecond() {

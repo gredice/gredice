@@ -78,10 +78,17 @@ fn grediceGroundPatchLayer(p: vec3f, scale: f32, threshold: f32, edge: f32, seed
     let largeNoise = grediceGroundPatchFbm(
         warpedP * vec3f(scale, 0.1, scale * 0.92) + vec3f(seed * 0.7, 2.0, seed * 1.3)
     );
+    // The four octaves sum to at most 15/16. As in the WebGL shader,
+    // even 1 for the mid layer can rule out a nonzero mask.
+    const largeWeight = 0.76;
+    const midWeight = 0.24;
+    if (largeNoise * largeWeight + midWeight < threshold) {
+        return 0.0;
+    }
     let midNoise = grediceGroundPatchFbm(
         warpedP * vec3f(scale * 1.75, 0.12, scale * 1.55) + vec3f(seed * 1.6, 5.0, seed * 0.4)
     );
-    return smoothstep(threshold, threshold + edge, largeNoise * 0.76 + midNoise * 0.24);
+    return smoothstep(threshold, threshold + edge, largeNoise * largeWeight + midNoise * midWeight);
 }
 `);
 
@@ -106,8 +113,12 @@ const groundPatchMasks = wgslFn(
     if (mode < 1.5) {
         let warp = grediceGroundPatchFbm(p * vec3f(0.62, 0.12, 0.78) + vec3f(3.1, 0.0, 9.4)) * 2.0 - 1.0;
         let strips = sin(p.z * 7.2 + p.x * 1.05 + p.y * 0.25 + warp * 1.6);
+        let stripMask = smoothstep(0.86, 0.985, strips * 0.5 + 0.5);
+        if (stripMask == 0.0) {
+            return vec2f(0.0);
+        }
         let continuityBreak = smoothstep(0.36, 0.82, grediceGroundPatchFbm(p * vec3f(0.74, 0.08, 1.1) + vec3f(8.0, 4.0, 1.3)));
-        return vec2f(smoothstep(0.86, 0.985, strips * 0.5 + 0.5) * continuityBreak, 0.0);
+        return vec2f(stripMask * continuityBreak, 0.0);
     }
 
     if (mode < 2.5) {
@@ -230,7 +241,10 @@ function createGroundPatchColorNode({
 
 const groundWetMottle = wgslFn(
     `
-fn grediceGroundWetMottle(world: vec3f, index: f32) -> f32 {
+fn grediceGroundWetMottle(world: vec3f, index: f32, footprint: f32) -> f32 {
+    if (footprint == 0.0) {
+        return 0.0;
+    }
     return 0.74 + grediceGroundPatchFbm(world * vec3f(9.0, 1.7, 9.0) + vec3f(index * 2.9, 4.2, 7.3)) * 0.26;
 }`,
     [groundPatchNoise],
@@ -268,7 +282,11 @@ function createGroundWetNode(
                     .oneMinus();
                 const amount = float(weight.element(i));
                 const mottled = new ConvertNode<'float'>(
-                    groundWetMottle({ world: positionWorld, index: float(i) }),
+                    groundWetMottle({
+                        world: positionWorld,
+                        index: float(i),
+                        footprint,
+                    }),
                     'float',
                 );
                 tint.assign(tint.max(footprint.mul(mottled).mul(amount)));

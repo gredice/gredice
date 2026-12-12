@@ -92,6 +92,27 @@ const autoGameQualityProfiles = {
     constrained: autoConstrainedGameQualityProfile,
     standard: gameQualityProfiles.medium,
 } satisfies Record<GameQualityAutoDeviceClass, GameQualityProfile>;
+
+// Budget the extra samples from high-density displays. Preserve at least
+// one drawing-buffer pixel per CSS pixel, including on larger monitors.
+const autoCanvasPixelBudget = 1920 * 1080;
+
+export function resolveAutoCanvasDprCap(width: number, height: number) {
+    const ceiling = autoGameQualityProfiles.standard.dpr;
+    if (
+        !Number.isFinite(width) ||
+        !Number.isFinite(height) ||
+        width <= 0 ||
+        height <= 0
+    ) {
+        return ceiling;
+    }
+    return Math.max(
+        1,
+        Math.min(ceiling, Math.sqrt(autoCanvasPixelBudget / (width * height))),
+    );
+}
+
 let cachedGameQualitySetting: GameQualitySetting | undefined;
 let cachedGameQualityCustomProfile: GameQualityCustomProfile | undefined;
 

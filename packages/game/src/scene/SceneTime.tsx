@@ -14,6 +14,7 @@ import {
     useSyncExternalStore,
 } from 'react';
 import type { IUniform } from 'three';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import {
     type GameRuntimeDeadline,
     type GameRuntimeFixedStep,
@@ -104,6 +105,7 @@ function readCanvasViewportVisible(canvas: HTMLCanvasElement) {
 }
 
 export function SceneTimeProvider({
+    adaptiveAmbientEnabled = false,
     ambientFramesPerSecond,
     animateSprings = true,
     baseFramesPerSecond = 0,
@@ -115,6 +117,7 @@ export function SceneTimeProvider({
     runtimeFrameLoop,
     suspendWhenOffscreen = true,
 }: PropsWithChildren<{
+    adaptiveAmbientEnabled?: boolean;
     ambientFramesPerSecond?: number;
     animateSprings?: boolean;
     baseFramesPerSecond?: number;
@@ -128,6 +131,7 @@ export function SceneTimeProvider({
 }>) {
     const resolvedAmbientFramesPerSecond =
         ambientFramesPerSecond ?? baseFramesPerSecond;
+    const reducedMotion = usePrefersReducedMotion();
     const fixedTime = Number.isFinite(fixedTimeSeconds)
         ? Math.max(0, fixedTimeSeconds ?? 0)
         : undefined;
@@ -230,7 +234,23 @@ export function SceneTimeProvider({
     useEffect(() => {
         scheduler.setBaseFramesPerSecond(baseFramesPerSecond);
         scheduler.setAmbientFramesPerSecond(resolvedAmbientFramesPerSecond);
-    }, [baseFramesPerSecond, resolvedAmbientFramesPerSecond, scheduler]);
+        scheduler.setAdaptiveAmbientEnabled(
+            adaptiveAmbientEnabled &&
+                !reducedMotion &&
+                !manualFrameloop &&
+                fixedTime === undefined &&
+                baseFramesPerSecond === 0 &&
+                resolvedAmbientFramesPerSecond === sceneFrameRates.ambient,
+        );
+    }, [
+        adaptiveAmbientEnabled,
+        baseFramesPerSecond,
+        fixedTime,
+        manualFrameloop,
+        reducedMotion,
+        resolvedAmbientFramesPerSecond,
+        scheduler,
+    ]);
 
     useEffect(() => {
         if (!runtimeFrameLoop) {

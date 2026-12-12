@@ -13,6 +13,8 @@ function readReceipt(raw: string | null) {
         typeof value !== 'object' ||
         !('calls' in value) ||
         typeof value.calls !== 'number' ||
+        !('triangles' in value) ||
+        typeof value.triangles !== 'number' ||
         !('batchCount' in value) ||
         typeof value.batchCount !== 'number' ||
         !('shadowCount' in value) ||
@@ -21,6 +23,7 @@ function readReceipt(raw: string | null) {
         throw new Error('Missing submitted rigid fauna receipt');
     return {
         calls: value.calls,
+        triangles: value.triangles,
         batchCount: value.batchCount,
         shadowCount: value.shadowCount,
     };
@@ -32,16 +35,36 @@ for (const quality of qualities) {
         page,
     }, testInfo) => {
         test.setTimeout(60_000);
+        const nativeWebGpu = testInfo.project.name === 'chromium-webgpu';
+        // On native WebGPU compare with the existing bee and ladybug batches
+        // held constant to isolate the new bird and butterfly draws.
+        const baseline = nativeWebGpu ? 'existing' : 'none';
         const errors: string[] = [];
+        page.on('console', (message) => {
+            if (
+                /GPUValidationError|invalid shader|TSL:|not compatible/i.test(
+                    message.text(),
+                )
+            ) {
+                errors.push(message.text());
+            }
+        });
         page.on('pageerror', (error) => errors.push(error.message));
         // Playwright's Vite server serves the checked-in Garden models.
         const component = await mount(
             <RigidFaunaBatchFixture
                 appBaseUrl=""
-                batch={false}
+                nativeWebGpu={nativeWebGpu}
+                batch={baseline}
                 quality={quality}
             />,
         );
+        if (nativeWebGpu) {
+            await expect(component.locator('canvas')).toHaveAttribute(
+                'data-garden-native-renderer',
+                'webgpu',
+            );
+        }
         for (const { pose, night } of [
             { pose: 0, night: false },
             { pose: 1, night: false },
@@ -50,7 +73,8 @@ for (const quality of qualities) {
             await component.update(
                 <RigidFaunaBatchFixture
                     appBaseUrl=""
-                    batch={false}
+                    nativeWebGpu={nativeWebGpu}
+                    batch={baseline}
                     quality={quality}
                     pose={pose}
                     night={night}
@@ -59,7 +83,7 @@ for (const quality of qualities) {
             const receipt = component.getByTestId('rigid-receipt');
             await expect(receipt).toHaveAttribute(
                 'data-ready',
-                `false:${pose}:${quality}:${night}`,
+                `${baseline}:${pose}:${quality}:${night}`,
             );
             const original = await component.locator('canvas').screenshot();
             const before = readReceipt(
@@ -68,7 +92,8 @@ for (const quality of qualities) {
             await component.update(
                 <RigidFaunaBatchFixture
                     appBaseUrl=""
-                    batch
+                    nativeWebGpu={nativeWebGpu}
+                    batch="all"
                     quality={quality}
                     pose={pose}
                     night={night}
@@ -76,18 +101,21 @@ for (const quality of qualities) {
             );
             await expect(receipt).toHaveAttribute(
                 'data-ready',
-                `true:${pose}:${quality}:${night}`,
+                `all:${pose}:${quality}:${night}`,
             );
             const compiled = await component.locator('canvas').screenshot();
             const after = readReceipt(
                 await receipt.getAttribute('data-result'),
             );
-            expect(after.batchCount).toBe(8);
-            expect(after.calls).toBeLessThan(before.calls);
+            expect(before.batchCount).toBe(nativeWebGpu ? 8 : 0);
+            expect(after.batchCount).toBe(14);
+            // The bee saves 16 draws, the ladybug 6, the bird 1 and the butterfly 9.
+            expect(before.calls - after.calls).toBe(nativeWebGpu ? 10 : 32);
+            expect(after.triangles).toBe(before.triangles);
             expect(after.shadowCount).toBe(before.shadowCount);
             // Every tier draws actor contact shadows, low included (GAME_ART.md
             // "Lighting and rendering"; Scene.tsx enables the provider).
-            expect(after.shadowCount).toBe(2);
+            expect(after.shadowCount).toBe(4);
             const a = await sharp(original).ensureAlpha().raw().toBuffer();
             const b = await sharp(compiled).ensureAlpha().raw().toBuffer();
             expect(b.length).toBe(a.length);
@@ -103,7 +131,7 @@ for (const quality of qualities) {
                 if (difference > 3) changed++;
                 maximum = Math.max(maximum, difference);
             }
-            await testInfo.attach(`${quality}-${pose}-authored.png`, {
+            await testInfo.attach(`${quality}-${pose}-${baseline}.png`, {
                 body: original,
                 contentType: 'image/png',
             });

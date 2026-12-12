@@ -102,8 +102,10 @@ describe('static opaque scene cache target', () => {
 describe('static opaque scene cache transitions', () => {
     const enabledInput = {
         enabled: true,
-        signature: 'camera-a',
-        signatureChangeReason: 'camera-change' as const,
+        readSignature: () => ({
+            signature: 'camera-a',
+            signatureChangeReason: 'camera-change' as const,
+        }),
         supported: true,
     };
 
@@ -143,7 +145,10 @@ describe('static opaque scene cache transitions', () => {
         };
         const changed = transitionStaticOpaqueSceneCache(ready, {
             ...enabledInput,
-            signature: 'camera-b',
+            readSignature: () => ({
+                ...enabledInput.readSignature(),
+                signature: 'camera-b',
+            }),
         });
         assert.equal(changed.invalidated, true);
         assert.equal(changed.reason, 'camera-change');
@@ -156,6 +161,35 @@ describe('static opaque scene cache transitions', () => {
         assert.equal(interaction.action, 'live');
         assert.equal(interaction.state, 'bypass');
         assert.equal(interaction.runtime.cacheValid, false);
+    });
+
+    it('skips traversal during bypass and revalidates the settled view before replay', () => {
+        const ready = {
+            cacheValid: true,
+            lastSignature: 'camera-a',
+            stableFrameCount: 1,
+        };
+        for (const input of [
+            { ...enabledInput, bypassReason: 'interaction' as const },
+            { ...enabledInput, supported: false },
+            { ...enabledInput, enabled: false },
+        ]) {
+            const bypass = transitionStaticOpaqueSceneCache(ready, {
+                ...input,
+                readSignature: () => assert.fail('inspected a live frame'),
+            });
+            assert.equal(bypass.invalidated, true);
+            assert.equal(bypass.runtime.lastSignature, null);
+            let runtime = bypass.runtime;
+            for (const expected of ['live', 'live', 'capture', 'hit']) {
+                const next = transitionStaticOpaqueSceneCache(
+                    runtime,
+                    enabledInput,
+                );
+                assert.equal(next.action, expected);
+                runtime = next.runtime;
+            }
+        }
     });
 
     it('allows capture immediately after a live shadow refresh', () => {

@@ -12,6 +12,7 @@ export default defineConfig({
             /garden-effects-webgpu\.spec\.tsx$/,
             /garden-preview-capture\.spec\.tsx$/,
             /hover-outline-visual\.spec\.tsx$/,
+            /rigid-fauna-batches\.spec\.tsx$/,
         ],
         use: {
             ...project.use,

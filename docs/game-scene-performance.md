@@ -50,6 +50,42 @@ Static inventory refreshed: 2026-08-30
 
 Profiling comparison contract refreshed: 2026-09-02
 
+## Auto quality and frame pacing
+
+On standard devices, Auto limits extra sampling to the area of a 1920 × 1080
+buffer. The cap follows the canvas container, between 1 and 1.5 device pixels
+per CSS pixel on each axis. Larger canvases keep at least CSS resolution and
+can exceed that area. Explicit quality settings and constrained Auto keep
+their own caps.
+
+After the interactive Garden reveals, standard Auto can raise an existing
+30 FPS ambient request to 60 FPS. A second at 28 FPS or better starts the
+trial. A second below 54 FPS at the higher target restores 30 FPS and delays
+the next trial by 30 seconds. Camera interaction pauses sampling. This adds
+no wakeups to an idle scene and leaves fixed simulation steps alone. Hidden
+scenes lose the boost. Reduced motion, fixed-time captures, embedded scenes
+and the sign-in preview keep the original cadence.
+
+To exercise both policies use the dense profile with `quality=auto`,
+`controls=1` and `deferDetails=1` on a high-density display. Record the
+drawing buffer, `runtimeFrameLoop.targetFramesPerSecond`, rendered FPS and
+script time per second after reveal and while panning. A higher stationary
+frame rate can cost more CPU per second even as each frame gets cheaper.
+Use explicit Medium for comparisons at a fixed cap and ambient target.
+
+Both WebGL 2 and native WebGPU use the Auto policies. WebGL 2 draws live
+during camera interaction and defers material, lighting and transform checks
+until the view can be reused. The opaque cache rechecks layer eligibility
+and waits for a stable view before capturing again. Native WebGPU bypasses
+this cache.
+
+The GLSL and WGSL ground shaders skip noise where the mask must be zero.
+Rigid bird and butterfly parts can share draws under their own pivots.
+Run `rigid-fauna-batches` with both `playwright.webgl-ci.config.ts` and
+`playwright.webgpu.config.ts` to compare articulated poses, draws, triangles
+and contact shadows. The native comparison holds the existing bee and
+ladybug batches constant to isolate the new batches.
+
 ## Garden startup
 
 The Garden scene hints the versioned grass, soil, and sand models present in

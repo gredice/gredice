@@ -117,6 +117,7 @@ import {
     type GameQualitySetting,
     type GameQualityTier,
     getGameQualityAutoProfileMetrics,
+    resolveAutoCanvasDprCap,
     resolveGameQualityProfile,
 } from './scene/gameQuality';
 import { GardenInitialReveal } from './scene/gardenInitialReveal';
@@ -252,7 +253,8 @@ function useAutoQualityProfileMetrics(enabled: boolean) {
             resolutionQuery.addEventListener('change', handleResolutionChange);
         };
 
-        subscribeResolutionChange();
+        // The viewport or display may have changed while a manual tier was active.
+        handleResolutionChange();
         window.addEventListener('resize', refresh);
         window.addEventListener('orientationchange', refresh);
 
@@ -476,17 +478,36 @@ export function GameScene({
         gardenId: number;
         reports: DetailedRaisedBedInspectionReport[];
     } | null>(null);
-    const autoQualityProfileMetrics = useAutoQualityProfileMetrics(
-        quality === undefined && gameQualitySetting === 'auto',
-    );
+    const autoQuality = quality === undefined && gameQualitySetting === 'auto';
+    const autoQualityProfileMetrics = useAutoQualityProfileMetrics(autoQuality);
+    const [canvasDprCap, setCanvasDprCap] = useState<number>();
+    const observeCanvasSize = useCallback((surface: HTMLDivElement | null) => {
+        if (!surface || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(([entry]) => {
+            if (!entry) return;
+            const { width, height } = entry.contentRect;
+            if (width > 0 && height > 0) {
+                setCanvasDprCap(resolveAutoCanvasDprCap(width, height));
+            }
+        });
+        observer.observe(surface);
+        return () => observer.disconnect();
+    }, []);
     const qualityProfile = useMemo(() => {
-        return resolveGameQualityProfile(
+        const profile = resolveGameQualityProfile(
             quality ?? gameQualitySetting,
             gameQualityCustomProfile,
             autoQualityProfileMetrics,
         );
+        return autoQuality &&
+            canvasDprCap !== undefined &&
+            canvasDprCap < profile.dpr
+            ? { ...profile, dpr: canvasDprCap }
+            : profile;
     }, [
+        autoQuality,
         autoQualityProfileMetrics,
+        canvasDprCap,
         gameQualityCustomProfile,
         gameQualitySetting,
         quality,
@@ -761,6 +782,11 @@ export function GameScene({
 
     const content = (
         <div
+            ref={
+                autoQuality && qualityProfile.tier === 'medium'
+                    ? observeCanvasSize
+                    : undefined
+            }
             className={cx(
                 styles.interactionSurface,
                 coordinateInitialReveal
@@ -775,6 +801,17 @@ export function GameScene({
                 value={{ includePendingCartPlants: true, renderDetails }}
             >
                 <Scene
+                    adaptiveAmbientEnabled={
+                        autoQuality &&
+                        qualityProfile.tier === 'medium' &&
+                        // Only the interactive Garden coordinates its reveal.
+                        // Previews behind sign-in and embeds keep their cadence.
+                        coordinateInitialReveal &&
+                        initialSceneReady &&
+                        sceneVisible &&
+                        !noControls &&
+                        !weatherDebug?.reducedMotion
+                    }
                     adaptiveHighEnabled={adaptiveHighEnabled}
                     adaptiveHighInteractionActive={
                         adaptiveHighInteractionActive

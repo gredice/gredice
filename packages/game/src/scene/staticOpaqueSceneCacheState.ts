@@ -85,8 +85,10 @@ export type StaticOpaqueSceneCacheRuntime = {
 export type StaticOpaqueSceneCacheTransitionInput = {
     bypassReason?: StaticOpaqueSceneCacheReason;
     enabled: boolean;
-    signature: string;
-    signatureChangeReason: StaticOpaqueSceneCacheReason;
+    readSignature: () => {
+        signature: string;
+        signatureChangeReason: StaticOpaqueSceneCacheReason;
+    };
     supported: boolean;
 };
 
@@ -196,29 +198,41 @@ export function transitionStaticOpaqueSceneCache(
         };
     }
 
-    if (input.bypassReason) {
+    // A shadow refresh establishes a stable pose. Other bypasses discard the
+    // old frame entirely, so defer scene traversal until replay is possible.
+    if (input.bypassReason && input.bypassReason !== 'shadow-update') {
+        return {
+            action: 'live',
+            invalidated: runtime.cacheValid,
+            reason: input.bypassReason,
+            runtime: createStaticOpaqueSceneCacheRuntime(),
+            state: 'bypass',
+        };
+    }
+
+    const { signature, signatureChangeReason } = input.readSignature();
+    if (input.bypassReason === 'shadow-update') {
         return {
             action: 'live',
             invalidated: runtime.cacheValid,
             reason: input.bypassReason,
             runtime: {
                 cacheValid: false,
-                lastSignature: input.signature,
-                stableFrameCount:
-                    input.bypassReason === 'shadow-update' ? 1 : 0,
+                lastSignature: signature,
+                stableFrameCount: 1,
             },
             state: 'bypass',
         };
     }
 
-    if (runtime.lastSignature !== input.signature) {
+    if (runtime.lastSignature !== signature) {
         return {
             action: 'live',
             invalidated: runtime.cacheValid || runtime.lastSignature !== null,
-            reason: input.signatureChangeReason,
+            reason: signatureChangeReason,
             runtime: {
                 cacheValid: false,
-                lastSignature: input.signature,
+                lastSignature: signature,
                 stableFrameCount: 0,
             },
             state: 'cold',
@@ -233,7 +247,7 @@ export function transitionStaticOpaqueSceneCache(
             return {
                 action: 'live',
                 invalidated: false,
-                reason: input.signatureChangeReason,
+                reason: signatureChangeReason,
                 runtime: {
                     ...runtime,
                     stableFrameCount: runtime.stableFrameCount + 1,

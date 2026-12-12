@@ -1452,10 +1452,15 @@ function StaticOpaqueSceneCacheRenderer({
         // being cacheable (for example base ground swapping to its integrated
         // rain, snow, or frost material) moves to the live path and the rest
         // stay cached. A boundary that becomes cacheable again rejoins.
-        const layerChanges = countBoundaryLayerChanges(
-            boundaries,
-            liveBoundaries,
-        );
+        // Recheck material eligibility on the first frame that can use the
+        // cache. A moving or unsupported view always draws all layers live.
+        const layerChanges =
+            interactionActive ||
+            closeupView ||
+            !targetConfig.supported ||
+            !webGlSupported
+                ? { becameCached: 0, becameLive: 0 }
+                : countBoundaryLayerChanges(boundaries, liveBoundaries);
         if (layerChanges.becameLive > 0 || layerChanges.becameCached > 0) {
             registry.invalidate('layer-change');
         }
@@ -1497,49 +1502,52 @@ function StaticOpaqueSceneCacheRenderer({
             bypassReason = 'low-benefit';
         }
 
-        const signatureParts = [
-            [
-                drawingBufferSize.x,
-                drawingBufferSize.y,
-                gl.getPixelRatio(),
-                gl.outputColorSpace,
-                gl.toneMapping,
-                gl.toneMappingExposure,
-                qualityKey,
-                isCloudShadowLayerActive(cloudUniforms)
-                    ? `cloud-response:${cloudUniforms.tint.value.getHexString()}`
-                    : 'no-cloud-response',
-            ].join(':'),
-            buildCameraSignature(camera),
-            buildLightingSignature(scene),
-            [
-                registrySnapshot.revision,
-                registrySnapshot.boundarySignature,
-            ].join(':'),
-            buildBoundaryRuntimeSignature(
-                boundaries,
-                registrySnapshot.renderables,
-            ),
-        ] as const;
-        const signatureChangeReason = getSignatureChangeReason(
-            signaturePartsRef.current,
-            signatureParts,
-            registrySnapshot.lastInvalidationReason,
-        );
-        signaturePartsRef.current = signatureParts;
-        const signature = signatureParts.join('||');
-        inverseViewProjection.multiplyMatrices(
-            camera.matrixWorld,
-            camera.projectionMatrixInverse,
-        );
         const transition = transitionStaticOpaqueSceneCache(
             runtimeRef.current,
             {
                 bypassReason,
                 enabled,
-                signature,
-                signatureChangeReason,
                 supported,
+                readSignature: () => {
+                    const signatureParts = [
+                        [
+                            drawingBufferSize.x,
+                            drawingBufferSize.y,
+                            gl.getPixelRatio(),
+                            gl.outputColorSpace,
+                            gl.toneMapping,
+                            gl.toneMappingExposure,
+                            qualityKey,
+                            isCloudShadowLayerActive(cloudUniforms)
+                                ? `cloud-response:${cloudUniforms.tint.value.getHexString()}`
+                                : 'no-cloud-response',
+                        ].join(':'),
+                        buildCameraSignature(camera),
+                        buildLightingSignature(scene),
+                        [
+                            registrySnapshot.revision,
+                            registrySnapshot.boundarySignature,
+                        ].join(':'),
+                        buildBoundaryRuntimeSignature(
+                            boundaries,
+                            registrySnapshot.renderables,
+                        ),
+                    ] as const;
+                    const signatureChangeReason = getSignatureChangeReason(
+                        signaturePartsRef.current,
+                        signatureParts,
+                        registrySnapshot.lastInvalidationReason,
+                    );
+                    signaturePartsRef.current = signatureParts;
+                    inverseViewProjection.multiplyMatrices(
+                        camera.matrixWorld,
+                        camera.projectionMatrixInverse,
+                    );
+                    return {
+                        signature: signatureParts.join('||'),
+                        signatureChangeReason,
+                    };
+                },
             },
         );
         runtimeRef.current = transition.runtime;
