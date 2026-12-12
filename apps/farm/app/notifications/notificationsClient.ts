@@ -2,7 +2,12 @@
 
 import { clientAuthenticated } from '@gredice/client';
 import { useCurrentUser } from '@gredice/ui/auth';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    useInfiniteQuery,
+    useMutation,
+    useQueryClient,
+} from '@tanstack/react-query';
+import { isFarmCurrentUser } from '../../components/providers/AuthAppProvider';
 import type {
     FarmNotification,
     FarmNotificationsFilter,
@@ -11,16 +16,19 @@ import type {
 export const farmNotificationsQueryKey = ['farm', 'notifications'];
 
 async function fetchNotificationsResponse({
+    cursor,
     filter,
     limit,
     userId,
 }: {
+    cursor?: string;
     filter: FarmNotificationsFilter;
     limit: number;
     userId: string;
 }) {
     const response = await clientAuthenticated().api.notifications.$get({
         query: {
+            cursor,
             userId,
             read: filter === 'all' ? 'true' : undefined,
             limit: limit.toString(),
@@ -31,12 +39,12 @@ async function fetchNotificationsResponse({
         throw new Error('Failed to fetch farm notifications');
     }
 
-    return (await response.json()).items;
+    return response.json();
 }
 
 type ApiNotification = Awaited<
     ReturnType<typeof fetchNotificationsResponse>
->[number];
+>['items'][number];
 
 function parseFarmNotification(
     notification: ApiNotification,
@@ -60,23 +68,43 @@ export function useFarmNotifications(
 ) {
     const { data: currentUser } = useCurrentUser();
     const userId = currentUser?.userId;
+    const accountId = isFarmCurrentUser(currentUser?.user)
+        ? currentUser.user.accountId
+        : null;
 
-    return useQuery({
+    return useInfiniteQuery({
         enabled: Boolean(userId),
-        queryFn: async () => {
+        initialPageParam: '',
+        queryFn: async ({ pageParam }) => {
             if (!userId) {
-                return [];
+                throw new Error('Missing user');
             }
 
             const notifications = await fetchNotificationsResponse({
+                cursor: pageParam || undefined,
                 filter,
                 limit,
                 userId,
             });
 
-            return notifications.map(parseFarmNotification);
+            return {
+                items: notifications.items.map(parseFarmNotification),
+                nextCursor: notifications.nextCursor,
+            };
         },
-        queryKey: [...farmNotificationsQueryKey, { filter, limit, userId }],
+        getNextPageParam: (page) => page.nextCursor ?? undefined,
+        select: ({ pages }) =>
+            Array.from(
+                new Map(
+                    pages
+                        .flatMap((page) => page.items)
+                        .map((item) => [item.id, item]),
+                ).values(),
+            ),
+        queryKey: [
+            ...farmNotificationsQueryKey,
+            { accountId, filter, limit, userId },
+        ],
         staleTime: 1000 * 60,
     });
 }
@@ -121,18 +149,25 @@ export function useMarkFarmNotificationsRead() {
                 return;
             }
 
-            const response = await clientAuthenticated().api.notifications.$put(
-                {
-                    json: {
-                        notificationIds,
-                        read: 'true',
-                        readWhere: 'farm',
-                    },
-                },
-            );
+            // Keep each request within the notification API's batch limit.
+            for (let start = 0; start < notificationIds.length; start += 100) {
+                const response =
+                    await clientAuthenticated().api.notifications.$put({
+                        json: {
+                            notificationIds: notificationIds.slice(
+                                start,
+                                start + 100,
+                            ),
+                            read: 'true',
+                            readWhere: 'farm',
+                        },
+                    });
 
-            if (!response.ok) {
-                throw new Error('Failed to mark farm notifications as read');
+                if (!response.ok) {
+                    throw new Error(
+                        'Failed to mark farm notifications as read',
+                    );
+                }
             }
         },
         onSettled: () => {

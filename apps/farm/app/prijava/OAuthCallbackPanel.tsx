@@ -93,7 +93,12 @@ export function OAuthCallbackPanel({
         <FarmSignInShell>
             <Stack spacing={6}>
                 <Stack spacing={2}>
-                    <Typography className="text-xl" level="h2" semiBold>
+                    <Typography
+                        component="h2"
+                        className="farm-section-title"
+                        level="body1"
+                        semiBold
+                    >
                         {providerLabel} prijava
                     </Typography>
                     {state.status === 'processing' ? (
@@ -106,7 +111,7 @@ export function OAuthCallbackPanel({
                 {state.status === 'processing' ? (
                     <div
                         aria-live="polite"
-                        className="flex min-h-11 items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3"
+                        className="flex min-h-11 items-center gap-3 rounded-xl border bg-muted/40 px-4 py-3"
                         role="status"
                     >
                         <Spinner
@@ -134,6 +139,7 @@ export function OAuthCallbackPanel({
                             <Button
                                 fullWidth
                                 onClick={onRetry}
+                                className="min-h-11 rounded-xl"
                                 size="lg"
                                 type="button"
                                 variant="solid"
@@ -144,6 +150,7 @@ export function OAuthCallbackPanel({
                                 color="neutral"
                                 fullWidth
                                 onClick={onBack}
+                                className="min-h-11 rounded-xl"
                                 size="lg"
                                 type="button"
                                 variant="outlined"

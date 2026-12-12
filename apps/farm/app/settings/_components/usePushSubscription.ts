@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export type PushSetupStatus =
+    | 'checking'
     | 'unsupported'
     | 'unconfigured'
     | 'default'
@@ -18,9 +19,7 @@ export type PushSetupStatus =
     | 'prompt-dismissed'
     | 'setup-failed';
 
-export type PushSetupResult =
-    | Exclude<PushSetupStatus, 'setup-failed'>
-    | 'setup-failed';
+export type PushSetupResult = Exclude<PushSetupStatus, 'checking'>;
 
 const pushPromptDismissedKey = 'farm:push:prompt-dismissed';
 export const pushDeviceIdKey = 'farm:push:device-id';
@@ -110,7 +109,7 @@ async function ensurePushServiceWorkerRegistered(): Promise<
     return navigator.serviceWorker.ready;
 }
 
-function resolvePermissionStatus(): PushSetupStatus {
+function resolvePermissionStatus(): PushSetupResult {
     if (
         typeof window === 'undefined' ||
         !('Notification' in window) ||
@@ -129,9 +128,7 @@ function resolvePermissionStatus(): PushSetupStatus {
 }
 
 export function usePushSubscription() {
-    const [status, setStatus] = useState<PushSetupStatus>(() =>
-        resolvePermissionStatus(),
-    );
+    const [status, setStatus] = useState<PushSetupStatus>('checking');
     const [error, setError] = useState<string | null>(null);
     const [isRequesting, setIsRequesting] = useState(false);
 

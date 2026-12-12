@@ -32,7 +32,7 @@ export function ScheduleTaskStateControl({
         <div className="space-y-1">
             <Button
                 aria-label={`Nije dostupno: ${actionLabel} za ${label}. ${unavailableTitle}`}
-                className="h-auto min-h-11 whitespace-normal py-2 [overflow-wrap:anywhere]"
+                className="h-auto min-h-11 whitespace-normal rounded-xl py-2 [overflow-wrap:anywhere]"
                 disabled
                 fullWidth
                 size="lg"
@@ -55,7 +55,7 @@ export function ScheduleTaskStateControl({
         return (
             <div
                 className={cx(
-                    'mt-2 grid grid-cols-1 gap-2 border-t pt-2 [&>*]:w-full',
+                    'mt-2 grid grid-cols-1 gap-2 [&>*]:w-full',
                     layout === 'inline' && blockerAction && 'grid-cols-2',
                 )}
                 data-schedule-task-completion="available"

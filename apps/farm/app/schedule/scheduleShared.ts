@@ -13,10 +13,29 @@ export type FarmScheduleOperationsMode =
 
 export const FARM_SCHEDULE_TIME_ZONE = 'Europe/Zagreb';
 
-export type RaisedBedScheduleGroup = {
+type RaisedBedBlock = Pick<
+    FarmRaisedBed,
+    'id' | 'physicalId' | 'gardenId' | 'farmId' | 'accountId'
+>;
+
+export function getScheduleRaisedBedKey(
+    bed: Partial<Omit<RaisedBedBlock, 'farmId'>> & {
+        id: number;
+        farmId: number | null;
+    },
+) {
+    return [
+        bed.physicalId || `missing-${bed.id}`,
+        bed.gardenId ?? 'garden:null',
+        bed.accountId ?? 'account:null',
+        bed.farmId ?? 'farm:null',
+    ].join('|');
+}
+
+export type RaisedBedScheduleGroup<T extends RaisedBedBlock = FarmRaisedBed> = {
     key: string;
     physicalId: string | null;
-    raisedBeds: FarmRaisedBed[];
+    raisedBeds: T[];
 };
 
 export type ScheduleTaskAgeIndicator = {
@@ -66,23 +85,19 @@ function comparePhysicalIds(left: string | null, right: string | null) {
     return left.localeCompare(right, undefined, { numeric: true });
 }
 
-export function groupRaisedBedsForSchedule(
-    raisedBeds: FarmRaisedBed[],
+export function groupRaisedBedsForSchedule<T extends RaisedBedBlock>(
+    raisedBeds: T[],
     affectedRaisedBedIds: number[],
 ) {
     const affectedRaisedBedIdSet = new Set(affectedRaisedBedIds);
-    const groups = new Map<string, RaisedBedScheduleGroup>();
+    const groups = new Map<string, RaisedBedScheduleGroup<T>>();
 
     for (const raisedBed of raisedBeds) {
         if (!affectedRaisedBedIdSet.has(raisedBed.id)) {
             continue;
         }
 
-        const key = [
-            raisedBed.physicalId ?? `missing-${raisedBed.id}`,
-            raisedBed.gardenId ?? 'garden:null',
-            raisedBed.accountId ?? 'account:null',
-        ].join('|');
+        const key = getScheduleRaisedBedKey(raisedBed);
         const existingGroup = groups.get(key);
 
         if (existingGroup) {
@@ -120,6 +135,18 @@ export function groupRaisedBedsForSchedule(
 
 export function formatMinutes(minutes: number) {
     return `${Math.ceil(Math.max(0, minutes))} min`;
+}
+
+export function formatTotalDuration(minutes: number) {
+    const rounded = Number.isFinite(minutes)
+        ? Math.ceil(Math.max(0, minutes))
+        : 0;
+    if (rounded >= 60) {
+        const hours = Math.floor(rounded / 60);
+        const remaining = rounded % 60;
+        return remaining > 0 ? `${hours} h ${remaining} min` : `${hours} h`;
+    }
+    return `${rounded} min`;
 }
 
 export function getScheduleDateFormat(
@@ -305,7 +332,7 @@ export function getScheduleTaskAgeIndicator(
     if (ageDays >= CRITICAL_TASK_AGE_DAYS) {
         return {
             level: 'critical',
-            label: `Kritično ${formattedAgeDays}`,
+            label: `Kasni ${formattedAgeDays}`,
             title: `Zadatak kasni ${formattedAgeDays} prema planiranom datumu.`,
         };
     }

@@ -23,7 +23,7 @@ const statusConfig: Record<
     }
 > = {
     pendingVerification: {
-        color: 'warning',
+        color: 'info',
         icon: Hourglass,
         label: 'Čeka potvrdu',
     },
@@ -63,6 +63,7 @@ export function ScheduleTaskStatusChip({ state }: ScheduleTaskStatusChipProps) {
 
     return (
         <Chip
+            className="rounded-lg font-semibold"
             color={config.color}
             data-task-state={state}
             size="sm"

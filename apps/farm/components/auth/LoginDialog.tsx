@@ -121,90 +121,82 @@ export function LoginDialog() {
 
     return (
         <FarmSignInShell>
-            <Stack spacing={7}>
-                <Stack spacing={2}>
-                    <Typography level="h2" className="text-xl" semiBold>
-                        Dobrodošli
-                    </Typography>
-                    <Typography className="text-muted-foreground">
-                        Prijavi se s Gredice računom kako bi upravljao svojom
-                        farmom.
-                    </Typography>
+            {!emailExpanded ? (
+                <Stack spacing={3}>
+                    <GoogleLoginButton
+                        aria-describedby={
+                            lastLoginProvider === 'google'
+                                ? 'farm-google-last-used'
+                                : undefined
+                        }
+                        lastUsed={lastLoginProvider === 'google'}
+                        onClick={() => handleOAuthLogin('google')}
+                        className="min-h-11 rounded-xl"
+                        size="lg"
+                    >
+                        Google prijava
+                    </GoogleLoginButton>
+                    {lastLoginProvider === 'google' ? (
+                        <Typography
+                            className="text-center text-xs text-muted-foreground sm:sr-only"
+                            id="farm-google-last-used"
+                            level="body3"
+                        >
+                            Zadnje korišteno
+                        </Typography>
+                    ) : null}
+                    <FacebookLoginButton
+                        aria-describedby={
+                            lastLoginProvider === 'facebook'
+                                ? 'farm-facebook-last-used'
+                                : undefined
+                        }
+                        lastUsed={lastLoginProvider === 'facebook'}
+                        onClick={() => handleOAuthLogin('facebook')}
+                        className="min-h-11 rounded-xl"
+                        size="lg"
+                    >
+                        Facebook prijava
+                    </FacebookLoginButton>
+                    {lastLoginProvider === 'facebook' ? (
+                        <Typography
+                            className="text-center text-xs text-muted-foreground sm:sr-only"
+                            id="farm-facebook-last-used"
+                            level="body3"
+                        >
+                            Zadnje korišteno
+                        </Typography>
+                    ) : null}
+                    <Button
+                        color="neutral"
+                        fullWidth
+                        id="farm-email-login-trigger"
+                        onClick={() => {
+                            setEmailFailure(null);
+                            setEmailExpanded(true);
+                        }}
+                        className="min-h-11 rounded-xl"
+                        size="lg"
+                        startDecorator={
+                            <Mail
+                                aria-hidden="true"
+                                className="h-4 w-4 shrink-0"
+                            />
+                        }
+                        type="button"
+                        variant="outlined"
+                    >
+                        Email prijava
+                    </Button>
                 </Stack>
-                {!emailExpanded ? (
-                    <Stack spacing={2}>
-                        <GoogleLoginButton
-                            aria-describedby={
-                                lastLoginProvider === 'google'
-                                    ? 'farm-google-last-used'
-                                    : undefined
-                            }
-                            lastUsed={lastLoginProvider === 'google'}
-                            onClick={() => handleOAuthLogin('google')}
-                            size="lg"
-                        >
-                            Google prijava
-                        </GoogleLoginButton>
-                        {lastLoginProvider === 'google' ? (
-                            <Typography
-                                className="text-center text-xs text-muted-foreground sm:sr-only"
-                                id="farm-google-last-used"
-                                level="body3"
-                            >
-                                Zadnje korišteno
-                            </Typography>
-                        ) : null}
-                        <FacebookLoginButton
-                            aria-describedby={
-                                lastLoginProvider === 'facebook'
-                                    ? 'farm-facebook-last-used'
-                                    : undefined
-                            }
-                            lastUsed={lastLoginProvider === 'facebook'}
-                            onClick={() => handleOAuthLogin('facebook')}
-                            size="lg"
-                        >
-                            Facebook prijava
-                        </FacebookLoginButton>
-                        {lastLoginProvider === 'facebook' ? (
-                            <Typography
-                                className="text-center text-xs text-muted-foreground sm:sr-only"
-                                id="farm-facebook-last-used"
-                                level="body3"
-                            >
-                                Zadnje korišteno
-                            </Typography>
-                        ) : null}
-                        <Button
-                            color="neutral"
-                            fullWidth
-                            id="farm-email-login-trigger"
-                            onClick={() => {
-                                setEmailFailure(null);
-                                setEmailExpanded(true);
-                            }}
-                            size="lg"
-                            startDecorator={
-                                <Mail
-                                    aria-hidden="true"
-                                    className="h-4 w-4 shrink-0"
-                                />
-                            }
-                            type="button"
-                            variant="outlined"
-                        >
-                            Email prijava
-                        </Button>
-                    </Stack>
-                ) : (
-                    <EmailLoginForm
-                        failure={emailFailure}
-                        loading={emailSubmitting}
-                        onBack={handleEmailBack}
-                        onSubmit={handleEmailLogin}
-                    />
-                )}
-            </Stack>
+            ) : (
+                <EmailLoginForm
+                    failure={emailFailure}
+                    loading={emailSubmitting}
+                    onBack={handleEmailBack}
+                    onSubmit={handleEmailLogin}
+                />
+            )}
         </FarmSignInShell>
     );
 }

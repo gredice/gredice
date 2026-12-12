@@ -92,28 +92,32 @@ export async function getFarmScheduleRaisedBedPhotoPreviewsForDay(
     dayDataPromise: Promise<FarmScheduleDayData>,
 ) {
     const dayData = await dayDataPromise;
-    const visibleRaisedBedIds = Array.from(
-        new Set([
-            ...dayData.scheduledFields.map((field) => field.raisedBedId),
-            ...dayData.scheduledSelectedPlantings.flatMap(({ planting }) =>
-                planting.memberships.map(
-                    (membership) => membership.raisedBedField.raisedBedId,
-                ),
+    const visibleRaisedBedIdSet = new Set([
+        ...dayData.scheduledFields.map((field) => field.raisedBedId),
+        ...dayData.scheduledSelectedPlantings.flatMap(({ planting }) =>
+            planting.memberships.map(
+                (membership) => membership.raisedBedField.raisedBedId,
             ),
-            ...dayData.scheduledOperations
-                .map((operation) => operation.raisedBedId)
-                .filter((id): id is number => id !== null),
-        ]),
-    ).sort((left, right) => left - right);
-
-    if (visibleRaisedBedIds.length === 0) {
-        return new Map<number, FarmScheduleRaisedBedPhotoPreview>();
-    }
-
-    const visibleRaisedBedIdSet = new Set(visibleRaisedBedIds);
-    const visibleRaisedBeds = dayData.raisedBeds.filter((raisedBed) =>
-        visibleRaisedBedIdSet.has(raisedBed.id),
+        ),
+        ...dayData.scheduledOperations
+            .map((operation) => operation.raisedBedId)
+            .filter((id): id is number => id !== null),
+    ]);
+    return getFarmTaskPhotoPreviews(
+        dayData.raisedBeds.filter((raisedBed) =>
+            visibleRaisedBedIdSet.has(raisedBed.id),
+        ),
     );
+}
+
+export async function getFarmTaskPhotoPreviews(
+    visibleRaisedBeds: FarmScheduleRaisedBed[],
+) {
+    if (!visibleRaisedBeds.length)
+        return new Map<number, FarmScheduleRaisedBedPhotoPreview>();
+    const visibleRaisedBedIds = visibleRaisedBeds
+        .map((bed) => bed.id)
+        .sort((a, b) => a - b);
     const previews = await cacheScheduleRead(
         scheduleCacheKeys.farmRaisedBedPhotoPreviews(visibleRaisedBedIds),
         () =>

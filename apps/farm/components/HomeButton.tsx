@@ -1,5 +1,6 @@
 import { Button } from '@gredice/ui/Button';
 import { ArrowLeft } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
 
 interface HomeButtonProps {
     className?: string;
@@ -15,12 +16,15 @@ export function HomeButton({
     return (
         <Button
             aria-label={title}
-            className={`aspect-square min-h-11 min-w-11 px-0 ${className ?? ''}`}
+            className={cx(
+                'size-11 min-h-11 shrink-0 rounded-xl px-0 text-foreground hover:bg-muted',
+                className,
+            )}
             href={href}
             title={title}
             variant="plain"
         >
-            <ArrowLeft className="size-4 shrink-0" />
+            <ArrowLeft aria-hidden className="size-[1.125rem] shrink-0" />
         </Button>
     );
 }

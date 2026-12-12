@@ -2,6 +2,7 @@ import { AuthProtectedSection, SignedOut } from '@gredice/ui/auth/server';
 import type { Route } from 'next';
 import { notFound } from 'next/navigation';
 import LoginDialog from '../../../components/auth/LoginDialog';
+import { FarmPage } from '../../../components/FarmPage';
 import { auth } from '../../../lib/auth/auth';
 import { ScheduleGuidanceHeader } from '../../schedule/ScheduleGuidanceHeader';
 import { getFarmSchedulePlantSorts } from '../../schedule/scheduleData';
@@ -33,7 +34,7 @@ async function PlantSortDetailPageContent({
     const publicUrl = getPlantSortPublicUrl(plantSort);
 
     return (
-        <div className="max-w-5xl mx-auto w-full p-4 space-y-4">
+        <FarmPage>
             <ScheduleGuidanceHeader
                 fallbackHref="/plants"
                 fallbackTitle="Povratak na biljke"
@@ -49,7 +50,7 @@ async function PlantSortDetailPageContent({
                 }
             />
             <PlantSortDetails plantSort={plantSort} />
-        </div>
+        </FarmPage>
     );
 }
 

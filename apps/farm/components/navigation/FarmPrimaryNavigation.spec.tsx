@@ -18,18 +18,24 @@ const phoneViewports = [
 const expectedDestinations = [
     'today',
     'raised_beds',
+    'schedule',
     'greenhouse',
     'notifications',
+] as const;
+const desktopDestinations = [
+    'today',
     'schedule',
+    'raised_beds',
+    'greenhouse',
+    'notifications',
 ] as const;
-
-const expectedLabels = [
-    'Danas',
-    'Gredice',
-    'Staklenik',
-    'Obavijesti',
-    'Raspored',
-] as const;
+const labels = {
+    today: 'Danas',
+    raised_beds: 'Gredice',
+    schedule: 'Raspored',
+    greenhouse: 'Staklenik',
+    notifications: 'Obavijesti',
+};
 
 const nextNavigationRouter = {
     back: () => undefined,
@@ -67,17 +73,22 @@ function visibleNavigation(component: Locator) {
 async function expectOrderedDestinationsAndLabels(navigationElement: Locator) {
     const links = navigationElement.getByRole('link');
 
-    await expect(links).toHaveCount(expectedDestinations.length);
+    const expected =
+        (await navigationElement.getAttribute('data-farm-navigation')) ===
+        'desktop'
+            ? desktopDestinations
+            : expectedDestinations;
+    await expect(links).toHaveCount(expected.length);
     expect(
         await links.evaluateAll((elements) =>
             elements.map((element) =>
                 element.getAttribute('data-farm-navigation-destination'),
             ),
         ),
-    ).toEqual(expectedDestinations);
+    ).toEqual(expected);
 
-    for (const [index, label] of expectedLabels.entries()) {
-        await expect(links.nth(index)).toContainText(label);
+    for (const [index, key] of expected.entries()) {
+        await expect(links.nth(index)).toContainText(labels[key]);
     }
 }
 
@@ -170,12 +181,8 @@ async function expectUnreadState(navigationElement: Locator) {
             name: 'Obavijesti, ima nepročitanih',
         }),
     ).toBeVisible();
-    await expect(
-        navigationElement.getByText('Novo', { exact: true }),
-    ).toBeVisible();
-    await expect(
-        navigationElement.getByText('Novo', { exact: true }),
-    ).toHaveCount(1);
+    await expect(navigationElement.locator('[data-unread]')).toBeVisible();
+    await expect(navigationElement.locator('[data-unread]')).toHaveCount(1);
 }
 
 async function expectNoFarmSelector(navigationElement: Locator) {
@@ -201,6 +208,10 @@ for (const viewport of phoneViewports) {
             'mobile',
         );
         await expectOrderedDestinationsAndLabels(navigationElement);
+        const primary = navigationElement.getByRole('link', {
+            name: 'Raspored',
+        });
+        await expect(primary).toHaveCSS('background-color', 'rgb(40, 86, 60)');
         await expectMinimumTargetSize(navigationElement);
         await expectNoHorizontalOverflow(navigationElement);
         await expectActiveState(navigationElement);
@@ -209,7 +220,7 @@ for (const viewport of phoneViewports) {
     });
 }
 
-test('keeps one compact desktop navigation with the same order and states', async ({
+test('keeps one compact desktop navigation with schedule second and preserved states', async ({
     mount,
     page,
 }) => {
@@ -246,9 +257,7 @@ test('removes both visible and accessible unread wording when there is no unread
             exact: true,
         }),
     ).toBeVisible();
-    await expect(
-        navigationElement.getByText('Novo', { exact: true }),
-    ).toHaveCount(0);
+    await expect(navigationElement.locator('[data-unread]')).toHaveCount(0);
     await expect(navigationElement.getByText(/nepročitan/i)).toHaveCount(0);
 });
 
@@ -390,7 +399,9 @@ test('keeps content before the fixed mobile navigation in reading and focus orde
         component.getByRole('link', { name: 'Preskoči na glavni sadržaj' }),
     ).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(component.locator('[data-farm-shell-content]')).toBeFocused();
+    await expect(
+        component.locator('[data-farm-shell-content] > [tabindex="-1"]'),
+    ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(finalAction).toBeFocused();
     await page.keyboard.press('Tab');
@@ -436,7 +447,7 @@ test('keeps page content clear of top and landscape safe areas', async ({
     ).toEqual({ left: '12px', right: '16px', top: '20px' });
 });
 
-test('keeps the desktop navigation visually above content while preserving DOM order', async ({
+test('keeps the desktop navigation beside content while preserving DOM order', async ({
     mount,
     page,
 }) => {
@@ -463,10 +474,32 @@ test('keeps the desktop navigation visually above content while preserving DOM o
         throw new Error('Expected desktop shell regions to render.');
     }
 
-    expect(navigationBounds.y + navigationBounds.height).toBeLessThanOrEqual(
-        contentBounds.y,
+    expect(navigationBounds.x + navigationBounds.width).toBeLessThanOrEqual(
+        contentBounds.x,
     );
     await expect(content).toHaveCSS('padding-bottom', '24px');
+    const tools = component.getByRole('navigation', {
+        name: 'Dodatne mogućnosti',
+    });
+    await expect(
+        tools.getByRole('link', { name: 'Slanje i potvrde' }),
+    ).toHaveAttribute('href', '/sync');
+    await expect(tools.getByRole('link', { name: 'Etikete' })).toHaveAttribute(
+        'href',
+        '/schedule?print=1',
+    );
+    await expect(
+        tools.getByRole('link', { name: 'Priručnik radnji' }),
+    ).toHaveAttribute('href', '/operations');
+    await expect(tools.getByRole('link', { name: 'Biljke' })).toHaveAttribute(
+        'href',
+        '/plants',
+    );
+    await expect(tools.getByRole('link', { name: 'Isplate' })).toHaveAttribute(
+        'href',
+        '/payouts',
+    );
+    await expectMinimumTargetSize(tools);
 });
 
 test('does not remount or recount Today when authentication resolves', async ({

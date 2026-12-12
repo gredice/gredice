@@ -234,24 +234,22 @@ test('keeps location before completion and exposes no manual links', async ({
         name: /Ne mogu dovršiti radnju/,
     });
     await expect(component.getByRole('link')).toHaveCount(0);
-    await expect(component.getByText('Gr 15', { exact: true })).toBeVisible();
-    await expect(component.getByText('Pozicija 8')).toBeVisible();
+    await expect(
+        component.getByText('Gr 15 · Polje 8', { exact: true }),
+    ).toBeVisible();
     await completionButton.focus();
     await expect(completionButton).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(blockerButton).toBeFocused();
-    const metadataLabels = ['Gr 15', 'Pozicija 8', '15 min', '15. 07.'];
-    const metadataCenterY = await Promise.all(
-        metadataLabels.map(async (label) => {
-            const bounds = await component
-                .getByText(label, { exact: true })
-                .boundingBox();
-            return bounds ? bounds.y + bounds.height / 2 : Number.NaN;
-        }),
-    );
-    expect(
-        Math.max(...metadataCenterY) - Math.min(...metadataCenterY),
-    ).toBeLessThanOrEqual(1);
+    for (const text of ['Gr 15 · Polje 8', '15 min', '15. 07.']) {
+        const metadata = await component
+            .getByText(text, { exact: true })
+            .boundingBox();
+        const actions = await completionButton.boundingBox();
+        expect(
+            (metadata?.y ?? 0) + (metadata?.height ?? 0),
+        ).toBeLessThanOrEqual(actions?.y ?? 0);
+    }
     await assertTaskActionsShareRow(component);
     await assertCardsStayWithinViewport(component);
     await assertPrimaryTargetsAreTouchable(component);
@@ -305,11 +303,9 @@ for (const width of [320, 375, 390, 430]) {
             requirements.getByText('Dokaz završetka', { exact: true }),
         ).toHaveCount(0);
         await expect(
-            requirements.getByText('Dodaj fotografiju (obavezno)'),
+            requirements.getByText('Fotografija obavezna'),
         ).toBeVisible();
-        await expect(
-            requirements.getByText('Dodaj napomenu (opcionalno)'),
-        ).toBeVisible();
+        await expect(requirements.getByText('Napomena po želji')).toBeVisible();
         const completionButton = component.getByRole('button', {
             name: /Dovrši radnju/,
         });
@@ -318,7 +314,7 @@ for (const width of [320, 375, 390, 430]) {
             `schedule-operation-${operation.id}-proof-requirements`,
         );
         await expect(completionButton).toHaveAccessibleDescription(
-            /Dodaj fotografiju \(obavezno\).*Dodaj napomenu \(opcionalno\)/,
+            /Fotografija obavezna.*Napomena po želji/,
         );
         await assertCardsStayWithinViewport(component);
         await assertPrimaryTargetsAreTouchable(component);

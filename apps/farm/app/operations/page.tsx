@@ -1,9 +1,11 @@
 import { AuthProtectedSection, SignedOut } from '@gredice/ui/auth/server';
-import { Typography } from '@gredice/ui/Typography';
 import LoginDialog from '../../components/auth/LoginDialog';
+import { FarmPage } from '../../components/FarmPage';
+import { FarmPageHeader } from '../../components/FarmPageHeader';
+import { HomeButton } from '../../components/HomeButton';
 import { auth } from '../../lib/auth/auth';
+import { FarmHandbook } from '../FarmHandbook';
 import { getFarmScheduleOperationsData } from '../schedule/scheduleData';
-import { OperationsHandbook } from './OperationsHandbook';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,20 +14,19 @@ async function OperationsHandbookContent() {
     const operationsData = (await getFarmScheduleOperationsData()) ?? [];
 
     return (
-        <div className="max-w-5xl mx-auto w-full p-4 space-y-4">
-            <Typography component="h1" level="h5" semiBold>
-                Priručnik radnji
-            </Typography>
-            {operationsData.length > 0 ? (
-                <OperationsHandbook operationsData={operationsData} />
-            ) : (
-                <div className="rounded-lg border bg-white p-6">
-                    <Typography className="text-muted-foreground">
-                        Trenutno nema dostupnih radnji.
-                    </Typography>
-                </div>
-            )}
-        </div>
+        <FarmPage>
+            <FarmPageHeader
+                back={
+                    <HomeButton
+                        href="/more"
+                        title="Povratak na Više"
+                        className="-ml-2"
+                    />
+                }
+                title="Priručnik radnji"
+            />
+            <FarmHandbook kind="operations" items={operationsData} />
+        </FarmPage>
     );
 }
 
@@ -33,7 +34,7 @@ export default function OperationsHandbookPage() {
     const authFarmer = auth.bind(null, ['farmer', 'admin']);
 
     return (
-        <div className="min-h-[100dvh] w-full bg-background">
+        <div className="w-full">
             <AuthProtectedSection auth={authFarmer}>
                 <OperationsHandbookContent />
             </AuthProtectedSection>

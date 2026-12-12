@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page, Route } from '@playwright/test';
+import { FarmPage } from '../../../components/FarmPage';
 import { NotificationSettingsStory } from './NotificationSettingsStory';
 import type { PushSetupStatus } from './usePushSubscription';
 
@@ -91,7 +92,9 @@ async function mockNotificationSettingsApi(
         devicePatches: [],
         testSends: 0,
     };
-    const devices = options.devices ? [...options.devices] : [currentDevice];
+    const devices = (options.devices ?? [currentDevice]).map((device) => ({
+        ...device,
+    }));
     const testResult = options.testResult ?? {
         accepted: 1,
         failed: 0,
@@ -282,9 +285,7 @@ test('notification settings toggles, revokes, and sends test notifications', asy
             name: 'Isključi obavijesti na ovom uređaju',
         }),
     ).toBeChecked();
-    await expect(
-        page.getByText('Ovaj uređaj', { exact: true }).first(),
-    ).toBeVisible();
+    await expect(page.getByText('Ovaj uređaj', { exact: true })).toBeVisible();
     await expect(page.getByText('ovaj uređaj', { exact: true })).toBeVisible();
 
     await page
@@ -297,7 +298,10 @@ test('notification settings toggles, revokes, and sends test notifications', asy
         ),
     ).toBeVisible();
 
-    await page.getByRole('switch', { name: 'Isključi Ovaj uređaj' }).click();
+    await expect(page.getByRole('switch')).toHaveCount(1);
+    await page
+        .getByRole('switch', { name: 'Isključi obavijesti na ovom uređaju' })
+        .click();
     await expect.poll(() => recorded.devicePatches.length).toBe(1);
     expect(recorded.devicePatches[0]).toEqual({ enabled: false });
     await expect(page.getByText('Status: isključeno')).toBeVisible();
@@ -319,7 +323,7 @@ test('notification settings toggles, revokes, and sends test notifications', asy
         .toBe('1');
     expect(recorded.devicePatches).toEqual([{ enabled: false }]);
 
-    await page.getByRole('button', { name: 'Ukloni Ovaj uređaj' }).click();
+    await page.getByRole('button', { name: 'Ukloni Mac' }).click();
     await expect.poll(() => recorded.deviceDeletes).toEqual(['device-1']);
     await expect(
         page.getByText('Nema uređaja prijavljenih za obavijesti.'),
@@ -388,4 +392,39 @@ test('notification settings keeps API errors visible and recoverable', async ({
     await expect(
         page.getByRole('button', { name: 'Uključi obavijesti' }),
     ).toBeVisible();
+});
+
+test('device controls stay usable for a second device on narrow screens', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const otherDevice = {
+        ...currentDevice,
+        deviceId: 'other-device',
+        deviceLabel: 'Uredski-računalni-uređaj-za-obavijesti',
+        id: 'device-2',
+    };
+    await mockNotificationSettingsApi(page, {
+        devices: [currentDevice, otherDevice],
+    });
+    await mount(
+        <div className="dark bg-background text-foreground">
+            <FarmPage>
+                <NotificationSettingsStory
+                    currentDeviceId="current-device"
+                    initialStatus="subscribed"
+                />
+            </FarmPage>
+        </div>,
+    );
+    await expect(
+        page.getByRole('switch', {
+            name: `Isključi ${otherDevice.deviceLabel}`,
+        }),
+    ).toBeChecked();
+    await expect(page.getByRole('switch')).toHaveCount(2);
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
 });

@@ -2,6 +2,7 @@
 
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
+import { Warning } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
@@ -12,6 +13,10 @@ import {
     refreshFarmScheduleAfterSubmission,
     validateFarmScheduleBlockerUploadTarget,
 } from './actions';
+import { type FarmTaskSummary, useCloseFarmTask } from './FarmTaskDetail';
+import { FarmTaskResultActions } from './FarmTaskResultActions';
+import { FarmTaskSummaryCard } from './FarmTaskSummaryCard';
+import { ScheduleDialogFooter } from './ScheduleDialogFooter';
 import {
     getScheduleTaskBlockerTargetKey,
     getScheduleTaskBlockerTargetLabel,
@@ -26,6 +31,8 @@ import {
     MAX_SCHEDULE_TASK_BLOCKER_IMAGE_COUNT,
 } from './scheduleTaskBlockerProof';
 import type { ScheduleTaskSubmissionFailure } from './scheduleTaskSubmissionResult';
+import { TaskPhotoButtons } from './TaskPhotoButtons';
+import { useSubmissionOffline } from './useSubmissionOffline';
 
 type BlockerPhotoStatus = 'pending' | 'uploading' | 'uploaded' | 'failed';
 
@@ -81,23 +88,28 @@ function photoStatusLabel(photo: BlockerPhoto) {
 interface ScheduleTaskBlockerModalProps {
     defaultOpen?: boolean;
     label: string;
+    summary?: FarmTaskSummary;
     target: ScheduleTaskBlockerTarget;
 }
 
 export function ScheduleTaskBlockerModal({
     defaultOpen = false,
     label,
+    summary,
     target,
 }: ScheduleTaskBlockerModalProps) {
     const [open, setOpen] = useState(defaultOpen);
     const [reasonCode, setReasonCode] =
         useState<ScheduleTaskBlockerReasonCode>();
+    const noteRef = useRef<HTMLTextAreaElement>(null);
     const [note, setNote] = useState('');
     const [photos, setPhotos] = useState<BlockerPhoto[]>([]);
     const [selectionMessage, setSelectionMessage] = useState<string>();
     const [errorMessage, setErrorMessage] = useState<string>();
     const [requiresRefresh, setRequiresRefresh] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string>();
+    const closeTask = useCloseFarmTask();
+    const offline = useSubmissionOffline(open);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const submissionInFlightRef = useRef(false);
     const selectedCommandIdRef = useRef(crypto.randomUUID());
@@ -254,12 +266,15 @@ export function ScheduleTaskBlockerModal({
                     multipart:
                         photo.file.size > MULTIPART_UPLOAD_THRESHOLD_BYTES,
                     onUploadProgress: ({ percentage }) => {
-                        updatePhoto(photo.id, (currentPhoto) => ({
-                            ...currentPhoto,
-                            attempts: attempt,
-                            progress: clampProgress(percentage),
-                            status: 'uploading',
-                        }));
+                        updatePhoto(photo.id, (current) =>
+                            current.status === 'uploading' &&
+                            current.attempts === attempt
+                                ? {
+                                      ...current,
+                                      progress: clampProgress(percentage),
+                                  }
+                                : current,
+                        );
                     },
                 });
 
@@ -389,6 +404,7 @@ export function ScheduleTaskBlockerModal({
     };
 
     const finishSuccess = () => {
+        closeTask?.();
         resetDraft();
         setOpen(false);
         void refreshFarmScheduleAfterSubmission().catch((error) => {
@@ -419,70 +435,80 @@ export function ScheduleTaskBlockerModal({
 
     return (
         <Modal
+            className="md:rounded-2xl"
             dismissible={!isSubmitting}
             open={open}
             onOpenChange={handleOpenChange}
             title="Prijavi prepreku"
             trigger={
                 <Button
-                    aria-label={`Ne mogu dovršiti ${targetLabel}: ${label}`}
-                    className="h-auto min-h-11 whitespace-normal border-amber-500 py-2 text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40 [overflow-wrap:anywhere]"
+                    aria-label={`Prepreka – Ne mogu dovršiti ${targetLabel}: ${label}`}
+                    className="h-auto min-h-11 whitespace-normal rounded-xl px-2 py-2 text-sm [overflow-wrap:anywhere]"
+                    startDecorator={<Warning className="size-4" aria-hidden />}
                     fullWidth
                     size="lg"
                     type="button"
                     variant="outlined"
                 >
-                    Ne mogu dovršiti
+                    Prepreka
                 </Button>
             }
         >
             {successMessage ? (
                 <Stack spacing={4}>
-                    <h2 className="text-lg font-semibold">
-                        Prepreka spremljena
-                    </h2>
-                    <Alert color="success" role="status">
+                    <h2 className="farm-dialog-title">Prepreka spremljena</h2>
+                    {summary && (
+                        <FarmTaskSummaryCard label={label} summary={summary} />
+                    )}
+                    <Alert color="info" role="status">
                         {successMessage}
                     </Alert>
-                    <Button
-                        fullWidth
-                        onClick={finishSuccess}
-                        size="lg"
-                        type="button"
-                        variant="solid"
-                    >
-                        U redu
-                    </Button>
+                    <FarmTaskResultActions
+                        taskId={summary?.taskId}
+                        onFinish={finishSuccess}
+                    />
                 </Stack>
             ) : (
                 <Stack spacing={4}>
                     <div>
-                        <h2 className="text-lg font-semibold">
-                            Prijavi prepreku
-                        </h2>
-                        <Typography
-                            className="mt-1 [overflow-wrap:anywhere]"
-                            level="body2"
-                        >
-                            Zadatak: <strong>{label}</strong>
-                        </Typography>
+                        <h2 className="farm-dialog-title">Prijavi prepreku</h2>
+                        <div className="mt-4">
+                            <FarmTaskSummaryCard
+                                label={label}
+                                summary={summary}
+                            />
+                        </div>
                     </div>
 
-                    <fieldset disabled={isSubmitting} className="space-y-2">
+                    <fieldset disabled={isSubmitting} className="min-w-0">
                         <legend className="mb-2 text-sm font-semibold">
-                            Zašto zadatak ne može biti dovršen?
+                            Zašto ne možeš dovršiti zadatak?
                         </legend>
                         {scheduleTaskBlockerReasons.map((reason) => (
                             <label
-                                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                                className="flex min-h-11 cursor-pointer items-center gap-3 border border-b-0 bg-card px-3 py-2 text-sm first-of-type:rounded-t-xl last:rounded-b-xl last:border-b has-[:checked]:bg-primary/5"
                                 key={reason.code}
                             >
                                 <input
                                     checked={reasonCode === reason.code}
-                                    className="size-5 shrink-0"
+                                    className="size-5 shrink-0 accent-primary"
                                     name={`blocker-reason-${getScheduleTaskBlockerTargetKey(target)}`}
                                     onChange={() => {
                                         setReasonCode(reason.code);
+                                        if (
+                                            scheduleTaskBlockerReasonRequiresNote(
+                                                reason.code,
+                                            )
+                                        ) {
+                                            requestAnimationFrame(() =>
+                                                noteRef.current?.scrollIntoView(
+                                                    {
+                                                        block: 'center',
+                                                        behavior: 'instant',
+                                                    },
+                                                ),
+                                            );
+                                        }
                                         clearError();
                                     }}
                                     type="radio"
@@ -495,14 +521,17 @@ export function ScheduleTaskBlockerModal({
                         ))}
                     </fieldset>
 
-                    <label className="space-y-1 text-sm font-medium">
-                        Napomena{noteRequired ? ' (obavezno)' : ' (opcionalno)'}
+                    <label className="space-y-1 text-sm font-semibold">
+                        {noteRequired
+                            ? 'Napomena obavezna'
+                            : 'Napomena po želji'}
                         <textarea
+                            ref={noteRef}
                             aria-describedby={
                                 noteMissing ? noteHelpId : undefined
                             }
                             aria-invalid={noteMissing || undefined}
-                            className="min-h-24 w-full resize-y rounded-md border border-input bg-field px-3 py-2 text-base font-normal focus:outline-hidden focus:ring-2 focus:ring-primary"
+                            className="farm-field min-h-20 resize-y font-normal"
                             disabled={isSubmitting}
                             maxLength={MAX_BLOCKER_NOTE_LENGTH}
                             onChange={(event) => {
@@ -529,7 +558,7 @@ export function ScheduleTaskBlockerModal({
 
                     <Stack spacing={2}>
                         <Typography level="body2" semiBold>
-                            Fotografija (opcionalno)
+                            Fotografija po želji
                         </Typography>
                         <input
                             accept="image/*"
@@ -547,26 +576,11 @@ export function ScheduleTaskBlockerModal({
                             ref={galleryInputRef}
                             type="file"
                         />
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <Button
-                                disabled={isSubmitting || imageLimitReached}
-                                onClick={() => cameraInputRef.current?.click()}
-                                size="lg"
-                                type="button"
-                                variant="outlined"
-                            >
-                                Uslikaj fotografiju
-                            </Button>
-                            <Button
-                                disabled={isSubmitting || imageLimitReached}
-                                onClick={() => galleryInputRef.current?.click()}
-                                size="lg"
-                                type="button"
-                                variant="outlined"
-                            >
-                                Dodaj iz galerije
-                            </Button>
-                        </div>
+                        <TaskPhotoButtons
+                            disabled={isSubmitting || imageLimitReached}
+                            onCamera={() => cameraInputRef.current?.click()}
+                            onGallery={() => galleryInputRef.current?.click()}
+                        />
                         {selectionMessage ? (
                             <Alert color="warning" role="alert">
                                 {selectionMessage}
@@ -580,7 +594,7 @@ export function ScheduleTaskBlockerModal({
                                     : clampProgress(photo.progress);
                             return (
                                 <div
-                                    className="rounded-md border px-3 py-2"
+                                    className="farm-panel px-3 py-2"
                                     data-blocker-photo
                                     key={photo.id}
                                 >
@@ -625,7 +639,7 @@ export function ScheduleTaskBlockerModal({
                                     {!isSubmitting ? (
                                         <Button
                                             aria-label={`Ukloni fotografiju ${ordinal}: ${photo.file.name}`}
-                                            className="mt-2"
+                                            className="mt-2 rounded-xl"
                                             onClick={() =>
                                                 removePhoto(photo.id)
                                             }
@@ -653,43 +667,49 @@ export function ScheduleTaskBlockerModal({
                         </div>
                     ) : null}
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <Button
-                            disabled={isSubmitting}
-                            onClick={() => handleOpenChange(false)}
-                            size="lg"
-                            type="button"
-                            variant="outlined"
-                        >
-                            Odustani
-                        </Button>
-                        <Button
-                            aria-busy={isSubmitting}
-                            disabled={
-                                isSubmitting || !reasonCode || noteMissing
-                            }
-                            loading={isSubmitting}
-                            onClick={
-                                requiresRefresh ? refreshTasks : handleSubmit
-                            }
-                            size="lg"
-                            type="button"
-                            variant="solid"
-                        >
-                            {errorMessage
-                                ? requiresRefresh
-                                    ? 'Osvježi zadatke'
-                                    : 'Pokušaj ponovno'
-                                : 'Prijavi prepreku'}
-                        </Button>
-                    </div>
-                    <Typography
-                        className="text-center text-muted-foreground"
-                        level="body3"
-                    >
-                        Unos ostaje sačuvan ako zatvoriš ovaj prozor prije
-                        slanja.
-                    </Typography>
+                    <ScheduleDialogFooter className="space-y-3">
+                        {offline && (
+                            <Alert color="warning" role="status">
+                                Za prijavu prepreke potrebna je internetska
+                                veza.
+                            </Alert>
+                        )}
+                        <div className="grid grid-cols-[auto_1fr] gap-2 [&>button]:min-h-11 [&>button]:rounded-xl [&>button]:px-2 [&>button]:text-sm">
+                            <Button
+                                disabled={isSubmitting}
+                                onClick={() => handleOpenChange(false)}
+                                size="lg"
+                                type="button"
+                                variant="outlined"
+                            >
+                                Odustani
+                            </Button>
+                            <Button
+                                aria-busy={isSubmitting}
+                                disabled={
+                                    offline ||
+                                    isSubmitting ||
+                                    !reasonCode ||
+                                    noteMissing
+                                }
+                                loading={isSubmitting}
+                                onClick={
+                                    requiresRefresh
+                                        ? refreshTasks
+                                        : handleSubmit
+                                }
+                                size="lg"
+                                type="button"
+                                variant="solid"
+                            >
+                                {errorMessage
+                                    ? requiresRefresh
+                                        ? 'Osvježi zadatke'
+                                        : 'Pokušaj ponovno'
+                                    : 'Prijavi prepreku'}
+                            </Button>
+                        </div>
+                    </ScheduleDialogFooter>
                 </Stack>
             )}
         </Modal>

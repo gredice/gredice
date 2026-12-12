@@ -161,6 +161,7 @@ const nextTask = buildOperationTask({
         raisedBedId: 12,
     },
     overdue: true,
+    requestNote: 'Sačuvajte zdrave listove.',
     proofRequirements: { images: 'required', notes: 'optional' },
 });
 
@@ -219,43 +220,16 @@ const mixedReadyData = buildAvailableData({
     workState: 'hasWork',
 });
 
-function heading() {
-    return (
-        <h1 className="text-2xl font-semibold">
-            Dobro jutro, Marija Magdalenić!
-        </h1>
-    );
-}
-
 function todayView(data: FarmTodayData) {
     return (
         <AppRouterContext.Provider value={nextNavigationRouter}>
             <FarmTodayView
                 data={data}
-                heading={heading()}
                 taskActionContext={{
                     accountId: 'account-1',
                     sessionIncarnation: 'session-1',
                     userId: 'farmer-1',
                 }}
-                headerActions={
-                    <>
-                        <button
-                            aria-label="Postavke"
-                            className="size-11"
-                            type="button"
-                        >
-                            P
-                        </button>
-                        <button
-                            aria-label="Odjavi se"
-                            className="size-11"
-                            type="button"
-                        >
-                            O
-                        </button>
-                    </>
-                }
             />
         </AppRouterContext.Provider>
     );
@@ -326,33 +300,18 @@ for (const viewport of phoneViewports) {
                 name: 'Sažetak današnjih zadataka',
             }),
         ).toBeVisible();
-        const pageLinks = component.getByRole('navigation', {
-            name: 'Ostale stranice',
-        });
-        await expect(pageLinks).toBeVisible();
-        await expect(pageLinks.getByRole('link')).toHaveCount(3);
         await expect(
-            pageLinks.getByRole('link', { name: 'Radnje' }),
-        ).toHaveAttribute('href', '/operations');
+            component.getByRole('heading', { name: 'Danas', exact: true }),
+        ).toBeVisible();
         await expect(
-            pageLinks.getByRole('link', { name: 'Biljke' }),
-        ).toHaveAttribute('href', '/plants');
+            component.getByRole('link', { name: 'Slanje i potvrde' }),
+        ).toHaveCount(0);
         await expect(
-            pageLinks.getByRole('link', { name: 'Isplate' }),
-        ).toHaveAttribute('href', '/payouts');
-        expect(
-            await component
-                .locator(
-                    '[aria-label="Ostale stranice"], [aria-labelledby="farm-today-summary-title"]',
-                )
-                .evaluateAll((elements) =>
-                    elements.map(
-                        (element) =>
-                            element.getAttribute('aria-label') ??
-                            element.getAttribute('aria-labelledby'),
-                    ),
-                ),
-        ).toEqual(['Ostale stranice', 'farm-today-summary-title']);
+            component.getByRole('link', { name: 'Treba pažnju · 2' }),
+        ).toBeVisible();
+        await expect(
+            nextTaskCard.getByText('Sačuvajte zdrave listove.'),
+        ).toBeVisible();
         await expect(
             component.getByRole('region', { name: 'Današnji zadaci' }),
         ).toBeVisible();
@@ -397,20 +356,20 @@ for (const viewport of phoneViewports) {
         await expect(
             nextTaskCard.getByText('20 min', { exact: true }),
         ).toBeVisible();
-        await expect(nextTaskCard.getByText('Pozicija 9')).toBeVisible();
         await expect(
-            component.getByRole('heading', {
-                name: /Gr Sjeverna proizvodna zona 123456/,
-            }),
+            nextTaskCard.getByText(
+                /Gredica Sjeverna proizvodna zona 123456 · Polje 9/,
+            ),
         ).toBeVisible();
         await expect(
             component.getByText('Dodijeljeno meni').first(),
         ).toBeVisible();
         await expect(component.getByText('Fotografija obavezna')).toBeVisible();
         await expect(component.getByText('Napomena po želji')).toBeVisible();
-        await expect(component.getByText('Za napraviti')).toBeVisible();
         await expect(
-            component.getByText('Nije dodijeljeno').first(),
+            component
+                .locator('[data-farm-today-task-card="planting:801"]')
+                .getByText('Bez dodjele'),
         ).toBeVisible();
         await expect(component.getByText('Dokaz nije potreban')).toHaveCount(0);
         await expect(component.getByText('Otvori upute')).toHaveCount(0);
@@ -418,9 +377,13 @@ for (const viewport of phoneViewports) {
         await expect(
             component.getByText('Neuspjelo', { exact: true }),
         ).toBeVisible();
+        await component
+            .getByRole('button', { name: /Pregledaj fotografije/ })
+            .click();
         await expect(
-            component.getByText('Zahtjevi dokaza nisu dostupni'),
+            page.getByRole('dialog').getByText('Zahtjevi dokaza nisu dostupni'),
         ).toBeVisible();
+        await page.getByRole('button', { name: 'Natrag' }).click();
 
         await expectNoHorizontalOverflow(component);
         await expectTouchTargets(component);
@@ -442,6 +405,11 @@ test('opens the existing completion and blocker flows from Today', async ({
     await expect(
         page.getByRole('dialog', { name: 'Potvrda završetka radnje' }),
     ).toBeVisible();
+    const confirmation = page.getByRole('dialog');
+    await expect(confirmation.getByText(/Polje 9/)).toBeVisible();
+    await expect(
+        confirmation.getByText('Sačuvajte zdrave listove.'),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Odustani' }).click();
 
     await nextTaskCard
@@ -454,7 +422,39 @@ test('opens the existing completion and blocker flows from Today', async ({
     ).toBeVisible();
 });
 
-test('groups watering and harvest across raised beds like Schedule', async ({
+test('filters work and opens the exact planting from a compact row', async ({
+    mount,
+    page,
+}) => {
+    const component = await mount(todayView(mixedReadyData));
+    const work = component.getByRole('region', { name: 'Današnji zadaci' });
+    for (const filter of ['Moji', 'Kasni']) {
+        const button = component.getByRole('button', {
+            name: new RegExp(filter),
+        });
+        await button.click();
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(work.locator('[data-farm-today-task-card]')).toHaveCount(
+            1,
+        );
+        await expect(work.getByText(nextTask.label)).toBeVisible();
+    }
+    await component.getByRole('button', { name: /1 Bez dodjele/ }).click();
+    await expect(work.getByText(queuedTask.label)).toBeVisible();
+    await expect(work.getByText(nextTask.label)).toHaveCount(0);
+    await component.getByRole('button', { name: /Preostalo/ }).click();
+    await work.getByRole('button', { name: /hrskava ljetna/ }).click();
+    const detail = page.getByRole('dialog', { name: 'Zadatak' });
+    await expect(detail.getByText(/Polje 7/)).toBeVisible();
+    await expect(
+        detail.getByRole('link', { name: 'Otvori gredicu' }),
+    ).toHaveAttribute('href', '/raised-beds/81?fields=7&sortId=901');
+    await expect(
+        detail.getByRole('button', { name: /Dovrši sijanje/ }),
+    ).toBeVisible();
+});
+
+test('keeps the next job in priority order across watering and harvest', async ({
     mount,
 }) => {
     const wateringFirst = buildOperationTask({
@@ -516,16 +516,32 @@ test('groups watering and harvest across raised beds like Schedule', async ({
         ),
     );
 
-    const wateringGroup = component.getByRole('region', {
-        name: 'Zalijevanje',
-    });
-    const harvestGroup = component.getByRole('region', { name: 'Berba' });
+    const tasks = component.locator('[data-farm-today-task-card]');
+    await expect(tasks).toHaveCount(3);
+    await expect(tasks.nth(0)).toContainText(wateringFirst.label);
+    await expect(tasks.nth(1)).toContainText(harvest.label);
+    await expect(tasks.nth(2)).toContainText(wateringSecond.label);
+});
+
+test('identifies the farm for bed tasks in a multi-farm queue', async ({
+    mount,
+}) => {
+    const component = await mount(
+        todayView(
+            buildAvailableData({
+                farms: [
+                    { id: 1, name: 'Sjever' },
+                    { id: 2, name: 'Jug' },
+                ],
+                focusQueue: [buildOperationTask()],
+                summary: buildSummary({ remaining: 1 }),
+                workState: 'hasWork',
+            }),
+        ),
+    );
     await expect(
-        wateringGroup.locator('[data-farm-today-task-card]'),
-    ).toHaveCount(2);
-    await expect(
-        harvestGroup.locator('[data-farm-today-task-card]'),
-    ).toHaveCount(1);
+        component.getByText('Farma 1 · Gredica A12 · Polje 3'),
+    ).toBeVisible();
 });
 
 test('keeps a partial result actionable while explaining incomplete counts', async ({
@@ -651,14 +667,70 @@ test('renders a meaningful no-farm state without a farm selector', async ({
         component.getByRole('heading', { name: 'Nemaš dodijeljenu farmu' }),
     ).toBeVisible();
     await expect(
-        component.getByText('Odabir farme nije potreban za svakodnevni rad.', {
-            exact: false,
-        }),
-    ).toBeVisible();
+        component.getByRole('link', { name: 'Kontaktiraj podršku' }),
+    ).toHaveAttribute('href', /\/kontakt$/);
     await expect(
         component.getByRole('link', { name: 'Provjeri profil' }),
     ).toHaveAttribute('href', '/settings');
     await expect(component.getByRole('combobox')).toHaveCount(0);
     await expect(component.getByText('Moje farme')).toHaveCount(0);
     await expectTouchTargets(component);
+});
+
+test('offers another job at the same bed on receipt and opens its exact field', async ({
+    page,
+    mount,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sameBed = buildOperationTask({
+        operationId: 707,
+        key: 'operation:707',
+        actionTarget: {
+            kind: 'operation',
+            operationId: 707,
+            expectedEntityId: 707,
+            expectedTaskVersionEventId: 1707,
+        },
+        location: {
+            farmId: 1,
+            groupKey: 'A12|garden-1|account-1',
+            kind: 'raisedBed',
+            label: 'Gredica A12 · pozicija 6',
+            physicalId: 'A12',
+            positionIndex: 5,
+            positionNumber: 6,
+            raisedBedId: 12,
+        },
+        requestNote: 'Sačuvajte zdrave listove.',
+    });
+    const component = await mount(
+        todayView(
+            buildAvailableData({
+                focusQueue: [buildOperationTask(), queuedTask, sameBed],
+                summary: buildSummary({
+                    assignedToMe: 2,
+                    remaining: 3,
+                    unassigned: 1,
+                }),
+                workState: 'hasWork',
+            }),
+        ),
+    );
+    await component
+        .getByRole('button', { name: 'Dovrši radnju: Obreži rajčice' })
+        .click();
+    const completion = page.getByRole('dialog', {
+        name: 'Potvrda završetka radnje',
+    });
+    await expect(completion.getByText('Gredica A12 · Polje 3')).toBeVisible();
+    await completion.getByRole('button', { name: 'Potvrdi' }).click();
+    await completion
+        .getByRole('button', {
+            name: /Sljedeći zadatak · Gredica A12 · Polje 6/,
+        })
+        .click();
+    const details = page.getByRole('dialog', { name: 'Zadatak' });
+    await expect(details.getByText('Gredica A12 · Polje 6')).toBeVisible();
+    await expect(details.getByText('Sačuvajte zdrave listove.')).toBeVisible();
+    await expect(completion).toBeHidden();
 });

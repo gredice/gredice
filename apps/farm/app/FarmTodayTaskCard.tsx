@@ -1,87 +1,29 @@
-import { Chip } from '@gredice/ui/Chip';
-import { Camera, FileText, ListTodo, Warning } from '@gredice/ui/icons';
-import type { ReactNode } from 'react';
+import { Camera, FileText, Navigate, Warning } from '@gredice/ui/icons';
+import { OperationRequestNote } from '@gredice/ui/OperationRequestNote';
+import { cx } from '@gredice/ui/utils';
+import Link from 'next/link';
+import { type ReactNode, Suspense } from 'react';
+import { FarmTaskRowContent } from '../components/FarmTaskRowContent';
 import {
     type FarmTodayTaskActionContext,
     FarmTodayTaskActions,
 } from './FarmTodayTaskActions';
-import type { FarmTodayTask, FarmTodayTaskAssignment } from './farmTodayModel';
+import { FarmTodayTaskPhotos } from './FarmTodayTaskPhotos';
+import type { getFarmTodayPhotos } from './farmTodayData';
+import type { FarmTodayTask } from './farmTodayModel';
+import {
+    FarmTaskDetail,
+    type FarmTaskSummary,
+} from './schedule/FarmTaskDetail';
+import { ScheduleTaskOverdueChip } from './schedule/ScheduleTaskAgeIndicatorChip';
 import { ScheduleTaskDateChip } from './schedule/ScheduleTaskDateChip';
-import { ScheduleTaskDurationChip } from './schedule/ScheduleTaskDurationChip';
-import { ScheduleTaskLocation } from './schedule/ScheduleTaskLocation';
 import { ScheduleTaskStatusChip } from './schedule/ScheduleTaskStatusChip';
-import type { ScheduleOperationRequirementLevel } from './schedule/scheduleOperationRequirements';
-
-type FarmTodayTaskCardProps = {
-    actionContext?: FarmTodayTaskActionContext;
-    emphasis?: 'next' | 'standard';
-    task: FarmTodayTask;
-};
-
-function renderAssignmentChip(assignment: FarmTodayTaskAssignment) {
-    return (
-        <Chip
-            color={assignment === 'mine' ? 'neutral' : 'warning'}
-            size="sm"
-            startDecorator={
-                assignment === 'shared' ? <Warning aria-hidden /> : undefined
-            }
-            variant="soft"
-        >
-            {assignment === 'mine' ? 'Dodijeljeno meni' : 'Nije dodijeljeno'}
-        </Chip>
-    );
-}
-
-function renderActionableStateChip(task: FarmTodayTask) {
-    if (task.state !== 'actionable') {
-        return <ScheduleTaskStatusChip state={task.state} />;
-    }
-
-    if (task.overdue) {
-        return (
-            <Chip
-                color={
-                    task.ageIndicator?.level === 'critical'
-                        ? 'error'
-                        : 'warning'
-                }
-                size="sm"
-                startDecorator={<Warning aria-hidden />}
-                title={task.ageIndicator?.title ?? 'Zadatak kasni.'}
-                variant="soft"
-            >
-                {task.ageIndicator?.label ?? 'Kasni'}
-            </Chip>
-        );
-    }
-
-    return (
-        <Chip
-            color="success"
-            size="sm"
-            startDecorator={<ListTodo aria-hidden />}
-            variant="soft"
-        >
-            Za napraviti
-        </Chip>
-    );
-}
-
-function requirementLabel(
-    kind: 'images' | 'notes',
-    level: ScheduleOperationRequirementLevel,
-) {
-    const noun = kind === 'images' ? 'Fotografija' : 'Napomena';
-
-    if (level === 'required') {
-        return `${noun} obavezna`;
-    }
-    if (level === 'optional') {
-        return `${noun} po želji`;
-    }
-    return null;
-}
+import {
+    getAssignmentText,
+    getScheduleLocation,
+    getScheduleLocationLabel,
+} from './schedule/scheduleEntry';
+import { getOperationProofLabel } from './schedule/scheduleOperationRequirements';
 
 function renderProofRequirements(task: FarmTodayTask) {
     if (task.state === 'blocked') {
@@ -89,8 +31,8 @@ function renderProofRequirements(task: FarmTodayTask) {
     }
 
     const { images, notes } = task.proofRequirements;
-    const imageLabel = requirementLabel('images', images);
-    const notesLabel = requirementLabel('notes', notes);
+    const imageLabel = getOperationProofLabel('images', images);
+    const notesLabel = getOperationProofLabel('notes', notes);
     const requirementsUnknown = images === 'unknown' || notes === 'unknown';
     const visibleRequirements: ReactNode[] = [];
 
@@ -132,103 +74,232 @@ function renderProofRequirements(task: FarmTodayTask) {
     }
 
     return (
-        <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[0.75rem] text-muted-foreground">
             {visibleRequirements}
         </div>
     );
 }
 
+function fieldNumbers(task: FarmTodayTask) {
+    if (task.fieldNumbers?.length) return task.fieldNumbers;
+    if (task.location.kind === 'farm' || task.location.positionNumber === null)
+        return [];
+    return [task.location.positionNumber];
+}
+
+function taskSummary(
+    task: FarmTodayTask,
+    multipleFarms: boolean,
+): FarmTaskSummary {
+    const { location } = task;
+    const fields = fieldNumbers(task);
+    const bedLabel =
+        location.kind === 'farm'
+            ? location.label
+            : getScheduleLocationLabel(
+                  multipleFarms,
+                  location.farmId,
+                  location.physicalId || location.raisedBedId,
+              );
+    const locationLabel = getScheduleLocation(
+        location.kind === 'greenhouse' ? `Staklenik · ${bedLabel}` : bedLabel,
+        fields,
+    );
+    return {
+        taskId: task.key,
+        location: locationLabel,
+        requestNote: task.requestNote,
+        imageUrl: task.imageUrl,
+        durationMinutes: task.durationMinutes,
+        assignment: getAssignmentText(task.assignment),
+        sowingDestination:
+            task.kind === 'planting'
+                ? location.kind === 'greenhouse'
+                    ? 'Sijanje u stakleniku'
+                    : 'Sijanje izravno u gredicu'
+                : undefined,
+    };
+}
+
+function taskLabel(task: FarmTodayTask) {
+    return task.cropName &&
+        !task.label
+            .toLocaleLowerCase('hr')
+            .includes(task.cropName.toLocaleLowerCase('hr'))
+        ? `${task.label} · ${task.cropName}`
+        : task.label;
+}
+
+export function farmTodaySequenceTask(
+    task: FarmTodayTask,
+    multipleFarms: boolean,
+) {
+    return {
+        id: task.key,
+        locationId:
+            task.location.kind === 'farm'
+                ? `farm-${task.location.farmId}`
+                : task.location.groupKey,
+        label: taskLabel(task),
+        location: taskSummary(task, multipleFarms).location,
+    };
+}
+
 export function FarmTodayTaskCard({
     actionContext,
+    multipleFarms,
+    photos,
     emphasis = 'standard',
     task,
-}: FarmTodayTaskCardProps) {
-    const blockerTimestamp = task.blocker?.occurredAt
-        ? new Date(task.blocker.occurredAt)
-        : null;
-    const blockerTimestampLabel =
-        blockerTimestamp && Number.isFinite(blockerTimestamp.getTime())
-            ? new Intl.DateTimeFormat('hr-HR', {
-                  dateStyle: 'medium',
-                  timeStyle: 'short',
-                  timeZone: 'Europe/Zagreb',
-              }).format(blockerTimestamp)
-            : null;
+}: {
+    actionContext?: FarmTodayTaskActionContext;
+    multipleFarms: boolean;
+    photos?: ReturnType<typeof getFarmTodayPhotos>;
+    emphasis?: 'next' | 'standard';
+    task: FarmTodayTask;
+}) {
+    const hero = emphasis === 'next';
+    const summary = taskSummary(task, multipleFarms);
+    const label = taskLabel(task);
+    const actions =
+        actionContext && task.state === 'actionable' ? (
+            <FarmTodayTaskActions
+                context={actionContext}
+                task={{ ...task, label }}
+                summary={summary}
+            />
+        ) : null;
+    const status =
+        task.state !== 'actionable' ? (
+            <ScheduleTaskStatusChip state={task.state} />
+        ) : task.overdue ? (
+            <ScheduleTaskOverdueChip indicator={task.ageIndicator} />
+        ) : null;
     const taskLabelId = `farm-today-task-label-${task.key}`;
-    const raisedBedLabel =
-        task.location.kind === 'farm'
-            ? task.location.label
-            : `${task.location.kind === 'greenhouse' ? 'Staklenik · ' : ''}${
-                  task.location.physicalId
-                      ? `Gr ${task.location.physicalId}`
-                      : `Gredica ${task.location.raisedBedId}`
-              }`;
-
+    const fields = fieldNumbers(task);
+    const query = new URLSearchParams();
+    if (fields.length) query.set('fields', fields.join(','));
+    if (task.plantingId) query.set('plantingId', String(task.plantingId));
+    else if (task.plantSortId && fields.length)
+        query.set('sortId', String(task.plantSortId));
+    const proof = renderProofRequirements(task);
+    const details = (
+        <button
+            type="button"
+            className={cx(
+                'flex w-full min-w-0 items-center gap-2 text-left [overflow-wrap:anywhere] focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-ring',
+                hero
+                    ? 'rounded-xl hover:bg-muted/50'
+                    : 'px-3 py-2.5 hover:bg-muted/50 max-[359px]:px-2',
+            )}
+        >
+            <FarmTaskRowContent
+                label={label}
+                labelId={taskLabelId}
+                summary={summary}
+                featured={hero}
+                planting={task.kind === 'planting'}
+                state={task.state}
+                assignment={task.assignment}
+                overdue={task.overdue}
+            />
+        </button>
+    );
     return (
         <article
             aria-labelledby={taskLabelId}
-            className="min-w-0 rounded-lg border bg-white px-3 py-2 text-sm text-foreground dark:bg-card"
             data-farm-today-task-card={task.key}
             data-task-state={task.state}
+            className={cx(
+                'min-w-0',
+                hero &&
+                    'farm-panel space-y-3 border-primary/30 p-4 max-[359px]:p-3 min-[960px]:p-5',
+            )}
         >
-            <div className="min-w-0 space-y-1.5">
-                {emphasis === 'next' ? (
-                    <div className="text-[0.6875rem] font-semibold uppercase tracking-wide text-primary">
+            {hero && (
+                <div className="flex min-h-6 items-center justify-between gap-2">
+                    <h2 className="text-[0.6875rem] font-bold uppercase tracking-widest text-primary">
                         Sljedeći zadatak
-                    </div>
-                ) : null}
-                <div
-                    className="min-w-0 text-sm font-semibold leading-snug [overflow-wrap:anywhere] sm:text-base"
-                    id={taskLabelId}
-                >
-                    {task.label}
+                    </h2>
+                    {status}
                 </div>
-                <div className="flex min-w-0 flex-wrap gap-1.5">
-                    <ScheduleTaskLocation
-                        inline
-                        positionNumber={
-                            task.location.kind === 'farm'
-                                ? null
-                                : task.location.positionNumber
-                        }
-                        raisedBedLabel={raisedBedLabel}
-                    />
-                    {task.durationMinutes === null ? null : (
-                        <ScheduleTaskDurationChip
-                            compact
-                            minutes={task.durationMinutes}
+            )}
+            <FarmTaskDetail
+                trigger={details}
+                summary={summary}
+                label={label}
+                status={status}
+                actions={actions}
+            >
+                {task.scheduledDate && (
+                    <ScheduleTaskDateChip scheduledDate={task.scheduledDate} />
+                )}
+                {proof}
+                {photos && task.location.kind !== 'farm' && (
+                    <Suspense fallback={null}>
+                        <FarmTodayTaskPhotos
+                            photos={photos}
+                            location={task.location}
                         />
-                    )}
-                    <ScheduleTaskDateChip
-                        compact
-                        scheduledDate={task.scheduledDate}
-                    />
-                    {renderActionableStateChip(task)}
-                    {renderAssignmentChip(task.assignment)}
-                </div>
-                {renderProofRequirements(task)}
-                {task.blocker ? (
-                    <div className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100 [overflow-wrap:anywhere]">
-                        <div className="font-semibold">
+                    </Suspense>
+                )}
+                {task.blocker && (
+                    <div className="space-y-1 rounded-xl bg-amber-100/60 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100 [overflow-wrap:anywhere]">
+                        <p className="font-semibold">
                             Prijavljeno administratorima
-                        </div>
-                        <div>
+                        </p>
+                        <p>
                             {task.blocker.reason ||
                                 'Zadatak nije bilo moguće dovršiti.'}
-                        </div>
-                        {blockerTimestampLabel ? (
-                            <time
-                                dateTime={task.blocker.occurredAt ?? undefined}
-                            >
-                                {blockerTimestampLabel}
+                        </p>
+                        {task.blocker.occurredAt && (
+                            <time dateTime={task.blocker.occurredAt}>
+                                {new Date(
+                                    task.blocker.occurredAt,
+                                ).toLocaleString('hr-HR', {
+                                    dateStyle: 'medium',
+                                    timeStyle: 'short',
+                                    timeZone: 'Europe/Zagreb',
+                                })}
                             </time>
-                        ) : null}
+                        )}
                     </div>
-                ) : null}
-            </div>
-            {actionContext ? (
-                <FarmTodayTaskActions context={actionContext} task={task} />
-            ) : null}
+                )}
+                <div className="farm-list text-sm font-medium">
+                    {task.location.kind !== 'farm' && (
+                        <Link
+                            href={`/raised-beds/${task.location.raisedBedId}?${query}`}
+                            className="flex min-h-12 items-center justify-between px-3 hover:bg-muted"
+                        >
+                            Otvori gredicu
+                            <Navigate aria-hidden className="size-4" />
+                        </Link>
+                    )}
+                    <Link
+                        href={
+                            task.kind === 'operation'
+                                ? { pathname: task.href }
+                                : `/plants/${task.plantSortId}`
+                        }
+                        className="flex min-h-12 items-center justify-between px-3 hover:bg-muted"
+                    >
+                        {task.kind === 'operation'
+                            ? 'Otvori upute'
+                            : 'Otvori biljku'}
+                        <Navigate aria-hidden className="size-4" />
+                    </Link>
+                </div>
+            </FarmTaskDetail>
+            {hero && (
+                <>
+                    <OperationRequestNote
+                        note={task.requestNote}
+                        className="rounded-xl border-none bg-amber-100/60 text-amber-950 dark:bg-amber-950/60 dark:text-amber-100"
+                    />
+                    {proof}
+                    {actions}
+                </>
+            )}
         </article>
     );
 }

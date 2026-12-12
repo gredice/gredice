@@ -5,6 +5,7 @@ import { endUierReviewSession, UierReview } from '@gredice/ui/UierReview';
 import { type PropsWithChildren, useEffect, useRef } from 'react';
 import { OperationCompletionSyncBanner } from '../offline/OperationCompletionSyncBanner';
 import { FarmAuthenticatedNavigation } from './FarmAuthenticatedNavigation';
+import { FarmTopBar } from './FarmTopBar';
 
 type FarmAuthenticatedShellProps = PropsWithChildren<{
     authenticated?: boolean;
@@ -25,21 +26,28 @@ export function FarmAuthenticatedShell({
     }, [authenticated]);
 
     return (
-        <div className="flex min-w-0 flex-1 flex-col" data-farm-app-shell>
+        <div
+            className={`flex min-w-0 flex-1 flex-col ${authenticated ? 'min-[960px]:pl-[var(--farm-sidebar-width)]' : ''}`}
+            data-farm-app-shell
+        >
             {authenticated ? <SkipLink /> : null}
             {authenticated ? <UierReview project="farm" /> : null}
             <div
-                className={`min-w-0 flex-1 [padding-top:var(--farm-safe-area-top,0px)] [padding-left:var(--farm-safe-area-left,0px)] [padding-right:var(--farm-safe-area-right,0px)] md:pt-0 ${
+                className={`min-w-0 flex-1 [padding-top:var(--farm-safe-area-top,0px)] [padding-left:var(--farm-safe-area-left,0px)] [padding-right:var(--farm-safe-area-right,0px)] ${
                     authenticated
-                        ? 'pb-[calc(var(--farm-mobile-navigation-height,3.5rem)+var(--farm-safe-area-bottom,0px)+1px)] md:scroll-mt-[calc(4rem+var(--farm-safe-area-top,0px))] md:pb-[var(--farm-safe-area-bottom,0px)]'
+                        ? 'pb-[calc(var(--farm-mobile-navigation-height,3.5rem)+var(--farm-safe-area-bottom,0px)+1px)] min-[960px]:pb-[var(--farm-safe-area-bottom,0px)]'
                         : 'pb-[var(--farm-safe-area-bottom,0px)]'
                 }`}
                 data-farm-shell-content
-                id={authenticated ? mainContentId : undefined}
-                tabIndex={authenticated ? -1 : undefined}
             >
-                {authenticated ? <OperationCompletionSyncBanner /> : null}
-                {children}
+                {authenticated ? <FarmTopBar /> : null}
+                <div
+                    id={authenticated ? mainContentId : undefined}
+                    tabIndex={authenticated ? -1 : undefined}
+                >
+                    {authenticated ? <OperationCompletionSyncBanner /> : null}
+                    {children}
+                </div>
             </div>
             {authenticated ? (
                 <FarmAuthenticatedNavigation pathname={pathname} />

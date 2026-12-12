@@ -3,7 +3,6 @@ import {
     getHarvestPlantRemovalDisclaimer,
 } from '@gredice/js/plants';
 import type { EntityStandardized } from '@gredice/storage';
-import { Card, CardContent } from '@gredice/ui/Card';
 import {
     ArrowDownToLine,
     Calendar,
@@ -28,6 +27,7 @@ import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { ReactNode } from 'react';
+import { HandbookDetailCard } from '../HandbookDetailCard';
 import { handbookMarkdownClassName } from '../handbookMarkdown';
 import { getPlantSortLabel, getPlantSortPlant } from './plantUtils';
 
@@ -314,61 +314,29 @@ function formatCalendarValue(value: unknown) {
     );
 }
 
-function DetailCard({
-    children,
-    icon: Icon,
-    title,
-}: {
-    children: ReactNode;
-    icon: typeof Info;
-    title: string;
-}) {
-    return (
-        <Card>
-            <CardContent noHeader className="p-3">
-                <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                        <Icon className="size-5" />
-                    </span>
-                    <Stack spacing={1} className="min-w-0 flex-1">
-                        <Typography
-                            level="body1"
-                            semiBold
-                            className="text-foreground"
-                        >
-                            {title}
-                        </Typography>
-                        {children}
-                    </Stack>
-                </div>
-            </CardContent>
-        </Card>
-    );
-}
-
 function ValueCard({ card }: { card: DetailCardData }) {
     return (
-        <DetailCard title={card.title} icon={card.icon}>
+        <HandbookDetailCard heading="h3" title={card.title} icon={card.icon}>
             <Typography
-                level="body1"
+                level="body2"
                 component="div"
                 className="text-foreground"
             >
                 {card.value}
             </Typography>
-        </DetailCard>
+        </HandbookDetailCard>
     );
 }
 
 function TextCard({ card }: { card: TextCardData }) {
     return (
-        <DetailCard title={card.title} icon={card.icon}>
+        <HandbookDetailCard title={card.title} icon={card.icon}>
             <Markdown
                 className={`${handbookMarkdownClassName} prose-p:first:mt-0 prose-p:last:mb-0`}
             >
                 {card.text}
             </Markdown>
-        </DetailCard>
+        </HandbookDetailCard>
     );
 }
 
@@ -385,9 +353,7 @@ function DetailSection({
 
     return (
         <Stack spacing={2}>
-            <Typography level="h6" semiBold>
-                {title}
-            </Typography>
+            <h2 className="farm-section-title">{title}</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {cards.map((card) => (
                     <ValueCard key={card.key} card={card} />
@@ -635,16 +601,16 @@ export function PlantSortDetails({ plantSort }: PlantSortDetailsProps) {
 
     return (
         <Stack spacing={4}>
-            <DetailCard title="Biljka" icon={Sprout}>
+            <HandbookDetailCard title="Biljka" icon={Sprout}>
                 <div className="flex min-w-0 items-center gap-3">
                     <PlantOrSortImage
                         plantSort={plantSort}
-                        width={48}
-                        height={48}
-                        className="size-12 shrink-0 rounded-md object-cover"
+                        width={64}
+                        height={64}
+                        className="size-16 shrink-0 object-contain"
                     />
                     <Stack spacing={0} className="min-w-0">
-                        <Typography level="body1" className="text-foreground">
+                        <Typography level="body2" className="text-foreground">
                             {plantName ?? getPlantSortLabel(plantSort)}
                         </Typography>
                         {latinName && (
@@ -657,7 +623,7 @@ export function PlantSortDetails({ plantSort }: PlantSortDetailsProps) {
                         )}
                     </Stack>
                 </div>
-            </DetailCard>
+            </HandbookDetailCard>
 
             {textCards.map((textCard) => (
                 <TextCard key={textCard.key} card={textCard} />

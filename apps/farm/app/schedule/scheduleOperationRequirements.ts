@@ -110,6 +110,16 @@ export function assertScheduleOperationCompletionRequirementsAvailable(
     return operationData;
 }
 
+export function getOperationProofLabel(
+    kind: keyof ScheduleOperationCompletionRequirements,
+    level: ScheduleOperationRequirementLevel,
+) {
+    const noun = kind === 'images' ? 'Fotografija' : 'Napomena';
+    if (level === 'required') return `${noun} obavezna`;
+    if (level === 'optional') return `${noun} po želji`;
+    return null;
+}
+
 export function isScheduleOperationRequirementVisible(
     level: ScheduleOperationRequirementLevel,
 ) {

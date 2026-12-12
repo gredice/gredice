@@ -243,6 +243,14 @@ test('purges only the logged-out user drafts across accounts', async ({
     await seedDrafts(page);
 
     await component.getByRole('button', { name: 'Odjavi se' }).click();
+    await expect(
+        page.getByText('Neposlani unosi na ovom uređaju · 2'),
+    ).toBeVisible();
+    await expect(
+        page.getByRole('link', { name: 'Pregledaj prije odjave' }),
+    ).toHaveAttribute('href', '/sync');
+    expect(logoutCalls).toBe(0);
+    await page.getByRole('button', { name: 'Potvrdi odjavu' }).click();
 
     await expect.poll(() => logoutCalls).toBe(1);
     await expect
@@ -278,6 +286,7 @@ test('unions the rendered session with every token identity returned by logout',
     await seedDrafts(page);
 
     await component.getByRole('button', { name: 'Odjavi se' }).click();
+    await page.getByRole('button', { name: 'Potvrdi odjavu' }).click();
 
     await expect
         .poll(() => loadDraftStates(page))
@@ -307,8 +316,10 @@ test('retains every draft when logout is rejected', async ({ mount, page }) => {
     await seedDrafts(page);
 
     await component.getByRole('button', { name: 'Odjavi se' }).click();
+    await page.getByRole('button', { name: 'Potvrdi odjavu' }).click();
 
     await expect.poll(() => logoutCalls).toBe(1);
+    await expect(page.getByText(/Odjava nije uspjela/)).toBeVisible();
     await expect
         .poll(() => consoleErrors)
         .toContain('Logout failed with status 503');
@@ -346,7 +357,7 @@ test('fences a late pagehide flush and clears in-memory proof after logout', asy
     const dialog = page.getByRole('dialog', {
         name: 'Potvrda završetka radnje',
     });
-    const notes = dialog.getByPlaceholder('Upišite napomenu o završetku...');
+    const notes = dialog.getByPlaceholder('Upiši napomenu o završetku…');
     await expect(notes).toBeVisible();
     await notes.fill('Privatna bilješka neposredno prije odjave.');
     const fileInputs = await dialog
@@ -363,6 +374,7 @@ test('fences a late pagehide flush and clears in-memory proof after logout', asy
     await page.locator('button[title="Odjavi se"]').evaluate((button) => {
         if (button instanceof HTMLElement) button.click();
     });
+    await page.getByRole('button', { name: 'Potvrdi odjavu' }).click();
     await expect(dialog.getByText('Sesija je završila')).toBeVisible();
     await expect(
         dialog.getByText(
@@ -452,6 +464,7 @@ test('refuses a stale task modal that mounts only after logout', async ({
     );
 
     await component.getByRole('button', { name: 'Odjavi se' }).click();
+    await page.getByRole('button', { name: 'Potvrdi odjavu' }).click();
     await expect
         .poll(() =>
             page.evaluate(
@@ -475,7 +488,7 @@ test('refuses a stale task modal that mounts only after logout', async ({
     });
     await expect(dialog.getByText('Sesija je završila')).toBeVisible();
     await expect(
-        dialog.getByPlaceholder('Upišite napomenu o završetku...'),
+        dialog.getByPlaceholder('Upiši napomenu o završetku…'),
     ).toHaveCount(0);
     await expect(
         dialog.locator('[data-operation-draft-session-focus]'),
@@ -496,7 +509,7 @@ test('clears an open draft through the storage-event fallback', async ({
     const dialog = page.getByRole('dialog', {
         name: 'Potvrda završetka radnje',
     });
-    const notes = dialog.getByPlaceholder('Upišite napomenu o završetku...');
+    const notes = dialog.getByPlaceholder('Upiši napomenu o završetku…');
     await expect(notes).toBeVisible();
     await notes.fill('Privatna bilješka u drugoj kartici.');
     await dialog.locator('input[capture="environment"]').setInputFiles({
@@ -563,13 +576,14 @@ test('purges the session the server actually logged out from a stale tab', async
     const dialog = page.getByRole('dialog', {
         name: 'Potvrda završetka radnje',
     });
-    const notes = dialog.getByPlaceholder('Upišite napomenu o završetku...');
+    const notes = dialog.getByPlaceholder('Upiši napomenu o završetku…');
     await expect(notes).toBeVisible();
     await notes.fill('Privatna bilješka trenutačno prijavljenog farmera.');
 
     await page.locator('button[title="Odjavi se"]').evaluate((button) => {
         if (button instanceof HTMLElement) button.click();
     });
+    await page.getByRole('button', { name: 'Potvrdi odjavu' }).click();
 
     await expect(dialog.getByText('Sesija je završila')).toBeVisible();
     await expect(notes).toHaveCount(0);

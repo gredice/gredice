@@ -11,7 +11,9 @@ export type FarmTodayTaskKind = FarmTodayTask['kind'];
 export type FarmTodayTaskSource = 'attention' | 'next' | 'queue';
 
 export type FarmNavigationSource =
+    | 'desktop_sidebar'
     | 'desktop_top'
+    | 'top_bar'
     | 'mobile_bottom'
     | 'more_page'
     | 'today_tools';
@@ -25,6 +27,7 @@ export type FarmNavigationDestination =
     | 'plants'
     | 'raised_beds'
     | 'schedule'
+    | 'sync'
     | 'settings'
     | 'today';
 
@@ -135,11 +138,14 @@ const navigationDestinations = new Set<string>([
     'plants',
     'raised_beds',
     'schedule',
+    'sync',
     'settings',
     'today',
 ]);
 
 const navigationSources = new Set<string>([
+    'desktop_sidebar',
+    'top_bar',
     'desktop_top',
     'mobile_bottom',
     'more_page',

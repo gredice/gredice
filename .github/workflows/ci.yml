@@ -143,6 +143,7 @@ jobs:
               - apps/farm/**
               - packages/auth/**
               - packages/client/**
+              - packages/game/**
               - packages/js/**
               - packages/label-printer/**
               - packages/notifications/**

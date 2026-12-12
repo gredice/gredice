@@ -44,46 +44,44 @@ export function NotificationSettingsStory({
 
     return (
         <Providers>
-            <div className="w-[720px] p-4">
-                <NotificationSettings
-                    readCurrentPushDeviceId={() => currentDeviceId}
-                    pushOnboarding={{
-                        canPrompt: canPrompt(status),
-                        dismissPrompt: () => setStatus('prompt-dismissed'),
-                        error:
-                            status === 'setup-failed'
-                                ? 'Obavijesti nisu uključene. Pokušaj ponovno.'
-                                : null,
-                        isRequesting: false,
-                        requestPermission: async () => {
-                            const requestCount = Number.parseInt(
-                                window.localStorage.getItem(
-                                    'farm:test:push-request-count',
-                                ) ?? '0',
-                                10,
-                            );
-                            window.localStorage.setItem(
+            <NotificationSettings
+                readCurrentPushDeviceId={() => currentDeviceId}
+                pushOnboarding={{
+                    canPrompt: canPrompt(status),
+                    dismissPrompt: () => setStatus('prompt-dismissed'),
+                    error:
+                        status === 'setup-failed'
+                            ? 'Obavijesti nisu uključene. Pokušaj ponovno.'
+                            : null,
+                    isRequesting: false,
+                    requestPermission: async () => {
+                        const requestCount = Number.parseInt(
+                            window.localStorage.getItem(
                                 'farm:test:push-request-count',
-                                String(requestCount + 1),
-                            );
-                            if (requestResult === 'default') {
-                                setStatus('prompt-dismissed');
-                                return 'prompt-dismissed';
-                            }
-                            setStatus(requestResult);
-                            return requestResult;
-                        },
-                        revokeBrowserSubscription: async () => {
-                            window.localStorage.setItem(
-                                'farm:test:browser-subscription-revoked',
-                                '1',
-                            );
-                            return true;
-                        },
-                        status,
-                    }}
-                />
-            </div>
+                            ) ?? '0',
+                            10,
+                        );
+                        window.localStorage.setItem(
+                            'farm:test:push-request-count',
+                            String(requestCount + 1),
+                        );
+                        if (requestResult === 'default') {
+                            setStatus('prompt-dismissed');
+                            return 'prompt-dismissed';
+                        }
+                        setStatus(requestResult);
+                        return requestResult;
+                    },
+                    revokeBrowserSubscription: async () => {
+                        window.localStorage.setItem(
+                            'farm:test:browser-subscription-revoked',
+                            '1',
+                        );
+                        return true;
+                    },
+                    status,
+                }}
+            />
         </Providers>
     );
 }

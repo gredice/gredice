@@ -1,0 +1,46 @@
+@layer components {
+    .farm-panel,
+    .farm-list,
+    .farm-empty {
+        @apply min-w-0 rounded-2xl border bg-card text-card-foreground shadow-xs;
+    }
+
+    .farm-list {
+        @apply divide-y overflow-hidden;
+    }
+
+    .farm-empty {
+        @apply p-4 text-sm text-muted-foreground;
+    }
+
+    .farm-section-title {
+        @apply text-base font-semibold tracking-tight;
+    }
+
+    .farm-dialog-title {
+        @apply text-xl font-bold tracking-tight;
+    }
+
+    .farm-field {
+        @apply min-h-11 w-full min-w-0 rounded-xl border bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground;
+    }
+
+    .farm-action,
+    .farm-icon-action {
+        @apply inline-flex min-h-11 items-center justify-center rounded-xl hover:bg-muted;
+    }
+
+    .farm-action {
+        @apply gap-1.5 border bg-card px-3 text-sm font-semibold text-primary;
+    }
+
+    .farm-icon-action {
+        @apply size-11 shrink-0;
+    }
+
+    .farm-field,
+    .farm-action,
+    .farm-icon-action {
+        @apply focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+    }
+}

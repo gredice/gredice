@@ -1,70 +1,73 @@
 import {
     type EntityStandardized,
+    getApprovalRequests,
     getEntitiesFormatted,
     getFarmUserRaisedBeds,
 } from '@gredice/storage';
 import { AuthProtectedSection, SignedOut } from '@gredice/ui/auth/server';
-import { Card, CardContent } from '@gredice/ui/Card';
-import { Typography } from '@gredice/ui/Typography';
 import LoginDialog from '../../components/auth/LoginDialog';
 import { auth } from '../../lib/auth/auth';
+import { getFarmScheduleOperations } from '../schedule/scheduleData';
+import { type BedSearchParams, bedFilters } from './plantPresentation';
+import { isOpenOperation } from './plantTasks';
 import { RaisedBedsOverview } from './RaisedBedsOverview';
 import { getFieldPreviews } from './raisedBedFieldPreviews';
+import { getPhysicalPositionOffset } from './raisedBedPositionOrder';
 
 export const dynamic = 'force-dynamic';
 
-async function RaisedBedsPageContent() {
+type PageProps = { searchParams: Promise<BedSearchParams> };
+
+async function RaisedBedsPageContent({ searchParams }: PageProps) {
     const { userId } = await auth(['farmer', 'admin']);
-    const [raisedBeds, plantSorts] = await Promise.all([
-        getFarmUserRaisedBeds(userId),
-        getEntitiesFormatted<EntityStandardized>('plantSort'),
-    ]);
+    const [raisedBeds, plantSorts, requests, operations, params] =
+        await Promise.all([
+            getFarmUserRaisedBeds(userId),
+            getEntitiesFormatted<EntityStandardized>('plantSort'),
+            getApprovalRequests({ status: 'pending' }).catch(() => null),
+            getFarmScheduleOperations(userId).catch(() => null),
+            searchParams,
+        ]);
     const activeRaisedBeds = raisedBeds.filter(
         (raisedBed) =>
             raisedBed.status === 'active' && Boolean(raisedBed.physicalId),
     );
-
+    const openByBed = Map.groupBy(
+        (operations ?? []).filter(isOpenOperation),
+        (operation) => operation.raisedBedId,
+    );
+    const sorts = new Map(plantSorts?.map((sort) => [sort.id, sort]));
     return (
-        <div className="mx-auto w-full max-w-2xl p-2 sm:p-4">
-            <Typography component="h1" className="sr-only">
-                Gredice
-            </Typography>
-            {activeRaisedBeds.length === 0 ? (
-                <Card>
-                    <CardContent noHeader>
-                        <Typography
-                            level="body2"
-                            className="text-muted-foreground"
-                        >
-                            Trenutno nema aktivnih gredica s fizičkim
-                            identifikatorom za vaš korisnički račun.
-                        </Typography>
-                    </CardContent>
-                </Card>
-            ) : (
-                <RaisedBedsOverview
-                    raisedBeds={activeRaisedBeds.map((raisedBed) => ({
-                        id: raisedBed.id,
-                        physicalId: raisedBed.physicalId,
-                        name: raisedBed.name,
-                        fields: getFieldPreviews(raisedBed, plantSorts),
-                    }))}
-                />
-            )}
-        </div>
+        <RaisedBedsOverview
+            initialFilters={bedFilters(params)}
+            requestsUnavailable={!requests}
+            tasksUnavailable={!operations}
+            raisedBeds={activeRaisedBeds.map((raisedBed) => ({
+                id: raisedBed.id,
+                physicalId: raisedBed.physicalId,
+                name: raisedBed.name,
+                ...getFieldPreviews(
+                    raisedBed,
+                    sorts,
+                    requests ?? [],
+                    openByBed.get(raisedBed.id)?.length ?? 0,
+                    getPhysicalPositionOffset(raisedBed, raisedBeds),
+                ),
+            }))}
+        />
     );
 }
 
-export default async function RaisedBedsPage() {
+export default async function RaisedBedsPage(props: PageProps) {
     const authFarmer = auth.bind(null, ['farmer', 'admin']);
     return (
-        <div className="min-h-[100dvh] w-full bg-background">
+        <>
             <AuthProtectedSection auth={authFarmer}>
-                <RaisedBedsPageContent />
+                <RaisedBedsPageContent {...props} />
             </AuthProtectedSection>
             <SignedOut auth={authFarmer}>
                 <LoginDialog />
             </SignedOut>
-        </div>
+        </>
     );
 }

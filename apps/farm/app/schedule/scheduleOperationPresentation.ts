@@ -1,16 +1,63 @@
-import type { EntityStandardized } from '@gredice/storage';
+import type {
+    EntityStandardized,
+    RaisedBedPlantingWithFields,
+} from '@gredice/storage';
 import { getRecommendedPlantCountPerField } from './schedulePlantingPresentation';
 
 export const SEEDLING_TRANSPLANTING_OPERATION_ENTITY_ID = 593;
+
+type OperationPlanting = Pick<
+    RaisedBedPlantingWithFields,
+    'plantSortId' | 'plantCount'
+> & {
+    selectedTask: Pick<
+        NonNullable<RaisedBedPlantingWithFields['selectedTask']>,
+        'sowingLocation'
+    > | null;
+};
+
+export function getScheduleOperationCrop({
+    wholeBed,
+    plantingId,
+    planting,
+    field,
+}: {
+    wholeBed: boolean;
+    plantingId?: number | null;
+    planting?: OperationPlanting;
+    field?: { plantSortId?: number | null; sowingLocation?: string | null };
+}) {
+    // Selected plantings can share a legacy anchor with a different crop.
+    if (wholeBed)
+        return {
+            plantSortId: undefined,
+            sowingLocation: undefined,
+            plantCount: undefined,
+        };
+    if (plantingId != null) {
+        return {
+            plantSortId: planting?.plantSortId,
+            sowingLocation: planting?.selectedTask?.sowingLocation,
+            plantCount: planting?.plantCount ?? null,
+        };
+    }
+    return {
+        plantSortId: field?.plantSortId,
+        sowingLocation: field?.sowingLocation,
+        plantCount: undefined,
+    };
+}
 
 export function buildGreenhouseTransplantingOperationLabel({
     operationEntityId,
     operationLabel,
     plantSort,
+    plantCount,
     sowingLocation,
 }: {
     operationEntityId: number;
     operationLabel: string;
+    plantCount?: number | null;
     plantSort: EntityStandardized | null | undefined;
     sowingLocation: string | null | undefined;
 }) {
@@ -23,9 +70,14 @@ export function buildGreenhouseTransplantingOperationLabel({
     }
 
     const plantName = plantSort.information?.name?.trim() || 'Nepoznata biljka';
-    const recommendedPlantCount = getRecommendedPlantCountPerField(plantSort);
-    const transplantInstruction = recommendedPlantCount
-        ? `presaditi ${recommendedPlantCount.toString()} ${getTransplantPlantNoun(recommendedPlantCount)} u polje`
+    const count =
+        plantCount === undefined
+            ? getRecommendedPlantCountPerField(plantSort)
+            : plantCount;
+    // A selected planting's count covers every member field together.
+    const target = plantCount === undefined ? 'u polje' : 'ukupno';
+    const transplantInstruction = count
+        ? `presaditi ${count.toString()} ${getTransplantPlantNoun(count)} ${target}`
         : 'broj biljaka za presađivanje nije zabilježen';
 
     return `${operationLabel}: ${plantName} · ${transplantInstruction}`;

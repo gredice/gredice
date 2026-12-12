@@ -1,30 +1,35 @@
 import type { EntityStandardized } from '@gredice/storage';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
-import { Suspense } from 'react';
 import { CompleteOperationModal } from './CompleteOperationModal';
+import type { FarmScheduleEntry } from './FarmScheduleList';
 import {
     type FarmOperationCardData,
     FarmScheduleOperationTaskCard,
 } from './FarmScheduleOperationTaskCard';
-import { RaisedBedScheduleGroupHeader } from './RaisedBedScheduleGroupHeader';
-import { RaisedBedScheduleGroupHeaderWithPhotos } from './RaisedBedScheduleGroupHeaderWithPhotos';
-import { ScheduleSectionHeader } from './ScheduleSectionHeader';
-import { ScheduleSectionSummaryBadges } from './ScheduleSectionSummaryBadges';
-import type {
-    FarmScheduleDayData,
-    FarmScheduleRaisedBedPhotoPreview,
-} from './scheduleData';
-import { buildGreenhouseTransplantingOperationLabel } from './scheduleOperationPresentation';
-import type { FarmScheduleOperationsMode } from './scheduleShared';
+import { FarmScheduleTaskLinks } from './FarmScheduleTaskLinks';
+import { FarmScheduleTaskRow } from './FarmScheduleTaskRow';
+import type { FarmScheduleDayData } from './scheduleData';
+import {
+    getAssignmentText,
+    getScheduleLocation,
+    getScheduleLocationLabel,
+    getTaskImage,
+    type ScheduleEntryContext,
+} from './scheduleEntry';
+import {
+    buildGreenhouseTransplantingOperationLabel,
+    getScheduleOperationCrop,
+} from './scheduleOperationPresentation';
 import {
     compareScheduleDates,
     getFieldPhysicalPositionIndex,
     getOperationDurationMinutes,
-    groupRaisedBedsForSchedule,
-    shouldDisplayScheduleOperation,
+    isGroupedHarvestScheduleOperation,
+    isGroupedWateringScheduleOperation,
 } from './scheduleShared';
+import { getScheduleOperationTaskAssignment } from './scheduleTaskAssignment';
+import { getScheduleTaskAnchorId } from './scheduleTaskIds';
+import { buildScheduleTaskGuidanceHref } from './scheduleTaskNavigation';
+import { getOperationTaskState } from './scheduleTaskState';
 
 type FarmRaisedBed = FarmScheduleDayData['raisedBeds'][number];
 type FarmOperation = FarmScheduleDayData['scheduledOperations'][number];
@@ -33,21 +38,6 @@ type SortableOperationCard = Pick<
     FarmOperationCardData,
     'label' | 'positionNumber' | 'scheduledDate'
 >;
-
-interface FarmScheduleOperationsSectionProps {
-    accountId: string;
-    raisedBeds: FarmScheduleDayData['raisedBeds'];
-    scheduledOperations: FarmScheduleDayData['scheduledOperations'];
-    plantSorts: EntityStandardized[] | null | undefined;
-    operationsData: EntityStandardized[] | null | undefined;
-    raisedBedPhotoPreviewByIdPromise: Promise<
-        Map<number, FarmScheduleRaisedBedPhotoPreview>
-    >;
-    mode: FarmScheduleOperationsMode;
-    selectedDateKey: string;
-    sessionIncarnation: string;
-    userId: string;
-}
 
 export function compareRaisedBedScheduleOperations(
     left: SortableOperationCard,
@@ -77,6 +67,7 @@ function buildOperationCardData(
     raisedBeds: FarmRaisedBed[],
     plantSortById: Map<number, EntityStandardized>,
     operationDataById: Map<number, EntityStandardized>,
+    multipleFarms: boolean,
 ) {
     const operationData = operationDataById.get(operation.entityId);
     const raisedBed =
@@ -85,17 +76,16 @@ function buildOperationCardData(
             : raisedBeds.find(
                   (candidate) => candidate.id === operation.raisedBedId,
               );
-    const field = operation.raisedBedFieldId
-        ? raisedBeds
-              .flatMap((raisedBed) => raisedBed.fields)
-              .find(
-                  (raisedBedField) =>
-                      raisedBedField.id === operation.raisedBedFieldId,
-              )
-        : undefined;
-    const planting = raisedBed?.plantings.find(
-        (planting) => planting.id === operation.plantingId,
+    const isFullRaisedBed =
+        operationData?.attributes?.application === 'raisedBedFull';
+    const field = raisedBed?.fields.find(
+        (candidate) => candidate.id === operation.raisedBedFieldId,
     );
+    const planting = isFullRaisedBed
+        ? undefined
+        : raisedBed?.plantings.find(
+              (planting) => planting.id === operation.plantingId,
+          );
     const plantingPositions =
         planting?.memberships
             .filter(
@@ -110,155 +100,158 @@ function buildOperationCardData(
                 ),
             )
             .sort((a, b) => a - b) ?? [];
-    const plantSortId = planting?.plantSortId ?? field?.plantSortId;
+    const { plantSortId, sowingLocation, plantCount } =
+        getScheduleOperationCrop({
+            wholeBed: isFullRaisedBed,
+            plantingId: operation.plantingId,
+            planting,
+            field,
+        });
     const sort = plantSortId ? plantSortById.get(plantSortId) : undefined;
     const physicalPositionIndex = field
         ? getFieldPhysicalPositionIndex(field, raisedBeds)
         : null;
-    const isFullRaisedBed =
-        operationData?.attributes?.application === 'raisedBedFull';
     const operationLabel =
-        operationData?.information?.label ?? operation.entityId.toString();
+        operationData?.information?.label ??
+        operationData?.information?.name ??
+        `Radnja #${operation.entityId}`;
     const defaultLabel = `${operationLabel}${sort ? `: ${sort.information?.name ?? 'Nepoznato'}` : ''}`;
 
     return {
         ...operation,
+        plantingId: isFullRaisedBed ? null : operation.plantingId,
+        positions: isFullRaisedBed
+            ? []
+            : plantingPositions.length > 0
+              ? plantingPositions
+              : physicalPositionIndex === null
+                ? []
+                : [physicalPositionIndex],
+        operationLabel,
+        imageUrl: getTaskImage(operationData) ?? getTaskImage(sort),
+        plantSortId,
         durationMinutes: getOperationDurationMinutes(operationData),
-        label: planting
-            ? `${defaultLabel} · Polja ${plantingPositions.join(', ')} · Broj biljaka: ${planting.plantCount ?? '—'}`
-            : (buildGreenhouseTransplantingOperationLabel({
-                  operationEntityId: operation.entityId,
-                  operationLabel,
-                  plantSort: sort,
-                  sowingLocation: field?.sowingLocation,
-              }) ?? defaultLabel),
-        positionNumber: isFullRaisedBed ? null : physicalPositionIndex,
-        raisedBedLabel: raisedBed
-            ? raisedBed.physicalId
-                ? `Gr ${raisedBed.physicalId}`
-                : `Gredica ${raisedBed.id}`
-            : null,
+        label:
+            buildGreenhouseTransplantingOperationLabel({
+                operationEntityId: operation.entityId,
+                operationLabel,
+                plantSort: sort,
+                sowingLocation,
+                plantCount,
+            }) ??
+            (planting
+                ? `${defaultLabel} · Broj biljaka: ${plantCount ?? '—'}`
+                : defaultLabel),
+        positionNumber: isFullRaisedBed
+            ? null
+            : (plantingPositions[0] ?? physicalPositionIndex),
+        raisedBedLabel: getScheduleLocationLabel(
+            multipleFarms,
+            raisedBed?.farmId ?? operation.farmId,
+            raisedBed?.physicalId ?? raisedBed?.id,
+        ),
     };
 }
 
-export function FarmScheduleOperationsSection({
+export function buildOperationEntries({
     accountId,
-    raisedBeds,
-    scheduledOperations,
-    plantSorts,
-    operationsData,
-    raisedBedPhotoPreviewByIdPromise,
-    mode,
+    dayData,
+    groupById,
+    multipleFarms,
+    plantSortById,
+    operationDataById,
+    groupPriorityOperations,
+    photos,
     selectedDateKey,
     sessionIncarnation,
     userId,
-}: FarmScheduleOperationsSectionProps) {
-    if (scheduledOperations.length === 0) {
-        return null;
-    }
-
-    const operationDataById = new Map<number, EntityStandardized>();
-    if (operationsData) {
-        for (const operationData of operationsData) {
-            operationDataById.set(operationData.id, operationData);
-        }
-    }
-
-    const plantSortById = new Map<number, EntityStandardized>();
-    if (plantSorts) {
-        for (const plantSort of plantSorts) {
-            plantSortById.set(plantSort.id, plantSort);
-        }
-    }
-
-    const visibleScheduledOperations = scheduledOperations.filter((operation) =>
-        shouldDisplayScheduleOperation(
-            operation,
-            operationDataById.get(operation.entityId),
-            mode,
-        ),
-    );
-
-    if (visibleScheduledOperations.length === 0) {
-        return null;
-    }
-
-    const affectedRaisedBedIds = [
-        ...new Set(
-            visibleScheduledOperations
-                .map((operation) => operation.raisedBedId)
-                .filter((id): id is number => id !== null),
-        ),
-    ];
-    const raisedBedGroups = groupRaisedBedsForSchedule(
-        raisedBeds,
-        affectedRaisedBedIds,
-    );
-    const farmOperations = visibleScheduledOperations
-        .filter(
-            (operation) =>
-                typeof operation.farmId === 'number' &&
-                operation.raisedBedId === null,
-        )
-        .map((operation) =>
-            buildOperationCardData(
+}: ScheduleEntryContext & {
+    accountId: string;
+    operationDataById: Map<number, EntityStandardized>;
+    groupPriorityOperations: boolean;
+    sessionIncarnation: string;
+}): FarmScheduleEntry[] {
+    return dayData.scheduledOperations
+        .flatMap((operation) => {
+            const group =
+                operation.raisedBedId === null
+                    ? undefined
+                    : groupById.get(operation.raisedBedId);
+            if (
+                !group &&
+                (operation.raisedBedId !== null || operation.farmId === null)
+            )
+                return [];
+            return [
+                buildOperationCardData(
+                    operation,
+                    group?.raisedBeds ?? [],
+                    plantSortById,
+                    operationDataById,
+                    multipleFarms,
+                ),
+            ];
+        })
+        .sort(compareRaisedBedScheduleOperations)
+        .map((operation) => {
+            const operationData = operationDataById.get(operation.entityId);
+            const group =
+                operation.raisedBedId === null
+                    ? undefined
+                    : groupById.get(operation.raisedBedId);
+            const assignment = getScheduleOperationTaskAssignment(
                 operation,
-                raisedBeds,
-                plantSortById,
-                operationDataById,
-            ),
-        )
-        .sort((left, right) =>
-            left.label.localeCompare(right.label, undefined, {
-                numeric: true,
-            }),
-        );
-
-    const farmTotalDuration = farmOperations.reduce(
-        (sum, operation) => sum + operation.durationMinutes,
-        0,
-    );
-
-    if (mode === 'harvest' || mode === 'watering') {
-        const groupedOperations = raisedBedGroups.flatMap(
-            ({ raisedBeds: groupedRaisedBeds }) => {
-                return visibleScheduledOperations
-                    .filter(
-                        (operation) =>
-                            operation.raisedBedId !== null &&
-                            groupedRaisedBeds.some(
-                                (raisedBed) =>
-                                    raisedBed.id === operation.raisedBedId,
-                            ),
-                    )
-                    .map((operation) =>
-                        buildOperationCardData(
-                            operation,
-                            groupedRaisedBeds,
-                            plantSortById,
-                            operationDataById,
-                        ),
-                    )
-                    .sort(compareRaisedBedScheduleOperations);
-            },
-        );
-        const groupedTotalDuration = groupedOperations.reduce(
-            (sum, operation) => sum + operation.durationMinutes,
-            0,
-        );
-        return (
-            <Stack spacing={3}>
-                <ScheduleSectionHeader section={mode}>
-                    <ScheduleSectionSummaryBadges
-                        count={groupedOperations.length}
-                        countLabel="zadataka"
-                        durationMinutes={groupedTotalDuration}
-                    />
-                </ScheduleSectionHeader>
-                <Stack spacing={2}>
-                    {groupedOperations.map((operation) => (
+                userId,
+            );
+            const watering =
+                groupPriorityOperations &&
+                isGroupedWateringScheduleOperation(operation, operationData);
+            const harvest =
+                groupPriorityOperations &&
+                isGroupedHarvestScheduleOperation(operation, operationData);
+            const action = watering
+                ? 'Zalijevanje'
+                : harvest
+                  ? 'Berba'
+                  : /^Inventura\b/iu.test(operation.operationLabel)
+                    ? 'Inventura'
+                    : operation.operationLabel;
+            const entry = {
+                id: getScheduleTaskAnchorId('operation', operation.id),
+                assignment,
+                label: operation.label,
+                taskLocation: getScheduleLocation(
+                    operation.raisedBedLabel,
+                    operation.positions,
+                ),
+                locationId: group
+                    ? `bed-${group.raisedBeds[0].id}`
+                    : `farm-${operation.farmId}`,
+                location: operation.raisedBedLabel,
+                action,
+                priority: watering ? 0 : harvest ? 1 : 2,
+                durationMinutes: operation.durationMinutes,
+                state: getOperationTaskState(operation.status),
+            };
+            const summary = {
+                taskId: entry.id,
+                location: entry.taskLocation,
+                assignment: getAssignmentText(assignment),
+                durationMinutes: entry.durationMinutes,
+                requestNote: operation.requestNote,
+                imageUrl: operation.imageUrl,
+            };
+            return {
+                ...entry,
+                row: (
+                    <FarmScheduleTaskRow
+                        entry={entry}
+                        summary={summary}
+                        label={operation.label}
+                        date={operation.scheduledDate}
+                    >
                         <FarmScheduleOperationTaskCard
-                            key={operation.id}
+                            summary={summary}
                             completionAction={
                                 <CompleteOperationModal
                                     accountId={accountId}
@@ -268,170 +261,37 @@ export function FarmScheduleOperationsSection({
                                     }
                                     operationId={operation.id}
                                     label={operation.label}
+                                    summary={summary}
                                     sessionIncarnation={sessionIncarnation}
                                     userId={userId}
-                                    conditions={
-                                        operationDataById.get(
-                                            operation.entityId,
-                                        )?.conditions
-                                    }
+                                    conditions={operationData?.conditions}
                                 />
                             }
                             operation={operation}
-                            operationData={operationDataById.get(
-                                operation.entityId,
-                            )}
+                            operationData={operationData}
                             selectedDateKey={selectedDateKey}
                             userId={userId}
-                        />
-                    ))}
-                </Stack>
-            </Stack>
-        );
-    }
-
-    return (
-        <Stack spacing={6}>
-            <ScheduleSectionHeader section="tasks" />
-            {raisedBedGroups.map(
-                ({ key, physicalId, raisedBeds: groupedRaisedBeds }) => {
-                    const dayOperations = visibleScheduledOperations
-                        .filter(
-                            (operation) =>
-                                operation.raisedBedId !== null &&
-                                groupedRaisedBeds.some(
-                                    (raisedBed) =>
-                                        raisedBed.id === operation.raisedBedId,
-                                ),
-                        )
-                        .map((operation) =>
-                            buildOperationCardData(
-                                operation,
-                                groupedRaisedBeds,
-                                plantSortById,
-                                operationDataById,
-                            ),
-                        )
-                        .sort(compareRaisedBedScheduleOperations);
-
-                    const totalDuration = dayOperations.reduce(
-                        (sum, operation) => sum + operation.durationMinutes,
-                        0,
-                    );
-
-                    return (
-                        <Stack key={key} spacing={2}>
-                            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-                                <div className="min-w-0">
-                                    <Suspense
-                                        fallback={
-                                            <RaisedBedScheduleGroupHeader
-                                                physicalId={physicalId}
-                                            />
-                                        }
-                                    >
-                                        <RaisedBedScheduleGroupHeaderWithPhotos
-                                            physicalId={physicalId}
-                                            raisedBeds={groupedRaisedBeds}
-                                            raisedBedPhotoPreviewByIdPromise={
-                                                raisedBedPhotoPreviewByIdPromise
-                                            }
-                                        />
-                                    </Suspense>
-                                </div>
-                                <Row
-                                    spacing={2}
-                                    className="justify-end text-right"
-                                >
-                                    <ScheduleSectionSummaryBadges
-                                        count={dayOperations.length}
-                                        countLabel="zadataka"
-                                        durationMinutes={totalDuration}
-                                    />
-                                </Row>
-                            </div>
-                            <Stack spacing={2}>
-                                {dayOperations.map((operation) => (
-                                    <FarmScheduleOperationTaskCard
-                                        key={operation.id}
-                                        completionAction={
-                                            <CompleteOperationModal
-                                                accountId={accountId}
-                                                expectedEntityId={
-                                                    operation.entityId
-                                                }
-                                                expectedTaskVersionEventId={
-                                                    operation.taskVersionEventId
-                                                }
-                                                operationId={operation.id}
-                                                label={operation.label}
-                                                sessionIncarnation={
-                                                    sessionIncarnation
-                                                }
-                                                userId={userId}
-                                                conditions={
-                                                    operationDataById.get(
-                                                        operation.entityId,
-                                                    )?.conditions
-                                                }
-                                            />
-                                        }
-                                        operation={operation}
-                                        operationData={operationDataById.get(
-                                            operation.entityId,
-                                        )}
-                                        selectedDateKey={selectedDateKey}
-                                        userId={userId}
-                                    />
-                                ))}
-                            </Stack>
-                        </Stack>
-                    );
-                },
-            )}
-            {farmOperations.length > 0 && (
-                <Stack spacing={2}>
-                    <Row spacing={2} className="items-center flex-wrap gap-y-1">
-                        <Typography semiBold>Farma</Typography>
-                        <ScheduleSectionSummaryBadges
-                            count={farmOperations.length}
-                            countLabel="zadataka"
-                            durationMinutes={farmTotalDuration}
-                        />
-                    </Row>
-                    <Stack spacing={2}>
-                        {farmOperations.map((operation) => (
-                            <FarmScheduleOperationTaskCard
-                                key={operation.id}
-                                completionAction={
-                                    <CompleteOperationModal
-                                        accountId={accountId}
-                                        expectedEntityId={operation.entityId}
-                                        expectedTaskVersionEventId={
-                                            operation.taskVersionEventId
-                                        }
-                                        operationId={operation.id}
-                                        label={operation.label}
-                                        sessionIncarnation={sessionIncarnation}
-                                        userId={userId}
-                                        conditions={
-                                            operationDataById.get(
-                                                operation.entityId,
-                                            )?.conditions
-                                        }
-                                    />
+                        >
+                            <FarmScheduleTaskLinks
+                                group={group}
+                                raisedBedId={operation.raisedBedId}
+                                positions={operation.positions}
+                                plantingId={operation.plantingId}
+                                sortId={operation.plantSortId}
+                                photos={photos}
+                                guidanceHref={
+                                    operationData
+                                        ? buildScheduleTaskGuidanceHref({
+                                              dateKey: selectedDateKey,
+                                              guidancePath: `/operations/${operation.entityId}`,
+                                              taskId: operation.id,
+                                          })
+                                        : undefined
                                 }
-                                operation={operation}
-                                operationData={operationDataById.get(
-                                    operation.entityId,
-                                )}
-                                selectedDateKey={selectedDateKey}
-                                userId={userId}
                             />
-                        ))}
-                    </Stack>
-                </Stack>
-            )}
-        </Stack>
-    );
+                        </FarmScheduleOperationTaskCard>
+                    </FarmScheduleTaskRow>
+                ),
+            };
+        });
 }

@@ -1,107 +1,273 @@
-import { Card } from '@gredice/ui/Card';
-import { GamePlantStatusIcon } from '@gredice/ui/GameIcons';
-import { Sprout } from '@gredice/ui/icons';
+'use client';
+
+import { Navigate, Sprout } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
-import { RaisedBedIdentifierIcon } from '@gredice/ui/RaisedBedIdentifierIcon';
+import Link from 'next/link';
+import { FarmPage } from '../../components/FarmPage';
+import { FarmPageHeader } from '../../components/FarmPageHeader';
+import { FarmViewPicker } from '../../components/FarmViewPicker';
+import { bedCountLabel } from '../../components/raised-beds/bedCountLabel';
+import { KnownPages } from '../../src/KnownPages';
+import { BedDisclosure } from './BedDisclosure';
+import { BedSearch } from './BedSearch';
+import {
+    matchesBed,
+    matchesPlant,
+    normalizeSearch,
+    plantStatusLabel,
+    positionLabel,
+} from './plantPresentation';
+import { RaisedBedsMap } from './RaisedBedsMap';
 import type { getFieldPreviews } from './raisedBedFieldPreviews';
-import { getRaisedBedPhysicalLayout } from './raisedBedPhysicalLayout';
+import { useBedFilters } from './useBedFilters';
+
+export type BedOverview = {
+    id: number;
+    physicalId: string | null;
+    name: string | null;
+    fields: ReturnType<typeof getFieldPreviews>['fields'];
+    taskCount?: number;
+};
 
 export function RaisedBedsOverview({
     raisedBeds,
+    initialFilters = {},
+    requestsUnavailable = false,
+    tasksUnavailable = false,
 }: {
-    raisedBeds: Array<{
-        id: number;
-        physicalId: string | null;
-        name: string | null;
-        fields: ReturnType<typeof getFieldPreviews>;
-    }>;
+    raisedBeds: BedOverview[];
+    initialFilters?: Record<string, string>;
+    requestsUnavailable?: boolean;
+    tasksUnavailable?: boolean;
 }) {
-    const { slots, rowCount } = getRaisedBedPhysicalLayout(raisedBeds);
+    const { filters, change } = useBedFilters(initialFilters);
+    const view =
+        filters.view === 'requests' || filters.view === 'list'
+            ? filters.view
+            : 'map';
+    const query = normalizeSearch(filters.q ?? '');
+    const results = raisedBeds
+        .flatMap((bed) => {
+            const match = matchesBed(bed.physicalId, bed.name, query);
+            // Shared plantings appear once in the list even when they cover multiple cells.
+            const plants = [
+                ...new Map(
+                    bed.fields.flatMap((field) =>
+                        field.plants.map(
+                            (plant) => [plant.key, plant] as const,
+                        ),
+                    ),
+                ).values(),
+            ];
+            const matching = match
+                ? plants
+                : plants.filter((plant) => matchesPlant(plant, query));
+            const requests = matching.filter((plant) => plant.requestedStatus);
+            if (
+                (!match && !matching.length) ||
+                (view === 'requests' && !requests.length)
+            )
+                return [];
+            return [
+                {
+                    bed,
+                    matching,
+                    requests,
+                    ready: plants.filter((p) => p.status === 'ready').length,
+                },
+            ];
+        })
+        .sort((a, b) =>
+            (b.bed.physicalId ?? '').localeCompare(
+                a.bed.physicalId ?? '',
+                'hr',
+                { numeric: true },
+            ),
+        );
+    const count = raisedBeds.length;
     return (
-        <section
-            className="grid grid-cols-3 auto-rows-fr gap-1.5 sm:gap-3"
-            aria-label="Raspored gredica"
-            style={{ gridTemplateRows: `repeat(${rowCount}, minmax(0, 1fr))` }}
-        >
-            {slots.map((slot) => (
-                <div
-                    key={slot.key}
-                    className="min-w-0 space-y-2"
-                    style={{ gridRow: slot.row, gridColumn: slot.column }}
-                >
-                    {slot.beds.map((raisedBed) => (
-                        <Card
-                            key={raisedBed.id}
-                            href={`/raised-beds/${raisedBed.id}`}
-                            aria-label={`Gredica ${raisedBed.physicalId}: ${raisedBed.name || 'Bez naziva'}`}
-                            className="min-w-0 cursor-pointer space-y-1 p-1 sm:space-y-2 sm:p-2"
+        <FarmPage>
+            <FarmPageHeader
+                title="Gredice"
+                subtitle={bedCountLabel(count, {
+                    one: 'aktivna gredica',
+                    few: 'aktivne gredice',
+                    other: 'aktivnih gredica',
+                })}
+                actions={
+                    <FarmViewPicker
+                        value={view}
+                        options={[
+                            { value: 'map', label: 'Karta', icon: 'grid' },
+                            { value: 'list', label: 'Popis', icon: 'list' },
+                            {
+                                value: 'requests',
+                                label: 'Zahtjevi',
+                                icon: 'clipboard',
+                            },
+                        ]}
+                        onValueChange={(value) =>
+                            change('view', value === 'map' ? '' : value)
+                        }
+                    />
+                }
+            />
+
+            {count > 0 && (
+                <BedSearch
+                    value={filters.q ?? ''}
+                    onChange={(value) => change('q', value)}
+                />
+            )}
+            {tasksUnavailable && view === 'map' && !query && (
+                <p role="status" className="farm-empty">
+                    Broj zadataka nije dostupan.
+                </p>
+            )}
+            {view === 'requests' && requestsUnavailable ? (
+                <p role="status" className="farm-empty">
+                    Zahtjevi nisu dostupni. Osvježi stranicu.
+                </p>
+            ) : !results.length ? (
+                <p role="status" className="farm-empty">
+                    {!count
+                        ? 'Nema aktivnih gredica s fizičkim brojem.'
+                        : view === 'requests'
+                          ? 'Nema zahtjeva za promjenu.'
+                          : 'Nema rezultata.'}
+                </p>
+            ) : view === 'map' && !query ? (
+                <RaisedBedsMap
+                    raisedBeds={raisedBeds}
+                    hideTaskCount={tasksUnavailable}
+                />
+            ) : view === 'requests' ? (
+                <section className="space-y-3">
+                    <h2 className="farm-section-title flex items-center justify-between gap-2">
+                        Zahtjevi za promjenu{' '}
+                        <span className="rounded-md bg-muted px-2 py-1 text-xs">
+                            {results.reduce(
+                                (sum, item) => sum + item.requests.length,
+                                0,
+                            )}
+                        </span>
+                    </h2>
+                    {results.map(({ bed, requests }) => (
+                        <BedDisclosure
+                            key={bed.id}
+                            title={`Gredica ${bed.physicalId}`}
+                            count={requests.length}
                         >
-                            <h2 className="flex min-w-0 items-center gap-1 text-[10px] font-semibold sm:text-sm">
-                                <RaisedBedIdentifierIcon
-                                    className="shrink-0 text-primary"
-                                    physicalId={raisedBed.physicalId}
-                                />
-                                <span
-                                    className="min-w-0 truncate"
-                                    title={raisedBed.name ?? undefined}
+                            {requests.map((plant) => (
+                                <Link
+                                    key={plant.key}
+                                    prefetch={false}
+                                    href={{
+                                        pathname: KnownPages.RaisedBed(bed.id),
+                                        query: {
+                                            ...filters,
+                                            plant: plant.key,
+                                            fields: plant.positionNumbers.join(
+                                                ',',
+                                            ),
+                                        },
+                                    }}
+                                    className="flex items-center gap-3 border-t px-3 py-2 sm:px-4 hover:bg-muted/60 dark:hover:bg-field"
                                 >
-                                    {raisedBed.name ||
-                                        `Gredica ${raisedBed.physicalId}`}
-                                </span>
-                            </h2>
-                            <div className="grid grid-cols-3 auto-rows-fr gap-0.5 sm:gap-1">
-                                {raisedBed.fields.map((field) => (
-                                    <div
-                                        key={field.key}
-                                        title={field.label}
-                                        style={{
-                                            gridRow: `${field.row} / span ${field.rowSpan}`,
-                                            gridColumn: `${field.column} / span ${field.columnSpan}`,
-                                            aspectRatio: `${3 * field.columnSpan} / ${2 * field.rowSpan}`,
-                                        }}
-                                        className={
-                                            field.hasPlant
-                                                ? 'relative flex min-w-0 items-center justify-center rounded border bg-muted/30 p-0.5'
-                                                : 'min-w-0 rounded border border-dashed bg-muted/10'
-                                        }
-                                    >
-                                        {field.plants.map((plant) => (
-                                            <div
-                                                key={plant.key}
-                                                className="relative flex min-w-0 flex-1 items-center justify-center"
-                                                title={`Polja ${plant.positionNumbers.join(', ')}${plant.statusLabel ? ` · ${plant.statusLabel}` : ''}${plant.plantCount != null ? ` · Broj biljaka: ${plant.plantCount}` : ''}`}
-                                            >
-                                                {plant.plantSort ? (
-                                                    <PlantOrSortImage
-                                                        plantSort={
-                                                            plant.plantSort
-                                                        }
-                                                        width={32}
-                                                        height={32}
-                                                        className="size-5 max-w-full object-contain sm:size-8"
-                                                    />
-                                                ) : (
-                                                    <Sprout className="size-4 text-primary sm:size-6" />
-                                                )}
-                                                {plant.status ? (
-                                                    <GamePlantStatusIcon
-                                                        status={plant.status}
-                                                        className="absolute -right-0.5 -top-0.5 size-3 shrink-0 rounded-full bg-background/90 sm:size-4"
-                                                        aria-hidden
-                                                    />
-                                                ) : null}
-                                            </div>
-                                        ))}
-                                        <span className="sr-only">
-                                            {field.label}
-                                        </span>
+                                    <PlantOrSortImage
+                                        coverUrl={plant.coverUrl}
+                                        width={56}
+                                        height={56}
+                                        alt={plant.name}
+                                        className="size-12 shrink-0 rounded-xl bg-transparent object-contain sm:size-14"
+                                    />
+                                    <div className="min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">
+                                        {positionLabel(plant.positionNumbers)} ·{' '}
+                                        {plant.name}
+                                        <p className="mt-1 text-xs font-medium text-blue-900 dark:text-blue-200">
+                                            {plantStatusLabel(plant.status)} →{' '}
+                                            {plantStatusLabel(
+                                                plant.requestedStatus,
+                                            )}
+                                        </p>
                                     </div>
-                                ))}
-                            </div>
-                        </Card>
+                                    <Navigate
+                                        className="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden
+                                    />
+                                </Link>
+                            ))}
+                        </BedDisclosure>
                     ))}
-                </div>
-            ))}
-        </section>
+                </section>
+            ) : (
+                <section className="space-y-2">
+                    <h2 className="farm-section-title">
+                        {query ? 'Rezultati' : 'Po broju gredice'} ·{' '}
+                        {results.length}
+                    </h2>
+                    <div className="farm-list">
+                        {results.map(({ bed, matching, ready }) => {
+                            const first = matching[0];
+                            return (
+                                <Link
+                                    key={bed.id}
+                                    prefetch={false}
+                                    href={{
+                                        pathname: KnownPages.RaisedBed(bed.id),
+                                        query: {
+                                            ...filters,
+                                            ...(query && first
+                                                ? {
+                                                      fields: first.positionNumbers.join(
+                                                          ',',
+                                                      ),
+                                                  }
+                                                : {}),
+                                        },
+                                    }}
+                                    className="flex min-h-18 items-center gap-3 px-3 py-2 sm:px-4 hover:bg-muted/60 dark:hover:bg-field"
+                                >
+                                    {first ? (
+                                        <PlantOrSortImage
+                                            coverUrl={first.coverUrl}
+                                            width={56}
+                                            height={56}
+                                            alt={first.name}
+                                            className="size-12 shrink-0 rounded-xl bg-transparent object-contain sm:size-14"
+                                        />
+                                    ) : (
+                                        <Sprout
+                                            className="size-12 text-muted-foreground"
+                                            aria-hidden
+                                        />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-semibold">
+                                            Gredica {bed.physicalId}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                            {query && first
+                                                ? first.name
+                                                : bed.name ||
+                                                  `Polja sa sadnjom · ${bed.fields.filter((field) => field.plants.length).length}`}
+                                        </p>
+                                    </div>
+                                    {ready > 0 && (
+                                        <span className="shrink-0 rounded-md bg-green-100 px-1.5 py-1 text-[11px] font-medium text-green-900 dark:bg-green-900/50 dark:text-green-200">
+                                            {ready} za berbu
+                                        </span>
+                                    )}
+                                    <Navigate
+                                        className="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden
+                                    />
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </section>
+            )}
+        </FarmPage>
     );
 }

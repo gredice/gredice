@@ -10,10 +10,12 @@ import {
 } from '@gredice/js/operations';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
+import { Edit, Send } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { upload } from '@vercel/blob/client';
 import Image from 'next/image';
 import { useEffect, useId, useRef, useState } from 'react';
+import { TaskPhotoButtons } from '../../schedule/TaskPhotoButtons';
 import {
     recoverRaisedBedObservationImageAction,
     submitRaisedBedObservationAction,
@@ -26,15 +28,24 @@ export function RaisedBedObservationForm({
     userId,
     plants,
     disabled = false,
+    initialTarget,
+    bedLabel,
+    wholeBed = false,
 }: {
     raisedBedId: number;
     userId: string;
     plants: { label: string; target: RaisedBedObservationTarget }[];
     disabled?: boolean;
+    initialTarget?: RaisedBedObservationTarget;
+    bedLabel?: string;
+    wholeBed?: boolean;
 }) {
     const id = useId();
     const [open, setOpen] = useState(false);
-    const [targetValue, setTargetValue] = useState('bed');
+    const defaultTarget = initialTarget ? JSON.stringify(initialTarget) : 'bed';
+    const [targetValue, setTargetValue] = useState(defaultTarget);
+    const cameraRef = useRef<HTMLInputElement>(null);
+    const galleryRef = useRef<HTMLInputElement>(null);
     const targetUnavailable =
         targetValue !== 'bed' &&
         !plants.some((plant) => JSON.stringify(plant.target) === targetValue);
@@ -57,6 +68,72 @@ export function RaisedBedObservationForm({
         },
         [],
     );
+
+    const dirty = Boolean(photos.length || notes.trim());
+    useEffect(() => {
+        if (!dirty) return;
+        function warnBeforeUnload(event: BeforeUnloadEvent) {
+            event.preventDefault();
+            event.returnValue = true;
+        }
+        function warnBeforeNavigation(event: MouseEvent) {
+            const link =
+                event.target instanceof Element
+                    ? event.target.closest('a[href]')
+                    : null;
+            if (
+                !(link instanceof HTMLAnchorElement) ||
+                link.target === '_blank' ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+            )
+                return;
+            if (
+                !window.confirm(
+                    'Opažanje još nije poslano. Želiš li napustiti stranicu?',
+                )
+            ) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }
+        window.addEventListener('beforeunload', warnBeforeUnload);
+        document.addEventListener('click', warnBeforeNavigation, true);
+        return () => {
+            window.removeEventListener('beforeunload', warnBeforeUnload);
+            document.removeEventListener('click', warnBeforeNavigation, true);
+        };
+    }, [dirty]);
+
+    function addPhotos(event: React.ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = '';
+        if (photos.length + files.length > MAX_OBSERVATION_IMAGE_COUNT) {
+            setError('Možeš dodati najviše 20 fotografija.');
+            return;
+        }
+        if (
+            files.some(
+                (file) =>
+                    !file.type.startsWith('image/') ||
+                    file.size <= 0 ||
+                    file.size > MAX_OBSERVATION_IMAGE_SIZE,
+            )
+        ) {
+            setError('Odaberi fotografije manje od 25 MB.');
+            return;
+        }
+        setError(null);
+        setPhotos((current) => [
+            ...current,
+            ...files.map((file) => ({
+                id: crypto.randomUUID(),
+                file,
+                preview: URL.createObjectURL(file),
+            })),
+        ]);
+    }
 
     async function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -136,7 +213,7 @@ export function RaisedBedObservationForm({
             for (const photo of photos) URL.revokeObjectURL(photo.preview);
             setPhotos([]);
             setNotes('');
-            setTargetValue('bed');
+            setTargetValue(defaultTarget);
             submissionId.current = null;
             retrySubmission.current = null;
             setSubmissionUncertain(false);
@@ -162,7 +239,8 @@ export function RaisedBedObservationForm({
     return (
         <div className="space-y-2">
             <Modal
-                title="Opažanje gredice"
+                title="Novo opažanje"
+                dismissible={!pending}
                 open={open}
                 onOpenChange={(next) => {
                     if (!busy.current) setOpen(next);
@@ -170,13 +248,30 @@ export function RaisedBedObservationForm({
                 trigger={
                     <Button
                         disabled={disabled && !submissionUncertain}
-                        variant="outlined"
+                        variant={initialTarget ? 'solid' : 'outlined'}
+                        size="lg"
+                        className={
+                            initialTarget
+                                ? 'w-full rounded-xl text-sm'
+                                : 'h-auto min-h-11 w-full whitespace-normal rounded-xl bg-card px-2 text-sm'
+                        }
+                        startDecorator={<Edit className="size-4" aria-hidden />}
                     >
-                        Zabilježi opažanje
+                        {wholeBed
+                            ? 'Opažanje za cijelu gredicu'
+                            : 'Zabilježi opažanje'}
                     </Button>
                 }
             >
-                <form onSubmit={submit} className="space-y-4">
+                <form onSubmit={submit} className="min-w-0 space-y-4">
+                    <div className="pr-6">
+                        <h2 className="farm-dialog-title">Novo opažanje</h2>
+                        {bedLabel && (
+                            <p className="text-xs text-muted-foreground">
+                                {bedLabel}
+                            </p>
+                        )}
+                    </div>
                     <div className="space-y-1">
                         <label
                             htmlFor={`${id}-target`}
@@ -191,7 +286,7 @@ export function RaisedBedObservationForm({
                                 setTargetValue(event.target.value)
                             }
                             disabled={editingLocked}
-                            className="w-full rounded-md border border-input bg-field p-2 text-base"
+                            className="farm-field"
                         >
                             <option value="bed">Cijela gredica</option>
                             {targetUnavailable && (
@@ -216,7 +311,7 @@ export function RaisedBedObservationForm({
                             htmlFor={`${id}-notes`}
                             className="text-sm font-medium"
                         >
-                            Tekst opažanja
+                            Tekst opažanja ili fotografija
                         </label>
                         <textarea
                             id={`${id}-notes`}
@@ -225,62 +320,41 @@ export function RaisedBedObservationForm({
                             disabled={editingLocked}
                             maxLength={MAX_OBSERVATION_NOTES_LENGTH}
                             rows={4}
-                            className="w-full rounded-md border border-input bg-field p-2 text-base"
+                            className="farm-field"
                         />
                     </div>
                     <div className="space-y-2">
-                        <label
-                            htmlFor={`${id}-photos`}
-                            className="text-sm font-medium"
-                        >
-                            Fotografije (do 20, najviše 25 MB po fotografiji)
-                        </label>
+                        <p className="text-sm font-medium">
+                            Fotografije po želji
+                        </p>
+                        <TaskPhotoButtons
+                            disabled={editingLocked}
+                            onCamera={() => cameraRef.current?.click()}
+                            onGallery={() => galleryRef.current?.click()}
+                        />
                         <input
-                            id={`${id}-photos`}
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            ref={cameraRef}
+                            aria-label="Kamera"
+                            hidden
+                            onChange={addPhotos}
+                            disabled={editingLocked}
+                        />
+                        <input
                             type="file"
                             accept="image/*"
                             multiple
+                            ref={galleryRef}
+                            aria-label="Fotografije iz galerije"
+                            hidden
+                            onChange={addPhotos}
                             disabled={editingLocked}
-                            className="block w-full text-sm"
-                            onChange={(event) => {
-                                const files = Array.from(
-                                    event.target.files ?? [],
-                                );
-                                event.target.value = '';
-                                if (
-                                    photos.length + files.length >
-                                    MAX_OBSERVATION_IMAGE_COUNT
-                                ) {
-                                    setError(
-                                        'Možeš dodati najviše 20 fotografija.',
-                                    );
-                                    return;
-                                }
-                                if (
-                                    files.some(
-                                        (file) =>
-                                            !file.type.startsWith('image/') ||
-                                            file.size <= 0 ||
-                                            file.size >
-                                                MAX_OBSERVATION_IMAGE_SIZE,
-                                    )
-                                ) {
-                                    setError(
-                                        'Odaberi fotografije manje od 25 MB.',
-                                    );
-                                    return;
-                                }
-                                setError(null);
-                                setPhotos((current) => [
-                                    ...current,
-                                    ...files.map((file) => ({
-                                        id: crypto.randomUUID(),
-                                        file,
-                                        preview: URL.createObjectURL(file),
-                                    })),
-                                ]);
-                            }}
                         />
+                        <p className="text-xs text-muted-foreground">
+                            Do 20 fotografija · 25 MB po fotografiji
+                        </p>
                         {photos.map((photo, index) => (
                             <div
                                 key={photo.id}
@@ -292,7 +366,7 @@ export function RaisedBedObservationForm({
                                     unoptimized
                                     width={64}
                                     height={64}
-                                    className="size-16 rounded object-cover"
+                                    className="size-16 rounded-xl object-cover"
                                 />
                                 <span className="min-w-0 flex-1 break-all text-sm">
                                     {photo.file.name}
@@ -300,6 +374,8 @@ export function RaisedBedObservationForm({
                                 <Button
                                     type="button"
                                     variant="plain"
+                                    size="lg"
+                                    className="rounded-xl px-2 text-sm"
                                     disabled={editingLocked}
                                     aria-label={`Ukloni fotografiju ${index + 1}`}
                                     onClick={() => {
@@ -321,10 +397,12 @@ export function RaisedBedObservationForm({
                             {error}
                         </Alert>
                     )}
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-background pt-2 pb-1">
                         <Button
                             type="button"
                             variant="outlined"
+                            size="lg"
+                            className="grow rounded-xl bg-card px-3 text-sm sm:grow-0"
                             onClick={() => setOpen(false)}
                             disabled={pending}
                         >
@@ -332,6 +410,11 @@ export function RaisedBedObservationForm({
                         </Button>
                         <Button
                             type="submit"
+                            size="lg"
+                            className="grow rounded-xl px-3 text-sm"
+                            startDecorator={
+                                <Send className="size-4" aria-hidden />
+                            }
                             loading={pending}
                             aria-busy={pending}
                             disabled={
@@ -346,8 +429,19 @@ export function RaisedBedObservationForm({
                     </div>
                 </form>
             </Modal>
+            {dirty && !open && (
+                <p
+                    role="status"
+                    className="text-xs text-amber-900 dark:text-amber-200"
+                >
+                    Opažanje nije poslano
+                </p>
+            )}
             {success && (
-                <p role="status" className="text-sm text-muted-foreground">
+                <p
+                    role="status"
+                    className="rounded-xl bg-blue-50 p-3 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100"
+                >
                     {success}
                 </p>
             )}

@@ -1,8 +1,8 @@
 import type { EntityStandardized } from '@gredice/storage';
 import { expect, test } from '@playwright/experimental-ct-react';
+import { FarmHandbook } from '../FarmHandbook';
 import { PlantSortDetails } from './PlantSortDetails';
 import { PlantSortPublicLink } from './PlantSortPublicLink';
-import { PlantsHandbook } from './PlantsHandbook';
 
 const tomatoPlant = {
     id: 1,
@@ -47,7 +47,7 @@ test('plant handbook search includes parent plant alternative names', async ({
     mount,
     page,
 }) => {
-    await mount(<PlantsHandbook plantSortsData={[tomatoSort, basilSort]} />);
+    await mount(<FarmHandbook kind="plants" items={[tomatoSort, basilSort]} />);
 
     const searchInput = page.getByPlaceholder('Pretraži biljke');
     await searchInput.click();

@@ -2,10 +2,15 @@
 
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Stack } from '@gredice/ui/Stack';
 import { Switch } from '@gredice/ui/Switch';
 import { useActionState, useState } from 'react';
+import { FarmViewPicker } from '../../../components/FarmViewPicker';
+import {
+    type ScheduleGrouping,
+    scheduleGroupingOptions,
+    useScheduleGrouping,
+} from '../../schedule/useScheduleGrouping';
 import {
     type FarmSchedulePreferenceActionState,
     updateFarmSchedulePreference,
@@ -13,9 +18,12 @@ import {
 
 export function FarmSchedulePreferences({
     groupWateringOperations,
+    userId,
 }: {
+    userId: string;
     groupWateringOperations: boolean;
 }) {
+    const { grouping, saveGrouping, saveError } = useScheduleGrouping(userId);
     const [enabled, setEnabled] = useState(groupWateringOperations);
     const [state, formAction, isPending] = useActionState<
         FarmSchedulePreferenceActionState,
@@ -26,43 +34,59 @@ export function FarmSchedulePreferences({
         : groupWateringOperations;
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Raspored</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <form action={formAction} aria-busy={isPending}>
-                    <Stack spacing={3}>
-                        <input
-                            type="hidden"
-                            name="groupWateringOperations"
-                            value={enabled ? 'true' : 'false'}
+        <section className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="farm-section-title">Raspored</h2>
+                <FarmViewPicker<ScheduleGrouping>
+                    label="Grupiranje zadataka na ovom uređaju"
+                    value={grouping}
+                    options={scheduleGroupingOptions}
+                    onValueChange={saveGrouping}
+                />
+            </div>
+            {saveError && (
+                <Alert color="danger" role="alert">
+                    Prikaz nije spremljen na ovom uređaju.
+                </Alert>
+            )}
+            <form
+                className="farm-panel p-4"
+                action={formAction}
+                aria-busy={isPending}
+            >
+                <Stack spacing={3}>
+                    <input
+                        type="hidden"
+                        name="groupWateringOperations"
+                        value={enabled ? 'true' : 'false'}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <Switch
+                            className="overflow-visible before:absolute before:inset-x-0 before:-inset-y-3"
+                            checked={enabled}
+                            disabled={isPending}
+                            label="Grupiraj zalijevanje i berbu"
+                            description="Na vrhu prikaza Po radnji."
+                            onCheckedChange={setEnabled}
                         />
-                        <div className="flex items-center justify-between gap-4 rounded-md border border-border/70 bg-muted/20 p-3">
-                            <Switch
-                                checked={enabled}
-                                disabled={isPending}
-                                label="Grupiraj zalijevanje i berbu"
-                                description="Prikaži zadatke zalijevanja i berbe gredica u zasebnim grupama na vrhu rasporeda."
-                                onCheckedChange={setEnabled}
-                            />
-                            <Button
-                                type="submit"
-                                size="sm"
-                                loading={isPending}
-                                disabled={isPending || enabled === savedEnabled}
-                            >
-                                Spremi
-                            </Button>
-                        </div>
-                        {state?.message && enabled === savedEnabled && (
+                        <Button
+                            type="submit"
+                            size="lg"
+                            className="grow rounded-xl sm:grow-0"
+                            loading={isPending}
+                            disabled={isPending || enabled === savedEnabled}
+                        >
+                            Spremi
+                        </Button>
+                    </div>
+                    {state?.message &&
+                        (!state.success || enabled === savedEnabled) && (
                             <Alert color={state.success ? 'success' : 'danger'}>
                                 {state.message}
                             </Alert>
                         )}
-                    </Stack>
-                </form>
-            </CardContent>
-        </Card>
+                </Stack>
+            </form>
+        </section>
     );
 }

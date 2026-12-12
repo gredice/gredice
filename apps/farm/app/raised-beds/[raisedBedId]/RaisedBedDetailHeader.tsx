@@ -1,47 +1,56 @@
-import { Typography } from '@gredice/ui/Typography';
+import { Sprout } from '@gredice/ui/icons';
+import { FarmPageHeader } from '../../../components/FarmPageHeader';
 import { HomeButton } from '../../../components/HomeButton';
 import { RaisedBedPhotoPreview } from '../../../components/raised-beds/RaisedBedPhotoPreview';
 
 export function RaisedBedDetailHeader({
-    raisedBedId,
-    physicalId,
+    bedLabel,
     imageUrls,
+    count,
+    backHref,
+    backLabel,
+    title,
 }: {
-    raisedBedId: number;
-    physicalId: string | null;
+    bedLabel: string;
     imageUrls: string[];
+    count?: number;
+    backHref: string;
+    backLabel: string;
+    title?: string;
 }) {
-    const bedLabel = `Gredica ${physicalId ?? raisedBedId}`;
     const images = imageUrls.map((src, index) => ({
         src,
         alt: `${bedLabel}, fotografija ${index + 1}`,
     }));
-
+    const photoLabel = `Nedavne fotografije: ${bedLabel}`;
     return (
-        <div className="flex min-w-0 items-center gap-2 py-2">
-            <HomeButton
-                className="shrink-0"
-                href="/raised-beds"
-                title="Povratak na gredice"
-            />
-            <Typography
-                component="h1"
-                level="h5"
-                semiBold
-                className="min-w-0 [overflow-wrap:anywhere]"
-            >
-                {bedLabel}
-            </Typography>
-            <section
-                aria-label={`Nedavne fotografije: ${bedLabel}`}
-                className="ml-auto shrink-0 pl-6"
-            >
-                <RaisedBedPhotoPreview
-                    images={images}
-                    label={`Nedavne fotografije: ${bedLabel}`}
-                    photoCount={images.length}
+        <FarmPageHeader
+            title={title ?? bedLabel}
+            back={
+                <HomeButton
+                    href={backHref}
+                    title={backLabel}
+                    className="-ml-2"
                 />
-            </section>
-        </div>
+            }
+            subtitle={
+                count != null ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-green-900 dark:text-green-200">
+                        <Sprout className="size-4" aria-hidden />
+                        <span className="sr-only">Polja sa sadnjom</span>
+                        {count}
+                    </span>
+                ) : undefined
+            }
+            actions={
+                <section aria-label={photoLabel}>
+                    <RaisedBedPhotoPreview
+                        images={images}
+                        label={photoLabel}
+                        photoCount={images.length}
+                    />
+                </section>
+            }
+        />
     );
 }

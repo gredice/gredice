@@ -1,4 +1,5 @@
 import type { Route } from 'next';
+import { getScheduleTaskReturnHref } from '../schedule/scheduleTaskNavigation';
 import type { FarmNotification } from './notificationTypes';
 
 export type FarmNotificationNavigationTarget =
@@ -21,6 +22,7 @@ const farmRoutePrefixes = [
     '/raised-beds',
     '/schedule',
     '/settings',
+    '/sync',
 ];
 
 const farmHostnames = new Set([
@@ -100,16 +102,35 @@ export function resolveFarmNotificationNavigationTarget(
         'actionUrl' | 'linkUrl' | 'raisedBedId'
     >,
 ): FarmNotificationNavigationTarget | null {
+    const action = resolveUrlTarget(notification.actionUrl);
+    const link = resolveUrlTarget(notification.linkUrl);
+    for (const target of [action, link]) {
+        if (target?.kind !== 'internal') continue;
+        const url = new URL(target.href, 'https://farma.gredice.com');
+        const match =
+            /^#schedule-task-(operation|planting|selected-planting)-([1-9]\d*)$/.exec(
+                url.hash,
+            );
+        if (url.pathname !== '/schedule' || !match) continue;
+        const href = getScheduleTaskReturnHref({
+            dateKey: url.searchParams.get('date') ?? undefined,
+            kind:
+                match[1] === 'operation'
+                    ? 'operation'
+                    : match[1] === 'planting'
+                      ? 'planting'
+                      : 'selected',
+            taskId: match[2],
+        });
+        if (href) return internalTarget(href);
+    }
     if (
         typeof notification.raisedBedId === 'number' &&
-        Number.isInteger(notification.raisedBedId) &&
+        Number.isSafeInteger(notification.raisedBedId) &&
         notification.raisedBedId > 0
     ) {
         return internalTarget(`/raised-beds/${notification.raisedBedId}`);
     }
 
-    return (
-        resolveUrlTarget(notification.linkUrl) ??
-        resolveUrlTarget(notification.actionUrl)
-    );
+    return link ?? action;
 }

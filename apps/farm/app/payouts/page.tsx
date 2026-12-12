@@ -1,4 +1,3 @@
-import { formatPrice } from '@gredice/js/currency';
 import {
     type FarmerEarning,
     getFarmerBalance,
@@ -6,21 +5,17 @@ import {
     getFarmsForUser,
 } from '@gredice/storage';
 import { AuthProtectedSection, SignedOut } from '@gredice/ui/auth/server';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardOverflow,
-    CardTitle,
-} from '@gredice/ui/Card';
 import { Chip } from '@gredice/ui/Chip';
+import { Down, Wallet } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
-import { Stack } from '@gredice/ui/Stack';
-import { Table } from '@gredice/ui/Table';
-import { Typography } from '@gredice/ui/Typography';
 import LoginDialog from '../../components/auth/LoginDialog';
+import { FarmPage } from '../../components/FarmPage';
+import { FarmPageHeader } from '../../components/FarmPageHeader';
+import { HomeButton } from '../../components/HomeButton';
 import { auth } from '../../lib/auth/auth';
+import { requestPayoutAction } from '../(actions)/payoutActions';
 import { FarmPayoutFarmSelect } from './FarmPayoutFarmSelect';
+import { formatPayout } from './formatPayout';
 import { PayoutRequestForm } from './PayoutRequestForm';
 
 export const dynamic = 'force-dynamic';
@@ -45,7 +40,7 @@ const payoutStatusLabel: Record<
         color: 'neutral' | 'warning' | 'info' | 'success' | 'error';
     }
 > = {
-    pending: { label: 'Na čekanju', color: 'warning' },
+    pending: { label: 'Čeka odobrenje', color: 'info' },
     approved: { label: 'Odobreno', color: 'info' },
     paid: { label: 'Isplaćeno', color: 'success' },
     rejected: { label: 'Odbijeno', color: 'error' },
@@ -91,18 +86,6 @@ function formatDuration(minutes: number) {
     return `${remainingMinutes} min`;
 }
 
-function formatWage(amount: number | null, unit: string) {
-    if (amount === null) {
-        return '—';
-    }
-
-    return `${formatPrice(amount)} / ${unit}`;
-}
-
-function formatSignedPrice(amount: number) {
-    return amount > 0 ? `+${formatPrice(amount)}` : formatPrice(amount);
-}
-
 function mergeEarnings(earnings: FarmerEarning[]) {
     const merged = new Map<string, FarmerEarning>();
 
@@ -135,21 +118,19 @@ async function PayoutsContent({ selectedFarmId }: { selectedFarmId?: number }) {
 
     if (!selectedFarm) {
         return (
-            <div className="max-w-5xl mx-auto w-full p-4 space-y-4">
-                <Typography component="h1" level="h5" semiBold>
-                    Isplate
-                </Typography>
-                <Card>
-                    <CardContent>
-                        <Typography
-                            level="body2"
-                            className="text-muted-foreground"
-                        >
-                            Nema dodijeljenih farmi.
-                        </Typography>
-                    </CardContent>
-                </Card>
-            </div>
+            <FarmPage>
+                <FarmPageHeader
+                    title="Isplate"
+                    back={
+                        <HomeButton
+                            className="-ml-2"
+                            href="/more"
+                            title="Povratak na Više"
+                        />
+                    }
+                />
+                <p className="farm-empty">Nema dodijeljenih farmi.</p>
+            </FarmPage>
         );
     }
 
@@ -181,346 +162,200 @@ async function PayoutsContent({ selectedFarmId }: { selectedFarmId?: number }) {
             : null;
     const hourlyWage = minuteWage === null ? null : minuteWage * 60;
 
-    const farmWithBalance = selectedFarm;
+    const amount = (value: number) => formatPayout(value, currency);
+    // Earnings are already restricted to the current payout period.
+    // Previously paid requests must not be subtracted again.
+    const lines = [
+        ['Zarađeno za radnje', amount(totalOperationEarned)],
+        ['Korekcije', amount(totalAdjustment)],
+        ['Zahtjevi u obradi', amount(totalPending ? -totalPending : 0)],
+        ['Raspoloživo', amount(availableBalance)],
+    ];
 
     return (
-        <div className="max-w-5xl mx-auto w-full p-4 space-y-4">
-            <Typography component="h1" level="h5" semiBold>
-                Isplate
-            </Typography>
-
-            {farms.length > 1 && (
-                <Card>
-                    <CardContent noHeader>
+        <FarmPage>
+            <FarmPageHeader
+                title="Isplate"
+                back={
+                    <HomeButton
+                        className="-ml-2"
+                        href="/more"
+                        title="Povratak na Više"
+                    />
+                }
+                subtitle={farms.length === 1 ? selectedFarm.name : undefined}
+                actions={
+                    farms.length > 1 ? (
                         <FarmPayoutFarmSelect
-                            farms={farms.map((farm) => ({
-                                id: farm.id,
-                                name: farm.name,
-                            }))}
+                            farms={farms.map(({ id, name }) => ({ id, name }))}
                             selectedFarmId={selectedFarm.id}
                         />
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* Balance Summary */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Card>
-                    <CardContent noHeader>
-                        <Stack spacing={1}>
-                            <Typography
-                                level="body3"
-                                className="text-muted-foreground"
+                    ) : undefined
+                }
+            />
+            <div className="grid gap-5 min-[960px]:grid-cols-2">
+                <div className="min-w-0 space-y-4">
+                    <PayoutRequestForm
+                        key={selectedFarm.id}
+                        farmId={selectedFarm.id}
+                        farmName={selectedFarm.name}
+                        availableBalance={availableBalance}
+                        totalPending={totalPending}
+                        currency={currency}
+                        requestAction={requestPayoutAction}
+                    />
+                    <h2 className="farm-section-title">Tekući obračun</h2>
+                    <dl className="farm-list text-sm">
+                        {lines.map(([label, value]) => (
+                            <div
+                                key={label}
+                                className="flex flex-wrap items-center justify-between gap-2 p-3.5 last:bg-muted/40 last:font-semibold"
                             >
-                                Zarađeno za isplatu
-                            </Typography>
-                            <Typography
-                                level="h4"
-                                semiBold
-                                className="tabular-nums"
-                            >
-                                {formatPrice(totalEarned)}
-                            </Typography>
-                        </Stack>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent noHeader>
-                        <Stack spacing={1}>
-                            <Typography
-                                level="body3"
-                                className="text-muted-foreground"
-                            >
-                                Raspoloživo za isplatu
-                            </Typography>
-                            <Typography
-                                level="h4"
-                                semiBold
-                                className="tabular-nums text-green-700"
-                            >
-                                {formatPrice(availableBalance)}
-                            </Typography>
-                        </Stack>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent noHeader>
-                        <Stack spacing={1}>
-                            <Typography
-                                level="body3"
-                                className="text-muted-foreground"
-                            >
-                                Ukupno isplaćeno
-                            </Typography>
-                            <Typography
-                                level="h4"
-                                semiBold
-                                className="tabular-nums"
-                            >
-                                {formatPrice(totalPaid)}
-                            </Typography>
-                        </Stack>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent noHeader>
-                        <Stack spacing={1}>
-                            <Typography
-                                level="body3"
-                                className="text-muted-foreground"
-                            >
-                                Ukupno vrijeme
-                            </Typography>
-                            <Typography
-                                level="h4"
-                                semiBold
-                                className="tabular-nums"
-                            >
-                                {formatDuration(totalDurationMinutes)}
-                            </Typography>
-                        </Stack>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent noHeader>
-                        <Stack spacing={1}>
-                            <Typography
-                                level="body3"
-                                className="text-muted-foreground"
-                            >
-                                Zarada / minuta
-                            </Typography>
-                            <Typography
-                                level="h4"
-                                semiBold
-                                className="tabular-nums"
-                            >
-                                {formatWage(minuteWage, 'min')}
-                            </Typography>
-                        </Stack>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent noHeader>
-                        <Stack spacing={1}>
-                            <Typography
-                                level="body3"
-                                className="text-muted-foreground"
-                            >
-                                Zarada / sat
-                            </Typography>
-                            <Typography
-                                level="h4"
-                                semiBold
-                                className="tabular-nums"
-                            >
-                                {formatWage(hourlyWage, 'h')}
-                            </Typography>
-                        </Stack>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Earnings breakdown */}
-            {earningsByType.length > 0 && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Radnje za isplatu</CardTitle>
-                    </CardHeader>
-                    <CardOverflow>
-                        <Table>
-                            <Table.Header>
-                                <Table.Row>
-                                    <Table.Head>Vrsta radnje</Table.Head>
-                                    <Table.Head className="text-right">
-                                        Broj radnji
-                                    </Table.Head>
-                                    <Table.Head className="text-right">
-                                        Vrijeme
-                                    </Table.Head>
-                                    <Table.Head className="text-right">
-                                        Cijena / radnja
-                                    </Table.Head>
-                                    <Table.Head className="text-right">
-                                        Ukupno
-                                    </Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {earningsByType.map((e) => (
-                                    <Table.Row key={getEarningKey(e)}>
-                                        <Table.Cell>
-                                            {getEarningLabel(e)}
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right tabular-nums">
-                                            {e.operationCount}
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right tabular-nums">
+                                <dt className="text-muted-foreground">
+                                    {label}
+                                </dt>
+                                <dd className="font-semibold tabular-nums">
+                                    {value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <details className="farm-panel group text-sm">
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 p-4 font-semibold [&::-webkit-details-marker]:hidden">
+                            Radnje, sati i zarada
+                            <Down
+                                aria-hidden
+                                className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                            />
+                        </summary>
+                        <dl className="divide-y border-t">
+                            {earningsByType.map((item) => (
+                                <div
+                                    key={getEarningKey(item)}
+                                    className="flex flex-wrap items-start justify-between gap-2 px-4 py-3"
+                                >
+                                    <dt className="min-w-0 [overflow-wrap:anywhere]">
+                                        {getEarningLabel(item)}
+                                        <small className="mt-1 block text-xs text-muted-foreground">
+                                            {item.operationCount} ×{' '}
+                                            {amount(item.pricePerUnit)} ·{' '}
                                             {formatDuration(
-                                                e.totalDurationMinutes,
+                                                item.totalDurationMinutes,
                                             )}
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right tabular-nums">
-                                            {formatPrice(e.pricePerUnit)}
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right tabular-nums font-medium">
-                                            {formatPrice(e.totalEarned)}
-                                        </Table.Cell>
-                                    </Table.Row>
-                                ))}
-                                {totalAdjustment !== 0 && (
-                                    <Table.Row>
-                                        <Table.Cell>
-                                            Korekcije isplata
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right tabular-nums">
-                                            {balance.adjustmentCount}
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right">
-                                            —
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right">
-                                            —
-                                        </Table.Cell>
-                                        <Table.Cell className="text-right tabular-nums font-medium">
-                                            {formatSignedPrice(totalAdjustment)}
-                                        </Table.Cell>
-                                    </Table.Row>
-                                )}
-                                <Table.Row className="bg-muted/40 font-medium hover:bg-muted/40">
-                                    <Table.Cell>Ukupno</Table.Cell>
-                                    <Table.Cell className="text-right tabular-nums">
-                                        {totalOperationCount}
-                                    </Table.Cell>
-                                    <Table.Cell className="text-right tabular-nums">
-                                        {formatDuration(totalDurationMinutes)}
-                                    </Table.Cell>
-                                    <Table.Cell className="text-right">
-                                        —
-                                    </Table.Cell>
-                                    <Table.Cell className="text-right tabular-nums font-semibold">
-                                        {formatPrice(totalEarned)}
-                                    </Table.Cell>
-                                </Table.Row>
-                            </Table.Body>
-                        </Table>
-                    </CardOverflow>
-                </Card>
-            )}
-
-            {/* Request payout */}
-            {farmWithBalance && availableBalance > 0 && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Zatraži isplatu</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <PayoutRequestForm
-                            farmId={farmWithBalance.id}
-                            availableBalance={availableBalance}
-                            currency={currency}
-                        />
-                    </CardContent>
-                </Card>
-            )}
-
-            {availableBalance <= 0 && totalEarned <= 0 && (
-                <Card>
-                    <CardContent>
-                        <Typography
-                            level="body2"
-                            className="text-muted-foreground"
-                        >
-                            Još nema zarađenih iznosa. Završi i verificiraj
-                            radnje kako bi se iznos pojavio ovdje.
-                        </Typography>
-                    </CardContent>
-                </Card>
-            )}
-
-            {availableBalance <= 0 && totalEarned > 0 && (
-                <Card>
-                    <CardContent>
-                        <Typography
-                            level="body2"
-                            className="text-muted-foreground"
-                        >
-                            {totalPending > 0
-                                ? `Farma ima ${formatPrice(totalPending)} u zahtjevima na čekanju. Pričekaj da administrator obradi zahtjev.`
-                                : 'Svi iznosi su isplaćeni.'}
-                        </Typography>
-                    </CardContent>
-                </Card>
-            )}
-
-            {/* Payout history */}
-            {allPayouts.length > 0 && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Povijest isplata</CardTitle>
-                    </CardHeader>
-                    <CardOverflow>
-                        <Table>
-                            <Table.Header>
-                                <Table.Row>
-                                    <Table.Head>Iznos</Table.Head>
-                                    <Table.Head>Status</Table.Head>
-                                    <Table.Head>Referenca</Table.Head>
-                                    <Table.Head>Datum</Table.Head>
-                                </Table.Row>
-                            </Table.Header>
-                            <Table.Body>
-                                {allPayouts.map((p) => {
-                                    const statusCfg = payoutStatusLabel[
-                                        p.status
-                                    ] ?? {
-                                        label: p.status,
-                                        color: 'neutral' as const,
-                                    };
-                                    return (
-                                        <Table.Row key={p.id}>
-                                            <Table.Cell className="tabular-nums font-medium">
-                                                {formatPrice(
-                                                    parseFloat(
-                                                        p.requestedAmount,
-                                                    ),
-                                                )}
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <Chip
-                                                    color={statusCfg.color}
-                                                    size="sm"
-                                                    variant="soft"
-                                                >
-                                                    {statusCfg.label}
-                                                </Chip>
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <Typography
-                                                    level="body3"
-                                                    className="text-muted-foreground font-mono"
-                                                >
-                                                    {p.bankReference ??
-                                                        p.rejectionReason ??
-                                                        '—'}
-                                                </Typography>
-                                            </Table.Cell>
-                                            <Table.Cell>
-                                                <LocalDateTime time={false}>
-                                                    {p.paidAt ??
-                                                        p.rejectedAt ??
-                                                        p.createdAt}
-                                                </LocalDateTime>
-                                            </Table.Cell>
-                                        </Table.Row>
-                                    );
-                                })}
-                            </Table.Body>
-                        </Table>
-                    </CardOverflow>
-                </Card>
-            )}
-        </div>
+                                        </small>
+                                    </dt>
+                                    <dd className="font-semibold tabular-nums">
+                                        {amount(item.totalEarned)}
+                                    </dd>
+                                </div>
+                            ))}
+                            {balance.adjustmentCount > 0 && (
+                                <div className="flex flex-wrap justify-between gap-2 p-4">
+                                    <dt>
+                                        Korekcije ({balance.adjustmentCount})
+                                    </dt>
+                                    <dd>{amount(totalAdjustment)}</dd>
+                                </div>
+                            )}
+                            <div className="flex flex-wrap justify-between gap-2 p-4 font-semibold">
+                                <dt>
+                                    Radnje ({totalOperationCount}) ·{' '}
+                                    {formatDuration(totalDurationMinutes)}
+                                </dt>
+                                <dd>{amount(totalEarned)}</dd>
+                            </div>
+                            <div className="flex flex-wrap justify-between gap-2 p-4">
+                                <dt>Prosjek po satu</dt>
+                                <dd>
+                                    {hourlyWage === null
+                                        ? '—'
+                                        : amount(hourlyWage)}
+                                </dd>
+                            </div>
+                            <div className="flex flex-wrap justify-between gap-2 p-4">
+                                <dt>Prosjek po minuti</dt>
+                                <dd>
+                                    {minuteWage === null
+                                        ? '—'
+                                        : amount(minuteWage)}
+                                </dd>
+                            </div>
+                        </dl>
+                    </details>
+                </div>
+                <section className="min-w-0 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                        <h2 className="farm-section-title">Povijest isplata</h2>
+                        <span className="text-sm text-muted-foreground">
+                            Ukupno isplaćeno · {amount(totalPaid)}
+                        </span>
+                    </div>
+                    {allPayouts.length === 0 ? (
+                        <p className="farm-empty">
+                            Još nema zahtjeva za isplatu.
+                        </p>
+                    ) : (
+                        <ul className="farm-list">
+                            {allPayouts.map((payout) => {
+                                const status = payoutStatusLabel[payout.status];
+                                return (
+                                    <li
+                                        id={`isplata-${payout.id}`}
+                                        key={payout.id}
+                                        tabIndex={-1}
+                                        className="scroll-mt-24 space-y-2 p-3.5 text-sm target:bg-muted/60"
+                                    >
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <span className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-primary min-[360px]:flex">
+                                                <Wallet className="size-5" />
+                                            </span>
+                                            <div className="flex-1">
+                                                <p className="font-semibold tabular-nums">
+                                                    {formatPayout(
+                                                        Number(
+                                                            payout.requestedAmount,
+                                                        ),
+                                                        payout.currency,
+                                                    )}
+                                                </p>
+                                                <div className="text-xs text-muted-foreground">
+                                                    <LocalDateTime time={false}>
+                                                        {payout.paidAt ??
+                                                            payout.rejectedAt ??
+                                                            payout.createdAt}
+                                                    </LocalDateTime>
+                                                </div>
+                                            </div>
+                                            <Chip
+                                                color={
+                                                    status?.color ?? 'neutral'
+                                                }
+                                                size="sm"
+                                                variant="soft"
+                                            >
+                                                {status?.label ?? payout.status}
+                                            </Chip>
+                                        </div>
+                                        {payout.rejectionReason && (
+                                            <p className="text-sm [overflow-wrap:anywhere]">
+                                                Razlog odbijanja ·{' '}
+                                                {payout.rejectionReason}
+                                            </p>
+                                        )}
+                                        {payout.bankReference && (
+                                            <p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                                Referenca ·{' '}
+                                                {payout.bankReference}
+                                            </p>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    )}
+                </section>
+            </div>
+        </FarmPage>
     );
 }
 
@@ -530,13 +365,13 @@ export default async function PayoutsPage({ searchParams }: PayoutsPageProps) {
     const authFarmer = auth.bind(null, ['farmer', 'admin']);
 
     return (
-        <div className="min-h-[100dvh] w-full bg-background">
+        <>
             <AuthProtectedSection auth={authFarmer}>
                 <PayoutsContent selectedFarmId={selectedFarmId} />
             </AuthProtectedSection>
             <SignedOut auth={authFarmer}>
                 <LoginDialog />
             </SignedOut>
-        </div>
+        </>
     );
 }

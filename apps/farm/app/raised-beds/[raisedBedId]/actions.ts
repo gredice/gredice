@@ -131,6 +131,19 @@ export async function requestPlantStateChangeAction(
         };
     }
 
+    if (
+        parseNumber(formData.get('plantCycleEventId')) !==
+            activePlantCycle.plantPlaceEventId ||
+        parseNumber(formData.get('expectedPlantSortId')) !==
+            field.plantSortId ||
+        formData.get('expectedStatus') !== field.plantStatus
+    ) {
+        return {
+            success: false,
+            message:
+                'Sadnja je promijenjena. Osvježi gredicu i provjeri stanje.',
+        };
+    }
     if (requestedStatus === field.plantStatus) {
         return {
             success: false,
