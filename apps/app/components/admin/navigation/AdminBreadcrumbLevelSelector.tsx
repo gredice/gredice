@@ -16,6 +16,7 @@ import {
     Inbox,
     Lightning,
     Link,
+    ListTodo,
     Mail,
     Map as MapIcon,
     Megaphone,
@@ -102,6 +103,17 @@ const breadcrumbSections: {
             {
                 ...adminPages.CmsPages,
                 icon: <File className="size-4" />,
+            },
+        ],
+    },
+    {
+        title: 'Baza znanja',
+        pages: [
+            { ...adminPages.Knowledge, icon: <Book className="size-4" /> },
+            { ...adminPages.Projects, icon: <ListTodo className="size-4" /> },
+            {
+                ...adminPages.SocialPlanner,
+                icon: <Calendar className="size-4" />,
             },
         ],
     },

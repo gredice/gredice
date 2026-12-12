@@ -10,9 +10,11 @@ import {
     readKnowledge,
 } from '@gredice/storage';
 import { knowledgePlanner } from '@gredice/storage/knowledge';
+import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
 import { cx } from '@gredice/ui/utils';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { AdminBreadcrumbLevelSelector } from '../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { scopePlanner } from '../projects/boardModel';
 import { Projects } from '../projects/Projects';
 import { SocialPlanner } from '../social-planner/SocialPlanner';
@@ -37,6 +39,7 @@ import { KnowledgeDocument } from './KnowledgeDocument';
 import { KnowledgeFiles } from './KnowledgeFiles';
 import { KnowledgeShell } from './KnowledgeShell';
 import {
+    adminKnowledgePath,
     ancestors,
     type KnowledgeQuery,
     kindLabels,
@@ -55,6 +58,12 @@ export async function KnowledgeWorkspace({
     admin?: boolean;
 }) {
     const actor = await knowledgeActor();
+    // Shared links use the member route so the same URL works for both roles.
+    if (!admin && actor.admin) {
+        const target = adminKnowledgePath(query, id);
+        if (!target) notFound();
+        redirect(target);
+    }
     const base = admin ? '/admin/knowledge' : '/knowledge';
     const related = safeRelatedPath(query.related);
     const view = id
@@ -145,6 +154,7 @@ export async function KnowledgeWorkspace({
     const preferenceScope = createHash('sha256')
         .update(JSON.stringify([actor.userId, section.id]))
         .digest('hex');
+    const trail = detail ? ancestors(inSection, detail.item.parentId) : [];
     const children = detail
         ? inSection.filter(
               (row) =>
@@ -179,6 +189,38 @@ export async function KnowledgeWorkspace({
                     base={base}
                     sections={sections}
                     section={section}
+                    breadcrumbs={
+                        admin && detail ? (
+                            <Breadcrumbs
+                                className="ph-no-capture"
+                                items={[
+                                    { label: <AdminBreadcrumbLevelSelector /> },
+                                    {
+                                        label: section.name,
+                                        dropdownLabel: (
+                                            <span className="ph-no-capture">
+                                                {section.name}
+                                            </span>
+                                        ),
+                                        href: `${base}?section=${section.id}`,
+                                    },
+                                    ...trail.map((parent) => ({
+                                        label: parent.title,
+                                        dropdownLabel: (
+                                            <span className="ph-no-capture">
+                                                {parent.title}
+                                            </span>
+                                        ),
+                                        href: `${base}/${parent.id}`,
+                                    })),
+                                    {
+                                        label:
+                                            detail.item.title || 'Bez naslova',
+                                    },
+                                ]}
+                            />
+                        ) : undefined
+                    }
                     selected={id}
                     view={view}
                     rows={inSection}
@@ -238,28 +280,27 @@ export async function KnowledgeWorkspace({
                             />
                         ) : detail ? (
                             <>
-                                <nav
-                                    aria-label="Nadređene stranice"
-                                    className="flex flex-wrap gap-2 text-sm text-muted-foreground"
-                                >
-                                    <Link
-                                        href={`${base}?section=${section.id}`}
+                                {!admin && (
+                                    <nav
+                                        aria-label="Nadređene stranice"
+                                        className="flex flex-wrap gap-2 text-sm text-muted-foreground"
                                     >
-                                        {section.name}
-                                    </Link>
-                                    {ancestors(
-                                        inSection,
-                                        detail.item.parentId,
-                                    ).map((row) => (
                                         <Link
-                                            key={row.id}
-                                            className="break-words hover:underline"
-                                            href={`${base}/${row.id}`}
+                                            href={`${base}?section=${section.id}`}
                                         >
-                                            / {row.title}
+                                            {section.name}
                                         </Link>
-                                    ))}
-                                </nav>
+                                        {trail.map((row) => (
+                                            <Link
+                                                key={row.id}
+                                                className="break-words hover:underline"
+                                                href={`${base}/${row.id}`}
+                                            >
+                                                / {row.title}
+                                            </Link>
+                                        ))}
+                                    </nav>
+                                )}
                                 <KnowledgeDocument
                                     key={detail.item.id}
                                     base={base}

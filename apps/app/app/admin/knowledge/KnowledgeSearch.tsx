@@ -1,8 +1,15 @@
 'use client';
 import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
+import { Modal } from '@gredice/ui/Modal';
 import Link from 'next/link';
-import { type KeyboardEvent, useRef, useState, useTransition } from 'react';
+import {
+    type ComponentProps,
+    type KeyboardEvent,
+    useRef,
+    useState,
+    useTransition,
+} from 'react';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
 import type { searchKnowledge } from './actions';
 import { kindLabels, type Summary } from './knowledgeModel';
@@ -227,5 +234,39 @@ export function KnowledgeSearch({
                 </section>
             )}
         </div>
+    );
+}
+
+export function KnowledgeSearchDialog({
+    open,
+    onOpenChange,
+    onOpen,
+    ...props
+}: ComponentProps<typeof KnowledgeSearch> & {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const panel = useRef<HTMLDivElement>(null);
+    return (
+        <Modal
+            open={open}
+            onOpenChange={onOpenChange}
+            initialFocus={() => panel.current?.querySelector('input') ?? false}
+            title="Pretraži sve prostore"
+            className="ph-no-capture max-w-2xl"
+        >
+            {open && (
+                <div ref={panel} className="space-y-3">
+                    <h2 className="font-semibold">Pretraži sve prostore</h2>
+                    <KnowledgeSearch
+                        {...props}
+                        onOpen={() => {
+                            onOpenChange(false);
+                            onOpen?.();
+                        }}
+                    />
+                </div>
+            )}
+        </Modal>
     );
 }

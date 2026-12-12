@@ -13,7 +13,9 @@ import {
     type AdminNavSearchSection,
     getAdminNavGroupBadge,
 } from './adminNavModel';
+import { adminPages } from './adminPages';
 import { EntityTypeNavList } from './EntityTypeNavList';
+import { KnowledgeNavPanel } from './KnowledgeNavPanel';
 import { NavItem, navBadgeClassName } from './NavItem';
 
 export type NavPanelLayout = 'sidebar' | 'drawer';
@@ -192,30 +194,45 @@ export function NavPanel({
                         </div>
                     </section>
                 ))}
-                {searchSections
-                    ? null
-                    : module.entries.map((entry) =>
-                          entry.kind === 'link' ? (
-                              renderLink(entry)
-                          ) : (
-                              <NavPanelGroup
-                                  key={entry.key}
-                                  group={entry}
-                                  open={isGroupOpen(entry.key)}
-                                  onToggle={() => onToggleGroup(entry.key)}
-                              >
-                                  {entry.sortableEntityTypes ? (
-                                      <EntityTypeNavList
-                                          id={`${idPrefix}-${entry.key}`}
-                                          items={entry.sortableEntityTypes}
-                                          onItemClick={onItemClick}
-                                      />
-                                  ) : (
-                                      entry.links.map(renderLink)
-                                  )}
-                              </NavPanelGroup>
-                          ),
-                      )}
+                {searchSections ? null : module.key === 'knowledge' ? (
+                    <KnowledgeNavPanel
+                        drawer={layout === 'drawer'}
+                        open={open}
+                        current={isSelectedPath(
+                            currentPath,
+                            adminPages.Knowledge.href,
+                        )}
+                        onItemClick={onItemClick}
+                    >
+                        {module.entries.map(
+                            (entry) =>
+                                entry.kind === 'link' && renderLink(entry),
+                        )}
+                    </KnowledgeNavPanel>
+                ) : (
+                    module.entries.map((entry) =>
+                        entry.kind === 'link' ? (
+                            renderLink(entry)
+                        ) : (
+                            <NavPanelGroup
+                                key={entry.key}
+                                group={entry}
+                                open={isGroupOpen(entry.key)}
+                                onToggle={() => onToggleGroup(entry.key)}
+                            >
+                                {entry.sortableEntityTypes ? (
+                                    <EntityTypeNavList
+                                        id={`${idPrefix}-${entry.key}`}
+                                        items={entry.sortableEntityTypes}
+                                        onItemClick={onItemClick}
+                                    />
+                                ) : (
+                                    entry.links.map(renderLink)
+                                )}
+                            </NavPanelGroup>
+                        ),
+                    )
+                )}
             </div>
         </section>
     );
