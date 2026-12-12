@@ -194,7 +194,7 @@ function BillboardInstanceMesh({
     const meshRef = useRef<THREE.InstancedMesh | null>(null);
     const instanceCapacity = items.length;
     const instances = useMemo(
-        () => createPlantBillboardInstances(instanceCapacity),
+        () => createPlantBillboardInstances(instanceCapacity, 'shared'),
         [instanceCapacity],
     );
     const swayUniforms = usePlantSway(swaySeed, {
@@ -226,7 +226,7 @@ function BillboardInstanceMesh({
         updatePlantBillboardInstances(mesh, instances, items);
     }, [instances, items]);
 
-    useLayoutEffect(() => () => instances.geometry.dispose(), [instances]);
+    useLayoutEffect(() => instances.dispose, [instances]);
 
     return (
         <instancedMesh

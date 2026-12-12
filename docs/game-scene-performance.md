@@ -1844,6 +1844,16 @@ analytic cards. Those cards use 96 bytes of instance data each. Sprites use
 100 bytes each including the matrix, tile coordinates, root offset, tint and
 sway phase.
 
+Camera movement reuses each unchanged field's card data and batch
+signatures. A replacement field gets fresh data even when its bed and
+field key stay the same. Mid-distance batches retain leases for crops
+that stay in view. During render, a new crop can read an existing tile
+without changing the atlas or pinning a slot. The layout effect checks
+the acquired tile against that preview before paint. A warm pan can
+therefore update the instance buffers and request a draw in one React
+commit. A changed slot, a worker result or a new camera sector refreshes
+the affected batch.
+
 The CPU keeps the full atlas for recovery. After its initial upload, WebGL
 updates the changed span of each tile row once per frame, merging matching
 spans in adjacent rows. WebGPU, failed copies and updates spanning at least

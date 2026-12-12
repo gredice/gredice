@@ -276,6 +276,28 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
         return { tile: { ...tile, ...coordinates(slot) }, view };
     }
 
+    function spriteKey(id: number, spec: PlantSpriteBake) {
+        const template = [
+            id,
+            spec.variant,
+            spec.generation,
+            spec.flowerGrowth,
+            spec.fruitGrowth,
+        ].join('/');
+        const key = `${template}/${spec.azimuth}/${spec.elevation}`;
+        return { template, key };
+    }
+
+    // Render can use a warm tile without pinning a slot or changing LRU
+    // order. The layout effect checks its identity after acquiring a lease.
+    function peek(request: PlantSpriteRequest) {
+        const id = definitions.get(request.definition);
+        if (id === undefined) return null;
+        const { key } = spriteKey(id, normalizeRequest(request));
+        const entry = entries.get(key);
+        return entry?.tile ?? entry?.previous?.tile ?? null;
+    }
+
     function acquire(
         request: PlantSpriteRequest,
         onReady: () => void,
@@ -287,14 +309,7 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
             id = definitionId++;
             definitions.set(spec.definition, id);
         }
-        const template = [
-            id,
-            spec.variant,
-            spec.generation,
-            spec.flowerGrowth,
-            spec.fruitGrowth,
-        ].join('/');
-        const key = `${template}/${spec.azimuth}/${spec.elevation}`;
+        const { template, key } = spriteKey(id, spec);
         let entry = entries.get(key);
         // Keep already visible crops while their 3D meshes load. Starting
         // new bakes here would compete with generation of those same meshes.
@@ -352,6 +367,7 @@ export function createPlantSpriteAtlas(launch = launchWorker) {
             sheet?.flushUploads(isWebGpuRenderer(renderer) ? null : renderer);
         },
         acquire,
+        peek,
         getStats() {
             let active = 0,
                 ready = 0,
