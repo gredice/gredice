@@ -93,3 +93,9 @@ dependencies {
     androidTestImplementation 'androidx.test:runner:1.7.0'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
 }
+
+// Car App Testing brings Robolectric's host-only thread checker into the
+// instrumentation APK. Use the Android runner's checker on real devices.
+configurations.named('androidTestImplementation') {
+    exclude group: 'org.robolectric'
+}

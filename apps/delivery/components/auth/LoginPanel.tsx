@@ -184,6 +184,14 @@ export function LoginPanel({
                                 ) : null}
                             </form>
                         )}
+                        <a
+                            className="self-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                            href="/privatnost"
+                            rel="noreferrer"
+                            target="_blank"
+                        >
+                            Privatnost i brisanje računa
+                        </a>
                     </Stack>
                 </CardContent>
             </Card>
