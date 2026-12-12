@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { DeliveryRunExecutionStep } from '@gredice/storage';
 import {
@@ -306,4 +307,49 @@ test('If-None-Match handles exact, weak, list, and wildcard validators', () => {
     assert.equal(requestMatchesEtag('*', etag), true);
     assert.equal(requestMatchesEtag('"other"', etag), false);
     assert.equal(requestMatchesEtag(undefined, etag), false);
+});
+
+test('the Android reviewer fixture matches the actual projection of two synthetic deliveries', () => {
+    const source: DeliveryMobileProjectionSource = {
+        run: {
+            id: 'review-synthetic',
+            revision: 1,
+            reroutePending: false,
+            pickupNodes: [],
+            stops: [
+                {
+                    ...deliveryStop(1, 1),
+                    formattedAddress: 'Zagrebački velesajam',
+                    latitude: 45.7774,
+                    longitude: 15.9821,
+                    estimatedArrivalAt: null,
+                    estimatedTravelSeconds: 360,
+                    estimatedDistanceMeters: 2400,
+                },
+                {
+                    ...deliveryStop(2, 2),
+                    formattedAddress: 'Park Maksimir',
+                    latitude: 45.8216,
+                    longitude: 16.0174,
+                    estimatedArrivalAt: null,
+                    estimatedTravelSeconds: 900,
+                    estimatedDistanceMeters: 6100,
+                },
+            ],
+        },
+        executionSteps: [
+            deliveryStep({ sequence: 1, state: 'current' }),
+            deliveryStep({ sequence: 2 }),
+        ],
+    };
+    const fixture = new URL(
+        '../../../delivery-android/app/src/androidTest/assets/reviewer-route.json',
+        import.meta.url,
+    );
+    const result = projectDeliveryMobileActiveRoute({ source, generatedAt });
+    assert.deepEqual(
+        result.response,
+        JSON.parse(readFileSync(fixture, 'utf8')),
+    );
+    assert.equal(result.omittedInvalidNodeCount, 0);
 });

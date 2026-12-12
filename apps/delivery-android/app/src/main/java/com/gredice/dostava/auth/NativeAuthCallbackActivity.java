@@ -14,6 +14,8 @@ import android.widget.TextView;
 import com.gredice.dostava.DeliveryNativeServices;
 import com.gredice.dostava.DeliverySessionActivity;
 import com.gredice.dostava.R;
+import com.gredice.dostava.data.DeliveryRouteTelemetry.AuthAction;
+import com.gredice.dostava.data.DeliveryRouteTelemetry.AuthResult;
 
 /** Exact verified App Link callback; accepts only code and matching state. */
 public final class NativeAuthCallbackActivity extends Activity {
@@ -35,6 +37,8 @@ public final class NativeAuthCallbackActivity extends Activity {
                         pairingRequest,
                         System.currentTimeMillis()
                 );
+        services.getRouteTelemetry().recordAuth(AuthAction.CALLBACK,
+                callback.isSuccess() ? AuthResult.SUCCESS : AuthResult.REJECTED);
         if (!callback.isSuccess()) {
             if (recreated && services.getSessionManager().hasSession()) {
                 returnToSessionShell();
@@ -52,6 +56,7 @@ public final class NativeAuthCallbackActivity extends Activity {
                         callback.getCode(),
                         pairingRequest.getVerifier()
                 );
+                services.onPhoneSessionChanged();
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) {
                         returnToSessionShell();

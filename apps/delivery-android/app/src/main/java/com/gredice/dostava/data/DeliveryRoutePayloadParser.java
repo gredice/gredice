@@ -21,9 +21,6 @@ import java.util.regex.Pattern;
 public final class DeliveryRoutePayloadParser {
     private static final int SCHEMA_VERSION = 1;
     private static final int MAXIMUM_STOPS = 5;
-    private static final Pattern GENERIC_LABEL = Pattern.compile(
-            "^(Preuzimanje|Dostava) [1-9][0-9]*$"
-    );
     private static final Pattern ENTITY_TAG = Pattern.compile(
             "^(W/)?\"[\\x21\\x23-\\x7E]{1,250}\"$"
     );
@@ -76,7 +73,7 @@ public final class DeliveryRoutePayloadParser {
             String routeId = readString(route, "id", 1, 128);
             long revision = readLong(route, "revision", 0, Long.MAX_VALUE);
             if (!"active".equals(route.getString("state"))) throw invalid();
-            route.getBoolean("reroutePending");
+            if (!(route.get("reroutePending") instanceof Boolean)) throw invalid();
             String currentNavigationId = route.isNull("currentNavigationId")
                     ? null
                     : readString(route, "currentNavigationId", 1, 96);
@@ -171,7 +168,8 @@ public final class DeliveryRoutePayloadParser {
             throw invalid();
         }
         String label = readString(stop, "label", 1, 80);
-        if (!GENERIC_LABEL.matcher(label).matches()) throw invalid();
+        String prefix = "pickup".equals(kind) ? "Preuzimanje " : "Dostava ";
+        if (!label.equals(prefix + sequence)) throw invalid();
         String address = readString(stop, "address", 1, 300);
         double latitude = readFiniteDouble(stop, "latitude", -90, 90);
         double longitude = readFiniteDouble(stop, "longitude", -180, 180);
@@ -200,11 +198,11 @@ public final class DeliveryRoutePayloadParser {
             String currentNavigationId
     ) throws ApiFailure {
         boolean currentSeen = false;
-        int previousSequence = 0;
+        // Retry lanes follow execution order, which can differ from itinerary numbers.
+        Set<String> seen = new HashSet<>();
         for (int index = 0; index < stops.size(); index++) {
             DeliveryStop stop = stops.get(index);
-            if (stop.getSequence() <= previousSequence) throw invalid();
-            previousSequence = stop.getSequence();
+            if (!seen.add(stop.getNavigationId())) throw invalid();
             if (stop.isCurrent()) {
                 if (currentSeen || index != 0) throw invalid();
                 currentSeen = true;
@@ -237,7 +235,9 @@ public final class DeliveryRoutePayloadParser {
             int minimumLength,
             int maximumLength
     ) throws JSONException, ApiFailure {
+        if (!(value.get(key) instanceof String)) throw invalid();
         String result = value.getString(key);
+        if (result.trim().isEmpty()) throw invalid();
         if (result.length() < minimumLength || result.length() > maximumLength) {
             throw invalid();
         }
@@ -275,6 +275,7 @@ public final class DeliveryRoutePayloadParser {
             double minimum,
             double maximum
     ) throws JSONException, ApiFailure {
+        if (!(value.get(key) instanceof Number)) throw invalid();
         double result = value.getDouble(key);
         if (!Double.isFinite(result) || result < minimum || result > maximum) {
             throw invalid();

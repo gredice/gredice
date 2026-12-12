@@ -152,6 +152,53 @@ public final class NativeDeliveryStopRepositoryTest {
     }
 
     @Test
+    public void clockRollbackCannotReviveAnExpiredRouteBut304Can() {
+        DeliveryRouteSnapshot cached = TestDeliveryRoutes.snapshot(5, 0);
+        Fixture fixture = new Fixture(60_000L, cached);
+        fixture.api.enqueue(new ApiFailure(503, "NETWORK_UNAVAILABLE"));
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+        assertTrue(fixture.repository.getViewState().allowsNavigation());
+
+        fixture.clock.nowMillis = 121_000L;
+        assertEquals(DeliveryRouteStatus.STALE_OFFLINE,
+                fixture.repository.getViewState().getStatus());
+        fixture.clock.nowMillis = 60_000L;
+        fixture.api.enqueue(new ApiFailure(503, "NETWORK_UNAVAILABLE"));
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+        assertEquals(DeliveryRouteStatus.STALE_OFFLINE,
+                fixture.repository.getViewState().getStatus());
+        assertFalse(fixture.repository.getViewState().allowsNavigation());
+
+        fixture.api.enqueue(DeliveryRouteResponse.notModified());
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+        assertEquals(cached.getEtag(), fixture.api.etags.get(2));
+        assertEquals(DeliveryRouteStatus.READY, fixture.repository.getViewState().getStatus());
+        assertTrue(fixture.repository.getViewState().allowsNavigation());
+        assertEquals(60_000L, fixture.cache.snapshot.getVerifiedAtMillis());
+    }
+
+    @Test
+    public void elapsedTimeIncludesSleepAndTheAgeOfTheRestoredRoute() {
+        Fixture fixture = new Fixture(90_000L, TestDeliveryRoutes.snapshot(5, 0));
+        fixture.api.enqueue(new ApiFailure(503, "NETWORK_UNAVAILABLE"));
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+
+        fixture.clock.nowMillis = 10_000L;
+        fixture.clock.elapsedMillis = 30_000L;
+        assertTrue(fixture.repository.getViewState().allowsNavigation());
+        fixture.clock.elapsedMillis++;
+        assertFalse(fixture.repository.getViewState().allowsNavigation());
+        fixture.api.enqueue(DeliveryRouteResponse.active(TestDeliveryRoutes.snapshot(6, 10_000L)));
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+        assertTrue(fixture.repository.getViewState().allowsNavigation());
+    }
+
+    @Test
     public void noRouteAndUnsupportedContractClearTheCache() {
         Fixture noRoute = new Fixture(10_000L, TestDeliveryRoutes.snapshot(1, 0));
         noRoute.api.enqueue(DeliveryRouteResponse.empty());
@@ -281,6 +328,34 @@ public final class NativeDeliveryStopRepositoryTest {
         assertFalse(fixture.repository.getViewState().allowsNavigation());
     }
 
+    @Test
+    public void roleLossClearsSessionAndNeverFallsBackToAFreshRoute() {
+        Fixture fixture = new Fixture(10_000L, TestDeliveryRoutes.snapshot(1, 0));
+        fixture.api.enqueue(new ApiFailure(403, "DELIVERY_ROLE_REQUIRED"));
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+        assertNull(fixture.store.refreshToken);
+        assertNull(fixture.cache.snapshot);
+        assertEquals(DeliveryRouteStatus.SIGNED_OUT, fixture.repository.getViewState().getStatus());
+    }
+
+    @Test
+    public void changedAccountCannotReuseThePreviousSnapshotOrEtag() {
+        Fixture fixture = new Fixture(10_000L, TestDeliveryRoutes.snapshot(1, 0));
+        fixture.api.enqueue(DeliveryRouteResponse.notModified());
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+        fixture.clock.nowMillis--;
+        assertFalse(fixture.repository.getViewState().allowsNavigation());
+        fixture.store.sessionBinding = "other";
+        fixture.api.enqueue(new ApiFailure(503, "NETWORK_UNAVAILABLE"));
+        fixture.repository.refresh(changed -> { });
+        fixture.executor.runNext();
+        assertNull(fixture.api.etags.get(1));
+        assertNull(fixture.cache.snapshot);
+        assertTrue(fixture.repository.getViewState().getStops().isEmpty());
+    }
+
     private static final class Fixture {
         private final FakeStore store = new FakeStore();
         private final FakeRouteApi api = new FakeRouteApi();
@@ -336,7 +411,6 @@ public final class NativeDeliveryStopRepositoryTest {
         @Override
         public void recordNavigationHandoff(
                 long routeRevision,
-                String navigationId,
                 String kind,
                 String resultCode
         ) { }
@@ -379,13 +453,13 @@ public final class NativeDeliveryStopRepositoryTest {
         }
 
         @Override
-        public DeliveryRouteSnapshot read() {
+        public DeliveryRouteSnapshot read(String sessionBinding) {
             readCount += 1;
             return snapshot;
         }
 
         @Override
-        public void write(DeliveryRouteSnapshot value) {
+        public void write(String sessionBinding, DeliveryRouteSnapshot value) {
             snapshot = value;
         }
 
@@ -401,6 +475,7 @@ public final class NativeDeliveryStopRepositoryTest {
 
     private static final class FakeClock implements NativeDeliveryStopRepository.Clock {
         private long nowMillis;
+        private long elapsedMillis;
 
         private FakeClock(long nowMillis) {
             this.nowMillis = nowMillis;
@@ -409,6 +484,11 @@ public final class NativeDeliveryStopRepositoryTest {
         @Override
         public long nowMillis() {
             return nowMillis;
+        }
+
+        @Override
+        public long elapsedMillis() {
+            return elapsedMillis;
         }
     }
 

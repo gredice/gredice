@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.car.app.Screen;
 import androidx.car.app.ScreenManager;
 import androidx.car.app.Session;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.gredice.dostava.DeliveryNativeServices;
 import com.gredice.dostava.navigation.ActiveRouteReturnController;
@@ -20,6 +22,7 @@ final class DeliverySession extends Session {
     @NonNull
     public Screen onCreateScreen(@NonNull Intent intent) {
         DeliveryNativeServices services = DeliveryNativeServices.get(getCarContext());
+        services.getRouteTelemetry().recordCarSession(getCarContext().getCarAppApiLevel());
         quickReturnController = services.getQuickReturnController();
         boolean openedFromQuickReturn = QuickReturnIntent.matches(intent);
         if (openedFromQuickReturn) quickReturnController.onTapped();
@@ -30,6 +33,18 @@ final class DeliverySession extends Session {
                 services.getNavigationHandoffStore(),
                 quickReturnController
         );
+        Runnable onSessionChange = rootScreen::refreshFromQuickReturn;
+        rootScreen.getLifecycle().addObserver(new DefaultLifecycleObserver() {
+            @Override
+            public void onResume(@NonNull LifecycleOwner owner) {
+                services.addSessionListener(onSessionChange);
+            }
+
+            @Override
+            public void onPause(@NonNull LifecycleOwner owner) {
+                services.removeSessionListener(onSessionChange);
+            }
+        });
         if (openedFromQuickReturn) rootScreen.refreshFromQuickReturn();
         return rootScreen;
     }

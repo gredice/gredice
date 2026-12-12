@@ -9,9 +9,10 @@ import org.json.JSONObject;
 final class DeliveryRouteCacheCodec {
     private final DeliveryRoutePayloadParser parser = new DeliveryRoutePayloadParser();
 
-    String encode(DeliveryRouteSnapshot snapshot) {
+    String encode(String sessionBinding, DeliveryRouteSnapshot snapshot) {
         try {
             JSONObject cache = new JSONObject();
+            cache.put("sessionBinding", sessionBinding);
             cache.put("etag", snapshot.getEtag());
             cache.put("verifiedAtMillis", snapshot.getVerifiedAtMillis());
             cache.put("payload", parser.toJson(snapshot));
@@ -21,10 +22,12 @@ final class DeliveryRouteCacheCodec {
         }
     }
 
-    DeliveryRouteSnapshot decode(String value) {
+    DeliveryRouteSnapshot decode(String sessionBinding, String value) {
         try {
             JSONObject cache = new JSONObject(value);
-            if (cache.length() != 3) throw new IllegalArgumentException("Invalid cache");
+            if (cache.length() != 4 || !sessionBinding.equals(cache.getString("sessionBinding"))) {
+                throw new IllegalArgumentException("Invalid cache binding");
+            }
             String etag = cache.getString("etag");
             long verifiedAtMillis = cache.getLong("verifiedAtMillis");
             if (verifiedAtMillis < 0) throw new IllegalArgumentException("Invalid cache");

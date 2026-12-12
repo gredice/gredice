@@ -90,9 +90,25 @@ public final class DeliveryRoutePayloadParserTest {
         DeliveryRouteSnapshot snapshot = TestDeliveryRoutes.snapshot(12, 50_000L);
         DeliveryRouteCacheCodec codec = new DeliveryRouteCacheCodec();
 
-        DeliveryRouteSnapshot decoded = codec.decode(codec.encode(snapshot));
+        String encoded = codec.encode("session-a", snapshot);
+        DeliveryRouteSnapshot decoded = codec.decode("session-a", encoded);
+        assertThrows(IllegalArgumentException.class, () -> codec.decode("session-b", encoded));
 
         assertEquals(snapshot, decoded);
+    }
+
+    @Test
+    public void preservesRetryOrderButRejectsDuplicateTargetsAndCoercedCoordinates() throws Exception {
+        JSONObject payload = validPayload();
+        JSONObject next = payload.getJSONObject("route").getJSONArray("stops").getJSONObject(1);
+        next.put("sequence", 1).put("label", "Preuzimanje 1");
+        assertEquals(1, parser.parse(payload, ETAG, 0).getSnapshot().getStops().get(1).getSequence());
+        next.put("navigationId", "delivery:opaque-3");
+        assertInvalid(payload);
+        next.put("navigationId", "other").put("latitude", "45.8");
+        assertInvalid(payload);
+        next.put("latitude", 45.8).put("label", "Dostava 4");
+        assertInvalid(payload);
     }
 
     private void assertInvalid(JSONObject payload) {

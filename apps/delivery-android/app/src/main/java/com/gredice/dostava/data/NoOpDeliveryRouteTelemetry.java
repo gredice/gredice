@@ -22,7 +22,6 @@ public final class NoOpDeliveryRouteTelemetry implements DeliveryRouteTelemetry 
     @Override
     public void recordNavigationHandoff(
             long routeRevision,
-            String navigationId,
             String kind,
             String resultCode
     ) { }

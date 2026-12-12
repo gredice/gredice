@@ -1,16 +1,27 @@
 package com.gredice.dostava.data;
 
+import android.os.Build;
 import android.util.Log;
 
-import java.util.regex.Pattern;
+import com.gredice.dostava.BuildConfig;
 
 /** Emits bounded operational fields without any stop or credential data. */
 public final class LogcatDeliveryRouteTelemetry implements DeliveryRouteTelemetry {
     private static final String TAG = "GrediceDeliveryCar";
-    private static final Pattern SAFE_ERROR_CODE = Pattern.compile("^[A-Z0-9_]{1,64}$");
-    private static final Pattern SAFE_NAVIGATION_ID = Pattern.compile(
-            "^[A-Za-z0-9:_-]{1,96}$"
-    );
+    private static final String VERSION = " app=" + BuildConfig.VERSION_NAME
+            + " android=" + Build.VERSION.SDK_INT;
+
+    @Override
+    public void recordCarSession(int apiLevel) {
+        Log.i(TAG, "event=car_session" + VERSION + " host=projected car_api=" + apiLevel
+                + " library=" + BuildConfig.CAR_LIBRARY_VERSION);
+    }
+
+    @Override
+    public void recordAuth(AuthAction action, AuthResult result) {
+        Log.i(TAG, "event=auth" + VERSION + " action=" + action.name()
+                + " result=" + result.name());
+    }
 
     @Override
     public void recordTransition(
@@ -21,7 +32,7 @@ public final class LogcatDeliveryRouteTelemetry implements DeliveryRouteTelemetr
             CacheStatus cacheStatus,
             String errorCode
     ) {
-        Log.i(TAG, "event=route_transition"
+        Log.i(TAG, "event=route_transition" + VERSION
                 + " from=" + from.name()
                 + " to=" + to.name()
                 + " latency=" + latency.name()
@@ -36,7 +47,7 @@ public final class LogcatDeliveryRouteTelemetry implements DeliveryRouteTelemetr
             Long routeRevision,
             int displayedRowCount
     ) {
-        Log.i(TAG, "event=route_render"
+        Log.i(TAG, "event=route_render" + VERSION
                 + " state=" + status.name()
                 + " revision=" + value(routeRevision)
                 + " rows=" + Math.max(0, Math.min(5, displayedRowCount)));
@@ -45,13 +56,11 @@ public final class LogcatDeliveryRouteTelemetry implements DeliveryRouteTelemetr
     @Override
     public void recordNavigationHandoff(
             long routeRevision,
-            String navigationId,
             String kind,
             String resultCode
     ) {
-        Log.i(TAG, "event=navigation_handoff"
+        Log.i(TAG, "event=navigation_handoff" + VERSION
                 + " revision=" + Math.max(0, routeRevision)
-                + " navigation_id=" + safeNavigationId(navigationId)
                 + " kind=" + safeKind(kind)
                 + " result=" + safeErrorCode(resultCode));
     }
@@ -61,22 +70,25 @@ public final class LogcatDeliveryRouteTelemetry implements DeliveryRouteTelemetr
             QuickReturnEvent event,
             String errorCode
     ) {
-        Log.i(TAG, "event=quick_return_notification"
+        Log.i(TAG, "event=quick_return_notification" + VERSION
                 + " action=" + event.name()
                 + " error=" + safeErrorCode(errorCode));
     }
 
     private String safeErrorCode(String errorCode) {
-        return errorCode != null && SAFE_ERROR_CODE.matcher(errorCode).matches()
-                ? errorCode
-                : "NONE";
-    }
-
-    private String safeNavigationId(String navigationId) {
-        return navigationId != null
-                && SAFE_NAVIGATION_ID.matcher(navigationId).matches()
-                ? navigationId
-                : "invalid";
+        if (errorCode == null) return "NONE";
+        // Never echo arbitrary backend strings, even if they look like codes.
+        return switch (errorCode) {
+            case "CHANNEL_CREATE_FAILED", "POST_FAILED", "POST_SECURITY_FAILED",
+                    "NOTIFICATIONS_DISABLED", "CANCEL_FAILED", "CANCEL_SECURITY_FAILED",
+                    "STATE_READ_FAILED", "NETWORK_UNAVAILABLE", "CACHE_RESTORED",
+                    "CACHE_EXPIRED", "ROUTE_RESPONSE_UNSUPPORTED", "ROUTE_REFRESH_REJECTED",
+                    "ANDROID_AUTO_DISABLED", "ROUTE_TEMPORARILY_UNAVAILABLE", "RATE_LIMITED",
+                    "LAUNCHED", "SUPPRESSED", "INVALID_TARGET", "NO_HANDLER", "HOST_FAILURE",
+                    "SECURITY_FAILURE", "STORAGE_FAILURE", "MALFORMED_URI", "UNEXPECTED_FAILURE"
+                    -> errorCode;
+            default -> "OTHER";
+        };
     }
 
     private String safeKind(String kind) {

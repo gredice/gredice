@@ -2,6 +2,13 @@ package com.gredice.dostava.data;
 
 /** Privacy-safe metrics boundary. Implementations must never receive route contents. */
 public interface DeliveryRouteTelemetry {
+    enum AuthAction { CALLBACK, EXCHANGE, REFRESH, REVOKE }
+    enum AuthResult { SUCCESS, REJECTED, DISABLED, UNAVAILABLE }
+
+    default void recordAuth(AuthAction action, AuthResult result) { }
+
+    default void recordCarSession(int apiLevel) { }
+
     void recordTransition(
             DeliveryRouteStatus from,
             DeliveryRouteStatus to,
@@ -19,7 +26,6 @@ public interface DeliveryRouteTelemetry {
 
     void recordNavigationHandoff(
             long routeRevision,
-            String navigationId,
             String kind,
             String resultCode
     );

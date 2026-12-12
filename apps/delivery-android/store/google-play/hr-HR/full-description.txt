@@ -1,5 +1,7 @@
-Gredice Dostava je pilot-aplikacija za zatvoreno testiranje podrške u sustavu Android Auto.
+Gredice Dostava pomaže dostavljačima Gredica da u sustavu Android Auto pronađu sljedeću stanicu svoje rute. Za pristup je potreban ovlašteni račun.
 
-Na zaslonu vozila prikazuje dvije ogledne stanice na području Zagreba, bez podataka stvarnih kupaca. Odabirom stanice lokacija se otvara u zadanoj navigacijskoj aplikaciji vozača.
+Prije vožnje na telefonu odaberite Poveži Android Auto i prijavite se. Na zaslonu vozila prikazuju se trenutačna stanica i sljedeće dostupne stanice preuzimanja ili dostave. Uz adresu možete vidjeti procjenu trajanja puta, vremena dolaska ili udaljenosti.
 
-Aplikacija ne pruža vlastite upute za skretanje, ne prati lokaciju vozača i ne mijenja stanje dostave. Namijenjena je isključivo odobrenim testerima za provjeru prikaza stanica i sigurnog prijelaza u navigaciju u vozilu.
+Odaberite Navigacija za otvaranje jedne stanice u zadanoj aplikaciji za navigaciju. Ta aplikacija daje upute za vožnju. Kada se vratite u Gredice Dostavu, popis se osvježava. Za brži povratak možete omogućiti obavijest o aktivnoj ruti. Prikaz obavijesti ovisi o vozilu i postavkama telefona.
+
+Otvaranje navigacije ne potvrđuje dolazak ni dostavu. Za skeniranje, potvrdu dostave i ostale radnje otvorite dostavu na telefonu kada se sigurno zaustavite.

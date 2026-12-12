@@ -6,6 +6,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.content.Intent;
+
+import androidx.car.app.CarContext;
+import androidx.car.app.HandshakeInfo;
+import androidx.car.app.OnDoneCallback;
+import androidx.test.annotation.UiThreadTest;
 
 import androidx.car.app.model.Item;
 import androidx.car.app.model.MessageTemplate;
@@ -34,6 +40,7 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public final class DeliveryStopsScreenInstrumentedTest {
     @Test
+    @UiThreadTest
     public void readyTemplateContainsOnlyCarSafeRowsAndActions() {
         FakeRepository repository = new FakeRepository(readyState(DeliveryRouteStatus.READY));
         PlaceListMapTemplate template = (PlaceListMapTemplate) screen(repository)
@@ -63,6 +70,7 @@ public final class DeliveryStopsScreenInstrumentedTest {
     }
 
     @Test
+    @UiThreadTest
     public void staleAndSignedOutStatesHaveDeterministicMessagesWithoutActions() {
         FakeRepository staleRepository = new FakeRepository(
                 readyState(DeliveryRouteStatus.STALE_OFFLINE)
@@ -93,6 +101,7 @@ public final class DeliveryStopsScreenInstrumentedTest {
     }
 
     @Test
+    @UiThreadTest
     public void loadingUsesTheHostLoadingTemplate() {
         FakeRepository repository = new FakeRepository(new DeliveryRouteViewState(
                 DeliveryRouteStatus.LOADING,
@@ -110,6 +119,7 @@ public final class DeliveryStopsScreenInstrumentedTest {
     }
 
     @Test
+    @UiThreadTest
     public void remainingOfflineErrorAndContractStatesAreDeterministic() {
         PlaceListMapTemplate freshOffline = (PlaceListMapTemplate) screen(
                 new FakeRepository(readyState(DeliveryRouteStatus.FRESH_OFFLINE))
@@ -159,6 +169,7 @@ public final class DeliveryStopsScreenInstrumentedTest {
     }
 
     @Test
+    @UiThreadTest
     public void testControllerDrivesStartResumeAndDestroyLifecycleRefreshes() {
         FakeRepository repository = new FakeRepository(readyState(DeliveryRouteStatus.READY));
         ScreenController controller = screen(repository);
@@ -172,40 +183,37 @@ public final class DeliveryStopsScreenInstrumentedTest {
 
     @Test
     public void returningFromForegroundNavigationRefreshesServerSelectedCurrentStop() {
-        FakeRepository repository = new FakeRepository(
-                readyState(DeliveryRouteStatus.READY)
-        );
-        ScreenController controller = screen(repository);
-        controller.moveToState(Lifecycle.State.RESUMED);
-
-        repository.state = new DeliveryRouteViewState(
-                DeliveryRouteStatus.READY,
-                Collections.singletonList(stop(
-                        2,
-                        true,
-                        "pickup",
-                        "Preuzimanje 2"
-                )),
-                "route:opaque",
-                8L,
-                "session:opaque",
-                null
-        );
-        controller.moveToState(Lifecycle.State.CREATED);
-        controller.moveToState(Lifecycle.State.RESUMED);
-
-        PlaceListMapTemplate returned = (PlaceListMapTemplate) controller
-                .getScreen()
-                .onGetTemplate();
-        assertEquals("Preuzimanje 2", row(returned, 0).getTitle().toString());
-        assertTrue(
-                row(returned, 0).getTexts().get(0).toString()
-                        .startsWith("Trenutačna stanica · ")
-        );
-        assertTrue(repository.refreshCount >= 4);
+        FakeRepository repository = new FakeRepository(readyState(DeliveryRouteStatus.READY));
+        java.util.concurrent.atomic.AtomicReference<ScreenController> screen =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        runner.runOnMainSync(() -> {
+            ScreenController controller = screen(repository);
+            screen.set(controller);
+            controller.moveToState(Lifecycle.State.RESUMED);
+            controller.moveToState(Lifecycle.State.CREATED);
+            repository.state = new DeliveryRouteViewState(
+                    DeliveryRouteStatus.READY, Collections.singletonList(
+                            stop(2, true, "pickup", "Preuzimanje 2")
+                    ), "route:opaque", 8L, "session:opaque", null
+            );
+            controller.moveToState(Lifecycle.State.RESUMED);
+            assertTrue(((PlaceListMapTemplate) controller.getScreen().onGetTemplate()).isLoading());
+        });
+        runner.waitForIdleSync();
+        runner.runOnMainSync(() -> {
+            PlaceListMapTemplate returned =
+                    (PlaceListMapTemplate) screen.get().getScreen().onGetTemplate();
+            assertEquals("Preuzimanje 2", row(returned, 0).getTitle().toString());
+            assertTrue(row(returned, 0).getTexts().get(0).toString()
+                    .startsWith("Trenutačna stanica · "));
+            assertTrue(repository.refreshCount >= 4);
+            screen.get().moveToState(Lifecycle.State.DESTROYED);
+        });
     }
 
     @Test
+    @UiThreadTest
     public void quickReturnRequestsAnImmediateRootRefresh() {
         FakeRepository repository = new FakeRepository(
                 readyState(DeliveryRouteStatus.READY)
@@ -217,9 +225,38 @@ public final class DeliveryStopsScreenInstrumentedTest {
         assertEquals(1, repository.refreshCount);
     }
 
+    @Test
+    @UiThreadTest
+    public void oldDelegatesCannotLaunchAfterExpiryOrRouteChangeAndTapsAreDebounced() {
+        FakeRepository repository = new FakeRepository(readyState(DeliveryRouteStatus.READY));
+        DeliveryStopsScreen root = (DeliveryStopsScreen) screen(repository).getScreen();
+        TestCarContext car = (TestCarContext) root.getCarContext();
+        Row oldRow = row((PlaceListMapTemplate) root.onGetTemplate(), 0);
+        repository.state = readyState(DeliveryRouteStatus.STALE_OFFLINE);
+        oldRow.getOnClickDelegate().sendClick(new OnDoneCallback() { });
+        repository.state = new DeliveryRouteViewState(
+                DeliveryRouteStatus.READY, Collections.singletonList(
+                        stop(2, true, "pickup", "Preuzimanje 2")
+                ), "route:opaque", 8L, "session:opaque", null
+        );
+        oldRow.getOnClickDelegate().sendClick(new OnDoneCallback() { });
+        assertTrue(car.getStartCarAppIntents().isEmpty());
+
+        Row current = row((PlaceListMapTemplate) root.onGetTemplate(), 0);
+        current.getOnClickDelegate().sendClick(new OnDoneCallback() { });
+        current.getOnClickDelegate().sendClick(new OnDoneCallback() { });
+        assertEquals(1, car.getStartCarAppIntents().size());
+        Intent intent = car.getStartCarAppIntents().get(0);
+        assertEquals(CarContext.ACTION_NAVIGATE, intent.getAction());
+        assertEquals("geo:45.802000,16.002000", intent.getDataString());
+        assertTrue(intent.getComponent() == null && intent.getPackage() == null);
+        assertTrue(intent.getExtras() == null || intent.getExtras().isEmpty());
+    }
+
     private ScreenController screen(FakeRepository repository) {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         TestCarContext carContext = TestCarContext.createCarContext(context);
+        carContext.updateHandshakeInfo(new HandshakeInfo("test.host", 1));
         return new ScreenController(new DeliveryStopsScreen(
                 carContext,
                 repository,
@@ -294,6 +331,7 @@ public final class DeliveryStopsScreenInstrumentedTest {
         @Override
         public void refresh(RefreshCallback onComplete) {
             refreshCount += 1;
+            onComplete.onComplete(false);
         }
 
         @Override
@@ -326,7 +364,6 @@ public final class DeliveryStopsScreenInstrumentedTest {
         @Override
         public void recordNavigationHandoff(
                 long routeRevision,
-                String navigationId,
                 String kind,
                 String resultCode
         ) { }

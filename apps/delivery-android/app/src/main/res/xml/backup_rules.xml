@@ -9,4 +9,7 @@
     <exclude
         domain="sharedpref"
         path="delivery_navigation_handoff.xml" />
+    <exclude
+        domain="sharedpref"
+        path="active_route_return_notification.xml" />
 </full-backup-content>
