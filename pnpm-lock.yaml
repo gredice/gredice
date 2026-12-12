@@ -249,8 +249,8 @@ importers:
         specifier: 3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.1.0
+        version: 1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@scalar/api-reference-react':
         specifier: 0.9.100
         version: 0.9.100(@oxc-project/types@0.160.0)(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(esbuild@0.28.2)(jwt-decode@4.0.0)(lightningcss@1.33.0)(oxc-parser@0.155.0)(qrcode@1.5.4)(react@19.3.1)(rolldown@1.3.4)(supports-color@10.2.2)(tailwindcss@4.3.5)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
@@ -448,8 +448,8 @@ importers:
         specifier: 3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.1.0
+        version: 1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@retusha/inline-editor':
         specifier: file:vendor/retusha-inline-editor-0.1.0.tgz
         version: file:apps/app/vendor/retusha-inline-editor-0.1.0.tgz(react@19.3.1)
@@ -713,8 +713,8 @@ importers:
         specifier: 3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.1.0
+        version: 1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@posthog/react':
         specifier: 1.11.3
         version: 1.11.3(@types/react@19.3.3)(posthog-js@1.456.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
@@ -825,8 +825,8 @@ importers:
         specifier: 3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.1.0
+        version: 1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/functions':
         specifier: 3.12.0
         version: 3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3)
@@ -924,8 +924,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/js
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.23.1))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.1.0
+        version: 1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.23.1))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/analytics':
         specifier: 2.0.1
         version: 2.0.1(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)(vue@3.5.46(typescript@7.0.2))
@@ -1137,8 +1137,8 @@ importers:
         specifier: 3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.1.0
+        version: 1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/blob':
         specifier: 2.9.0
         version: 2.9.0
@@ -1897,8 +1897,8 @@ importers:
         specifier: workspace:*
         version: link:../js
       '@posthog/next':
-        specifier: 0.11.1
-        version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.23.1))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 1.1.0
+        version: 1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.23.1))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@shadcn/react':
         specifier: 0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
@@ -4234,14 +4234,18 @@ packages:
   '@posthog/browser-common@0.15.5':
     resolution: {integrity: sha512-Dvh6Tr4mHyGxHr7DYjvrJA1tdMx2Eg2SZplzTzAtslLWuU3+/AjE1xUs6EVCeEO19OPQtG7C7P18p2kSCgILUA==}
 
-  '@posthog/core@1.69.2':
-    resolution: {integrity: sha512-toMfPKklwLW+a4ZY3/EzM3GNMVXmk2ylGb8NPJXRH4igXMoI8wgNL2jqXOiglWAXqFBLZGYFN1oQx6LVmUTxTg==}
+  '@posthog/browser-common@0.16.4':
+    resolution: {integrity: sha512-XmaiMUa85PZ88P+l65oWxJKF7TTmJBgS7/+u7hlWopvhoN15UxrCZ1zlFAJxKQ3CfLHLm7f6OALOJj/GuiRlfw==}
 
   '@posthog/core@1.71.5':
     resolution: {integrity: sha512-Pb4naVWUO6EwdlB1PkBp0sQxQVCTFPCYD1uHIktlIOWbsiwxz85KyHjrGMaj80evf6H4dC7IJXXMQMXi0jInSQ==}
 
-  '@posthog/next@0.11.1':
-    resolution: {integrity: sha512-eRGeG2Z2WD2+BzS174zJT9l+CWnXZE1fz1n1gA3dHxDFC0ZkRHHWgeyFyZfd5c6n8zs9tNPZ44q3VXUQaxy8IA==}
+  '@posthog/core@1.73.0':
+    resolution: {integrity: sha512-6yTdmJndp9E5xWzjOeuLErAFlxvEdQQGwgnmXcZKx/lAwrULKVYNLYGmVtYU1oaCQystfnP92lUdxHDANlQc0A==}
+
+  '@posthog/next@1.1.0':
+    resolution: {integrity: sha512-dC8lPDKqk9O+14T2GWbtxiJgdYd3pYJ+XVkc5/9ld1GIy9wHn7Z1SvlscqmuX1juI9K8tkmL/PnTE+Urfms3yg==}
+    engines: {node: '>=22.22.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
       '@vercel/functions': '>=1.0.0'
@@ -4264,11 +4268,11 @@ packages:
       '@types/react':
         optional: true
 
-  '@posthog/types@1.427.0':
-    resolution: {integrity: sha512-2RPVfuGIx0iys78mTOcfdzN7/w7AM1Ak3yu9++4/FonPf08mwGqDkJjThz2dA/34666ToNw5Q4fZoFdgvfNUHw==}
-
   '@posthog/types@1.428.1':
     resolution: {integrity: sha512-Aq35UVDX/fUIlsfIYtau18Rn10ZCcNy9fEwkED6GfsvCjYn+VGE1EtXj/qZN+3RmBkltBxRAzNw2XTXgxuXD7Q==}
+
+  '@posthog/types@1.428.2':
+    resolution: {integrity: sha512-Kq5nLcQ6BZIaDms7hvKYBePVopuCaivYCVu0OWxjRetjav0jjoiYGLMJkRYd5rNDnmYhEoeQ3GWdVdK9z3u0pw==}
 
   '@preact/signals-core@1.14.4':
     resolution: {integrity: sha512-HNB6HYeYKhQbJ1aKl+YRjrS4+QWHLKX6qKoUsfS/m0vqzsVaEBiZiaKbG/e+NKk2ch5ALQr/ihWaMHxiCuuWHA==}
@@ -8648,14 +8652,28 @@ packages:
       react:
         optional: true
 
-  posthog-node@5.63.1:
-    resolution: {integrity: sha512-CwJ1JEbFYtXYf8rctJdQy8S61bGNenqf1lBd5xw9z6MGMlfRwtWRrs96D3I3yV5MzKPctyGp0wPtYSTECBcLbQ==}
-    engines: {node: ^20.20.0 || >=22.22.0}
+  posthog-js@1.458.8:
+    resolution: {integrity: sha512-h7f7l+j9ZpiOhmPuufwHTtLBeWoJLhtla9T9P4D0moJ6ciHNcBWay/s0rF5uWaNxo0h/L2tbmMbrmJIroFm0lw==}
+    peerDependencies:
+      '@types/react': 19.3.3
+      react: 19.3.1
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+      react:
+        optional: true
+
+  posthog-node@6.9.0:
+    resolution: {integrity: sha512-I8q83yJofzI/dRCEO02T4oW6OTYGBfDi3psjTKOfupHzH7CaSD27oaw0Rk9BIw8d2J3U3Z0zef4xtODDZWSYZQ==}
+    engines: {node: '>=22.22.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.2.0
+      '@react-email/render': ^2.1.0
       rxjs: ^7.0.0
     peerDependenciesMeta:
       '@opentelemetry/api':
+        optional: true
+      '@react-email/render':
         optional: true
       rxjs:
         optional: true
@@ -12444,21 +12462,32 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@posthog/core@1.69.2':
+  '@posthog/browser-common@0.16.4':
     dependencies:
-      '@posthog/types': 1.427.0
+      '@posthog/core': 1.73.0
+      '@posthog/types': 1.428.2
+      dompurify: 3.5.1
+      fflate: 0.4.9
+      preact: 10.29.8
+    transitivePeerDependencies:
+      - preact-render-to-string
 
   '@posthog/core@1.71.5':
     dependencies:
       '@posthog/types': 1.428.1
 
-  '@posthog/next@0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@posthog/core@1.73.0':
     dependencies:
-      '@posthog/core': 1.69.2
-      '@posthog/react': 1.11.3(@types/react@19.3.3)(posthog-js@1.456.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
+      '@posthog/types': 1.428.2
+
+  '@posthog/next@1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@posthog/browser-common': 0.15.5
+      '@posthog/core': 1.71.5
+      '@posthog/react': 1.11.3(@types/react@19.3.3)(posthog-js@1.458.8(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       next: 16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
-      posthog-js: 1.456.7(@types/react@19.3.3)(react@19.3.1)
-      posthog-node: 5.63.1(@opentelemetry/api@1.10.0)
+      posthog-js: 1.458.8(@types/react@19.3.3)(react@19.3.1)
+      posthog-node: 6.9.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       server-only: 0.0.1
@@ -12466,17 +12495,19 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       '@vercel/functions': 3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3)
     transitivePeerDependencies:
+      - '@react-email/render'
       - '@types/react'
       - preact-render-to-string
       - rxjs
 
-  '@posthog/next@0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.23.1))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@posthog/next@1.1.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.23.1))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@posthog/core': 1.69.2
-      '@posthog/react': 1.11.3(@types/react@19.3.3)(posthog-js@1.456.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
+      '@posthog/browser-common': 0.15.5
+      '@posthog/core': 1.71.5
+      '@posthog/react': 1.11.3(@types/react@19.3.3)(posthog-js@1.458.8(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       next: 16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
-      posthog-js: 1.456.7(@types/react@19.3.3)(react@19.3.1)
-      posthog-node: 5.63.1(@opentelemetry/api@1.10.0)
+      posthog-js: 1.458.8(@types/react@19.3.3)(react@19.3.1)
+      posthog-node: 6.9.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       server-only: 0.0.1
@@ -12484,6 +12515,7 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       '@vercel/functions': 3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.23.1)
     transitivePeerDependencies:
+      - '@react-email/render'
       - '@types/react'
       - preact-render-to-string
       - rxjs
@@ -12495,9 +12527,16 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@posthog/types@1.427.0': {}
+  '@posthog/react@1.11.3(@types/react@19.3.3)(posthog-js@1.458.8(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      posthog-js: 1.458.8(@types/react@19.3.3)(react@19.3.1)
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   '@posthog/types@1.428.1': {}
+
+  '@posthog/types@1.428.2': {}
 
   '@preact/signals-core@1.14.4': {}
 
@@ -17529,11 +17568,30 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  posthog-node@5.63.1(@opentelemetry/api@1.10.0):
+  posthog-js@1.458.8(@types/react@19.3.3)(react@19.3.1):
     dependencies:
-      '@posthog/core': 1.69.2
+      '@posthog/browser-common': 0.16.4
+      '@posthog/core': 1.73.0
+      '@posthog/types': 1.428.2
+      core-js: 3.50.0
+      dompurify: 3.5.1
+      fflate: 0.4.9
+      preact: 10.29.8
+      query-selector-shadow-dom: 1.0.1
+      web-vitals: 6.2.2
+      web-vitals-soft-navs: web-vitals@6.2.1
+    optionalDependencies:
+      '@types/react': 19.3.3
+      react: 19.3.1
+    transitivePeerDependencies:
+      - preact-render-to-string
+
+  posthog-node@6.9.0(@opentelemetry/api@1.10.0)(@react-email/render@2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
+    dependencies:
+      '@posthog/core': 1.73.0
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
+      '@react-email/render': 2.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   postject@1.0.0-alpha.6:
     dependencies:

@@ -19,7 +19,7 @@
     },
     "dependencies": {
         "@gredice/js": "workspace:*",
-        "@posthog/next": "0.11.1",
+        "@posthog/next": "1.1.0",
         "@vercel/analytics": "2.0.1",
         "flags": "4.6.1",
         "next": "16.5.0",
