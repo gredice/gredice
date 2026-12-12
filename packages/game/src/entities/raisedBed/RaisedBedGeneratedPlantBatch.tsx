@@ -28,13 +28,11 @@ import {
     MAX_PLANT_GENERATION,
     type PlantDefinition,
 } from '../../generators/plant/lib/plant-definitions';
-import {
-    getPlantLeafGeometryTriangleCount,
-    type PlantLeafGeometryDetail,
-} from '../../generators/plant/lib/plantLeafGeometry';
+import { getPlantLeafGeometryTriangleCount } from '../../generators/plant/lib/plantLeafGeometry';
 import type { PlantLodLevel } from '../../generators/plant/lib/plantLod';
 import { buildApproximatePlantLodSummary } from '../../generators/plant/lib/plantLodSummary';
 import { getPlantBillboardPrimitiveTriangleCount } from '../../generators/plant/lib/plantMidBillboardMaterial';
+import type { PlantGeometryDetail } from '../../generators/plant/lib/plantPartRendering';
 import {
     getGeneratedPlantShaderPrewarmLifecycleStatus,
     getGeneratedPlantShaderProgramDiagnostics,
@@ -79,7 +77,7 @@ interface RaisedBedGeneratedPlantBatchProps {
     flowerGrowth?: number;
     fruitGrowth?: number;
     instances: RaisedBedGeneratedPlantBatchInstance[];
-    leafGeometryDetail?: PlantLeafGeometryDetail;
+    geometryDetail?: PlantGeometryDetail;
     lodLevel?: PlantLodLevel;
     showFlowers?: boolean;
     showProduce?: boolean;
@@ -114,11 +112,11 @@ type GeneratedPackedPlantRenderChunk = GeneratedPackedPlantRenderTask & {
 function RaisedBedDetailedPlantBatch({
     batchedData,
     definition,
-    leafGeometryDetail,
+    geometryDetail,
 }: {
     batchedData: PackedPlantRenderData;
     definition: PlantDefinition;
-    leafGeometryDetail: PlantLeafGeometryDetail;
+    geometryDetail: PlantGeometryDetail;
 }) {
     const gl = useThree((state) => state.gl);
     const swaySeed = `raised-bed:${definition.name}:near`;
@@ -174,8 +172,8 @@ function RaisedBedDetailedPlantBatch({
                 packed={batchedData.leaves}
                 type={definition.leaf.type}
                 castShadow={false}
-                geometryDetail={leafGeometryDetail}
-                debugName={`RaisedBedPlantLeaves:${definition.name}:${leafGeometryDetail}:count:${batchedData.leaves.count}`}
+                geometryDetail={geometryDetail}
+                debugName={`RaisedBedPlantLeaves:${definition.name}:${geometryDetail}:count:${batchedData.leaves.count}`}
             />
             {definition.flower.enabled && (
                 <Flowers
@@ -191,6 +189,7 @@ function RaisedBedDetailedPlantBatch({
                 <Vegetables
                     bounds={batchedData.bounds}
                     seed={swaySeed}
+                    geometryDetail={geometryDetail}
                     packed={batchedData.vegetables}
                     castShadow={false}
                 />
@@ -213,7 +212,7 @@ export function RaisedBedGeneratedPlantBatch({
     flowerGrowth = 1,
     fruitGrowth = 1,
     instances,
-    leafGeometryDetail = 'full',
+    geometryDetail = 'full',
     lodLevel = 'near',
     showFlowers = true,
     showProduce = true,
@@ -530,7 +529,7 @@ export function RaisedBedGeneratedPlantBatch({
                 leafCount *
                 getPlantLeafGeometryTriangleCount(
                     definition.leaf.type,
-                    leafGeometryDetail,
+                    geometryDetail,
                 );
             const flowerCount =
                 packedChunk.flowers.count / instanceIndexes.length;
@@ -563,7 +562,7 @@ export function RaisedBedGeneratedPlantBatch({
                 current.stems += stemCount;
                 current.leaves += leafCount;
                 current.compactLeafInstances +=
-                    leafGeometryDetail === 'compact' ? leafCount : 0;
+                    geometryDetail === 'compact' ? leafCount : 0;
                 current.leafTriangles += leafTriangleCount;
                 current.flowers += flowerCount;
                 current.produce += produceCount;
@@ -602,7 +601,7 @@ export function RaisedBedGeneratedPlantBatch({
     }, [
         definition.leaf.type,
         instances,
-        leafGeometryDetail,
+        geometryDetail,
         packedChunks,
         renderChunks,
         renderChunkSignature,
@@ -829,7 +828,7 @@ export function RaisedBedGeneratedPlantBatch({
                         key={chunk.key}
                         batchedData={chunk.data}
                         definition={definition}
-                        leafGeometryDetail={leafGeometryDetail}
+                        geometryDetail={geometryDetail}
                     />
                 ))}
                 <PlantBillboardBatch
@@ -850,7 +849,7 @@ export function RaisedBedGeneratedPlantBatch({
             <RaisedBedDetailedPlantBatch
                 batchedData={batchedData}
                 definition={definition}
-                leafGeometryDetail={leafGeometryDetail}
+                geometryDetail={geometryDetail}
             />
             <RaisedBedPlantShadowProxy
                 key="plant-shadow-proxy"

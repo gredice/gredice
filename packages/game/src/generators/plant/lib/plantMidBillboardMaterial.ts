@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
 import { plantInstanceBreathSpeedJitterGlsl } from '../../../scene/idleBreathing';
 import { cropLeafPalette } from './cropPalette';
 import { PLANT_FOLIAGE_UP_BEND } from './plantPartRendering';
@@ -413,19 +414,16 @@ export const midBillboardVertexShader = /* glsl */ `
     uniform float uBreathSpeed;
     uniform float uBreathPhase;
     uniform float uDepthBias;
-    uniform float uOpacity;
     uniform vec3 uTint;
     uniform vec4 uAccent;
     uniform float uAccentSeed;
 
     #ifdef USE_INSTANCING
         attribute vec3 instanceTint;
-        attribute float instanceOpacity;
         attribute float instanceSwayPhase;
         attribute vec4 instanceAccent;
     #endif
 
-    varying float vMidBillboardOpacity;
     varying vec2 vMidBillboardUv;
     varying vec3 vMidBillboardTint;
     varying vec4 vMidBillboardAccent;
@@ -436,7 +434,6 @@ export const midBillboardVertexShader = /* glsl */ `
         vec4 billboardCenter = vec4(0.0, 0.0, 0.0, 1.0);
         float swayPhase = uSwayPhase;
         float breathPhase = uBreathPhase;
-        vMidBillboardOpacity = uOpacity;
         vMidBillboardTint = uTint;
         vMidBillboardAccent = uAccent;
         vMidBillboardSeed = uAccentSeed;
@@ -446,7 +443,6 @@ export const midBillboardVertexShader = /* glsl */ `
             billboardCenter = instanceMatrix * billboardCenter;
             swayPhase += instanceSwayPhase;
             breathPhase += instanceSwayPhase;
-            vMidBillboardOpacity = instanceOpacity;
             vMidBillboardTint = instanceTint;
             vMidBillboardAccent = instanceAccent;
             vMidBillboardSeed = instanceSwayPhase;
@@ -555,7 +551,6 @@ export const midBillboardFragmentShader = /* glsl */ `
     uniform float uCapStrength;
     uniform vec3 uFoliageHighlight;
 
-    varying float vMidBillboardOpacity;
     varying vec2 vMidBillboardUv;
     varying vec3 vMidBillboardTint;
     varying vec4 vMidBillboardAccent;
@@ -697,7 +692,7 @@ export const midBillboardFragmentShader = /* glsl */ `
             coverage = max(coverage, smoothstep(-accentWidth, 0.0, accentEdge));
         }
 
-        // Every card draws twice (see plantCardPassMaterialProps): an opaque
+        // Every card draws twice (see createWebGlPlantCardMaterials): an opaque
         // pass that writes depth for the solid inside, so overlapping plants
         // sort per pixel, and a blended pass for the soft fringe outside it,
         // which lands on whatever is already behind. Neither pass writes
@@ -732,9 +727,32 @@ export const midBillboardFragmentShader = /* glsl */ `
                     (${PLANT_FOLIAGE_UP_BEND.toFixed(3)} * (1.0 - accent))
             );
         }
-        csm_DiffuseColor = vec4(color, vMidBillboardOpacity * coverage);
+        csm_DiffuseColor = vec4(color, coverage);
     }
 `;
+
+/**
+ * The opaque interior writes depth and the blended fringe does not. Use
+ * the same material factory at prewarm and at runtime. Feeding new uniforms
+ * through CSM.update would append another shader hash to the program key
+ * even though both passes still use exactly the same shader source.
+ */
+export function createWebGlPlantCardMaterials(
+    uniforms: Record<string, THREE.IUniform<unknown>>,
+) {
+    return [false, true].map(
+        (transparent) =>
+            new CustomShaderMaterial({
+                baseMaterial: THREE.MeshLambertMaterial,
+                depthWrite: !transparent,
+                fragmentShader: midBillboardFragmentShader,
+                side: THREE.FrontSide,
+                transparent,
+                uniforms,
+                vertexShader: midBillboardVertexShader,
+            }),
+    );
+}
 
 const plantBillboardFoliageHighlight = new THREE.Color(
     cropLeafPalette.highlight,

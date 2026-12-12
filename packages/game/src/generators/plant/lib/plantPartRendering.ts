@@ -1,3 +1,15 @@
+import type { GameQualityProfileTier } from '../../../scene/gameQuality';
+
+export type PlantGeometryDetail = 'compact' | 'full';
+
+export function resolvePlantGeometryDetail(
+    qualityTier: GameQualityProfileTier,
+): PlantGeometryDetail {
+    return qualityTier === 'low' || qualityTier === 'auto-constrained'
+        ? 'compact'
+        : 'full';
+}
+
 export function resolvePlantPartCastShadow(
     castShadow: boolean | undefined,
 ): boolean {

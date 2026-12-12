@@ -34,7 +34,6 @@ import { PLANT_FOLIAGE_UP_BEND } from './plantPartRendering';
 
 export type PlantCardUniforms = ReturnType<typeof usePlantSway> &
     ReturnType<typeof createPlantBillboardShapeUniforms> & {
-        uOpacity: IUniform<number>;
         uTint: IUniform<Color>;
     };
 
@@ -108,7 +107,7 @@ const cardSurface = wgslFn(
     `
 fn grediceCropCardSurface(
     coords: vec2f, shape: f32, capStrength: f32, tint: vec3f, highlight: vec3f, accent: vec4f,
-    aspect: f32, seed: f32, opacity: f32, view: mat4x4f, edgePass: f32
+    aspect: f32, seed: f32, view: mat4x4f, edgePass: f32
 ) -> mat4x4f {
     let point = coords * 2.0 - 1.0;
     var signedEdge = ${PLANT_BILLBOARD_DOT_FILL.toFixed(3)} - length(point);
@@ -143,7 +142,7 @@ fn grediceCropCardSurface(
     let normalDepth = sqrt(max(1.0 - dot(normalOffset, normalOffset), 0.0));
     var normal = normalize(vec3f(normalOffset, max(normalDepth, 0.35)));
     if (clump) { normal = normalize(normal + normalize(view[1].xyz) * (${PLANT_FOLIAGE_UP_BEND.toFixed(3)} * (1.0 - showAccent))); }
-    return mat4x4f(vec4f(color, opacity * coverage), vec4f(normal, 0), vec4f(0), vec4f(0));
+    return mat4x4f(vec4f(color, coverage), vec4f(normal, 0), vec4f(0), vec4f(0));
 }`,
     [silhouettes],
 );
@@ -232,9 +231,6 @@ export function createNativePlantCard(
                 ),
             ),
             seed: instanced ? varying(phase) : live(u.uAccentSeed),
-            opacity: instanced
-                ? varying(attribute('instanceOpacity', 'float'))
-                : live(u.uOpacity),
             view: cameraViewMatrix,
             edgePass: edgePass ? 1 : 0,
         }),

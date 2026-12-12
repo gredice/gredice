@@ -10,7 +10,6 @@ import {
     useRef,
 } from 'react';
 import * as THREE from 'three';
-import CSM from 'three-custom-shader-material';
 import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { useGameState } from '../../../useGameState';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
@@ -20,21 +19,20 @@ import {
     type PlantCardUniforms,
 } from '../lib/nativePlantBillboardMaterial';
 import {
-    createStaticInstancedBufferAttribute,
-    finalizeStaticInstanceMatrixUpload,
-    markStaticInstancedAttributeForUpload,
-} from '../lib/plantInstanceBuffers';
+    type BillboardInstanceItem,
+    createPlantBillboardInstances,
+    updatePlantBillboardInstances,
+} from '../lib/plantBillboardInstances';
 import type { PlantLodLevel } from '../lib/plantLod';
 import {
     createPlantBillboardShapeUniforms,
+    createWebGlPlantCardMaterials,
     getMidBillboardAccentCards,
     getMidBillboardSwayPhase,
     getPlantBillboardAccentSeed,
     getPlantBillboardClump,
     getPlantBillboardClumpAccent,
     midBillboardCardGeometry,
-    midBillboardFragmentShader,
-    midBillboardVertexShader,
     PLANT_BILLBOARD_SHAPE,
     type PlantBillboardCard,
     type PlantBillboardShape,
@@ -73,14 +71,6 @@ interface PlantBillboardBatchProps {
     billboards: PlantBillboardBatchItem[];
 }
 
-interface BillboardInstanceItem {
-    /** Produce dots painted into a far clump: albedo and packed layout. */
-    accent: THREE.Vector4;
-    color: THREE.Color;
-    matrix: THREE.Matrix4;
-    swayPhase: number;
-}
-
 interface PlantBillboardAccent {
     color: string;
     /** Dot layout seed; batched cards take it from the sway phase instead. */
@@ -95,28 +85,6 @@ interface BillboardInstanceMeshProps {
     shape: PlantBillboardShape;
     swaySeed: string;
 }
-
-const BILLBOARD_IDENTITY_QUATERNION = new THREE.Quaternion();
-
-/**
- * Every plant card draws in two passes over the same triangles (the card
- * geometry has one draw group per pass). The opaque pass draws the solid
- * inside and writes depth, so neighbouring plants overlap correctly whatever
- * order their instances are drawn in. The blended pass draws only the soft
- * fringe outside the outline, without writing depth, so a card's edge never
- * hides the plant behind it. Both are lit by the scene like the 3D plant.
- */
-const plantCardSharedMaterialProps = {
-    baseMaterial: THREE.MeshLambertMaterial,
-    fragmentShader: midBillboardFragmentShader,
-    side: THREE.FrontSide,
-    vertexShader: midBillboardVertexShader,
-} as const;
-
-const plantCardPassMaterialProps = [
-    { ...plantCardSharedMaterialProps, depthWrite: true, transparent: false },
-    { ...plantCardSharedMaterialProps, depthWrite: false, transparent: true },
-] as const;
 
 function PlantCardMaterials({
     instanced = false,
@@ -133,37 +101,22 @@ function PlantCardMaterials({
                       createNativePlantCard(uniforms, instanced, false),
                       createNativePlantCard(uniforms, instanced, true),
                   ]
-                : null,
+                : createWebGlPlantCardMaterials(uniforms),
         [instanced, native, uniforms],
     );
     useEffect(
         () => () => {
-            for (const material of materials ?? []) material.dispose();
+            for (const material of materials) material.dispose();
         },
         [materials],
     );
-    if (materials) {
-        return (
-            <>
-                {materials.map((material, pass) => (
-                    <primitive
-                        key={material.name}
-                        attach={`material-${pass}`}
-                        object={material}
-                    />
-                ))}
-            </>
-        );
-    }
     return (
         <>
-            {plantCardPassMaterialProps.map((props, pass) => (
-                <CSM
-                    // One material per draw group of the card geometry.
-                    key={props.transparent ? 'edge' : 'solid'}
+            {materials.map((material, pass) => (
+                <primitive
+                    key={material.uuid}
                     attach={`material-${pass}`}
-                    {...props}
-                    uniforms={uniforms}
+                    object={material}
                 />
             ))}
         </>
@@ -230,50 +183,6 @@ function getFarClumpAccent(
     };
 }
 
-function createBillboardItem({
-    accent,
-    card,
-    color,
-    position,
-    scale,
-    swayPosition,
-}: {
-    accent?: PlantBillboardAccent;
-    card: PlantBillboardCard;
-    color: string;
-    position: readonly [number, number, number];
-    scale: number;
-    swayPosition?: readonly [number, number, number];
-}) {
-    const accentColor = new THREE.Color(accent?.color ?? '#ffffff');
-    return {
-        accent: new THREE.Vector4(
-            accentColor.r,
-            accentColor.g,
-            accentColor.b,
-            accent?.value ?? 0,
-        ),
-        color: new THREE.Color(color),
-        matrix: new THREE.Matrix4().compose(
-            new THREE.Vector3(
-                position[0] + card.centerX * scale,
-                position[1] + card.centerY * scale,
-                position[2],
-            ),
-            BILLBOARD_IDENTITY_QUATERNION,
-            new THREE.Vector3(
-                card.halfWidth * scale,
-                card.halfHeight * scale,
-                1,
-            ),
-        ),
-        swayPhase:
-            swayPosition === undefined
-                ? 0
-                : getMidBillboardSwayPhase(swayPosition),
-    } satisfies BillboardInstanceItem;
-}
-
 function BillboardInstanceMesh({
     animate = true,
     debugName,
@@ -283,21 +192,8 @@ function BillboardInstanceMesh({
 }: BillboardInstanceMeshProps) {
     const meshRef = useRef<THREE.InstancedMesh | null>(null);
     const instanceCapacity = items.length;
-    const geometry = useMemo(() => midBillboardCardGeometry.clone(), []);
-    const tintAttribute = useMemo(
-        () => createStaticInstancedBufferAttribute(instanceCapacity, 3),
-        [instanceCapacity],
-    );
-    const swayPhaseAttribute = useMemo(
-        () => createStaticInstancedBufferAttribute(instanceCapacity, 1),
-        [instanceCapacity],
-    );
-    const opacityAttribute = useMemo(
-        () => createStaticInstancedBufferAttribute(instanceCapacity, 1),
-        [instanceCapacity],
-    );
-    const accentAttribute = useMemo(
-        () => createStaticInstancedBufferAttribute(instanceCapacity, 4),
+    const instances = useMemo(
+        () => createPlantBillboardInstances(instanceCapacity),
         [instanceCapacity],
     );
     const swayUniforms = usePlantSway(swaySeed, {
@@ -309,17 +205,12 @@ function BillboardInstanceMesh({
         () => ({
             ...swayUniforms,
             ...createPlantBillboardShapeUniforms(shape),
-            uOpacity: { value: 1 },
             uTint: { value: new THREE.Color('#ffffff') },
         }),
         [shape, swayUniforms],
     );
     usePlantInstanceBufferMetrics({
-        extraAllocatedBytes:
-            tintAttribute.array.byteLength +
-            swayPhaseAttribute.array.byteLength +
-            opacityAttribute.array.byteLength +
-            accentAttribute.array.byteLength,
+        extraAllocatedBytes: instances.data.array.byteLength,
         kind: 'billboard',
         liveCount: items.length,
         meshRef,
@@ -331,54 +222,16 @@ function BillboardInstanceMesh({
             return;
         }
 
-        mesh.geometry.setAttribute('instanceTint', tintAttribute);
-        mesh.geometry.setAttribute('instanceOpacity', opacityAttribute);
-        mesh.geometry.setAttribute('instanceSwayPhase', swayPhaseAttribute);
-        mesh.geometry.setAttribute('instanceAccent', accentAttribute);
-        items.forEach((item, index) => {
-            mesh.setMatrixAt(index, item.matrix);
-            tintAttribute.setXYZ(
-                index,
-                item.color.r,
-                item.color.g,
-                item.color.b,
-            );
-            opacityAttribute.setX(index, 1);
-            swayPhaseAttribute.setX(index, item.swayPhase);
-            accentAttribute.setXYZW(
-                index,
-                item.accent.x,
-                item.accent.y,
-                item.accent.z,
-                item.accent.w,
-            );
-        });
-        finalizeStaticInstanceMatrixUpload(mesh, items.length);
-        markStaticInstancedAttributeForUpload(tintAttribute, items.length);
-        markStaticInstancedAttributeForUpload(opacityAttribute, items.length);
-        markStaticInstancedAttributeForUpload(swayPhaseAttribute, items.length);
-        markStaticInstancedAttributeForUpload(accentAttribute, items.length);
-        mesh.computeBoundingBox();
-        mesh.computeBoundingSphere();
-    }, [
-        accentAttribute,
-        items,
-        opacityAttribute,
-        swayPhaseAttribute,
-        tintAttribute,
-    ]);
+        updatePlantBillboardInstances(mesh, instances, items);
+    }, [instances, items]);
 
-    useLayoutEffect(() => () => geometry.dispose(), [geometry]);
-
-    if (items.length === 0) {
-        return null;
-    }
+    useLayoutEffect(() => () => instances.geometry.dispose(), [instances]);
 
     return (
         <instancedMesh
             ref={meshRef}
             name={debugName}
-            args={[geometry, undefined, instanceCapacity]}
+            args={[instances.geometry, undefined, instanceCapacity]}
             frustumCulled={false}
         >
             <PlantCardMaterials instanced uniforms={uniforms} />
@@ -401,19 +254,17 @@ export function PlantBillboardBatch({
         () =>
             billboards
                 .filter(({ summary }) => level === 'far' || summary.hasFoliage)
-                .map(({ position, scale, summary }) =>
-                    createBillboardItem({
-                        accent:
-                            level === 'far'
-                                ? getFarClumpAccent(summary)
-                                : undefined,
-                        card: getPlantBillboardClump(summary),
-                        color: getClumpColor(summary),
-                        position,
-                        scale,
-                        swayPosition: position,
-                    }),
-                ),
+                .map(({ position, scale, summary }) => ({
+                    accent:
+                        level === 'far'
+                            ? getFarClumpAccent(summary)
+                            : undefined,
+                    card: getPlantBillboardClump(summary),
+                    color: getClumpColor(summary),
+                    position,
+                    scale,
+                    swayPhase: getMidBillboardSwayPhase(position),
+                })),
         [billboards, level],
     );
     const stemItems = useMemo(
@@ -421,38 +272,34 @@ export function PlantBillboardBatch({
             level === 'mid'
                 ? billboards
                       .filter(({ summary }) => !summary.hasFoliage)
-                      .map(({ position, scale, summary }) =>
-                          createBillboardItem({
-                              card: getStemCard(summary),
-                              color: summary.stemColor,
-                              position,
-                              scale,
-                          }),
-                      )
+                      .map(({ position, scale, summary }) => ({
+                          card: getStemCard(summary),
+                          color: summary.stemColor,
+                          swayPhase: 0,
+                          position,
+                          scale,
+                      }))
                 : [],
         [billboards, level],
     );
     const accentItems = useMemo(
         () =>
             level === 'mid'
-                ? billboards.flatMap(({ position, scale, summary }) =>
-                      summary.accentColor
-                          ? getMidBillboardAccentCards(
-                                summary,
-                                // The far clump lays its dots out with the
-                                // same value, its instanceSwayPhase.
-                                getMidBillboardSwayPhase(position),
-                            ).map((card) =>
-                                createBillboardItem({
-                                    card,
-                                    color: summary.accentColor ?? '#ffffff',
-                                    position,
-                                    scale,
-                                    swayPosition: position,
-                                }),
-                            )
-                          : [],
-                  )
+                ? billboards.flatMap(({ position, scale, summary }) => {
+                      const color = summary.accentColor;
+                      if (!color) return [];
+                      // The far clump lays its dots out with this same phase.
+                      const swayPhase = getMidBillboardSwayPhase(position);
+                      return getMidBillboardAccentCards(summary, swayPhase).map(
+                          (card) => ({
+                              card,
+                              color,
+                              position,
+                              scale,
+                              swayPhase,
+                          }),
+                      );
+                  })
                 : [],
         [billboards, level],
     );
@@ -475,25 +322,31 @@ export function PlantBillboardBatch({
 
     return (
         <group name={`${debugName}:mid:count:${billboards.length}`}>
-            <BillboardInstanceMesh
-                animate={false}
-                debugName={`${debugName}:mid:stems:${stemItems.length}`}
-                items={stemItems}
-                shape={PLANT_BILLBOARD_SHAPE.stem}
-                swaySeed={`${debugName}:mid:stems`}
-            />
-            <BillboardInstanceMesh
-                debugName={`${debugName}:mid:foliage:${clumpItems.length}`}
-                items={clumpItems}
-                shape={PLANT_BILLBOARD_SHAPE.clump}
-                swaySeed={`${debugName}:mid`}
-            />
-            <BillboardInstanceMesh
-                debugName={`${debugName}:mid:accents:${accentItems.length}`}
-                items={accentItems}
-                shape={PLANT_BILLBOARD_SHAPE.dot}
-                swaySeed={`${debugName}:mid`}
-            />
+            {stemItems.length > 0 && (
+                <BillboardInstanceMesh
+                    animate={false}
+                    debugName={`${debugName}:mid:stems:${stemItems.length}`}
+                    items={stemItems}
+                    shape={PLANT_BILLBOARD_SHAPE.stem}
+                    swaySeed={`${debugName}:mid:stems`}
+                />
+            )}
+            {clumpItems.length > 0 && (
+                <BillboardInstanceMesh
+                    debugName={`${debugName}:mid:foliage:${clumpItems.length}`}
+                    items={clumpItems}
+                    shape={PLANT_BILLBOARD_SHAPE.clump}
+                    swaySeed={`${debugName}:mid`}
+                />
+            )}
+            {accentItems.length > 0 && (
+                <BillboardInstanceMesh
+                    debugName={`${debugName}:mid:accents:${accentItems.length}`}
+                    items={accentItems}
+                    shape={PLANT_BILLBOARD_SHAPE.dot}
+                    swaySeed={`${debugName}:mid`}
+                />
+            )}
         </group>
     );
 }
@@ -530,7 +383,6 @@ function PlantCardMesh({
                           value: accentValue,
                       },
             ),
-            uOpacity: { value: 1 },
             uTint: { value: new THREE.Color(color) },
         }),
         [accentColor, accentSeed, accentValue, color, shape, swayUniforms],

@@ -29,7 +29,9 @@ export function createStaticInstancedBufferAttribute(
 }
 
 export function markStaticInstancedAttributeForUpload(
-    attribute: THREE.InstancedBufferAttribute,
+    attribute:
+        | THREE.InstancedBufferAttribute
+        | THREE.InstancedInterleavedBuffer,
     liveCount: number,
 ) {
     assertNonNegativeInteger(liveCount, 'Plant instance-buffer live count');
@@ -46,7 +48,9 @@ export function markStaticInstancedAttributeForUpload(
 
     attribute.setUsage(THREE.StaticDrawUsage);
     attribute.clearUpdateRanges();
-    const componentCount = liveCount * attribute.itemSize;
+    const componentCount =
+        liveCount *
+        ('stride' in attribute ? attribute.stride : attribute.itemSize);
     if (componentCount > 0) {
         attribute.addUpdateRange(0, componentCount);
     }
