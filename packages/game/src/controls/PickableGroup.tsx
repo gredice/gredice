@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { Plane, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { BlockMovePointer } from '../blockOptions/blockEditingState';
 import {
     type ActiveDragPreviewTarget,
@@ -297,6 +298,7 @@ function PickableGroupContent({
     const pointerVector = useRef(new Vector2());
     const currentStackHeight = getStackHeight(blocksData, stack, block);
 
+    const snowContacts = useSnowContacts();
     const effectsAudioMixer = useGameState((state) => state.audio.effects);
     const gameCamera = useGameState((state) => state.gameCamera);
     const setIsDragging = useGameState((state) => state.setIsDragging);
@@ -969,6 +971,7 @@ function PickableGroupContent({
             radius: animalPickupDisturbanceRadius,
         });
         pickupSound.play();
+        snowContacts?.block(block.name, stack.position);
         triggerPickHaptic(isLocalHudPreview);
         spawn(
             resolveBlockParticleType(block.name),
@@ -1012,6 +1015,7 @@ function PickableGroupContent({
                 scale: 0.1,
             });
             dropSound.play();
+            snowContacts?.block(block.name, stack.position);
             triggerPlaceHaptic(isLocalHudPreview);
             try {
                 await deleteBlocks({
@@ -1089,6 +1093,11 @@ function PickableGroupContent({
                 scale: 0.1,
             });
             dropSound.play();
+            snowContacts?.block(
+                block.name,
+                stack.position,
+                previewDropPosition,
+            );
             triggerPlaceHaptic(isLocalHudPreview);
             spawn(resolveBlockParticleType(block.name), previewDropPosition, 8);
             const blockDataForInventory = getBlockDataByName(
@@ -1153,6 +1162,7 @@ function PickableGroupContent({
             scale: 1,
         });
         dropSound.play();
+        snowContacts?.block(block.name, stack.position, previewDropPosition);
         triggerPlaceHaptic(isLocalHudPreview);
         spawn(resolveBlockParticleType(block.name), previewDropPosition, 8);
         for (const segment of movingSegments) {

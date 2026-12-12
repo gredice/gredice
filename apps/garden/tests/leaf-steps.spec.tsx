@@ -93,9 +93,50 @@ for (const tier of ['low', 'high'] as const) {
     });
 }
 
+test('snow stays quiet at rest, replaces leaf steps while walking and stops on thaw', async ({
+    mount,
+    page,
+}) => {
+    const contacts: string[] = [];
+    page.on('request', (request) => {
+        if (/sounds\/(snow-contact|autumn-leaf-step)/.test(request.url()))
+            contacts.push(request.url());
+    });
+    const fixture = await mount(<LeafStepFixture snow={1} />);
+    const count = () =>
+        page.evaluate(() => Reflect.get(window, '__leafStepMetrics').steps);
+    await expect(
+        page.getByRole('button', { name: 'Prošetaj vrtom' }),
+    ).toBeVisible({ timeout: 20000 });
+    await page.getByRole('button', { name: 'Walk', exact: true }).click();
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => Reflect.get(window, '__leafStepPosition')),
+            { timeout: 20000 },
+        )
+        .toBeTruthy();
+    await page.waitForTimeout(350);
+    expect(contacts).toEqual([]);
+    await page.keyboard.down('w');
+    await expect.poll(count).toBeGreaterThan(0);
+    await page.keyboard.up('w');
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts.every((url) => url.includes('/snow-contact-v1-'))).toBe(
+        true,
+    );
+    await fixture.update(<LeafStepFixture summer />);
+    await page.waitForTimeout(250);
+    const stopped = await count();
+    await page.keyboard.down('s');
+    await page.waitForTimeout(700);
+    await page.keyboard.up('s');
+    expect(await count()).toBe(stopped);
+});
+
 for (const conditions of [
     { disabled: true },
-    { snow: 1 },
+    { disabled: true, snow: 1 },
     { summer: true },
     { fixed: true },
 ]) {

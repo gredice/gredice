@@ -43,6 +43,10 @@ test('snowfall and accumulation muffle the bed without removing it or adding rai
     const clear = resolveWeatherAmbience(0.5, undefined);
     for (const weather of [{ snowy: 1 }, { snowAccumulation: 30 }]) {
         const snow = resolveWeatherAmbience(0.5, weather);
+        assert.deepEqual(
+            snow.map((layer) => layer.name),
+            clear.map((layer) => layer.name),
+        );
         assert(snow[1].gain > 0 && snow[1].gain < clear[1].gain);
         assert.equal(
             snow.slice(3).reduce((sum, layer) => sum + layer.gain, 0),

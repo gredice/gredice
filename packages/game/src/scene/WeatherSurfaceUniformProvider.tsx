@@ -14,6 +14,7 @@ import {
     useSyncExternalStore,
 } from 'react';
 import type { IUniform } from 'three';
+import { SnowContactsProvider } from '../audio/SnowContactsProvider';
 import { useOptionalGameState } from '../useGameState';
 import type { FrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
@@ -180,7 +181,9 @@ export function WeatherSurfaceUniformProvider({ children }: PropsWithChildren) {
             <IntegratedWeatherSurfaceAvailableContext.Provider
                 value={integratedSurfaceAvailable}
             >
-                {children}
+                <SnowContactsProvider localSnow={registry.localSnowCover}>
+                    {children}
+                </SnowContactsProvider>
             </IntegratedWeatherSurfaceAvailableContext.Provider>
         </WeatherSurfaceUniformContext.Provider>
     );
