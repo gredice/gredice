@@ -17,16 +17,14 @@ import {
     searchAdminNav,
 } from './adminNavModel';
 
-test('workspace owns navigation on knowledge pages only', () => {
-    for (const path of [
-        '/admin/knowledge',
-        '/admin/knowledge/page',
-        '/admin/cms/pages/example/preview',
-    ])
-        assert.ok(isAdminChromeHiddenPath(path));
+test('only CMS preview hides the normal app sidebar and header', () => {
+    assert.ok(isAdminChromeHiddenPath('/admin/cms/pages/example/preview'));
+    assert.ok(isAdminChromeHiddenPath('/admin/cms/pages/example/preview/'));
     for (const path of [
         '/admin',
         '/admin/projects',
+        '/admin/knowledge',
+        '/admin/knowledge/page',
         '/admin/knowledge-base',
         '/admin/social-planner',
     ])

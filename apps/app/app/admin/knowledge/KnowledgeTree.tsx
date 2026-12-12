@@ -12,7 +12,7 @@ import {
 } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { KnowledgeMovePicker } from './KnowledgeMovePicker';
 import {
     KnowledgeTreeCommand,
@@ -52,6 +52,7 @@ export function KnowledgeTree({
     onFavorite,
     onCreateChild,
     onCreateRoot,
+    createLink,
     embedded = false,
 }: {
     rows: Summary[];
@@ -63,6 +64,7 @@ export function KnowledgeTree({
     onFavorite?: (id: string) => void;
     onCreateChild?: (row: Summary) => void;
     onCreateRoot?: () => void;
+    createLink?: (row?: Summary) => ReactNode;
     embedded?: boolean;
     base: '/admin/knowledge' | '/knowledge';
 }) {
@@ -161,7 +163,10 @@ export function KnowledgeTree({
                     const Icon = record ? File : icons[row.kind];
                     const type = record ? 'Zapis' : kindLabels[row.kind];
                     const modify = commands && movement.movable(row);
-                    const actions = modify || onFavorite;
+                    const actions =
+                        modify ||
+                        onFavorite ||
+                        (row.kind === 'page' && createLink);
                     return (
                         <li key={row.id} className="min-w-0">
                             <div
@@ -231,6 +236,8 @@ export function KnowledgeTree({
                                 </Link>
                                 {actions ? (
                                     <div className="flex items-center [@media(hover:hover)]:opacity-0 group-hover/tree:opacity-100 focus-within:opacity-100 has-[[data-popup-open]]:opacity-100">
+                                        {row.kind === 'page' &&
+                                            createLink?.(row)}
                                         {modify &&
                                             row.kind === 'page' &&
                                             onCreateChild && (
@@ -331,6 +338,7 @@ export function KnowledgeTree({
                     {movement.dragging?.parentId
                         ? 'Glavna razina'
                         : `Sadržaj · ${rows.length}`}
+                    {createLink?.()}
                     {onCreateRoot && (
                         <IconButton
                             title="Dodaj u glavni sadržaj"

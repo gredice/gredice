@@ -14,9 +14,11 @@ Coordinate the rollout with the database maintainer. Apply `0098_internal_knowle
 
 ### Sidebar and search
 
-- Both routes use a single knowledge sidebar. The back arrow on the admin route returns to the dashboard. Use **+** at the top level or beside a page to add an item. **Nova stranica** opens a blank editor immediately. Start typing or pick a template. An untouched placeholder creates no record. The item menu also lets you rename, duplicate, move, favorite or trash an item. Duplicating copies the item without its child pages or database rows. Project and social planner indexes cannot be duplicated.
+- Administrators choose **Baza znanja** on the app's module rail, or in the normal menu on phones. Open it from any admin screen to browse accessible pages, switch sections, search or create a page. Selecting a page keeps the app sidebar and header in place. Use the header breadcrumbs to navigate to a parent. Open the **Početna** module to return to the dashboard.
+- A shared `/knowledge` link opens the equivalent admin page for administrators. Other members keep the dedicated sidebar without admin links.
+- Use **+** at the top level or beside a page to add an item. **Nova stranica** opens a blank editor immediately. Start typing or pick a template. An untouched placeholder creates no record. The item menu also lets you rename, duplicate, move, favorite or trash an item. Duplicating copies the item without its child pages or database rows. Project and social planner indexes cannot be duplicated.
 - Drag to the upper or lower edge of a row to place an item before or after it. Drop on the center of a page to nest it, or on **Glavna razina** to return it to the root. For keyboard or touch, choose **Premjesti** and select **Unutar**, **Ispred** or **Iza**. Moves stay within the same section.
-- Collapse or resize the sidebar. The browser remembers its width and keeps favorite and recent item IDs for each user and section. Use Ctrl+K or ⌘K to find a title in this section. Check the parent name when results share a title. Use the arrow keys to select a result or run the full search across accessible sections. Copy a page link from the item menu. Recipients still need access.
+- Use the standard app sidebar toggle in admin. Members can collapse or resize their dedicated sidebar. The browser keeps favorite and recent item IDs for each user and section. Use Ctrl+K or ⌘K to find a title in this section. Check the parent name when results share a title. Use the arrow keys to select a result or run the full search across accessible sections. Copy a page link from the item menu. Recipients still need access.
 - Use `Ctrl+\` or `⌘+\` to toggle the sidebar and `Ctrl+Alt+N` or `⌘+Option+N` to create a page.
 
 ### Pages and history
