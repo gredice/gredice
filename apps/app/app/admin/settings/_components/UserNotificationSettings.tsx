@@ -316,10 +316,6 @@ export function UserNotificationSettings() {
                                                     : 'Isključen'}
                                             </Chip>
                                         </div>
-                                        <p className="break-words text-xs text-muted-foreground">
-                                            {device.userAgent ||
-                                                'Nepoznat preglednik'}
-                                        </p>
                                         <p className="text-xs text-muted-foreground">
                                             Zadnji put viđen:{' '}
                                             {device.lastSeenAt
@@ -328,6 +324,16 @@ export function UserNotificationSettings() {
                                                   ).toLocaleString('hr-HR')
                                                 : 'nema podataka'}
                                         </p>
+                                        {device.userAgent && (
+                                            <details className="text-xs text-muted-foreground">
+                                                <summary className="w-fit cursor-pointer py-1 hover:text-foreground">
+                                                    Podaci o pregledniku
+                                                </summary>
+                                                <p className="wrap-anywhere">
+                                                    {device.userAgent}
+                                                </p>
+                                            </details>
+                                        )}
                                     </div>
                                     <div className="flex shrink-0 items-center gap-1">
                                         <Button

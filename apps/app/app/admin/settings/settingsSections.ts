@@ -1,28 +1,47 @@
-/**
- * Sections of the settings page. The ids are link targets used from other
- * pages (for example `/admin/settings#integration-settings`), so keep them
- * stable.
- */
+import { KnownPages } from '../../../src/KnownPages';
+
+// Existing links, including the Slack redirect, use these fragment ids.
 export const settingsSections = {
-    general: { id: 'general-settings', title: 'Općenito' },
-    directory: { id: 'directory-settings', title: 'Zapisi' },
-    dashboard: { id: 'dashboard-settings', title: 'Kontrolna ploča' },
-    integrations: { id: 'integration-settings', title: 'Integracije' },
-    notifications: { id: 'notification-settings', title: 'Obavijesti' },
+    general: {
+        id: 'general-settings',
+        title: 'Općenito',
+        keywords: 'vremenska zona',
+    },
+    directory: {
+        id: 'directory-settings',
+        title: 'Zapisi',
+        keywords: 'kategorije tipovi zapisa',
+    },
+    dashboard: {
+        id: 'dashboard-settings',
+        title: 'Kontrolna ploča',
+        keywords: 'brze poveznice prikvačeno',
+    },
+    integrations: {
+        id: 'integration-settings',
+        title: 'Integracije',
+        keywords: 'Google kalendar društvene platforme',
+    },
+    notifications: {
+        id: 'notification-settings',
+        title: 'Obavijesti',
+        keywords: 'Slack kanali dostava novi korisnici kupnja',
+    },
     personalNotifications: {
         id: 'personal-notification-settings',
         title: 'Osobne obavijesti',
+        keywords: 'push uređaji',
     },
-    feedback: { id: 'feedback-settings', title: 'Povratne informacije' },
+    feedback: {
+        id: 'feedback-settings',
+        title: 'Povratne informacije',
+        keywords: 'alatna traka UIer',
+    },
 } as const;
 
 export type SettingsSectionInfo =
     (typeof settingsSections)[keyof typeof settingsSections];
 
-/**
- * Navigation order. Backoffice settings are shared by every admin; personal
- * settings apply only to the signed-in admin or the current browser.
- */
 export const settingsSectionGroups = [
     {
         id: 'settings-group-backoffice',
@@ -44,3 +63,18 @@ export const settingsSectionGroups = [
         ],
     },
 ] as const;
+
+export function settingsSectionHref(section: SettingsSectionInfo) {
+    return `${KnownPages.Settings}#${section.id}` as const;
+}
+
+export function settingsNavPath(
+    pathname: string,
+    section: SettingsSectionInfo,
+) {
+    if (pathname === KnownPages.Settings) return settingsSectionHref(section);
+    if (pathname.startsWith(`${KnownPages.Settings}/integrations/`)) {
+        return settingsSectionHref(settingsSections.integrations);
+    }
+    return pathname;
+}

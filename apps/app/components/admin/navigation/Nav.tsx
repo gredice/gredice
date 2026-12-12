@@ -3,12 +3,15 @@
 import { cx } from '@gredice/ui/utils';
 import { usePathname } from 'next/navigation';
 import { useId, useLayoutEffect, useState } from 'react';
+import { settingsNavPath } from '../../../app/admin/settings/settingsSections';
+import { useSettingsSection } from '../../../app/admin/settings/useSettingsSection';
 import {
     type AdminNavModuleKey,
     findAdminNavLocation,
     searchAdminNav,
 } from './adminNavModel';
 import { useAdminNavModules } from './adminNavModules';
+import { adminPages } from './adminPages';
 import { NavPanel, type NavPanelLayout } from './NavPanel';
 import { NavRail } from './NavRail';
 
@@ -59,7 +62,9 @@ export function Nav({
 } = {}) {
     const pathname = usePathname();
     const modules = useAdminNavModules();
-    const location = findAdminNavLocation(modules, pathname);
+    const section = useSettingsSection(pathname === adminPages.Settings.href);
+    const currentPath = settingsNavPath(pathname, section);
+    const location = findAdminNavLocation(modules, currentPath);
     const panelId = useId();
     const [shownModuleKey, setShownModuleKey] = useState<AdminNavModuleKey>(
         location?.moduleKey ?? 'home',
@@ -68,7 +73,7 @@ export function Nav({
     const [revealedGroupKey, setRevealedGroupKey] = useState(
         location?.groupKey ?? null,
     );
-    const [syncedPathname, setSyncedPathname] = useState(pathname);
+    const [syncedPath, setSyncedPath] = useState(currentPath);
     const [query, setQuery] = useState('');
     const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(
         () => new Set(),
@@ -79,8 +84,8 @@ export function Nav({
     }, []);
 
     // Follow navigation: show the module that holds the new page.
-    if (syncedPathname !== pathname) {
-        setSyncedPathname(pathname);
+    if (syncedPath !== currentPath) {
+        setSyncedPath(currentPath);
         setQuery('');
         if (location) {
             setShownModuleKey(location.moduleKey);
@@ -140,6 +145,7 @@ export function Nav({
                 layout={layout}
                 open={panelOpen}
                 module={shownModule}
+                currentPath={currentPath}
                 query={query}
                 searchSections={searchSections}
                 isGroupOpen={isGroupOpen}

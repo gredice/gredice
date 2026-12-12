@@ -55,8 +55,6 @@ export async function updateDashboardQuickActionsAction(
         .map((value) => parseQuickActionId(value))
         .filter((value): value is NonNullable<typeof value> => Boolean(value));
 
-    const shouldDisable = actions.length === 0;
-
     await upsertSetting({
         key: SettingsKeys.DashboardQuickActions,
         value: {
@@ -64,21 +62,14 @@ export async function updateDashboardQuickActionsAction(
         },
     });
 
-    if (shouldDisable) {
-        revalidatePath(KnownPages.Dashboard);
-        revalidatePath(KnownPages.Settings);
-
-        return {
-            success: true,
-            message: 'Brze poveznice su isključene.',
-        };
-    }
-
     revalidatePath(KnownPages.Dashboard);
     revalidatePath(KnownPages.Settings);
 
     return {
         success: true,
-        message: 'Brze poveznice su uspješno spremljene.',
+        message:
+            actions.length === 0
+                ? 'Vraćene su zadane brze poveznice.'
+                : 'Brze poveznice su uspješno spremljene.',
     };
 }

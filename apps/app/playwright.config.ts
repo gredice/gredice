@@ -46,6 +46,18 @@ export const config: PlaywrightTestConfig = {
                     enforce: 'pre',
                     resolveId(source, importer) {
                         if (
+                            importer?.includes('/app/admin/settings/') &&
+                            (source.endsWith('/dashboardSettingsActions') ||
+                                source.endsWith('/adminGeneralSettingsActions'))
+                        ) {
+                            return fileURLToPath(
+                                new URL(
+                                    './playwright/settingsActionsMock.ts',
+                                    import.meta.url,
+                                ),
+                            );
+                        }
+                        if (
                             source.endsWith('/entityActions') &&
                             importer?.endsWith(
                                 '/navigation/EntityTypeNavList.tsx',

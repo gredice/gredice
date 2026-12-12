@@ -1,189 +1,215 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { SettingsLayoutStory } from './SettingsLayoutStory';
 
-const linkSuffix = ' – odjeljak ove stranice';
-
-test.describe('desktop', () => {
-    test.use({ viewport: { width: 1440, height: 900 } });
-
-    test('keeps the section links beside the content while scrolling', async ({
-        mount,
-        page,
-    }) => {
-        await mount(<SettingsLayoutStory />);
-
-        const nav = page.getByRole('navigation', { name: 'Odjeljci postavki' });
-        const general = nav.getByRole('link', {
-            name: `Općenito${linkSuffix}`,
-        });
-        const integrations = nav.getByRole('link', {
-            name: `Integracije${linkSuffix}`,
-        });
-        await expect(nav.getByRole('link')).toHaveCount(7);
-        await expect(
-            nav.getByRole('list', { name: 'Backoffice' }).getByRole('link'),
-        ).toHaveCount(5);
-        await expect(
-            nav.getByRole('list', { name: 'Osobno' }).getByRole('link'),
-        ).toHaveCount(2);
-        await expect(general).toHaveAttribute('aria-current', 'location');
-
-        const heading = page.getByRole('heading', {
-            level: 2,
-            name: 'Općenito',
-        });
-        const navBox = await nav.boundingBox();
-        const headingBox = await heading.boundingBox();
-        if (!navBox || !headingBox) {
-            throw new Error('Expected the nav and content to be measurable');
-        }
-        expect(navBox.x + navBox.width).toBeLessThanOrEqual(headingBox.x);
-
-        // Scrolling through the page moves the current link along.
-        await page
-            .getByRole('heading', { level: 2, name: 'Integracije' })
-            .evaluate((element) => element.scrollIntoView());
-        await expect(integrations).toHaveAttribute('aria-current', 'location');
-        await expect(general).not.toHaveAttribute('aria-current');
-        await expect(nav).toBeInViewport();
-    });
-
-    test('marks a short section near the end after jumping to it', async ({
-        mount,
-        page,
-    }) => {
-        await mount(<SettingsLayoutStory />);
-
-        const nav = page.getByRole('navigation', { name: 'Odjeljci postavki' });
-        const personal = nav.getByRole('link', {
-            name: `Osobne obavijesti${linkSuffix}`,
-        });
-        const feedback = nav.getByRole('link', {
-            name: `Povratne informacije${linkSuffix}`,
-        });
-
-        await personal.click();
-        await expect(page).toHaveURL(/#personal-notification-settings$/);
-        await expect(
-            page.getByRole('heading', { level: 2, name: 'Osobne obavijesti' }),
-        ).toBeInViewport();
-        // The page is at its end, yet the section jumped to stays current.
-        await expect(personal).toHaveAttribute('aria-current', 'location');
-        await expect(feedback).not.toHaveAttribute('aria-current');
-
-        await feedback.click();
-        await expect(feedback).toHaveAttribute('aria-current', 'location');
-
-        // Scrolling away by hand hands control back to the scroll position.
-        await page.mouse.move(700, 450);
-        await page.mouse.wheel(0, -20000);
-        await expect(
-            nav.getByRole('link', { name: `Općenito${linkSuffix}` }),
-        ).toHaveAttribute('aria-current', 'location');
-    });
+test.beforeEach(async ({ page }) => {
+    await page.route('**/api/users/current-claims', (route) =>
+        route.fulfill({ json: { displayName: 'Ana' } }),
+    );
 });
 
-test.describe('narrow screens', () => {
-    test.use({ viewport: { width: 390, height: 844 } });
+test('settings replaces the previous module, including on integration subpages', async ({
+    mount,
+    page,
+}) => {
+    const component = await mount(
+        <SettingsLayoutStory pathname="/admin/schedule" />,
+    );
+    const nav = page.getByRole('navigation', {
+        name: 'Administracijski izbornik',
+    });
+    const panel = nav.locator('[data-gredice-admin-nav-panel]');
+    await expect(
+        panel.getByRole('heading', { name: 'Upravljanje' }),
+    ).toBeVisible();
+    await component.update(<SettingsLayoutStory />);
+    await expect(
+        panel.getByRole('heading', { name: 'Postavke' }),
+    ).toBeVisible();
+    await expect(panel.getByRole('link')).toHaveCount(7);
+    await expect(
+        panel.getByRole('button', { name: 'Backoffice' }),
+    ).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Osobno' })).toBeVisible();
+    await expect(panel.getByRole('link', { name: 'Općenito' })).toHaveAttribute(
+        'aria-current',
+        'location',
+    );
+    await expect(page.getByRole('main').getByRole('region')).toHaveCount(1);
 
-    test('keeps keyboard focus visible below the sticky row', async ({
-        mount,
-        page,
-    }) => {
-        await mount(<SettingsLayoutStory />);
+    const gear = nav.getByRole('link', { name: 'Postavke' });
+    await expect(gear).toHaveAttribute('aria-current', 'page');
+    await nav.getByRole('button', { name: 'Početna' }).click();
+    await expect(gear).not.toHaveAttribute('aria-current');
+    await gear.click();
+    await expect(
+        panel.getByRole('heading', { name: 'Postavke' }),
+    ).toBeVisible();
+    await component.update(
+        <SettingsLayoutStory pathname="/admin/settings/integrations/social/reddit/install" />,
+    );
+    await expect(
+        panel.getByRole('link', { name: 'Integracije' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(
+        panel.getByRole('link', { name: 'Općenito' }),
+    ).not.toHaveAttribute('aria-current');
+});
 
-        const nav = page.getByRole('navigation', { name: 'Odjeljci postavki' });
+test('follows deep links, search, history and unsaved edits', async ({
+    mount,
+    page,
+}) => {
+    await page.evaluate(() => {
+        window.location.hash = 'integration-settings';
+    });
+    await mount(<SettingsLayoutStory />);
+    const panel = page.locator('[data-gredice-admin-nav-panel]');
+    const integrations = panel.getByRole('link', { name: 'Integracije' });
+    const draft = page.getByRole('textbox', { name: 'Integracije' });
+    await expect(integrations).toHaveAttribute('aria-current', 'location');
+    await draft.fill('nedovršeno');
+    const search = panel.getByRole('searchbox');
+    await search.fill('postavke slack');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/#notification-settings$/);
+    await expect(draft).toBeHidden();
+    await expect(
+        page.getByRole('region', { name: 'Obavijesti', exact: true }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(draft).toHaveValue('nedovršeno');
+    await expect(integrations).toHaveAttribute('aria-current', 'location');
+    await page.goForward();
+    await expect(
+        panel.getByRole('link', { name: 'Obavijesti', exact: true }),
+    ).toHaveAttribute('aria-current', 'location');
+    await page.evaluate(() => {
+        window.location.hash = 'unknown';
+    });
+    await expect(page.getByRole('region', { name: 'Općenito' })).toBeVisible();
+});
 
-        // Start at the end of the page, then walk back through every control:
-        // each one scrolls up into view and must stop below the sticky row.
-        await page
-            .getByRole('button', { name: 'Spremi: Povratne informacije' })
-            .focus();
-        let checked = 0;
-        for (let step = 0; step < 20; step += 1) {
-            await page.keyboard.press('Shift+Tab');
-            const focused = page.locator(':focus');
-            if (
-                await focused.evaluate((element) =>
-                    Boolean(element.closest('nav')),
-                )
-            ) {
-                break;
-            }
+test('filtered quick links submit every selection and never save on search Enter', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SettingsLayoutStory />);
+    await page.getByRole('link', { name: 'Kontrolna ploča' }).click();
+    const search = page.getByRole('searchbox', {
+        name: 'Pretraži brze poveznice',
+    });
+    const save = page.getByRole('button', { name: 'Spremi brze poveznice' });
+    await search.fill('biljka');
+    await search.press('Enter');
+    await expect(page.locator('html')).not.toHaveAttribute(
+        'data-saved-quick-actions',
+    );
+    await page.getByRole('checkbox', { name: 'Biljka' }).check();
+    await search.clear();
+    await page.getByRole('button', { name: 'Samo odabrane (4)' }).click();
+    await expect(page.getByRole('checkbox')).toHaveCount(4);
+    await page.getByRole('checkbox', { name: 'Gredice' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Gredice' })).toHaveCount(
+        0,
+    );
+    await search.fill('nepoznato');
+    await expect(
+        page.getByText('Nema poveznica za ovu pretragu.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Prikaži sve poveznice' }).click();
+    await search.fill('kosarice');
+    await expect(
+        page.getByRole('checkbox', { name: 'Košarice' }),
+    ).toBeVisible();
+    await save.click();
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-saved-quick-actions',
+        JSON.stringify([
+            'builtin:schedule',
+            'builtin:approvals',
+            'entity:plants',
+        ]),
+    );
+    await expect(
+        page.getByText('Brze poveznice su uspješno spremljene.'),
+    ).toBeVisible();
+});
 
-            const navBox = await nav.boundingBox();
-            const focusedBox = await focused.boundingBox();
-            if (!navBox || !focusedBox) {
-                throw new Error(
-                    'Expected the focused control to be measurable',
-                );
-            }
-            expect(focusedBox.y).toBeGreaterThanOrEqual(
-                navBox.y + navBox.height,
+test('tablet keeps the section switcher available with the panel closed', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 820, height: 900 });
+    await mount(<SettingsLayoutStory />);
+    const switcher = page.getByRole('button', { name: /promijeni odjeljak/ });
+    await expect(switcher).toBeHidden();
+    await page.getByRole('button', { name: 'Sakrij navigaciju' }).click();
+    await switcher.press('Enter');
+    await page
+        .getByRole('menuitem', { name: 'Osobne obavijesti' })
+        .press('Enter');
+    await expect(switcher).toHaveText('Osobne obavijesti');
+    await expect(switcher).toBeFocused();
+    await page
+        .getByRole('navigation', { name: 'Administracijski izbornik' })
+        .getByRole('link', { name: 'Postavke' })
+        .click();
+    await expect(
+        page.getByRole('link', { name: 'Osobne obavijesti' }),
+    ).toHaveAttribute('aria-current', 'location');
+    await expect(switcher).toBeHidden();
+});
+
+test('mobile menu and drawer share the category and stay within the viewport', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mount(<SettingsLayoutStory />);
+    const switcher = page.getByRole('button', { name: /promijeni odjeljak/ });
+    await switcher.click();
+    await page.getByRole('menuitem', { name: 'Kontrolna ploča' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Spremi brze poveznice' }),
+    ).toBeInViewport();
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(360);
+    await page.getByRole('button', { name: 'Otvori izbornik' }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(
+        drawer.getByRole('link', { name: 'Kontrolna ploča' }),
+    ).toHaveAttribute('aria-current', 'location');
+    await drawer.getByRole('link', { name: 'Povratne informacije' }).click();
+    await expect(drawer).toBeHidden();
+    await expect(switcher).toHaveText('Povratne informacije');
+    await expect(
+        page.getByRole('region', { name: 'Povratne informacije' }),
+    ).toBeVisible();
+});
+
+test('keyboard focus stays clear of the quick link filters and save bar', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 720 });
+    await mount(<SettingsLayoutStory />);
+    await page.getByRole('button', { name: /promijeni odjeljak/ }).click();
+    await page.getByRole('menuitem', { name: 'Kontrolna ploča' }).click();
+    const checkboxes = page.getByRole('checkbox');
+    await checkboxes.first().focus();
+    const count = await checkboxes.count();
+    expect(count).toBeGreaterThan(30);
+    for (let index = 1; index < count; index++) {
+        await page.keyboard.press('Tab');
+        const visible = await checkboxes.nth(index).evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            const top = document.elementFromPoint(
+                x + width / 2,
+                y + height / 2,
             );
-            await expect(focused).toBeInViewport({ ratio: 1 });
-            checked += 1;
-        }
-        // Every field and button except the one focus started on.
-        expect(checked).toBe(13);
-    });
-
-    test('shows the section links as a sticky scrolling row', async ({
-        mount,
-        page,
-    }) => {
-        await mount(<SettingsLayoutStory />);
-
-        const nav = page.getByRole('navigation', { name: 'Odjeljci postavki' });
-        const heading = page.getByRole('heading', {
-            level: 2,
-            name: 'Općenito',
+            return element === document.activeElement && element.contains(top);
         });
-        const navBox = await nav.boundingBox();
-        const headingBox = await heading.boundingBox();
-        if (!navBox || !headingBox) {
-            throw new Error('Expected the nav and content to be measurable');
-        }
-        expect(navBox.y + navBox.height).toBeLessThanOrEqual(headingBox.y);
-
-        // The page itself never scrolls sideways; only the link row does.
-        const pageOverflows = await page.evaluate(
-            () =>
-                document.documentElement.scrollWidth >
-                document.documentElement.clientWidth,
-        );
-        expect(pageOverflows).toBe(false);
-
-        const feedback = nav.getByRole('link', {
-            name: `Povratne informacije${linkSuffix}`,
-        });
-        await expect(feedback).not.toBeInViewport();
-
-        await page
-            .getByRole('heading', { level: 2, name: 'Povratne informacije' })
-            .evaluate((element) => element.scrollIntoView());
-
-        // The row stays on screen and brings the current link into view.
-        await expect(feedback).toHaveAttribute('aria-current', 'location');
-        await expect(feedback).toBeInViewport();
-        await expect(nav).toBeInViewport();
-
-        // A section jumped to is not hidden behind the sticky row.
-        await nav
-            .getByRole('link', { name: `Kontrolna ploča${linkSuffix}` })
-            .click();
-        const dashboardHeading = page.getByRole('heading', {
-            level: 2,
-            name: 'Kontrolna ploča',
-        });
-        await expect(dashboardHeading).toBeInViewport();
-        const stuckNavBox = await nav.boundingBox();
-        const dashboardBox = await dashboardHeading.boundingBox();
-        if (!stuckNavBox || !dashboardBox) {
-            throw new Error('Expected the nav and heading to be measurable');
-        }
-        expect(dashboardBox.y).toBeGreaterThanOrEqual(
-            stuckNavBox.y + stuckNavBox.height,
-        );
-    });
+        expect(visible, `checkbox ${index}`).toBe(true);
+    }
 });

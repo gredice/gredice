@@ -109,15 +109,15 @@ export default async function SettingsPage() {
 
     return (
         <>
-            <AdminPageHeader heading="Postavke" />
+            <AdminPageHeader />
             <SettingsLayout>
                 <SettingsSection
                     section={settingsSections.general}
-                    description="Osnovne postavke backofficea koje koriste administrativni procesi i integracije."
+                    description="Ove postavke vrijede za sve administratore."
                 >
                     <SettingsCard
                         title="Vremenska zona"
-                        description="Koristi se kao zadana vremenska zona za administrativne procese i integracije."
+                        description="Raspored i integracije koriste ovu vremensku zonu."
                     >
                         <AdminGeneralSettingForm
                             initialTimeZone={adminTimeZone}
@@ -127,7 +127,7 @@ export default async function SettingsPage() {
 
                 <SettingsSection
                     section={settingsSections.directory}
-                    description="Upravljaj kategorijama i tipovima zapisa u direktoriju."
+                    description="Dodaj tip zapisa ili uredi kategorije u kojima su zapisi grupirani."
                 >
                     <SettingsCard
                         title="Kategorije zapisa"
@@ -159,12 +159,9 @@ export default async function SettingsPage() {
 
                 <SettingsSection
                     section={settingsSections.dashboard}
-                    description="Prilagodi početnu kontrolnu ploču backofficea."
+                    description="Odabrane poveznice prikazuju se na početnoj stranici i u izborniku „Prikvačeno” za sve administratore."
                 >
-                    <SettingsCard
-                        title="Brze poveznice"
-                        description="Odaberi koje će se brze poveznice prikazivati na vrhu početne kontrolne ploče."
-                    >
+                    <SettingsCard title="Brze poveznice">
                         <DashboardQuickActionsSettingForm
                             options={dashboardQuickActionOptions}
                             selectedActionIds={selectedDashboardQuickActionIds}
@@ -174,7 +171,7 @@ export default async function SettingsPage() {
 
                 <SettingsSection
                     section={settingsSections.integrations}
-                    description="Poveži vanjske servise koji se koriste u operativnim procesima."
+                    description="Poveži kalendar za dostave i račune za objave na društvenim mrežama."
                 >
                     <SettingsCard
                         title="Google kalendar"
@@ -202,7 +199,7 @@ export default async function SettingsPage() {
                     </SettingsCard>
                     <SettingsCard
                         title="Društvene platforme"
-                        description="Direktno slanje koristi provider konfiguraciju iz deployment environment varijabli. Svaka platforma ima vlastitu instalaciju i zasebne konfiguracije za više računa."
+                        description="Za svaku platformu možeš povezati više računa."
                         aside={
                             <SettingsStatusChip
                                 connected={activeSocialAccounts > 0}
@@ -224,11 +221,11 @@ export default async function SettingsPage() {
 
                 <SettingsSection
                     section={settingsSections.notifications}
-                    description="Upravljaj Slack kanalima koji dobivaju obavijesti o ključnim aktivnostima na platformi."
+                    description="Odaberi u koje Slack kanale tim prima obavijesti o dostavi, registracijama i kupnjama."
                 >
                     <SettingsCard
                         title="Slack kanali"
-                        description="Svaka vrsta obavijesti šalje se u svoj Slack kanal."
+                        description="Unesi ID kanala i spremi svaku promjenu zasebno."
                     >
                         <div className="mt-4 divide-y border-t">
                             <SlackChannelSettingForm
@@ -258,14 +255,14 @@ export default async function SettingsPage() {
 
                 <SettingsSection
                     section={settingsSections.personalNotifications}
-                    description="Uključi web push obavijesti za svoj račun kako bi te sustav obavijestio kad ti je dodijeljena nova radnja."
+                    description="Upravljaj obavijestima za svoj račun na ovom i drugim uređajima."
                 >
                     <UserNotificationSettings />
                 </SettingsSection>
 
                 <SettingsSection
                     section={settingsSections.feedback}
-                    description="Ostavi komentare izravno na stranicama backofficea."
+                    description="Ostavi komentare izravno na stranicama administracije."
                 >
                     <SettingsCard
                         title="Alatna traka za povratne informacije"

@@ -8,7 +8,9 @@ import {
     Calendar,
     Cloud,
     Comment,
+    Dashboard,
     Desktop,
+    Device,
     Discount,
     Edit,
     Euro,
@@ -40,6 +42,11 @@ import { RaisedBedIcon } from '@gredice/ui/RaisedBedIcon';
 import type { Route } from 'next';
 import type { ReactElement } from 'react';
 import { useContext, useMemo } from 'react';
+import {
+    type SettingsSectionInfo,
+    settingsSectionGroups,
+    settingsSectionHref,
+} from '../../../app/admin/settings/settingsSections';
 import { getDashboardQuickActionBadge } from '../../../src/dashboardQuickActions';
 import { KnownPages } from '../../../src/KnownPages';
 import { EntityTypeIcon } from '../directories/EntityTypeIcon';
@@ -163,6 +170,16 @@ function entityTypeGroup(
         sortableEntityTypes: entityTypes,
     });
 }
+
+const settingsIcons = {
+    'general-settings': Settings,
+    'directory-settings': File,
+    'dashboard-settings': Dashboard,
+    'integration-settings': Link,
+    'notification-settings': Megaphone,
+    'personal-notification-settings': Device,
+    'feedback-settings': SmileHappy,
+} satisfies Record<SettingsSectionInfo['id'], unknown>;
 
 export function buildAdminNavModules(
     navContext: NavContextType | undefined,
@@ -406,6 +423,27 @@ export function buildAdminNavModules(
                     link(adminPages.AiAnalytics, <AI className="size-5" />),
                 ]),
             ],
+        },
+        {
+            key: 'settings',
+            label: adminPages.Settings.label,
+            icon: <Settings className="size-5" />,
+            entries: settingsSectionGroups.map(({ id, label, sections }) =>
+                group(
+                    id,
+                    label,
+                    sections.map((section) => {
+                        const Icon = settingsIcons[section.id];
+                        return {
+                            kind: 'link',
+                            href: settingsSectionHref(section),
+                            label: section.title,
+                            keywords: section.keywords,
+                            icon: <Icon className="size-5" />,
+                        };
+                    }),
+                ),
+            ),
         },
     ];
 }
