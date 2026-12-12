@@ -61,3 +61,39 @@ test('refuse errors, incomplete plans, deferred changes and provider actions', (
         assert.ok(!allowed('apply', [tracked], extra));
     }
 });
+
+test('rejects invalid drift targets, off-main runs and restricted writes before accessing Azure', () => {
+    for (const [stack, operation, ref = 'main'] of [
+        ['posthog', 'apply'],
+        ['cloudflare', 'apply'],
+        ['azure', 'apply'],
+        ['azure', 'drift'],
+        ['vercel', 'import'],
+        ['vercel', 'drift', 'other'],
+        ['access', 'plan'],
+    ]) {
+        assert.throws(() => execFileSync('bash', ['infra/run.sh', stack, operation], {
+            env: { PATH: process.env.PATH, GITHUB_ACTIONS: 'true', GITHUB_REF: 'refs/heads/' + ref },
+            stdio: 'pipe',
+        }), error => error.status === 2);
+    }
+});
+
+test('Vercel reads Redis before planning and a standalone check never invokes Terraform', () => {
+    for (const operation of ['drift', 'plan', 'apply']) {
+        const run = (check) => execFileSync('bash', ['-c', `
+            az() { echo inventory; }
+            node() {
+                test "$1" = infra/redis-drift.mjs || exit 99
+                echo redis
+                return "$CHECK"
+            }
+            terraform() { echo terraform >&3; return 1; }
+            exec 3>&1
+            source infra/run.sh vercel "$OPERATION"
+        `], { encoding: 'utf8', env: { PATH: process.env.PATH, CI: 'true', CHECK: check, OPERATION: operation }, stdio: 'pipe' });
+        assert.throws(() => run('1'), error => error.status === 1 && error.stdout === 'inventory\nredis\n');
+        if (operation === 'drift') assert.equal(run('0'), 'inventory\nredis\n');
+        else assert.throws(() => run('0'), error => error.stdout === 'inventory\nredis\nterraform\n');
+    }
+});
