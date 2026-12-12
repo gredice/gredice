@@ -1,4 +1,4 @@
-import { buildGraph } from '@react-three/fiber';
+import { buildGraph, getUuidPrefix } from '@react-three/fiber';
 import { clear, suspend } from 'suspend-react';
 import { BufferGeometry, Material, type Object3D, Texture } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -190,6 +190,22 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
     );
 }
 
+export function buildGameGLTFGraph(scene: Object3D) {
+    const graph = buildGraph(scene);
+    // Fiber 10 also writes duplicate-name lookup aliases into userData.
+    // Keep the graph lookup, but don't pass the alias to material clones.
+    // Their UUID changes and they would no longer qualify for batching.
+    for (const [key, material] of Object.entries(graph.materials)) {
+        if (
+            material.userData.materialCacheName === key &&
+            key === `${material.name}-${getUuidPrefix(material.uuid)}`
+        ) {
+            delete material.userData.materialCacheName;
+        }
+    }
+    return graph;
+}
+
 let gameGLTFLoader: GLTFLoader | undefined;
 
 function loadGLTFWithDecoders(url: string) {
@@ -203,7 +219,7 @@ function loadGLTFWithDecoders(url: string) {
     }
     return gameGLTFLoader
         .loadAsync(url)
-        .then((gltf) => Object.assign(gltf, buildGraph(gltf.scene)));
+        .then((gltf) => Object.assign(gltf, buildGameGLTFGraph(gltf.scene)));
 }
 
 /** A shared suspense read usable both in React and during imperative prefetch. */

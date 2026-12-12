@@ -1,4 +1,3 @@
-import { getUuidPrefix } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Material } from 'three';
 import { getMaterialShaderHooksWithoutCloudShadowAttenuation } from './cloudShadowAttenuation';
@@ -182,15 +181,7 @@ export function getGardenMaterialSignature(
     const hookSignature = getGardenMaterialShaderHookSignature(material);
     if (!hookSignature) return undefined;
     let userDataSignature: string | undefined;
-    // Fiber 10's buildGraph adds a lookup alias when a material name
-    // occurs twice. Only that generated alias is unrelated to rendering.
-    const keys = Object.keys(material.userData);
-    const onlyGraphAlias =
-        keys.length === 1 &&
-        keys[0] === 'materialCacheName' &&
-        material.userData.materialCacheName ===
-            `${material.name}-${getUuidPrefix(material.uuid)}`;
-    if (keys.length > 0 && !onlyGraphAlias) {
+    if (Object.keys(material.userData).length > 0) {
         const hooks =
             getMaterialShaderHooksWithoutCloudShadowAttenuation(material);
         const registered = shaderHookSignatures.get(hooks.onBeforeCompile);
