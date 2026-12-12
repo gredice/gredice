@@ -797,6 +797,22 @@ test('closed gates block the avatar and open gates leave a center passage', () =
     }
 });
 
+function gateSurfaces(
+    name: 'FenceGate' | 'StoneFenceGate',
+    rotation: number,
+    variant: number,
+) {
+    return createGardenAvatarCollisionWorld({
+        blockData: getLocalSandboxBlockData(),
+        stacks: [
+            {
+                blocks: [{ id: 'gate', name, rotation, variant }],
+                position: new Vector3(0, 0, 0),
+            },
+        ],
+    }).surfaces;
+}
+
 test('open gate leaf collision follows the rendered hinge through every rotation', () => {
     const expectedCenters = [
         { x: -0.43, z: 0.43 },
@@ -806,23 +822,7 @@ test('open gate leaf collision follows the rendered hinge through every rotation
     ];
 
     for (const [rotation, expected] of expectedCenters.entries()) {
-        const world = createGardenAvatarCollisionWorld({
-            blockData: [],
-            stacks: [
-                {
-                    blocks: [
-                        {
-                            id: 'gate',
-                            name: 'FenceGate',
-                            rotation,
-                            variant: 1,
-                        },
-                    ],
-                    position: new Vector3(0, 0, 0),
-                },
-            ],
-        });
-        const leaf = world.surfaces.find(
+        const leaf = gateSurfaces('FenceGate', rotation, 1).find(
             (surface) =>
                 surface.debugLabel === 'FenceGate' &&
                 Math.abs(surface.x) > 0.2 &&
@@ -838,23 +838,8 @@ test('open gate leaf collision follows the rendered hinge through every rotation
 test('stone gate collision encloses the masonry leaf when closed and open', () => {
     for (const rotation of [0, 1, 2, 3]) {
         for (const variant of [0, 1]) {
-            const world = createGardenAvatarCollisionWorld({
-                blockData: [],
-                stacks: [
-                    {
-                        blocks: [
-                            {
-                                id: 'stone-gate',
-                                name: 'StoneFenceGate',
-                                rotation,
-                                variant,
-                            },
-                        ],
-                        position: new Vector3(0, 0, 0),
-                    },
-                ],
-            });
-            const leaf = world.surfaces.find((surface) => {
+            const surfaces = gateSurfaces('StoneFenceGate', rotation, variant);
+            const leaf = surfaces.find((surface) => {
                 if (surface.debugLabel !== 'StoneFenceGate') return false;
                 return variant === 0
                     ? surface.x === 0 && surface.z === 0

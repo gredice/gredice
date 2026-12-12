@@ -36,7 +36,8 @@
         "lint": "biome check --write",
         "lint:migrate": "biome migrate --write",
         "typecheck": "tsc --noEmit --pretty false",
-        "test": "tsx --import ./scripts/register-test-assets.mjs --test \"src/**/*.unit.ts\""
+        "test": "tsx --import ./scripts/register-test-assets.mjs --test \"src/**/*.unit.ts\"",
+        "unit": "node ../../scripts/run-unit-tests.mjs game"
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.9",
