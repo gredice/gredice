@@ -13,21 +13,24 @@ import {
     scrollableTableCardOverflowClassName,
 } from '../../../../components/admin/cards/tableCardLayout';
 import { OperationsTable } from '../../../../components/operations/OperationsTable';
+import {
+    getBedOperationRows,
+    type RaisedBedDetail,
+} from '../../../../components/raised-beds/raisedBedDetailData';
 import { OperationCreateModal } from './OperationCreateModal';
 
-export function OperationsTableCard({
+export async function OperationsTableCard({
     accountId,
     gardenId,
     isRaisedBedAbandoned,
-    raisedBedId,
-    raisedBedFieldId,
+    raisedBed,
 }: {
     accountId: string;
-    gardenId?: number;
-    isRaisedBedAbandoned?: boolean;
-    raisedBedId?: number;
-    raisedBedFieldId?: number;
+    gardenId: number;
+    isRaisedBedAbandoned: boolean;
+    raisedBed: RaisedBedDetail;
 }) {
+    const data = await getBedOperationRows(accountId, gardenId, raisedBed);
     return (
         <Card className={scrollableTableCardClassName}>
             <CardHeader>
@@ -37,8 +40,7 @@ export function OperationsTableCard({
                         <OperationCreateModal
                             accountId={accountId}
                             gardenId={gardenId}
-                            raisedBedId={raisedBedId}
-                            raisedBedFieldId={raisedBedFieldId}
+                            raisedBedId={raisedBed.id}
                         />
                     )}
                 </Row>
@@ -61,12 +63,7 @@ export function OperationsTableCard({
                 </div>
             )}
             <CardOverflow className={scrollableTableCardOverflowClassName}>
-                <OperationsTable
-                    accountId={accountId}
-                    gardenId={gardenId}
-                    raisedBedId={raisedBedId}
-                    raisedBedFieldId={raisedBedFieldId}
-                />
+                <OperationsTable key={raisedBed.id} {...data} />
             </CardOverflow>
         </Card>
     );

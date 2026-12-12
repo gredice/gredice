@@ -14,14 +14,14 @@ import { getSelectedPlantingStatusControl } from './selectedPlantingStatusContro
 
 export function RaisedBedSelectedPlantItem({
     planting,
-    plantSorts = [],
+    sortOptions = [],
     positionNumbers,
     plantSort,
     locationLabel,
     operationOptions = [],
 }: {
     planting: RaisedBedPlantingWithFields;
-    plantSorts?: PlantSortData[];
+    sortOptions?: Array<{ value: string; label: string }>;
     positionNumbers: number[];
     plantSort?: PlantSortData;
     locationLabel?: string;
@@ -100,7 +100,11 @@ export function RaisedBedSelectedPlantItem({
                 <RaisedBedPlantDetails
                     name={name}
                     positionNumbers={positionNumbers}
-                    layout={planting}
+                    layout={{
+                        plantsPerAxis: planting.plantsPerAxis,
+                        spanRows: planting.spanRows,
+                        spanColumns: planting.spanColumns,
+                    }}
                     dates={dates}
                 />
             }
@@ -108,20 +112,11 @@ export function RaisedBedSelectedPlantItem({
                 <>
                     {planting.isActive &&
                         planting.selectedTask &&
-                        plantSorts.length > 0 && (
+                        sortOptions.length > 0 && (
                             <RaisedBedPlantSortCorrection
                                 identity={planting.selectedTask.identity}
                                 name={name}
-                                options={plantSorts
-                                    .map((sort) => ({
-                                        value: String(sort.id),
-                                        label:
-                                            sort.information?.name ??
-                                            `Sorta #${sort.id}`,
-                                    }))
-                                    .sort((a, b) =>
-                                        a.label.localeCompare(b.label, 'hr'),
-                                    )}
+                                options={sortOptions}
                             />
                         )}
                     {control && (

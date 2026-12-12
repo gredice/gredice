@@ -153,6 +153,75 @@ test('createNotification and getNotificationsByAccount basic usage', async () =>
     assert.ok(notifications.some((n) => n.id === notificationId));
 });
 
+test('bed notifications scope the account and location before paging', async () => {
+    createTestDb();
+    const accountId = await createTestAccount();
+    const farmId = await ensureFarmId();
+    const gardenId = await createTestGarden({ accountId, farmId });
+    const raisedBedId = await createTestRaisedBed(
+        gardenId,
+        accountId,
+        await createTestBlock(gardenId, 'Raised_Bed'),
+    );
+    const secondBedId = await createTestRaisedBed(
+        gardenId,
+        accountId,
+        await createTestBlock(gardenId, 'Raised_Bed'),
+    );
+    const scope = { gardenId, raisedBedId };
+    const row = { ...scope, accountId, header: 'Test', content: 'Test' };
+    const [older, newer] = await storage()
+        .insert(notifications)
+        .values([
+            { ...row, id: randomUUID(), timestamp: new Date(1000) },
+            {
+                ...row,
+                id: randomUUID(),
+                timestamp: new Date(2000),
+                readAt: new Date(3000),
+            },
+            {
+                ...row,
+                id: randomUUID(),
+                timestamp: new Date(3000),
+                raisedBedId: secondBedId,
+            },
+        ])
+        .returning();
+    const read = async (includeRead: boolean, page: number) =>
+        (
+            await getNotificationsByAccount(
+                accountId,
+                includeRead,
+                page,
+                1,
+                scope,
+            )
+        ).map((n) => n.id);
+
+    assert.deepEqual(await read(true, 0), [newer.id]);
+    assert.deepEqual(await read(true, 1), [older.id]);
+    assert.deepEqual(await read(false, 0), [older.id]);
+    assert.deepEqual(await read(true, 2), []);
+    assert.deepEqual(
+        await getNotificationsByAccount(
+            await createTestAccount(),
+            true,
+            0,
+            10,
+            scope,
+        ),
+        [],
+    );
+    assert.deepEqual(
+        await getNotificationsByAccount(accountId, true, 0, 10, {
+            ...scope,
+            gardenId: -1,
+        }),
+        [],
+    );
+});
+
 test('createNotificationWithOutcome distinguishes new rows from idempotent reuse while preserving createNotification', async () => {
     createTestDb();
     const accountId = await createTestAccount();

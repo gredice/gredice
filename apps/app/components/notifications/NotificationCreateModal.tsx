@@ -46,6 +46,7 @@ export function NotificationCreateModal({
         createNotificationAction,
         null,
     );
+    const [open, setOpen] = useState(false);
     const formRef = useRef<HTMLFormElement>(null);
     const [selectedTemplate, setSelectedTemplate] = useState<string>('custom');
     const [target, setTarget] = useState<TargetMode>(
@@ -75,18 +76,22 @@ export function NotificationCreateModal({
         Array<{ id: string; userName: string }>
     >([]);
 
-    // Load account users and gardens when account changes
+    // A closed composer should not start a server action on page load.
     useEffect(() => {
+        if (!open) return;
+        let cancelled = false;
         const effectiveAccountId =
             target === 'single' ? selectedAccountId : null;
 
         if (effectiveAccountId) {
             getAccountData(effectiveAccountId)
                 .then((data) => {
+                    if (cancelled) return;
                     setAccountUsers(data.users);
                     setAccountGardens(data.gardens);
                 })
                 .catch(() => {
+                    if (cancelled) return;
                     setAccountUsers([]);
                     setAccountGardens([]);
                 });
@@ -97,7 +102,10 @@ export function NotificationCreateModal({
             setSelectedGardenId(null);
             setSelectedRaisedBedId(null);
         }
-    }, [selectedAccountId, target]);
+        return () => {
+            cancelled = true;
+        };
+    }, [open, selectedAccountId, target]);
 
     // Reset garden/raised bed when account changes
     useEffect(() => {
@@ -186,6 +194,8 @@ export function NotificationCreateModal({
 
     return (
         <Modal
+            open={open}
+            onOpenChange={setOpen}
             trigger={
                 <IconButton title="Nova obavijest">
                     <Add className="size-5" />

@@ -18,9 +18,11 @@ import {
     getAttributeDefinitions,
     getNotificationsByAccount,
     getOperationById,
+    getOperations,
     getOrCreateShoppingCart,
     getRaisedBed,
     getRaisedBedDiaryEntries,
+    getRaisedBedDiaryEntriesFromOperations,
     getRaisedBedFieldDiaryEntries,
     getRaisedBedFieldPlantCycles,
     getSunflowers,
@@ -1429,6 +1431,17 @@ test('diary entries can hide unverified operation images', async () => {
         }),
     );
 
+    const adminEntries = await getRaisedBedDiaryEntriesFromOperations({
+        raisedBedId,
+        operations: getOperations(accountId, gardenId, raisedBedId),
+        definitions: Promise.resolve([
+            { id: 1, information: { label: 'Test' } },
+        ]),
+    });
+    assert.deepEqual(
+        adminEntries.flatMap((entry) => entry.imageUrls ?? []),
+        ['https://cdn.gredice.com/raised-bed-pending.jpg'],
+    );
     const defaultRaisedBedEntries = await getRaisedBedDiaryEntries(raisedBedId);
     assert.deepEqual(
         defaultRaisedBedEntries.find(

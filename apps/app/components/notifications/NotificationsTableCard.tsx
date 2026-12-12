@@ -1,4 +1,5 @@
 import {
+    getAccountIds,
     getAccounts,
     getAllRaisedBeds,
     getGardens,
@@ -6,6 +7,7 @@ import {
     getNotificationsByAccount,
     getNotificationsByUser,
 } from '@gredice/storage';
+import { getBedGardenName } from '../raised-beds/raisedBedDetailData';
 import { deleteNotifications } from './(actions)/notificationActions';
 import type { NotificationTableRow } from './NotificationsTable';
 import { NotificationsTableCardClient } from './NotificationsTableCardClient';
@@ -15,6 +17,7 @@ type NotificationTableCardProps = {
     userId?: string;
     gardenId?: number;
     raisedBedId?: number;
+    raisedBedPhysicalId?: string | null;
     showCard?: boolean;
     showAccountLabels?: boolean;
     showAccountColumn?: boolean;
@@ -23,11 +26,29 @@ type NotificationTableCardProps = {
     scroll?: boolean;
 };
 
+async function getAccountOptions(showLabels: boolean) {
+    if (!showLabels) {
+        const ids = await getAccountIds();
+        return ids.map(({ id }) => ({ id, label: id }));
+    }
+
+    const accounts = await getAccounts();
+    return accounts.map((account) => ({
+        id: account.id,
+        label:
+            account.accountUsers
+                .map(({ user }) => user.userName)
+                .filter(Boolean)
+                .join(', ') || account.id,
+    }));
+}
+
 export async function NotificationsTableCard({
     accountId,
     userId,
     gardenId,
     raisedBedId,
+    raisedBedPhysicalId,
     showCard = true,
     showAccountLabels = false,
     showAccountColumn = true,
@@ -37,6 +58,10 @@ export async function NotificationsTableCard({
 }: NotificationTableCardProps) {
     // Determine what to fetch based on provided filters
     const fetchAll = !accountId && !userId;
+    const bed =
+        accountId && gardenId && raisedBedId && !userId
+            ? { accountId, gardenId, raisedBedId }
+            : null;
 
     const [
         accountNotifications,
@@ -47,28 +72,30 @@ export async function NotificationsTableCard({
         accounts,
     ] = await Promise.all([
         accountId
-            ? getNotificationsByAccount(accountId, true, page, limit)
+            ? getNotificationsByAccount(
+                  accountId,
+                  true,
+                  page,
+                  limit,
+                  bed ?? undefined,
+              )
             : Promise.resolve([]),
         userId
             ? getNotificationsByUser(userId, true, page, limit)
             : Promise.resolve([]),
         fetchAll ? getNotifications(page, limit) : Promise.resolve([]),
-        getGardens(),
-        getAllRaisedBeds(),
-        getAccounts(),
+        bed
+            ? getBedGardenName(bed.accountId, bed.gardenId).then((name) => [
+                  { id: bed.gardenId, name },
+              ])
+            : getGardens(),
+        bed
+            ? [{ id: bed.raisedBedId, physicalId: raisedBedPhysicalId ?? null }]
+            : getAllRaisedBeds(),
+        getAccountOptions(showAccountLabels),
     ]);
 
-    // Build account labels if needed
-    const accountLabels: Record<string, string> = {};
-    if (showAccountLabels) {
-        for (const account of accounts) {
-            const users =
-                account.accountUsers
-                    ?.map((accountUser) => accountUser.user?.userName)
-                    .filter(Boolean) ?? [];
-            accountLabels[account.id] = users.join(', ') || account.id;
-        }
-    }
+    const accountLabels = new Map(accounts.map(({ id, label }) => [id, label]));
 
     // Combine notifications from different sources
     const combinedNotifications = fetchAll
@@ -96,7 +123,7 @@ export async function NotificationsTableCard({
             id: notification.id,
             accountId: notification.accountId,
             accountLabel: notification.accountId
-                ? accountLabels[notification.accountId] ||
+                ? accountLabels.get(notification.accountId) ||
                   notification.accountId
                 : null,
             blockId: notification.blockId,
@@ -125,10 +152,7 @@ export async function NotificationsTableCard({
     return (
         <NotificationsTableCardClient
             accountId={accountId}
-            accounts={accounts.map((account) => ({
-                id: account.id,
-                label: accountLabels[account.id] || account.id,
-            }))}
+            accounts={accounts}
             deleteContext={{ accountId, userId, gardenId, raisedBedId }}
             deleteNotificationsAction={deleteNotifications}
             notifications={tableRows}

@@ -94,7 +94,14 @@ export const config: PlaywrightTestConfig = {
                             ) ||
                                 importer?.endsWith(
                                     '/CompleteOperationModal.tsx',
-                                ))
+                                ) ||
+                                importer?.endsWith(
+                                    '/VerifyOperationModal.tsx',
+                                ) ||
+                                importer?.endsWith(
+                                    '/RescheduleOperationModal.tsx',
+                                ) ||
+                                importer?.endsWith('/CancelOperationModal.tsx'))
                         ) {
                             return fileURLToPath(
                                 new URL(

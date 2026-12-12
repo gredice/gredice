@@ -41,6 +41,32 @@ export async function getRaisedBedDiaryEntries(
         throw new Error(`Raised bed with ID ${raisedBedId} not found`);
     }
 
+    return getRaisedBedDiaryEntriesFromOperations(
+        {
+            raisedBedId,
+            operations:
+                raisedBed.accountId && raisedBed.gardenId
+                    ? getOperations(
+                          raisedBed.accountId,
+                          raisedBed.gardenId,
+                          raisedBedId,
+                      )
+                    : Promise.resolve([]),
+            definitions: getEntitiesFormatted<EntityStandardized>('operation'),
+        },
+        options,
+    );
+}
+
+/** For callers that already read the current owner's operations for this bed. */
+export async function getRaisedBedDiaryEntriesFromOperations(
+    input: {
+        raisedBedId: number;
+        operations: ReturnType<typeof getOperations>;
+        definitions: Promise<EntityStandardized[]>;
+    },
+    options?: RaisedBedDiaryEntriesOptions,
+) {
     const [events, operationsData, operations] = await Promise.all([
         getAllEvents(
             [
@@ -49,19 +75,17 @@ export async function getRaisedBedDiaryEntries(
                 knownEventTypes.raisedBeds.delete,
                 knownEventTypes.raisedBeds.abandon,
             ],
-            [raisedBedId.toString()],
+            [input.raisedBedId.toString()],
         ),
-        getEntitiesFormatted<EntityStandardized>('operation'),
-        // TODO: Maybe retrieve operations from other accounts as well, but anonimized
-        raisedBed.accountId && raisedBed.gardenId
-            ? await getOperations(
-                  raisedBed.accountId,
-                  raisedBed.gardenId,
-                  raisedBedId,
-              )
-            : Promise.resolve([]),
+        input.definitions,
+        input.operations,
     ]);
-    const operationBlockEvents = await getOperationBlockEvents(operations);
+    const bedOperations = operations.filter(
+        (operation) =>
+            operation.raisedBedId === input.raisedBedId &&
+            !operation.raisedBedFieldId,
+    );
+    const operationBlockEvents = await getOperationBlockEvents(bedOperations);
 
     const raisedBedsEventDiaryEntries = events
         .map((event) => {
@@ -116,9 +140,8 @@ export async function getRaisedBedDiaryEntries(
             };
         })
         .filter((op) => op.name);
-    const operationsDiaryEntries = operations
+    const operationsDiaryEntries = bedOperations
         .filter((operation) => operation.status !== 'blocked')
-        .filter((op) => !op.raisedBedFieldId) // Filter out operations with raisedBedFieldId
         .map((op) => ({
             id: op.id,
             cursorKey: `operation:${op.id}`,
@@ -137,7 +160,7 @@ export async function getRaisedBedDiaryEntries(
         .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 
     const operationBlockDiaryEntries = buildOperationBlockDiaryEntries(
-        operations.filter((operation) => !operation.raisedBedFieldId),
+        bedOperations,
         operationsData,
         operationBlockEvents,
     );
