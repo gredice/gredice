@@ -1,7 +1,15 @@
 import type {
     AdventCalendar,
     AdventReceipt,
+    AdventReward,
 } from '../hooks/adventCampaignRequests';
+
+export function getAdventRewardSummary(reward: AdventReward) {
+    if (reward.kind === 'sunflowers') return `${reward.amount} suncokreta`;
+    if (reward.kind === 'inventory')
+        return `${reward.title} × ${reward.amount}`;
+    return reward.title;
+}
 
 export function getAdventGiftHistory(calendar: AdventCalendar) {
     return calendar.days.flatMap((day) =>

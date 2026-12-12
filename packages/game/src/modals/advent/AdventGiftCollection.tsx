@@ -3,19 +3,12 @@
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { GardenOverview2DBlockImage } from '../../GardenOverview2DBlockImage';
-import type {
-    AdventReceipt,
-    AdventReward,
-} from '../../hooks/adventCampaignRequests';
+import type { AdventReceipt } from '../../hooks/adventCampaignRequests';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
-import type { getAdventDecorationProgress } from '../../utils/adventGiftHistory';
-
-function rewardSummary(reward: AdventReward) {
-    if (reward.kind === 'sunflowers') return `${reward.amount} suncokreta`;
-    if (reward.kind === 'inventory')
-        return `${reward.title} × ${reward.amount}`;
-    return reward.title;
-}
+import {
+    type getAdventDecorationProgress,
+    getAdventRewardSummary,
+} from '../../utils/adventGiftHistory';
 
 type AdventGiftCollectionProps = {
     receipts: readonly AdventReceipt[];
@@ -99,7 +92,7 @@ export function AdventGiftCollection({
                                 <span className="text-sm">
                                     {receipt.rewards.length > 0
                                         ? receipt.rewards
-                                              .map(rewardSummary)
+                                              .map(getAdventRewardSummary)
                                               .join(', ')
                                         : 'Otvoreno polje'}
                                 </span>
