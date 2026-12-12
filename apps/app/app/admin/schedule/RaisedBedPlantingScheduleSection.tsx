@@ -5,11 +5,9 @@ import type { RaisedBedFieldAssignableFarmUser } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
 import { Chip } from '@gredice/ui/Chip';
-import { IconButton } from '@gredice/ui/IconButton';
 import { Calendar, Close, ToggleLeft, ToggleRight } from '@gredice/ui/icons';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { KnownPages } from '../../../src/KnownPages';
 import {
@@ -31,6 +29,8 @@ import { CancelRaisedBedFieldModal } from './CancelRaisedBedFieldModal';
 import { CompletePlantingModal } from './CompletePlantingModal';
 import { RaisedBedScheduleGroupTitle } from './RaisedBedScheduleGroupTitle';
 import { RescheduleRaisedBedFieldModal } from './RescheduleRaisedBedFieldModal';
+import { ScheduleActionsMenu } from './ScheduleActionsMenu';
+import { ScheduleTaskGroup } from './ScheduleTaskGroup';
 import { SchedulePlantVisual } from './ScheduleTaskVisual';
 import { SelectedPlantingScheduleTaskRow } from './SelectedPlantingScheduleTaskRow';
 import { resolveScheduleFormVersion } from './scheduleActionQueue';
@@ -46,8 +46,6 @@ import {
     isFieldPendingVerification,
     isSameScheduleDay,
     PLANTING_TASK_DURATION_MINUTES,
-    scheduleGroupHeaderClassName,
-    scheduleGroupTasksClassName,
 } from './scheduleShared';
 import type { AdminSelectedPlantingScheduleItem } from './selectedPlantingSchedulePresentation';
 import type { RaisedBedField } from './types';
@@ -247,284 +245,343 @@ export function RaisedBedPlantingScheduleSection({
         }
     }
 
+    const targetLabel = `za gredicu ${physicalId} · Sijanje (${dateKey})`;
+    const group = `sowing-${firstBedId}`;
     return (
-        <Stack key={physicalId} spacing={1}>
-            <Row spacing={2} className={scheduleGroupHeaderClassName}>
+        <ScheduleTaskGroup
+            id={`${dateKey}-${group}`}
+            scope={`Gredica ${physicalId} · Sijanje`}
+            title={
                 <RaisedBedScheduleGroupTitle
                     physicalId={physicalId}
                     detailsHref={raisedBedDetailsLink}
                     durations={durations}
                 />
-                <Row spacing={1} className="ml-auto shrink-0 items-center">
+            }
+            actions={
+                <>
                     <BulkApproveRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={fieldsToApprove}
                         operations={[]}
                     />
                     <BulkAssignRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={fieldsToAssign}
                         operations={[]}
                     />
                     <BulkRescheduleRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={fieldsToReschedule}
                         operations={[]}
                     />
                     <BulkCancelRaisedBedButton
                         physicalId={physicalId.toString()}
+                        targetLabel={targetLabel}
                         fields={fieldsToCancel}
                         operations={[]}
                     />
-                </Row>
-            </Row>
-            <Stack spacing={0} className={scheduleGroupTasksClassName}>
-                {!dayFields.length && !selectedPlantingTasks.length && (
-                    <Typography level="body2">
-                        Trenutno nema sijanja za ovu gredicu.
-                    </Typography>
-                )}
-                {dayFields.map((field) => {
-                    const sortData = field.plantSort;
-                    const numberOfPlants =
-                        Math.floor(
-                            FIELD_SIZE_CM /
-                                (sortData?.seedingDistance || FIELD_SIZE_CM),
-                        ) ** 2;
-                    const taskIdentity = getPlantingTaskIdentity(field);
+                </>
+            }
+        >
+            {!dayFields.length && !selectedPlantingTasks.length && (
+                <Typography level="body2">
+                    Trenutno nema sijanja za ovu gredicu.
+                </Typography>
+            )}
+            {dayFields.map((field) => {
+                const sortData = field.plantSort;
+                const numberOfPlants =
+                    Math.floor(
+                        FIELD_SIZE_CM /
+                            (sortData?.seedingDistance || FIELD_SIZE_CM),
+                    ) ** 2;
+                const taskIdentity = getPlantingTaskIdentity(field);
 
-                    const handlePlantConfirm = async () => {
-                        if (!taskIdentity) return;
-                        runOptimisticAction({
-                            fieldPatches: [
-                                {
-                                    id: field.id,
-                                    patch: { plantStatus: 'sowed' },
-                                },
-                            ],
-                            action: (getVersion) =>
-                                raisedBedPlanted(
-                                    field.raisedBedId,
-                                    field.positionIndex,
-                                    taskIdentity.expectedPlantCycleEventId,
-                                    taskIdentity.expectedPlantSortId,
-                                    getVersion(
-                                        `field:${field.id}`,
-                                        taskIdentity.expectedPlantCycleVersionEventId,
-                                    ),
+                const handlePlantConfirm = async () => {
+                    if (!taskIdentity) return;
+                    runOptimisticAction({
+                        fieldPatches: [
+                            {
+                                id: field.id,
+                                patch: { plantStatus: 'sowed' },
+                            },
+                        ],
+                        action: (getVersion) =>
+                            raisedBedPlanted(
+                                field.raisedBedId,
+                                field.positionIndex,
+                                taskIdentity.expectedPlantCycleEventId,
+                                taskIdentity.expectedPlantSortId,
+                                getVersion(
+                                    `field:${field.id}`,
+                                    taskIdentity.expectedPlantCycleVersionEventId,
                                 ),
-                            errorLogMessage: 'Error completing planting:',
-                            errorAlertMessage:
-                                'Završetak sijanja nije uspio. Promjena je vraćena.',
-                        });
-                    };
-
-                    const fieldLabel = getSowingTaskLabel({
-                        physicalPositionIndex: field.physicalPositionIndex,
-                        plantName: field.plantSortId
-                            ? (sortData?.name ?? 'Nepoznato')
-                            : 'Nepoznato',
-                        sowingLocation: field.sowingLocation,
-                        totalPlants: numberOfPlants,
+                            ),
+                        errorLogMessage: 'Error completing planting:',
+                        errorAlertMessage:
+                            'Završetak sijanja nije uspio. Promjena je vraćena.',
                     });
-                    const fieldStatus = field.plantStatus;
-                    const fieldCompleted = isFieldCompleted(fieldStatus);
-                    const fieldBlocked = isFieldBlocked(fieldStatus);
-                    const fieldPendingVerification =
-                        isFieldPendingVerification(fieldStatus);
-                    const fieldApproved = isFieldApproved(fieldStatus);
-                    const greenhouseSowing =
-                        field.sowingLocation === 'greenhouse';
-                    const nextSowingLocation = greenhouseSowing
-                        ? 'direct'
-                        : 'greenhouse';
-                    const fieldStatusText = fieldBlocked
-                        ? 'Blokirano'
-                        : fieldPendingVerification
-                          ? 'Čeka verifikaciju'
-                          : fieldApproved || fieldCompleted
-                            ? null
-                            : 'Nije potvrđeno';
-                    const fieldStatusClassName = fieldCompleted
-                        ? 'text-green-600'
-                        : fieldBlocked
-                          ? 'text-red-700 dark:text-red-300'
-                          : fieldPendingVerification
-                            ? 'text-amber-600'
-                            : fieldApproved
-                              ? 'text-green-600'
-                              : 'text-muted-foreground';
-                    const fieldLocked =
-                        fieldCompleted ||
-                        fieldPendingVerification ||
-                        fieldBlocked;
-                    const fieldApprovedActive = fieldApproved && !fieldLocked;
-                    const fieldPendingAcceptance =
-                        !fieldApproved && !fieldLocked;
-                    const showScheduledDate =
-                        !!field.plantScheduledDate &&
-                        !isSameScheduleDay(
-                            field.plantScheduledDate,
-                            dateKey,
-                            timeZone,
-                        );
+                };
 
-                    return (
-                        <div key={field.id}>
-                            <Row
-                                spacing={1}
-                                className={getScheduleTaskRowClassName({
-                                    accepted: fieldApprovedActive,
-                                    pendingAcceptance: fieldPendingAcceptance,
-                                })}
-                            >
-                                <Row className="min-w-0 flex-1 flex-nowrap gap-1 md:gap-2">
-                                    {fieldCompleted ? (
-                                        <Checkbox checked disabled />
-                                    ) : fieldPendingVerification &&
-                                      taskIdentity ? (
-                                        <VerifyPlantingModal
-                                            raisedBedId={field.raisedBedId}
-                                            positionIndex={field.positionIndex}
-                                            {...taskIdentity}
-                                            label={fieldLabel}
-                                            onConfirm={() =>
-                                                runOptimisticAction({
-                                                    fieldPatches: [
-                                                        {
-                                                            id: field.id,
-                                                            patch: {
-                                                                plantStatus:
-                                                                    'sowed',
-                                                            },
-                                                        },
-                                                    ],
-                                                    action: (getVersion) =>
-                                                        verifyRaisedBedPlantingAction(
-                                                            field.raisedBedId,
-                                                            field.positionIndex,
-                                                            taskIdentity.expectedPlantCycleEventId,
-                                                            taskIdentity.expectedPlantSortId,
-                                                            getVersion(
-                                                                `field:${field.id}`,
-                                                                taskIdentity.expectedPlantCycleVersionEventId,
-                                                            ),
-                                                        ),
-                                                    errorLogMessage:
-                                                        'Error verifying planting:',
-                                                    errorAlertMessage:
-                                                        'Verifikacija sijanja nije uspjela. Promjena je vraćena.',
-                                                })
-                                            }
-                                        />
-                                    ) : fieldPendingVerification ? (
-                                        <Checkbox disabled />
-                                    ) : fieldBlocked ? (
-                                        <Checkbox disabled />
-                                    ) : taskIdentity && !fieldApproved ? (
-                                        <AcceptRaisedBedFieldModal
-                                            raisedBedId={field.raisedBedId}
-                                            positionIndex={field.positionIndex}
-                                            {...taskIdentity}
-                                            label={fieldLabel}
-                                            raisedBedPhysicalId={physicalId}
-                                            disabled={!field.assignedUserId}
-                                            onConfirm={() =>
-                                                runOptimisticAction({
-                                                    fieldPatches: [
-                                                        {
-                                                            id: field.id,
-                                                            patch: {
-                                                                plantStatus:
-                                                                    'planned',
-                                                            },
-                                                        },
-                                                    ],
-                                                    action: (getVersion) =>
-                                                        acceptRaisedBedFieldAction(
-                                                            field.raisedBedId,
-                                                            field.positionIndex,
-                                                            taskIdentity.expectedPlantCycleEventId,
-                                                            taskIdentity.expectedPlantSortId,
-                                                            getVersion(
-                                                                `field:${field.id}`,
-                                                                taskIdentity.expectedPlantCycleVersionEventId,
-                                                            ),
-                                                        ),
-                                                    errorLogMessage:
-                                                        'Error accepting field request:',
-                                                    errorAlertMessage:
-                                                        'Potvrda sijanja nije uspjela. Promjena je vraćena.',
-                                                })
-                                            }
-                                        />
-                                    ) : taskIdentity ? (
-                                        <CompletePlantingModal
-                                            label={fieldLabel}
-                                            raisedBedPhysicalId={physicalId}
-                                            onConfirm={handlePlantConfirm}
-                                        />
-                                    ) : (
-                                        <Checkbox disabled />
-                                    )}
-                                    <SchedulePlantVisual
-                                        coverUrl={sortData?.coverUrl}
-                                        label={fieldLabel}
-                                    />
+                const fieldLabel = getSowingTaskLabel({
+                    physicalPositionIndex: field.physicalPositionIndex,
+                    plantName: field.plantSortId
+                        ? (sortData?.name ?? 'Nepoznato')
+                        : 'Nepoznato',
+                    sowingLocation: field.sowingLocation,
+                    totalPlants: numberOfPlants,
+                });
+                const fieldStatus = field.plantStatus;
+                const fieldCompleted = isFieldCompleted(fieldStatus);
+                const fieldBlocked = isFieldBlocked(fieldStatus);
+                const fieldPendingVerification =
+                    isFieldPendingVerification(fieldStatus);
+                const fieldApproved = isFieldApproved(fieldStatus);
+                const greenhouseSowing = field.sowingLocation === 'greenhouse';
+                const nextSowingLocation = greenhouseSowing
+                    ? 'direct'
+                    : 'greenhouse';
+                const fieldStatusText = fieldBlocked
+                    ? 'Blokirano'
+                    : fieldPendingVerification
+                      ? 'Čeka verifikaciju'
+                      : fieldApproved || fieldCompleted
+                        ? null
+                        : 'Nije potvrđeno';
+                const fieldStatusClassName = fieldCompleted
+                    ? 'text-green-600'
+                    : fieldBlocked
+                      ? 'text-red-700 dark:text-red-300'
+                      : fieldPendingVerification
+                        ? 'text-amber-600'
+                        : fieldApproved
+                          ? 'text-green-600'
+                          : 'text-muted-foreground';
+                const fieldLocked =
+                    fieldCompleted || fieldPendingVerification || fieldBlocked;
+                const fieldApprovedActive = fieldApproved && !fieldLocked;
+                const fieldPendingAcceptance = !fieldApproved && !fieldLocked;
+                const showScheduledDate =
+                    !!field.plantScheduledDate &&
+                    !isSameScheduleDay(
+                        field.plantScheduledDate,
+                        dateKey,
+                        timeZone,
+                    );
+
+                return (
+                    <div key={field.id}>
+                        <Row
+                            spacing={1}
+                            className={getScheduleTaskRowClassName({
+                                accepted: fieldApprovedActive,
+                                pendingAcceptance: fieldPendingAcceptance,
+                            })}
+                        >
+                            <Row className="min-w-0 flex-auto basis-full flex-wrap gap-2 md:flex-1">
+                                <SchedulePlantVisual
+                                    coverUrl={sortData?.coverUrl}
+                                    label={fieldLabel}
+                                />
+                                <Typography
+                                    level="body1"
+                                    className={
+                                        fieldCompleted
+                                            ? 'min-w-0 flex-1 basis-36 wrap-anywhere line-through text-muted-foreground'
+                                            : 'min-w-0 flex-1 basis-36 wrap-anywhere'
+                                    }
+                                >
+                                    {fieldLabel}
+                                </Typography>
+                                {fieldStatusText && (
                                     <Typography
-                                        level="body1"
-                                        noWrap
-                                        className={
-                                            fieldCompleted
-                                                ? 'min-w-0 flex-1 line-through text-muted-foreground'
-                                                : 'min-w-0 flex-1'
+                                        level="body2"
+                                        className={`shrink-0 italic ${fieldStatusClassName}`}
+                                        title={
+                                            fieldBlocked
+                                                ? field.blockReasonLabel
+                                                : undefined
                                         }
                                     >
-                                        {fieldLabel}
+                                        {fieldStatusText}
                                     </Typography>
-                                    {fieldStatusText && (
-                                        <Typography
-                                            level="body2"
-                                            className={`shrink-0 italic ${fieldStatusClassName}`}
-                                            title={
-                                                fieldBlocked
-                                                    ? field.blockReasonLabel
-                                                    : undefined
-                                            }
-                                        >
-                                            {fieldStatusText}
-                                        </Typography>
-                                    )}
-                                    {(showScheduledDate ||
-                                        !field.plantScheduledDate) && (
-                                        <Typography
-                                            level="body2"
-                                            component="div"
-                                            className="shrink-0 select-none"
-                                        >
-                                            {showScheduledDate ? (
-                                                <LocalDateTime
-                                                    time={false}
-                                                    format={{
-                                                        year: 'numeric',
-                                                        month: 'numeric',
-                                                        day: 'numeric',
-                                                        timeZone,
-                                                    }}
-                                                >
-                                                    {field.plantScheduledDate}
-                                                </LocalDateTime>
-                                            ) : (
-                                                <Chip
-                                                    size="sm"
-                                                    color="warning"
-                                                    className="w-fit"
-                                                >
-                                                    Nije planirano
-                                                </Chip>
-                                            )}
-                                        </Typography>
-                                    )}
+                                )}
+                                {(showScheduledDate ||
+                                    !field.plantScheduledDate) && (
+                                    <Typography
+                                        level="body2"
+                                        component="div"
+                                        className="shrink-0 select-none"
+                                    >
+                                        {showScheduledDate ? (
+                                            <LocalDateTime
+                                                time={false}
+                                                format={{
+                                                    year: 'numeric',
+                                                    month: 'numeric',
+                                                    day: 'numeric',
+                                                    timeZone,
+                                                }}
+                                            >
+                                                {field.plantScheduledDate}
+                                            </LocalDateTime>
+                                        ) : (
+                                            <Chip
+                                                size="sm"
+                                                color="warning"
+                                                className="w-fit"
+                                            >
+                                                Nije planirano
+                                            </Chip>
+                                        )}
+                                    </Typography>
+                                )}
+                            </Row>
+                            <Row
+                                spacing={1}
+                                className="ml-auto max-w-full flex-wrap justify-end"
+                            >
+                                {taskIdentity ? (
+                                    <AssignRaisedBedFieldModal
+                                        raisedBedFieldId={field.id}
+                                        {...taskIdentity}
+                                        label={fieldLabel}
+                                        farmUsers={
+                                            assignableFarmUsersByRaisedBedFieldId[
+                                                field.id
+                                            ] ?? []
+                                        }
+                                        assignedUserIds={field.assignedUserIds}
+                                        disabled={fieldLocked}
+                                        onSubmit={(assignedUserIds) =>
+                                            runOptimisticAction({
+                                                fieldPatches: [
+                                                    {
+                                                        id: field.id,
+                                                        patch: {
+                                                            assignedUserId:
+                                                                assignedUserIds[0] ??
+                                                                null,
+                                                            assignedUserIds,
+                                                        },
+                                                    },
+                                                ],
+                                                action: (getVersion) =>
+                                                    assignRaisedBedFieldUserAction(
+                                                        field.id,
+                                                        taskIdentity.expectedPlantCycleEventId,
+                                                        taskIdentity.expectedPlantSortId,
+                                                        getVersion(
+                                                            `field:${field.id}`,
+                                                            taskIdentity.expectedPlantCycleVersionEventId,
+                                                        ),
+                                                        assignedUserIds,
+                                                    ),
+                                                errorLogMessage:
+                                                    'Error assigning planting user:',
+                                                errorAlertMessage:
+                                                    'Dodjela sijanja nije uspjela. Promjena je vraćena.',
+                                            })
+                                        }
+                                    />
+                                ) : null}
+
+                                {fieldCompleted ? (
+                                    <Checkbox checked disabled />
+                                ) : fieldPendingVerification && taskIdentity ? (
+                                    <VerifyPlantingModal
+                                        raisedBedId={field.raisedBedId}
+                                        positionIndex={field.positionIndex}
+                                        {...taskIdentity}
+                                        label={fieldLabel}
+                                        onConfirm={() =>
+                                            runOptimisticAction({
+                                                fieldPatches: [
+                                                    {
+                                                        id: field.id,
+                                                        patch: {
+                                                            plantStatus:
+                                                                'sowed',
+                                                        },
+                                                    },
+                                                ],
+                                                action: (getVersion) =>
+                                                    verifyRaisedBedPlantingAction(
+                                                        field.raisedBedId,
+                                                        field.positionIndex,
+                                                        taskIdentity.expectedPlantCycleEventId,
+                                                        taskIdentity.expectedPlantSortId,
+                                                        getVersion(
+                                                            `field:${field.id}`,
+                                                            taskIdentity.expectedPlantCycleVersionEventId,
+                                                        ),
+                                                    ),
+                                                errorLogMessage:
+                                                    'Error verifying planting:',
+                                                errorAlertMessage:
+                                                    'Verifikacija sijanja nije uspjela. Promjena je vraćena.',
+                                            })
+                                        }
+                                    />
+                                ) : fieldPendingVerification ? (
+                                    <Checkbox disabled />
+                                ) : fieldBlocked ? (
+                                    <Checkbox disabled />
+                                ) : taskIdentity && !fieldApproved ? (
+                                    <AcceptRaisedBedFieldModal
+                                        raisedBedId={field.raisedBedId}
+                                        positionIndex={field.positionIndex}
+                                        {...taskIdentity}
+                                        label={fieldLabel}
+                                        raisedBedPhysicalId={physicalId}
+                                        disabled={!field.assignedUserId}
+                                        onConfirm={() =>
+                                            runOptimisticAction({
+                                                fieldPatches: [
+                                                    {
+                                                        id: field.id,
+                                                        patch: {
+                                                            plantStatus:
+                                                                'planned',
+                                                        },
+                                                    },
+                                                ],
+                                                action: (getVersion) =>
+                                                    acceptRaisedBedFieldAction(
+                                                        field.raisedBedId,
+                                                        field.positionIndex,
+                                                        taskIdentity.expectedPlantCycleEventId,
+                                                        taskIdentity.expectedPlantSortId,
+                                                        getVersion(
+                                                            `field:${field.id}`,
+                                                            taskIdentity.expectedPlantCycleVersionEventId,
+                                                        ),
+                                                    ),
+                                                errorLogMessage:
+                                                    'Error accepting field request:',
+                                                errorAlertMessage:
+                                                    'Potvrda sijanja nije uspjela. Promjena je vraćena.',
+                                            })
+                                        }
+                                    />
+                                ) : taskIdentity ? (
+                                    <CompletePlantingModal
+                                        label={fieldLabel}
+                                        raisedBedPhysicalId={physicalId}
+                                        onConfirm={handlePlantConfirm}
+                                    />
+                                ) : (
+                                    <Checkbox disabled />
+                                )}
+
+                                <ScheduleActionsMenu
+                                    label="Više"
+                                    scope={fieldLabel}
+                                >
                                     <Button
                                         variant={
                                             greenhouseSowing
@@ -536,8 +593,8 @@ export function RaisedBedPlantingScheduleSection({
                                                 ? 'success'
                                                 : 'neutral'
                                         }
-                                        size="xs"
-                                        className="shrink-0"
+                                        size="sm"
+                                        className="min-h-10 justify-start"
                                         title={
                                             greenhouseSowing
                                                 ? 'Označeno za sijanje u stakleniku'
@@ -588,54 +645,6 @@ export function RaisedBedPlantingScheduleSection({
                                             ? 'Staklenik'
                                             : 'Direktno'}
                                     </Button>
-                                </Row>
-                                <Row spacing={0} className="ml-auto shrink-0">
-                                    {taskIdentity ? (
-                                        <AssignRaisedBedFieldModal
-                                            raisedBedFieldId={field.id}
-                                            {...taskIdentity}
-                                            label={fieldLabel}
-                                            farmUsers={
-                                                assignableFarmUsersByRaisedBedFieldId[
-                                                    field.id
-                                                ] ?? []
-                                            }
-                                            assignedUserIds={
-                                                field.assignedUserIds
-                                            }
-                                            disabled={fieldLocked}
-                                            onSubmit={(assignedUserIds) =>
-                                                runOptimisticAction({
-                                                    fieldPatches: [
-                                                        {
-                                                            id: field.id,
-                                                            patch: {
-                                                                assignedUserId:
-                                                                    assignedUserIds[0] ??
-                                                                    null,
-                                                                assignedUserIds,
-                                                            },
-                                                        },
-                                                    ],
-                                                    action: (getVersion) =>
-                                                        assignRaisedBedFieldUserAction(
-                                                            field.id,
-                                                            taskIdentity.expectedPlantCycleEventId,
-                                                            taskIdentity.expectedPlantSortId,
-                                                            getVersion(
-                                                                `field:${field.id}`,
-                                                                taskIdentity.expectedPlantCycleVersionEventId,
-                                                            ),
-                                                            assignedUserIds,
-                                                        ),
-                                                    errorLogMessage:
-                                                        'Error assigning planting user:',
-                                                    errorAlertMessage:
-                                                        'Dodjela sijanja nije uspjela. Promjena je vraćena.',
-                                                })
-                                            }
-                                        />
-                                    ) : null}
                                     {taskIdentity ? (
                                         <RescheduleRaisedBedFieldModal
                                             field={{
@@ -687,9 +696,10 @@ export function RaisedBedPlantingScheduleSection({
                                                 });
                                             }}
                                             trigger={
-                                                <IconButton
+                                                <Button
                                                     variant="plain"
-                                                    size="xs"
+                                                    size="sm"
+                                                    className="min-h-10 justify-start gap-2"
                                                     title={
                                                         field.plantScheduledDate
                                                             ? 'Prerasporedi sijanje'
@@ -700,8 +710,9 @@ export function RaisedBedPlantingScheduleSection({
                                                         !fieldBlocked
                                                     }
                                                 >
-                                                    <Calendar className="size-4 shrink-0" />
-                                                </IconButton>
+                                                    <Calendar className="size-4 shrink-0" />{' '}
+                                                    Promijeni termin
+                                                </Button>
                                             }
                                         />
                                     ) : null}
@@ -740,40 +751,42 @@ export function RaisedBedPlantingScheduleSection({
                                                 })
                                             }
                                             trigger={
-                                                <IconButton
+                                                <Button
                                                     variant="plain"
-                                                    size="xs"
+                                                    size="sm"
+                                                    className="min-h-10 justify-start gap-2"
                                                     title="Otkaži sijanje"
                                                     disabled={
                                                         fieldLocked &&
                                                         !fieldBlocked
                                                     }
                                                 >
-                                                    <Close className="size-4 shrink-0" />
-                                                </IconButton>
+                                                    <Close className="size-4 shrink-0" />{' '}
+                                                    Otkaži
+                                                </Button>
                                             }
                                         />
                                     ) : null}
-                                </Row>
+                                </ScheduleActionsMenu>
                             </Row>
-                        </div>
-                    );
-                })}
-                {selectedPlantingTasks.map((item) => (
-                    <SelectedPlantingScheduleTaskRow
-                        farmUsers={
-                            assignableFarmUsersByRaisedBedFieldId[
-                                item.anchorRaisedBedFieldId
-                            ] ?? []
-                        }
-                        item={item}
-                        key={`selected-planting-${item.plantingId.toString()}`}
-                        physicalId={physicalId}
-                        coverUrl={item.coverUrl}
-                        timeZone={timeZone}
-                    />
-                ))}
-            </Stack>
-        </Stack>
+                        </Row>
+                    </div>
+                );
+            })}
+            {selectedPlantingTasks.map((item) => (
+                <SelectedPlantingScheduleTaskRow
+                    farmUsers={
+                        assignableFarmUsersByRaisedBedFieldId[
+                            item.anchorRaisedBedFieldId
+                        ] ?? []
+                    }
+                    item={item}
+                    key={`selected-planting-${item.plantingId.toString()}`}
+                    physicalId={physicalId}
+                    coverUrl={item.coverUrl}
+                    timeZone={timeZone}
+                />
+            ))}
+        </ScheduleTaskGroup>
     );
 }

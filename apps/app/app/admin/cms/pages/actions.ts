@@ -18,7 +18,9 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { auth } from '../../../../lib/auth/auth';
 import { revalidatePublicNewsPages } from '../../../../lib/revalidation/publicNewsPages';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { type CmsListQuery, cmsListQuery } from './cmsListQuery';
 
 const maxCmsMarkdownImageSizeBytes = 10 * 1024 * 1024;
 const cmsMarkdownImageContentTypeExtensions: Record<string, string> = {
@@ -227,6 +229,7 @@ async function revalidatePublicCmsPagePaths(slugs: string[]) {
 }
 
 export async function createCmsPageAction(
+    query: CmsListQuery,
     _previousState: CmsPageFormState,
     formData: FormData,
 ): Promise<CmsPageFormState> {
@@ -252,11 +255,12 @@ export async function createCmsPageAction(
             normalizeCmsPageSlug(payload.slug),
         ]);
     }
-    redirect(KnownPages.CmsPageEdit(pageId));
+    redirect(listHref(KnownPages.CmsPageEdit(pageId), cmsListQuery(query)));
 }
 
 export async function updateCmsPageAction(
     pageId: number,
+    query: CmsListQuery,
     _previousState: CmsPageFormState,
     formData: FormData,
 ): Promise<CmsPageFormState> {
@@ -291,7 +295,7 @@ export async function updateCmsPageAction(
         ].filter((slug): slug is string => Boolean(slug));
         await revalidatePublicCmsPagePaths(publicSlugs);
     }
-    redirect(KnownPages.CmsPageEdit(pageId));
+    redirect(listHref(KnownPages.CmsPageEdit(pageId), cmsListQuery(query)));
 }
 
 export async function autosaveCmsPageAction(
@@ -372,7 +376,7 @@ export async function unpublishCmsPageAction(pageId: number) {
     }
 }
 
-export async function deleteCmsPageAction(pageId: number) {
+export async function deleteCmsPageAction(pageId: number, query: CmsListQuery) {
     const authContext = await auth(['admin']);
     const page = await getCmsPage(pageId);
 
@@ -384,7 +388,7 @@ export async function deleteCmsPageAction(pageId: number) {
     if (page?.state === 'published') {
         await revalidatePublicCmsPagePaths([page.slug]);
     }
-    redirect(KnownPages.CmsPages);
+    redirect(listHref(KnownPages.CmsPages, cmsListQuery(query)));
 }
 
 export async function restoreCmsPageRevisionAction(

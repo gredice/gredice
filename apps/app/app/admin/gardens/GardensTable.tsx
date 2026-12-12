@@ -4,6 +4,7 @@ import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
+import { listHref } from '../../../lib/utils/listQuery';
 import { KnownPages } from '../../../src/KnownPages';
 
 type GardenRow = Pick<
@@ -13,6 +14,7 @@ type GardenRow = Pick<
 
 type GardensTableProps = {
     gardens: GardenRow[];
+    from?: string;
     showAccountColumn?: boolean;
     showCreatedTime?: boolean;
     emptyLabel?: string;
@@ -20,6 +22,7 @@ type GardensTableProps = {
 
 export function GardensTable({
     gardens,
+    from = '',
     showAccountColumn = true,
     showCreatedTime = false,
     emptyLabel = 'Nema vrtova',
@@ -28,6 +31,14 @@ export function GardensTable({
         return (
             <div className="p-4">
                 <NoDataPlaceholder>{emptyLabel}</NoDataPlaceholder>
+                {from && from !== 'all' && (
+                    <Link
+                        className="block p-3 text-center text-sm text-primary underline"
+                        href={listHref(KnownPages.Gardens, { from: 'all' })}
+                    >
+                        Prikaži sve vrtove
+                    </Link>
+                )}
             </div>
         );
     }
@@ -42,7 +53,9 @@ export function GardensTable({
                     <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                             <Link
-                                href={KnownPages.Garden(garden.id)}
+                                href={listHref(KnownPages.Garden(garden.id), {
+                                    from,
+                                })}
                                 className="min-w-0 break-words text-sm font-medium text-primary underline-offset-4 hover:underline"
                             >
                                 {garden.name}

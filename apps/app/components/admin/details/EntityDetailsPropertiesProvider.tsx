@@ -6,15 +6,32 @@ import {
     useEffect,
     useMemo,
     useState,
+    useSyncExternalStore,
 } from 'react';
 import { EntityDetailsPropertiesContext } from './EntityDetailsPropertiesContext';
 
 const entityDetailsPropertiesStorageKey =
     'gredice.entityDetails.propertiesPanel';
 
+const desktopQuery = '(min-width: 1024px)';
+
+function subscribe(onChange: () => void) {
+    const media = window.matchMedia(desktopQuery);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+}
+
 export function EntityDetailsPropertiesProvider({
     children,
 }: PropsWithChildren) {
+    const isDesktop = useSyncExternalStore(
+        subscribe,
+        () => window.matchMedia(desktopQuery).matches,
+        () => true,
+    );
+    const [triggerSlot, setTriggerSlot] = useState<HTMLSpanElement | null>(
+        null,
+    );
     const [isOpen, setIsOpen] = useState(true);
     const [hasLoadedPreference, setHasLoadedPreference] = useState(false);
 
@@ -37,7 +54,7 @@ export function EntityDetailsPropertiesProvider({
     }, []);
 
     useEffect(() => {
-        if (!hasLoadedPreference) {
+        if (!hasLoadedPreference || !isDesktop) {
             return;
         }
 
@@ -49,15 +66,21 @@ export function EntityDetailsPropertiesProvider({
         } catch {
             // Ignore persistence failures and leave the panel usable.
         }
-    }, [hasLoadedPreference, isOpen]);
+    }, [hasLoadedPreference, isDesktop, isOpen]);
 
     useEffect(() => {
-        if (!isOpen) {
+        if (!isDesktop || !isOpen) {
             return;
         }
 
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.defaultPrevented) {
+            if (
+                event.defaultPrevented ||
+                (event.target instanceof Element &&
+                    event.target.closest(
+                        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+                    ))
+            ) {
                 return;
             }
 
@@ -71,7 +94,7 @@ export function EntityDetailsPropertiesProvider({
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [isOpen]);
+    }, [isDesktop, isOpen]);
 
     const toggle = useCallback(() => {
         setIsOpen((current) => !current);
@@ -79,10 +102,13 @@ export function EntityDetailsPropertiesProvider({
 
     const contextValue = useMemo(
         () => ({
+            isDesktop,
+            triggerSlot,
+            setTriggerSlot,
             isOpen,
             toggle,
         }),
-        [isOpen, toggle],
+        [isDesktop, isOpen, toggle, triggerSlot],
     );
 
     return (

@@ -488,3 +488,21 @@ test('operations list keeps blocked operation and sowing timestamps distinct fro
         'https://example.com/blocker.jpg',
     ]);
 });
+
+test('operation pagination applies the upper boundary to sowings and binds it to the cursor', () => {
+    const options = {
+        context: buildContext(),
+        operations: [],
+        fromDate: new Date('2026-07-02T00:00:00Z'),
+        limit: 1,
+    };
+    const first = buildOperationsListPage({
+        ...options,
+        toDate: new Date('2026-07-04T22:00:00Z'),
+    });
+    const cursor = first.nextCursor;
+    assert.ok(cursor);
+    const shorter = { ...options, toDate: new Date('2026-07-03T22:00:00Z') };
+    assert.equal(buildOperationsListPage(shorter).totalCount, 1);
+    assert.throws(() => buildOperationsListPage({ ...shorter, cursor }));
+});

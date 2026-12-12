@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { feedbacks, type InsertFeedback } from '../schema';
 import { storage } from '../storage';
@@ -45,6 +45,51 @@ export async function getFeedbacksPage({
 
 export async function getFeedbacks() {
     return (await getFeedbacksPage({ limit: 1000 })).items;
+}
+
+export async function getAdminFeedbackPage({
+    topic,
+    score,
+    page,
+}: {
+    topic: string;
+    score: string;
+    page: number;
+}) {
+    const db = storage();
+    const limit = 30;
+    const [rows, topics, scores] = await Promise.all([
+        db
+            .select()
+            .from(feedbacks)
+            .where(
+                and(
+                    topic ? eq(feedbacks.topic, topic) : undefined,
+                    score === 'unrated'
+                        ? or(isNull(feedbacks.score), eq(feedbacks.score, ''))
+                        : score
+                          ? eq(feedbacks.score, score)
+                          : undefined,
+                ),
+            )
+            .orderBy(desc(feedbacks.createdAt), desc(feedbacks.id))
+            .limit(limit + 1)
+            .offset((page - 1) * limit),
+        db
+            .selectDistinct({ value: feedbacks.topic })
+            .from(feedbacks)
+            .orderBy(feedbacks.topic),
+        db
+            .selectDistinct({ value: feedbacks.score })
+            .from(feedbacks)
+            .orderBy(feedbacks.score),
+    ]);
+    return {
+        items: rows.slice(0, limit),
+        hasNext: rows.length > limit,
+        topics: topics.flatMap(({ value }) => (value ? [value] : [])),
+        scores: scores.flatMap(({ value }) => (value ? [value] : [])),
+    };
 }
 
 export async function createFeedback(feedback: InsertFeedback) {

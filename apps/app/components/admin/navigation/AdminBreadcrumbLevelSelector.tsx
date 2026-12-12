@@ -38,6 +38,7 @@ import {
     DropdownMenuTrigger,
 } from '@gredice/ui/Menu';
 import { RaisedBedIcon } from '@gredice/ui/RaisedBedIcon';
+import type { Route } from 'next';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { AdminBreadcrumbSelectorLink } from './AdminBreadcrumbSelectorLink';
@@ -262,14 +263,21 @@ const breadcrumbSections: {
     },
 ];
 
-export function AdminBreadcrumbLevelSelector() {
+export function AdminBreadcrumbLevelSelector({
+    currentHref,
+}: {
+    currentHref?: Route;
+}) {
     const pathname = usePathname();
     const currentTopLevel =
-        resolveCurrentTopLevel(pathname) ?? adminBreadcrumbPages[0];
+        resolveCurrentTopLevel(currentHref?.split('?')[0] ?? pathname) ??
+        adminBreadcrumbPages[0];
 
     return (
         <span className="inline-flex min-w-0 items-center gap-0.5">
-            <AdminBreadcrumbSelectorLink href={currentTopLevel.href}>
+            <AdminBreadcrumbSelectorLink
+                href={currentHref ?? currentTopLevel.href}
+            >
                 {currentTopLevel.label}
             </AdminBreadcrumbSelectorLink>
             <DropdownMenu>
@@ -287,7 +295,11 @@ export function AdminBreadcrumbLevelSelector() {
                             {section.pages.map((page) => (
                                 <DropdownMenuItem
                                     key={page.href}
-                                    href={page.href}
+                                    href={
+                                        page.href === currentTopLevel.href
+                                            ? (currentHref ?? page.href)
+                                            : page.href
+                                    }
                                 >
                                     <div className="flex items-center gap-2">
                                         {page.icon}

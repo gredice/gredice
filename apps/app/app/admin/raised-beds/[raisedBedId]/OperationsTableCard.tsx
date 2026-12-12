@@ -13,6 +13,7 @@ import {
     scrollableTableCardOverflowClassName,
 } from '../../../../components/admin/cards/tableCardLayout';
 import { OperationsTable } from '../../../../components/operations/OperationsTable';
+import type { RaisedBedHistory } from '../../../../components/raised-beds/LoadOlderHistory';
 import {
     getBedOperationRows,
     type RaisedBedDetail,
@@ -24,15 +25,22 @@ export async function OperationsTableCard({
     gardenId,
     isRaisedBedAbandoned,
     raisedBed,
+    history,
 }: {
     accountId: string;
     gardenId: number;
     isRaisedBedAbandoned: boolean;
     raisedBed: RaisedBedDetail;
+    history?: RaisedBedHistory;
 }) {
-    const data = await getBedOperationRows(accountId, gardenId, raisedBed);
+    const data = await getBedOperationRows(
+        accountId,
+        gardenId,
+        raisedBed,
+        history?.limit,
+    );
     return (
-        <Card className={scrollableTableCardClassName}>
+        <Card className={history ? undefined : scrollableTableCardClassName}>
             <CardHeader>
                 <Row justifyContent="space-between">
                     <CardTitle>Radnje</CardTitle>
@@ -45,7 +53,7 @@ export async function OperationsTableCard({
                     )}
                 </Row>
             </CardHeader>
-            {isRaisedBedAbandoned && (
+            {isRaisedBedAbandoned && !history && (
                 <div className="px-4 pb-4">
                     <Alert
                         color="warning"
@@ -62,8 +70,16 @@ export async function OperationsTableCard({
                     </Alert>
                 </div>
             )}
-            <CardOverflow className={scrollableTableCardOverflowClassName}>
-                <OperationsTable key={raisedBed.id} {...data} />
+            <CardOverflow
+                className={
+                    history ? undefined : scrollableTableCardOverflowClassName
+                }
+            >
+                <OperationsTable
+                    history={history}
+                    key={raisedBed.id}
+                    {...data}
+                />
             </CardOverflow>
         </Card>
     );

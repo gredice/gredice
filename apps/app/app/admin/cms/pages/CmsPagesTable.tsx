@@ -1,43 +1,20 @@
 import type { SelectCmsPage } from '@gredice/storage';
+import { Button } from '@gredice/ui/Button';
 import { cmsImageObjectPosition } from '@gredice/ui/cms';
 import { List, ListItem } from '@gredice/ui/List';
 import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
 import { CmsPageStateChip } from './CmsPageStateChip';
+import type { CmsListQuery } from './cmsListQuery';
 
-function publishedAtTime(page: SelectCmsPage) {
-    if (!page.publishedAt) {
-        return null;
-    }
-
-    const time = new Date(page.publishedAt).getTime();
-    return Number.isNaN(time) ? null : time;
-}
-
-function comparePagesByPublishDate(a: SelectCmsPage, b: SelectCmsPage) {
-    const aPublishedAt = publishedAtTime(a);
-    const bPublishedAt = publishedAtTime(b);
-
-    if (aPublishedAt !== null && bPublishedAt !== null) {
-        const publishDateDifference = bPublishedAt - aPublishedAt;
-
-        if (publishDateDifference !== 0) {
-            return publishDateDifference;
-        }
-    }
-
-    if (aPublishedAt !== null) {
-        return -1;
-    }
-
-    if (bPublishedAt !== null) {
-        return 1;
-    }
-
-    return b.id - a.id;
+function pageDate(page: SelectCmsPage) {
+    return page.state === 'published' && page.publishedAt
+        ? page.publishedAt
+        : page.updatedAt;
 }
 
 function contentKindLabel(page: SelectCmsPage) {
@@ -51,13 +28,32 @@ function contentKindLabel(page: SelectCmsPage) {
     }
 }
 
-export function CmsPagesTable({ pages }: { pages: SelectCmsPage[] }) {
-    const sortedPages = [...pages].sort(comparePagesByPublishDate);
+export function CmsPagesTable({
+    pages,
+    query,
+}: {
+    pages: SelectCmsPage[];
+    query?: CmsListQuery;
+}) {
+    const sortedPages = [...pages].sort(
+        (a, b) =>
+            new Date(pageDate(b)).getTime() - new Date(pageDate(a)).getTime() ||
+            b.id - a.id,
+    );
 
     if (pages.length === 0) {
         return (
-            <div className="p-4">
-                <NoDataPlaceholder />
+            <div className="flex flex-col items-center gap-2 p-4">
+                <NoDataPlaceholder>Nema stranica za prikaz.</NoDataPlaceholder>
+                {(query?.q || query?.state || query?.kind) && (
+                    <Button
+                        size="sm"
+                        href={KnownPages.CmsPages}
+                        variant="outlined"
+                    >
+                        Prikaži sve stranice
+                    </Button>
+                )}
             </div>
         );
     }
@@ -67,7 +63,10 @@ export function CmsPagesTable({ pages }: { pages: SelectCmsPage[] }) {
             {sortedPages.map((page) => (
                 <ListItem
                     key={page.id}
-                    href={KnownPages.CmsPageEdit(page.id)}
+                    href={listHref(
+                        KnownPages.CmsPageEdit(page.id),
+                        query ?? {},
+                    )}
                     className="rounded-none px-3 py-3 hover:bg-muted/40 sm:px-4"
                     startDecorator={
                         page.metaImageUrl ? (
@@ -92,13 +91,22 @@ export function CmsPagesTable({ pages }: { pages: SelectCmsPage[] }) {
                     }
                     label={
                         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <Typography
-                                component="span"
-                                className="min-w-0 truncate"
-                                semiBold
-                            >
-                                {page.title}
-                            </Typography>
+                            <div className="min-w-0 [overflow-wrap:anywhere]">
+                                <Typography
+                                    component="span"
+                                    className="block"
+                                    semiBold
+                                >
+                                    {page.title}
+                                </Typography>
+                                <Typography
+                                    level="body3"
+                                    component="span"
+                                    className="block text-muted-foreground"
+                                >
+                                    /{page.slug}
+                                </Typography>
+                            </div>
                             <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
                                 <Typography
                                     level="body3"
@@ -113,14 +121,13 @@ export function CmsPagesTable({ pages }: { pages: SelectCmsPage[] }) {
                                     component="span"
                                     className="whitespace-nowrap text-muted-foreground"
                                 >
-                                    Objavljeno:{' '}
-                                    {page.publishedAt ? (
-                                        <LocalDateTime time={false}>
-                                            {page.publishedAt}
-                                        </LocalDateTime>
-                                    ) : (
-                                        '-'
-                                    )}
+                                    {page.state === 'published' &&
+                                    page.publishedAt
+                                        ? 'Objavljeno'
+                                        : 'Uređeno'}{' '}
+                                    <LocalDateTime time={false}>
+                                        {pageDate(page)}
+                                    </LocalDateTime>
                                 </Typography>
                             </div>
                         </div>

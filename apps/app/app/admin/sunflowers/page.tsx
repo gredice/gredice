@@ -10,11 +10,11 @@ import { LocalDateTime } from '@gredice/ui/LocalDateTime';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import { and, desc, gte, inArray } from 'drizzle-orm';
+import { and, desc, gte, inArray, lte } from 'drizzle-orm';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../lib/auth/auth';
-import { getDateFromTimeFilter } from '../../../lib/utils/timeFilters';
+import { getTimeFilterRange } from '../../../lib/utils/timeFilters';
 import { KnownPages } from '../../../src/KnownPages';
 import { SunflowersFilters } from './SunflowersFilters';
 
@@ -50,8 +50,10 @@ export default async function SunflowersPage({
 
     const params = await searchParams;
     const fromFilter =
-        typeof params.from === 'string' ? params.from : 'last-30-days';
-    const fromDate = getDateFromTimeFilter(fromFilter);
+        typeof params.from === 'string' && params.from
+            ? params.from
+            : 'last-30-days';
+    const { fromDate, toDate } = getTimeFilterRange(fromFilter);
     const userIdFilter = typeof params.userId === 'string' ? params.userId : '';
     const accountIdFilter =
         typeof params.accountId === 'string' ? params.accountId : '';
@@ -101,6 +103,7 @@ export default async function SunflowersPage({
             knownEventTypes.accounts.spendSunflowers,
         ]),
         fromDate ? gte(events.createdAt, fromDate) : undefined,
+        toDate ? lte(events.createdAt, toDate) : undefined,
     ];
 
     const sunflowerEvents =
@@ -164,8 +167,18 @@ export default async function SunflowersPage({
                     {parsedEvents.length === 0 ? (
                         <div className="p-4">
                             <NoDataPlaceholder>
-                                Nema suncokreta za odabrane filtere
+                                Nema promjena suncokreta za odabrane filtre.
                             </NoDataPlaceholder>
+                            {(fromFilter !== 'all' ||
+                                userIdFilter ||
+                                accountIdFilter) && (
+                                <Link
+                                    className="block p-3 text-center text-sm font-medium text-primary underline"
+                                    href={`${KnownPages.Sunflowers}?from=all`}
+                                >
+                                    Prikaži sve promjene
+                                </Link>
+                            )}
                         </div>
                     ) : (
                         <ul className="divide-y">

@@ -61,7 +61,9 @@ export function NavItem({
     ].join(' ');
     const iconClassName = 'flex size-6 shrink-0 items-center justify-center';
 
-    return (
+    const reviewBadge =
+        !compact && href === adminPages.CmsPages.href && !!badge;
+    const item = (
         <Link
             href={href}
             prefetch={false}
@@ -71,13 +73,13 @@ export function NavItem({
             aria-current={
                 selected ? (localSection ? 'location' : 'page') : undefined
             }
-            className={itemClassName}
+            className={reviewBadge ? `${itemClassName} pr-12` : itemClassName}
         >
             <span className={iconClassName}>{icon}</span>
             {!compact && (
                 <span className="min-w-0 flex-1 truncate">{label}</span>
             )}
-            {!compact && badge != null && badge > 0 ? (
+            {!reviewBadge && !compact && badge != null && badge > 0 ? (
                 <span className={navBadgeClassName}>{badge}</span>
             ) : null}
             {compact && badge != null && badge > 0 ? (
@@ -85,5 +87,21 @@ export function NavItem({
             ) : null}
             <AdminLinkPending />
         </Link>
+    );
+    if (!reviewBadge) return item;
+    return (
+        <div className="relative">
+            {item}
+            <Link
+                href={`${adminPages.CmsPages.href}?state=in-review`}
+                prefetch={false}
+                onClick={handleClick}
+                aria-label={`Za pregled (${badge})`}
+                className="absolute inset-y-0 right-0 flex items-center rounded-md px-2 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+                <span className={navBadgeClassName}>{badge}</span>
+                <AdminLinkPending />
+            </Link>
+        </div>
     );
 }

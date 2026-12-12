@@ -5,39 +5,7 @@ import {
     getGardenBedOperations,
     type RaisedBedDetail,
 } from '../../../../components/raised-beds/raisedBedDetailData';
-
-const RECENT_RAISED_BED_IMAGE_LIMIT = 12;
-const recentRaisedBedImageDateFormatter = new Intl.DateTimeFormat('hr-HR', {
-    dateStyle: 'short',
-});
-
-function recentRaisedBedImages(
-    entries: Awaited<ReturnType<typeof getRaisedBedDiaryEntriesFromOperations>>,
-    raisedBedId: number,
-) {
-    const seen = new Set<string>();
-
-    const images = [];
-    for (const entry of entries) {
-        for (const [index, url] of (entry.imageUrls ?? []).entries()) {
-            const src = url.trim();
-            if (!src || seen.has(src)) continue;
-            seen.add(src);
-            images.push({
-                src,
-                alt: `${entry.name || 'Slika gredice'} ${raisedBedId}-${index + 1}`,
-                dateLabel:
-                    entry.timestamp instanceof Date
-                        ? recentRaisedBedImageDateFormatter.format(
-                              entry.timestamp,
-                          )
-                        : undefined,
-            });
-            if (images.length === RECENT_RAISED_BED_IMAGE_LIMIT) return images;
-        }
-    }
-    return images;
-}
+import { recentRaisedBedImages } from '../../../../components/raised-beds/recentRaisedBedImages';
 
 export async function RaisedBedGallery({
     raisedBed,
@@ -57,9 +25,9 @@ export async function RaisedBedGallery({
     return images.length ? (
         <ImageGallery
             images={images}
-            previewWidth={240}
-            previewHeight={160}
-            previewVariant="carousel"
+            previewWidth={92}
+            previewHeight={64}
+            previewVariant="stacked"
         />
     ) : null;
 }

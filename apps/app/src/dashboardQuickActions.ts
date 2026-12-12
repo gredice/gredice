@@ -185,7 +185,7 @@ const DASHBOARD_BUILTIN_QUICK_ACTIONS = [
     },
     {
         key: 'communication-inbox',
-        label: 'Sandučić',
+        label: 'Novi email',
         href: KnownPages.CommunicationInbox,
     },
     {

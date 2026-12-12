@@ -1,0 +1,63 @@
+import type { CampaignDraft } from '../app/admin/communication/notifications/campaignDraft';
+import type { ReviewedRequest } from '../app/admin/delivery/requests/progressDeliveryRequestGroup';
+
+export async function reviewCampaignAction(
+    draft: CampaignDraft,
+    scheduledAt: Date | null,
+) {
+    return {
+        campaign: {
+            draft,
+            id: 'campaign',
+            status: 'draft',
+            savedAt: new Date(),
+            scheduledAt,
+            targetCount: 20,
+            userCount: 16,
+            accountCount: 7,
+        },
+    };
+}
+
+export async function sendTestNotificationAction(draft: CampaignDraft) {
+    document.documentElement.dataset.notificationTest = draft.content;
+    return { success: true };
+}
+
+export async function campaignStatusAction(_id: string, action: string) {
+    const data = document.documentElement.dataset;
+    if (action === 'queue') {
+        data.queued = String(Number(data.queued ?? '0') + 1);
+        return { status: 'scheduled' };
+    }
+    return { status: 'cancelled' };
+}
+
+export async function progressDeliveryRequestGroupStatusAction(
+    requests: ReviewedRequest[],
+    mode: 'apply' | 'reconcile',
+) {
+    const data = document.documentElement.dataset;
+    const retry = Boolean(data.reviewedIds);
+    data.reviewMode = mode;
+    if (!retry && mode === 'apply' && data.loseResponse) {
+        throw new Error('Lost response');
+    }
+    data.reviewedIds = requests.map((row) => row.id).join(',');
+    return {
+        notificationFailed: false,
+        outcomes: requests.map(({ id, state }) => {
+            if (state === 'ready')
+                return { id, currentState: 'fulfilled', result: 'applied' };
+            if (state === 'pending')
+                return retry
+                    ? { id, currentState: 'confirmed', result: 'applied' }
+                    : { id, currentState: state, result: 'failed' };
+            return { id, currentState: state, result: 'ineligible' };
+        }),
+    };
+}
+
+export async function submitEmailForm() {
+    return { success: true };
+}

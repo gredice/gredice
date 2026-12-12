@@ -4,6 +4,8 @@ import { Button } from '@gredice/ui/Button';
 import { LoaderSpinner } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultOperationsListSort } from '../../app/admin/operations/operationsListConfig';
 import {
@@ -16,12 +18,14 @@ import {
 import {
     createOperationsListQueryKey,
     createOperationsListSearchParams,
+    operationsListFilters,
 } from '../../app/admin/operations/operationsListQuery';
 import type {
     OperationsListPage,
     OperationsListRecordType,
     OperationsListSort,
 } from '../../app/admin/operations/operationsListTypes';
+import { KnownPages } from '../../src/KnownPages';
 import { NoDataPlaceholder } from '../shared/placeholders/NoDataPlaceholder';
 import { OperationListItem } from './OperationListItem';
 import { OperationsDayGroup } from './OperationsDayGroup';
@@ -77,6 +81,8 @@ export function OperationsList({
     operationEntityIds: number[];
     recordType: OperationsListRecordType;
 }) {
+    const searchParams = useSearchParams();
+    const list = operationsListFilters(Object.fromEntries(searchParams));
     const sentinelRef = useRef<HTMLDivElement | null>(null);
     const [sort, setSort] = useState<OperationsListSort>(
         defaultOperationsListSort,
@@ -209,10 +215,31 @@ export function OperationsList({
                     <NoDataPlaceholder>
                         Nije moguće učitati zapise.
                     </NoDataPlaceholder>
+                    <Button
+                        type="button"
+                        className="mx-auto mt-2 flex"
+                        variant="outlined"
+                        disabled={operationsQuery.isFetching}
+                        onClick={() => operationsQuery.refetch()}
+                    >
+                        Pokušaj ponovno
+                    </Button>
                 </div>
             ) : operations.length === 0 ? (
                 <div className="p-4">
-                    <NoDataPlaceholder />
+                    <NoDataPlaceholder>
+                        Nema zapisa za odabrane filtre.
+                    </NoDataPlaceholder>
+                    {(fromFilter !== 'all' ||
+                        recordType !== 'all' ||
+                        operationEntityIds.length > 0) && (
+                        <Link
+                            className="block p-3 text-center text-sm font-medium text-primary underline"
+                            href={`${KnownPages.Operations}?from=all`}
+                        >
+                            Prikaži sve zapise
+                        </Link>
+                    )}
                 </div>
             ) : (
                 <ul className="divide-y">
@@ -232,6 +259,7 @@ export function OperationsList({
                               >
                                   {group.operations.map((operation) => (
                                       <OperationListItem
+                                          list={list}
                                           key={operation.rowId}
                                           operation={operation}
                                       />
@@ -240,6 +268,7 @@ export function OperationsList({
                           ))
                         : operations.map((operation) => (
                               <OperationListItem
+                                  list={list}
                                   key={operation.rowId}
                                   operation={operation}
                               />

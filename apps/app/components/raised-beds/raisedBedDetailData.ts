@@ -49,13 +49,20 @@ export async function getBedOperationRows(
     accountId: string,
     gardenId: number,
     bed: RaisedBedDetail,
+    limit?: number,
 ) {
-    const [operations, definitions, members, gardenName] = await Promise.all([
-        getGardenBedOperations(accountId, gardenId, bed.id),
-        getBedOperationDefinitions(),
-        getAccountUsers(accountId),
-        getBedGardenName(accountId, gardenId),
-    ]);
+    const [bedOperations, definitions, members, gardenName] = await Promise.all(
+        [
+            getGardenBedOperations(accountId, gardenId, bed.id),
+            getBedOperationDefinitions(),
+            getAccountUsers(accountId),
+            getBedGardenName(accountId, gardenId),
+        ],
+    );
+    // The gallery shares these newest-first reads. Pass one extra row to
+    // the client so it can offer older history without hydrating every task.
+    const operations =
+        limit === undefined ? bedOperations : bedOperations.slice(0, limit + 1);
     const farms = operations.some((op) => op.farmId) ? await getFarms() : [];
     const labels = new Map(
         definitions.map((op) => [op.id, op.information?.label]),

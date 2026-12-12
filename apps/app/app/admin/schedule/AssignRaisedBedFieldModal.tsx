@@ -124,7 +124,7 @@ export function AssignRaisedBedFieldModal({
         selectedUsers.length > 0 ? (
             <button
                 type="button"
-                className="inline-flex h-7 min-w-7 items-center justify-center rounded-full transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 min-w-10 items-center justify-center rounded-full transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
                 title={`Dodijeljeno korisnika: ${selectedUsers.length}`}
                 aria-label={`Dodijeljeno korisnika: ${selectedUsers.length}`}
                 disabled={!canOpen}
@@ -153,7 +153,8 @@ export function AssignRaisedBedFieldModal({
             <IconButton
                 variant="soft"
                 color="warning"
-                size="xs"
+                size="sm"
+                className="size-10"
                 title={
                     canOpen
                         ? 'Dodijeli korisnika'

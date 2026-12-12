@@ -15,10 +15,17 @@ import {
     scrollableTableCardClassName,
     scrollableTableCardOverflowClassName,
 } from '../../../../components/admin/cards/tableCardLayout';
+import { normalizeAdminNavSearch } from '../../../../components/admin/navigation/adminNavModel';
 import { RaisedBedLatestPhotoThumbnail } from '../../../../components/raised-beds/RaisedBedLatestPhotoThumbnail';
+import { bedListQuery } from '../../../../components/raised-beds/raisedBedNavigation';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
+import { listHref } from '../../../../lib/utils/listQuery';
+import {
+    getTimeFilterRange,
+    inTimeFilterRange,
+} from '../../../../lib/utils/timeFilters';
 import { KnownPages } from '../../../../src/KnownPages';
-import { RaisedBedStatusItems } from '../../raised-beds/[raisedBedId]/RaisedBedStatusItems';
+import { RaisedBedStatusDisplayItems } from '../../raised-beds/[raisedBedId]/RaisedBedStatusItems';
 
 export async function RaisedBedsTableCard({
     accountId,
@@ -33,7 +40,7 @@ export async function RaisedBedsTableCard({
 }) {
     // Get filter parameters
     const statusFilter =
-        typeof searchParams?.status === 'string'
+        typeof searchParams?.status === 'string' && searchParams.status
             ? searchParams.status
             : accountId || gardenId
               ? ''
@@ -41,13 +48,16 @@ export async function RaisedBedsTableCard({
 
     // Prepare filter parameters
     const filters = {
-        status: statusFilter || undefined,
+        status: statusFilter === 'all' ? undefined : statusFilter || undefined,
     };
 
     // Fetch filtered data using the repository filtering functions.
     // Garden and account names replace internal IDs in the row labels.
     const gardenNames = new Map<number, string>();
-    let raisedBeds: Awaited<ReturnType<typeof getRaisedBeds>>;
+    let raisedBeds: Omit<
+        Awaited<ReturnType<typeof getRaisedBeds>>[number],
+        'weedState'
+    >[];
     if (accountId) {
         const accountGardens = await getAccountGardens(accountId, filters);
         for (const garden of accountGardens) {
@@ -65,6 +75,23 @@ export async function RaisedBedsTableCard({
         }
         raisedBeds = allRaisedBeds;
     }
+    if (typeof searchParams?.from === 'string') {
+        const range = getTimeFilterRange(searchParams.from);
+        raisedBeds = raisedBeds.filter((bed) =>
+            inTimeFilterRange(bed.createdAt, range),
+        );
+    }
+    const list = bedListQuery(searchParams ?? {});
+    const query = normalizeAdminNavSearch(list.q ?? '').replace(/^#/, '');
+    if (query) {
+        raisedBeds = raisedBeds.filter(
+            (bed) =>
+                normalizeAdminNavSearch(bed.name ?? '').includes(query) ||
+                normalizeAdminNavSearch(bed.physicalId ?? '').includes(query),
+        );
+    }
+    const widen =
+        statusFilter !== 'all' || Boolean(list.from && list.from !== 'all');
     const accountNames = accountId
         ? new Map<string, string>()
         : await getAccountDisplayNames(
@@ -93,14 +120,16 @@ export async function RaisedBedsTableCard({
     return (
         <Card className={scroll ? scrollableTableCardClassName : undefined}>
             <CardHeader>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                    }}
-                >
-                    <CardTitle>Gredice</CardTitle>
+                <div className="flex items-center justify-between gap-2">
+                    <CardTitle id="account-beds" className="scroll-mt-24">
+                        Gredice
+                    </CardTitle>
+                    <span
+                        role="status"
+                        className="text-sm text-muted-foreground"
+                    >
+                        Rezultata: {sortedRaisedBeds.length}
+                    </span>
                 </div>
             </CardHeader>
             <CardOverflow
@@ -111,6 +140,20 @@ export async function RaisedBedsTableCard({
                 {sortedRaisedBeds.length === 0 ? (
                     <div className="p-4">
                         <NoDataPlaceholder>Nema gredica</NoDataPlaceholder>
+                        {searchParams && (query || widen) && (
+                            <Link
+                                className="block p-3 text-center text-sm text-primary underline"
+                                href={listHref(KnownPages.RaisedBeds, {
+                                    q: widen ? (list.q ?? '') : '',
+                                    status: 'all',
+                                    from: 'all',
+                                })}
+                            >
+                                {widen && query
+                                    ? 'Traži u svim statusima i razdobljima'
+                                    : 'Prikaži sve gredice'}
+                            </Link>
+                        )}
                     </div>
                 ) : (
                     <ul className="divide-y">
@@ -130,10 +173,13 @@ export async function RaisedBedsTableCard({
                                     planting.configurationSource === 'legacy' &&
                                     planting.layoutKey === null,
                             ).length;
-                            const statusItem = RaisedBedStatusItems.find(
+                            const statusItem = RaisedBedStatusDisplayItems.find(
                                 (item) => item.value === bed.status,
                             );
-                            const raisedBedHref = KnownPages.RaisedBed(bed.id);
+                            const raisedBedHref = listHref(
+                                KnownPages.RaisedBed(bed.id),
+                                list,
+                            );
                             const gardenLink =
                                 !gardenId && bed.gardenId
                                     ? {

@@ -5,6 +5,7 @@ import {
     notifyDeliveryRequestGroupEvent,
 } from '@gredice/notifications';
 import {
+    advanceDeliveryRequestFromState,
     cancelDeliveryRequest,
     changeDeliveryRequestSlot,
     confirmDeliveryRequest,
@@ -13,6 +14,7 @@ import {
     DeliveryRunAssignmentError,
     fulfillDeliveryRequest,
     getDeliveryRequest,
+    getDeliveryRequestCore,
     prepareDeliveryRequest,
     readyDeliveryRequest,
     uncancelDeliveryRequest,
@@ -20,7 +22,10 @@ import {
 import { revalidatePath } from 'next/cache';
 import { notifyDeliveryCancelled } from '../../../../../api/lib/delivery/emailNotifications';
 import { auth } from '../../../../lib/auth/auth';
-import { progressDeliveryRequestGroup } from './progressDeliveryRequestGroup';
+import {
+    progressDeliveryRequestGroup,
+    type ReviewedRequest,
+} from './progressDeliveryRequestGroup';
 
 async function applyDeliveryRequestStatus({
     requestId,
@@ -157,73 +162,37 @@ export async function updateDeliveryRequestStatusAction(
 }
 
 export async function progressDeliveryRequestGroupStatusAction(
-    _prevState: unknown,
-    formData: FormData,
+    requests: ReviewedRequest[],
+    mode: 'apply' | 'reconcile',
 ) {
-    try {
-        const { userId } = await auth(['admin']);
-
-        const requestIds = formData
-            .getAll('requestIds')
-            .filter(
-                (requestId): requestId is string =>
-                    typeof requestId === 'string' && requestId.length > 0,
-            );
-
-        if (requestIds.length === 0) {
-            return {
-                success: false,
-                message: 'Nema zahtjeva za ažuriranje',
-            };
-        }
-
-        const progressedRequestIds = await progressDeliveryRequestGroup({
-            requestIds,
-            actorUserId: userId,
-            dependencies: {
-                getRequest: getDeliveryRequest,
-                applyStatus: async ({ requestId, status, actorUserId }) => {
-                    await applyDeliveryRequestStatus({
-                        requestId,
-                        status,
-                        actorUserId,
-                        notifySlack: false,
-                    });
-                },
-                notifyGroup: async (progressedIds) => {
-                    await notifyDeliveryRequestGroupEvent(
-                        progressedIds,
-                        'updated',
-                    );
-                },
-            },
-        });
-        const updatedCount = progressedRequestIds.length;
-
-        if (updatedCount === 0) {
-            return {
-                success: false,
-                message:
-                    'Nema zahtjeva koji se mogu pomaknuti u sljedeći status',
-            };
-        }
-
-        revalidatePath('/admin/delivery/requests');
-
-        return {
-            success: true,
-            message: `Ažurirano zahtjeva: ${updatedCount}`,
-        };
-    } catch (error) {
-        console.error(
-            'Error progressing delivery request group status:',
-            error,
-        );
-        return {
-            success: false,
-            message: 'Greška pri ažuriranju statusa grupe zahtjeva',
-        };
+    await auth(['admin']);
+    if (
+        !Array.isArray(requests) ||
+        !requests.length ||
+        requests.some(
+            ({ id, state, slotId }) =>
+                typeof id !== 'string' ||
+                !id ||
+                typeof state !== 'string' ||
+                (slotId !== null && !Number.isInteger(slotId)),
+        ) ||
+        (mode !== 'apply' && mode !== 'reconcile')
+    ) {
+        throw new Error('Neispravan popis zahtjeva');
     }
+    const result = await progressDeliveryRequestGroup({
+        requests,
+        mode,
+        dependencies: {
+            getRequest: getDeliveryRequestCore,
+            advance: advanceDeliveryRequestFromState,
+            notifyGroup: async (ids) => {
+                await notifyDeliveryRequestGroupEvent(ids, 'updated');
+            },
+        },
+    });
+    revalidatePath('/admin/delivery/requests');
+    return result;
 }
 
 export async function changeDeliveryRequestSlotAction(

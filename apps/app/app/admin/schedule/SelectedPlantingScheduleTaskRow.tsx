@@ -42,6 +42,7 @@ import { AssignUsersPanel } from './AssignUsersPanel';
 import { CancelRequestModal } from './CancelRequestModal';
 import { CompletePlantingModal } from './CompletePlantingModal';
 import { RescheduleModal } from './RescheduleModal';
+import { ScheduleActionsMenu } from './ScheduleActionsMenu';
 import { SchedulePlantVisual } from './ScheduleTaskVisual';
 import {
     formatMinutes,
@@ -190,7 +191,7 @@ function SelectedPlantingAssignmentModal({
         assignedUsers.length > 0 ? (
             <button
                 aria-label={`Dodijeljeno korisnika: ${assignedUsers.length.toString()}`}
-                className="inline-flex h-7 min-w-7 items-center justify-center rounded-full transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-10 min-w-10 items-center justify-center rounded-full transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={disabled}
                 title={`Dodijeljeno korisnika: ${assignedUsers.length.toString()}`}
                 type="button"
@@ -217,7 +218,8 @@ function SelectedPlantingAssignmentModal({
                 aria-label="Dodijeli korisnika"
                 color="warning"
                 disabled={disabled || users.length === 0}
-                size="xs"
+                size="sm"
+                className="size-10"
                 title="Dodijeli korisnika"
                 variant="soft"
             >
@@ -298,15 +300,17 @@ function SelectedPlantingBlockModal({
             open={open}
             title={`Prijavi prepreku: ${item.label}`}
             trigger={
-                <IconButton
+                <Button
                     aria-label={`Prijavi prepreku: ${item.label}`}
                     color="warning"
-                    size="xs"
+                    size="sm"
+                    className="min-h-10 justify-start gap-2"
                     title="Prijavi prepreku"
                     variant="plain"
                 >
                     <Warning className="size-4 shrink-0" />
-                </IconButton>
+                    Prijavi prepreku
+                </Button>
             }
         >
             <Stack spacing={4}>
@@ -411,7 +415,12 @@ function SelectedPlantingVerifyModal({
             open={open}
             title="Verifikacija sijanja"
             trigger={
-                <Button color="success" size="xs" variant="solid">
+                <Button
+                    color="success"
+                    size="sm"
+                    className="min-h-10"
+                    variant="solid"
+                >
                     Potvrdi
                 </Button>
             }
@@ -487,25 +496,12 @@ export function SelectedPlantingScheduleTaskRow({
             data-selected-planting-task-id={item.plantingId}
         >
             <Row className="min-w-0 flex-wrap gap-y-2" spacing={1}>
-                <Row className="min-w-0 flex-1 flex-nowrap gap-1 md:gap-2">
-                    {completed ? (
-                        <Checkbox checked disabled />
-                    ) : pendingVerification ? (
-                        <SelectedPlantingVerifyModal item={item} />
-                    ) : planned ? (
-                        <CompletePlantingModal
-                            label={item.label}
-                            onConfirm={complete}
-                            raisedBedPhysicalId={physicalId}
-                        />
-                    ) : (
-                        <Checkbox disabled />
-                    )}
+                <Row className="min-w-0 flex-auto basis-full flex-wrap gap-2 md:flex-1">
                     <SchedulePlantVisual
                         label={item.label}
                         coverUrl={coverUrl}
                     />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
                         <Typography
                             className={
                                 completed
@@ -561,106 +557,134 @@ export function SelectedPlantingScheduleTaskRow({
                         </Row>
                     </div>
                 </Row>
-                <Row className="ml-auto shrink-0" spacing={0}>
+                <Row
+                    spacing={1}
+                    className="ml-auto max-w-full flex-wrap justify-end"
+                >
                     <SelectedPlantingAssignmentModal
                         assignedUserIds={item.assignedUserIds}
                         disabled={taskLocked}
                         farmUsers={farmUsers}
                         item={item}
                     />
-                    <RescheduleModal
-                        hiddenFields={null}
-                        label={item.plantName}
-                        onSubmit={async (formData) => {
-                            const value = formData.get('scheduledDate');
-                            await runSelectedAction((identity) =>
-                                rescheduleSelectedPlantingTaskAction(
-                                    identity,
-                                    typeof value === 'string' ? value : null,
-                                    item.sowingLocation,
-                                    crypto.randomUUID(),
-                                ),
-                            );
-                        }}
-                        scheduledDate={scheduledDate}
-                        trigger={
-                            <IconButton
-                                disabled={taskLocked}
-                                size="xs"
-                                title={
-                                    item.scheduledDate
-                                        ? 'Prerasporedi sijanje'
-                                        : 'Zakaži sijanje'
-                                }
-                                variant="plain"
-                            >
-                                <Calendar className="size-4 shrink-0" />
-                            </IconButton>
-                        }
-                    />
-                    <Button
-                        color={
-                            item.sowingLocation === 'greenhouse'
-                                ? 'success'
-                                : 'neutral'
-                        }
-                        disabled={!planned && !blocked}
-                        onClick={() =>
-                            runSelectedAction((identity) =>
-                                rescheduleSelectedPlantingTaskAction(
-                                    identity,
-                                    item.scheduledDate,
-                                    item.sowingLocation === 'greenhouse'
-                                        ? 'direct'
-                                        : 'greenhouse',
-                                    crypto.randomUUID(),
-                                ),
-                            )
-                        }
-                        size="xs"
-                        startDecorator={
-                            item.sowingLocation === 'greenhouse' ? (
-                                <ToggleRight className="size-4 shrink-0" />
-                            ) : (
-                                <ToggleLeft className="size-4 shrink-0" />
-                            )
-                        }
-                        title="Promijeni lokaciju sijanja"
-                        variant="plain"
-                    >
-                        {item.sowingLocation === 'greenhouse'
-                            ? 'Staklenik'
-                            : 'Direktno'}
-                    </Button>
-                    {planned ? (
-                        <SelectedPlantingBlockModal item={item} />
-                    ) : null}
-                    <CancelRequestModal
-                        confirmLabel="Otkaži sijanje"
-                        description="Otkazuje se jedno sijanje koje obuhvaća sva navedena polja."
-                        hiddenFields={null}
-                        label={item.label}
-                        onSubmit={async (formData) => {
-                            const reason = formData.get('reason');
-                            await runSelectedAction((identity) =>
-                                cancelSelectedPlantingTaskAction(
-                                    identity,
-                                    typeof reason === 'string' ? reason : '',
-                                    crypto.randomUUID(),
-                                ),
-                            );
-                        }}
-                        trigger={
-                            <IconButton
-                                disabled={!planned && !blocked}
-                                size="xs"
-                                title="Otkaži sijanje"
-                                variant="plain"
-                            >
-                                <Close className="size-4 shrink-0" />
-                            </IconButton>
-                        }
-                    />
+
+                    {completed ? (
+                        <Checkbox checked disabled />
+                    ) : pendingVerification ? (
+                        <SelectedPlantingVerifyModal item={item} />
+                    ) : planned ? (
+                        <CompletePlantingModal
+                            label={item.label}
+                            onConfirm={complete}
+                            raisedBedPhysicalId={physicalId}
+                        />
+                    ) : (
+                        <Checkbox disabled />
+                    )}
+
+                    <ScheduleActionsMenu label="Više" scope={item.label}>
+                        <RescheduleModal
+                            hiddenFields={null}
+                            label={item.plantName}
+                            onSubmit={async (formData) => {
+                                const value = formData.get('scheduledDate');
+                                await runSelectedAction((identity) =>
+                                    rescheduleSelectedPlantingTaskAction(
+                                        identity,
+                                        typeof value === 'string'
+                                            ? value
+                                            : null,
+                                        item.sowingLocation,
+                                        crypto.randomUUID(),
+                                    ),
+                                );
+                            }}
+                            scheduledDate={scheduledDate}
+                            trigger={
+                                <Button
+                                    disabled={taskLocked}
+                                    size="sm"
+                                    className="min-h-10 justify-start gap-2"
+                                    title={
+                                        item.scheduledDate
+                                            ? 'Prerasporedi sijanje'
+                                            : 'Zakaži sijanje'
+                                    }
+                                    variant="plain"
+                                >
+                                    <Calendar className="size-4 shrink-0" />{' '}
+                                    Promijeni termin
+                                </Button>
+                            }
+                        />
+                        <Button
+                            color={
+                                item.sowingLocation === 'greenhouse'
+                                    ? 'success'
+                                    : 'neutral'
+                            }
+                            disabled={!planned && !blocked}
+                            onClick={() =>
+                                runSelectedAction((identity) =>
+                                    rescheduleSelectedPlantingTaskAction(
+                                        identity,
+                                        item.scheduledDate,
+                                        item.sowingLocation === 'greenhouse'
+                                            ? 'direct'
+                                            : 'greenhouse',
+                                        crypto.randomUUID(),
+                                    ),
+                                )
+                            }
+                            size="sm"
+                            className="min-h-10 justify-start gap-2"
+                            startDecorator={
+                                item.sowingLocation === 'greenhouse' ? (
+                                    <ToggleRight className="size-4 shrink-0" />
+                                ) : (
+                                    <ToggleLeft className="size-4 shrink-0" />
+                                )
+                            }
+                            title="Promijeni lokaciju sijanja"
+                            variant="plain"
+                        >
+                            {item.sowingLocation === 'greenhouse'
+                                ? 'Staklenik'
+                                : 'Direktno'}
+                        </Button>
+                        {planned ? (
+                            <SelectedPlantingBlockModal item={item} />
+                        ) : null}
+                        <CancelRequestModal
+                            confirmLabel="Otkaži sijanje"
+                            description="Otkazuje se jedno sijanje koje obuhvaća sva navedena polja."
+                            hiddenFields={null}
+                            label={item.label}
+                            onSubmit={async (formData) => {
+                                const reason = formData.get('reason');
+                                await runSelectedAction((identity) =>
+                                    cancelSelectedPlantingTaskAction(
+                                        identity,
+                                        typeof reason === 'string'
+                                            ? reason
+                                            : '',
+                                        crypto.randomUUID(),
+                                    ),
+                                );
+                            }}
+                            trigger={
+                                <Button
+                                    disabled={!planned && !blocked}
+                                    size="sm"
+                                    className="min-h-10 justify-start gap-2"
+                                    title="Otkaži sijanje"
+                                    variant="plain"
+                                >
+                                    <Close className="size-4 shrink-0" /> Otkaži
+                                </Button>
+                            }
+                        />
+                    </ScheduleActionsMenu>
                 </Row>
             </Row>
             {item.block ? (

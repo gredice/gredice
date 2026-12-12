@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
     acceptOperation,
+    advanceDeliveryRequestFromState,
     cancelDeliveryRequest,
     cancelDeliveryRequestForAccount,
     changeDeliveryRequestSlot,
@@ -1247,4 +1248,44 @@ test('fulfilled and cancelled requests absorb late exceptions until an explicit 
     const reset = await getDeliveryRequest(cancelledFixture.requestId);
     assert.equal(reset?.state, DeliveryRequestStates.CONFIRMED);
     assert.equal(reset?.deliveryException, undefined);
+});
+
+test('a reviewed delivery can advance once and only from the same slot and state', async () => {
+    const { requestId: id } = await createDeliveryRequestWithTraceFixture();
+    const current = await getDeliveryRequest(id);
+    assert.ok(current?.slot);
+    const snapshot = { id, slotId: current.slot.id, state: current.state };
+    assert.equal(snapshot.state, DeliveryRequestStates.PENDING);
+    assert.equal(
+        await advanceDeliveryRequestFromState({ ...snapshot, slotId: null }),
+        false,
+    );
+    const outcomes = await Promise.all([
+        advanceDeliveryRequestFromState(snapshot),
+        advanceDeliveryRequestFromState(snapshot),
+    ]);
+    assert.equal(outcomes.filter(Boolean).length, 1);
+    assert.equal(
+        (await getDeliveryRequest(id))?.state,
+        DeliveryRequestStates.CONFIRMED,
+    );
+    assert.equal(await advanceDeliveryRequestFromState(snapshot), false);
+    for (const state of [
+        DeliveryRequestStates.CONFIRMED,
+        DeliveryRequestStates.PREPARING,
+        DeliveryRequestStates.READY,
+    ]) {
+        assert.equal(
+            await advanceDeliveryRequestFromState({ ...snapshot, state }),
+            true,
+        );
+        assert.equal(
+            await advanceDeliveryRequestFromState({ ...snapshot, state }),
+            false,
+        );
+    }
+    assert.equal(
+        (await getDeliveryRequest(id))?.state,
+        DeliveryRequestStates.FULFILLED,
+    );
 });

@@ -113,9 +113,11 @@ export type BillingReconciliationIssues = {
 };
 
 export async function getBillingReconciliationIssues({
+    focus,
     limit,
     sort,
 }: {
+    focus?: { kind: 'transactions' | 'invoices' | 'receipts'; id: number };
     limit?: number;
     sort?: BillingReconciliationSort;
 } = {}): Promise<BillingReconciliationIssues> {
@@ -162,6 +164,9 @@ export async function getBillingReconciliationIssues({
                 ),
             )
             .orderBy(
+                ...(focus?.kind === 'transactions'
+                    ? [desc(eq(transactions.id, focus.id))]
+                    : []),
                 rowSort === 'oldest'
                     ? asc(transactions.createdAt)
                     : desc(transactions.createdAt),
@@ -200,6 +205,9 @@ export async function getBillingReconciliationIssues({
                 ),
             )
             .orderBy(
+                ...(focus?.kind === 'invoices'
+                    ? [desc(eq(invoices.id, focus.id))]
+                    : []),
                 rowSort === 'oldest'
                     ? asc(
                           sql<Date>`coalesce(${invoices.paidDate}, ${invoices.issueDate})`,
@@ -239,6 +247,9 @@ export async function getBillingReconciliationIssues({
                 ),
             )
             .orderBy(
+                ...(focus?.kind === 'receipts'
+                    ? [desc(eq(receipts.id, focus.id))]
+                    : []),
                 rowSort === 'oldest'
                     ? asc(receipts.issuedAt)
                     : desc(receipts.issuedAt),

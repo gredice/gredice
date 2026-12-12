@@ -92,7 +92,7 @@ export const adminPages = {
     },
     CommunicationInbox: {
         href: KnownPages.CommunicationInbox,
-        label: 'Sandučić',
+        label: 'Novi email',
     },
     CommunicationEmails: {
         href: KnownPages.CommunicationEmails,

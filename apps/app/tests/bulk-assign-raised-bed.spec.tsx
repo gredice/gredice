@@ -207,3 +207,41 @@ test('reports partial assignment failure in the open dialog', async ({
     );
     expect(requests).toBe(1);
 });
+
+for (const width of [390, 1280]) {
+    test(`distinguishes group actions from individual tasks at ${width}px`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width, height: 800 });
+        const requests = await mockAssignments(page);
+        await mount(
+            <BulkAssignRaisedBedHarness
+                grouped
+                initialOperations={[operation(1), operation(2)]}
+            />,
+        );
+        await page.getByRole('button', { name: 'Sažmi · Gredica 7' }).click();
+        await expect(page.getByText('Zalijevanje')).toBeHidden();
+        await page.getByRole('button', { name: 'Proširi · Gredica 7' }).click();
+        await expect(page.getByText('Zalijevanje')).toBeVisible();
+        const assign = page.getByRole('button', {
+            name: 'Dodijeli korisnika svim zadacima (2)',
+        });
+        await expect(assign).toBeHidden();
+        await page
+            .getByRole('button', { name: 'Grupne radnje · Gredica 7' })
+            .click();
+        await expect(assign).toHaveText(/Dodijeli\s*\(2\)/);
+        await assign.click();
+        const dialog = page.getByRole('dialog', {
+            name: 'Skupna dodjela korisnika',
+        });
+        await expect(dialog).toContainText('sve zadatke (2) za gredicu 7');
+        await dialog.locator('label', { hasText: 'Vesna' }).click();
+        await dialog.getByRole('button', { name: 'Spremi dodjelu' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(assign).toBeHidden();
+        expect(requests[0].targets).toHaveLength(2);
+    });
+}

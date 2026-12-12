@@ -23,7 +23,7 @@ export function SchedulePlantVisual({
 }) {
     return (
         <span className="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-primary/10 text-primary">
-            {isHostedImageUrl(coverUrl) ? (
+            {coverUrl && isHostedImageUrl(coverUrl) ? (
                 <Image
                     src={coverUrl}
                     alt={label}

@@ -1,34 +1,75 @@
-/**
- * Utility functions for handling time filters
- * Can be used in both server and client components
- */
+import {
+    addCalendarDays,
+    getTimeZoneDateKey,
+    getTimeZoneDayRange,
+    isCalendarDateKey,
+} from '@gredice/storage/timezoneUtils';
 
-export function getDateFromTimeFilter(filterValue: string): Date | undefined {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+const zone = 'Europe/Zagreb';
+
+type TimeFilterRange = { fromDate?: Date; toDate?: Date };
+
+export function getTimeFilterRange(
+    filterValue: string,
+    now = new Date(),
+): TimeFilterRange {
+    if (!filterValue || filterValue === 'all') return {};
+    const today = getTimeZoneDateKey(now, zone);
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const year = Number(today.slice(0, 4));
+
+    function range(start: string, end = today) {
+        return {
+            fromDate: getTimeZoneDayRange(start, zone).from,
+            toDate: getTimeZoneDayRange(end, zone).to,
+        };
+    }
 
     switch (filterValue) {
         case 'today':
-            return today;
-        case 'yesterday':
-            return new Date(today.getTime() - 24 * 60 * 60 * 1000);
+            return range(today);
+        case 'yesterday': {
+            const yesterday = addCalendarDays(today, -1);
+            return range(yesterday, yesterday);
+        }
         case 'last-7-days':
-            return new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
         case 'last-14-days':
-            return new Date(today.getTime() - 14 * 24 * 60 * 60 * 1000);
         case 'last-30-days':
-            return new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
         case 'last-90-days':
-            return new Date(today.getTime() - 90 * 24 * 60 * 60 * 1000);
+            return range(
+                addCalendarDays(today, 1 - Number(filterValue.split('-')[1])),
+            );
         case 'this-month':
-            return new Date(now.getFullYear(), now.getMonth(), 1);
-        case 'last-month':
-            return new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            return range(monthStart);
+        case 'last-month': {
+            const lastDay = addCalendarDays(monthStart, -1);
+            return range(`${lastDay.slice(0, 7)}-01`, lastDay);
+        }
         case 'this-year':
-            return new Date(now.getFullYear(), 0, 1);
+            return range(`${year}-01-01`);
         case 'last-year':
-            return new Date(now.getFullYear() - 1, 0, 1);
-        default:
-            return undefined;
+            return range(`${year - 1}-01-01`, `${year - 1}-12-31`);
+        default: {
+            const [start, end, ...extra] = filterValue.split('..');
+            if (
+                start &&
+                end &&
+                !extra.length &&
+                isCalendarDateKey(start) &&
+                isCalendarDateKey(end) &&
+                start <= end
+            ) {
+                return range(start, end);
+            }
+            return {};
+        }
     }
+}
+
+export function inTimeFilterRange(
+    value: Date | null | undefined,
+    { fromDate, toDate }: TimeFilterRange,
+) {
+    if (!value) return !fromDate && !toDate;
+    return (!fromDate || value >= fromDate) && (!toDate || value <= toDate);
 }

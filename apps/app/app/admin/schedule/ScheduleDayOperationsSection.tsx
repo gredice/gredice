@@ -3,7 +3,6 @@ import {
     getFarms,
     RAISED_BED_PHOTO_OPERATION_NAME,
 } from '@gredice/storage';
-import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import {
@@ -34,7 +33,7 @@ interface ScheduleDayOperationsSectionProps {
     date: Date;
 }
 
-export async function ScheduleDayOperationsSection({
+export async function getScheduleDayOperationsSection({
     isToday,
     date,
 }: ScheduleDayOperationsSectionProps) {
@@ -187,57 +186,63 @@ export async function ScheduleDayOperationsSection({
             label: operation.entityId.toString(),
         }));
 
-    return (
-        <Stack spacing={4}>
-            <Row spacing={2} alignItems="center" className="w-full">
-                <Typography level="h6" className="grow">
+    return {
+        actions: (
+            <>
+                <div className="border-t px-3 pt-2 text-xs font-medium text-muted-foreground">
                     Radnje
-                </Typography>
-                <Row spacing={1} className="ml-auto shrink-0">
-                    <ScheduleDayOperationsBulkActions
-                        photoOperationTargets={photoOperationTargets}
-                        operationsToApprove={dayOperationsToApprove}
-                        operationsToAssign={dayOperationsToAssign}
-                        operationsToReschedule={dayOperationsToReschedule}
-                        operationsToCancel={dayOperationsToCancel}
-                    />
-                </Row>
-            </Row>
-            {raisedBedGroups.map(({ key, physicalId, raisedBeds: beds }) => {
-                return (
-                    <RaisedBedOperationsScheduleSection
-                        key={key}
+                </div>
+                <ScheduleDayOperationsBulkActions
+                    dateKey={dateKey}
+                    photoOperationTargets={photoOperationTargets}
+                    operationsToApprove={dayOperationsToApprove}
+                    operationsToAssign={dayOperationsToAssign}
+                    operationsToReschedule={dayOperationsToReschedule}
+                    operationsToCancel={dayOperationsToCancel}
+                />
+            </>
+        ),
+        content: (
+            <Stack spacing={4}>
+                <Typography level="h6">Radnje</Typography>
+                {raisedBedGroups.map(
+                    ({ key, physicalId, raisedBeds: beds }) => {
+                        return (
+                            <RaisedBedOperationsScheduleSection
+                                key={key}
+                                dateKey={dateKey}
+                                timeZone={timeZone}
+                                physicalId={physicalId}
+                                firstBedId={beds[0].id}
+                                scheduledOperations={scheduleBedOperations(
+                                    beds,
+                                    scheduledOperations,
+                                    plantSorts,
+                                )}
+                                operationsData={operationsData}
+                                assignableFarmUsersByOperationId={
+                                    assignableFarmUsersByOperationId
+                                }
+                            />
+                        );
+                    },
+                )}
+                {operationFarms.map((farm) => (
+                    <FarmOperationsScheduleSection
+                        key={farm.id}
                         dateKey={dateKey}
                         timeZone={timeZone}
-                        physicalId={physicalId}
-                        firstBedId={beds[0].id}
-                        scheduledOperations={scheduleBedOperations(
-                            beds,
-                            scheduledOperations,
-                            plantSorts,
+                        farm={farm}
+                        scheduledOperations={farmOperations.filter(
+                            (operation) => operation.farmId === farm.id,
                         )}
                         operationsData={operationsData}
                         assignableFarmUsersByOperationId={
                             assignableFarmUsersByOperationId
                         }
                     />
-                );
-            })}
-            {operationFarms.map((farm) => (
-                <FarmOperationsScheduleSection
-                    key={farm.id}
-                    dateKey={dateKey}
-                    timeZone={timeZone}
-                    farm={farm}
-                    scheduledOperations={farmOperations.filter(
-                        (operation) => operation.farmId === farm.id,
-                    )}
-                    operationsData={operationsData}
-                    assignableFarmUsersByOperationId={
-                        assignableFarmUsersByOperationId
-                    }
-                />
-            ))}
-        </Stack>
-    );
+                ))}
+            </Stack>
+        ),
+    };
 }

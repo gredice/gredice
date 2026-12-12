@@ -18,6 +18,7 @@ test('shows plant and state icons, distinct task icons, and plain dismissal with
     page,
 }) => {
     await mount(<ApprovalTaskListHarness />);
+    await page.getByRole('button', { name: 'Proširi · Gredica #118' }).click();
     const rows = page.getByRole('listitem');
     await expect(rows).toHaveCount(4);
     await expect(
@@ -167,13 +168,17 @@ test('groups by physical identifier and combines the bed and requester filters',
     await page
         .getByRole('option', { name: 'Automatizacija nakon berbe' })
         .click();
+    await page.getByRole('button', { name: 'Proširi · Gredica 10' }).click();
     await expect(queue.getByRole('listitem')).toHaveCount(2);
     const bedFilter = page.getByRole('combobox', { name: 'Gredica' });
     await bedFilter.click();
     await page.getByRole('option', { name: 'Gredica 2', exact: true }).click();
-    await expect(queue.getByRole('heading', { level: 2 })).toHaveText([
+    await expect(queue.getByRole('heading', { level: 2 })).toHaveAccessibleName(
         'Gredica 2',
-    ]);
+    );
+    await expect(
+        queue.getByRole('link', { name: 'Gredica 2', exact: true }),
+    ).toHaveAttribute('href', '/admin/raised-beds/320');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('Špinat matador');
     await requester.click();
@@ -254,6 +259,9 @@ for (const width of [390, 1440]) {
                 await route.fulfill({ json: { success: true } });
             });
             await mount(<ApprovalTaskListHarness />);
+            await page
+                .getByRole('button', { name: 'Proširi · Gredica #118' })
+                .click();
 
             const list = page.getByRole('region', {
                 name: 'Zahtjevi za odobrenje',
@@ -307,6 +315,7 @@ test('restores a rejected request after failure and allows retry', async ({
         route.fulfill({ status: 500 }),
     );
     await mount(<ApprovalTaskListHarness />);
+    await page.getByRole('button', { name: 'Proširi · Gredica #118' }).click();
     await page
         .getByRole('button', { name: 'Odbij', exact: true })
         .first()
@@ -342,6 +351,7 @@ test('refreshes a stale plant conflict, restores its guidance and allows rejecti
         }),
     );
     await mount(<ApprovalTaskListHarness />);
+    await page.getByRole('button', { name: 'Proširi · Gredica #118' }).click();
     await page
         .getByRole('button', { name: 'Odobri', exact: true })
         .first()
@@ -419,6 +429,9 @@ for (const width of [390, 768, 1440]) {
             );
 
         await mount(<ApprovalTaskListHarness />);
+        await page
+            .getByRole('button', { name: 'Proširi · Gredica #118' })
+            .click();
         await expect
             .poll(() =>
                 page
@@ -453,3 +466,88 @@ for (const width of [390, 768, 1440]) {
         await expect(page.getByRole('listitem')).toHaveCount(3);
     });
 }
+
+test('opens the first matching bed and inspects a photo without leaving the filtered request', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ApprovalTaskListHarness />);
+    await expect(page.getByText('Preostalo 4 od 4')).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveCount(2);
+    await expect(
+        page.getByRole('button', { name: 'Proširi · Gredica #118' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    await page.getByRole('combobox', { name: 'Vrsta zahtjeva' }).click();
+    await page.getByRole('option', { name: 'Sijanje' }).click();
+    await expect(page.getByText('Preostalo 1 od 4')).toBeVisible();
+    await page.getByRole('button', { name: 'Detalji i fotografije' }).click();
+    await expect(page.getByText('Pokusna gredica #118')).toBeVisible();
+    await page.getByRole('button', { name: /Otvori sliku 1/ }).click();
+    await page
+        .getByRole('button', { name: 'Zatvori pregled galerije' })
+        .click();
+    await expect(page.getByText('Preostalo 1 od 4')).toBeVisible();
+    await expect(page.getByRole('listitem')).toContainText('Mrkva chantenay');
+});
+
+test('keeps the filtered request and scroll position when reviewing a photo in a hundred-item queue', async ({
+    page,
+    mount,
+}) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await mount(<ApprovalTaskListHarness longQueue />);
+    await expect(page.getByText('Preostalo 100 od 100')).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveCount(4);
+    await page.getByRole('combobox', { name: 'Vrsta zahtjeva' }).click();
+    await page.getByRole('option', { name: 'Sijanje' }).click();
+    await expect(page.getByText('Preostalo 25 od 100')).toBeVisible();
+    await page.getByRole('button', { name: 'Proširi · Gredica 22 (' }).click();
+    await page
+        .getByRole('button', { name: 'Detalji i fotografije' })
+        .last()
+        .click();
+    const open = page.getByRole('button', { name: /Otvori sliku 1/ });
+    await open.scrollIntoViewIfNeeded();
+    const scrollPosition = await page.evaluate(() => window.scrollY);
+    await open.click();
+    await page
+        .getByRole('button', { name: 'Zatvori pregled galerije' })
+        .click();
+    await expect(open).toBeInViewport();
+    await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBe(scrollPosition);
+    await expect(
+        page.getByRole('list', { name: 'Gredica 22' }).getByRole('listitem'),
+    ).toContainText('Mrkva chantenay');
+    await expect(page.getByText('Preostalo 25 od 100')).toBeVisible();
+});
+
+test('a late failure reopens its bed while keeping the successful decision hidden', async ({
+    page,
+    mount,
+}) => {
+    let release: (() => void) | undefined;
+    const pending = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await page.route('**/approval-test-action', async (route) => {
+        if (route.request().postDataJSON().id === 'approval:tomato') {
+            await pending;
+            await route.fulfill({ status: 500 });
+        } else await route.fulfill({ json: { success: true } });
+    });
+    await mount(<ApprovalTaskListHarness />);
+    const approve = page.getByRole('button', { name: 'Odobri', exact: true });
+    await approve.first().click();
+    await approve.click();
+    await expect(
+        page.getByRole('button', { name: 'Verificiraj' }).first(),
+    ).toBeFocused();
+    release?.();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(
+        page.getByRole('list', { name: 'Gredica 2' }).getByRole('listitem'),
+    ).toHaveCount(1);
+    await expect(approve).toBeFocused();
+});

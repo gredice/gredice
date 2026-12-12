@@ -467,7 +467,10 @@ export default async function EntityDetailsPage(props: {
                     }
                     heading={entityDisplayName(entity)}
                 />
-                <EntityDetailsPropertiesLayout properties={propertiesPanel}>
+                <EntityDetailsPropertiesLayout
+                    properties={propertiesPanel}
+                    recordTitle={entityDisplayName(entity)}
+                >
                     {params.entityType === 'sunflowerPackage' &&
                     entity.state === 'published' ? (
                         <Alert

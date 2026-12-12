@@ -313,7 +313,6 @@ export default async function HarvestTraceDetailsPage({
                             items={[
                                 {
                                     label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.HarvestTraces,
                                 },
                                 {
                                     label: 'QR tragovi',

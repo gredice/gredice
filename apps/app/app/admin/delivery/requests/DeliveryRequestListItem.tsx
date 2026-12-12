@@ -75,6 +75,7 @@ export function DeliveryRequestListItem({
                     </Stack>
                     <div className="flex shrink-0 justify-start lg:justify-end">
                         <DeliveryRequestGroupStatusAction
+                            title={destinationTitle}
                             requests={groupActionRequests}
                         />
                     </div>

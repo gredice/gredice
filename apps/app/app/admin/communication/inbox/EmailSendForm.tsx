@@ -39,6 +39,7 @@ import { Progress } from '@gredice/ui/Progress';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { cx } from '@gredice/ui/utils';
+import Link from 'next/link';
 import {
     type ChangeEvent,
     useActionState,
@@ -47,12 +48,16 @@ import {
     useRef,
     useState,
 } from 'react';
+import { KnownPages } from '../../../../src/KnownPages';
 import { submitEmailForm } from './actions';
+import { useEmailDraftGuard } from './useEmailDraftGuard';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
 
 export function EmailSendForm({ from }: { from: string }) {
-    const messageRef = useRef<HTMLInputElement>(null);
+    const [to, setTo] = useState('');
+    const [subject, setSubject] = useState('');
+    const [message, setMessage] = useState('');
     const editorRef = useRef<MDXEditorMethods>(null);
     const [attachments, setAttachments] = useState<File[]>([]);
     const [state, formAction, pending] = useActionState(
@@ -62,18 +67,26 @@ export function EmailSendForm({ from }: { from: string }) {
     const [totalSize, setTotalSize] = useState(0);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
+    const hasDraft = Boolean(
+        to || subject || message.trim() || attachments.length,
+    );
+    useEmailDraftGuard(hasDraft);
+
     useEffect(() => {
         if (state?.success) {
             setAttachments([]);
             setTotalSize(0);
-            if (messageRef.current) messageRef.current.value = '';
+            setTo('');
+            setSubject('');
+            setMessage('');
             if (editorRef.current) editorRef.current.setMarkdown('');
         }
-    }, [state?.success]);
+    }, [state]);
 
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) {
             const newFiles = Array.from(e.target.files);
+            e.target.value = '';
             const newTotalSize =
                 totalSize + newFiles.reduce((acc, file) => acc + file.size, 0);
 
@@ -144,6 +157,8 @@ export function EmailSendForm({ from }: { from: string }) {
                             <Input
                                 disabled={pending}
                                 name="to"
+                                value={to}
+                                onChange={(event) => setTo(event.target.value)}
                                 label="Za"
                                 type="email"
                                 placeholder="primatelj@example.com"
@@ -153,6 +168,10 @@ export function EmailSendForm({ from }: { from: string }) {
                             <Input
                                 disabled={pending}
                                 name="subject"
+                                value={subject}
+                                onChange={(event) =>
+                                    setSubject(event.target.value)
+                                }
                                 label="Naslov"
                                 type="text"
                                 placeholder="Unesite naslov..."
@@ -163,7 +182,7 @@ export function EmailSendForm({ from }: { from: string }) {
                                 <input
                                     type="hidden"
                                     name="message"
-                                    ref={messageRef}
+                                    value={message}
                                 />
                                 <Typography className="text-sm" bold>
                                     Poruka
@@ -172,10 +191,7 @@ export function EmailSendForm({ from }: { from: string }) {
                                     ref={editorRef}
                                     readOnly={pending}
                                     markdown=""
-                                    onChange={(value) => {
-                                        if (messageRef.current)
-                                            messageRef.current.value = value;
-                                    }}
+                                    onChange={setMessage}
                                     placeholder="Unesite poruku..."
                                     className={cx(
                                         markdownEditorClassNames,
@@ -235,6 +251,7 @@ export function EmailSendForm({ from }: { from: string }) {
                                                     </Row>
                                                     <IconButton
                                                         title="Ukloni prilog"
+                                                        disabled={pending}
                                                         type="button"
                                                         variant="plain"
                                                         size="sm"
@@ -267,7 +284,25 @@ export function EmailSendForm({ from }: { from: string }) {
                                 </Stack>
                             )}
                         </Stack>
-                        <CardActions>
+                        {!pending && state && (!state.success || !hasDraft) && (
+                            <p
+                                role={state.success ? 'status' : 'alert'}
+                                className="text-sm"
+                            >
+                                {state.success
+                                    ? 'Email je poslan.'
+                                    : state.error}{' '}
+                                {state.success && (
+                                    <Link
+                                        href={KnownPages.CommunicationEmails}
+                                        className="font-medium underline"
+                                    >
+                                        Pogledaj poslano
+                                    </Link>
+                                )}
+                            </p>
+                        )}
+                        <CardActions className="flex-wrap">
                             <input
                                 type="file"
                                 ref={fileInputRef}
@@ -286,7 +321,7 @@ export function EmailSendForm({ from }: { from: string }) {
                                 type="button"
                                 variant="outlined"
                                 onClick={() => fileInputRef.current?.click()}
-                                disabled={totalSize >= MAX_FILE_SIZE}
+                                disabled={pending || totalSize >= MAX_FILE_SIZE}
                                 startDecorator={
                                     <Paperclip className="size-4" />
                                 }

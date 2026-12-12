@@ -1,173 +1,295 @@
 'use client';
+
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
-import { Checkbox } from '@gredice/ui/Checkbox';
-import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
-import { useActionState, useState, useTransition } from 'react';
+import { useState } from 'react';
 import {
-    cancelCampaignAction,
-    createCampaignAction,
-    enqueueCampaignAction,
-    previewAudienceAction,
+    campaignStatusAction,
+    reviewCampaignAction,
     sendTestNotificationAction,
 } from './actions';
+import { CampaignFields } from './CampaignFields';
+import { ChannelPreview } from './ChannelPreview';
+import { campaignStatuses, channels, initialDraft } from './campaignDraft';
 
-const initState: {
-    success?: boolean;
-    error?: string;
-    campaign?: { id: string; status: string } | null;
-} = {};
+type Campaign = NonNullable<
+    Awaited<ReturnType<typeof reviewCampaignAction>>['campaign']
+>;
+type Action = 'test' | 'review' | 'queue' | 'cancel' | 'check' | 'edit';
+
+function dateTime(value: Date) {
+    const format = new Intl.DateTimeFormat('hr-HR', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZoneName: 'shortOffset',
+    });
+    return `${format.format(value)} · ${format.resolvedOptions().timeZone}`;
+}
 
 export function NotificationComposerClient() {
-    const [state, formAction, pending] = useActionState(
-        createCampaignAction,
-        initState,
-    );
-    const [audience, setAudience] = useState<number | null>(null);
-    const [isPending, startTransition] = useTransition();
+    const [draft, setDraft] = useState(initialDraft);
+    const [schedule, setSchedule] = useState('');
+    const [campaign, setCampaign] = useState<Campaign>();
+    const [pending, setPending] = useState<Action>();
+    const [error, setError] = useState('');
+    const [tested, setTested] = useState(false);
+    const [unknown, setUnknown] = useState(false);
+    const busy = Boolean(pending);
+    const reviewing = campaign?.status === 'draft';
+
+    function edit(reset: boolean) {
+        setCampaign(undefined);
+        setError('');
+        setTested(false);
+        if (reset) {
+            setDraft(initialDraft);
+            setSchedule('');
+        }
+    }
+
+    async function run(action: Action) {
+        if (pending) return;
+        setPending(action);
+        setError('');
+        setTested(false);
+        try {
+            if (action === 'test') {
+                const result = await sendTestNotificationAction(draft);
+                if (result.error) setError(result.error);
+                else setTested(true);
+            } else if (action === 'review') {
+                // datetime-local uses this browser's zone. Send an instant so
+                // the server never interprets the wall time in its own zone.
+                const when = schedule ? new Date(schedule) : null;
+                if (
+                    when &&
+                    (Number.isNaN(when.getTime()) ||
+                        when.getHours() !== Number(schedule.slice(11, 13)))
+                ) {
+                    setError('Odaberite valjano lokalno vrijeme slanja.');
+                    return;
+                }
+                const result = await reviewCampaignAction(draft, when);
+                if (result.campaign) setCampaign(result.campaign);
+                else setError(result.error);
+            } else if (campaign) {
+                const result = await campaignStatusAction(campaign.id, action);
+                if (action === 'edit' && result.status === 'cancelled') {
+                    edit(false);
+                } else if (result.status) {
+                    setCampaign({ ...campaign, status: result.status });
+                    setUnknown(false);
+                } else setError(result.error);
+            }
+        } catch {
+            if (campaign) {
+                setUnknown(true);
+                setError(
+                    'Odgovor poslužitelja nije dostupan. Provjerite status kampanje prije nastavka.',
+                );
+            } else {
+                setError(
+                    action === 'test'
+                        ? 'Slanje testa nije potvrđeno.'
+                        : 'Pregled nije dostupan. Pokušajte ponovno.',
+                );
+            }
+        } finally {
+            setPending(undefined);
+        }
+    }
 
     return (
-        <Stack spacing={4}>
-            {/* content */}
-            <Card className="p-4">
-                <Typography level="h5">Notification composer</Typography>
-                <form action={formAction} className="space-y-3 mt-2">
-                    <Input name="name" label="Campaign name" required />
-                    <Input name="header" label="Title" required />
-                    <Input name="content" label="Body" required />
-                    <Input
-                        name="category"
-                        label="Category"
-                        defaultValue="admin_campaigns"
-                        required
-                    />
-                    <Input
-                        name="eventType"
-                        label="Event type"
-                        defaultValue="admin_bulk_message"
-                        required
-                    />
-                    <Input name="linkUrl" label="Link URL" type="url" />
-                    <Input name="imageUrl" label="Image URL" type="url" />
-                    <Input name="iconUrl" label="Icon URL" type="url" />
-                    <Input name="actionLabel" label="Action label" />
-                    <Input name="actionUrl" label="Action URL" type="url" />
-                    <Input
-                        name="scheduledAt"
-                        label="Schedule"
-                        type="datetime-local"
-                    />
-                    <Stack horizontal>
-                        <Checkbox name="inApp" label="In-app" defaultChecked />
-                        <Checkbox name="push" label="Push" />
-                        <Checkbox name="email" label="Email" />
-                        <Checkbox name="digest" label="Digest" />
-                    </Stack>
-                    <Stack horizontal>
-                        <Button
-                            type="button"
-                            onClick={() =>
-                                startTransition(async () =>
-                                    setAudience(
-                                        (await previewAudienceAction()).preview
-                                            .totalRecipients,
-                                    ),
-                                )
-                            }
-                            disabled={isPending}
-                        >
-                            Estimate audience
-                        </Button>
-                        <Button type="submit" disabled={pending}>
-                            Save draft
-                        </Button>
-                    </Stack>
-                </form>
-                {audience !== null && (
-                    <Typography>Estimated audience size: {audience}</Typography>
-                )}
-                {state.error && (
-                    <Typography className="text-red-600">
-                        {state.error}
-                    </Typography>
-                )}
-                {state.campaign && (
-                    <Stack spacing={2}>
-                        <Typography>
-                            Campaign {state.campaign.id} (
-                            {state.campaign.status})
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <Card className="min-w-0 p-4">
+                {campaign ? (
+                    <Stack
+                        spacing={4}
+                        className="text-sm [overflow-wrap:anywhere]"
+                    >
+                        <Typography level="h5">
+                            {reviewing && !unknown
+                                ? 'Pregled'
+                                : 'Status kampanje'}
                         </Typography>
-                        <Stack horizontal>
-                            <Button
-                                onClick={() =>
-                                    startTransition(
-                                        async () =>
-                                            state.campaign &&
-                                            (await enqueueCampaignAction(
-                                                state.campaign.id,
-                                            )),
-                                    )
-                                }
-                            >
-                                Enqueue
-                            </Button>
-                            <Button
-                                onClick={() =>
-                                    startTransition(
-                                        async () =>
-                                            state.campaign &&
-                                            (await cancelCampaignAction(
-                                                state.campaign.id,
-                                            )),
-                                    )
-                                }
-                            >
-                                Cancel
-                            </Button>
-                        </Stack>
+                        <div role="status">
+                            <p className="font-semibold">
+                                {campaign.draft.name} ·{' '}
+                                {unknown
+                                    ? 'Status nije potvrđen'
+                                    : campaignStatuses[campaign.status]}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                Spremljeno {dateTime(campaign.savedAt)} · #
+                                {campaign.id.slice(0, 8)}
+                            </p>
+                        </div>
+                        <dl className="grid gap-3 border-y py-3">
+                            <div>
+                                <dt className="text-muted-foreground">
+                                    Primatelji
+                                </dt>
+                                <dd>
+                                    Svi korisnici prema postavkama obavijesti
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground">
+                                    Procijenjeni doseg
+                                </dt>
+                                <dd>
+                                    {campaign.targetCount} primatelja ·{' '}
+                                    {campaign.userCount} korisnika na{' '}
+                                    {campaign.accountCount} računa
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground">
+                                    Kanali
+                                </dt>
+                                <dd>
+                                    {channels
+                                        .filter(
+                                            ({ key }) => campaign.draft[key],
+                                        )
+                                        .map(({ label }) => label)
+                                        .join(', ')}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground">
+                                    Vrijeme slanja
+                                </dt>
+                                <dd>
+                                    {campaign.scheduledAt
+                                        ? dateTime(campaign.scheduledAt)
+                                        : `Odmah nakon potvrde · ${dateTime(campaign.savedAt)} (vrijeme pregleda)`}
+                                </dd>
+                            </div>
+                        </dl>
+                        <div className="flex flex-wrap gap-2">
+                            {reviewing && !unknown && (
+                                <>
+                                    <Button
+                                        variant="outlined"
+                                        disabled={busy}
+                                        loading={pending === 'edit'}
+                                        onClick={() => run('edit')}
+                                    >
+                                        Uredi skicu
+                                    </Button>
+                                    <Button
+                                        disabled={busy || !campaign.targetCount}
+                                        loading={pending === 'queue'}
+                                        onClick={() => run('queue')}
+                                    >
+                                        {campaign.scheduledAt
+                                            ? 'Zakaži slanje'
+                                            : 'Stavi u red za slanje'}
+                                    </Button>
+                                </>
+                            )}
+                            {(!reviewing || unknown) && (
+                                <Button
+                                    variant="outlined"
+                                    disabled={busy}
+                                    loading={pending === 'check'}
+                                    onClick={() => run('check')}
+                                >
+                                    Provjeri status
+                                </Button>
+                            )}
+                            {!unknown &&
+                                ['draft', 'queued', 'scheduled'].includes(
+                                    campaign.status,
+                                ) && (
+                                    <Button
+                                        variant="plain"
+                                        color="neutral"
+                                        disabled={busy}
+                                        loading={pending === 'cancel'}
+                                        onClick={() => run('cancel')}
+                                    >
+                                        {reviewing
+                                            ? 'Odbaci skicu'
+                                            : 'Otkaži slanje'}
+                                    </Button>
+                                )}
+                            {!unknown && !reviewing && (
+                                <Button
+                                    variant="plain"
+                                    disabled={busy}
+                                    onClick={() => edit(true)}
+                                >
+                                    Nova kampanja
+                                </Button>
+                            )}
+                        </div>
                     </Stack>
+                ) : (
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            void run('review');
+                        }}
+                    >
+                        <fieldset disabled={busy} className="min-w-0">
+                            <CampaignFields
+                                draft={draft}
+                                disabled={busy}
+                                onChange={(update) => {
+                                    setDraft({ ...draft, ...update });
+                                    setTested(false);
+                                    setError('');
+                                }}
+                                schedule={schedule}
+                                onSchedule={(value) => {
+                                    setSchedule(value);
+                                    setError('');
+                                }}
+                            />
+                            <div className="flex flex-wrap gap-2 mt-4">
+                                <Button
+                                    type="submit"
+                                    disabled={busy}
+                                    loading={pending === 'review'}
+                                >
+                                    Spremi i pregledaj
+                                </Button>
+                                <Button
+                                    type="button"
+                                    disabled={busy}
+                                    variant="outlined"
+                                    loading={pending === 'test'}
+                                    onClick={() => run('test')}
+                                >
+                                    Pošalji test sebi u aplikaciju
+                                </Button>
+                            </div>
+                            {tested && (
+                                <p role="status" className="text-sm mt-2">
+                                    Testna obavijest poslana je samo vama u
+                                    aplikaciju.
+                                </p>
+                            )}
+                        </fieldset>
+                    </form>
+                )}
+                {error && (
+                    <p role="alert" className="mt-3 text-sm text-red-600">
+                        {error}
+                    </p>
                 )}
             </Card>
-            <Card className="p-4">
-                <Typography level="h6">Preview</Typography>
-                <Tabs defaultValue="in-app">
-                    <TabsList>
-                        <TabsTrigger value="in-app">In-app</TabsTrigger>
-                        <TabsTrigger value="push">Push</TabsTrigger>
-                        <TabsTrigger value="email">Email</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="in-app">
-                        <Typography>
-                            Payload preview shown with browser fallback behavior
-                            for rich push fields.
-                        </Typography>
-                    </TabsContent>
-                    <TabsContent value="push">
-                        <Typography>
-                            Push notification preview uses the same campaign
-                            payload.
-                        </Typography>
-                    </TabsContent>
-                    <TabsContent value="email">
-                        <Typography>
-                            Email preview uses campaign fields when email
-                            delivery is enabled.
-                        </Typography>
-                    </TabsContent>
-                </Tabs>
-            </Card>
-            <Card className="p-4">
-                <Typography level="h6">Test send</Typography>
-                <form action={sendTestNotificationAction} className="space-y-2">
-                    <Input name="header" label="Test title" required />
-                    <Input name="content" label="Test body" required />
-                    <Input name="linkUrl" label="Test link URL" />
-                    <Button type="submit">Send test to current admin</Button>
-                </form>
-            </Card>
-        </Stack>
+            <ChannelPreview
+                key={campaign?.id ?? 'draft'}
+                draft={campaign?.draft ?? draft}
+            />
+        </div>
     );
 }

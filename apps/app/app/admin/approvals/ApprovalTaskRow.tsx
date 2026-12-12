@@ -48,7 +48,11 @@ export function ApprovalTaskRow({
     );
 
     return (
-        <li data-approval-row className="transition-colors hover:bg-muted/40">
+        <li
+            data-approval-row
+            data-task-key={task.id}
+            className="transition-colors hover:bg-muted/40"
+        >
             <div className="flex min-w-0 flex-col gap-3 px-3 py-3 sm:px-4 xl:flex-row xl:items-start">
                 <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(12rem,0.8fr)]">
                     <div className="flex min-w-0 items-start gap-3">
@@ -92,7 +96,7 @@ export function ApprovalTaskRow({
                                 task.raisedBedId != null ? (
                                     <RaisedBedTaskLink
                                         raisedBedId={task.raisedBedId}
-                                        physicalId={task.raisedBedPhysicalId}
+                                        label={`Gredica #${task.raisedBedId}`}
                                     />
                                 ) : null}
                                 <Typography
@@ -143,7 +147,7 @@ export function ApprovalTaskRow({
                                                 size="sm"
                                                 variant="plain"
                                                 color="neutral"
-                                                className="-ml-2 h-7 px-2 text-xs text-muted-foreground"
+                                                className="-ml-2 h-10 px-2 text-xs text-muted-foreground sm:h-7"
                                                 startDecorator={
                                                     <Info
                                                         className="size-3.5"
@@ -200,6 +204,7 @@ export function ApprovalTaskRow({
                         {task.kind === 'scheduleOperationVerification' ? (
                             <Button
                                 href={KnownPages.Operation(task.operationId)}
+                                className="max-sm:min-h-10"
                                 size="sm"
                                 variant="outlined"
                                 startDecorator={
@@ -215,6 +220,7 @@ export function ApprovalTaskRow({
                         <Button
                             type="button"
                             size="sm"
+                            className="max-sm:min-h-10"
                             onClick={onApprove}
                             data-approval-primary-action
                             startDecorator={
@@ -234,6 +240,7 @@ export function ApprovalTaskRow({
                                 size="sm"
                                 variant="plain"
                                 color="neutral"
+                                className="max-sm:size-10"
                                 onClick={onReject}
                                 aria-label="Odbij"
                                 title="Odbij"

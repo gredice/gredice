@@ -21,7 +21,9 @@ import {
 import { AdminPageHeader } from '../../../../components/admin/navigation';
 import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navigation/AdminBreadcrumbLevelSelector';
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
-import { KnownPages } from '../../../../src/KnownPages';
+import { auth } from '../../../../lib/auth/auth';
+import { FinanceRecordHeader } from '../../billing/FinanceRecordHeader';
+import { financeListContext } from '../../billing/financeQuery';
 import { InvoicesTable } from '../../invoices/InvoicesTable';
 import { generateInvoiceForTransactionAction } from './actions';
 
@@ -32,10 +34,12 @@ export default async function TransactionDetailsPage({
     searchParams,
 }: {
     params: Promise<{ transactionId: string }>;
-    searchParams?: Promise<{ invoiceGenerationError?: string }>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+    await auth(['admin']);
     const { transactionId } = await params;
     const resolvedSearchParams = await searchParams;
+    const detailParams = financeListContext(resolvedSearchParams);
     const transactionIdNumber = parseInt(transactionId, 10);
     if (Number.isNaN(transactionIdNumber)) {
         return notFound();
@@ -56,6 +60,7 @@ export default async function TransactionDetailsPage({
     const generateInvoiceAction = generateInvoiceForTransactionAction.bind(
         null,
         transaction.id,
+        detailParams,
     );
     const propertyItems: EntityDetailsPropertyListItem[] = [
         { id: 'id', label: 'ID transakcije', value: transaction.id },
@@ -76,16 +81,12 @@ export default async function TransactionDetailsPage({
         },
         {
             id: 'invoices',
-            label: 'Računi',
+            label: 'Ponude',
             value:
                 invoiceCount === 0 ? (
-                    <Chip color="success">
-                        Bez računa - dostupna za fakturiranje
-                    </Chip>
+                    <Chip color="neutral">Bez ponude</Chip>
                 ) : (
-                    <Chip color="neutral">
-                        {invoiceCount} račun{invoiceCount > 1 ? 'a' : ''}
-                    </Chip>
+                    <Chip color="neutral">Ponuda: {invoiceCount}</Chip>
                 ),
         },
     ];
@@ -107,7 +108,6 @@ export default async function TransactionDetailsPage({
                             items={[
                                 {
                                     label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Transactions,
                                 },
                                 { label: transactionId },
                             ]}
@@ -133,6 +133,12 @@ export default async function TransactionDetailsPage({
                     }
                     heading="Detalji transakcije"
                 />
+                <FinanceRecordHeader
+                    kind="transactions"
+                    reference={`Transakcija #${transaction.id}`}
+                    status={transaction.status}
+                    params={resolvedSearchParams}
+                />
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
                     {invoiceGenerationError && (
                         <Alert color="danger">{invoiceGenerationError}</Alert>
@@ -142,7 +148,10 @@ export default async function TransactionDetailsPage({
                             <CardTitle>Ponude</CardTitle>
                         </CardHeader>
                         <CardOverflow>
-                            <InvoicesTable transactionId={transaction.id} />
+                            <InvoicesTable
+                                transactionId={transaction.id}
+                                detailParams={detailParams}
+                            />
                         </CardOverflow>
                     </Card>
                 </EntityDetailsPropertiesLayout>

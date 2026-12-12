@@ -8,6 +8,7 @@ import {
     isRaisedBedPlantInGreenhouse,
     type RaisedBedPlantOccupancy,
 } from '@gredice/storage';
+import { Button } from '@gredice/ui/Button';
 import { Card, CardHeader, CardOverflow } from '@gredice/ui/Card';
 import { Chip, type ColorPaletteProp } from '@gredice/ui/Chip';
 import { GamePlantStatusIcon } from '@gredice/ui/GameIcons';
@@ -18,13 +19,20 @@ import { RaisedBedLabel, RaisedBedPlantingFacts } from '@gredice/ui/raisedBeds';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
+import { ListSearch } from '../../../components/admin/ListSearch';
 import { SelectedPlantingOperationControl } from '../../../components/raised-beds/SelectedPlantingOperationControl';
 import { SelectedPlantingStatusControl } from '../../../components/raised-beds/SelectedPlantingStatusControl';
 import { getSelectedPlantingStatusControl } from '../../../components/raised-beds/selectedPlantingStatusControls';
+import { TableFilter } from '../../../components/shared/filters';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../lib/auth/auth';
+import { type ListSearchParams, listValue } from '../../../lib/utils/listQuery';
 import { KnownPages } from '../../../src/KnownPages';
 import { SEEDLING_TRANSPLANTING_OPERATION_ENTITY_ID } from './constants';
+import {
+    filterGreenhouseBeds,
+    greenhousePlantNames,
+} from './greenhouseFilters';
 import { isOperationInActivePlantCycle } from './operationMatching';
 import { SeedlingTransplantingQuickAction } from './SeedlingTransplantingQuickAction';
 import { SproutedDateQuickAction } from './SproutedDateQuickAction';
@@ -71,16 +79,6 @@ function getStatusColor(status?: string | null): ColorPaletteProp {
         default:
             return 'neutral';
     }
-}
-
-function getPlantName(
-    plantSort: PlantSortData | undefined,
-    plantSortId: number,
-) {
-    return (
-        plantSort?.information?.name?.trim() ??
-        `Nepoznata sorta #${plantSortId}`
-    );
 }
 
 function getSproutedDateMinimum(
@@ -216,7 +214,11 @@ async function getTransplantingOperationIdsByFieldId(
     return operationIdsByFieldId;
 }
 
-export default async function GreenhousePage() {
+export default async function GreenhousePage({
+    searchParams,
+}: {
+    searchParams: Promise<ListSearchParams>;
+}) {
     await auth(['admin']);
 
     const [raisedBeds, plantSorts] = await Promise.all([
@@ -236,18 +238,57 @@ export default async function GreenhousePage() {
         );
     }
 
+    const params = await searchParams;
+    const { visibleBeds, plantingCount } = filterGreenhouseBeds(
+        greenhouseRaisedBeds,
+        plantSortById,
+        listValue(params.q),
+        listValue(params.status),
+    );
     const transplantingOperationIdsByFieldId =
-        await getTransplantingOperationIdsByFieldId(greenhouseRaisedBeds);
+        await getTransplantingOperationIdsByFieldId(visibleBeds);
     const today = new Date();
 
     return (
         <Stack spacing={3}>
-            {greenhouseRaisedBeds.map((raisedBed) => (
+            <div className="flex flex-wrap items-center gap-2">
+                <ListSearch placeholder="Biljka ili sorta" />
+                <TableFilter
+                    filters={[
+                        {
+                            key: 'status',
+                            label: 'Faza rasta',
+                            options: [
+                                { value: 'all', label: 'Sve faze' },
+                                ...Object.entries(statusLabels).map(
+                                    ([value, label]) => ({ value, label }),
+                                ),
+                            ],
+                        },
+                    ]}
+                />
+                <Chip size="sm">Sadnji: {plantingCount}</Chip>
+            </div>
+            {!visibleBeds.length && (
+                <Stack spacing={2} className="items-center py-4">
+                    <NoDataPlaceholder>
+                        Nema sadnji koje odgovaraju odabiru.
+                    </NoDataPlaceholder>
+                    <Button
+                        variant="outlined"
+                        size="sm"
+                        href={KnownPages.Greenhouse}
+                    >
+                        Prikaži sve gredice
+                    </Button>
+                </Stack>
+            )}
+            {visibleBeds.map((raisedBed) => (
                 <Card key={raisedBed.id}>
                     <CardHeader>
                         <Row
                             spacing={2}
-                            className="items-center justify-between gap-y-2"
+                            className="flex-wrap items-center justify-between gap-y-2"
                         >
                             <Link
                                 href={KnownPages.RaisedBed(raisedBed.id)}
@@ -270,10 +311,14 @@ export default async function GreenhousePage() {
                                 const plantSort = plantSortById.get(
                                     field.plantSortId,
                                 );
-                                const plantName = getPlantName(
-                                    plantSort,
-                                    field.plantSortId,
-                                );
+                                const { name: plantName, variety } =
+                                    greenhousePlantNames(
+                                        plantSort,
+                                        field.plantSortId,
+                                    );
+                                const scheduledDate = !field.plantSowDate
+                                    ? field.plantScheduledDate
+                                    : undefined;
                                 const statusControl =
                                     getSelectedPlantingStatusControl(
                                         field.planting,
@@ -289,7 +334,7 @@ export default async function GreenhousePage() {
                                         className="px-3 py-3 transition-colors hover:bg-muted/40 sm:px-4"
                                     >
                                         <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
-                                            <div className="flex min-w-0 items-start gap-3">
+                                            <div className="flex min-w-0 flex-1 items-start gap-3">
                                                 <div className="relative size-10 shrink-0 overflow-hidden rounded-md border bg-muted/30">
                                                     <PlantOrSortImage
                                                         plantSort={plantSort}
@@ -301,9 +346,49 @@ export default async function GreenhousePage() {
                                                 </div>
                                                 <Stack
                                                     spacing={1}
-                                                    className="min-w-0"
+                                                    className="min-w-0 flex-1"
                                                 >
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        <Typography
+                                                            level="body2"
+                                                            component="h3"
+                                                            semiBold
+                                                            className="min-w-0 wrap-anywhere"
+                                                        >
+                                                            {plantName}
+                                                        </Typography>
+                                                        <Chip
+                                                            color={getStatusColor(
+                                                                field.plantStatus,
+                                                            )}
+                                                            size="sm"
+                                                            startDecorator={
+                                                                <GamePlantStatusIcon
+                                                                    status={
+                                                                        field.plantStatus
+                                                                    }
+                                                                    className="size-5 shrink-0"
+                                                                    aria-hidden
+                                                                />
+                                                            }
+                                                        >
+                                                            {statusLabels[
+                                                                field.plantStatus ??
+                                                                    ''
+                                                            ] ??
+                                                                field.plantStatus ??
+                                                                'Nepoznato'}
+                                                        </Chip>
+                                                    </div>
                                                     <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                        {variety && (
+                                                            <Typography
+                                                                level="body2"
+                                                                className="min-w-0 wrap-anywhere text-muted-foreground"
+                                                            >
+                                                                {variety}
+                                                            </Typography>
+                                                        )}
                                                         <Chip
                                                             size="sm"
                                                             variant="outlined"
@@ -317,64 +402,35 @@ export default async function GreenhousePage() {
                                                                 ', ',
                                                             )}
                                                         </Chip>
-                                                        <Typography
-                                                            level="body2"
-                                                            component="h3"
-                                                            semiBold
-                                                            className="min-w-0 break-words"
-                                                        >
-                                                            {plantName}
-                                                        </Typography>
                                                     </div>
                                                     <RaisedBedPlantingFacts
                                                         {...field.planting}
                                                     />
                                                 </Stack>
                                             </div>
-                                            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:min-w-[36rem] xl:justify-items-end xl:text-right">
+                                            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 xl:min-w-[28rem] xl:justify-items-end xl:text-right">
                                                 <div className="min-w-0 space-y-1">
                                                     <Typography
                                                         level="body3"
                                                         semiBold
                                                         className="text-muted-foreground"
                                                     >
-                                                        Status
+                                                        {scheduledDate
+                                                            ? 'Planirano sijanje'
+                                                            : 'Sijano'}
                                                     </Typography>
-                                                    <Chip
-                                                        color={getStatusColor(
-                                                            field.plantStatus,
-                                                        )}
-                                                        size="sm"
-                                                        startDecorator={
-                                                            <GamePlantStatusIcon
-                                                                status={
-                                                                    field.plantStatus
-                                                                }
-                                                                className="size-5 shrink-0"
-                                                                aria-hidden
-                                                            />
-                                                        }
-                                                    >
-                                                        {statusLabels[
-                                                            field.plantStatus ??
-                                                                ''
-                                                        ] ??
-                                                            field.plantStatus ??
-                                                            'Nepoznato'}
-                                                    </Chip>
-                                                </div>
-                                                <div className="min-w-0 space-y-1">
-                                                    <Typography
-                                                        level="body3"
-                                                        semiBold
-                                                        className="text-muted-foreground"
-                                                    >
-                                                        Sijano
-                                                    </Typography>
-                                                    {sowingDateCell(
-                                                        field.plantSowDate,
-                                                        field.plantGrowthDate,
-                                                        today,
+                                                    {scheduledDate ? (
+                                                        <LocalDateTime
+                                                            time={false}
+                                                        >
+                                                            {scheduledDate}
+                                                        </LocalDateTime>
+                                                    ) : (
+                                                        sowingDateCell(
+                                                            field.plantSowDate,
+                                                            field.plantGrowthDate,
+                                                            today,
+                                                        )
                                                     )}
                                                 </div>
                                                 <div className="min-w-0 space-y-1">

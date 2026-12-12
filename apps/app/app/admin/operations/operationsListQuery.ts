@@ -1,3 +1,4 @@
+import { type ListSearchParams, listValue } from '../../../lib/utils/listQuery';
 import type {
     OperationsListRecordType,
     OperationsListSort,
@@ -42,6 +43,17 @@ export function parseOperationsListOperationEntityIds(
 
 export function serializeOperationsListOperationEntityIds(ids: number[]) {
     return parseOperationsListOperationEntityIds(ids.join(',')).join(',');
+}
+
+export function operationsListFilters(params: ListSearchParams = {}) {
+    const type = normalizeOperationsListRecordType(listValue(params.type));
+    return {
+        from: listValue(params.from),
+        type: type === 'all' ? '' : type,
+        operations: parseOperationsListOperationEntityIds(
+            listValue(params.operations),
+        ).join(','),
+    };
 }
 
 export function filterOperationsByEntityIds<T extends { entityId: number }>(

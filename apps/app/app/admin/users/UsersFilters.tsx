@@ -6,17 +6,14 @@ import {
     TableFilter,
     TIME_FILTER_OPTIONS,
 } from '../../../components/shared/filters';
+import { userRoles } from './userRoles';
 
 // User role filter options
 const USER_ROLE_FILTER_OPTIONS: FilterOption = {
     key: 'role',
     label: 'Uloga korisnika',
     icon: <User className="size-4" />,
-    options: [
-        { value: '', label: 'Sve uloge' },
-        { value: 'admin', label: 'Administrator' },
-        { value: 'user', label: 'Korisnik' },
-    ],
+    options: [{ value: '', label: 'Sve uloge' }, ...userRoles],
 };
 
 export function UsersFilters() {

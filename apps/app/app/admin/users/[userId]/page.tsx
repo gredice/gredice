@@ -25,18 +25,28 @@ import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPag
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
 import { ServerActionIconButton } from '../../../../components/shared/ServerActionIconButton';
 import { auth } from '../../../../lib/auth/auth';
+import {
+    type ListSearchParams,
+    listHref,
+} from '../../../../lib/utils/listQuery';
+import { memberQuery } from '../../../../lib/utils/recordSearch';
 import { KnownPages } from '../../../../src/KnownPages';
 import { unblockUserLogin } from '../../../(actions)/userActions';
 import { ButtonImpersonateUser } from '../ButtonImpersonateUser';
 import { SelectUserAvatar } from '../SelectUserAvatar';
 import { SelectUserRole } from '../SelectUserRole';
+import { getUserRoleMeta } from '../userRoles';
 
 export default async function UserPage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<ListSearchParams>;
     params: Promise<{ userId: string }>;
 }) {
-    const { userId } = await params;
+    const [{ userId }, filters] = await Promise.all([params, searchParams]);
+    const query = memberQuery(filters);
+    const fromAccounts = filters.list === 'accounts';
     await auth(['admin']);
     const user = await getUser(userId);
     if (!user) {
@@ -119,8 +129,18 @@ export default async function UserPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Users,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={
+                                                fromAccounts
+                                                    ? KnownPages.Users
+                                                    : listHref(
+                                                          KnownPages.Users,
+                                                          query,
+                                                      )
+                                            }
+                                        />
+                                    ),
                                 },
                                 { label: user.userName },
                             ]}
@@ -135,6 +155,27 @@ export default async function UserPage({
                     heading={user.userName}
                 />
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
+                    {fromAccounts && (
+                        <Link
+                            className="inline-flex min-h-11 items-center text-sm text-primary underline"
+                            href={listHref(KnownPages.Accounts, query)}
+                        >
+                            Natrag na račune
+                        </Link>
+                    )}
+                    <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <h2 className="break-all text-lg font-semibold">
+                            {userTitle}
+                        </h2>
+                        <span className="text-sm text-muted-foreground">
+                            {getUserRoleMeta(user.role).label}
+                        </span>
+                        {displayName && displayName !== userName && (
+                            <span className="w-full break-all text-sm text-muted-foreground">
+                                {userName}
+                            </span>
+                        )}
+                    </header>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <Card>
                             <CardHeader>

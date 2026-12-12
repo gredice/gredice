@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useCallback, useMemo } from 'react';
+import { useState } from 'react';
 import { Button } from '../Button';
 import { Chip } from '../Chip';
 import { Calendar, Close, Filter } from '../icons';
@@ -13,6 +13,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../Menu';
+import { Modal } from '../Modal';
 import { Row } from '../Row';
 
 export interface FilterOption {
@@ -32,6 +33,8 @@ export interface TableFilterProps {
     currentFilters: Record<string, string>;
     onFilterChange: (key: string, value: string) => void;
     onClearAll: () => void;
+    onReset?: () => void;
+    onApply?: (values: Record<string, string>) => void;
     className?: string;
 }
 
@@ -59,24 +62,113 @@ export function TableFilter({
     currentFilters,
     onFilterChange,
     onClearAll,
+    onReset,
+    onApply,
     className,
 }: TableFilterProps) {
-    const activeFilterCount = useMemo(
-        () => Object.values(currentFilters).filter(Boolean).length,
-        [currentFilters],
+    const [open, setOpen] = useState(false);
+    const activeFilterCount = Object.values(currentFilters).filter(
+        (value) => value && value !== 'all',
+    ).length;
+    const label = (
+        <>
+            Filtri
+            {activeFilterCount > 0 && (
+                <span className="ml-1 rounded-full bg-muted px-2 text-xs">
+                    {activeFilterCount}
+                </span>
+            )}
+        </>
     );
-
-    const getOptionLabel = useCallback(
-        (filter: FilterOption, value: string) => {
-            const option = filter.options.find((opt) => opt.value === value);
-            return option?.label || value;
-        },
-        [],
-    );
-
     return (
         <div className={className}>
-            <Row spacing={4} className="items-center flex-wrap">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {onApply && (
+                    <Modal
+                        title="Filtri"
+                        open={open}
+                        onOpenChange={setOpen}
+                        trigger={
+                            <Button
+                                variant="outlined"
+                                className="rounded-full md:hidden"
+                                startDecorator={<Filter className="size-4" />}
+                            >
+                                {label}
+                            </Button>
+                        }
+                    >
+                        <form
+                            className="space-y-4"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                const form = new FormData(event.currentTarget);
+                                onApply(
+                                    Object.fromEntries(
+                                        filters.map(({ key }) => [
+                                            key,
+                                            String(form.get(key) ?? ''),
+                                        ]),
+                                    ),
+                                );
+                                setOpen(false);
+                            }}
+                        >
+                            <h2 className="font-semibold">Filtri</h2>
+                            {filters.map((filter) => (
+                                <label
+                                    key={filter.key}
+                                    className="block space-y-1 text-sm"
+                                >
+                                    <span>{filter.label}</span>
+                                    <select
+                                        name={filter.key}
+                                        className="h-11 w-full rounded-md border bg-background px-2"
+                                        defaultValue={
+                                            currentFilters[filter.key] ?? ''
+                                        }
+                                    >
+                                        {filter.options.map((option) => (
+                                            <option
+                                                key={option.value}
+                                                value={option.value}
+                                            >
+                                                {option.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            ))}
+                            <div className="flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    variant="plain"
+                                    onClick={() => {
+                                        onClearAll();
+                                        setOpen(false);
+                                    }}
+                                >
+                                    Očisti filtre
+                                </Button>
+                                {onReset && (
+                                    <Button
+                                        type="button"
+                                        variant="plain"
+                                        onClick={() => {
+                                            onReset();
+                                            setOpen(false);
+                                        }}
+                                    >
+                                        Vrati zadano
+                                    </Button>
+                                )}
+                            </div>
+                            <Button type="submit" className="w-full">
+                                Primijeni filtre
+                            </Button>
+                        </form>
+                    </Modal>
+                )}
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button
@@ -85,17 +177,13 @@ export function TableFilter({
                             startDecorator={
                                 <Filter className="size-4 shrink-0" />
                             }
-                            className="relative rounded-full"
+                            className={
+                                onApply
+                                    ? 'hidden rounded-full md:inline-flex'
+                                    : 'rounded-full'
+                            }
                         >
-                            {activeFilterCount > 0 && (
-                                <Chip
-                                    size="sm"
-                                    color="info"
-                                    className="ml-2 px-1.5 py-0.5 text-xs min-w-fit"
-                                >
-                                    {activeFilterCount}
-                                </Chip>
-                            )}
+                            {label}
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-64">
@@ -146,40 +234,65 @@ export function TableFilter({
                                     className="text-destructive cursor-pointer"
                                 >
                                     <Close className="size-4 mr-2" />
-                                    Očisti sve filtere
+                                    Očisti filtre
                                 </DropdownMenuItem>
                             </>
+                        )}
+                        {onReset && (
+                            <DropdownMenuItem onClick={onReset}>
+                                Vrati zadano
+                            </DropdownMenuItem>
                         )}
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                {Object.entries(currentFilters).map(([key, value]) => {
-                    const filter = filters.find((f) => f.key === key);
-                    if (!filter) return null;
-                    const activeLabel =
-                        filter.activeLabel === undefined
-                            ? filter.label
-                            : filter.activeLabel;
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 md:w-auto">
+                    {Object.entries(currentFilters).map(([key, value]) => {
+                        const filter = filters.find((f) => f.key === key);
+                        if (!filter) return null;
+                        const optionLabel =
+                            filter.options.find(
+                                (option) => option.value === value,
+                            )?.label ?? value;
+                        const activeLabel =
+                            filter.activeLabel === undefined
+                                ? filter.label
+                                : filter.activeLabel;
 
-                    return (
-                        <Chip
-                            key={key}
-                            color="neutral"
-                            size="sm"
-                            onClick={() => onFilterChange(key, '')}
-                        >
-                            <Row spacing={2} className="items-center">
-                                {filter.icon}
-                                <span>
-                                    {activeLabel ? `${activeLabel}: ` : null}
-                                    {getOptionLabel(filter, value)}
-                                </span>
-                                <Close className="size-3" />
-                            </Row>
-                        </Chip>
-                    );
-                })}
-            </Row>
+                        return (
+                            <Chip
+                                key={key}
+                                color="neutral"
+                                size="sm"
+                                className="min-h-9 max-w-full whitespace-normal text-left md:min-h-7"
+                                aria-label={
+                                    value === 'all'
+                                        ? undefined
+                                        : `Ukloni filtar: ${optionLabel}`
+                                }
+                                onClick={
+                                    value === 'all'
+                                        ? undefined
+                                        : () => onFilterChange(key, '')
+                                }
+                            >
+                                <Row spacing={2} className="items-center">
+                                    {filter.icon}
+                                    <span>
+                                        {activeLabel
+                                            ? `${activeLabel}: `
+                                            : null}
+                                        {optionLabel}
+                                    </span>
+                                    {value !== 'all' && (
+                                        <Close className="size-3 shrink-0" />
+                                    )}
+                                </Row>
+                            </Chip>
+                        );
+                    })}
+                </div>
+            </div>
         </div>
     );
 }

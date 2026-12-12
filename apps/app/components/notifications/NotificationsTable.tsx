@@ -115,6 +115,7 @@ export function NotificationsTable({
                         return (
                             <li
                                 key={notification.id}
+                                id={`notification-${notification.id}`}
                                 className="px-3 py-3 transition-colors hover:bg-muted/40 sm:px-4"
                             >
                                 <div className="grid min-w-0 gap-3 @[48rem]/notifications:grid-cols-[minmax(0,1fr)_minmax(12rem,0.5fr)_minmax(14rem,0.5fr)] @[48rem]/notifications:items-start">

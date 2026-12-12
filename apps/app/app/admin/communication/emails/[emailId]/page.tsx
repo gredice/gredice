@@ -20,8 +20,10 @@ import { AdminBreadcrumbLevelSelector } from '../../../../../components/admin/na
 import { AdminPageTitle } from '../../../../../components/admin/navigation/AdminPageTitle';
 import { NoDataPlaceholder } from '../../../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../../../lib/auth/auth';
+import { listHref } from '../../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../../src/KnownPages';
 import { EmailStatusBadge } from '../EmailStatusBadge';
+import { emailListQuery } from '../emailListQuery';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,6 +84,7 @@ function formatAttachmentSize(size?: number | null) {
 
 export default async function EmailDetailPage({
     params,
+    searchParams,
 }: PageProps<'/admin/communication/emails/[emailId]'>) {
     await auth(['admin']);
 
@@ -95,6 +98,7 @@ export default async function EmailDetailPage({
     if (!email) {
         notFound();
     }
+    const query = emailListQuery(await searchParams);
     const propertiesPanel = (
         <EntityDetailsPropertiesPanel>
             <EntityDetailsPanelCard title="Detalji slanja">
@@ -247,8 +251,14 @@ export default async function EmailDetailPage({
                         <Breadcrumbs
                             items={[
                                 {
-                                    label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.CommunicationEmails,
+                                    label: (
+                                        <AdminBreadcrumbLevelSelector
+                                            currentHref={listHref(
+                                                KnownPages.CommunicationEmails,
+                                                query,
+                                            )}
+                                        />
+                                    ),
                                 },
                                 { label: `Email #${email.id}` },
                             ]}

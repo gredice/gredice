@@ -29,7 +29,10 @@ import { AdminBreadcrumbLevelSelector } from '../../../../components/admin/navig
 import { AdminPageTitle } from '../../../../components/admin/navigation/AdminPageTitle';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
 import { auth } from '../../../../lib/auth/auth';
+import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
+import { FinanceRecordHeader } from '../../billing/FinanceRecordHeader';
+import { financeListContext } from '../../billing/financeQuery';
 import { InvoiceActions } from './InvoiceActions';
 import { isOverdue } from './invoiceUtils';
 
@@ -75,8 +78,10 @@ function getStatusLabel(status: string) {
 
 export default async function InvoicePage({
     params,
+    searchParams,
 }: PageProps<'/admin/invoices/[invoiceId]'>) {
     await auth(['admin']);
+    const detailParams = financeListContext(await searchParams);
 
     const { invoiceId: invoiceIdString } = await params;
     const invoiceId = parseInt(invoiceIdString, 10);
@@ -170,7 +175,12 @@ export default async function InvoicePage({
             id: 'transaction',
             label: 'Transakcija',
             value: invoice.transactionId ? (
-                <Link href={KnownPages.Transaction(invoice.transactionId)}>
+                <Link
+                    href={listHref(
+                        KnownPages.Transaction(invoice.transactionId),
+                        detailParams ?? {},
+                    )}
+                >
                     #{invoice.transactionId}
                 </Link>
             ) : (
@@ -205,7 +215,6 @@ export default async function InvoicePage({
                             items={[
                                 {
                                     label: <AdminBreadcrumbLevelSelector />,
-                                    href: KnownPages.Invoices,
                                 },
                                 { label: `${invoice.invoiceNumber}` },
                             ]}
@@ -214,9 +223,11 @@ export default async function InvoicePage({
                     actions={
                         <Row className="items-center" spacing={2}>
                             <Button
-                                href={KnownPages.BillingPreviewInvoice(
-                                    invoice.id,
-                                )}
+                                href={listHref(KnownPages.BillingPreviews, {
+                                    ...detailParams,
+                                    source: 'invoice',
+                                    invoiceId: invoice.id,
+                                })}
                                 size="sm"
                                 variant="outlined"
                             >
@@ -227,6 +238,12 @@ export default async function InvoicePage({
                         </Row>
                     }
                     heading={`Ponuda ${invoice.invoiceNumber}`}
+                />
+                <FinanceRecordHeader
+                    kind="invoices"
+                    reference={`Ponuda ${invoice.invoiceNumber}`}
+                    status={invoiceIsOverdue ? 'overdue' : invoice.status}
+                    params={await searchParams}
                 />
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
                     <Stack spacing={4}>

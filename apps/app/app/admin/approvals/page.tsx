@@ -10,6 +10,7 @@ import {
     rejectApprovalRequestAction,
 } from '../../(actions)/approvalActions';
 import { ApprovalTaskList } from './ApprovalTaskList';
+import { getApprovalBedDetails } from './getApprovalBedDetails';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,7 +69,10 @@ export default async function AdminApprovalsPage() {
         <Stack spacing={4}>
             <Card>
                 <CardOverflow>
-                    <ApprovalTaskList items={items} />
+                    <ApprovalTaskList
+                        items={items}
+                        loadBedDetails={getApprovalBedDetails}
+                    />
                 </CardOverflow>
             </Card>
         </Stack>

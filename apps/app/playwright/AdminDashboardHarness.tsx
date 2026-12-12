@@ -62,6 +62,17 @@ export function AdminDashboardHarness({
                                 transactionsBefore: 0,
                                 deliveryRequests: 0,
                                 deliveryRequestsBefore: 0,
+                                created: {
+                                    users: 0,
+                                    accounts: 0,
+                                    farms: 0,
+                                    gardens: 0,
+                                    blocks: 0,
+                                    events: 0,
+                                    raisedBeds: 0,
+                                    transactions: 0,
+                                    deliveryRequests: 0,
+                                },
                                 activeUsers: {
                                     daily: current.daily,
                                     weekly: current.weekly,

@@ -3277,6 +3277,22 @@ test('scheduled notification campaign can be cancelled before fan-out', async ()
     assert.equal(scheduled?.targetCount, 1);
     assert.equal(scheduled?.queuedCount, 0);
 
+    // A second tab holding the reviewed draft cannot change a scheduled send.
+    const queuedAgain = await enqueueNotificationCampaign({
+        id: campaignId,
+        requestedByUserId: userId,
+        draftOnly: true,
+        scheduledAt: new Date(0),
+    });
+    assert.equal(queuedAgain?.status, 'scheduled');
+    assert.equal(queuedAgain?.scheduledAt?.getTime(), scheduledAt.getTime());
+    const edited = await cancelNotificationCampaign({
+        id: campaignId,
+        cancelledByUserId: userId,
+        draftOnly: true,
+    });
+    assert.equal(edited?.status, 'scheduled');
+
     const cancelled = await cancelNotificationCampaign({
         id: campaignId,
         cancelledByUserId: userId,

@@ -3,7 +3,7 @@ import {
     readPaginationQuery,
 } from '@gredice/js/pagination';
 import { withAuth } from '../../../../lib/auth/auth';
-import { getDateFromTimeFilter } from '../../../../lib/utils/timeFilters';
+import { getTimeFilterRange } from '../../../../lib/utils/timeFilters';
 import {
     listOperationsPage,
     maxOperationsListPageSize,
@@ -34,8 +34,8 @@ export async function GET(request: Request) {
             );
         try {
             const page = await listOperationsPage({
-                fromDate: getDateFromTimeFilter(
-                    searchParams.get('from') ?? 'last-14-days',
+                ...getTimeFilterRange(
+                    searchParams.get('from') || 'last-14-days',
                 ),
                 sort: {
                     key: normalizeOperationsListSortKey(

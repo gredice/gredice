@@ -62,7 +62,8 @@ export function VerifyPlantingModal({
                 <Button
                     variant="solid"
                     color="success"
-                    size="xs"
+                    size="sm"
+                    className="min-h-10"
                     title="Verificiraj sijanje"
                     loading={isSubmitting}
                 >

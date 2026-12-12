@@ -30,8 +30,9 @@ test('mobile drawer contains keyboard focus and restores it on close', async ({
     await expect(dialog).toBeVisible();
     const close = dialog.getByRole('button', { name: 'Zatvori', exact: true });
     await expect(close).toBeFocused();
+    // Focus can settle before the entrance transition reaches the viewport edge.
+    await expect.poll(async () => (await dialog.boundingBox())?.x).toBe(0);
     const bounds = await dialog.boundingBox();
-    expect(bounds?.x).toBe(0);
     expect(bounds?.height).toBe(844);
     expect(bounds && bounds.width < 390).toBeTruthy();
     // Reverse from the first control, then tab forward across the last boundary.

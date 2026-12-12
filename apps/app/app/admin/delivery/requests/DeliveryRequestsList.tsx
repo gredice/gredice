@@ -4,8 +4,13 @@ import {
     getDeliveryRequestsWithEvents,
     TimeSlotStatuses,
 } from '@gredice/storage';
+import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
-import { getDateFromTimeFilter } from '../../../../lib/utils/timeFilters';
+import {
+    getTimeFilterRange,
+    inTimeFilterRange,
+} from '../../../../lib/utils/timeFilters';
+import { KnownPages } from '../../../../src/KnownPages';
 import { groupDeliveryRequests } from './DeliveryRequestGroups';
 import { DeliveryRequestListItem } from './DeliveryRequestListItem';
 import { DeliveryRequestSlotsProvider } from './DeliveryRequestSlotsProvider';
@@ -30,8 +35,11 @@ export async function DeliveryRequestsList({
     const modeFilter =
         typeof searchParams?.mode === 'string' ? searchParams.mode : '';
     const fromFilter =
-        typeof searchParams?.from === 'string' ? searchParams.from : '';
-    const fromDate = getDateFromTimeFilter(fromFilter);
+        typeof searchParams?.from === 'string' && searchParams.from
+            ? searchParams.from
+            : 'last-30-days';
+    const range = getTimeFilterRange(fromFilter);
+    const bySlot = searchParams?.date === 'slot';
 
     let filteredRequests = deliveryRequests;
 
@@ -53,12 +61,14 @@ export async function DeliveryRequestsList({
         );
     }
 
-    if (fromDate) {
-        filteredRequests = filteredRequests.filter((request) => {
-            const requestDate = request.slot?.startAt || request.createdAt;
-            return requestDate && requestDate >= fromDate;
-        });
-    }
+    filteredRequests = filteredRequests.filter((request) =>
+        inTimeFilterRange(
+            bySlot
+                ? (request.slot?.startAt ?? request.createdAt)
+                : request.createdAt,
+            range,
+        ),
+    );
 
     const now = new Date();
     const sortedDeliveryRequests = filteredRequests.toSorted((a, b) => {
@@ -99,11 +109,26 @@ export async function DeliveryRequestsList({
     return (
         <DeliveryRequestSlotsProvider slots={slotOptions}>
             <div className="min-w-0">
+                <p
+                    role="status"
+                    className="px-4 py-2 text-sm text-muted-foreground"
+                >
+                    Zahtjevi: {filteredRequests.length} ·{' '}
+                    {bySlot
+                        ? 'Prema terminu ili datumu izrade ako termin nije dodijeljen'
+                        : 'Prema datumu izrade'}
+                </p>
                 {deliveryRequestGroups.length === 0 ? (
                     <div className="p-4">
                         <NoDataPlaceholder>
                             Nema zahtjeva za dostavu
                         </NoDataPlaceholder>
+                        <Link
+                            className="block p-3 text-center text-sm font-medium text-primary underline"
+                            href={`${KnownPages.DeliveryRequests}?from=all&status=all`}
+                        >
+                            Prikaži sve zahtjeve
+                        </Link>
                     </div>
                 ) : (
                     <ul className="divide-y">

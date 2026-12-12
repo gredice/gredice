@@ -34,6 +34,10 @@ export function getDeliveryRequestStatusLabel(status: string) {
             return '✅ Ispunjen';
         case 'cancelled':
             return '❌ Otkazan';
+        case 'deferred':
+            return 'Odgođen';
+        case 'failed':
+            return 'Neuspješan';
         default:
             return status;
     }
