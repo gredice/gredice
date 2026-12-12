@@ -1,5 +1,7 @@
 # Kestenijada sample and event window (#4997)
 
+On 12 December 2026, the [public example](https://vrt.gredice.com/kestenijada) showed five working links, including the chestnut cart. The [release check](autumn-release-2026/2026-12-12-qa/follow-up.md) covers the collection, public data and isolated photo tests. No promotion window was set.
+
 `/kestenijada` is an authored, public inspiration page. It is not a customer's
 public garden and never creates a garden, account, purchase or placement. Its
 canonical share URL is `https://vrt.gredice.com/kestenijada` and sharing requires
@@ -63,9 +65,9 @@ bounded strict JSON with exactly `enabled`, `assetsVerified`, `startsAt` and
 with an explicit UTC/offset and startsAt < endsAt. Discovery and the optional
 photo prompt require startsAt ≤ server-reference time < endsAt and all five
 currently eligible published decorations. The homepage checks the catalogue
-with a five-second timeout and fails closed. No real dates, catalogue rows or
-configuration are published by this change. `assetsVerified` is an operational
-attestation after a deployed-asset review, not proof supplied by a directory row.
+with a five-second timeout and checks the window again when the request
+completes. A failure hides the promotion. An expired window also clears
+any photo retry prompt. Set `assetsVerified` only after a deployed-asset review.
 
 After the window ends, the permalink remains neutral inspiration. Purchased
 pieces and independent shared steam/fire/lighting are unaffected by this window;

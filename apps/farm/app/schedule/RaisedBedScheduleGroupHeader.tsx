@@ -1,4 +1,3 @@
-import { MapPin } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { RaisedBedPhotoPreview } from '../../components/raised-beds/RaisedBedPhotoPreview';
 import type { FarmScheduleRaisedBedPhotoPreview } from './scheduleData';
@@ -15,17 +14,18 @@ export function RaisedBedScheduleGroupHeader({
     const label = physicalId ? `Gr ${physicalId}` : 'Gredica bez fizičkog ID-a';
     const preview = photoPreview ?? { images: [], photoCount: 0 };
 
+    if (!preview.images.length) return null;
     return (
-        <Row spacing={2} className="min-w-0 items-center">
+        <Row
+            spacing={2}
+            className="min-w-0 items-center p-2 text-sm font-semibold"
+        >
             <RaisedBedPhotoPreview
                 images={preview.images}
                 label={label}
                 photoCount={preview.photoCount}
             />
-            <span className="inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-md bg-primary/10 px-2.5 text-base font-bold text-primary [overflow-wrap:anywhere]">
-                <MapPin aria-hidden className="size-4 shrink-0" />
-                {label}
-            </span>
+            Fotografije gredice · {preview.photoCount}
         </Row>
     );
 }

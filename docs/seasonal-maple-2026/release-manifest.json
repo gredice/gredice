@@ -7,6 +7,15 @@
     "bytes": 148578,
     "sha256": "913b4368a14fc0f980a65708fc8a47a1b01f0eb1ba6efbac8a02c5f9c9515706"
   },
+  "overview": {
+    "path": "packages/game/src/entities/seasonalMapleOverview.generated.ts",
+    "bytes": 7709,
+    "sha256": "1f0f4ee2681c8b99f517445217fa0713df7192c4e2447024d881d9323a8ef7ae",
+    "trianglesByMesh": {
+      "SeasonalMaple_Full": 300,
+      "SeasonalMaple_Wood": 188
+    }
+  },
   "models": [
     {
       "name": "SeasonalMaple",

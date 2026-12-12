@@ -10,6 +10,7 @@ export function FarmTodayRefreshButton() {
     return (
         <Button
             onClick={() => router.refresh()}
+            className="rounded-xl"
             size="lg"
             startDecorator={<Reset aria-hidden className="size-4" />}
             variant="outlined"

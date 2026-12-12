@@ -348,9 +348,39 @@ for (const [provider, label, url] of [
             await expect(result).toContainText(
                 'Poslužitelj ima potrebne postavke',
             );
-            if (provider === 'tiktok')
-                await expect(result).toContainText('Samo ja');
-            else
+            if (provider === 'tiktok') {
+                await expect(result).toContainText(
+                    'TikTok kanal povezan je s Bufferom.',
+                );
+                await expect(result).not.toContainText('Samo ja');
+                await expect(
+                    page.getByRole('link', { name: 'Otvori kanale u Bufferu' }),
+                ).toHaveAttribute(
+                    'href',
+                    'https://publish.buffer.com/settings/channels',
+                );
+                await expect(
+                    page.getByRole('link', {
+                        name: 'Otvori API postavke Buffera',
+                    }),
+                ).toHaveAttribute(
+                    'href',
+                    'https://publish.buffer.com/settings/api',
+                );
+                await page.getByText('Upute za administratora').click();
+                await expect(
+                    page.getByText(
+                        'SOCIAL_PROVIDER_TIKTOK_GREDICE_BUFFER_API_KEY',
+                        { exact: true },
+                    ),
+                ).toBeVisible();
+                await page.getByLabel(label).fill('@odspojen');
+                await verify.click();
+                await expect(result).toContainText(
+                    'Ponovno poveži TikTok kanal',
+                );
+                await expect(result).not.toContainText('ima potrebne postavke');
+            } else
                 await expect(
                     page.getByText(/https:\/\/x.com\/gredice\/status/),
                 ).toBeVisible();

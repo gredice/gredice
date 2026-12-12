@@ -35,6 +35,7 @@ test('discovery keeps disabled config static and reads event time only after the
     let instant = Date.parse(config.startsAt);
     let connectionCalls = 0;
     let directoryCalls = 0;
+    let directoryDelay = 0;
     let releaseConnection = async () => {};
     let availableOffers = offers;
     let failDirectory = false;
@@ -59,6 +60,7 @@ test('discovery keeps disabled config static and reads event time only after the
                     assert.ok(connected);
                     assert.equal(path, '/entities/block');
                     directoryCalls++;
+                    instant += directoryDelay;
                     if (failDirectory) throw new Error('offline fixture');
                     return availableOffers;
                 },
@@ -113,6 +115,11 @@ test('discovery keeps disabled config static and reads event time only after the
         assert.equal(Boolean(await KestenijadaDiscoveryEntry()), visible);
         assert.equal(directoryCalls, visible ? 1 : 0);
     }
+
+    instant = Date.parse(config.endsAt) - 1;
+    directoryDelay = 1;
+    assert.equal(await KestenijadaDiscoveryEntry(), null);
+    directoryDelay = 0;
 
     instant = Date.parse(config.startsAt);
     availableOffers = offers.slice(1);

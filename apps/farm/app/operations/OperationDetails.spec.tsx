@@ -1,5 +1,6 @@
 import type { EntityStandardized } from '@gredice/storage';
 import { expect, test } from '@playwright/experimental-ct-react';
+import { FarmHandbook } from '../FarmHandbook';
 import { OperationDetails } from './OperationDetails';
 
 const markdownOperation = {
@@ -43,8 +44,8 @@ test('operation details render manual markdown fields', async ({
     await expect(page.getByText('* korovi')).toHaveCount(0);
     await expect(page.getByText('Primjenjivo na sve ciljeve')).toBeVisible();
     await expect(page.getByText('Da', { exact: true })).toBeVisible();
-    await expect(page.getByText('Dodaj fotografiju (obavezno)')).toBeVisible();
-    await expect(page.getByText('Dodaj napomenu (opcionalno)')).toBeVisible();
+    await expect(page.getByText('Fotografija obavezna')).toBeVisible();
+    await expect(page.getByText('Napomena po želji')).toBeVisible();
 
     const instructionsTop = await page
         .getByText('Upute', { exact: true })
@@ -105,4 +106,17 @@ test('keeps long handbook tokens contained on a narrow phone', async ({
             (element) => element.scrollWidth <= element.clientWidth,
         ),
     ).toBe(true);
+});
+
+test('searching the handbook matches Croatian labels without accents', async ({
+    mount,
+    page,
+}) => {
+    await mount(<FarmHandbook kind="operations" items={[markdownOperation]} />);
+    await page
+        .getByRole('searchbox', { name: 'Pretraži radnje' })
+        .fill('ciscenje');
+    await expect(
+        page.getByRole('link', { name: /Čišćenje gredice/ }),
+    ).toBeVisible();
 });

@@ -2,31 +2,28 @@ import type {
     EntityStandardized,
     RaisedBedFieldAssignableFarmUser,
 } from '@gredice/storage';
-import { Chip } from '@gredice/ui/Chip';
-import { Row } from '@gredice/ui/Row';
 import { Skeleton } from '@gredice/ui/Skeleton';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
-import { cx } from '@gredice/ui/utils';
 import { type ReactNode, Suspense } from 'react';
+import type { FarmTaskSummary } from './FarmTaskDetail';
+import { FarmTaskSummaryCard } from './FarmTaskSummaryCard';
 import { PlantingAssignedUserAvatar } from './PlantingAssignedUserAvatar';
-import { SchedulePlantVisual } from './SchedulePlantVisual';
+import { ScheduleDialogFooter } from './ScheduleDialogFooter';
 import { ScheduleTaskAgeIndicatorChip } from './ScheduleTaskAgeIndicatorChip';
 import { ScheduleTaskBlockedDetails } from './ScheduleTaskBlockedDetails';
 import { ScheduleTaskBlockerModal } from './ScheduleTaskBlockerModal';
 import { ScheduleTaskDateChip } from './ScheduleTaskDateChip';
-import { ScheduleTaskDurationChip } from './ScheduleTaskDurationChip';
-import { ScheduleTaskLocation } from './ScheduleTaskLocation';
 import { ScheduleTaskStateControl } from './ScheduleTaskStateControl';
 import { ScheduleTaskStatusChip } from './ScheduleTaskStatusChip';
 import type { FarmScheduleDayData } from './scheduleData';
+import {
+    getAssignmentText,
+    getScheduleLocation,
+    getTaskImage,
+} from './scheduleEntry';
 import { PLANTING_TASK_DURATION_MINUTES } from './scheduleShared';
 import { getSchedulePlantingTaskAssignment } from './scheduleTaskAssignment';
 import type { SchedulePlantingTaskIdentity } from './scheduleTaskIdentity';
-import {
-    getScheduleTaskAnchorId,
-    getScheduleTaskLabelId,
-} from './scheduleTaskIds';
+import { getScheduleTaskAnchorId } from './scheduleTaskIds';
 import {
     getPlantingTaskState,
     getScheduleTaskPresentation,
@@ -57,6 +54,8 @@ interface FarmSchedulePlantingTaskCardProps {
     plantSort: EntityStandardized | undefined;
     userId: string;
     completionAction?: ReactNode;
+    children?: ReactNode;
+    summary?: FarmTaskSummary;
     assignedUserByFieldIdPromise: Promise<
         Map<number, RaisedBedFieldAssignableFarmUser>
     >;
@@ -72,6 +71,8 @@ export function FarmSchedulePlantingTaskCard({
     plantSort,
     userId,
     completionAction,
+    children,
+    summary,
     assignedUserByFieldIdPromise,
     positionNumber,
     raisedBedLabel,
@@ -91,25 +92,38 @@ export function FarmSchedulePlantingTaskCard({
         Boolean(plantingIdentity);
     const greenhouseSowing = field.sowingLocation === 'greenhouse';
     const taskAnchorId = getScheduleTaskAnchorId('planting', field.id);
-    const taskLabelId = getScheduleTaskLabelId('planting', field.id);
-    const detailsContent = (
-        <Stack spacing={1} className="min-w-0">
-            <Row
-                spacing={2}
-                className="min-w-0 items-start justify-between gap-3"
-            >
-                <SchedulePlantVisual plantSort={plantSort} label={label} />
-                <Typography
-                    id={taskLabelId}
-                    className={cx(
-                        'min-w-0 grow',
-                        taskPresentation.isCompleted
-                            ? 'line-through text-muted-foreground [overflow-wrap:anywhere]'
-                            : '[overflow-wrap:anywhere]',
-                    )}
-                >
-                    {label}
-                </Typography>
+    const taskSummary = summary ?? {
+        location: getScheduleLocation(
+            raisedBedLabel ?? `Gredica ${field.raisedBedId}`,
+            [positionNumber ?? field.positionIndex + 1],
+        ),
+        durationMinutes: PLANTING_TASK_DURATION_MINUTES,
+        assignment: getAssignmentText(
+            getSchedulePlantingTaskAssignment(field, userId),
+        ),
+        imageUrl: getTaskImage(plantSort),
+        sowingDestination: greenhouseSowing ? 'Staklenik' : 'Gredica',
+    };
+    return (
+        <article
+            aria-label={label}
+            id={summary ? undefined : taskAnchorId}
+            tabIndex={-1}
+            data-task-state={taskState}
+            className="min-w-0 scroll-mt-20 space-y-3 rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-primary [&[data-schedule-task-restored]]:ring-2 [&[data-schedule-task-restored]]:ring-primary"
+        >
+            <FarmTaskSummaryCard label={label} summary={taskSummary} />
+            <div className="flex flex-wrap items-center gap-2">
+                <ScheduleTaskDateChip
+                    compact
+                    scheduledDate={field.plantScheduledDate}
+                />
+                <ScheduleTaskStatusChip state={taskState} />
+                {taskPresentation.showAgeIndicator && (
+                    <ScheduleTaskAgeIndicatorChip
+                        scheduledDate={field.plantScheduledDate}
+                    />
+                )}
                 {field.assignedUserId && (
                     <Suspense
                         fallback={
@@ -124,51 +138,7 @@ export function FarmSchedulePlantingTaskCard({
                         />
                     </Suspense>
                 )}
-            </Row>
-            <Row spacing={1} className="items-center flex-wrap gap-y-1">
-                <ScheduleTaskLocation
-                    inline
-                    positionNumber={positionNumber}
-                    raisedBedLabel={raisedBedLabel}
-                />
-                <ScheduleTaskDurationChip
-                    compact
-                    minutes={PLANTING_TASK_DURATION_MINUTES}
-                />
-                <ScheduleTaskDateChip
-                    compact
-                    scheduledDate={field.plantScheduledDate}
-                />
-                <ScheduleTaskStatusChip state={taskState} />
-                {greenhouseSowing && (
-                    <Chip size="sm" color="success" variant="soft">
-                        Staklenik
-                    </Chip>
-                )}
-                {taskPresentation.showAgeIndicator && (
-                    <ScheduleTaskAgeIndicatorChip
-                        scheduledDate={field.plantScheduledDate}
-                    />
-                )}
-            </Row>
-        </Stack>
-    );
-
-    return (
-        <article
-            aria-labelledby={taskLabelId}
-            id={taskAnchorId}
-            tabIndex={-1}
-            data-task-state={taskState}
-            className={cx(
-                'scroll-mt-4 rounded-lg border px-3 py-2 outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 [&[data-schedule-task-restored]]:ring-2 [&[data-schedule-task-restored]]:ring-primary [&[data-schedule-task-restored]]:ring-offset-2',
-                taskPresentation.isCompleted ? 'bg-muted/30' : 'bg-white',
-                lockedByAssignment &&
-                    !taskPresentation.isCompleted &&
-                    'bg-muted/20',
-            )}
-        >
-            <div className="min-w-0 px-1 py-1">{detailsContent}</div>
+            </div>
             {taskState === 'blocked' && (
                 <ScheduleTaskBlockedDetails
                     blockedAt={field.blockedAt}
@@ -178,31 +148,35 @@ export function FarmSchedulePlantingTaskCard({
                     taskKey={`planting-${field.raisedBedId}-${field.positionIndex}`}
                 />
             )}
-            <ScheduleTaskStateControl
-                action={canComplete ? completionAction : undefined}
-                actionLabel="Dovrši sijanje"
-                blockerAction={
-                    canComplete && plantingIdentity ? (
-                        <ScheduleTaskBlockerModal
-                            label={label}
-                            target={{
-                                ...plantingIdentity,
-                                kind: 'planting',
-                                positionIndex: field.positionIndex,
-                                raisedBedId: field.raisedBedId,
-                            }}
-                        />
-                    ) : undefined
-                }
-                label={label}
-                layout="inline"
-                state={taskState}
-                unavailableTitle={
-                    plantingIdentity
-                        ? 'Sijanje je dodijeljeno drugom korisniku.'
-                        : 'Sijanje se ne može dovršiti dok podaci zadatka nisu dostupni.'
-                }
-            />
+            {children}
+            <ScheduleDialogFooter className="pt-0">
+                <ScheduleTaskStateControl
+                    action={canComplete ? completionAction : undefined}
+                    actionLabel="Dovrši sijanje"
+                    blockerAction={
+                        canComplete && plantingIdentity ? (
+                            <ScheduleTaskBlockerModal
+                                summary={taskSummary}
+                                label={label}
+                                target={{
+                                    ...plantingIdentity,
+                                    kind: 'planting',
+                                    positionIndex: field.positionIndex,
+                                    raisedBedId: field.raisedBedId,
+                                }}
+                            />
+                        ) : undefined
+                    }
+                    label={label}
+                    layout="inline"
+                    state={taskState}
+                    unavailableTitle={
+                        plantingIdentity
+                            ? 'Sijanje je dodijeljeno drugom korisniku.'
+                            : 'Sijanje se ne može dovršiti dok podaci zadatka nisu dostupni.'
+                    }
+                />
+            </ScheduleDialogFooter>
         </article>
     );
 }

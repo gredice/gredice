@@ -290,18 +290,29 @@ export function SocialDestinationFields({
         case 'tiktok':
             return (
                 <>
+                    <Button
+                        href="https://publish.buffer.com/settings/channels"
+                        navigation="document"
+                        variant="link"
+                        target="_blank"
+                        rel="noreferrer"
+                        endDecorator={
+                            <ExternalLink aria-hidden className="size-3.5" />
+                        }
+                    >
+                        Otvori kanale u Bufferu
+                    </Button>
                     <Input
                         {...input}
-                        helperText="Upiši oznaku s @ ili zalijepi poveznicu na profil autora."
+                        helperText="Oznaka se mora podudarati s jednim TikTok kanalom u Bufferu."
                     />
                     <div className="space-y-1 rounded-md border p-3 text-sm">
-                        <p className="font-medium">
-                            Tko može vidjeti videozapis?
-                        </p>
+                        <p className="font-medium">Automatska objava</p>
                         <p className="text-muted-foreground">
-                            Zadana je vidljivost „Samo ja”. U trećem koraku
-                            provjeri koristi li poslužitelj drukčiju postavku.
-                            Prije prve objave potvrdi izbor s autorom.
+                            Odaberi jedan video ili do deset fotografija.
+                            Vrijeme objave postavi samo u Gredicama. Za
+                            dodavanje glazbe iz TikTokove zbirke koristi opciju
+                            Notify Me u Bufferu.
                         </p>
                     </div>
                 </>

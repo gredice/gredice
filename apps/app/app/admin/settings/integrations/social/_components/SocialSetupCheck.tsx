@@ -23,7 +23,8 @@ export function SocialSetupCheck({
     const ready =
         check?.enabled &&
         !check.missing.length &&
-        check.destinations !== 'blocked';
+        check.destinations !== 'blocked' &&
+        (check.method !== 'buffer' || check.buffer?.ok);
     function verify() {
         start(async () => {
             try {
@@ -43,9 +44,9 @@ export function SocialSetupCheck({
     return (
         <div className="space-y-2 border-t pt-4">
             <p className="text-muted-foreground">
-                Gredice provjeravaju postavke poslužitelja bez slanja objave ili
-                poruke. Valjanost tokena i dozvole na platformi provjeravaju se
-                tek pri slanju.
+                {provider === 'tiktok'
+                    ? 'Ako je Buffer postavljen, provjerit ćemo povezanost kanala bez prijenosa medija ili slanja objave. Dozvola za objavu provjerava se tek pri slanju.'
+                    : 'Gredice provjeravaju postavke poslužitelja bez slanja objave ili poruke. Valjanost tokena i dozvole na platformi provjeravaju se tek pri slanju.'}
             </p>
             <Button
                 type="button"
@@ -103,7 +104,9 @@ export function SocialSetupCheck({
                             )}
                             {check.missing.length > 0 && (
                                 <li>
-                                    Nedostaje{' '}
+                                    {check.method === 'direct'
+                                        ? 'Za Buffer postavi PUBLISH_VIA=buffer i BUFFER_API_KEY. Za Direct Post nedostaje '
+                                        : 'Nedostaje '}
                                     {check.missing
                                         .map((fields) => fields.join(' + '))
                                         .join(' ili ')}
@@ -126,13 +129,15 @@ export function SocialSetupCheck({
                             {check.destinations === 'unrestricted' && (
                                 <li>Poslužitelj nema ograničenja odredišta.</li>
                             )}
-                            {provider === 'tiktok' && (
-                                <li>
-                                    {check.privateTikTok
-                                        ? 'Vidljivost na TikToku postavljena je na „Samo ja”.'
-                                        : 'Za vidljivost provjeri postavku PRIVACY_LEVEL s autorom.'}
-                                </li>
-                            )}
+                            {check.buffer && <li>{check.buffer.message}</li>}
+                            {check.method === 'direct' &&
+                                !check.missing.length && (
+                                    <li>
+                                        {check.privateTikTok
+                                            ? 'Uključen je Direct Post uz vidljivost „Samo ja”.'
+                                            : 'Uključen je Direct Post. Provjeri PRIVACY_LEVEL s autorom.'}
+                                    </li>
+                                )}
                         </ul>
                     </>
                 )}

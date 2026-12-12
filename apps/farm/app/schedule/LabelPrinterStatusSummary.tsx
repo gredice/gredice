@@ -11,16 +11,27 @@ import {
 } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { SegmentedCircularProgress } from '@gredice/ui/SegmentedCircularProgress';
+import { cx } from '@gredice/ui/utils';
 
 function getStatusPillClassName(tone: 'neutral' | 'success' | 'warning') {
-    switch (tone) {
-        case 'success':
-            return 'inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-2 py-1 text-xs font-medium text-green-700';
-        case 'warning':
-            return 'inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700';
-        default:
-            return 'inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-1 text-xs font-medium text-foreground';
-    }
+    return cx(
+        'inline-flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold [&>svg]:shrink-0',
+        tone === 'success' &&
+            'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200',
+        tone === 'warning' &&
+            'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+        tone === 'neutral' && 'bg-muted text-foreground',
+    );
+}
+
+export function getLabelPrinterWarning(snapshot: LabelPrinterSnapshot) {
+    if (snapshot.lidClosed === false) return 'Poklopac otvoren';
+    if (snapshot.paperInserted === false) return 'Nema umetnutih etiketa';
+    if (snapshot.consumableUsage?.remaining === 0)
+        return 'Nema preostalih etiketa';
+    if (snapshot.batteryPercent !== undefined && snapshot.batteryPercent <= 25)
+        return `Baterija ${snapshot.batteryPercent}%`;
+    return null;
 }
 
 function getConsumableUsagePercentage(snapshot: LabelPrinterSnapshot) {

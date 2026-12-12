@@ -36,6 +36,7 @@ for (const routeCase of workspaceRouteCases) {
 }
 
 const secondaryWorkspacePaths = [
+    '/sync',
     '/more',
     '/operations',
     '/operations/701',

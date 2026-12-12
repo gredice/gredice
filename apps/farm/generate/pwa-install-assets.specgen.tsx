@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
-import { test } from '@playwright/experimental-ct-react';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/experimental-ct-react';
 import '../app/globals.css';
 import { PwaInstallPreview } from './PwaInstallPreview';
 
@@ -25,7 +26,40 @@ for (const screenshot of screenshots) {
     }) => {
         await page.setViewportSize(screenshot.viewport);
         await mkdir('./public/screenshots', { recursive: true });
+        await page.clock.setFixedTime(new Date('2026-07-15T08:30:00Z'));
+        await page.route('**/api/data/weather/now**', (route) =>
+            route.fulfill({
+                json: {
+                    symbol: 1,
+                    temperature: 24,
+                    rain: 0,
+                    snowAccumulation: 0,
+                    windSpeed: 1,
+                },
+            }),
+        );
+        await page.route('**/api/notifications**', (route) =>
+            route.fulfill({ json: { items: [], nextCursor: null } }),
+        );
+        await page.route(
+            '**/assets/operation-icons/illustrated/*.webp',
+            (route) =>
+                route.fulfill({
+                    path:
+                        '../www/public' +
+                        new URL(route.request().url()).pathname,
+                }),
+        );
         await mount(<PwaInstallPreview />);
+        await expect(page.getByText('24 °C')).toBeVisible();
+        await expect(page.getByText('AM').first()).toBeAttached();
+        await page.evaluate(() =>
+            Promise.all(
+                Array.from(document.images)
+                    .filter((image) => image.getBoundingClientRect().width > 0)
+                    .map((image) => image.decode()),
+            ),
+        );
         await page.evaluate(() => document.fonts.ready);
 
         await page.screenshot({
@@ -33,6 +67,14 @@ for (const screenshot of screenshots) {
             fullPage: false,
             path: screenshot.outputPath,
         });
+        const { violations } = await new AxeBuilder({ page })
+            .include('[data-farm-app-shell]')
+            .analyze();
+        expect(
+            violations.filter(
+                ({ impact }) => impact === 'critical' || impact === 'serious',
+            ),
+        ).toEqual([]);
     });
 }
 

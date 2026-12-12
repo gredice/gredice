@@ -1,25 +1,32 @@
 'use client';
 
-import { Left, Navigate } from '@gredice/ui/icons';
+import { Calendar, Left, Navigate } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
-import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import type { MouseEvent, ReactNode } from 'react';
-import { useEffect, useState, useTransition } from 'react';
+import { createContext, useEffect, useState, useTransition } from 'react';
+import { FarmPage } from '../../components/FarmPage';
+import { FarmPageHeader } from '../../components/FarmPageHeader';
+import { FarmViewPicker } from '../../components/FarmViewPicker';
 import { FarmScheduleSectionSkeleton } from './FarmScheduleSectionSkeleton';
-import { ScheduleDaySummarySkeleton } from './ScheduleDaySummarySkeleton';
 import { ScheduleTaskReturnFocus } from './ScheduleTaskReturnFocus';
 import { getFarmScheduleDateKey } from './scheduleShared';
+import {
+    type ScheduleGrouping,
+    scheduleGroupingOptions,
+    useScheduleGrouping,
+} from './useScheduleGrouping';
+
+export const ScheduleGroupingContext = createContext<ScheduleGrouping>('bed');
 
 interface FarmScheduleNavigationFrameProps {
+    userId?: string;
     children: ReactNode;
     labelPrintSlot: ReactNode;
     selectedDateKey: string;
-    summarySlot: ReactNode;
 }
 
 function formatDateParam(date: Date) {
@@ -68,37 +75,36 @@ function FarmSchedulePendingSections() {
 }
 
 export function FarmScheduleNavigationFrame({
+    userId,
     children,
     labelPrintSlot,
     selectedDateKey,
-    summarySlot,
 }: FarmScheduleNavigationFrameProps) {
     const router = useRouter();
     const [isRoutePending, startTransition] = useTransition();
     const [optimisticDateKey, setOptimisticDateKey] = useState(selectedDateKey);
-    const [hasPendingNavigation, setHasPendingNavigation] = useState(false);
 
     useEffect(() => {
-        setOptimisticDateKey(selectedDateKey);
-        setHasPendingNavigation(false);
-    }, [selectedDateKey]);
+        if (!isRoutePending) setOptimisticDateKey(selectedDateKey);
+    }, [selectedDateKey, isRoutePending]);
 
     const date = parseDateKey(optimisticDateKey);
-    const dayOfWeek = new Intl.DateTimeFormat('hr-HR', {
-        weekday: 'long',
-    }).format(date);
+    const { grouping, saveGrouping, saveError } = useScheduleGrouping(userId);
+    const week = Array.from({ length: 7 }, (_, i) =>
+        getOffsetDate(date, i - ((date.getDay() + 6) % 7)),
+    );
     const dateFormatted = new Intl.DateTimeFormat('hr-HR', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
     }).format(date);
-    const isToday = getFarmScheduleDateKey(new Date()) === optimisticDateKey;
+    const today = getFarmScheduleDateKey(new Date());
 
-    const prevDateKey = formatDateParam(getOffsetDate(date, -1));
-    const nextDateKey = formatDateParam(getOffsetDate(date, 1));
+    const prevDateKey = formatDateParam(getOffsetDate(date, -7));
+    const nextDateKey = formatDateParam(getOffsetDate(date, 7));
     const prevHref = buildScheduleHref(prevDateKey);
     const nextHref = buildScheduleHref(nextDateKey);
-    const showPendingContent = hasPendingNavigation || isRoutePending;
+    const showPendingContent = isRoutePending;
 
     useEffect(() => {
         router.prefetch(prevHref);
@@ -115,79 +121,167 @@ export function FarmScheduleNavigationFrame({
         }
 
         event.preventDefault();
+        selectDate(dateKey, href);
+    }
+
+    function selectDate(dateKey: string, href: Route) {
+        if (dateKey === optimisticDateKey) return;
         setOptimisticDateKey(dateKey);
-        setHasPendingNavigation(true);
+
         startTransition(() => {
             router.push(href);
         });
     }
 
     return (
-        <div
-            className="max-w-5xl mx-auto w-full space-y-4 px-2 py-4 sm:p-4"
-            aria-busy={showPendingContent}
-        >
+        <FarmPage aria-busy={showPendingContent}>
             <ScheduleTaskReturnFocus />
-            <div className="space-y-2">
-                <div className="grid min-w-0 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                    <div className="min-w-0 justify-self-center sm:justify-self-start">
-                        <Row className="shrink-0 gap-1 sm:gap-2">
+            <FarmPageHeader
+                title="Raspored"
+                titleClassName="max-[360px]:text-[1.35rem]"
+                actions={
+                    <>
+                        {showPendingContent ? null : labelPrintSlot}
+                        <FarmViewPicker<ScheduleGrouping>
+                            className="max-[359px]:px-2 max-[359px]:text-xs"
+                            value={grouping}
+                            label="Grupiranje zadataka"
+                            onValueChange={saveGrouping}
+                            options={scheduleGroupingOptions}
+                        />
+                    </>
+                }
+            />
+            {saveError && (
+                <p
+                    role="alert"
+                    className="text-sm text-red-700 dark:text-red-300"
+                >
+                    Prikaz nije spremljen na ovom uređaju.
+                </p>
+            )}
+            <nav
+                aria-label="Odabir dana"
+                className="farm-panel py-2 max-[359px]:-mx-2 min-[376px]:px-2"
+            >
+                <div className="flex items-center max-[375px]:px-2">
+                    <Link
+                        href={prevHref}
+                        aria-label="Prethodni tjedan"
+                        className="farm-icon-action"
+                        onClick={(event) =>
+                            navigateToDate(event, prevDateKey, prevHref)
+                        }
+                    >
+                        <Left aria-hidden className="size-5" />
+                    </Link>
+                    <label
+                        className={cx(
+                            'relative flex min-h-11 grow items-center gap-1 rounded-xl focus-within:ring-2 focus-within:ring-primary text-sm font-semibold max-[360px]:text-xs',
+                            showPendingContent && 'animate-pulse',
+                        )}
+                    >
+                        <Calendar
+                            className="size-4 max-[360px]:hidden"
+                            aria-hidden
+                        />
+                        {dateFormatted}
+                        <input
+                            type="date"
+                            aria-label="Odaberi datum"
+                            className="absolute inset-0 w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full"
+                            value={optimisticDateKey}
+                            onChange={(event) => {
+                                const key = event.currentTarget.value;
+                                if (/^\d{4}-\d{2}-\d{2}$/.test(key))
+                                    selectDate(key, buildScheduleHref(key));
+                            }}
+                        />
+                    </label>
+                    <Link
+                        href={buildScheduleHref(today)}
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-sm font-semibold text-primary hover:bg-muted"
+                        onClick={(event) =>
+                            navigateToDate(
+                                event,
+                                today,
+                                buildScheduleHref(today),
+                            )
+                        }
+                    >
+                        Danas
+                    </Link>
+                    <Link
+                        href={nextHref}
+                        aria-label="Sljedeći tjedan"
+                        className="farm-icon-action"
+                        onClick={(event) =>
+                            navigateToDate(event, nextDateKey, nextHref)
+                        }
+                    >
+                        <Navigate aria-hidden className="size-5" />
+                    </Link>
+                </div>
+                <div className="grid grid-cols-7 min-[376px]:gap-0.5">
+                    {week.map((day, index) => {
+                        const key = formatDateParam(day);
+                        const href = buildScheduleHref(key);
+                        const selected = key === optimisticDateKey;
+                        return (
                             <Link
-                                href={prevHref}
-                                title="Prethodni dan"
-                                aria-label="Prethodni dan"
+                                key={key}
+                                href={href}
+                                prefetch={false}
                                 onClick={(event) =>
-                                    navigateToDate(event, prevDateKey, prevHref)
+                                    navigateToDate(event, key, href)
                                 }
-                                className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground sm:p-2"
+                                aria-current={selected ? 'date' : undefined}
+                                aria-label={day.toLocaleDateString('hr-HR', {
+                                    dateStyle: 'full',
+                                })}
+                                className={cx(
+                                    'flex min-h-14 flex-col items-center justify-center rounded-xl py-1.5',
+                                    selected
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'hover:bg-muted',
+                                    !selected &&
+                                        key === today &&
+                                        'ring-1 ring-inset ring-primary',
+                                )}
                             >
-                                <Left className="size-4 shrink-0" />
-                            </Link>
-                            <div className="min-w-16 text-center sm:min-w-20">
-                                <Typography
-                                    component="h1"
-                                    level="body2"
-                                    semiBold
-                                    className="capitalize text-xs leading-tight sm:text-sm"
-                                >
-                                    {isToday ? 'Danas' : dayOfWeek}
-                                </Typography>
-                                <Typography
-                                    level="body2"
+                                <span
                                     className={cx(
-                                        'text-muted-foreground text-xs leading-tight sm:text-sm',
-                                        showPendingContent && 'animate-pulse',
+                                        'text-xs',
+                                        !selected && 'text-muted-foreground',
                                     )}
                                 >
-                                    {dateFormatted}
-                                </Typography>
-                            </div>
-                            <Link
-                                href={nextHref}
-                                title="Sljedeći dan"
-                                aria-label="Sljedeći dan"
-                                onClick={(event) =>
-                                    navigateToDate(event, nextDateKey, nextHref)
-                                }
-                                className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground sm:p-2"
-                            >
-                                <Navigate className="size-4 shrink-0" />
+                                    {
+                                        [
+                                            'Pon',
+                                            'Uto',
+                                            'Sri',
+                                            'Čet',
+                                            'Pet',
+                                            'Sub',
+                                            'Ned',
+                                        ][index]
+                                    }
+                                </span>
+                                <span className="font-bold tabular-nums">
+                                    {day.getDate()}
+                                </span>
                             </Link>
-                        </Row>
-                    </div>
-                    <div className="min-w-0 justify-self-stretch sm:justify-self-end">
-                        {showPendingContent ? (
-                            <ScheduleDaySummarySkeleton />
-                        ) : (
-                            summarySlot
-                        )}
-                    </div>
+                        );
+                    })}
                 </div>
-                <div className="flex min-w-0 justify-end">
-                    {showPendingContent ? null : labelPrintSlot}
-                </div>
-            </div>
-            {showPendingContent ? <FarmSchedulePendingSections /> : children}
-        </div>
+            </nav>
+            <ScheduleGroupingContext value={grouping}>
+                {showPendingContent ? (
+                    <FarmSchedulePendingSections />
+                ) : (
+                    children
+                )}
+            </ScheduleGroupingContext>
+        </FarmPage>
     );
 }

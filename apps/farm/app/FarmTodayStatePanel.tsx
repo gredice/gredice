@@ -1,9 +1,9 @@
+import { getBrowserGrediceAppOrigin } from '@gredice/client';
+import { croatianPlural } from '@gredice/js/i18n';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
-import { Card, CardContent } from '@gredice/ui/Card';
 import { Success, Warning } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
 import { FarmTodayRefreshButton } from './FarmTodayRefreshButton';
 import type { FarmTodayWorkState } from './farmTodayModel';
 
@@ -17,23 +17,24 @@ type FarmTodayAvailableStatePanelProps = {
 export function FarmTodayUnavailableState() {
     return (
         <Alert
-            className="items-start"
+            className="items-start rounded-2xl"
             color="danger"
             startDecorator={<Warning aria-hidden className="size-5" />}
         >
             <Stack spacing={3}>
                 <div>
-                    <Typography component="h2" level="h6" semiBold>
+                    <h2 className="farm-section-title">
                         Današnji zadaci se trenutno ne mogu učitati
-                    </Typography>
-                    <Typography level="body2">
+                    </h2>
+                    <p className="mt-1 text-sm">
                         Osvježi prikaz ili otvori cijeli raspored dok ponovno
                         uspostavljamo vezu.
-                    </Typography>
+                    </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <FarmTodayRefreshButton />
                     <Button
+                        className="rounded-xl"
                         data-farm-analytics="navigation"
                         data-farm-navigation-destination="schedule"
                         data-farm-navigation-source="today_tools"
@@ -51,33 +52,41 @@ export function FarmTodayUnavailableState() {
 
 export function FarmTodayNoFarmState() {
     return (
-        <Card>
-            <CardContent noHeader>
-                <Stack spacing={3}>
-                    <div>
-                        <Typography component="h2" level="h6" semiBold>
-                            Nemaš dodijeljenu farmu
-                        </Typography>
-                        <Typography level="body2">
-                            Kontaktiraj administratora kako bi te dodijelio
-                            farmi. Odabir farme nije potreban za svakodnevni
-                            rad.
-                        </Typography>
-                    </div>
-                    <Button
-                        className="w-fit"
-                        data-farm-analytics="navigation"
-                        data-farm-navigation-destination="settings"
-                        data-farm-navigation-source="today_tools"
-                        href="/settings"
-                        size="lg"
-                        variant="outlined"
-                    >
-                        Provjeri profil
-                    </Button>
-                </Stack>
-            </CardContent>
-        </Card>
+        <section className="farm-panel p-4 [&_p]:text-muted-foreground">
+            <Stack spacing={3}>
+                <div>
+                    <h2 className="farm-section-title">
+                        Nemaš dodijeljenu farmu
+                    </h2>
+                    <p className="mt-1 text-sm">
+                        Kontaktiraj administratora kako bi te dodijelio farmi.
+                    </p>
+                </div>
+                <Button
+                    className="w-fit rounded-xl"
+                    data-farm-analytics="navigation"
+                    data-farm-navigation-destination="settings"
+                    data-farm-navigation-source="today_tools"
+                    href="/settings"
+                    size="lg"
+                    variant="outlined"
+                >
+                    Provjeri profil
+                </Button>
+                <Button
+                    className="w-fit rounded-xl"
+                    navigation="document"
+                    href={new URL(
+                        '/kontakt',
+                        getBrowserGrediceAppOrigin('www'),
+                    ).toString()}
+                    variant="plain"
+                    size="lg"
+                >
+                    Kontaktiraj podršku
+                </Button>
+            </Stack>
+        </section>
     );
 }
 
@@ -91,52 +100,49 @@ export function FarmTodayAvailableStatePanel({
 
     if (workState === 'hasWork') {
         return (
-            <Card>
-                <CardContent noHeader>
-                    <Stack spacing={3}>
-                        <div>
-                            <Typography component="h2" level="h6" semiBold>
-                                Trenutačno nema zadatka za dovršiti
-                            </Typography>
-                            <Typography level="body2">
-                                {pendingVerification > 0
-                                    ? `${pendingVerification} zadataka čeka potvrdu.`
-                                    : 'Provjeri cijeli raspored za dodatne detalje.'}
-                            </Typography>
-                        </div>
-                        <Button
-                            className="w-fit"
-                            data-farm-analytics="navigation"
-                            data-farm-navigation-destination="schedule"
-                            data-farm-navigation-source="today_tools"
-                            href={scheduleHref}
-                            size="lg"
-                            variant="outlined"
-                        >
-                            Provjeri raspored
-                        </Button>
-                    </Stack>
-                </CardContent>
-            </Card>
+            <section className="farm-panel p-4 [&_p]:text-muted-foreground">
+                <Stack spacing={3}>
+                    <div>
+                        <h2 className="farm-section-title">
+                            Nema zadataka za dovršavanje
+                        </h2>
+                        <p className="mt-1 text-sm">
+                            {pendingVerification > 0
+                                ? `${pendingVerification} ${croatianPlural(pendingVerification, { one: 'zadatak čeka potvrdu.', few: 'zadatka čekaju potvrdu.', many: 'zadataka čeka potvrdu.' })}`
+                                : 'Provjeri cijeli raspored za dodatne detalje.'}
+                        </p>
+                    </div>
+                    <Button
+                        className="w-fit rounded-xl"
+                        data-farm-analytics="navigation"
+                        data-farm-navigation-destination="schedule"
+                        data-farm-navigation-source="today_tools"
+                        href={scheduleHref}
+                        size="lg"
+                        variant="outlined"
+                    >
+                        Provjeri raspored
+                    </Button>
+                </Stack>
+            </section>
         );
     }
 
     if (workState === 'incomplete') {
         return (
             <Alert
-                className="items-start"
+                className="items-start rounded-2xl"
                 color="warning"
                 startDecorator={<Warning aria-hidden className="size-5" />}
             >
                 <Stack spacing={3}>
                     <div>
-                        <Typography component="h2" level="h6" semiBold>
+                        <h2 className="farm-section-title">
                             Nisu dostupni svi današnji zadaci
-                        </Typography>
-                        <Typography level="body2">
-                            Ne prikazujemo da je posao gotov dok se svi podaci
-                            ne učitaju.
-                        </Typography>
+                        </h2>
+                        <p className="mt-1 text-sm">
+                            Osvježi prikaz za potpuni popis zadataka.
+                        </p>
                     </div>
                     <FarmTodayRefreshButton />
                 </Stack>
@@ -148,14 +154,18 @@ export function FarmTodayAvailableStatePanel({
         allDone: {
             description:
                 completed > 0
-                    ? `Potvrđeno je ${completed} današnjih zadataka.`
+                    ? `${croatianPlural(completed, { one: 'Potvrđen je', few: 'Potvrđena su', many: 'Potvrđeno je' })} ${completed} ${croatianPlural(completed, { one: 'zadatak', few: 'zadatka', many: 'zadataka' })}.`
                     : 'Za danas nema preostalih zadataka.',
-            icon: <Success aria-hidden className="size-5 text-green-600" />,
+            icon: (
+                <Success
+                    aria-hidden
+                    className="size-5 shrink-0 text-green-700 dark:text-green-300"
+                />
+            ),
             title: 'Današnji posao je gotov',
         },
         empty: {
-            description:
-                'Pogledaj raspored ako želiš provjeriti drugi datum ili planirati sljedeći posao.',
+            description: 'Provjeri raspored za drugi dan.',
             icon: null,
             title: 'Danas nema planiranih zadataka',
         },
@@ -168,35 +178,29 @@ export function FarmTodayAvailableStatePanel({
     }[workState];
 
     return (
-        <Card>
-            <CardContent noHeader>
-                <Stack spacing={3}>
-                    <div className="flex items-start gap-2">
-                        {content.icon}
-                        <div className="min-w-0">
-                            <Typography component="h2" level="h6" semiBold>
-                                {content.title}
-                            </Typography>
-                            <Typography level="body2">
-                                {content.description}
-                            </Typography>
-                        </div>
+        <section className="farm-panel p-4 [&_p]:text-muted-foreground">
+            <Stack spacing={3}>
+                <div className="flex items-start gap-2">
+                    {content.icon}
+                    <div className="min-w-0">
+                        <h2 className="farm-section-title">{content.title}</h2>
+                        <p className="mt-1 text-sm">{content.description}</p>
                     </div>
-                    <Button
-                        className="w-fit"
-                        data-farm-analytics="navigation"
-                        data-farm-navigation-destination="schedule"
-                        data-farm-navigation-source="today_tools"
-                        href={scheduleHref}
-                        size="lg"
-                        variant="outlined"
-                    >
-                        {workState === 'noAssignedWork'
-                            ? 'Otvori cijeli raspored'
-                            : 'Otvori raspored'}
-                    </Button>
-                </Stack>
-            </CardContent>
-        </Card>
+                </div>
+                <Button
+                    className="w-fit rounded-xl"
+                    data-farm-analytics="navigation"
+                    data-farm-navigation-destination="schedule"
+                    data-farm-navigation-source="today_tools"
+                    href={scheduleHref}
+                    size="lg"
+                    variant="outlined"
+                >
+                    {workState === 'noAssignedWork'
+                        ? 'Otvori cijeli raspored'
+                        : 'Otvori raspored'}
+                </Button>
+            </Stack>
+        </section>
     );
 }

@@ -8,9 +8,20 @@ import {
 } from '@gredice/js/gardenBlocks';
 import { seasonalMaple } from '@gredice/js/seasonalMaple';
 
-import { Box3, Mesh, Vector3 } from 'three';
+import {
+    Box3,
+    Mesh,
+    OrthographicCamera,
+    PerspectiveCamera,
+    Vector3,
+} from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import releaseManifest from '../../../../docs/seasonal-maple-2026/release-manifest.json';
+import {
+    mapleOverviewMesh,
+    usesMapleOverview,
+} from '../entities/seasonalMapleOverview';
+import { mapleOverviewSource } from '../entities/seasonalMapleOverview.generated';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import { getBlockHitboxSize } from '../utils/blockHitbox';
 import { getStackHeight } from '../utils/stackHeightCore';
@@ -37,6 +48,7 @@ describe('Deciduous seasonal maple release', () => {
         }
         for (const file of [
             releaseManifest.source,
+            releaseManifest.overview,
             ...releaseManifest.models,
             ...releaseManifest.items.flatMap((item) => item.images),
         ]) {
@@ -50,7 +62,75 @@ describe('Deciduous seasonal maple release', () => {
             );
         }
     });
-    it('keeps the shrub placeable on supports, but never supports another block', () => {
+    it('uses the overview only for a small orthographic crown', () => {
+        const camera = new OrthographicCamera();
+        for (const zoom of [57, 75, 90, 100, 120]) {
+            camera.zoom = zoom;
+            assert.ok(usesMapleOverview(camera));
+        }
+        camera.zoom = 121;
+        assert.ok(!usesMapleOverview(camera));
+        assert.ok(!usesMapleOverview(new PerspectiveCamera()));
+    });
+
+    it('keeps the original surfaces, silhouette extents and cache intact in the overview', async () => {
+        const model = releaseManifest.models[0];
+        assert.equal(mapleOverviewSource, model.sha256);
+        const bytes = readFileSync(
+            new URL(`../../../../${model.path}`, import.meta.url),
+        );
+        const { scene } = await new GLTFLoader().parseAsync(
+            Uint8Array.from(bytes).buffer,
+            '',
+        );
+        for (const [part, count] of Object.entries(
+            releaseManifest.overview.trianglesByMesh,
+        )) {
+            const source = scene.getObjectByName(part);
+            assert.ok(source instanceof Mesh);
+            const original = source.geometry.index.array.slice();
+            const mesh = mapleOverviewMesh(source);
+            assert.equal(mapleOverviewMesh(source), mesh);
+            assert.notEqual(mesh.geometry, source.geometry);
+            assert.equal(mesh.material, source.material);
+            assert.deepEqual(source.geometry.index.array, original);
+            const vertices = mesh.geometry.attributes.position;
+            assert.deepEqual(
+                vertices.array,
+                source.geometry.attributes.position.array,
+            );
+            assert.deepEqual(
+                mesh.geometry.attributes.normal.array,
+                source.geometry.attributes.normal.array,
+            );
+            const index = mesh.geometry.index;
+            assert.ok(index);
+            assert.equal(index.count, count * 3);
+            // Use only referenced vertices. A bounding box over the complete
+            // source buffer would miss a dropped extremity or a lifted root.
+            const bounds = new Box3();
+            const vertex = new Vector3();
+            for (const id of index.array) {
+                assert.ok(id < vertices.count);
+                bounds.expandByPoint(vertex.fromBufferAttribute(vertices, id));
+            }
+            source.geometry.computeBoundingBox();
+            assert.deepEqual(bounds, source.geometry.boundingBox);
+            let disposed = 0;
+            mesh.geometry.addEventListener('dispose', () => disposed++);
+            source.geometry.dispose();
+            assert.equal(disposed, 1);
+            assert.notEqual(mapleOverviewMesh(source), mesh);
+            source.geometry.dispose();
+            assert.equal(disposed, 1);
+        }
+        for (const name of ['SeasonalMaple_Thinning', 'SeasonalMaple_Sparse']) {
+            const mesh = scene.getObjectByName(name);
+            assert.ok(mesh instanceof Mesh);
+            assert.equal(mapleOverviewMesh(mesh), mesh);
+        }
+    });
+    it('keeps the maple placeable on supports, but never supports another block', () => {
         assert.equal(new Set(seasonalMaples.map((item) => item.name)).size, 1);
         const blocks = getLocalSandboxBlockData();
         for (const item of seasonalMaples) {

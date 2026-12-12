@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import {
+    getPhysicalPositionOffset,
     getPlantDetailsPositionIndex,
     getRaisedBedPositionIndexesDescending,
 } from './raisedBedPositionOrder';
@@ -36,4 +37,26 @@ test('uses the recorded anchor for a selected footprint rather than its lowest m
     expect(
         getPlantDetailsPositionIndex({ positionIndex: 13, planting: null }) + 1,
     ).toBe(14);
+});
+
+test('uses continuous display numbers only within the same physical bed and keeps local indices for commands', () => {
+    const first = {
+        id: 20,
+        physicalId: '15',
+        farmId: 1,
+        gardenId: 2,
+        accountId: 'a',
+    };
+    const second = { ...first, id: 23 };
+    const beds = [
+        second,
+        { ...first, id: 13, accountId: 'b' },
+        first,
+        { ...first, id: 14, gardenId: 3 },
+        { ...first, id: 15, farmId: 2 },
+    ];
+    expect(getPhysicalPositionOffset(first, beds)).toBe(0);
+    const offset = getPhysicalPositionOffset(second, beds);
+    expect([1, 9].map((n) => n + offset)).toEqual([10, 18]);
+    expect(getPlantDetailsPositionIndex({ positionIndex: 0 })).toBe(0);
 });

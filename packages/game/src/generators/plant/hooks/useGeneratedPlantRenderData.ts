@@ -18,7 +18,10 @@ import {
     recordGeneratedPlantProfileSchedulerSnapshot,
     recordGeneratedPlantProfileTemplateCacheSnapshot,
 } from '../../../scene/generatedPlantProfileMetrics';
-import { useSceneRuntimeVisible } from '../../../scene/SceneTime';
+import {
+    useSceneRuntimeVisibility,
+    useSceneRuntimeVisible,
+} from '../../../scene/SceneTime';
 import {
     buildGeneratedPlantRenderData,
     generatePlantTopology,
@@ -436,23 +439,31 @@ function recordWorkerTemplateCacheProfile(
 }
 
 interface ScheduledPlantRenderWorkerTask {
+    getRuntimeVisible: () => boolean;
     profileSessionId: number | null;
     workerTask: PackedPlantRenderWorkerTask;
 }
 
-const generatedPackedPlantRenderTaskScheduler = new GeneratedPlantTaskScheduler<
-    ScheduledPlantRenderWorkerTask,
-    PackedPlantRenderData
->(async ({ profileSessionId: sessionId, workerTask }, context) => {
+async function executePlantRenderTasks(
+    tasks: ScheduledPlantRenderWorkerTask[],
+    signal: AbortSignal,
+    retryAlone = false,
+) {
+    const sessionId = tasks[0].profileSessionId;
+    const workerTasks = tasks.map((task) => task.workerTask);
     const { executionKind, response, workerDurationMs } =
         await runPackedPlantWorkerWithRetry({
             execute: ({ allowSyncFallback, onWorkerAttemptStarted }) =>
-                runWorkerTasks([workerTask], {
-                    allowSyncFallback,
+                runWorkerTasks(workerTasks, {
+                    allowSyncFallback: allowSyncFallback && !retryAlone,
                     onWorkerAttemptStarted,
-                    signal: context.signal,
+                    signal,
                 }),
-            isRuntimeError: isWorkerRuntimeError,
+            // Failed groups are retried as individual tasks by the scheduler.
+            isRuntimeError: (error) =>
+                tasks.length === 1 &&
+                !retryAlone &&
+                isWorkerRuntimeError(error),
             onWorkerAttemptFailed:
                 sessionId === null
                     ? undefined
@@ -468,19 +479,22 @@ const generatedPackedPlantRenderTaskScheduler = new GeneratedPlantTaskScheduler<
                 sessionId === null
                     ? undefined
                     : () => {
+                          recordSchedulerSnapshot(sessionId);
                           recordGeneratedPlantProfileGenerationRequest({
                               requestedTaskCount: 0,
                               sessionId,
-                              workerTaskCount: 1,
+                              workerTaskCount: tasks.length,
                           });
                       },
         });
     if (executionKind === 'sync-fallback' && sessionId !== null) {
-        recordGeneratedPlantProfileGenerationSyncFallback(1, sessionId);
+        recordGeneratedPlantProfileGenerationSyncFallback(
+            tasks.length,
+            sessionId,
+        );
     }
 
-    const [result] = response.results;
-    if (!result) {
+    if (response.results.some((result) => !result)) {
         throw new Error('Plant render worker returned no task result');
     }
     if (
@@ -500,8 +514,36 @@ const generatedPackedPlantRenderTaskScheduler = new GeneratedPlantTaskScheduler<
         });
         recordWorkerTemplateCacheProfile(response.templateCache, sessionId);
     }
-    return result;
-});
+    return response.results;
+}
+
+const generatedPackedPlantRenderTaskScheduler = new GeneratedPlantTaskScheduler<
+    ScheduledPlantRenderWorkerTask,
+    PackedPlantRenderData
+>(
+    async (task, { signal, retryAlone }) => {
+        const [result] = await executePlantRenderTasks(
+            [task],
+            signal,
+            retryAlone,
+        );
+        return result;
+    },
+    {
+        // Terminating the worker on every LOD change also drops its template
+        // cache. Keep one bounded message running while the scene is visible.
+        keepInFlight: (task) => task.getRuntimeVisible(),
+        // Also report a late response when every original subscriber left.
+        onSettled: (task) => recordSchedulerSnapshot(task.profileSessionId),
+        batch: {
+            sameGroup: (first, next) =>
+                workerInstance !== null &&
+                first.profileSessionId === next.profileSessionId &&
+                first.getRuntimeVisible === next.getRuntimeVisible,
+            execute: executePlantRenderTasks,
+        },
+    },
+);
 
 function isAbortError(error: unknown) {
     return error instanceof Error && error.name === 'AbortError';
@@ -514,6 +556,7 @@ export interface GeneratedPackedPlantRenderTask {
 }
 
 interface RequestGeneratedPlantRenderDataOptions {
+    getRuntimeVisible: () => boolean;
     priority?: GeneratedPlantTaskPriority;
     signal?: AbortSignal;
 }
@@ -532,7 +575,7 @@ function recordSchedulerSnapshot(sessionId: number | null) {
 
 async function requestGeneratedPackedPlantRenderData(
     { cacheKey, templateKey, workerTask }: GeneratedPackedPlantRenderTask,
-    options: RequestGeneratedPlantRenderDataOptions = {},
+    options: RequestGeneratedPlantRenderDataOptions,
 ) {
     const sessionId = getGeneratedPlantProfileSessionId();
     if (sessionId !== null) {
@@ -547,6 +590,7 @@ async function requestGeneratedPackedPlantRenderData(
         priority: options.priority,
         signal: options.signal,
         task: {
+            getRuntimeVisible: options.getRuntimeVisible,
             profileSessionId: sessionId,
             workerTask: { ...workerTask, templateKey },
         },
@@ -569,6 +613,7 @@ async function requestGeneratedPackedPlantRenderData(
         }
         throw error;
     } finally {
+        // A subscriber may have reclaimed work from a prior profile session.
         recordSchedulerSnapshot(sessionId);
     }
 }
@@ -600,6 +645,7 @@ export function useGeneratedPackedPlantRenderDataBatch(
     options: Pick<RequestGeneratedPlantRenderDataOptions, 'priority'> = {},
 ) {
     const runtimeVisible = useSceneRuntimeVisible();
+    const { getRuntimeVisible } = useSceneRuntimeVisibility();
     const taskKeys = useMemo(() => tasks.map((task) => task.cacheKey), [tasks]);
     const taskSignature = useMemo(() => JSON.stringify(taskKeys), [taskKeys]);
     const [resultsByKey, setResultsByKey] = useState<
@@ -692,6 +738,7 @@ export function useGeneratedPackedPlantRenderDataBatch(
         let remainingTaskCount = missingTasks.length;
         for (const task of missingTasks) {
             requestGeneratedPackedPlantRenderData(task, {
+                getRuntimeVisible,
                 priority: options.priority,
                 signal: controller.signal,
             })
@@ -739,6 +786,7 @@ export function useGeneratedPackedPlantRenderDataBatch(
 
         return () => controller.abort();
     }, [
+        getRuntimeVisible,
         options.priority,
         retryGeneration,
         runtimeVisible,

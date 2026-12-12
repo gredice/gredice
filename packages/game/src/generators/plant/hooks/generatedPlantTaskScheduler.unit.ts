@@ -67,6 +67,7 @@ test('runs one atomic task at a time by priority and FIFO order', async () => {
         failedTaskCount: 0,
         focusedPromotionCount: 0,
         focusedQueuedTaskCount: 0,
+        inFlightTaskCount: 1,
         inFlightTaskKey: 'focused',
         peakQueuedTaskCount: 3,
         priorityPromotionCount: 0,
@@ -351,4 +352,226 @@ test('queues a fresh same-key request while an abandoned execution aborts', asyn
     assert.equal(await fresh, 'fresh-result');
     assert.equal(executionCount, 2);
     assert.equal(scheduler.snapshot().failedTaskCount, 0);
+});
+
+test('camera changes can reclaim dispatched work by key without retaining the queue', async () => {
+    const first = createDeferred<string>();
+    const controller = new AbortController();
+    const dispatches: string[] = [];
+    const scheduler = new GeneratedPlantTaskScheduler(
+        (task: string, { signal }) => {
+            dispatches.push(task);
+            signal.addEventListener('abort', () => first.reject(signal.reason));
+            return task === 'original' ? first.promise : task;
+        },
+        { keepInFlight: () => true },
+    );
+    const old = ['original', 'queued'].map((task) =>
+        assert.rejects(
+            scheduler.schedule({ key: task, task, signal: controller.signal }),
+            { name: 'AbortError' },
+        ),
+    );
+    await flushSchedulerMicrotasks();
+    controller.abort();
+    await Promise.all(old);
+    const reclaimed = scheduler.schedule({
+        key: 'original',
+        task: 'duplicate',
+    });
+    const normal = scheduler.schedule({ key: 'normal', task: 'normal' });
+    const focus = scheduler.schedule({
+        key: 'focus',
+        task: 'focus',
+        priority: 'focused',
+    });
+    assert.deepEqual(dispatches, ['original']);
+    first.resolve('warm');
+    assert.equal(await reclaimed, 'warm');
+    await Promise.all([normal, focus]);
+    assert.deepEqual(dispatches, ['original', 'focus', 'normal']);
+    assert.equal(scheduler.snapshot().queuedTaskRemovalCount, 1);
+    assert.equal(scheduler.snapshot().deduplicatedSubscriberCount, 1);
+    assert.equal(scheduler.snapshot().activeSubscriberCount, 0);
+});
+
+test('sends first focus result solo, then bounded groups within a session', async () => {
+    const dispatches: string[][] = [];
+    const scheduler = new GeneratedPlantTaskScheduler(
+        (task: string) => {
+            dispatches.push([task]);
+            return task;
+        },
+        {
+            batch: {
+                sameGroup: (a, b) => a[0] === b[0],
+                execute: async (items) => {
+                    dispatches.push(items);
+                    return items;
+                },
+            },
+        },
+    );
+    const keys = ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'b0', 'b1', 'b2'];
+    const normal = scheduler.schedule({ key: 'b3', task: 'b3' });
+    const results = keys.map((key) =>
+        scheduler.schedule({ key, priority: 'focused', task: key }),
+    );
+    assert.deepEqual(await Promise.all(results), keys);
+    assert.equal(await normal, 'b3');
+    assert.deepEqual(dispatches, [
+        ['a0'],
+        ['a1', 'a2', 'a3', 'a4'],
+        ['a5', 'a6'],
+        ['b0'],
+        ['b1', 'b2'],
+        ['b3'],
+    ]);
+    assert.equal(scheduler.snapshot().completedTaskCount, 11);
+    assert.equal(scheduler.snapshot().startedTaskCount, 11);
+});
+
+test('zoom promotions share a bounded message without delaying queued focus or grouping background work', async () => {
+    const dispatches: string[][] = [];
+    const scheduler = new GeneratedPlantTaskScheduler(
+        (task: string) => {
+            dispatches.push([task]);
+            return task;
+        },
+        {
+            batch: {
+                sameGroup: () => true,
+                execute: async (items) => {
+                    dispatches.push(items);
+                    return items;
+                },
+            },
+        },
+    );
+    const zoom = ['a', 'b', 'c', 'd', 'e'].map((task) =>
+        scheduler.schedule({ key: task, task }),
+    );
+    const focus = scheduler.schedule({
+        key: 'focus',
+        task: 'focus',
+        priority: 'focused',
+    });
+    const background = ['f', 'g'].map((task) =>
+        scheduler.schedule({ key: task, task, priority: 'background' }),
+    );
+    await Promise.all([...zoom, focus, ...background]);
+    assert.deepEqual(dispatches, [
+        ['focus'],
+        ['a', 'b', 'c', 'd'],
+        ['e'],
+        ['f'],
+        ['g'],
+    ]);
+});
+
+test('a late focused response discards cancelled members, preserves indices and reports stale work', async () => {
+    const response = createDeferred<string[]>();
+    const controller = new AbortController();
+    let stale = 0;
+    const scheduler = new GeneratedPlantTaskScheduler((task: string) => task, {
+        keepInFlight: () => true,
+        onSettled: () => {
+            stale = scheduler.snapshot().staleResultCount;
+        },
+        batch: {
+            sameGroup: () => true,
+            execute: () => response.promise,
+        },
+    });
+    const focus = (key: string, signal?: AbortSignal) =>
+        scheduler.schedule({ key, task: key, priority: 'focused', signal });
+    const initial = focus('initial');
+    const cancelled = assert.rejects(focus('leaving', controller.signal), {
+        name: 'AbortError',
+    });
+    const retained = focus('staying');
+    await initial;
+    await flushSchedulerMicrotasks();
+    assert.equal(scheduler.snapshot().inFlightTaskCount, 2);
+    controller.abort();
+    await cancelled;
+    response.resolve(['old', 'current']);
+    assert.equal(await retained, 'current');
+    assert.equal(stale, 1);
+    assert.equal(scheduler.snapshot().inFlightTaskKey, null);
+    assert.equal(scheduler.snapshot().failedTaskCount, 0);
+});
+
+test('hiding the scene aborts one grouped dispatch when the last subscriber leaves', async () => {
+    const controller = new AbortController();
+    let visible = true;
+    let stops = 0;
+    const scheduler = new GeneratedPlantTaskScheduler((task: string) => task, {
+        keepInFlight: () => visible,
+        batch: {
+            sameGroup: () => true,
+            execute: (_tasks, signal) =>
+                new Promise<string[]>((_resolve, reject) => {
+                    signal.addEventListener('abort', () => {
+                        stops++;
+                        reject(signal.reason);
+                    });
+                }),
+        },
+    });
+    const initial = scheduler.schedule({
+        key: 'first',
+        task: 'first',
+        priority: 'focused',
+    });
+    const pending = ['one', 'two'].map((task) =>
+        assert.rejects(
+            scheduler.schedule({
+                key: task,
+                task,
+                priority: 'focused',
+                signal: controller.signal,
+            }),
+            { name: 'AbortError' },
+        ),
+    );
+    await initial;
+    await flushSchedulerMicrotasks();
+    visible = false;
+    controller.abort();
+    await Promise.all(pending);
+    assert.equal(stops, 1);
+    assert.equal(scheduler.snapshot().staleResultCount, 2);
+    assert.equal(scheduler.snapshot().failedTaskCount, 0);
+});
+
+test('failed focus group retries each surviving task once and isolates the bad template', async () => {
+    const retries: string[] = [];
+    const scheduler = new GeneratedPlantTaskScheduler(
+        (task: string, { retryAlone }) => {
+            if (retryAlone) retries.push(task);
+            if (task === 'bad') throw new Error('invalid template');
+            return task;
+        },
+        {
+            batch: {
+                sameGroup: () => true,
+                execute: async () => {
+                    throw new Error('worker failed');
+                },
+            },
+        },
+    );
+    const focus = (key: string) =>
+        scheduler.schedule({ key, task: key, priority: 'focused' });
+    const first = focus('first');
+    const bad = assert.rejects(focus('bad'), /invalid template/);
+    const good = focus('good');
+    assert.equal(await first, 'first');
+    await bad;
+    assert.equal(await good, 'good');
+    assert.deepEqual(retries, ['bad', 'good']);
+    assert.equal(scheduler.snapshot().failedTaskCount, 1);
+    assert.equal(scheduler.snapshot().startedTaskCount, 3);
+    assert.equal(scheduler.snapshot().completedTaskCount, 2);
 });

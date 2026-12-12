@@ -2,6 +2,7 @@
 
 import { useFarmNotifications } from '../../app/notifications/notificationsClient';
 import { FarmPrimaryNavigation } from './FarmPrimaryNavigation';
+import { FarmProfileLink } from './FarmProfileLink';
 
 type FarmAuthenticatedNavigationProps = {
     pathname: string;
@@ -17,6 +18,7 @@ export function FarmAuthenticatedNavigation({
         <FarmPrimaryNavigation
             hasUnreadNotifications={hasUnreadNotifications}
             pathname={pathname}
+            profile={<FarmProfileLink sidebar />}
         />
     );
 }

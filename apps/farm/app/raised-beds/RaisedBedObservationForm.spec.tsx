@@ -435,3 +435,40 @@ test('refreshing the plant list preserves selected identity and makes missing pl
     ).toBeDisabled();
     await expect(page.getByLabel('Tekst opažanja')).toHaveValue('Suho tlo.');
 });
+
+test('opening an observation on a selected planting targets the exact crop with camera and gallery choices', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await mount(
+        <RaisedBedObservationForm
+            raisedBedId={498}
+            userId="farmer"
+            plants={plants}
+            initialTarget={plants[1].target}
+        />,
+    );
+    await page.getByRole('button', { name: 'Zabilježi opažanje' }).click();
+    await expect(page.getByLabel('Opažanje za')).toHaveValue(
+        JSON.stringify(plants[1].target),
+    );
+    await expect(
+        page.getByRole('button', { name: 'Uslikaj fotografiju' }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Galerija' })).toBeVisible();
+    await expect(page.getByLabel('Kamera')).toHaveAttribute(
+        'capture',
+        'environment',
+    );
+    await page.getByLabel('Tekst opažanja').fill('Novi cvjetovi.');
+    await page.getByRole('button', { name: 'Pošalji na odobrenje' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(
+        JSON.parse(
+            (await page.evaluate(
+                () => window.observationTest?.submissions?.[0]?.target,
+            )) ?? '{}',
+        ),
+    ).toEqual(plants[1].target);
+});

@@ -8,14 +8,12 @@ import LoginDialog from '../../components/auth/LoginDialog';
 import { auth } from '../../lib/auth/auth';
 import { FarmScheduleDay } from './FarmScheduleDay';
 import { FarmScheduleNavigationFrame } from './FarmScheduleNavigationFrame';
-import { ScheduleDaySummarySection } from './ScheduleDaySummarySection';
-import { ScheduleDaySummarySkeleton } from './ScheduleDaySummarySkeleton';
+import { FarmScheduleSectionSkeleton } from './FarmScheduleSectionSkeleton';
+
 import { ScheduleLabelPrintSection } from './ScheduleLabelPrintSection';
 import {
     getFarmScheduleDayData,
     getFarmScheduleOperationsData,
-    getFarmScheduleOperationsDayData,
-    getFarmSchedulePlantingsDayData,
     getFarmSchedulePlantSorts,
 } from './scheduleData';
 import { FARM_SCHEDULE_TIME_ZONE } from './scheduleShared';
@@ -39,11 +37,13 @@ async function getFarmAuth() {
 async function FarmScheduleContent({
     accountId,
     selectedDateKey,
+    print,
     sessionIncarnation,
     userId,
 }: {
     accountId: string;
     selectedDateKey: string;
+    print: boolean;
     sessionIncarnation: string;
     userId: string;
 }) {
@@ -56,34 +56,19 @@ async function FarmScheduleContent({
         selectedDateKey,
         isToday,
     );
-    const plantingsDayDataPromise = getFarmSchedulePlantingsDayData(
-        userId,
-        selectedDateKey,
-        isToday,
-    );
-    const operationsDayDataPromise = getFarmScheduleOperationsDayData(
-        userId,
-        selectedDateKey,
-        isToday,
-    );
     const operationsDataPromise = getFarmScheduleOperationsData();
     const plantSortsPromise = getFarmSchedulePlantSorts();
     const user = await userPromise;
 
     return (
         <FarmScheduleNavigationFrame
+            userId={userId}
             selectedDateKey={selectedDateKey}
-            summarySlot={
-                <Suspense fallback={<ScheduleDaySummarySkeleton />}>
-                    <ScheduleDaySummarySection
-                        dayDataPromise={dayDataPromise}
-                        operationsDataPromise={operationsDataPromise}
-                    />
-                </Suspense>
-            }
             labelPrintSlot={
                 <Suspense fallback={null}>
                     <ScheduleLabelPrintSection
+                        key={selectedDateKey + String(print)}
+                        defaultOpen={print}
                         dayDataPromise={dayDataPromise}
                         operationsDataPromise={operationsDataPromise}
                         plantSortsPromise={plantSortsPromise}
@@ -92,21 +77,21 @@ async function FarmScheduleContent({
                 </Suspense>
             }
         >
-            <FarmScheduleDay
-                key={selectedDateKey}
-                accountId={accountId}
-                selectedDateKey={selectedDateKey}
-                dayDataPromise={dayDataPromise}
-                plantingsDayDataPromise={plantingsDayDataPromise}
-                operationsDayDataPromise={operationsDayDataPromise}
-                operationsDataPromise={operationsDataPromise}
-                plantSortsPromise={plantSortsPromise}
-                groupPriorityOperations={
-                    user?.farmScheduleGroupedWateringEnabled ?? true
-                }
-                sessionIncarnation={sessionIncarnation}
-                userId={userId}
-            />
+            <Suspense fallback={<FarmScheduleSectionSkeleton />}>
+                <FarmScheduleDay
+                    key={selectedDateKey}
+                    accountId={accountId}
+                    selectedDateKey={selectedDateKey}
+                    dayDataPromise={dayDataPromise}
+                    operationsDataPromise={operationsDataPromise}
+                    plantSortsPromise={plantSortsPromise}
+                    groupPriorityOperations={
+                        user?.farmScheduleGroupedWateringEnabled ?? true
+                    }
+                    sessionIncarnation={sessionIncarnation}
+                    userId={userId}
+                />
+            </Suspense>
         </FarmScheduleNavigationFrame>
     );
 }
@@ -114,9 +99,9 @@ async function FarmScheduleContent({
 export default async function FarmSchedulePage({
     searchParams,
 }: {
-    searchParams: Promise<{ date?: string }>;
+    searchParams: Promise<{ date?: string; print?: string }>;
 }) {
-    const { date: dateParam } = await searchParams;
+    const { date: dateParam, print } = await searchParams;
     const selectedDateKey = parseDateParam(dateParam);
     const authContext = await getFarmAuth();
 
@@ -124,6 +109,7 @@ export default async function FarmSchedulePage({
         <div className="min-h-[100dvh] w-full bg-background">
             {authContext ? (
                 <FarmScheduleContent
+                    print={print === '1'}
                     accountId={authContext.accountId}
                     selectedDateKey={selectedDateKey}
                     sessionIncarnation={authContext.sessionIncarnation}

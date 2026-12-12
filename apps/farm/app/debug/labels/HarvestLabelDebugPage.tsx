@@ -7,11 +7,13 @@ import {
     type HarvestLabelData,
 } from '@gredice/label-printer';
 import { Button } from '@gredice/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
+import { Card, CardContent, CardHeader } from '@gredice/ui/Card';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useState } from 'react';
+import { FarmPage } from '../../../components/FarmPage';
+import { FarmPageHeader } from '../../../components/FarmPageHeader';
 import { HomeButton } from '../../../components/HomeButton';
 import { HarvestLabelPreviewCanvas } from '../../../components/labels/HarvestLabelPreviewCanvas';
 import { DebugFieldLabel } from './DebugFieldLabel';
@@ -80,22 +82,29 @@ export function HarvestLabelDebugPage() {
 
     return (
         <div className="min-h-[100dvh] w-full bg-background">
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4">
-                <Row spacing={4} justifyContent="space-between">
-                    <Row spacing={2} className="items-start">
-                        <HomeButton />
-                    </Row>
-                    <Button variant="outlined" href="/schedule">
-                        Otvori raspored
-                    </Button>
-                </Row>
-
+            <FarmPage className="pt-4">
+                <FarmPageHeader
+                    title="Pregled etiketa za berbu"
+                    back={<HomeButton className="-ml-2" />}
+                    actions={
+                        <Button
+                            className="rounded-xl"
+                            size="lg"
+                            variant="outlined"
+                            href="/schedule"
+                        >
+                            Otvori raspored
+                        </Button>
+                    }
+                />
                 <div className="grid gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-                    <Stack spacing={8}>
-                        <Card>
+                    <Stack spacing={4} className="min-w-0">
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
                                 <Stack spacing={2}>
-                                    <CardTitle>Sadržaj etikete</CardTitle>
+                                    <h2 className="farm-section-title">
+                                        Sadržaj etikete
+                                    </h2>
                                     <Typography className="text-sm text-muted-foreground">
                                         Mijenjaj podatke operacije i odmah vidi
                                         kako će izgledati generirana etiketa.
@@ -219,10 +228,12 @@ export function HarvestLabelDebugPage() {
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
                                 <Stack spacing={2}>
-                                    <CardTitle>Fiksni profil ispisa</CardTitle>
+                                    <h2 className="farm-section-title">
+                                        Fiksni profil ispisa
+                                    </h2>
                                     <Typography className="text-sm text-muted-foreground">
                                         Farma koristi samo profil{' '}
                                         {HARVEST_LABEL_PRINT_TASK_TYPE} s
@@ -278,11 +289,13 @@ export function HarvestLabelDebugPage() {
                         </Card>
                     </Stack>
 
-                    <Stack spacing={8}>
-                        <Card>
+                    <Stack spacing={4} className="min-w-0">
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
                                 <Stack spacing={2}>
-                                    <CardTitle>Pregled etikete</CardTitle>
+                                    <h2 className="farm-section-title">
+                                        Pregled etikete
+                                    </h2>
                                     <Typography className="text-sm text-muted-foreground">
                                         Trenutni canvas: {canvasSize.width} ×{' '}
                                         {canvasSize.height} px, što odgovara
@@ -362,9 +375,11 @@ export function HarvestLabelDebugPage() {
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
-                                <CardTitle>Trenutna konfiguracija</CardTitle>
+                                <h2 className="farm-section-title">
+                                    Trenutna konfiguracija
+                                </h2>
                             </CardHeader>
                             <CardContent>
                                 <pre className="overflow-auto rounded-lg border bg-muted/30 p-4 text-xs leading-6 text-foreground">
@@ -384,7 +399,7 @@ export function HarvestLabelDebugPage() {
                         </Card>
                     </Stack>
                 </div>
-            </div>
+            </FarmPage>
         </div>
     );
 }

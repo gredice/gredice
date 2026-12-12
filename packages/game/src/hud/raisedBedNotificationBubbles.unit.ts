@@ -24,6 +24,6 @@ test('anchors one notification at the midpoint of a single 1x2 raised-bed block'
 
     assert.deepEqual(
         getRaisedBedNotificationAnchor(getLocalSandboxBlockData(), garden, 17),
-        [0.5, 2.65, 3],
+        { block: raisedBedWest, position: [0.5, 1.5, 3] },
     );
 });

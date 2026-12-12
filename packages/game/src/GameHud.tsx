@@ -216,7 +216,7 @@ export function GameHud({
                 data-game-hud-top-left
                 inert={packLayoutActive || blockExpandActive ? true : undefined}
                 className={cx(
-                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-3 [&>*:first-child]:mb-1',
+                    'pointer-events-none [&>*]:pointer-events-auto absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-3 [&>*:first-child]:mb-1',
                     gameHudEntranceClassName,
                     'motion-safe:slide-in-from-left-4',
                 )}
@@ -312,7 +312,7 @@ export function GameHud({
             <div
                 data-game-hud-top-right
                 className={cx(
-                    'absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[calc(var(--game-safe-area-right,0px)+0.5rem)] flex items-end flex-col-reverse gap-3 md:flex-row md:items-center',
+                    'pointer-events-none [&>*]:pointer-events-auto absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[calc(var(--game-safe-area-right,0px)+0.5rem)] flex items-end flex-col-reverse gap-3 md:flex-row md:items-center',
                     gameHudEntranceClassName,
                     'motion-safe:slide-in-from-right-4',
                 )}

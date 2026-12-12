@@ -1,67 +1,59 @@
 import {
-    getRaisedBedFieldGroups,
-    plantFieldStatusLabel,
-} from '@gredice/js/plants';
-import {
+    type ApprovalRequest,
     type EntityStandardized,
     type getFarmUserRaisedBeds,
     getRaisedBedPlantOccupancy,
+    isRaisedBedPlantInGreenhouse,
 } from '@gredice/storage';
+import { getPendingPlantStateRequestStatus } from './[raisedBedId]/plantStatusRequests';
+import { getPlantPreview } from './plantPresentation';
+import { isPlannedSowing } from './plantTasks';
 import { getRaisedBedPositionIndexesDescending } from './raisedBedPositionOrder';
 
 type FarmRaisedBed = Awaited<ReturnType<typeof getFarmUserRaisedBeds>>[number];
 
 export function getFieldPreviews(
     raisedBed: FarmRaisedBed,
-    sorts: EntityStandardized[] | null | undefined,
+    sorts: Map<number, EntityStandardized>,
+    requests: ApprovalRequest[],
+    operationCount: number,
+    offset: number,
 ) {
-    const plantSortsById = new Map<number, EntityStandardized>();
-    if (sorts) {
-        for (const sort of sorts) {
-            plantSortsById.set(sort.id, sort);
-        }
-    }
-
-    const plants = getRaisedBedPlantOccupancy(raisedBed);
+    const occupancy = getRaisedBedPlantOccupancy(raisedBed);
+    const plants = occupancy.map((plant) => ({
+        ...getPlantPreview(
+            plant,
+            sorts.get(plant.plantSortId),
+            isRaisedBedPlantInGreenhouse(plant),
+            offset,
+        ),
+        requestedStatus: getPendingPlantStateRequestStatus(
+            requests,
+            raisedBed.id,
+            plant,
+        ),
+    }));
+    const recorded = new Set(
+        raisedBed.fields.map((field) => field.positionIndex + offset),
+    );
     const positions = getRaisedBedPositionIndexesDescending([
-        ...raisedBed.fields.map((field) => field.positionIndex),
+        ...recorded,
         ...plants.flatMap((plant) =>
             plant.positionNumbers.map((position) => position - 1),
         ),
     ]);
-    return getRaisedBedFieldGroups(positions, plants).map((group) => {
+    const fields = positions.map((index) => {
         const occupants = plants.filter((plant) =>
-            plant.positionNumbers.some((position) =>
-                group.positionNumbers.includes(position),
-            ),
+            plant.positionNumbers.includes(index + 1),
         );
-        const fieldLabel = `${group.positionNumbers.length === 1 ? 'Polje' : 'Polja'} ${group.positionNumbers.join(', ')}`;
         return {
-            ...group,
-            key: `positions-${group.positionNumbers.join('-')}`,
-            hasPlant: occupants.length > 0,
-            label: occupants.length
-                ? `${fieldLabel} · ${occupants
-                      .map((plant) => {
-                          const sort = plantSortsById.get(plant.plantSortId);
-                          return (
-                              sort?.information?.label ??
-                              sort?.information?.name ??
-                              `Sorta #${plant.plantSortId}`
-                          );
-                      })
-                      .join(', ')}`
-                : `${fieldLabel} prazno`,
-            plants: occupants.map((plant) => ({
-                key: plant.key,
-                plantSort: plantSortsById.get(plant.plantSortId),
-                positionNumbers: plant.positionNumbers,
-                plantCount: plant.planting?.plantCount,
-                status: plant.plantStatus,
-                statusLabel: plant.plantStatus
-                    ? plantFieldStatusLabel(plant.plantStatus).shortLabel
-                    : null,
-            })),
+            position: index + 1,
+            missing: !recorded.has(index) && occupants.length === 0,
+            plants: occupants,
         };
     });
+    return {
+        fields,
+        taskCount: operationCount + occupancy.filter(isPlannedSowing).length,
+    };
 }

@@ -4,7 +4,6 @@ import type { EntityStandardized } from '@gredice/storage';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Modal } from '@gredice/ui/Modal';
-import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { upload } from '@vercel/blob/client';
@@ -18,14 +17,19 @@ import {
     refreshFarmScheduleAfterSubmission,
     validateFarmOperationUploadTarget,
 } from './actions';
+import { type FarmTaskSummary, useCloseFarmTask } from './FarmTaskDetail';
+import { FarmTaskResultActions } from './FarmTaskResultActions';
+import { FarmTaskSummaryCard } from './FarmTaskSummaryCard';
 import {
     getFarmOperationCompletionImageFileError,
     getFarmOperationCompletionImagePathPrefix,
     getFarmOperationCompletionSubmissionImagePath,
     MAX_FARM_OPERATION_COMPLETION_IMAGE_COUNT,
 } from './operationCompletionProof';
+import { ScheduleDialogFooter } from './ScheduleDialogFooter';
 import { ScheduleTaskCompletionButton } from './ScheduleTaskCompletionButton';
 import {
+    getOperationProofLabel,
     getScheduleOperationCompletionRequirements,
     getScheduleOperationCompletionRequirementsFingerprint,
     isScheduleOperationRequirementVisible,
@@ -34,11 +38,14 @@ import { getScheduleOperationProofRequirementsId } from './scheduleTaskIds';
 import {
     getScheduleTaskCompletionSuccessMessage,
     type ScheduleTaskSubmissionFailure,
+    type ScheduleTaskSubmissionState,
 } from './scheduleTaskSubmissionResult';
+import { TaskPhotoButtons } from './TaskPhotoButtons';
 import {
     type OperationCompletionDraftSaveState,
     useOperationCompletionDraft,
 } from './useOperationCompletionDraft';
+import { useSubmissionOffline } from './useSubmissionOffline';
 
 type UploadItemStatus = 'pending' | 'uploading' | 'uploaded' | 'failed';
 
@@ -148,9 +155,9 @@ function getUploadItemStatusLabel(uploadItem: UploadItem) {
 function getUploadItemStatusClassName(uploadItem: UploadItem) {
     switch (uploadItem.status) {
         case 'uploaded':
-            return 'text-green-600';
+            return 'text-green-700 dark:text-green-300';
         case 'failed':
-            return 'text-red-600';
+            return 'text-red-700 dark:text-red-300';
         default:
             return 'text-muted-foreground';
     }
@@ -176,6 +183,7 @@ interface CompleteOperationModalProps {
     operationId: number;
     sessionIncarnation: string;
     label: string;
+    summary?: FarmTaskSummary;
     conditions?: EntityStandardized['conditions'];
     defaultOpen?: boolean;
     userId: string;
@@ -188,6 +196,7 @@ export function CompleteOperationModal({
     operationId,
     sessionIncarnation,
     label,
+    summary,
     conditions,
     defaultOpen = false,
     userId,
@@ -196,12 +205,16 @@ export function CompleteOperationModal({
     const [isOpen, setIsOpen] = useState(defaultOpen);
     const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
     const [notes, setNotes] = useState('');
+    const closeTask = useCloseFarmTask();
+    const offline = useSubmissionOffline(isOpen);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [requiresRefresh, setRequiresRefresh] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
-    const [successNeedsScheduleRefresh, setSuccessNeedsScheduleRefresh] =
-        useState(false);
+    const [receiptState, setReceiptState] = useState<Exclude<
+        ScheduleTaskSubmissionState,
+        'blocked'
+    > | null>(null);
     const [imageSelectionMessage, setImageSelectionMessage] = useState<
         string | null
     >(null);
@@ -368,7 +381,7 @@ export function CompleteOperationModal({
 
     const resetCompletedDraft = () => {
         setSuccessMessage(null);
-        setSuccessNeedsScheduleRefresh(false);
+        setReceiptState(null);
         setErrorMessage(null);
         setRequiresRefresh(false);
         setImageSelectionMessage(null);
@@ -387,7 +400,8 @@ export function CompleteOperationModal({
     };
 
     const finishSuccess = () => {
-        const shouldRefreshSchedule = successNeedsScheduleRefresh;
+        closeTask?.();
+        const shouldRefreshSchedule = receiptState !== null;
         resetCompletedDraft();
         setIsOpen(false);
         if (shouldRefreshSchedule) {
@@ -527,7 +541,7 @@ export function CompleteOperationModal({
         const extension = uploadItem.file.name.includes('.')
             ? uploadItem.file.name.slice(uploadItem.file.name.lastIndexOf('.'))
             : '';
-        let lastErrorMessage = 'Spremanje slike nije uspjelo.';
+        let lastErrorMessage = 'Spremanje fotografije nije uspjelo.';
 
         const markUploaded = (url: string, attempt: number) => {
             updateUploadItem(uploadItem.id, (currentUploadItem) => ({
@@ -625,14 +639,16 @@ export function CompleteOperationModal({
                     multipart:
                         uploadItem.file.size > MULTIPART_UPLOAD_THRESHOLD_BYTES,
                     onUploadProgress: ({ percentage }) => {
-                        updateUploadItem(
-                            uploadItem.id,
-                            (currentUploadItem) => ({
-                                ...currentUploadItem,
-                                progress: clampUploadProgress(percentage),
-                                status: 'uploading',
-                                attempts: attempt,
-                            }),
+                        // The uploader may deliver its final throttled event after
+                        // the server rejected the image or a new attempt started.
+                        updateUploadItem(uploadItem.id, (current) =>
+                            current.status === 'uploading' &&
+                            current.attempts === attempt
+                                ? {
+                                      ...current,
+                                      progress: clampUploadProgress(percentage),
+                                  }
+                                : current,
                         );
                     },
                 });
@@ -716,7 +732,7 @@ export function CompleteOperationModal({
                     setSuccessMessage(
                         `Radnja „${label}” sigurno je spremljena samo na ovom uređaju. Poslat će se kada ponovno otvoriš aplikaciju uz internetsku vezu.`,
                     );
-                    setSuccessNeedsScheduleRefresh(false);
+                    setReceiptState(null);
                     return;
                 }
 
@@ -758,7 +774,7 @@ export function CompleteOperationModal({
                     }
                     if (!uploadResult.url) {
                         setErrorMessage(
-                            'Neke slike nisu učitane. Neuspjele stavke možete pokušati ponovno bez ponovnog odabira.',
+                            'Neke fotografije nisu učitane. Pokušaj ponovno bez ponovnog odabira.',
                         );
                         requestAnimationFrame(() => errorRef.current?.focus());
                         return;
@@ -803,7 +819,7 @@ export function CompleteOperationModal({
                     state: result.state,
                 }),
             );
-            setSuccessNeedsScheduleRefresh(true);
+            setReceiptState(result.state);
         } catch (error) {
             console.error('Error completing operation:', error);
             setErrorMessage(
@@ -823,20 +839,19 @@ export function CompleteOperationModal({
         window.location.reload();
     };
 
-    const imageRequirementText = attachImages
-        ? attachImagesRequired
-            ? 'Slike su obavezne za završetak.'
-            : 'Slike su opcionalne za završetak.'
-        : null;
-    const notesRequirementText = attachNotes
-        ? attachNotesRequired
-            ? 'Napomena je obavezna za završetak.'
-            : 'Napomena je opcionalna za završetak.'
-        : null;
+    const imageRequirementText = getOperationProofLabel(
+        'images',
+        requirements.images,
+    );
+    const notesRequirementText = getOperationProofLabel(
+        'notes',
+        requirements.notes,
+    );
 
     return (
         <Modal
             title="Potvrda završetka radnje"
+            className="md:rounded-2xl [&_.gredice-button]:rounded-xl"
             dismissible={!isSubmitting}
             open={isOpen}
             onOpenChange={handleOpenChange}
@@ -850,9 +865,34 @@ export function CompleteOperationModal({
         >
             {successMessage && currentQueueState !== 'server_confirmed' ? (
                 <Stack spacing={4}>
-                    <h2 className="text-lg font-semibold">Radnja spremljena</h2>
-                    <Alert color="success" role="status">
-                        {successMessage}
+                    <h2 className="farm-dialog-title">
+                        {receiptState === 'completed'
+                            ? 'Potvrđeno'
+                            : receiptState === 'pendingVerification'
+                              ? 'Čeka potvrdu'
+                              : currentQueueState === 'syncing'
+                                ? 'Šalje se'
+                                : currentQueueState === 'failed'
+                                  ? 'Slanje nije uspjelo'
+                                  : 'Čeka slanje'}
+                    </h2>
+                    {summary && (
+                        <FarmTaskSummaryCard label={label} summary={summary} />
+                    )}
+                    <Alert
+                        color={
+                            receiptState === 'completed'
+                                ? 'success'
+                                : currentQueueState === 'failed'
+                                  ? 'danger'
+                                  : 'info'
+                        }
+                        role="status"
+                    >
+                        {currentQueueState === 'failed' &&
+                        currentQueueFailureMessage
+                            ? currentQueueFailureMessage
+                            : successMessage}
                     </Alert>
                     {localDraftCleanupWarning ? (
                         <Alert color="warning" role="status">
@@ -861,22 +901,15 @@ export function CompleteOperationModal({
                             ponovnog otvaranja zadatka.
                         </Alert>
                     ) : null}
-                    <Button
-                        fullWidth
-                        onClick={finishSuccess}
-                        size="lg"
-                        type="button"
-                        variant="solid"
-                    >
-                        U redu
-                    </Button>
+                    <FarmTaskResultActions
+                        taskId={summary?.taskId}
+                        onFinish={finishSuccess}
+                    />
                 </Stack>
             ) : (
                 <Stack spacing={4}>
-                    <Typography>
-                        Jeste li sigurni da želite označiti operaciju kao
-                        završenu: <strong>{label}</strong>?
-                    </Typography>
+                    <h2 className="farm-dialog-title">Dovrši radnju</h2>
+                    <FarmTaskSummaryCard label={label} summary={summary} />
                     {localDraft.gate.kind === 'checking' ? (
                         <Stack spacing={2}>
                             <Alert color="info" role="status">
@@ -932,7 +965,7 @@ export function CompleteOperationModal({
                         <Alert
                             color={
                                 currentQueueState === 'failed'
-                                    ? 'warning'
+                                    ? 'danger'
                                     : 'info'
                             }
                             data-operation-completion-queue-gate
@@ -959,7 +992,7 @@ export function CompleteOperationModal({
                                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                     <Button
                                         fullWidth
-                                        href="/settings#sinkronizacija-radnji"
+                                        href="/sync"
                                         size="lg"
                                         type="button"
                                         variant="solid"
@@ -982,7 +1015,11 @@ export function CompleteOperationModal({
                     {localDraft.gate.kind === 'server_confirmed' ||
                     currentQueueState === 'server_confirmed' ? (
                         <Alert
-                            color="success"
+                            color={
+                                currentQueueServerState === 'completed'
+                                    ? 'success'
+                                    : 'info'
+                            }
                             data-operation-completion-server-receipt
                             role="status"
                         >
@@ -995,7 +1032,10 @@ export function CompleteOperationModal({
                                         {currentQueueServerState ===
                                         'pendingVerification'
                                             ? 'Poslužitelj je potvrdio primitak, a radnja sada čeka provjeru.'
-                                            : 'Poslužitelj je potvrdio dovršetak radnje.'}
+                                            : currentQueueServerState ===
+                                                'completed'
+                                              ? 'Poslužitelj je potvrdio dovršetak radnje.'
+                                              : 'Osvježi raspored za trenutačni status radnje.'}
                                     </Typography>
                                 </div>
                                 <Button
@@ -1141,7 +1181,10 @@ export function CompleteOperationModal({
                     {!localDraftBlocksEditing && attachImages && (
                         <Stack spacing={2}>
                             {imageRequirementText && (
-                                <Typography level="body2" className="italic">
+                                <Typography
+                                    level="body2"
+                                    className="font-semibold"
+                                >
                                     {imageRequirementText}
                                 </Typography>
                             )}
@@ -1161,27 +1204,12 @@ export function CompleteOperationModal({
                                 className="hidden"
                                 onChange={handleFileChange}
                             />
-                            <Button
-                                data-operation-draft-focus-target={operationId}
-                                variant="outlined"
-                                type="button"
-                                onClick={() => cameraInputRef.current?.click()}
+                            <TaskPhotoButtons
                                 disabled={isSubmitting || imageLimitReached}
-                                size="lg"
-                            >
-                                Uslikaj fotografiju
-                            </Button>
-                            <Button
-                                variant="outlined"
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={isSubmitting || imageLimitReached}
-                                size="lg"
-                            >
-                                {uploadItems.length > 0
-                                    ? 'Dodaj još slika'
-                                    : 'Dodaj slike'}
-                            </Button>
+                                focusTarget={operationId}
+                                onCamera={() => cameraInputRef.current?.click()}
+                                onGallery={() => fileInputRef.current?.click()}
+                            />
                             {uploadItems.length > 0 && (
                                 <Typography level="body2">
                                     Odabrano {uploadItems.length} od najviše{' '}
@@ -1215,7 +1243,7 @@ export function CompleteOperationModal({
                                             <div
                                                 data-operation-upload-item
                                                 key={uploadItem.id}
-                                                className="rounded-md border px-3 py-2"
+                                                className="farm-panel px-3 py-2"
                                             >
                                                 <div className="flex items-start justify-between gap-3">
                                                     <div className="min-w-0 flex-1">
@@ -1295,7 +1323,7 @@ export function CompleteOperationModal({
                             )}
                             {isSubmitting && (
                                 <Typography level="body2">
-                                    Učitavanje slika u tijeku...
+                                    Učitavanje fotografija…
                                 </Typography>
                             )}
                         </Stack>
@@ -1304,7 +1332,7 @@ export function CompleteOperationModal({
                         <Stack spacing={2}>
                             {notesRequirementText && (
                                 <label
-                                    className="text-sm italic"
+                                    className="text-sm font-semibold"
                                     htmlFor={notesInputId}
                                 >
                                     {notesRequirementText}
@@ -1320,8 +1348,8 @@ export function CompleteOperationModal({
                                     setNotes(event.target.value);
                                     clearRetryableError();
                                 }}
-                                placeholder="Upišite napomenu o završetku..."
-                                className="w-full resize-none rounded-md border border-input bg-field px-3 py-2 text-base focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                                placeholder="Upiši napomenu o završetku…"
+                                className="farm-field resize-y"
                                 rows={3}
                                 maxLength={MAX_COMPLETION_NOTES_LENGTH}
                                 disabled={isSubmitting}
@@ -1356,11 +1384,14 @@ export function CompleteOperationModal({
                                     )}
                                 </Alert>
                             ) : null}
-                            <Row
-                                spacing={2}
-                                justifyContent="end"
-                                className="flex-wrap gap-y-2"
-                            >
+                            {offline && (
+                                <Alert color="warning" role="status">
+                                    {completionSync?.mode === 'enabled'
+                                        ? 'Radnja će čekati slanje na ovom uređaju.'
+                                        : 'Za slanje ove radnje potrebna je internetska veza.'}
+                                </Alert>
+                            )}
+                            <ScheduleDialogFooter buttons>
                                 <Button
                                     variant="outlined"
                                     onClick={() => handleOpenChange(false)}
@@ -1379,6 +1410,9 @@ export function CompleteOperationModal({
                                     }
                                     disabled={
                                         isSubmitting ||
+                                        (offline &&
+                                            completionSync?.mode !==
+                                                'enabled') ||
                                         (attachImagesRequired &&
                                             uploadItems.length === 0) ||
                                         notesRequiredMissing
@@ -1393,12 +1427,15 @@ export function CompleteOperationModal({
                                         ? 'Osvježi zadatke'
                                         : hasFailedUploads || errorMessage
                                           ? 'Pokušaj ponovno'
-                                          : 'Potvrdi'}
+                                          : offline &&
+                                              completionSync?.mode === 'enabled'
+                                            ? 'Spremi za slanje'
+                                            : 'Potvrdi'}
                                 </Button>
-                            </Row>
+                            </ScheduleDialogFooter>
                             <Typography
                                 aria-live="polite"
-                                className="text-center text-muted-foreground"
+                                className="text-center text-muted-foreground empty:hidden"
                                 data-operation-draft-status
                                 level="body3"
                             >
@@ -1409,7 +1446,7 @@ export function CompleteOperationModal({
                                       ? 'Spremam lokalnu skicu…'
                                       : localDraft.saveState.kind === 'saved'
                                         ? 'Spremljeno samo na ovom uređaju — radnja još nije dovršena.'
-                                        : 'Napomena i fotografije spremaju se samo na ovom uređaju. Radnja nije dovršena dok je ne potvrdiš.'}
+                                        : null}
                             </Typography>
                         </>
                     ) : null}

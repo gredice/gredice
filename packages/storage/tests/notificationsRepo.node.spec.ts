@@ -1279,7 +1279,7 @@ test('notification center uses one account-safe globally ordered page', async ()
     assert.equal(returnedIds.has(foreignUserNotificationId), false);
 });
 
-test('garden raised-bed notifications are unread, target-scoped, and select one deterministic winner per bed', async () => {
+test('garden raised-bed notifications are unread, target-scoped, and return all eligible items in deterministic order', async () => {
     createTestDb();
     const farmId = await ensureFarmId();
     const userId = await createUserWithPassword(
@@ -1422,7 +1422,7 @@ test('garden raised-bed notifications are unread, target-scoped, and select one 
 
     assert.deepEqual(
         result.map(({ id }) => id),
-        [visibleIds.newestZ],
+        [visibleIds.newestZ, visibleIds.newestA, visibleIds.older],
     );
 });
 
@@ -1526,7 +1526,15 @@ test('garden raised-bed notifications select visual kind before priority and rec
 
     assert.deepEqual(
         result.map(({ id }) => id),
-        [ids.fullBed],
+        [
+            ids.fullBed,
+            ids.fieldPhoto,
+            ids.legacyImageHigh,
+            ids.legacyImageLow,
+            ids.legacyIcon,
+            ids.text,
+            ids.blankPhoto,
+        ],
     );
 });
 
@@ -1681,7 +1689,7 @@ test('garden raised-bed notifications select field updates before operation text
 
     assert.deepEqual(
         result.map(({ id }) => id),
-        [`${idPrefix}-plant`],
+        [`${idPrefix}-plant`, `${idPrefix}-operation`],
     );
 });
 
@@ -1735,10 +1743,16 @@ test('garden raised-bed notifications select per-bed winners before the response
         userId: 'account-wide-notification-reader',
     });
 
+    assert.equal(result.length, maxGardenRaisedBedNotifications);
     assert.deepEqual(
-        result.map(({ id }) => id),
-        [`${idPrefix}-dominant-0500`, `${idPrefix}-secondary`],
+        result.slice(0, 3).map(({ id }) => id),
+        [
+            `${idPrefix}-dominant-0500`,
+            `${idPrefix}-secondary`,
+            `${idPrefix}-dominant-0499`,
+        ],
     );
+    assert.equal(result.at(-1)?.id, `${idPrefix}-dominant-0002`);
 });
 
 test('garden raised-bed notifications cap distinct bed winners at the safe maximum', async () => {

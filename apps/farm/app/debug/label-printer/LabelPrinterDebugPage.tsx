@@ -8,12 +8,14 @@ import {
 } from '@gredice/label-printer';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
+import { Card, CardContent, CardHeader } from '@gredice/ui/Card';
 import { Progress } from '@gredice/ui/Progress';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useEffect, useRef, useState } from 'react';
+import { FarmPage } from '../../../components/FarmPage';
+import { FarmPageHeader } from '../../../components/FarmPageHeader';
 import { HomeButton } from '../../../components/HomeButton';
 import { FieldOperationLabelPreviewCanvas } from '../../../components/labels/FieldOperationLabelPreviewCanvas';
 import { HarvestLabelPreviewCanvas } from '../../../components/labels/HarvestLabelPreviewCanvas';
@@ -218,20 +220,29 @@ export function LabelPrinterDebugPage() {
 
     return (
         <div className="min-h-[100dvh] w-full bg-background">
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4">
-                <Row spacing={4} justifyContent="space-between">
-                    <HomeButton />
-                    <Button variant="outlined" href="/debug/labels">
-                        Pregled etiketa
-                    </Button>
-                </Row>
-
+            <FarmPage className="pt-4">
+                <FarmPageHeader
+                    title="Testiranje pisača etiketa"
+                    back={<HomeButton className="-ml-2" />}
+                    actions={
+                        <Button
+                            className="rounded-xl"
+                            size="lg"
+                            variant="outlined"
+                            href="/debug/labels"
+                        >
+                            Pregled etiketa
+                        </Button>
+                    }
+                />
                 <div className="grid gap-4 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
-                    <Stack spacing={8}>
-                        <Card>
+                    <Stack spacing={4} className="min-w-0">
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
                                 <Stack spacing={2}>
-                                    <CardTitle>Pisač</CardTitle>
+                                    <h2 className="farm-section-title">
+                                        Pisač
+                                    </h2>
                                     <Typography className="text-sm text-muted-foreground">
                                         Poveži Niimbot pisač preko Web
                                         Bluetootha i provjeri stanje koje
@@ -332,10 +343,12 @@ export function LabelPrinterDebugPage() {
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
                                 <Stack spacing={2}>
-                                    <CardTitle>Napredak ispisa</CardTitle>
+                                    <h2 className="farm-section-title">
+                                        Napredak ispisa
+                                    </h2>
                                     <Typography className="text-sm text-muted-foreground">
                                         Vrijednosti dolaze iz događaja
                                         printprogress tijekom ispisa.
@@ -383,11 +396,13 @@ export function LabelPrinterDebugPage() {
                         </Card>
                     </Stack>
 
-                    <Stack spacing={8}>
-                        <Card>
+                    <Stack spacing={4} className="min-w-0">
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
                                 <Stack spacing={2}>
-                                    <CardTitle>Probni ispis</CardTitle>
+                                    <h2 className="farm-section-title">
+                                        Probni ispis
+                                    </h2>
                                     <Typography className="text-sm text-muted-foreground">
                                         Profil {HARVEST_LABEL_PRINT_TASK_TYPE},
                                         etiketa{' '}
@@ -548,10 +563,12 @@ export function LabelPrinterDebugPage() {
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
                                 <Row justifyContent="space-between">
-                                    <CardTitle>Dnevnik događaja</CardTitle>
+                                    <h2 className="farm-section-title">
+                                        Dnevnik događaja
+                                    </h2>
                                     <Button
                                         variant="plain"
                                         size="sm"
@@ -595,9 +612,11 @@ export function LabelPrinterDebugPage() {
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="min-w-0 rounded-2xl">
                             <CardHeader>
-                                <CardTitle>Trenutno stanje</CardTitle>
+                                <h2 className="farm-section-title">
+                                    Trenutno stanje
+                                </h2>
                             </CardHeader>
                             <CardContent>
                                 <pre className="overflow-auto rounded-lg border bg-muted/30 p-4 text-xs leading-6 text-foreground">
@@ -607,7 +626,7 @@ export function LabelPrinterDebugPage() {
                         </Card>
                     </Stack>
                 </div>
-            </div>
+            </FarmPage>
         </div>
     );
 }

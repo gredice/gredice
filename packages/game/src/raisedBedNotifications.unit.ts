@@ -8,6 +8,7 @@ import {
     raisedBedPhotoCompletedNotificationType,
 } from '@gredice/js/notifications';
 import {
+    groupRaisedBedGardenNotifications,
     type RaisedBedGardenNotification,
     raisedBedNotificationDisplayContent,
     selectRaisedBedGardenNotifications,
@@ -48,6 +49,43 @@ function notification(
         ...overrides,
     };
 }
+
+it('keeps every eligible notification in one ordered gallery per bed', () => {
+    const groups = groupRaisedBedGardenNotifications({
+        gardenId: 8,
+        raisedBedIds: [18, 17, 18, 19],
+        notifications: [
+            notification({
+                id: 'operation',
+                type: operationCompletedNotificationType,
+            }),
+            notification({
+                id: 'icon',
+                priority: 'high',
+                iconUrl: '/icon.webp',
+            }),
+            notification({ id: 'other-bed', raisedBedId: 18 }),
+            notification({ id: 'image', imageUrl: '/image.webp' }),
+            notification({
+                id: 'bed-photo',
+                type: raisedBedPhotoCompletedNotificationType,
+                imageUrl: '/bed.webp',
+            }),
+            notification({ id: 'read', readAt: baseTimestamp }),
+            notification({ id: 'foreign', gardenId: 12 }),
+        ],
+    });
+    assert.deepEqual(
+        groups.map(({ raisedBedId, notifications }) => [
+            raisedBedId,
+            notifications.map(({ id }) => id),
+        ]),
+        [
+            [18, ['other-bed']],
+            [17, ['bed-photo', 'image', 'icon', 'operation']],
+        ],
+    );
+});
 
 describe('selectRaisedBedGardenNotifications', () => {
     it('classifies eligible raised-bed notifications into visual priority kinds', () => {

@@ -57,5 +57,5 @@ test('renders one logical 2 by 2 planting with all membership fields and five mi
     ).toBeVisible();
     await expect(component.getByText('Polja 1, 2, 4, 5')).toBeVisible();
     await expect(component.getByText('5 min')).toBeVisible();
-    await expect(component.getByText('Nije dodijeljeno')).toBeVisible();
+    await expect(component.getByText('Bez dodjele')).toBeVisible();
 });

@@ -2,7 +2,7 @@
 
 The contained runtime effects are now documented in [seasonal effects](game-seasonal-effects.md#contained-warm-prop-effects-4980). The asset review and captures below preserve the dormant base appearance using `Environment.noWarmProps`.
 
-Implementation for [#4960](https://github.com/gredice/gredice/issues/4960), release **C / seasonal expansion**. `ChestnutRoastingCart` is an original Kestenijada decoration with a roasting pan, two composed paper servings and a festive sign. Publication remains under #5000.
+Implementation for [#4960](https://github.com/gredice/gredice/issues/4960), release **C / seasonal expansion**. `ChestnutRoastingCart` is an original Kestenijada decoration with a roasting pan, two composed paper servings and a festive sign. [Catalogue entry 878](https://www.gredice.com/blokovi/kolica-s-pecenim-kestenima) went live on 12 December 2026. See the [release checks](autumn-release-2026/2026-12-12-qa/follow-up.md).
 
 ![Chestnut gathering beside the planted bed](chestnut-cart-2026/day-0.png)
 
@@ -16,7 +16,7 @@ Two baked vertex-colour material roles separate wood/paper (satin roughness 0.55
 
 ## Catalogue and clearances
 
-**Kolica s pečenim kestenima**, proposed **110 sunflowers**, is a nonstackable decoration. Shared Croatian metadata drives the picker, sandbox and draft importer. Both support cells must exist, be compatible, clear and at the same height. The cart cannot be put on water, stacked upon, or rotated into a conflicting second cell. Catalogue rows stay hidden until published. It neither produces food nor heats/protects crops.
+**Kolica s pečenim kestenima** costs **110 sunflowers**. Shared Croatian metadata drives the picker, sandbox and draft importer. Both support cells must exist, be compatible, clear and at the same height. The cart cannot be put on water, stacked upon, or rotated into a conflicting second cell. It neither produces food nor heats or protects crops.
 
 The complete handle, wheels and sign remain inside the two-cell clearance envelope in all rotations. Reserve an approach beside the serving edge rather than filling the neighbouring path with another prop. The 4×4 review uses a 2×3 corner containing this cart and existing table/stool furniture, leaving a connected one-cell approach to a real planted bed. The raised-only fixture brings the serving table onto the free rear support cell so the elevated cart does not occlude its centre ray. Raised supports exercise the same two-cell contract without implying a realistic cart-on-table interaction in the product.
 
@@ -50,9 +50,9 @@ pnpm --filter @gredice/storage exec tsx scripts/upsertChestnutRoastingCartDraft.
 
 Set the model version to its first twelve SHA-256 characters. Restore unrelated exporter rewrites before final model types. Feed the shared spec to ignored `apps/www/generate/test-cases.json`, generate four covers/top-down views filtered to `ChestnutRoastingCart` with `BLOCK_SNAPSHOT_FREEZE_TIME=2026-10-22T12:00:00+02:00`, copy top-down `_1.webp` to the unnumbered image, then run `pnpm --filter @gredice/game exec tsx scripts/build-chestnut-cart-release.ts`.
 
-The [release manifest](chestnut-cart-2026/release-manifest.json) records hashes, model cost, versioned URL and unpublished metadata. The importer defaults offline and only offers explicit draft-write modes. #5000 must deploy Garden/WWW at the reviewed SHA, verify bytes and price, create/read back the draft, publish through CMS, record the catalogue ID and check real purchase, placement, rotation and reload. No live writes occurred here.
+The [release manifest](chestnut-cart-2026/release-manifest.json) records hashes, model cost, versioned URL and draft metadata. The importer defaults offline and only offers explicit draft-write modes. Preserve the published ID on any update. The [receipt](autumn-release-2026/2026-12-12-qa/follow-up.json) records production asset verification and catalogue readback. Transactions used isolated accounts.
 
-## Validation
+## Original asset validation
 
 - Source audit, full asset pipeline, eight preview renders, transparent-image metadata and release hashes pass.
 - All 1,935 game tests pass, including all rotated footprint/placement and exported anchor checks.

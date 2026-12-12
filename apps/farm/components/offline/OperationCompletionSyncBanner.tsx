@@ -1,9 +1,12 @@
 'use client';
 
 import { Button } from '@gredice/ui/Button';
+import { Modal } from '@gredice/ui/Modal';
 import { Typography } from '@gredice/ui/Typography';
 import { useMemo } from 'react';
+import { OperationCompletionReview } from '../../app/sync/OperationCompletionReview';
 import { useOperationCompletionSync } from './OperationCompletionSyncContext';
+import { useFarmOnline } from './useFarmOnline';
 
 function bannerCopy({
     failed,
@@ -51,6 +54,7 @@ function bannerCopy({
 
 export function OperationCompletionSyncBanner() {
     const sync = useOperationCompletionSync();
+    const online = useFarmOnline();
     const queueState = useMemo(() => {
         const activeItems =
             sync?.items.filter((item) => item.state !== 'server_confirmed') ??
@@ -90,30 +94,47 @@ export function OperationCompletionSyncBanner() {
                       confirmedItems.length === 1
                           ? 'Radnja je spremljena na farmi'
                           : `${confirmedItems.length.toString()} radnji spremljeno je na farmi`,
-                  tone: 'border-green-300 bg-green-50 text-green-950 dark:border-green-800 dark:bg-green-950/70 dark:text-green-50',
+                  tone: 'border-blue-200 bg-blue-50 text-blue-950 dark:border-blue-800 dark:bg-blue-950/70 dark:text-blue-50',
               };
 
     return (
         <aside
             aria-atomic="true"
             aria-live="polite"
-            className={`sticky top-0 z-30 border-b px-3 py-3 shadow-sm sm:px-4 ${copy.tone}`}
+            className={`mb-3 border-y py-1 ${copy.tone}`}
             data-operation-completion-sync-banner
             role="status"
         >
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 max-[359px]:px-3">
                 <div className="min-w-0">
                     <Typography className="text-current" level="body2" semiBold>
                         {copy.title}
                     </Typography>
-                    <Typography className="text-current" level="body3">
+                    <Typography className="sr-only" level="body3">
                         {copy.description}
                     </Typography>
                 </div>
-                {total > 0 ? (
+                {total > 0 && !online ? (
+                    <Modal
+                        title="Slanje i potvrde"
+                        trigger={
+                            <Button
+                                className="min-h-11 shrink-0 rounded-xl"
+                                variant="outlined"
+                            >
+                                Pregledaj
+                            </Button>
+                        }
+                    >
+                        <h2 className="farm-dialog-title mb-4 pr-8">
+                            Slanje i potvrde
+                        </h2>
+                        <OperationCompletionReview />
+                    </Modal>
+                ) : total > 0 ? (
                     <Button
-                        className="min-h-11 shrink-0"
-                        href="/settings#sinkronizacija-radnji"
+                        className="min-h-11 shrink-0 rounded-xl"
+                        href="/sync"
                         size="lg"
                         variant="outlined"
                     >
@@ -121,7 +142,7 @@ export function OperationCompletionSyncBanner() {
                     </Button>
                 ) : (
                     <Button
-                        className="min-h-11 shrink-0"
+                        className="min-h-11 shrink-0 rounded-xl"
                         onClick={() =>
                             void sync.discard(confirmedItems[0]?.key ?? '')
                         }

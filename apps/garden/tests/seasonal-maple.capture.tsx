@@ -23,13 +23,11 @@ const stages: Record<AutumnShrubReviewCase, string[]> = {
 
 const meshes = release.models[0].trianglesByMesh;
 const trianglesByStage: Record<string, number> = {
-    full: meshes.SeasonalMaple_Full,
+    full: release.overview.trianglesByMesh.SeasonalMaple_Full,
     thinning: meshes.SeasonalMaple_Thinning,
     sparse: meshes.SeasonalMaple_Sparse,
 };
 const mapleSources = ['shrub-ground', 'shrub-table'];
-// The shared spring tint only observes the global switch. Track the
-// per-item preview difference separately in #4967.
 const springColors: Partial<Record<AutumnShrubReviewCase, string>> = {
     springBuds: '417930',
     spring: '417930',
@@ -117,7 +115,9 @@ async function checkShrubs(
             scenario.startsWith('spring')
         ) {
             expect(shrub.foliage[0].firstColor).toBe(
-                springColors[scenario] ?? data.cached.leafColor,
+                disabled
+                    ? data.cached.leafColor
+                    : (springColors[scenario] ?? data.cached.leafColor),
             );
             expect(
                 colors.every((value, index) => value === colors[index % 3]),

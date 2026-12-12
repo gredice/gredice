@@ -92,7 +92,7 @@
         "@upstash/redis": "1.41.1",
         "@vercel/blob": "2.9.0",
         "ai": "7.0.187",
-        "csv-parse": "6.1.0",
+        "csv-parse": "7.0.2",
         "dotenv": "18.0.10",
         "drizzle-kit": "0.31.11",
         "drizzle-orm": "0.45.4",

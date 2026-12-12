@@ -8,6 +8,8 @@ declare global {
                 raisedBedId: FormDataEntryValue | null;
                 positionIndex: FormDataEntryValue | null;
                 status: FormDataEntryValue | null;
+                plantCycleEventId?: FormDataEntryValue | null;
+                expectedStatus?: FormDataEntryValue | null;
                 plantingId?: FormDataEntryValue | null;
                 expectedLifecycleVersionEventId?: FormDataEntryValue | null;
                 expectedPlantSortId?: FormDataEntryValue | null;
@@ -25,6 +27,13 @@ export async function requestPlantStateChangeAction(
         raisedBedId: formData.get('raisedBedId'),
         positionIndex: formData.get('positionIndex'),
         status: formData.get('status'),
+        ...(formData.has('plantCycleEventId')
+            ? {
+                  plantCycleEventId: formData.get('plantCycleEventId'),
+                  expectedStatus: formData.get('expectedStatus'),
+                  expectedPlantSortId: formData.get('expectedPlantSortId'),
+              }
+            : {}),
         ...(formData.has('plantingId')
             ? {
                   plantingId: formData.get('plantingId'),

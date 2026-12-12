@@ -1,11 +1,12 @@
-import { useRef } from 'react';
+import { useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Group } from 'three';
-import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useSeasonState } from '../hooks/useSeasonState';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
 import { getAutumnCanopyStage } from '../scene/autumnCanopy';
+import { createAutumnFoliageGeometry } from '../scene/autumnFoliageGeometry';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
@@ -15,6 +16,9 @@ import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
+import { mapleOverviewMesh, usesMapleOverview } from './seasonalMapleOverview';
+
+const subscribeStaticCamera = () => () => {};
 
 export function SeasonalMaple({
     stack,
@@ -33,21 +37,45 @@ export function SeasonalMaple({
         disabled ? 1 : autumn.leafRetention,
         block.id,
     );
-    const source =
-        stage === 'full'
-            ? nodes.SeasonalMaple_Full
-            : stage === 'thinning'
-              ? nodes.SeasonalMaple_Thinning
-              : nodes.SeasonalMaple_Sparse;
-    const geometry = useAutumnFoliageGeometry(
-        source.geometry,
-        nodes.SeasonalMaple_Full.geometry,
-        materials['Material.SeasonalMaple.Leaves'].color,
+    const camera = useThree((state) => state.camera);
+    const gameCamera = useGameState((state) => state.gameCamera);
+    const overview = useSyncExternalStore(
+        gameCamera?.subscribe ?? subscribeStaticCamera,
+        () => usesMapleOverview(camera),
+    );
+    const reduced = overview && stage === 'full';
+    const wood = reduced
+        ? mapleOverviewMesh(nodes.SeasonalMaple_Wood)
+        : nodes.SeasonalMaple_Wood;
+    const source = reduced
+        ? mapleOverviewMesh(nodes.SeasonalMaple_Full)
+        : stage === 'full'
+          ? nodes.SeasonalMaple_Full
+          : stage === 'thinning'
+            ? nodes.SeasonalMaple_Thinning
+            : nodes.SeasonalMaple_Sparse;
+    const full = nodes.SeasonalMaple_Full.geometry;
+    const color = materials['Material.SeasonalMaple.Leaves'].color;
+    const progress =
         disabled || season.season === 'spring'
             ? 0
-            : autumn.foliageColorProgress,
-        getAutumnPaletteSeed(block.id),
+            : autumn.foliageColorProgress;
+    const freshness = disabled ? 0 : autumn.springFreshness;
+    const seed = getAutumnPaletteSeed(block.id);
+    const geometry = useMemo(
+        () =>
+            createAutumnFoliageGeometry(
+                source.geometry,
+                full,
+                color,
+                progress,
+                seed,
+                undefined,
+                freshness,
+            ),
+        [source, full, color, progress, seed, freshness],
     );
+    useEffect(() => () => geometry.dispose(), [geometry]);
     const sourceRef = useRef<Group>(null);
     useRegisterAutumnSource(block.id, sourceRef, !disabled);
     const height = useStackHeight(stack, block);
@@ -62,8 +90,8 @@ export function SeasonalMaple({
             {/* The shared falling-leaf sampler expects a support-plane plus 0.5 origin. */}
             <group ref={sourceRef} position-y={0.5} />
             <WeatheredEntityPart
-                node={nodes.SeasonalMaple_Wood}
-                material={nodes.SeasonalMaple_Wood.material}
+                node={wood}
+                material={wood.material}
                 snow={
                     disabled
                         ? false

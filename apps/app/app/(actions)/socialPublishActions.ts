@@ -16,7 +16,9 @@ import {
     isPostTypeSupportedByProvider,
     isSocialPostType,
     isSocialProvider,
+    tikTokPublishingMethod,
 } from '../../src/social/providers';
+import { bufferMedia } from '../../src/social/providers/tiktok/bufferTikTok';
 import {
     processReadySocialPosts,
     sanitizeProviderErrorDetails,
@@ -189,6 +191,18 @@ function validatePayload(
     );
     if (mediaValidationMessage) {
         return invalidPayload(mediaValidationMessage);
+    }
+    if (
+        provider === 'tiktok' &&
+        tikTokPublishingMethod({ providerAccountKey }) === 'buffer'
+    ) {
+        const media = bufferMedia({
+            postType,
+            mediaUrls: parsedMediaUrls,
+            title,
+            body,
+        });
+        if (!media.ok) return invalidPayload(media.message);
     }
 
     if (!title && !body && !url && parsedMediaUrls.length === 0) {

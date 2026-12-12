@@ -13,7 +13,6 @@ import {
     desc,
     eq,
     exists,
-    getTableColumns,
     gt,
     inArray,
     isNotNull,
@@ -4471,16 +4470,22 @@ export async function getUnreadRaisedBedNotificationsForGarden({
     gardenId: number;
     userId: string;
 }): Promise<SelectNotification[]> {
-    const topNotificationPerRaisedBed = storage()
-        .selectDistinctOn([notifications.raisedBedId], {
-            ...getTableColumns(notifications),
-            kindRank: raisedBedNotificationKindRank.as(
-                'raised_bed_notification_kind_rank',
-            ),
-            priorityRank: raisedBedNotificationPriorityRank.as(
-                'raised_bed_notification_priority_rank',
-            ),
-        })
+    const priority = [
+        desc(raisedBedNotificationKindRank),
+        desc(raisedBedNotificationPriorityRank),
+        desc(notifications.timestamp),
+        desc(notifications.createdAt),
+        desc(notifications.id),
+    ];
+    // Fill each bed's first slot before its second, so a busy gallery
+    // cannot push other beds out of the bounded garden response.
+    const positionInBed = sql`row_number() over (
+        partition by ${notifications.raisedBedId}
+        order by ${sql.join(priority, sql`, `)}
+    )`;
+
+    return storage()
+        .select()
         .from(notifications)
         .where(
             and(
@@ -4504,35 +4509,8 @@ export async function getUnreadRaisedBedNotificationsForGarden({
                 ),
             ),
         )
-        .orderBy(
-            asc(notifications.raisedBedId),
-            desc(raisedBedNotificationKindRank),
-            desc(raisedBedNotificationPriorityRank),
-            desc(notifications.timestamp),
-            desc(notifications.createdAt),
-            desc(notifications.id),
-        )
-        .as('top_notification_per_raised_bed');
-
-    const rows = await storage()
-        .select()
-        .from(topNotificationPerRaisedBed)
-        .orderBy(
-            desc(topNotificationPerRaisedBed.kindRank),
-            desc(topNotificationPerRaisedBed.priorityRank),
-            desc(topNotificationPerRaisedBed.timestamp),
-            desc(topNotificationPerRaisedBed.createdAt),
-            desc(topNotificationPerRaisedBed.id),
-        )
+        .orderBy(asc(positionInBed), ...priority)
         .limit(maxGardenRaisedBedNotifications);
-
-    return rows.map(
-        ({
-            kindRank: _kindRank,
-            priorityRank: _priorityRank,
-            ...notification
-        }) => notification,
-    );
 }
 
 export async function getUnreadRaisedBedImageNotificationIdsForGarden({

@@ -1323,7 +1323,7 @@ const app = {
         '/:gardenId/raised-bed-notifications',
         describeRoute({
             description:
-                'Get up to 500 unread raised-bed notifications for the current user in an owned garden, ordered by visual suitability, priority, and recency.',
+                'Get up to 500 unread raised-bed notifications for the current user in an owned garden. Each bed’s first notification comes before any bed’s second, ranked by visual suitability, priority, and recency.',
             security: authSecurity,
         }),
         zValidator(

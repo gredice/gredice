@@ -1,8 +1,12 @@
 # Autumn 2026 release verification
 
-On 12 December, **24 individual decorations were published**. The
+On 12 December, **25 individual decorations were published**. The
+[final check](autumn-release-2026/2026-12-12-qa/follow-up.md) covers
+the chestnut cart, the five Kestenijada links, the Croatian announcement
+and checkout with isolated accounts. Pack sales and campaigns remain off.
+The first batch contained 24 decorations. Its
 [publication receipt](autumn-release-2026/2026-12-12-qa/receipt.json)
-lists the live IDs, prices and links and the three disabled pack candidates.
+lists the live IDs, prices and links and the original candidate versions.
 The [verification record](autumn-release-2026/2026-12-12-qa/README.md)
 covers the deployed shop, isolated purchase tests, visual comparisons,
 2D and audio checks, physical-device waiver and 18-case performance profile.

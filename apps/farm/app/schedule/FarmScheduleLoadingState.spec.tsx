@@ -12,7 +12,8 @@ for (const width of [320, 1280]) {
 
         await expect(
             component.getByRole('heading', { level: 1, name: 'Raspored' }),
-        ).toHaveClass(/sr-only/);
+        ).toBeVisible();
+        await expect(component).toHaveAttribute('aria-busy', 'true');
 
         expect(
             await page.evaluate(

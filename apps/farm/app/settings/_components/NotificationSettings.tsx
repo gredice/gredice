@@ -3,7 +3,6 @@
 import { clientAuthenticated, listPushDevices } from '@gredice/client';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Chip } from '@gredice/ui/Chip';
 import {
     Check,
@@ -61,6 +60,8 @@ function readCurrentPushDeviceIdFromStorage() {
 
 function permissionStatusLabel(status: PushSetupStatus) {
     switch (status) {
+        case 'checking':
+            return 'provjera u tijeku';
         case 'granted':
             return 'dozvoljeno';
         case 'denied':
@@ -102,7 +103,7 @@ function permissionStatusColor(
 function pushStatusLabel(status: string | undefined) {
     switch (status) {
         case 'subscribed':
-            return 'uređaj prima obavijesti';
+            return 'uključeno';
         case 'unsubscribed':
             return 'nije uključeno';
         case 'denied':
@@ -136,8 +137,13 @@ function pushStatusColor(
 
 function deviceDisplayName(device: NotificationDeviceListItem) {
     const label = device.deviceLabel?.trim();
-    if (!label) return 'Nepoznati uređaj';
-    return label.replace(/\s*\([^)]*\)\s*$/u, '');
+    // The automatic registration label says "Ovaj uređaj" even on other devices.
+    const automatic = label?.match(/^Ovaj uređaj(?: \(([^)]+)\))?$/u);
+    if (label && !automatic) return label;
+    const platform = device.platform?.trim() || automatic?.[1];
+    if (platform === 'MacIntel') return 'Mac';
+    if (platform === 'Win32') return 'Windows';
+    return platform || 'Nepoznati uređaj';
 }
 
 function deviceIcon(device: NotificationDeviceListItem) {
@@ -309,25 +315,32 @@ export function NotificationSettings({
         ? isDeliverableDevice(currentNotificationDevice)
         : false;
     const canRequestPush =
+        pushOnboarding.status !== 'checking' &&
         pushOnboarding.status !== 'denied' &&
         pushOnboarding.status !== 'unsupported' &&
         pushOnboarding.status !== 'unconfigured';
     const deviceMutationBusy =
         updateDeviceMutation.isPending || revokeDeviceMutation.isPending;
     const currentDeviceToggleDisabled =
-        pushStatusQuery.isPending ||
         devicesQuery.isPending ||
         devicesQuery.isError ||
-        pushStatusQuery.isError ||
+        (!currentNotificationDevice &&
+            (pushStatusQuery.isPending || pushStatusQuery.isError)) ||
         deviceMutationBusy ||
         pushOnboarding.isRequesting ||
         currentNotificationDevice?.permissionState === 'denied' ||
-        (!currentNotificationDevice && !canRequestPush);
+        (!currentDeviceNotificationsEnabled && !canRequestPush);
+    const showPermissionRequest =
+        pushOnboarding.canPrompt &&
+        (!currentNotificationDevice ||
+            currentNotificationDevice.permissionState === 'denied');
     const testNotificationResult = sendTestMutation.data;
     const hasDeliverableDevice =
         pushStatusQuery.data?.status === 'subscribed' ||
         activeDevices.some(isDeliverableDevice);
     const statusAlert = capabilityAlert(pushOnboarding.status);
+    const PermissionIcon =
+        pushOnboarding.status === 'subscribed' ? Check : Warning;
     const visiblePushError =
         pushOnboarding.error && pushOnboarding.error !== statusAlert?.message
             ? pushOnboarding.error
@@ -375,74 +388,24 @@ export function NotificationSettings({
     }
 
     return (
-        <Stack spacing={4}>
-            <Card>
-                <CardHeader>
-                    <Row
-                        justifyContent="space-between"
-                        alignItems="start"
-                        spacing={4}
-                        className="gap-y-3"
-                    >
-                        <Stack spacing={1} className="min-w-0 flex-1">
-                            <CardTitle>Web push obavijesti</CardTitle>
-                            <Typography level="body2" secondary>
-                                Upravljaj obavijestima za ovaj preglednik i
-                                uređaje koji primaju operativne novosti.
-                            </Typography>
-                        </Stack>
-                        <Row spacing={1} className="flex-wrap justify-end">
-                            <Chip
-                                color={permissionStatusColor(
-                                    pushOnboarding.status,
-                                )}
-                                size="sm"
-                                variant="soft"
-                                startDecorator={
-                                    pushOnboarding.status === 'subscribed' ? (
-                                        <Check aria-hidden />
-                                    ) : (
-                                        <Warning aria-hidden />
-                                    )
-                                }
-                            >
-                                Dozvola:{' '}
-                                {permissionStatusLabel(pushOnboarding.status)}
-                            </Chip>
-                            <Chip
-                                color={pushStatusColor(
-                                    pushStatusQuery.data?.status,
-                                )}
-                                size="sm"
-                                variant="soft"
-                            >
-                                Status:{' '}
-                                {pushStatusLabel(pushStatusQuery.data?.status)}
-                            </Chip>
-                        </Row>
-                    </Row>
-                </CardHeader>
-                <CardContent>
-                    <Stack spacing={3}>
-                        <div className="flex items-center gap-3 rounded-md border border-border/70 bg-muted/20 p-3">
-                            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-muted-foreground">
-                                {currentNotificationDevice ? (
-                                    deviceIcon(currentNotificationDevice)
-                                ) : (
-                                    <Device aria-hidden className="size-5" />
-                                )}
-                            </div>
-                            <Stack spacing={0.5} className="min-w-0 flex-1">
-                                <Typography semiBold>Ovaj uređaj</Typography>
-                                <Typography level="body3" secondary>
-                                    {currentDeviceNotificationsEnabled
-                                        ? 'Obavijesti su uključene za ovaj uređaj.'
-                                        : currentNotificationDevice
-                                          ? 'Uređaj je spremljen, ali obavijesti su isključene.'
-                                          : 'Uređaj još nije prijavljen za web push obavijesti.'}
-                                </Typography>
-                            </Stack>
+        <div className="space-y-5">
+            <section className="space-y-3">
+                <h2 className="farm-section-title">Obavijesti</h2>
+                <div className="farm-panel space-y-3 p-4">
+                    <div className="flex items-center gap-3">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                            {currentNotificationDevice ? (
+                                deviceIcon(currentNotificationDevice)
+                            ) : (
+                                <Device aria-hidden className="size-5" />
+                            )}
+                        </span>
+                        <span className="min-w-0 flex-1 text-sm font-semibold">
+                            Ovaj uređaj
+                        </span>
+                        {!showPermissionRequest && (
                             <Switch
+                                className="overflow-visible before:absolute before:inset-x-0 before:-inset-y-3"
                                 aria-label={
                                     currentDeviceNotificationsEnabled
                                         ? 'Isključi obavijesti na ovom uređaju'
@@ -452,49 +415,59 @@ export function NotificationSettings({
                                 disabled={currentDeviceToggleDisabled}
                                 onCheckedChange={handleCurrentDeviceToggle}
                             />
-                        </div>
+                        )}
+                    </div>
+                    <Row spacing={1} className="flex-wrap">
+                        <Chip
+                            color={permissionStatusColor(pushOnboarding.status)}
+                            size="sm"
+                            variant="soft"
+                            startDecorator={
+                                pushOnboarding.status !== 'checking' && (
+                                    <PermissionIcon aria-hidden />
+                                )
+                            }
+                        >
+                            Dozvola:{' '}
+                            {permissionStatusLabel(pushOnboarding.status)}
+                        </Chip>
+                    </Row>
+                    {statusAlert && (
+                        <Alert color={statusAlert.color}>
+                            {statusAlert.message}
+                        </Alert>
+                    )}
+                    {visiblePushError && (
+                        <Alert color="danger">{visiblePushError}</Alert>
+                    )}
+                    {updateDeviceMutation.isError && (
+                        <Alert color="danger">
+                            Uređaj nije ažuriran. Pokušaj ponovno.
+                        </Alert>
+                    )}
+                    {revokeDeviceMutation.isError && (
+                        <Alert color="danger">
+                            Uređaj nije uklonjen. Pokušaj ponovno.
+                        </Alert>
+                    )}
 
-                        {statusAlert && (
-                            <Alert color={statusAlert.color}>
-                                {statusAlert.message}
-                            </Alert>
-                        )}
-                        {pushStatusQuery.isError && (
-                            <Alert color="warning">
-                                Status obavijesti nije učitan.
-                            </Alert>
-                        )}
-                        {visiblePushError && (
-                            <Alert color="danger">{visiblePushError}</Alert>
-                        )}
-                        {updateDeviceMutation.isError && (
-                            <Alert color="danger">
-                                Uređaj nije ažuriran. Pokušaj ponovno.
-                            </Alert>
-                        )}
-                        {revokeDeviceMutation.isError && (
-                            <Alert color="danger">
-                                Uređaj nije uklonjen. Pokušaj ponovno.
-                            </Alert>
-                        )}
-
+                    {showPermissionRequest && (
                         <Row spacing={2} className="flex-wrap">
-                            {pushOnboarding.canPrompt &&
-                                !currentDeviceNotificationsEnabled && (
-                                    <Button
-                                        size="sm"
-                                        loading={pushOnboarding.isRequesting}
-                                        onClick={handleEnablePush}
-                                        startDecorator={
-                                            <Megaphone className="size-4" />
-                                        }
-                                    >
-                                        Uključi obavijesti
-                                    </Button>
-                                )}
+                            <Button
+                                size="lg"
+                                className="rounded-xl"
+                                loading={pushOnboarding.isRequesting}
+                                onClick={handleEnablePush}
+                                startDecorator={
+                                    <Megaphone className="size-4" />
+                                }
+                            >
+                                Uključi obavijesti
+                            </Button>
                             {pushOnboarding.status === 'default' && (
                                 <Button
-                                    size="sm"
+                                    size="lg"
+                                    className="rounded-xl"
                                     variant="plain"
                                     onClick={pushOnboarding.dismissPrompt}
                                     startDecorator={
@@ -505,157 +478,154 @@ export function NotificationSettings({
                                 </Button>
                             )}
                         </Row>
-                    </Stack>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <Row
-                        justifyContent="space-between"
-                        alignItems="center"
-                        spacing={2}
-                        className="flex-wrap gap-y-2"
-                    >
-                        <Stack spacing={0.5} className="min-w-0">
-                            <CardTitle>Uređaji za obavijesti</CardTitle>
-                            <Typography level="body3" secondary>
-                                Aktivni uređaji povezani s ovim farm računom.
-                            </Typography>
-                        </Stack>
-                        <Button
+                    )}
+                </div>
+            </section>
+            <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="farm-section-title">
+                        Uređaji za obavijesti
+                    </h2>
+                    {!pushStatusQuery.isError && (
+                        <Chip
+                            color={pushStatusColor(
+                                pushStatusQuery.data?.status,
+                            )}
                             size="sm"
-                            disabled={
-                                sendTestMutation.isPending ||
-                                !hasDeliverableDevice
-                            }
-                            loading={sendTestMutation.isPending}
-                            onClick={() => sendTestMutation.mutate()}
-                            startDecorator={<Megaphone className="size-4" />}
+                            variant="soft"
                         >
-                            Pošalji probnu obavijest
-                        </Button>
-                    </Row>
-                </CardHeader>
-                <CardContent>
-                    <Stack spacing={2}>
-                        {sendTestMutation.isError && (
-                            <Alert color="danger">
-                                Probna obavijest nije poslana.
-                            </Alert>
-                        )}
-                        {sendTestMutation.isSuccess && (
-                            <Alert color="success" role="status">
-                                Probna obavijest je poslana. Ciljano:{' '}
-                                {testNotificationResult?.targeted ?? 0} ·
-                                Prihvaćeno:{' '}
-                                {testNotificationResult?.accepted ?? 0} ·
-                                Neuspjelo: {testNotificationResult?.failed ?? 0}
-                            </Alert>
-                        )}
-                        {devicesQuery.isPending ? (
-                            <Typography level="body2" secondary>
-                                Uređaji se učitavaju.
-                            </Typography>
-                        ) : devicesQuery.isError ? (
-                            <Alert color="warning">
-                                Uređaji za obavijesti nisu učitani.
-                            </Alert>
-                        ) : activeDevices.length ? (
-                            activeDevices.map((device) => {
-                                const label = deviceDisplayName(device);
-                                const deliverable = isDeliverableDevice(device);
-                                const currentDevice =
-                                    isCurrentPushDevice(device);
-                                const cannotEnableCurrentDevice =
-                                    currentDevice &&
-                                    !deliverable &&
-                                    pushOnboarding.status !== 'subscribed' &&
-                                    !canRequestPush;
-                                const toggleDisabled =
-                                    deviceMutationBusy ||
-                                    device.permissionState === 'denied' ||
-                                    (currentDevice &&
-                                        pushOnboarding.isRequesting) ||
-                                    cannotEnableCurrentDevice;
-
-                                return (
-                                    <div
-                                        key={device.id}
-                                        className="flex flex-col gap-3 rounded-md border border-border/70 p-3 sm:flex-row sm:items-center"
-                                    >
-                                        <div className="flex min-w-0 flex-1 items-start gap-3">
-                                            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                                                {deviceIcon(device)}
-                                            </div>
-                                            <Stack
-                                                spacing={0.5}
-                                                className="min-w-0 flex-1"
+                            Status:{' '}
+                            {pushStatusLabel(pushStatusQuery.data?.status)}
+                        </Chip>
+                    )}
+                </div>
+                <div className="farm-panel space-y-3 p-4">
+                    <Button
+                        size="lg"
+                        className="h-auto min-h-11 w-full whitespace-normal rounded-xl px-2 py-2"
+                        variant="outlined"
+                        disabled={
+                            sendTestMutation.isPending || !hasDeliverableDevice
+                        }
+                        loading={sendTestMutation.isPending}
+                        onClick={() => sendTestMutation.mutate()}
+                        startDecorator={<Megaphone className="size-4" />}
+                    >
+                        Pošalji probnu obavijest
+                    </Button>
+                    {pushStatusQuery.isError && (
+                        <Alert color="warning">
+                            Status obavijesti nije učitan.
+                        </Alert>
+                    )}
+                    {sendTestMutation.isError && (
+                        <Alert color="danger">
+                            Probna obavijest nije poslana.
+                        </Alert>
+                    )}
+                    {sendTestMutation.isSuccess && (
+                        <Alert color="success" role="status">
+                            Probna obavijest je poslana. Ciljano:{' '}
+                            {testNotificationResult?.targeted ?? 0} ·
+                            Prihvaćeno: {testNotificationResult?.accepted ?? 0}{' '}
+                            · Neuspjelo: {testNotificationResult?.failed ?? 0}
+                        </Alert>
+                    )}
+                    {devicesQuery.isPending ? (
+                        <Typography level="body2" secondary>
+                            Uređaji se učitavaju.
+                        </Typography>
+                    ) : devicesQuery.isError ? (
+                        <Alert color="warning">
+                            Uređaji za obavijesti nisu učitani.
+                        </Alert>
+                    ) : activeDevices.length ? (
+                        activeDevices.map((device) => {
+                            const label = deviceDisplayName(device);
+                            const deliverable = isDeliverableDevice(device);
+                            const currentDevice = isCurrentPushDevice(device);
+                            return (
+                                <div
+                                    key={device.id}
+                                    className="space-y-2 border-t pt-3 [overflow-wrap:anywhere]"
+                                >
+                                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                                        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                            {deviceIcon(device)}
+                                        </div>
+                                        <Stack
+                                            spacing={0.5}
+                                            className="min-w-0 flex-1"
+                                        >
+                                            <Row
+                                                spacing={1}
+                                                className="min-w-0 flex-wrap"
                                             >
-                                                <Row
-                                                    spacing={1}
-                                                    className="min-w-0 flex-wrap"
+                                                <Typography
+                                                    level="body2"
+                                                    className="text-foreground"
+                                                    semiBold
                                                 >
-                                                    <Typography semiBold>
-                                                        {label}
-                                                    </Typography>
-                                                    {currentDevice && (
-                                                        <Chip
-                                                            color="info"
-                                                            size="sm"
-                                                            variant="soft"
-                                                        >
-                                                            ovaj uređaj
-                                                        </Chip>
-                                                    )}
+                                                    {label}
+                                                </Typography>
+                                                {currentDevice && (
                                                     <Chip
-                                                        color={
-                                                            deliverable
-                                                                ? 'success'
-                                                                : 'neutral'
-                                                        }
+                                                        color="info"
                                                         size="sm"
                                                         variant="soft"
                                                     >
-                                                        {deliverable
-                                                            ? 'uključeno'
-                                                            : 'isključeno'}
+                                                        ovaj uređaj
                                                     </Chip>
-                                                </Row>
+                                                )}
+                                                <Chip
+                                                    color={
+                                                        deliverable
+                                                            ? 'success'
+                                                            : 'neutral'
+                                                    }
+                                                    size="sm"
+                                                    variant="soft"
+                                                >
+                                                    {deliverable
+                                                        ? 'uključeno'
+                                                        : 'isključeno'}
+                                                </Chip>
+                                            </Row>
+                                            <Typography level="body3" secondary>
+                                                Zadnja aktivnost:{' '}
+                                                {formatDeviceDate(
+                                                    device.lastSeenAt,
+                                                )}
+                                            </Typography>
+                                            {device.lastFailureReason && (
                                                 <Typography
                                                     level="body3"
                                                     secondary
                                                 >
-                                                    Zadnji put viđen:{' '}
-                                                    {formatDeviceDate(
-                                                        device.lastSeenAt,
-                                                    )}
+                                                    Zadnja pogreška:{' '}
+                                                    {device.lastFailureReason}
                                                 </Typography>
-                                                {device.lastFailureReason && (
-                                                    <Typography
-                                                        level="body3"
-                                                        secondary
-                                                    >
-                                                        Zadnja greška:{' '}
-                                                        {
-                                                            device.lastFailureReason
-                                                        }
-                                                    </Typography>
-                                                )}
-                                            </Stack>
-                                        </div>
-                                        <Row
-                                            spacing={2}
-                                            className="shrink-0 justify-end"
-                                        >
+                                            )}
+                                        </Stack>
+                                    </div>
+                                    <Row
+                                        spacing={2}
+                                        className="shrink-0 justify-end"
+                                    >
+                                        {!currentDevice && (
                                             <Switch
+                                                className="overflow-visible before:absolute before:inset-x-0 before:-inset-y-3"
                                                 aria-label={`${
                                                     deliverable
                                                         ? 'Isključi'
                                                         : 'Uključi'
                                                 } ${label}`}
                                                 checked={deliverable}
-                                                disabled={toggleDisabled}
+                                                disabled={
+                                                    deviceMutationBusy ||
+                                                    device.permissionState ===
+                                                        'denied'
+                                                }
                                                 onCheckedChange={(enabled) =>
                                                     void handleDeviceEnabledChange(
                                                         device,
@@ -663,35 +633,34 @@ export function NotificationSettings({
                                                     )
                                                 }
                                             />
-                                            <Button
-                                                aria-label={`Ukloni ${label}`}
-                                                size="sm"
-                                                variant="plain"
-                                                color="danger"
-                                                disabled={deviceMutationBusy}
-                                                onClick={() => {
-                                                    void handleRevokeDevice(
-                                                        device,
-                                                    );
-                                                }}
-                                                startDecorator={
-                                                    <Delete className="size-4" />
-                                                }
-                                            >
-                                                Ukloni
-                                            </Button>
-                                        </Row>
-                                    </div>
-                                );
-                            })
-                        ) : (
-                            <Typography level="body2" secondary>
-                                Nema uređaja prijavljenih za obavijesti.
-                            </Typography>
-                        )}
-                    </Stack>
-                </CardContent>
-            </Card>
-        </Stack>
+                                        )}
+                                        <Button
+                                            aria-label={`Ukloni ${label}`}
+                                            size="lg"
+                                            className="rounded-xl"
+                                            variant="plain"
+                                            color="danger"
+                                            disabled={deviceMutationBusy}
+                                            onClick={() => {
+                                                void handleRevokeDevice(device);
+                                            }}
+                                            startDecorator={
+                                                <Delete className="size-4" />
+                                            }
+                                        >
+                                            Ukloni
+                                        </Button>
+                                    </Row>
+                                </div>
+                            );
+                        })
+                    ) : (
+                        <Typography level="body2" secondary>
+                            Nema uređaja prijavljenih za obavijesti.
+                        </Typography>
+                    )}
+                </div>
+            </section>
+        </div>
     );
 }

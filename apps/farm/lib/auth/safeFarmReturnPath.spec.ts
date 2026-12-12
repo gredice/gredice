@@ -16,6 +16,7 @@ test('keeps supported Farm routes with their query and hash intact', () => {
         '/more',
         '/payouts',
         '/settings',
+        '/sync',
     ]) {
         expect(getSafeFarmReturnPath(returnTo)).toBe(returnTo);
     }

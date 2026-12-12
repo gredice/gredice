@@ -1,30 +1,39 @@
 import { Chip } from '@gredice/ui/Chip';
-import { Warning } from '@gredice/ui/icons';
-import { getScheduleTaskAgeIndicator } from './scheduleShared';
+import { Timer } from '@gredice/ui/icons';
+import {
+    getScheduleTaskAgeIndicator,
+    isScheduleDatePast,
+    type ScheduleTaskAgeIndicator,
+} from './scheduleShared';
 
-interface ScheduleTaskAgeIndicatorChipProps {
-    scheduledDate: Date | string | null | undefined;
+export function ScheduleTaskOverdueChip({
+    compact = false,
+    indicator,
+}: {
+    compact?: boolean;
+    indicator?: ScheduleTaskAgeIndicator | null;
+}) {
+    return (
+        <Chip
+            size="sm"
+            className="rounded-lg text-[0.6875rem] font-semibold"
+            color="warning"
+            variant="soft"
+            startDecorator={compact ? undefined : <Timer aria-hidden />}
+            title={indicator?.title}
+        >
+            {compact ? 'Kasni' : (indicator?.label ?? 'Kasni')}
+        </Chip>
+    );
 }
 
 export function ScheduleTaskAgeIndicatorChip({
     scheduledDate,
-}: ScheduleTaskAgeIndicatorChipProps) {
+}: {
+    scheduledDate: Date | string | null | undefined;
+}) {
     const indicator = getScheduleTaskAgeIndicator(scheduledDate);
-
-    if (!indicator) {
-        return null;
-    }
-
-    return (
-        <Chip
-            size="sm"
-            color={indicator.level === 'critical' ? 'error' : 'warning'}
-            variant="soft"
-            startDecorator={<Warning aria-hidden="true" />}
-            title={indicator.title}
-            aria-label={indicator.title}
-        >
-            {indicator.label}
-        </Chip>
-    );
+    return indicator || isScheduleDatePast(scheduledDate) ? (
+        <ScheduleTaskOverdueChip indicator={indicator} />
+    ) : null;
 }

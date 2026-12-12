@@ -2,20 +2,16 @@
 
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardOverflow,
-    CardTitle,
-} from '@gredice/ui/Card';
-import { Approved, Inbox } from '@gredice/ui/icons';
-import { List } from '@gredice/ui/List';
+import { Inbox, Settings } from '@gredice/ui/icons';
+import { Markdown } from '@gredice/ui/Markdown';
+import { Modal } from '@gredice/ui/Modal';
 import { Row } from '@gredice/ui/Row';
 import { Skeleton } from '@gredice/ui/Skeleton';
 import { Stack } from '@gredice/ui/Stack';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
+import { useState } from 'react';
+import { FarmPageHeader } from '../../components/FarmPageHeader';
+import { FarmViewPicker } from '../../components/FarmViewPicker';
 import { FarmNotificationListItem } from './FarmNotificationListItem';
 import type { FarmNotificationNavigationTarget } from './notificationLinks';
 import type {
@@ -26,6 +22,10 @@ import type {
 interface FarmNotificationListProps {
     filter: FarmNotificationsFilter;
     isError?: boolean;
+    actionError?: boolean;
+    olderError?: boolean;
+    loadingOlder?: boolean;
+    onLoadOlder?: () => void;
     isLoading?: boolean;
     markAllPending?: boolean;
     notifications: FarmNotification[];
@@ -88,9 +88,9 @@ export function setFarmNotificationsReadState(
 
 function FarmNotificationSkeletons() {
     return (
-        <Stack spacing={0} aria-hidden="true">
+        <Stack spacing={0} aria-hidden="true" className="farm-list">
             {[0, 1, 2].map((item) => (
-                <div key={item} className="border-b p-4 last:border-b-0">
+                <div key={item} className="p-4">
                     <Row spacing={3} className="items-start">
                         <Skeleton className="size-14 shrink-0 sm:size-16" />
                         <Stack spacing={2} className="min-w-0 flex-1">
@@ -116,7 +116,7 @@ function EmptyNotificationsState({
         <Stack
             spacing={3}
             alignItems="center"
-            className="px-4 py-12 text-center"
+            className="farm-panel px-4 py-12 text-center"
         >
             <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                 <Inbox className="size-6" />
@@ -127,14 +127,14 @@ function EmptyNotificationsState({
                         ? 'Nema nepročitanih obavijesti.'
                         : 'Nema obavijesti.'}
                 </Typography>
-                {filter === 'unread' && (
-                    <Typography level="body2" secondary>
-                        Sve pročitane obavijesti dostupne su u prikazu Sve.
-                    </Typography>
-                )}
             </Stack>
             {filter === 'unread' && (
-                <Button variant="plain" size="sm" onClick={onShowAll}>
+                <Button
+                    variant="outlined"
+                    size="lg"
+                    className="rounded-xl"
+                    onClick={onShowAll}
+                >
                     Prikaži sve
                 </Button>
             )}
@@ -145,6 +145,10 @@ function EmptyNotificationsState({
 export function FarmNotificationList({
     filter,
     isError,
+    actionError,
+    olderError,
+    loadingOlder,
+    onLoadOlder,
     isLoading,
     markAllPending,
     notifications,
@@ -159,99 +163,142 @@ export function FarmNotificationList({
     const unreadNotificationIds = notifications
         .filter((notification) => !notification.readAt)
         .map((notification) => notification.id);
-    const hasUnreadNotifications = unreadNotificationIds.length > 0;
-
+    const [opened, setOpened] = useState<FarmNotification | null>(null);
+    const count = unreadNotificationIds.length;
     return (
-        <Card className="p-0">
-            <CardHeader className="p-4">
-                <Row
-                    alignItems="start"
-                    justifyContent="space-between"
-                    spacing={3}
-                    className="flex-wrap gap-y-3"
+        <div className="space-y-4">
+            <FarmPageHeader
+                title="Obavijesti"
+                subtitle={
+                    !isError && !isLoading ? (
+                        <>
+                            Nepročitane · {count}
+                            {onLoadOlder && filter === 'unread' ? '+' : ''}
+                        </>
+                    ) : undefined
+                }
+                actions={
+                    <>
+                        <Button
+                            className="size-11 rounded-xl p-0"
+                            variant="plain"
+                            title="Postavke obavijesti"
+                            aria-label="Postavke obavijesti"
+                            href="/settings#obavijesti"
+                        >
+                            <Settings aria-hidden className="size-5" />
+                        </Button>
+                        <FarmViewPicker<FarmNotificationsFilter>
+                            className="max-[415px]:[&>span]:hidden"
+                            label="Prikaz obavijesti"
+                            value={filter}
+                            onValueChange={onFilterChange}
+                            options={[
+                                {
+                                    value: 'unread',
+                                    label: 'Nepročitane',
+                                    icon: 'mail',
+                                },
+                                { value: 'all', label: 'Sve', icon: 'inbox' },
+                            ]}
+                        />
+                    </>
+                }
+            />
+            {count > 0 && (
+                <Button
+                    className="min-h-11 px-0 font-semibold text-primary"
+                    variant="link"
+                    loading={markAllPending}
+                    onClick={() => onMarkAllRead(unreadNotificationIds)}
                 >
-                    <Stack spacing={1}>
-                        <CardTitle>Obavijesti</CardTitle>
-                        <Typography level="body2" secondary>
-                            {hasUnreadNotifications
-                                ? `${unreadNotificationIds.length.toString()} nepročitano`
-                                : 'Sve je pročitano'}
-                        </Typography>
-                    </Stack>
-                    <Button
-                        size="sm"
-                        variant="outlined"
-                        disabled={!hasUnreadNotifications}
-                        loading={markAllPending}
-                        onClick={() => onMarkAllRead(unreadNotificationIds)}
-                        startDecorator={<Approved className="size-4" />}
-                    >
-                        Označi sve kao pročitane
-                    </Button>
-                </Row>
-            </CardHeader>
-            <CardContent>
-                <Tabs
-                    value={filter}
-                    onValueChange={(value) => {
-                        if (value === 'unread' || value === 'all') {
-                            onFilterChange(value);
-                        }
+                    Označi sve kao pročitane ({count})
+                </Button>
+            )}
+            {actionError && (
+                <Alert role="alert" color="danger">
+                    Promjena nije spremljena. Pokušaj ponovno.
+                </Alert>
+            )}
+            {isError ? (
+                <Alert
+                    color="danger"
+                    endDecorator={
+                        <Button
+                            size="lg"
+                            className="rounded-xl"
+                            variant="outlined"
+                            onClick={onRetry}
+                        >
+                            Pokušaj ponovno
+                        </Button>
+                    }
+                >
+                    Obavijesti nisu učitane.
+                </Alert>
+            ) : isLoading ? (
+                <FarmNotificationSkeletons />
+            ) : visibleNotifications.length === 0 ? (
+                <EmptyNotificationsState
+                    filter={filter}
+                    onShowAll={() => onFilterChange('all')}
+                />
+            ) : (
+                <div className="farm-list">
+                    {visibleNotifications.map((notification) => (
+                        <FarmNotificationListItem
+                            key={notification.id}
+                            notification={notification}
+                            onNotificationOpen={(item, target) => {
+                                if (!target) setOpened(item);
+                                onNotificationOpen(item, target);
+                            }}
+                            onReadChange={onNotificationReadChange}
+                            readPending={
+                                markAllPending ||
+                                readPendingIds?.has(notification.id)
+                            }
+                        />
+                    ))}
+                </div>
+            )}
+            {olderError && (
+                <Alert role="alert" color="danger">
+                    Starije obavijesti nisu učitane.
+                </Alert>
+            )}
+            {onLoadOlder && (
+                <Button
+                    size="lg"
+                    className="w-full rounded-xl"
+                    variant="outlined"
+                    loading={loadingOlder}
+                    onClick={onLoadOlder}
+                >
+                    Učitaj starije obavijesti
+                </Button>
+            )}
+            {opened && (
+                <Modal
+                    title={opened.header}
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setOpened(null);
                     }}
                 >
-                    <TabsList aria-label="Prikaz obavijesti">
-                        <TabsTrigger value="unread">Nepročitane</TabsTrigger>
-                        <TabsTrigger value="all">Sve</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value={filter} className="mt-4" forceMount>
-                        {isError ? (
-                            <Alert
-                                color="danger"
-                                endDecorator={
-                                    onRetry ? (
-                                        <Button
-                                            size="sm"
-                                            variant="outlined"
-                                            onClick={onRetry}
-                                        >
-                                            Pokušaj ponovno
-                                        </Button>
-                                    ) : undefined
-                                }
-                            >
-                                Obavijesti nisu učitane.
-                            </Alert>
-                        ) : null}
-                    </TabsContent>
-                </Tabs>
-            </CardContent>
-            <CardOverflow>
-                {isLoading ? (
-                    <FarmNotificationSkeletons />
-                ) : !isError && visibleNotifications.length === 0 ? (
-                    <EmptyNotificationsState
-                        filter={filter}
-                        onShowAll={() => onFilterChange('all')}
-                    />
-                ) : !isError ? (
-                    <List
-                        variant="outlined"
-                        className="rounded-none border-x-0 border-b-0"
+                    <h2 className="farm-dialog-title mb-3 pr-9 [overflow-wrap:anywhere]">
+                        {opened.header}
+                    </h2>
+                    <Markdown>{opened.content}</Markdown>
+                    <Button
+                        size="lg"
+                        className="mt-4 w-full rounded-xl"
+                        onClick={() => setOpened(null)}
                     >
-                        {visibleNotifications.map((notification) => (
-                            <FarmNotificationListItem
-                                key={notification.id}
-                                notification={notification}
-                                onNotificationOpen={onNotificationOpen}
-                                onReadChange={onNotificationReadChange}
-                                readPending={readPendingIds?.has(
-                                    notification.id,
-                                )}
-                            />
-                        ))}
-                    </List>
-                ) : null}
-            </CardOverflow>
-        </Card>
+                        U redu
+                    </Button>
+                </Modal>
+            )}
+        </div>
     );
 }

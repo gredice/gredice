@@ -1,50 +1,25 @@
-import { FarmScheduleSectionSkeleton } from '@apps/farm/app/schedule/FarmScheduleSectionSkeleton';
-import { HomeButton } from '@apps/farm/components/HomeButton';
-import { Row } from '@gredice/ui/Row';
-import { ScheduleDateNavigation } from '@gredice/ui/ScheduleDateNavigation';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
+import { FarmScheduleLoadingState } from '@apps/farm/app/schedule/FarmScheduleLoadingState';
+import { FarmScheduleNavigationFrame } from '@apps/farm/app/schedule/FarmScheduleNavigationFrame';
+import { Printer } from '@gredice/ui/icons';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
 const meta = {
     title: 'apps/farm/Schedule/Shell',
-    component: ScheduleDateNavigation,
-    tags: ['autodocs'],
+    component: FarmScheduleNavigationFrame,
+    parameters: { nextjs: { appDirectory: true }, layout: 'fullscreen' },
     args: {
-        date: new Date('2026-05-21T00:00:00'),
-        basePath: '/schedule',
+        selectedDateKey: '2026-07-15',
+        labelPrintSlot: (
+            <button type="button" className="farm-action" aria-label="Etikete">
+                <Printer className="size-4" aria-hidden />
+            </button>
+        ),
+        children: <p className="farm-empty">Nema zadataka za odabrani dan.</p>,
     },
-    parameters: {
-        docs: {
-            description: {
-                component:
-                    'Farm schedule shell with date navigation and loading states used before authenticated schedule data resolves.',
-            },
-        },
-    },
-    render: () => (
-        <div className="min-h-96 bg-muted p-4">
-            <Stack className="mx-auto w-full max-w-5xl" spacing={8}>
-                <Row spacing={4} justifyContent="space-between">
-                    <Row spacing={2}>
-                        <HomeButton />
-                        <Typography level="h4" component="h1">
-                            Raspored
-                        </Typography>
-                    </Row>
-                    <ScheduleDateNavigation
-                        date={new Date('2026-05-21T00:00:00')}
-                        basePath="/schedule"
-                    />
-                </Row>
-                <FarmScheduleSectionSkeleton />
-            </Stack>
-        </div>
-    ),
-} satisfies Meta<typeof ScheduleDateNavigation>;
+} satisfies Meta<typeof FarmScheduleNavigationFrame>;
 
 export default meta;
-
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+export const Loading: Story = { render: () => <FarmScheduleLoadingState /> };

@@ -9,12 +9,13 @@ interface ScheduleTaskReturnLinkProps {
 export function ScheduleTaskReturnLink({ href }: ScheduleTaskReturnLinkProps) {
     return (
         <NextLink
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-2 text-base font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="farm-icon-action -ml-2"
+            aria-label="Natrag na raspored"
+            title="Natrag na raspored"
             href={href}
             replace
         >
             <ArrowLeft aria-hidden className="size-4 shrink-0" />
-            Natrag na raspored
         </NextLink>
     );
 }
