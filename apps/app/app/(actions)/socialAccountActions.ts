@@ -2,6 +2,7 @@
 
 import {
     createSocialAccount,
+    getSocialAccount,
     type SelectSocialAccount,
     type SocialAccountStatus,
     type SocialProvider,
@@ -10,7 +11,9 @@ import {
 import { revalidatePath } from 'next/cache';
 import { auth } from '../../lib/auth/auth';
 import { KnownPages } from '../../src/KnownPages';
-import { isSocialProvider } from '../../src/social/providers';
+import { checkSocialSetup } from '../../src/social/providers/config';
+import { isSocialProvider } from '../../src/social/providers/definitions';
+import { parseSetupDestinations } from '../../src/social/providers/setupDestinations';
 
 type SocialAccountActionErrorCode =
     | 'unauthorized'
@@ -39,17 +42,18 @@ type NormalizedAccountPayload = {
     handle: string;
     externalAccountId: string;
     defaultDestination: string;
-    allowedDestinations: string[];
+    allowedDestinations: string;
     credentialReference: string;
     status: string;
 };
 
 type ValidatedAccountPayload = Omit<
     NormalizedAccountPayload,
-    'provider' | 'status'
+    'provider' | 'status' | 'allowedDestinations'
 > & {
     provider: SocialProvider;
     status: SocialAccountStatus;
+    allowedDestinations: string[];
 };
 
 function normalizeAccountPayload(formData: FormData): NormalizedAccountPayload {
@@ -65,7 +69,7 @@ function normalizeAccountPayload(formData: FormData): NormalizedAccountPayload {
         defaultDestination: normalizeTrimmed(
             formData.get('defaultDestination'),
         ),
-        allowedDestinations: parseDestinationLines(
+        allowedDestinations: normalizeTrimmed(
             formData.get('allowedDestinations'),
         ),
         credentialReference: normalizeTrimmed(
@@ -77,9 +81,10 @@ function normalizeAccountPayload(formData: FormData): NormalizedAccountPayload {
 
 function validateAccountPayload(
     payload: NormalizedAccountPayload,
+    existing?: SelectSocialAccount | null,
 ):
     | { ok: true; payload: ValidatedAccountPayload }
-    | { ok: false; state: SocialAccountActionState } {
+    | ReturnType<typeof invalidPayload> {
     const {
         provider,
         providerAccountKey,
@@ -90,32 +95,56 @@ function validateAccountPayload(
     } = payload;
 
     if (!isSocialProvider(provider)) {
-        return invalidPayload('Neispravan provider računa.');
+        return invalidPayload('Odaberi podržanu platformu.');
     }
     if (!isSocialAccountStatus(status)) {
         return invalidPayload('Neispravan status računa.');
     }
     if (!providerAccountKey) {
-        return invalidPayload('Ključ provider računa je obavezan.');
+        return invalidPayload('Ključ računa je obavezan.');
     }
     if (!/^[a-z0-9:_-]+$/i.test(providerAccountKey)) {
         return invalidPayload(
-            'Ključ provider računa smije sadržavati slova, brojeve, :, _ i -.',
+            'Ključ računa smije sadržavati slova, brojeve, :, _ i -.',
         );
     }
     if (!label) {
         return invalidPayload('Naziv računa je obavezan.');
     }
-    if (!defaultDestination && allowedDestinations.length === 0) {
-        return invalidPayload(
-            'Unesite zadano odredište ili barem jedno dopušteno odredište.',
-        );
+    if (
+        payload.id &&
+        (!existing ||
+            existing.provider !== provider ||
+            existing.providerAccountKey !== providerAccountKey)
+    ) {
+        return invalidPayload('Račun ili ključ računa nije pronađen.');
     }
+
+    // Keep an older account editable even if it uses an older destination format.
+    const previous = Array.isArray(existing?.allowedDestinations)
+        ? existing.allowedDestinations.filter(
+              (entry) => typeof entry === 'string',
+          )
+        : [];
+    const unchanged =
+        existing &&
+        (existing.defaultDestination ?? '') === defaultDestination &&
+        previous.join('\n') === allowedDestinations;
+    const { destination, allowed, issue } = unchanged
+        ? { destination: defaultDestination, allowed: previous, issue: null }
+        : parseSetupDestinations(
+              provider,
+              defaultDestination,
+              allowedDestinations,
+          );
+    if (issue) return invalidPayload(issue);
 
     return {
         ok: true,
         payload: {
             ...payload,
+            defaultDestination: destination,
+            allowedDestinations: allowed,
             provider,
             status,
         },
@@ -137,17 +166,18 @@ export async function saveSocialAccountAction(
         return {
             ok: false,
             errorCode: 'unauthorized',
-            message: 'Niste ovlašteni za upravljanje društvenim računima.',
+            message: 'Nemaš ovlasti za upravljanje računima.',
         };
     }
 
     const normalizedPayload = normalizeAccountPayload(formData);
-    const validation = validateAccountPayload(normalizedPayload);
-    if (!validation.ok) return validation.state;
-
-    const payload = validation.payload;
-
     try {
+        const existing = normalizedPayload.id
+            ? await getSocialAccount(normalizedPayload.id)
+            : null;
+        const validation = validateAccountPayload(normalizedPayload, existing);
+        if (!validation.ok) return validation.state;
+        const payload = validation.payload;
         let savedAccount: SelectSocialAccount;
 
         if (payload.id) {
@@ -211,14 +241,14 @@ export async function saveSocialAccountAction(
             ok: false,
             errorCode: 'internal_error',
             message:
-                'Društveni račun nije spremljen. Provjerite je li ključ već zauzet.',
+                'Društveni račun nije spremljen. Provjeri je li ključ već zauzet.',
         };
     }
 }
 
 function invalidPayload(message: string): {
     ok: false;
-    state: SocialAccountActionState;
+    state: Extract<SocialAccountActionState, { ok: false }>;
 } {
     return {
         ok: false,
@@ -241,17 +271,38 @@ function normalizeId(value: FormDataEntryValue | null): number | null {
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function parseDestinationLines(value: FormDataEntryValue | null): string[] {
-    return normalizeTrimmed(value)
-        .split(/\r?\n|,/)
-        .map((entry) => entry.trim())
-        .filter(Boolean);
-}
-
 function isSocialAccountStatus(status: string): status is SocialAccountStatus {
     return (
         status === 'active' ||
         status === 'disabled' ||
         status === 'needs_reauth'
+    );
+}
+
+export async function checkSocialSetupAction(
+    provider: SocialProvider,
+    key: string,
+    destination: string,
+    allowed: string,
+) {
+    await auth(['admin']);
+    if (
+        !isSocialProvider(provider) ||
+        typeof key !== 'string' ||
+        !/^[a-z0-9:_-]+$/i.test(key) ||
+        typeof destination !== 'string' ||
+        typeof allowed !== 'string'
+    )
+        return null;
+    const {
+        destination: target,
+        allowed: destinations,
+        issue,
+    } = parseSetupDestinations(provider, destination, allowed);
+    if (issue) return null;
+    return checkSocialSetup(
+        provider,
+        destinations.length ? destinations : [target],
+        { providerAccountKey: key },
     );
 }

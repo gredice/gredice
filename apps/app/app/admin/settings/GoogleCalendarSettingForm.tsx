@@ -3,13 +3,15 @@
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
-import { Calendar, Down } from '@gredice/ui/icons';
+import { Calendar, Down, ExternalLink } from '@gredice/ui/icons';
 import { useActionState, useState } from 'react';
 import { updateGoogleCalendarSettingsAction } from '../../(actions)/googleCalendarSettingsActions';
 import { SettingsCardBody } from './_components/SettingsCardBody';
 import { SettingsCardFooter } from './_components/SettingsCardFooter';
 import { SettingsFormMessage } from './_components/SettingsFormMessage';
 import { SettingsStatusChip } from './_components/SettingsStatusChip';
+import { GoogleServiceAccountImport } from './integrations/_components/GoogleServiceAccountImport';
+import { SetupStepTitle } from './integrations/_components/SetupStepTitle';
 
 type GoogleCalendarSettingFormProps = {
     initialClientEmail?: string;
@@ -25,13 +27,16 @@ export function GoogleCalendarSettingForm({
     const [clientEmail, setClientEmail] = useState(initialClientEmail ?? '');
     const [calendarId, setCalendarId] = useState(initialCalendarId ?? '');
     const [privateKey, setPrivateKey] = useState('');
+    const [imported, setImported] = useState(false);
     const [state, formAction, isPending] = useActionState(
         async (_previous: unknown, data: FormData) => {
+            if (imported) data.set('privateKey', privateKey);
             const result = await updateGoogleCalendarSettingsAction(null, data);
             if (result?.success) {
                 setClientEmail(clientEmail.trim());
                 setCalendarId(calendarId.trim());
                 setPrivateKey('');
+                setImported(false);
             }
             return result;
         },
@@ -54,7 +59,7 @@ export function GoogleCalendarSettingForm({
                                 {hasPrivateKey && (
                                     <SettingsStatusChip
                                         connected
-                                        label="Povezano"
+                                        label="Postavljeno"
                                     />
                                 )}
                             </div>
@@ -78,31 +83,169 @@ export function GoogleCalendarSettingForm({
                     </div>
                 </summary>
                 <form action={formAction} className="border-t">
-                    <SettingsCardBody>
-                        <p className="text-sm text-muted-foreground">
-                            Novi zahtjevi za dostavu dodaju se u kalendar, a
-                            otkazani se uklanjaju. Servisnom računu omogući
-                            uređivanje događaja u tom kalendaru.
-                        </p>
-                        <div className="grid min-w-0 grid-cols-1 gap-4 @xl/settings:grid-cols-2">
-                            <Input
-                                name="clientEmail"
-                                label="E-adresa Google servisnog računa"
-                                type="email"
-                                placeholder="sync@vrt.iam.gserviceaccount.com"
-                                value={clientEmail}
-                                onChange={(event) =>
-                                    setClientEmail(event.target.value)
+                    <SettingsCardBody className="divide-y space-y-0 wrap-anywhere">
+                        <section className="space-y-3 pb-5">
+                            <SetupStepTitle step={1} level={4}>
+                                Pripremi servisni račun
+                            </SetupStepTitle>
+                            <p className="text-sm text-muted-foreground">
+                                U projektu Google Cloud uključi Google Calendar
+                                API. U postavkama servisnog računa otvori Keys →
+                                Add key → Create new key i odaberi JSON.
+                            </p>
+                            <Button
+                                variant="link"
+                                href="https://console.cloud.google.com/iam-admin/serviceaccounts"
+                                navigation="document"
+                                target="_blank"
+                                rel="noreferrer"
+                                endDecorator={
+                                    <ExternalLink
+                                        className="size-3.5"
+                                        aria-hidden
+                                    />
                                 }
-                                autoComplete="off"
-                                required
-                                readOnly={isPending}
-                                fullWidth
-                            />
+                            >
+                                Otvori servisne račune
+                            </Button>
+                            {imported ? (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 p-3 text-sm">
+                                    <p className="min-w-0">
+                                        Ključ je učitan za{' '}
+                                        <strong>{clientEmail}</strong>.
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        disabled={isPending}
+                                        variant="outlined"
+                                        size="sm"
+                                        onClick={() => {
+                                            setPrivateKey('');
+                                            setClientEmail(
+                                                initialClientEmail ?? '',
+                                            );
+                                            setImported(false);
+                                        }}
+                                    >
+                                        Odustani od uvoza
+                                    </Button>
+                                    <input
+                                        type="hidden"
+                                        name="clientEmail"
+                                        value={clientEmail}
+                                    />
+                                </div>
+                            ) : (
+                                <>
+                                    <GoogleServiceAccountImport
+                                        disabled={isPending}
+                                        onImport={(email, key) => {
+                                            setClientEmail(email);
+                                            setPrivateKey(key);
+                                            setImported(true);
+                                        }}
+                                    />
+                                    <p className="text-sm font-medium">
+                                        Ili unesi podatke ručno
+                                    </p>
+                                    <Input
+                                        name="clientEmail"
+                                        label="E-adresa Google servisnog računa"
+                                        type="email"
+                                        placeholder="sync@vrt.iam.gserviceaccount.com"
+                                        value={clientEmail}
+                                        onChange={(event) =>
+                                            setClientEmail(event.target.value)
+                                        }
+                                        autoComplete="off"
+                                        required
+                                        readOnly={isPending}
+                                        fullWidth
+                                    />
+                                    <div className="space-y-1">
+                                        <label
+                                            htmlFor="google-calendar-private-key"
+                                            className="block text-sm font-medium"
+                                        >
+                                            Privatni ključ
+                                        </label>
+                                        <textarea
+                                            id="google-calendar-private-key"
+                                            name="privateKey"
+                                            value={privateKey}
+                                            onChange={(event) =>
+                                                setPrivateKey(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder={
+                                                hasPrivateKey
+                                                    ? 'Ključ je spremljen'
+                                                    : '-----BEGIN PRIVATE KEY-----'
+                                            }
+                                            rows={3}
+                                            autoComplete="off"
+                                            spellCheck={false}
+                                            required={!hasPrivateKey}
+                                            readOnly={isPending}
+                                            aria-describedby="google-calendar-private-key-help"
+                                            className="block w-full rounded-md border border-input bg-field px-3 py-2 font-mono text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                        />
+                                        <p
+                                            id="google-calendar-private-key-help"
+                                            className="text-xs text-muted-foreground"
+                                        >
+                                            {hasPrivateKey
+                                                ? 'Ostavi prazno ako želiš zadržati postojeći ključ.'
+                                                : 'Kopiraj vrijednost polja private_key uključujući prvi i posljednji redak.'}
+                                        </p>
+                                    </div>
+                                </>
+                            )}
+                        </section>
+                        <section className="space-y-3 py-5">
+                            <SetupStepTitle step={2} level={4}>
+                                Podijeli kalendar za dostave
+                            </SetupStepTitle>
+                            <p className="text-sm text-muted-foreground">
+                                U postavkama Google kalendara odaberi kalendar
+                                za dostave. U odjeljku za dijeljenje dodaj{' '}
+                                <strong className="select-all text-foreground">
+                                    {clientEmail.trim() ||
+                                        'e-adresu servisnog računa iz prvog koraka'}
+                                </strong>{' '}
+                                i dopusti uređivanje događaja.
+                            </p>
+                            <Button
+                                href="https://calendar.google.com/calendar/u/0/r/settings"
+                                navigation="document"
+                                target="_blank"
+                                rel="noreferrer"
+                                variant="link"
+                                endDecorator={
+                                    <ExternalLink
+                                        className="size-3.5"
+                                        aria-hidden
+                                    />
+                                }
+                            >
+                                Otvori postavke kalendara
+                            </Button>
+                        </section>
+                        <section className="space-y-3 pt-5">
+                            <SetupStepTitle step={3} level={4}>
+                                Odaberi odredište za dostave
+                            </SetupStepTitle>
+                            <p className="text-sm text-muted-foreground">
+                                U postavkama istog kalendara otvori Integracija
+                                kalendara i kopiraj ID kalendara. Gredice će u
+                                njega dodavati nove zahtjeve za dostavu i
+                                uklanjati otkazane.
+                            </p>
                             <Input
                                 name="calendarId"
                                 label="ID kalendara"
-                                placeholder="primary"
+                                placeholder="dostave@group.calendar.google.com"
                                 value={calendarId}
                                 onChange={(event) =>
                                     setCalendarId(event.target.value)
@@ -112,43 +255,7 @@ export function GoogleCalendarSettingForm({
                                 readOnly={isPending}
                                 fullWidth
                             />
-                        </div>
-                        <div className="space-y-1">
-                            <label
-                                htmlFor="google-calendar-private-key"
-                                className="block text-sm font-medium"
-                            >
-                                Privatni ključ
-                            </label>
-                            <textarea
-                                id="google-calendar-private-key"
-                                name="privateKey"
-                                value={privateKey}
-                                onChange={(event) =>
-                                    setPrivateKey(event.target.value)
-                                }
-                                placeholder={
-                                    hasPrivateKey
-                                        ? 'Ključ je spremljen'
-                                        : '-----BEGIN PRIVATE KEY-----'
-                                }
-                                rows={3}
-                                autoComplete="off"
-                                spellCheck={false}
-                                required={!hasPrivateKey}
-                                readOnly={isPending}
-                                aria-describedby="google-calendar-private-key-help"
-                                className="block w-full rounded-md border border-input bg-field px-3 py-2 font-mono text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                            />
-                            <p
-                                id="google-calendar-private-key-help"
-                                className="text-xs text-muted-foreground"
-                            >
-                                {hasPrivateKey
-                                    ? 'Ostavi prazno ako želiš zadržati postojeći ključ.'
-                                    : 'Ključ služi samo za sinkronizaciju dostava.'}
-                            </p>
-                        </div>
+                        </section>
                     </SettingsCardBody>
                     <SettingsCardFooter>
                         <SettingsFormMessage state={state} />

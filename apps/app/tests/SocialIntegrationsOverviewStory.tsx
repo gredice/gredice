@@ -45,7 +45,9 @@ const accounts = [
 
 export function SocialIntegrationsOverviewStory({
     mode = 'overview',
+    provider = 'reddit',
 }: {
+    provider?: SelectSocialAccount['provider'];
     mode?: 'overview' | 'add' | 'edit';
 }) {
     if (mode === 'overview') {
@@ -76,8 +78,12 @@ export function SocialIntegrationsOverviewStory({
         >
             <div className="p-4">
                 <SocialIntegrationSetup
-                    provider="reddit"
-                    existingAccounts={mode === 'add' ? accounts.slice(1) : []}
+                    provider={provider}
+                    existingAccounts={
+                        mode === 'add' && provider === 'reddit'
+                            ? accounts.slice(1)
+                            : []
+                    }
                     account={mode === 'edit' ? accounts[1] : undefined}
                 />
             </div>

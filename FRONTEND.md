@@ -114,7 +114,10 @@ compatibility, and dependency-audit decisions.
 - Integrations use a collapsible Google Calendar form and the same
   `SocialIntegrationsOverview` as social publishing. Group existing accounts
   by provider and show status per account. Keep provider setup help available
-  on both the add and edit pages. The saved calendar key stays server-side.
+  on both the add and edit pages. Use provider-specific destination fields
+  and share normalization and validation with the server actions. Setup
+  checks return only fixed field names and status flags. The saved calendar
+  key stays server-side.
 - Standard admin settings use a `SettingsCard` (title, description, optional status
   chip or actions) with a `SettingsCardBody`; forms end with a
   `SettingsCardFooter` holding `SettingsFormMessage` and the save button.
