@@ -1,12 +1,10 @@
 'use client';
 
 import { ErrorBoundary, Canvas as WebGpuCanvas } from '@react-three/fiber';
-
 import {
     type Dpr,
     type Vector3 as FiberVector3,
     type Frameloop,
-    useFrame,
     useStore,
     useThree,
     Canvas as WebGlCanvas,
@@ -60,6 +58,7 @@ import { GardenPacketMaterialRoot } from './gardenPacketMaterialLifetime';
 import { ModelLodProvider } from './modelLod/ModelLodProvider';
 import { subscribeToRendererContextLoss } from './RendererContextLossReporter';
 import { createRendererStatsPublisher } from './rendererStats';
+import { useSceneFrame } from './SceneFrameProvider';
 import {
     SceneTimeProvider,
     sceneFrameRates,
@@ -250,7 +249,7 @@ function RendererStatsReporter() {
         };
     }, [requestRender, runtime]);
 
-    useFrame(({ renderer }) => {
+    useSceneFrame(({ renderer }) => {
         const now = performance.now();
         if (
             !receiptRequestedRef.current &&
@@ -303,7 +302,7 @@ function SceneWireframeMode({ enabled }: { enabled: boolean }) {
         };
     }, [applyOverride, enabled, requestRender]);
 
-    useFrame(() => {
+    useSceneFrame(() => {
         if (enabled) {
             const now = performance.now();
             if (now - lastApplyRef.current < wireframeOverrideRefreshMs) {

@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import type {
     BufferGeometry,
@@ -18,6 +18,7 @@ import {
     useAutumnPropWindOverlay,
     useAutumnPropWindOverlayGeometry,
 } from '../scene/AutumnPropWindMaterial';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import { isWebGpuRenderer } from '../scene/sceneRenderer';
 import { seasonalRoles } from '../scene/seasonalRoles';
 import { useSnowSurfaceAmountUniform } from '../scene/WeatherSurfaceUniformProvider';
@@ -273,7 +274,7 @@ export function useSnowMaterial({
     // draws opaque. Only the render list and blending change, no program.
     // Snow that only local cover mounted always blends: its fringe is a
     // dusting, and the shader draws the filled part of the patch opaque.
-    useFrame(() => {
+    useSceneFrame(() => {
         const blend =
             material.uniforms.uSnowAmount.value *
                 material.uniforms.uSnowWeather.value <

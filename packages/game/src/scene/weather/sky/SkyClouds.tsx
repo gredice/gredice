@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     Color,
@@ -12,6 +12,7 @@ import {
     Vector3,
 } from 'three';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
+import { useSceneFrame } from '../../SceneFrameProvider';
 import {
     sceneFrameRates,
     useSceneFixedTimeSeconds,
@@ -21,6 +22,7 @@ import {
 import { isWebGpuRenderer } from '../../sceneRenderer';
 import {
     isWeatherLayerHidden,
+    useWeatherField,
     useWeatherFrame,
     type WeatherFrame,
 } from '../WeatherFrameContext';
@@ -32,7 +34,9 @@ import {
     createBandCloudShapes,
     placeBandCloud,
     resolveBandCloudWant,
+    resolveBandCover,
     resolveCloudHaze,
+    resolveDeckAmount,
     stepBandCloudPresence,
 } from './cloudBand';
 import {
@@ -83,8 +87,7 @@ export function SkyClouds() {
     const frame = useWeatherFrame();
     const hidden =
         isWeatherLayerHidden(frame, 'sky') ||
-        frame.cameraMode !== 'orthographic' ||
-        !frame.skyLayout;
+        frame.cameraMode !== 'orthographic';
     if (hidden) {
         return <SkyCloudsOff />;
     }
@@ -172,8 +175,11 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
     const frameRef = useRef(frame);
     frameRef.current = frame;
     // The drift the cloud shadows share: px per second along screen x.
-    const driftRef = useRef(0);
-    driftRef.current = resolveWeatherCloudDrift(frame).bandPxPerSecond;
+    const field = useWeatherField(frame);
+    const drift = resolveWeatherCloudDrift(
+        frame,
+        field?.basis.right,
+    ).bandPxPerSecond;
     const travel = useMemo(createCloudDriftTravel, []);
     const motionState = useRef({
         presence: new Float32Array(bandCloudCapacity),
@@ -197,28 +203,28 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
 
     // Fades need frames until they settle; drift needs them while clouds
     // or the deck show (not under reduced motion, where nothing drifts).
-    const layout = frame.skyLayout;
-    const cover = layout?.cover ?? 0;
+    const storm = frame.amounts.thundery > 0;
+    const cover = resolveBandCover(frame.amounts.cloudy, storm ? 1 : 0);
     const showing =
-        cover >= firstBandCloudCover || (layout?.cloudBand.deck ?? 0) > 0;
+        cover >= firstBandCloudCover || resolveDeckAmount(cover) > 0;
     const [settling, setSettling] = useState(true);
     const settlingRef = useRef(true);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: a new layout, tier or motion setting retargets the fades.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: Only the fade targets depend on cover, thunder, cap and motion. Camera moves just reposition the band.
     useLayoutEffect(() => {
         if (!settlingRef.current) {
             settlingRef.current = true;
             setSettling(true);
         }
-    }, [cap, frame.reducedMotion, layout]);
+    }, [cap, frame.reducedMotion, cover, storm]);
     useSceneTimeInvalidation(
         'sky-clouds',
         !frozen && ((showing && !frame.reducedMotion) || settling),
         sceneFrameRates.ambient,
     );
 
-    useFrame((_, delta) => {
+    useSceneFrame((_, delta) => {
         const current = frameRef.current;
-        const sky = current.skyLayout;
+        const sky = current.readProjection().skyLayout;
         const [skyPass, overPass] = passes;
         if (!sky) {
             skyPass.mesh.visible = false;
@@ -266,12 +272,7 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
         uniforms.uDeckGrow.value = state.deck;
         // Drift: the band's travel along screen x, the way the cloud
         // shadows go. The deck samples x + scroll, so it scrolls back.
-        const travelPx = stepCloudDriftTravel(
-            travel,
-            seconds,
-            driftRef.current,
-            frozen,
-        );
+        const travelPx = stepCloudDriftTravel(travel, seconds, drift, frozen);
         uniforms.uDeckScroll.value = -travelPx;
 
         // Haze toward the cloud tone at the top of the sky.

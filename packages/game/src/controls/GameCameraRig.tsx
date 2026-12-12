@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { type FrameState, useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     MathUtils,
@@ -1378,7 +1378,7 @@ export function GameCameraRig({
         };
     }, [setCloseupCameraActive, setCloseupCameraSettled]);
 
-    useFrame((_, delta) => {
+    function updateCamera(_: FrameState, delta: number) {
         if (!isOrthographicCamera) {
             return;
         }
@@ -1458,7 +1458,10 @@ export function GameCameraRig({
         }
 
         flushSnapshot();
-    });
+    }
+
+    // Publish the camera before default updates project weather and sky props.
+    useFrame(updateCamera, { priority: 1 });
 
     return null;
 }

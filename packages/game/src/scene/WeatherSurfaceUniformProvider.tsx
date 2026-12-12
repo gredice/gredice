@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -17,6 +17,7 @@ import type { IUniform } from 'three';
 import { useOptionalGameState } from '../useGameState';
 import type { FrostSurfaceUniforms } from './cold/frostSurfaceShader';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
+import { useSceneFrame } from './SceneFrameProvider';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import {
@@ -166,7 +167,7 @@ export function WeatherSurfaceUniformProvider({ children }: PropsWithChildren) {
             });
     }, [registry]);
 
-    useFrame((_, delta) => {
+    useSceneFrame((_, delta) => {
         if (pendingStatsRef.current) {
             reportWeatherSurfaceUniformStats(pendingStatsRef.current);
             pendingStatsRef.current = null;

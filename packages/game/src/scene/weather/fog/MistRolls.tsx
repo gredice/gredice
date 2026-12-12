@@ -13,10 +13,11 @@ import { resolveTerrainRimPlacements } from '../../../entities/terrainRim/terrai
 import type { Stack } from '../../../types/Stack';
 import { resolveIslandFoggy } from '../../atmosphereLighting';
 import type { SceneBlockData } from '../../SceneBlockDataContext';
+import { useSceneFrame } from '../../SceneFrameProvider';
 import { useSceneRenderRequest, useSceneTimeUniform } from '../../SceneTime';
 import { isWebGpuRenderer } from '../../sceneRenderer';
 import { viewToWorld } from '../skyLayout';
-import { useWeatherFrame } from '../WeatherFrameContext';
+import { useWeatherFrame, type WeatherFrame } from '../WeatherFrameContext';
 import { createMistRollGeometry } from './mistRollGeometry';
 import {
     type MistRoll,
@@ -105,7 +106,7 @@ export function MistRolls({
     // mist; fog of its own keeps all of it.
     const amount = resolveMistRollAmount(resolveIslandFoggy(frame.amounts));
     const visible = amount > 0.01;
-    const { caps, skyLayout, view } = frame;
+    const { caps, readProjection } = frame;
 
     // Rim runs change only with the garden.
     const runs = useMemo(
@@ -118,122 +119,103 @@ export function MistRolls({
         [blockData, stacks, visible],
     );
 
-    // Which edges face the camera changes only when the view turns.
-    camera.updateMatrixWorld();
-    const forward = camera.matrixWorld.elements;
-    const forwardX = -(forward[8] ?? 0);
-    const forwardZ = -(forward[10] ?? 0);
-    const turnKey = Math.round(Math.atan2(forwardZ, forwardX) * 20);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: the turn key stands for the camera heading.
-    const rimRolls = useMemo(
-        () =>
-            resolveMistRimRolls({
-                runs,
-                cap: caps.mistRimRolls,
-                forwardX,
-                forwardZ,
-            }),
-        [caps.mistRimRolls, runs, turnKey],
-    );
-
-    // Placed by the weather frame, before the swooshes that avoid them.
-    const skyPlacements = frame.skyProps.mistSkyRolls;
-    const band = frame.skyProps.mistBand;
-
-    const skyRolls = useMemo((): MistRoll[] => {
-        if (!view || !skyLayout) return [];
-        const placements = skyPlacements;
-        const { right } = view.basis;
-        const yaw = Math.atan2(-right.z, right.x);
-        return placements.map((placement, index) => {
-            const at = viewToWorld(
-                view.basis,
-                placement.u,
-                placement.v,
-                mistRollRules.skyAltitude,
-                { x: 0, y: 0, z: 0 },
-            );
-            return {
-                x: at.x,
-                y: at.y,
-                z: at.z,
-                yaw,
-                length: placement.width,
-                height: mistRollRules.skyHeightScale,
-                variant: placement.variant,
-                opacity: mistRollRules.skyOpacity,
-                slide: skyLayout.drift,
-                bob: 0,
-                phase: index * 2.11 + 0.4,
-            };
-        });
-    }, [skyLayout, skyPlacements, view]);
-
-    // Place the instances when the layout changes.
-    useEffect(() => {
-        const matrix = new Matrix4();
-        const rotation = new Quaternion();
-        const up = new Vector3(0, 1, 0);
-        const position = new Vector3();
-        const scale = new Vector3();
-        const rolls = visible ? [...rimRolls, ...skyRolls] : [];
-        const rollAttribute = mesh.geometry.getAttribute('aRoll');
-        const formAttribute = mesh.geometry.getAttribute('aForm');
-        let count = 0;
-        for (const roll of rolls) {
-            if (count >= rollCapacity) break;
-            rotation.setFromAxisAngle(up, roll.yaw);
-            position.set(roll.x, roll.y, roll.z);
-            scale.set(roll.length, roll.length * roll.height, 1);
-            matrix.compose(position, rotation, scale);
-            mesh.setMatrixAt(count, matrix);
-            rollAttribute.setXYZW(
-                count,
-                roll.opacity,
-                roll.slide,
-                roll.bob,
-                roll.phase,
-            );
-            formAttribute.setX(count, roll.variant);
-            count += 1;
-        }
-        mesh.count = count;
-        mesh.instanceMatrix.needsUpdate = true;
-        rollAttribute.needsUpdate = true;
-        formAttribute.needsUpdate = true;
-        mesh.visible = visible && count > 0;
-        requestRender('weather-mist-rolls');
-        if (!onStats) return;
-        const ppu = view?.pixelsPerUnit ?? 0;
-        const halfWidth = view?.halfWidth ?? 0;
-        const halfHeight = view?.halfHeight ?? 0;
-        const toPx = (u: number, v: number) => [
-            Math.round((u + halfWidth) * ppu),
-            Math.round((halfHeight - v) * ppu),
-        ];
-        onStats({
-            rimRolls: visible ? rimRolls.length : 0,
-            skyRolls: visible ? skyRolls.length : 0,
-            rimRuns: runs.length,
-            triangles: ((mesh.geometry.index?.count ?? 0) / 3) * count,
-            bandReachPx: band ? Math.round((halfHeight - band[1]) * ppu) : null,
-            skyRollBoxesPx: skyPlacements.map(({ rect }) => [
-                ...toPx(rect[0], rect[3]),
-                ...toPx(rect[2], rect[1]),
-            ]),
-        });
+    // A move only needs new transforms. Keep the rim runs and the mesh alive.
+    const place = useMemo(() => {
+        let previous: ReturnType<typeof readProjection> | undefined;
+        let turnKey: number | undefined;
+        let rimRolls: MistRoll[] = [];
+        return () => {
+            if (previous && !visible) return;
+            const projection = readProjection();
+            if (projection === previous) return;
+            previous = projection;
+            camera.updateMatrixWorld();
+            const forward = camera.matrixWorld.elements;
+            const forwardX = -(forward[8] ?? 0);
+            const forwardZ = -(forward[10] ?? 0);
+            const turn = Math.round(Math.atan2(forwardZ, forwardX) * 20);
+            if (turn !== turnKey) {
+                turnKey = turn;
+                rimRolls = resolveMistRimRolls({
+                    runs,
+                    cap: caps.mistRimRolls,
+                    forwardX,
+                    forwardZ,
+                });
+            }
+            const {
+                view,
+                skyProps: { mistSkyRolls: skyPlacements, mistBand: band },
+            } = projection;
+            const skyRolls = resolveSkyRolls(projection);
+            const matrix = new Matrix4();
+            const rotation = new Quaternion();
+            const up = new Vector3(0, 1, 0);
+            const position = new Vector3();
+            const scale = new Vector3();
+            const rolls = visible ? [...rimRolls, ...skyRolls] : [];
+            const rollAttribute = mesh.geometry.getAttribute('aRoll');
+            const formAttribute = mesh.geometry.getAttribute('aForm');
+            let count = 0;
+            for (const roll of rolls) {
+                if (count >= rollCapacity) break;
+                rotation.setFromAxisAngle(up, roll.yaw);
+                position.set(roll.x, roll.y, roll.z);
+                scale.set(roll.length, roll.length * roll.height, 1);
+                matrix.compose(position, rotation, scale);
+                mesh.setMatrixAt(count, matrix);
+                rollAttribute.setXYZW(
+                    count,
+                    roll.opacity,
+                    roll.slide,
+                    roll.bob,
+                    roll.phase,
+                );
+                formAttribute.setX(count, roll.variant);
+                count += 1;
+            }
+            mesh.count = count;
+            mesh.instanceMatrix.needsUpdate = true;
+            rollAttribute.needsUpdate = true;
+            formAttribute.needsUpdate = true;
+            mesh.visible = visible && count > 0;
+            if (!onStats) return;
+            const ppu = view?.pixelsPerUnit ?? 0;
+            const halfWidth = view?.halfWidth ?? 0;
+            const halfHeight = view?.halfHeight ?? 0;
+            const toPx = (u: number, v: number) => [
+                Math.round((u + halfWidth) * ppu),
+                Math.round((halfHeight - v) * ppu),
+            ];
+            onStats({
+                rimRolls: visible ? rimRolls.length : 0,
+                skyRolls: visible ? skyRolls.length : 0,
+                rimRuns: runs.length,
+                triangles: ((mesh.geometry.index?.count ?? 0) / 3) * count,
+                bandReachPx: band
+                    ? Math.round((halfHeight - band[1]) * ppu)
+                    : null,
+                skyRollBoxesPx: skyPlacements.map(({ rect }) => [
+                    ...toPx(rect[0], rect[3]),
+                    ...toPx(rect[2], rect[1]),
+                ]),
+            });
+        };
     }, [
-        band,
+        camera,
+        caps.mistRimRolls,
         mesh,
         onStats,
-        requestRender,
-        rimRolls,
-        runs.length,
-        skyPlacements,
-        skyRolls,
-        view,
+        readProjection,
+        runs,
         visible,
     ]);
+
+    useEffect(() => {
+        place();
+        requestRender('weather-mist-rolls');
+    }, [place, requestRender]);
+    useSceneFrame(place);
 
     // Colours and opacity follow the time of day and the fog blend.
     const { roles, reducedMotion } = frame;
@@ -249,4 +231,37 @@ export function MistRolls({
     }, [amount, mesh, reducedMotion, requestRender, roles, uniforms, visible]);
 
     return <primitive object={mesh} />;
+}
+
+function resolveSkyRolls({
+    view,
+    skyLayout,
+    skyProps: { mistSkyRolls: skyPlacements },
+}: ReturnType<WeatherFrame['readProjection']>): MistRoll[] {
+    if (!view || !skyLayout) return [];
+    const placements = skyPlacements;
+    const { right } = view.basis;
+    const yaw = Math.atan2(-right.z, right.x);
+    return placements.map((placement, index) => {
+        const at = viewToWorld(
+            view.basis,
+            placement.u,
+            placement.v,
+            mistRollRules.skyAltitude,
+            { x: 0, y: 0, z: 0 },
+        );
+        return {
+            x: at.x,
+            y: at.y,
+            z: at.z,
+            yaw,
+            length: placement.width,
+            height: mistRollRules.skyHeightScale,
+            variant: placement.variant,
+            opacity: mistRollRules.skyOpacity,
+            slide: skyLayout.drift,
+            bob: 0,
+            phase: index * 2.11 + 0.4,
+        };
+    });
 }

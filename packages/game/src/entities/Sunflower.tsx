@@ -1,7 +1,8 @@
-import { type ThreeEvent, useFrame } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { DoubleSide, type Group } from 'three';
 import type { GLTFResult } from '../models/GameAssets';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
@@ -289,7 +290,7 @@ export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
         fixedTimeSeconds === undefined,
     );
 
-    useFrame(({ elapsed: frameElapsed }) => {
+    useSceneFrame(({ elapsed: frameElapsed }) => {
         const head = headRef.current;
         if (!head) {
             return;

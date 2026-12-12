@@ -7,52 +7,40 @@ import {
     useContext,
     useEffect,
     useMemo,
-    useRef,
+    useSyncExternalStore,
 } from 'react';
-import { type Camera, OrthographicCamera } from 'three';
+import { OrthographicCamera } from 'three';
 import type { GardenStack } from '../../types/Stack';
-import { useGameState } from '../../useGameState';
+import { useGameStateStore } from '../../useGameState';
 import { resolveIslandFoggy } from '../atmosphereLighting';
 import type { GameQualityProfile } from '../gameQuality';
 import { SceneBlockDataContext } from '../SceneBlockDataContext';
 import { type EnvironmentWeather, resolveWeatherStorm } from '../weatherBlend';
-import { getMistRollGeometryData } from './fog/mistRollGeometry';
-import {
-    type MistSkyRollPlacement,
-    resolveCloudBandReserve,
-    resolveMistRollAmount,
-    resolveMistRollUnitHalf,
-    resolveMistSkyRolls,
-} from './fog/mistRollLayout';
+import { resolveMistRollAmount } from './fog/mistRollLayout';
 import {
     createGardenFootprintBlockLookup,
-    type GardenFootprint,
     projectGardenFootprint,
     resolveGardenFootprintVolumes,
 } from './gardenFootprint';
-import {
-    layoutSky,
-    type SkyLayout,
-    type ViewBasis,
-    type ViewRect,
-} from './skyLayout';
+import { layoutSky } from './skyLayout';
 import {
     useWeatherReducedMotion,
     WeatherReducedMotionOverrideContext,
 } from './useWeatherReducedMotion';
+import { createWeatherCamera } from './weatherCamera';
 import {
     isWeatherHiddenLayer,
     type WeatherDebugOptions,
     type WeatherHiddenLayer,
     type WeatherLightningDebug,
 } from './weatherDebug';
+import { createWeatherProjection } from './weatherProjection';
 import { type ResolvedWeatherRoles, resolveWeatherRoles } from './weatherRoles';
 import {
     resolveViewAreaScale,
     resolveWeatherTierCaps,
     type WeatherTierCaps,
 } from './weatherTierCaps';
-import { resolveWeatherViewSize } from './weatherView';
 import { resolveWindClass, resolveWindDirectionDegrees } from './windClass';
 
 /** Blended weather amounts every layer reads. */
@@ -73,16 +61,7 @@ export type WeatherFrameAmounts = {
     snowCover: number;
 };
 
-/** The orthographic view: sizes in CSS pixels and world units. */
-export type WeatherView = {
-    widthPx: number;
-    heightPx: number;
-    /** CSS pixels per world unit (the camera zoom). */
-    pixelsPerUnit: number;
-    halfWidth: number;
-    halfHeight: number;
-    basis: ViewBasis;
-};
+export { resolveWeatherViewBasis, type WeatherView } from './weatherCamera';
 
 export type WeatherFrame = {
     amounts: WeatherFrameAmounts;
@@ -96,25 +75,10 @@ export type WeatherFrame = {
      * and the band are off there; particles and ground effects stay.
      */
     cameraMode: 'orthographic' | 'avatar';
-    /** Null in the avatar view. */
-    view: WeatherView | null;
     /** The canvas pixel area over 1280 × 800, for particle counts. */
     viewAreaScale: number;
-    /** Garden silhouette in view units; null in the avatar view. */
-    footprint: GardenFootprint | null;
-    /** The band, its bolt stretches and bolt anchors; null in the avatar view. */
-    skyLayout: SkyLayout | null;
-    /**
-     * Free-sky props placed in order, each clear of the ones before it: the
-     * band and the bolts (`skyLayout`), then the sky mist rolls; `reserved`
-     * is all of their padded space, which the wind swooshes keep clear of.
-     */
-    skyProps: {
-        /** The top band's reach the sky mist rolls stay below. */
-        mistBand: ViewRect | null;
-        mistSkyRolls: readonly MistSkyRollPlacement[];
-        reserved: readonly ViewRect[];
-    };
+    camera: ReturnType<typeof createWeatherCamera>;
+    readProjection: ReturnType<typeof createWeatherProjection>;
     debug: {
         hidden: ReadonlySet<WeatherHiddenLayer>;
         lightning: WeatherLightningDebug | null;
@@ -144,40 +108,14 @@ export function isWeatherLayerHidden(
     return frame.debug.hidden.has(layer);
 }
 
-function normalized(x: number, y: number, z: number, sign = 1) {
-    const length = Math.hypot(x, y, z) || 1;
-    return {
-        x: (sign * x) / length,
-        y: (sign * y) / length,
-        z: (sign * z) / length,
-    };
-}
-
-/** Camera axes from a camera's world matrix (column-major elements). */
-export function resolveWeatherViewBasis(
-    elements: ArrayLike<number>,
-): ViewBasis {
-    const at = (index: number) => elements[index] ?? 0;
-    return {
-        right: normalized(at(0), at(1), at(2)),
-        up: normalized(at(4), at(5), at(6)),
-        forward: normalized(at(8), at(9), at(10), -1),
-        origin: { x: at(12), y: at(13), z: at(14) },
-    };
-}
-
-function resolveWeatherView(
-    camera: Camera,
-    size: { width: number; height: number },
-): WeatherView | null {
-    if (!(camera instanceof OrthographicCamera)) {
-        return null;
-    }
-    camera.updateMatrixWorld();
-    return {
-        ...resolveWeatherViewSize(camera.zoom, size),
-        basis: resolveWeatherViewBasis(camera.matrixWorld.elements),
-    };
+/** Only zoom and axis changes affect the field uniforms. */
+export function useWeatherField(frame: WeatherFrame) {
+    const store = useGameStateStore();
+    return useSyncExternalStore(
+        store.subscribe,
+        frame.camera.readField,
+        frame.camera.readField,
+    );
 }
 
 type WeatherFrameProviderProps = PropsWithChildren<{
@@ -222,13 +160,18 @@ function WeatherFrameValueProvider({
     const camera = useThree((state) => state.camera);
     const width = useThree((state) => state.size.width);
     const height = useThree((state) => state.size.height);
-    // The camera rig publishes a new snapshot only when the camera moved.
-    const cameraVersion = useGameState(
-        (state) => state.gameCameraSnapshot?.version ?? 0,
+    const store = useGameStateStore();
+    const weatherCamera = useMemo(
+        () =>
+            createWeatherCamera(
+                camera,
+                { width, height },
+                () => store.getState().gameCameraSnapshot,
+            ),
+        [camera, height, store, width],
     );
     const blockData = useContext(SceneBlockDataContext)?.data;
     const reducedMotion = useWeatherReducedMotion();
-    const timings = useRef({ footprintMs: 0, layoutMs: 0 });
 
     const cloudy = weather?.cloudy ?? 0;
     const foggy = weather?.foggy ?? 0;
@@ -291,93 +234,33 @@ function WeatherFrameValueProvider({
         [blockData, stacks],
     );
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: the camera is mutable; its snapshot version marks a move.
-    const view = useMemo(
-        () => resolveWeatherView(camera, { width, height }),
-        [camera, cameraVersion, height, width],
-    );
-
-    const footprint = useMemo(() => {
-        if (!view) {
-            return null;
-        }
-        const started = performance.now();
-        const projected = projectGardenFootprint(volumes, view.basis);
-        timings.current.footprintMs = performance.now() - started;
-        return projected;
-    }, [view, volumes]);
-
     const thunder = thundery > 0;
-    const skyLayout = useMemo(() => {
-        if (!view || !footprint) {
-            return null;
-        }
-        const started = performance.now();
-        const layout = layoutSky({
-            cloudy,
-            obstacles: footprint,
-            thunder,
-            view,
-            windClass,
-        });
-        timings.current.layoutMs = performance.now() - started;
-        return layout;
-    }, [cloudy, footprint, thunder, view, windClass]);
-
-    // Sky mist rolls take free sky after the band and the bolts; the
-    // swooshes then keep clear of all of them. Same amount as `MistRolls`
-    // draws: storm and shower fog follows the island's cover curve.
     const mistVisible =
         resolveMistRollAmount(resolveIslandFoggy(amounts)) > 0.01;
     const mistSkyRollCap = caps.mistSkyRolls;
-    const mistBand = useMemo(
+    const readProjection = useMemo(
         () =>
-            mistVisible && view && footprint
-                ? resolveCloudBandReserve({
-                      cloudy,
-                      storm,
-                      thunder,
-                      view,
-                      obstacles: footprint,
-                  })
-                : null,
-        [cloudy, footprint, mistVisible, storm, thunder, view],
+            createWeatherProjection({
+                readView: weatherCamera.readView,
+                volumes,
+                cloudy,
+                thunder,
+                windClass,
+                storm,
+                mistVisible,
+                mistSkyRollCap,
+            }),
+        [
+            weatherCamera,
+            volumes,
+            cloudy,
+            thunder,
+            windClass,
+            storm,
+            mistVisible,
+            mistSkyRollCap,
+        ],
     );
-    const skyProps = useMemo(() => {
-        if (!mistVisible || !view || !footprint || !skyLayout) {
-            return {
-                mistBand,
-                mistSkyRolls: [],
-                reserved: skyLayout?.placed ?? [],
-            };
-        }
-        const sizes = getMistRollGeometryData().map((data) => data.size);
-        const mistSkyRolls = resolveMistSkyRolls({
-            cap: mistSkyRollCap,
-            view,
-            obstacles: footprint,
-            placed: skyLayout.placed,
-            band: mistBand,
-            pad: skyLayout.pad,
-            unitHalf: resolveMistRollUnitHalf(view.basis, sizes),
-        });
-        const [padU, padV] = skyLayout.pad;
-        return {
-            mistBand,
-            mistSkyRolls,
-            reserved: [
-                ...skyLayout.placed,
-                ...mistSkyRolls.map(
-                    ({ rect }): ViewRect => [
-                        rect[0] - padU,
-                        rect[1] - padV,
-                        rect[2] + padU,
-                        rect[3] + padV,
-                    ],
-                ),
-            ],
-        };
-    }, [footprint, mistBand, mistSkyRollCap, mistVisible, skyLayout, view]);
 
     // Keyed by value: the debug options may arrive as fresh objects.
     const hiddenKey = [...(debug?.hide ?? [])].sort().join(',');
@@ -406,49 +289,52 @@ function WeatherFrameValueProvider({
             caps,
             reducedMotion,
             timeOfDay,
-            cameraMode: view ? 'orthographic' : 'avatar',
-            view,
+            cameraMode:
+                camera instanceof OrthographicCamera
+                    ? 'orthographic'
+                    : 'avatar',
+            camera: weatherCamera,
             viewAreaScale,
-            footprint,
-            skyLayout,
-            skyProps,
+            readProjection,
             debug: debugValue,
         }),
         [
             amounts,
             caps,
             debugValue,
-            footprint,
+            readProjection,
             reducedMotion,
             roles,
-            skyLayout,
-            skyProps,
+            camera,
+            weatherCamera,
             timeOfDay,
-            view,
             viewAreaScale,
         ],
     );
 
     const inspect = Boolean(debug?.inspect);
+    const inspected = useSyncExternalStore(
+        store.subscribe,
+        () => (inspect ? readProjection() : null),
+        () => null,
+    );
     useEffect(() => {
-        if (!inspect || typeof window === 'undefined') {
+        if (!inspected || typeof window === 'undefined') {
             return;
         }
+        const { view, footprint, skyLayout, skyProps, timings } = inspected;
         // Debug only: time a camera change (projection and layout) warm,
         // averaged, since one call is below the timer's resolution.
         let cameraChangeMs: number | null = null;
-        if (value.view) {
+        if (view) {
             const runs = 50;
             const started = performance.now();
             for (let run = 0; run < runs; run += 1) {
                 layoutSky({
                     cloudy: value.amounts.cloudy,
-                    obstacles: projectGardenFootprint(
-                        volumes,
-                        value.view.basis,
-                    ),
+                    obstacles: projectGardenFootprint(volumes, view.basis),
                     thunder: value.amounts.thundery > 0,
-                    view: value.view,
+                    view,
                     windClass: value.amounts.windClass,
                 });
             }
@@ -462,14 +348,14 @@ function WeatherFrameValueProvider({
                 hidden: [...value.debug.hidden],
                 lightning: value.debug.lightning,
             },
-            footprint: value.footprint,
+            footprint,
             reducedMotion: value.reducedMotion,
-            skyLayout: value.skyLayout,
-            skyProps: value.skyProps,
-            timings: { ...timings.current, cameraChangeMs },
-            view: value.view,
+            skyLayout,
+            skyProps,
+            timings: { ...timings, cameraChangeMs },
+            view,
         });
-    }, [inspect, value, volumes]);
+    }, [inspected, value, volumes]);
 
     return (
         <WeatherFrameContext.Provider value={value}>

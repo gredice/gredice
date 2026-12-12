@@ -1,4 +1,4 @@
-import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
+import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
     type MouseEvent as ReactMouseEvent,
     useEffect,
@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { Group } from 'three';
 import { MathUtils } from 'three';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     sceneFrameRates,
     useSceneTimeInvalidation,
@@ -95,7 +96,7 @@ export function DetailedInspectionFarmer({
         [gl.domElement, model.shadowOnlyMaterial],
     );
 
-    useFrame(({ elapsed: frameElapsed, gl: frameGl }, frameDelta) => {
+    useSceneFrame(({ elapsed: frameElapsed, gl: frameGl }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor) {
             return;

@@ -23,6 +23,7 @@ import {
 } from './GameRuntimeScheduler';
 import type { RuntimeFrameLoopProfileTelemetry } from './gameProfileMetadata';
 import { bindRuntimeFrameLoopProfileTelemetry } from './gameProfileMetadata';
+import { SceneFrameProvider } from './SceneFrameProvider';
 import { SceneSpringAnimationContext } from './SceneSpringContext';
 import { createSceneElapsedTimeReaders } from './sceneElapsedTime';
 import {
@@ -472,7 +473,7 @@ export function SceneTimeProvider({
             <SceneSpringAnimationContext.Provider
                 value={animateSprings && !manualFrameloop}
             >
-                {children}
+                <SceneFrameProvider>{children}</SceneFrameProvider>
             </SceneSpringAnimationContext.Provider>
         </SceneTimeContext.Provider>
     );

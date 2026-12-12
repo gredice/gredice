@@ -1185,6 +1185,19 @@ pending root frame; resume starts with 1/60 second and subsequent deltas are
 bounded at 64 ms. Explicit offscreen preview capture still opts out of
 intersection suspension while respecting document visibility.
 
+Use `useSceneFrame` for ordinary updates inside `SceneTimeProvider`. Each
+scene runs them in subscription order from one Fiber job and shares the
+read-only frame state. A standalone canvas or a portal with a different
+store uses its own Fiber subscription. Keep explicit priorities, fixed
+steps and render phases on `useFrame`.
+
+`GameCameraRig` publishes its camera snapshot at priority 1, before the
+ordinary updates. Weather layers read one cached projection for that
+snapshot. A pan moves the sky, mist and wind props in the frame that draws
+them. Components that size or orient particles subscribe to the field
+dimensions and axes, so a change of position alone leaves them mounted
+with the same inputs. The opt-in weather inspector still tracks every move.
+
 A scene behind interactive UI can set `gpuFramePacing`. The driver then
 holds each frame until a WebGL 2 fence shows the GPU has finished the
 previous one, and the renderer loses its context only once the GPU has

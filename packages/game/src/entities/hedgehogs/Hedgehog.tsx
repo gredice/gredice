@@ -1,6 +1,6 @@
-import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { AnimationMixer, type Group } from 'three';
+import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneRuntimeVisible,
@@ -106,7 +106,7 @@ export function Hedgehog({
         },
         [mixer, model],
     );
-    useFrame(() => {
+    useSceneFrame(() => {
         const root = group.current;
         if (!root || state.current.complete) return;
         root.visible = visible;
