@@ -18,6 +18,7 @@ import {
     getScheduleOperationsData,
     getSchedulePlantSorts,
 } from './scheduleData';
+import { scheduleBedOperations } from './schedulePresentation';
 import {
     canAcceptOperationTask,
     canRescheduleOperationTask,
@@ -40,7 +41,7 @@ export async function ScheduleDayOperationsSection({
     const [
         { dateKey, raisedBeds, scheduledOperations, timeZone },
         plantSorts,
-        operationsData,
+        definitions,
     ] = await Promise.all([
         getScheduleDayData(date, isToday),
         getSchedulePlantSorts(),
@@ -50,13 +51,10 @@ export async function ScheduleDayOperationsSection({
         return null;
     }
 
-    const [assignableFarmUsersByOperationId, farms] = await Promise.all([
-        getAssignableFarmUsersByOperationIds(
-            scheduledOperations.map((operation) => operation.id),
-        ),
-        getFarms(),
-    ]);
-
+    const entityIds = new Set(
+        scheduledOperations.map((operation) => operation.entityId),
+    );
+    const operationsData = definitions.filter(({ id }) => entityIds.has(id));
     const affectedRaisedBedIds = [
         ...new Set(
             scheduledOperations
@@ -78,12 +76,18 @@ export async function ScheduleDayOperationsSection({
             .map((operation) => operation.farmId)
             .filter((farmId): farmId is number => typeof farmId === 'number'),
     );
+    const [assignableFarmUsersByOperationId, farms] = await Promise.all([
+        getAssignableFarmUsersByOperationIds(
+            scheduledOperations.map((operation) => operation.id),
+        ),
+        operationFarmIds.size ? getFarms() : [],
+    ]);
     const operationFarms = farms
         .filter((farm) => operationFarmIds.has(farm.id))
         .map((farm) => ({ id: farm.id, name: farm.name }));
 
     const photoOperationEntityIds = new Set(
-        (operationsData ?? [])
+        operationsData
             .filter((operationData) =>
                 isRaisedBedPhotoOperationInformation(
                     operationData.information,
@@ -206,9 +210,12 @@ export async function ScheduleDayOperationsSection({
                         dateKey={dateKey}
                         timeZone={timeZone}
                         physicalId={physicalId}
-                        raisedBeds={beds}
-                        scheduledOperations={scheduledOperations}
-                        plantSorts={plantSorts}
+                        firstBedId={beds[0].id}
+                        scheduledOperations={scheduleBedOperations(
+                            beds,
+                            scheduledOperations,
+                            plantSorts,
+                        )}
                         operationsData={operationsData}
                         assignableFarmUsersByOperationId={
                             assignableFarmUsersByOperationId
@@ -222,7 +229,9 @@ export async function ScheduleDayOperationsSection({
                     dateKey={dateKey}
                     timeZone={timeZone}
                     farm={farm}
-                    scheduledOperations={scheduledOperations}
+                    scheduledOperations={farmOperations.filter(
+                        (operation) => operation.farmId === farm.id,
+                    )}
                     operationsData={operationsData}
                     assignableFarmUsersByOperationId={
                         assignableFarmUsersByOperationId

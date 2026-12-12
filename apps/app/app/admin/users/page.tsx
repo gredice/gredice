@@ -106,6 +106,7 @@ export default async function UsersPage({
                                                         {role.icon}
                                                     </span>
                                                     <Link
+                                                        prefetch={false}
                                                         href={KnownPages.User(
                                                             user.id,
                                                         )}

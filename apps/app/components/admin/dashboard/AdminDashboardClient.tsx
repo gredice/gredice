@@ -32,6 +32,7 @@ import { Row } from '@gredice/ui/Row';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { formatAiCostEur } from '../../../src/ai/aiAnalyticsCost';
@@ -42,6 +43,7 @@ import {
 } from '../../../src/dashboardQuickActions';
 import { KnownPages } from '../../../src/KnownPages';
 import { EntityTypeIcon } from '../directories/EntityTypeIcon';
+import { AdminLinkPending } from '../navigation/AdminLinkPending';
 import { AdminPageHeader } from '../navigation/AdminPageHeader';
 import { ActiveUsersCard } from './ActiveUsersCard';
 import type { getAnalyticsData } from './actions';
@@ -336,18 +338,22 @@ export function AdminDashboardClient({
                     );
 
                     return (
-                        <Chip
+                        <Link
                             key={quickAction.id}
                             href={quickAction.href}
-                            startDecorator={quickActionIcon(quickAction)}
+                            prefetch={false}
+                            className="relative inline-flex rounded-full hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                            {quickAction.label}
-                            {badge != null && badge > 0 ? (
-                                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
-                                    {badge}
-                                </span>
-                            ) : null}
-                        </Chip>
+                            <Chip startDecorator={quickActionIcon(quickAction)}>
+                                {quickAction.label}
+                                {badge != null && badge > 0 ? (
+                                    <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
+                                        {badge}
+                                    </span>
+                                ) : null}
+                            </Chip>
+                            <AdminLinkPending />
+                        </Link>
                     );
                 })}
             </Row>

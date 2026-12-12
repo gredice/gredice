@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
+    accounts,
     accountUsers,
     assignStripeCustomerId,
     assignStripeCustomerIdIfUnchanged,
@@ -14,6 +15,7 @@ import {
     getAccountDisplayNames,
     getAccounts,
     getAccountUsers,
+    getAdminAccountList,
     getLastBirthdayRewardEvent,
     getSunflowers,
     getSunflowersHistory,
@@ -160,6 +162,48 @@ test('getAccounts returns all accounts', async () => {
     const accounts = await getAccounts();
     assert.ok(Array.isArray(accounts));
     assert.ok(accounts.some((a) => a.id === accountId));
+});
+
+test('admin account list filters inclusively and returns only the first member and displayed columns', async () => {
+    createTestDb();
+    const db = storage();
+    const from = new Date('2026-03-01T00:00:00.000Z');
+    const beforeId = randomUUID();
+    const boundaryId = randomUUID();
+    const emptyId = randomUUID();
+    await db.insert(accounts).values([
+        { id: beforeId, createdAt: new Date(from.getTime() - 1) },
+        { id: boundaryId, createdAt: from },
+        { id: emptyId, createdAt: new Date(from.getTime() + 1) },
+    ]);
+    const first = {
+        id: randomUUID(),
+        displayName: 'First',
+        userName: `${randomUUID()}@example.com`,
+    };
+    const secondId = randomUUID();
+    await db.insert(users).values([
+        { ...first, role: 'user' },
+        { id: secondId, userName: `${secondId}@example.com`, role: 'user' },
+    ]);
+    await db.insert(accountUsers).values([
+        { accountId: boundaryId, userId: first.id, createdAt: from },
+        { accountId: boundaryId, userId: secondId, createdAt: from },
+    ]);
+
+    const ids = new Set([beforeId, boundaryId, emptyId]);
+    const rows = (await getAdminAccountList(from)).filter(({ id }) =>
+        ids.has(id),
+    );
+    assert.deepEqual(rows, [
+        {
+            id: emptyId,
+            createdAt: new Date(from.getTime() + 1),
+            accountUsers: [],
+        },
+        { id: boundaryId, createdAt: from, accountUsers: [{ user: first }] },
+    ]);
+    assert.ok((await getAdminAccountList()).some(({ id }) => id === beforeId));
 });
 
 test('getAccountDisplayNames prefers display name, then username', async () => {

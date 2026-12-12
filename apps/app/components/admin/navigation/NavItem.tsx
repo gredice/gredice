@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { MouseEvent, ReactNode } from 'react';
 import { openSettingsSection } from '../../../app/admin/settings/useSettingsSection';
+import { AdminLinkPending } from './AdminLinkPending';
 import { isSelectedPath } from './adminNavigationPath';
 import { adminPages } from './adminPages';
 
@@ -82,6 +83,7 @@ export function NavItem({
             {compact && badge != null && badge > 0 ? (
                 <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" />
             ) : null}
+            <AdminLinkPending />
         </Link>
     );
 }

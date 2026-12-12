@@ -60,7 +60,14 @@ export function AdminDashboardHarness({
                                 },
                             }}
                             initialEntitiesData={[]}
-                            initialQuickActions={[]}
+                            initialQuickActions={[
+                                {
+                                    id: 'schedule',
+                                    label: 'Raspored',
+                                    href: '/admin/schedule',
+                                    description: '',
+                                },
+                            ]}
                             initialQuickActionBadgeCounts={{
                                 pendingCmsPagesReviewCount: 0,
                                 pendingAchievementsCount: 0,

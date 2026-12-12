@@ -5,6 +5,8 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { AdminLinkPending } from '../navigation/AdminLinkPending';
+
 export function DashboardChartCard({
     title,
     href,
@@ -28,13 +30,15 @@ export function DashboardChartCard({
                         <Typography level="h3" semiBold className="text-sm">
                             <Link
                                 href={href}
-                                className="inline-flex items-center gap-0.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                prefetch={false}
+                                className="relative inline-flex items-center gap-0.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                                 {title}
                                 <Navigate
                                     aria-hidden
                                     className="size-4 text-muted-foreground"
                                 />
+                                <AdminLinkPending />
                             </Link>
                         </Typography>
                         <Typography level="h4" component="p" semiBold>
