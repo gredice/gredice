@@ -228,11 +228,17 @@ test('reveals both live rewards and links the saved inventory after reopening th
     ).toBeVisible();
     await expect(dialog.getByText('Nagrada 1 od 2')).toBeVisible();
     await expect(
+        dialog.getByRole('region', { name: 'Adventski fenjer × 1' }),
+    ).toBeFocused();
+    await expect(
         dialog.getByRole('button', { name: 'Otvori ruksak' }),
     ).toBeVisible();
     await dialog.getByRole('button', { name: 'Sljedeća nagrada' }).click();
     await expect(dialog.getByText(couponTitle, { exact: true })).toBeVisible();
     await expect(dialog.getByText('Nagrada 2 od 2')).toBeVisible();
+    await expect(
+        dialog.getByRole('region', { name: couponTitle }),
+    ).toBeFocused();
     await dialog.getByRole('button', { name: 'Zatvori kalendar' }).click();
 
     await page.getByRole('button', { name: modalName, exact: true }).click();

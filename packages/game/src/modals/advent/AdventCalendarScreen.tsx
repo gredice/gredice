@@ -117,6 +117,19 @@ export function AdventCalendarScreen({
         }
     }, [focusDay, isOpening, recoveryControl, recoveryId, targetReady]);
 
+    useLayoutEffect(() => {
+        if (!retryDay || isOpening) return;
+        // Disabling a door can leave focus on the body or behind the modal.
+        // Keep any control the player moved to while waiting.
+        const active = document.activeElement;
+        if (
+            active === document.body ||
+            active?.closest('[inert], [aria-hidden="true"]')
+        ) {
+            document.getElementById(recoveryId)?.focus();
+        }
+    }, [isOpening, recoveryId, retryDay]);
+
     const rewardStatusMessage = (
         simulated ? simulatedFinalRewardMessages : finalRewardMessages
     )[finalReward.status];
