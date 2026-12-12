@@ -111,7 +111,11 @@ compatibility, and dependency-audit decisions.
   switching. Phones and collapsed desktop panels use the heading menu.
   Use `@…/settings:` container variants inside cards so they respond to
   the width available beside the admin navigation.
-- Each admin setting is a `SettingsCard` (title, description, optional status
+- Integrations use a collapsible Google Calendar form and the same
+  `SocialIntegrationsOverview` as social publishing. Group existing accounts
+  by provider and show status per account. Keep provider setup help available
+  on both the add and edit pages. The saved calendar key stays server-side.
+- Standard admin settings use a `SettingsCard` (title, description, optional status
   chip or actions) with a `SettingsCardBody`; forms end with a
   `SettingsCardFooter` holding `SettingsFormMessage` and the save button.
   "Backoffice" sections are shared by all admins; "Osobno" sections apply to

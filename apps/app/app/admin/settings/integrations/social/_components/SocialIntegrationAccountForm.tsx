@@ -5,29 +5,45 @@ import type {
     SocialAccountStatus,
     SocialProvider,
 } from '@gredice/storage';
+import { Card } from '@gredice/ui/Card';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect } from 'react';
+import { type ChangeEvent, useActionState, useEffect, useState } from 'react';
 import { KnownPages } from '../../../../../../src/KnownPages';
 import { getSocialProviderDefinition } from '../../../../../../src/social/providers/definitions';
-import { getSocialProviderSetupGuide } from '../../../../../../src/social/providers/setupGuide';
+import type { SocialProviderFormFieldHelp } from '../../../../../../src/social/providers/setupGuide';
 import {
     type SocialAccountActionState,
     saveSocialAccountAction,
 } from '../../../../../(actions)/socialAccountActions';
 import { SocialPublishingSubmitButton } from '../../../../social-publishing/SocialPublishingSubmitButton';
+import { SettingsCardBody } from '../../../_components/SettingsCardBody';
+import { SettingsCardFooter } from '../../../_components/SettingsCardFooter';
+import { SettingsFormMessage } from '../../../_components/SettingsFormMessage';
 
 type SocialIntegrationAccountFormProps = {
+    fieldHelp?: SocialProviderFormFieldHelp;
     provider: SocialProvider;
-    account?: SelectSocialAccount;
+    account?: Pick<
+        SelectSocialAccount,
+        | 'id'
+        | 'providerAccountKey'
+        | 'label'
+        | 'status'
+        | 'handle'
+        | 'externalAccountId'
+        | 'defaultDestination'
+        | 'allowedDestinations'
+        | 'credentialReference'
+    >;
 };
 
 const accountStatusItems = [
     { value: 'active', label: 'Aktivan' },
     { value: 'disabled', label: 'Onemogućen' },
     { value: 'needs_reauth', label: 'Treba prijavu' },
-];
+] satisfies { value: SocialAccountStatus; label: string }[];
 
 function destinationsText(value: unknown) {
     if (!Array.isArray(value)) return '';
@@ -56,19 +72,44 @@ function credentialReferencePlaceholder(
 export function SocialIntegrationAccountForm({
     provider,
     account,
+    fieldHelp,
 }: SocialIntegrationAccountFormProps) {
     const router = useRouter();
-    const [state, formAction] = useActionState<
+    const [state, formAction, isPending] = useActionState<
         SocialAccountActionState | null,
         FormData
     >(saveSocialAccountAction, null);
     const definition = getSocialProviderDefinition(provider);
-    const guide = getSocialProviderSetupGuide(provider);
-    const fieldHelp = guide?.formFields;
-    const status: SocialAccountStatus = account?.status ?? 'active';
+    const [status, setStatus] = useState<SocialAccountStatus>(
+        account?.status ?? 'active',
+    );
+    // React resets uncontrolled inputs even when a server action returns a validation error.
+    const [values, setValues] = useState({
+        providerAccountKey: account?.providerAccountKey ?? '',
+        label: account?.label ?? '',
+        handle: account?.handle ?? '',
+        externalAccountId: account?.externalAccountId ?? '',
+        defaultDestination: account?.defaultDestination ?? '',
+        allowedDestinations: destinationsText(account?.allowedDestinations),
+        credentialReference: account?.credentialReference ?? '',
+    });
+
+    function field(name: keyof typeof values) {
+        return {
+            name,
+            value: values[name],
+            readOnly: isPending,
+            onChange(
+                event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+            ) {
+                const value = event.target.value;
+                setValues((current) => ({ ...current, [name]: value }));
+            },
+        };
+    }
 
     useEffect(() => {
-        if (!state?.ok || !state.accountId) return;
+        if (account || !state?.ok || !state.accountId) return;
 
         router.replace(
             KnownPages.SocialIntegrationAccount(
@@ -76,139 +117,143 @@ export function SocialIntegrationAccountForm({
                 state.accountId,
             ),
         );
-    }, [router, state]);
+    }, [account, router, state]);
 
     return (
-        <form action={formAction} className="space-y-4 rounded-lg border p-4">
-            <input type="hidden" name="provider" value={provider} />
-            {account ? (
-                <input type="hidden" name="id" value={account.id} />
-            ) : null}
-            {account ? (
-                <input
-                    type="hidden"
-                    name="providerAccountKey"
-                    value={account.providerAccountKey}
-                />
-            ) : null}
-
-            <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <Input
-                    label="Ključ računa"
-                    name="providerAccountKey"
-                    defaultValue={account?.providerAccountKey ?? ''}
-                    placeholder="brand-main"
-                    disabled={Boolean(account)}
-                    helperText={fieldHelp?.providerAccountKey}
-                    required
-                    fullWidth
-                />
-                <Input
-                    label="Naziv"
-                    name="label"
-                    defaultValue={account?.label ?? ''}
-                    placeholder={`Gredice ${definition?.label ?? provider}`}
-                    helperText={fieldHelp?.label}
-                    required
-                    fullWidth
-                />
-                <Input
-                    label="Handle"
-                    name="handle"
-                    defaultValue={account?.handle ?? ''}
-                    placeholder="@gredice"
-                    helperText={fieldHelp?.handle}
-                    fullWidth
-                />
-                <div className="min-w-0 space-y-1">
-                    <SelectItems
-                        className="min-w-0"
-                        label="Status"
-                        name="status"
-                        defaultValue={status}
-                        items={accountStatusItems}
-                        required
-                    />
-                    {fieldHelp?.status ? (
-                        <p className="text-xs text-muted-foreground">
-                            {fieldHelp.status}
+        <Card className="@container/account min-w-0 overflow-clip p-0 wrap-anywhere">
+            <form action={formAction}>
+                <input type="hidden" name="provider" value={provider} />
+                {account && (
+                    <input type="hidden" name="id" value={account.id} />
+                )}
+                <SettingsCardBody>
+                    <h3 className="text-base font-semibold">Podaci o računu</h3>
+                    <div className="grid grid-cols-1 gap-4 @lg/account:grid-cols-2">
+                        <Input
+                            label="Naziv računa *"
+                            {...field('label')}
+                            placeholder={`Gredice ${definition?.label ?? provider}`}
+                            helperText={fieldHelp?.label}
+                            required
+                            fullWidth
+                        />
+                        <Input
+                            label={account ? 'Ključ računa' : 'Ključ računa *'}
+                            {...field('providerAccountKey')}
+                            placeholder="brand-main"
+                            readOnly={Boolean(account) || isPending}
+                            helperText={
+                                account
+                                    ? 'Ključ se ne može promijeniti.'
+                                    : fieldHelp?.providerAccountKey
+                            }
+                            required
+                            fullWidth
+                        />
+                        <Input
+                            label="Korisničko ime"
+                            {...field('handle')}
+                            placeholder="@gredice"
+                            helperText={fieldHelp?.handle}
+                            fullWidth
+                        />
+                        <div className="min-w-0 space-y-1">
+                            <SelectItems<SocialAccountStatus>
+                                name="status"
+                                label="Status"
+                                value={status}
+                                onValueChange={setStatus}
+                                items={accountStatusItems}
+                                disabled={isPending}
+                                required
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                {fieldHelp?.status}
+                            </p>
+                        </div>
+                    </div>
+                </SettingsCardBody>
+                <SettingsCardBody className="border-t">
+                    <div className="space-y-1">
+                        <h3 className="text-base font-semibold">
+                            Odredišta objava
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                            Unesi zadano odredište ili barem jedno dopušteno
+                            odredište.
                         </p>
-                    ) : null}
-                </div>
-            </div>
-
-            <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <Input
-                    label="Vanjski ID računa"
-                    name="externalAccountId"
-                    defaultValue={account?.externalAccountId ?? ''}
-                    placeholder={
-                        definition?.destinationPlaceholder ??
-                        '17841400000000000'
-                    }
-                    helperText={fieldHelp?.externalAccountId}
-                    fullWidth
-                />
-                <Input
-                    label="Zadano odredište"
-                    name="defaultDestination"
-                    defaultValue={account?.defaultDestination ?? ''}
-                    placeholder={
-                        definition?.destinationPlaceholder ?? 'gredice'
-                    }
-                    helperText={fieldHelp?.defaultDestination}
-                    fullWidth
-                />
-                <Input
-                    label="Interna referenca"
-                    name="credentialReference"
-                    defaultValue={account?.credentialReference ?? ''}
-                    placeholder={credentialReferencePlaceholder(
-                        provider,
-                        account?.providerAccountKey,
-                    )}
-                    helperText={fieldHelp?.credentialReference}
-                    fullWidth
-                />
-            </div>
-
-            <label className="flex flex-col gap-1 text-sm">
-                <span className="font-medium">Dopuštena odredišta</span>
-                <textarea
-                    name="allowedDestinations"
-                    rows={4}
-                    defaultValue={destinationsText(
-                        account?.allowedDestinations,
-                    )}
-                    placeholder={
-                        definition?.destinationPlaceholder ?? 'gredice'
-                    }
-                    className="w-full rounded border border-muted bg-field p-2"
-                />
-                {fieldHelp?.allowedDestinations ? (
-                    <p className="text-xs text-muted-foreground">
-                        {fieldHelp.allowedDestinations}
-                    </p>
-                ) : null}
-            </label>
-
-            <div className="flex flex-wrap items-center gap-3">
-                <SocialPublishingSubmitButton
-                    pendingLabel="Spremanje..."
-                    variant="solid"
-                >
-                    {account
-                        ? 'Spremi konfiguraciju'
-                        : 'Instaliraj integraciju'}
-                </SocialPublishingSubmitButton>
-                {state ? (
-                    <p
-                        className={`text-sm ${state.ok ? 'text-green-600' : 'text-red-600'}`}
+                    </div>
+                    <Input
+                        label="Zadano odredište"
+                        {...field('defaultDestination')}
+                        placeholder={definition?.destinationPlaceholder}
+                        helperText={fieldHelp?.defaultDestination}
+                        fullWidth
+                    />
+                    <div className="space-y-1">
+                        <label
+                            htmlFor="allowedDestinations"
+                            className="block text-sm font-medium"
+                        >
+                            Dopuštena odredišta
+                        </label>
+                        <textarea
+                            id="allowedDestinations"
+                            {...field('allowedDestinations')}
+                            rows={3}
+                            placeholder={definition?.destinationPlaceholder}
+                            aria-describedby="allowed-destinations-help"
+                            className="block w-full rounded-md border border-input bg-field px-3 py-2 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                        <p
+                            id="allowed-destinations-help"
+                            className="text-xs text-muted-foreground"
+                        >
+                            {fieldHelp?.allowedDestinations}
+                        </p>
+                    </div>
+                </SettingsCardBody>
+                <SettingsCardBody className="border-t">
+                    <h3 className="text-base font-semibold">
+                        Pristup platformi
+                    </h3>
+                    <div className="grid grid-cols-1 gap-4 @lg/account:grid-cols-2">
+                        <Input
+                            label="Vanjski ID računa"
+                            {...field('externalAccountId')}
+                            helperText={fieldHelp?.externalAccountId}
+                            fullWidth
+                        />
+                        <Input
+                            label="Interna referenca"
+                            {...field('credentialReference')}
+                            placeholder={credentialReferencePlaceholder(
+                                provider,
+                                values.providerAccountKey,
+                            )}
+                            helperText="Unesi samo naziv zapisa vjerodajnice. Ovdje ne upisuj lozinke ni tokene."
+                            autoComplete="off"
+                            fullWidth
+                        />
+                    </div>
+                </SettingsCardBody>
+                <SettingsCardFooter>
+                    <SettingsFormMessage
+                        state={
+                            state && {
+                                success: state.ok,
+                                message: state.message,
+                            }
+                        }
+                    />
+                    <SocialPublishingSubmitButton
+                        pendingLabel="Spremanje…"
+                        variant="solid"
                     >
-                        {state.message}
-                    </p>
-                ) : null}
-            </div>
-        </form>
+                        {account ? 'Spremi promjene' : 'Dodaj račun'}
+                    </SocialPublishingSubmitButton>
+                </SettingsCardFooter>
+            </form>
+        </Card>
     );
 }

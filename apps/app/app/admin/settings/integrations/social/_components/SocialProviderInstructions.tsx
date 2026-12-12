@@ -1,119 +1,110 @@
-import type { SocialProvider } from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
-import Link from 'next/link';
-import { getSocialProviderSetupGuide } from '../../../../../../src/social/providers/setupGuide';
+import { Card } from '@gredice/ui/Card';
+import { Book, Down, ExternalLink } from '@gredice/ui/icons';
+import type { SocialProviderSetupGuide } from '../../../../../../src/social/providers/setupGuide';
 
 export function SocialProviderInstructions({
-    provider,
+    guide,
 }: {
-    provider: SocialProvider;
+    guide: SocialProviderSetupGuide;
 }) {
-    const guide = getSocialProviderSetupGuide(provider);
-    if (!guide) return null;
-    const formFields = [
+    const topics = [
         {
-            label: 'Ključ računa',
-            description: guide.formFields.providerAccountKey,
-        },
-        { label: 'Naziv', description: guide.formFields.label },
-        { label: 'Handle', description: guide.formFields.handle },
-        {
-            label: 'Vanjski ID računa',
-            description: guide.formFields.externalAccountId,
-        },
-        {
-            label: 'Zadano odredište',
-            description: guide.formFields.defaultDestination,
-        },
-        {
-            label: 'Dopuštena odredišta',
-            description: guide.formFields.allowedDestinations,
-        },
-        {
-            label: 'Interna referenca',
-            description: guide.formFields.credentialReference,
-        },
-        { label: 'Status', description: guide.formFields.status },
-    ];
-
-    return (
-        <section className="space-y-4 rounded-lg border p-4">
-            <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Upute za instalaciju</h2>
-                <p className="text-sm text-muted-foreground">
-                    {guide.setupSummary}
-                </p>
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-2">
-                <div className="space-y-2 xl:col-span-2">
-                    <div className="text-sm font-medium">
-                        Koraci za prikupljanje podataka
-                    </div>
-                    <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                        {guide.setupSteps.map((item) => (
-                            <li key={item}>{item}</li>
+            label: 'Koraci za povezivanje',
+            content: (
+                <>
+                    <p className="mb-3 @4xl/setup:hidden">
+                        {guide.setupSummary}
+                    </p>
+                    <ol className="list-decimal space-y-2 pl-4 marker:font-medium marker:text-foreground">
+                        {guide.setupSteps.map((step) => (
+                            <li key={step}>{step}</li>
                         ))}
                     </ol>
-                </div>
-
-                <div className="space-y-2">
-                    <div className="text-sm font-medium">Odredište</div>
-                    <p className="text-sm text-muted-foreground">
-                        {guide.destinationFormat}
-                    </p>
-                </div>
-
-                <div className="space-y-2">
-                    <div className="text-sm font-medium">Pristup</div>
-                    <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                </>
+            ),
+        },
+        {
+            label: 'Pristup i vjerodajnice',
+            content: (
+                <>
+                    <ul className="list-disc space-y-1 pl-4">
                         {guide.requiredAccess.map((item) => (
                             <li key={item}>{item}</li>
                         ))}
                     </ul>
-                </div>
-
-                <div className="space-y-2">
-                    <div className="text-sm font-medium">Podaci za pristup</div>
-                    <ul className="space-y-2 text-sm text-muted-foreground">
+                    <p className="mt-3">
+                        {guide.formFields.credentialReference}
+                    </p>
+                    <dl className="mt-3 space-y-2">
                         {guide.credentialDetails.map((item) => (
-                            <li key={item.label}>
-                                <span className="font-medium text-foreground">
-                                    {item.label}:
-                                </span>{' '}
-                                {item.description}
-                            </li>
+                            <div key={item.label}>
+                                <dt className="font-medium text-foreground">
+                                    {item.label}
+                                </dt>
+                                <dd>{item.description}</dd>
+                            </div>
                         ))}
-                    </ul>
-                </div>
-
-                <div className="space-y-2">
-                    <div className="text-sm font-medium">Mediji</div>
-                    <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                    </dl>
+                </>
+            ),
+        },
+        {
+            label: 'Odredište i mediji',
+            content: (
+                <>
+                    <p>{guide.destinationFormat}</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-4">
                         {guide.mediaNotes.map((item) => (
                             <li key={item}>{item}</li>
                         ))}
                     </ul>
-                </div>
-            </div>
+                </>
+            ),
+        },
+    ];
 
-            <div className="space-y-2">
-                <div className="text-sm font-medium">Što unijeti u obrazac</div>
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                    {formFields.map((field) => (
-                        <div key={field.label} className="space-y-1">
-                            <dt className="font-medium">{field.label}</dt>
-                            <dd className="text-muted-foreground">
-                                {field.description}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+    return (
+        <Card className="divide-y overflow-clip p-0 text-sm wrap-anywhere">
+            <div className="hidden space-y-2 p-4 @4xl/setup:block">
+                <h3 className="flex items-center gap-2 font-semibold">
+                    <Book
+                        aria-hidden
+                        className="size-4 text-muted-foreground"
+                    />
+                    Upute za povezivanje
+                </h3>
+                <p className="text-muted-foreground">{guide.setupSummary}</p>
             </div>
-
-            <Link href={guide.docsUrl} target="_blank" rel="noreferrer">
-                <Button variant="outlined">Otvori dokumentaciju</Button>
-            </Link>
-        </section>
+            {topics.map(({ label, content }) => (
+                <details key={label} className="group">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-medium hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+                        {label}
+                        <Down
+                            aria-hidden
+                            className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                        />
+                    </summary>
+                    <div className="px-4 pb-4 text-muted-foreground">
+                        {content}
+                    </div>
+                </details>
+            ))}
+            <div className="px-4 py-1">
+                <Button
+                    href={guide.docsUrl}
+                    navigation="document"
+                    target="_blank"
+                    rel="noreferrer"
+                    variant="link"
+                    className="py-2 text-sm"
+                    endDecorator={
+                        <ExternalLink aria-hidden className="size-3.5" />
+                    }
+                >
+                    Dokumentacija platforme
+                </Button>
+            </div>
+        </Card>
     );
 }

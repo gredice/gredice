@@ -5,6 +5,8 @@ import { SettingsLayout } from '../app/admin/settings/_components/SettingsLayout
 import { SettingsSection } from '../app/admin/settings/_components/SettingsSection';
 import { AdminGeneralSettingForm } from '../app/admin/settings/AdminGeneralSettingForm';
 import { DashboardQuickActionsSettingForm } from '../app/admin/settings/DashboardQuickActionsSettingForm';
+import { GoogleCalendarSettingForm } from '../app/admin/settings/GoogleCalendarSettingForm';
+import { SocialIntegrationsOverview } from '../app/admin/settings/integrations/social/_components/SocialIntegrationsOverview';
 import {
     settingsSectionGroups,
     settingsSections,
@@ -25,6 +27,7 @@ const otherSections = settingsSectionGroups
     .filter(
         (section) =>
             section !== settingsSections.dashboard &&
+            section !== settingsSections.integrations &&
             section !== settingsSections.general,
     );
 
@@ -70,6 +73,19 @@ export function SettingsLayoutStory({
                                                     ]}
                                                 />
                                             </SettingsCard>
+                                        </SettingsSection>
+                                        <SettingsSection
+                                            section={
+                                                settingsSections.integrations
+                                            }
+                                            description="Poveži kalendar za dostave i račune za objave na društvenim mrežama."
+                                        >
+                                            <GoogleCalendarSettingForm
+                                                hasPrivateKey={false}
+                                            />
+                                            <SocialIntegrationsOverview
+                                                accounts={[]}
+                                            />
                                         </SettingsSection>
                                         {otherSections.map((section) => (
                                             <SettingsSection

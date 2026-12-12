@@ -46,14 +46,14 @@ function formFieldHelp({
     credentialReference: string;
 }): SocialProviderFormFieldHelp {
     return {
-        providerAccountKey: `Stabilni interni ključ za ovaj ${providerName} račun. Koristi mala slova, brojeve i crtice, npr. ${accountKeyExample}.`,
-        label: `Kratak naziv koji admini vide u Gredice, npr. Gredice ${providerName}.`,
+        providerAccountKey: `Koristi slova, brojeve i crtice, npr. ${accountKeyExample}.`,
+        label: `Naziv u izborniku za objave, npr. Gredice ${providerName}.`,
         handle,
         externalAccountId,
         defaultDestination,
         allowedDestinations,
         credentialReference,
-        status: 'Aktivan dopušta objave. Onemogućen skriva račun iz slanja. Treba prijavu označava da token ili autorizacija treba obnovu.',
+        status: 'Samo aktivni računi mogu slati objave.',
     };
 }
 
@@ -61,7 +61,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'reddit',
         setupSummary:
-            'Pripremi Reddit aplikaciju, autoriziraj korisnika koji objavljuje i unesi subreddit bez r/ prefiksa.',
+            'Pripremi Reddit aplikaciju i odaberi korisnika koji će objavljivati. Naziv zajednice upiši bez prefiksa r/.',
         destinationFormat: 'Subreddit bez r/, npr. gredice.',
         requiredAccess: [
             'Reddit aplikacija s client ID i client secret podacima',
@@ -100,7 +100,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'Reddit',
             accountKeyExample: 'brand-main',
-            handle: 'Javni Reddit korisnik koji objavljuje, npr. u/gredice. Ovo je informativno polje.',
+            handle: 'Korisničko ime na Redditu, npr. u/gredice.',
             externalAccountId:
                 'Reddit korisničko ime ili ID aplikacije ako ga želiš imati uz konfiguraciju. Nije obavezno za slanje.',
             defaultDestination:
@@ -118,7 +118,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'instagram',
         setupSummary:
-            'Koristi Meta Graph API content publishing za Instagram professional account povezan s Meta aplikacijom.',
+            'Za objave ti treba profesionalni Instagram račun povezan s aplikacijom na platformi Meta.',
         destinationFormat:
             'Instagram professional account ID, npr. 17841400000000000.',
         requiredAccess: [
@@ -153,7 +153,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'Instagram',
             accountKeyExample: 'brand-main',
-            handle: 'Javni Instagram handle, npr. @gredice. Koristi se za prepoznavanje računa u adminu.',
+            handle: 'Javno korisničko ime na Instagramu, npr. @gredice.',
             externalAccountId:
                 'Instagram professional account ID iz Meta Graph API-ja. Unesi isti ID koji koristiš za objavu ako želiš audit trag.',
             defaultDestination:
@@ -173,7 +173,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'facebook',
         setupSummary:
-            'Koristi Meta Pages publishing s Page access tokenom za ciljanu Facebook Page.',
+            'Odaberi Facebook stranicu i pripremi pristupni token za tu stranicu.',
         destinationFormat: 'Facebook Page ID, npr. 1234567890.',
         requiredAccess: [
             'Meta aplikacija s Facebook Pages pristupom',
@@ -207,7 +207,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'Facebook',
             accountKeyExample: 'brand-main',
-            handle: 'Javni handle ili naziv Facebook Pagea, npr. @gredice. Ovo pomaže adminima prepoznati račun.',
+            handle: 'Korisničko ime ili naziv Facebook stranice.',
             externalAccountId:
                 'Facebook Page ID iz Meta Business Suitea ili Graph API-ja.',
             defaultDestination: 'Facebook Page ID na koji Gredice objavljuje.',
@@ -226,7 +226,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'google_business',
         setupSummary:
-            'Koristi Google Business Profile Local Posts API za verificiranu Gredice lokaciju.',
+            'Odaberi potvrđenu lokaciju na Google poslovnom profilu na kojoj želiš objavljivati novosti.',
         destinationFormat: 'accounts/{accountId}/locations/{locationId}.',
         requiredAccess: [
             'Google Cloud OAuth client s Business Profile API pristupom',
@@ -265,7 +265,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'Google Business',
             accountKeyExample: 'zagreb-location',
-            handle: 'Naziv ili javni identifikator lokacije, npr. Gredice Zagreb. Ovo je informativno polje.',
+            handle: 'Naziv lokacije, npr. Gredice Zagreb.',
             externalAccountId:
                 'Google location ID ili puni accounts/{accountId}/locations/{locationId} path radi lakšeg audita.',
             defaultDestination:
@@ -285,7 +285,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'x',
         setupSummary:
-            'Koristi X API v2 Manage Posts i Media Upload s korisničkim OAuth tokenom za Gredice profil.',
+            'Poveži profil na mreži X s aplikacijom koja ima dozvolu za objavljivanje.',
         destinationFormat: 'Profil handle za permalink, npr. @gredice.',
         requiredAccess: [
             'X developer project i aplikacija s write pristupom',
@@ -314,7 +314,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'X',
             accountKeyExample: 'brand-main',
-            handle: 'Javni X handle, npr. @gredice.',
+            handle: 'Korisničko ime na mreži X, npr. @gredice.',
             externalAccountId:
                 'X user ID ako ga imaš iz developer alata ili users/by/username odgovora. Nije obavezno za slanje.',
             defaultDestination:
@@ -333,7 +333,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'tiktok',
         setupSummary:
-            'Koristi TikTok Content Posting API Direct Post za autorizirani creator account.',
+            'Pripremi TikTok račun i odobri aplikaciji izravnu objavu sadržaja.',
         destinationFormat: 'Operativna oznaka ili handle, npr. @gredice.',
         requiredAccess: [
             'TikTok developer app s Content Posting API proizvodom',
@@ -373,7 +373,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'TikTok',
             accountKeyExample: 'brand-main',
-            handle: 'Javni TikTok handle, npr. @gredice.',
+            handle: 'Korisničko ime na TikToku, npr. @gredice.',
             externalAccountId:
                 'TikTok open ID ili creator ID iz OAuth odgovora ako ga pratiš. Nije obavezno za slanje.',
             defaultDestination:
@@ -394,7 +394,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'threads',
         setupSummary:
-            'Koristi Threads API container creation i threads_publish za autorizirani Threads profil.',
+            'Odobri aplikaciji objavljivanje na odabranom Threads profilu.',
         destinationFormat: 'Threads user ID ili me za vlasnika tokena.',
         requiredAccess: [
             'Meta aplikacija s Threads API pristupom',
@@ -423,7 +423,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'Threads',
             accountKeyExample: 'brand-main',
-            handle: 'Javni Threads handle, npr. @gredice. Koristi se za prepoznavanje u adminu.',
+            handle: 'Korisničko ime na mreži Threads, npr. @gredice.',
             externalAccountId:
                 'Threads user ID iz Threads API-ja. Ako koristiš me kao odredište, ovdje možeš spremiti stvarni ID radi audita.',
             defaultDestination:
@@ -442,7 +442,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'linkedin',
         setupSummary:
-            'Koristi LinkedIn versioned Posts API s Images API ili Videos API uploadom za medije.',
+            'Odaberi hoćeš li objavljivati u ime osobe ili tvrtke. Za odredište koristi odgovarajući LinkedIn URN.',
         destinationFormat:
             'Author URN, npr. urn:li:organization:123456 ili urn:li:person:abc.',
         requiredAccess: [
@@ -477,7 +477,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'LinkedIn',
             accountKeyExample: 'brand-main',
-            handle: 'Javni naziv ili handle LinkedIn stranice/profila. Ovo je informativno polje.',
+            handle: 'Naziv LinkedIn stranice ili profila.',
             externalAccountId:
                 'LinkedIn organization ID ili person ID bez URN prefiksa ako ga želiš odvojeno pratiti.',
             defaultDestination:
@@ -498,7 +498,7 @@ export const socialProviderSetupGuides = [
     {
         provider: 'whatsapp',
         setupSummary:
-            'Koristi WhatsApp Cloud API Messages za direktne business poruke s konfiguriranog telefonskog broja.',
+            'Poruke se šalju s poslovnog WhatsApp broja izravno odabranim primateljima.',
         destinationFormat:
             'WhatsApp broj primatelja u međunarodnom formatu bez +.',
         requiredAccess: [
@@ -539,7 +539,7 @@ export const socialProviderSetupGuides = [
         formFields: formFieldHelp({
             providerName: 'WhatsApp',
             accountKeyExample: 'brand-main',
-            handle: 'Naziv business broja ili prikazani WhatsApp naziv. Ovo je informativno polje.',
+            handle: 'Prikazani naziv poslovnog računa.',
             externalAccountId:
                 'WhatsApp phone number ID iz WhatsApp Managera. Unesi ga za audit, a tajnu konfiguraciju drži u zapisu vjerodajnice.',
             defaultDestination:
