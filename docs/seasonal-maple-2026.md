@@ -43,4 +43,4 @@ These are render counts for the frozen fixture. Device frame times and thermal p
 
 ## Publication gate
 
-Publication remains in #5000. No database writes, catalogue publishing, purchase or production deployment are claimed. Before publishing, verify the reviewed/merged commit is READY in Garden and WWW, read back exact model/image bytes and price, create/read back a draft, publish through CMS, record the catalogue ID and validate an authenticated purchase/place/rotate/reload flow. Owned items are available all year.
+The maple remains outside the [25 published decorations](autumn-release-2026/2026-12-12-qa/follow-up.md). Its price is a proposal. A separate publication requires approval, a deployed Garden and WWW revision with the reviewed asset bytes, a matching CMS draft and verification of the published ID, price and placement flow.

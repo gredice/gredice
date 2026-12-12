@@ -1,0 +1,218 @@
+{
+  "initialReceipt": "receipt.json",
+  "productionAtCartPublication": {
+    "commit": "09168e1c0210ea83860c247eec0797671de9667f",
+    "ready": [
+      "api",
+      "garden",
+      "www"
+    ],
+    "rollout": {
+      "packAccess": false,
+      "packSales": false,
+      "configuredOffers": false,
+      "album": false,
+      "campaign": false
+    }
+  },
+  "cart": {
+    "id": 878,
+    "name": "ChestnutRoastingCart",
+    "price": 110,
+    "url": "https://www.gredice.com/blokovi/kolica-s-pecenim-kestenima",
+    "publishedAt": "2026-12-12T18:12:47.325Z",
+    "attributesMatched": 18,
+    "assetsCheckedAt": "2026-12-12T18:12:42.713Z",
+    "assetCount": 11,
+    "assetBytes": 325192,
+    "model": {
+      "url": "https://vrt.gredice.com/assets/models/ChestnutRoastingCart.glb?v=d702158b838c",
+      "bytes": 184420,
+      "sha256": "d702158b838c3e3a48cff554b24d63264c666432cd1907a02aa0b23731af30e5"
+    },
+    "manifest": "../../chestnut-cart-2026/release-manifest.json"
+  },
+  "publicDirectory": {
+    "priceMismatches": [],
+    "checkedAt": "2026-12-12T18:12:49.155Z",
+    "count": 169,
+    "pages": 4,
+    "published": 25,
+    "identityMismatches": [],
+    "missing": []
+  },
+  "web": {
+    "checkedAt": "2026-12-12T18:13:20.144Z",
+    "matchingGalleryCards": 25,
+    "verifiedDetailPages": 25,
+    "kestenijadaLinks": [
+      "https://www.gredice.com/blokovi/kolica-s-pecenim-kestenima",
+      "https://www.gredice.com/blokovi/vrtni-stolic-s-cajem",
+      "https://www.gredice.com/blokovi/drvena-klupa-s-jesenskom-dekom",
+      "https://www.gredice.com/blokovi/ukrasni-sanduk-s-jabukama-i-kruskama",
+      "https://www.gredice.com/blokovi/drveni-rucni-fenjer"
+    ],
+    "privateReads": 0
+  },
+  "garden": {
+    "checkedAt": "2026-12-12T18:13:10.209Z",
+    "viewport": [
+      390,
+      844
+    ],
+    "simulatedAccount": true,
+    "groups": [
+      "harvest",
+      "woodland",
+      "evening",
+      "garden",
+      "chestnuts"
+    ],
+    "pickerAppearances": 33,
+    "distinctPricesChecked": 25
+  },
+  "changelog": {
+    "id": 348,
+    "title": "25 novih ukrasa za jesenski vrt",
+    "url": "https://www.gredice.com/novosti/sto-je-novo/2026-12-12-25-novih-ukrasa-za-jesenski-vrt",
+    "week": "/novosti/sto-je-novo/tjedan/2026-12-07",
+    "checkedAt": "2026-12-12T18:18:14.220Z",
+    "cover": "https://7ql7fvz1vzzo6adz.public.blob.vercel-storage.com/cms/pages/348/cover/25-novih-ukrasa-za-jesenski-vrt-editorial.png",
+    "coverSha256": "1c47181c26a5798d94a7cfe8d68db4f27bcc15e4490fb0146352ffa160a399fc",
+    "links": [
+      "https://vrt.gredice.com/",
+      "https://vrt.gredice.com/kestenijada",
+      "https://www.gredice.com/blokovi/kolica-s-pecenim-kestenima",
+      "https://www.gredice.com/blokovi"
+    ]
+  },
+  "disabledCandidates": {
+    "installed": false,
+    "sourceFingerprint": "67ff7cfa69f70581ef43843077756b6cae230ec451977990ff26a3ca1491e95c",
+    "fileSha256": "6cde32c6807122d7bb9418724dd0af0bcb3b4c5b38d7f5c4eeed78c3fa3603e6",
+    "window": {
+      "availableFrom": null,
+      "availableUntil": null
+    },
+    "columns": [
+      "catalogueId",
+      "item",
+      "sunflowers"
+    ],
+    "quantityPerLine": 1,
+    "packs": [
+      {
+        "name": "Jesenski kutak",
+        "version": "autumn-harvest:9f393f1a32e70547ba3feb12f12bb3aa7bf0c2198c1fa773f14ca56da834d15f",
+        "price": 230,
+        "preview": "https://vrt.gredice.com/assets/arrangements/harvest-corner.png",
+        "lines": [
+          [
+            857,
+            "HarvestPumpkinGroupOrange",
+            60
+          ],
+          [
+            852,
+            "HarvestPumpkinSquatCream",
+            30
+          ],
+          [
+            862,
+            "HarvestCrateOrchard",
+            60
+          ],
+          [
+            860,
+            "GardenScarecrow",
+            80
+          ]
+        ]
+      },
+      {
+        "name": "Šumski kutak",
+        "version": "autumn-woodland:969c950740b8a45b8248f203570c46acfb938c442b6cbc8d5f1279c7c08cc2bf",
+        "price": 125,
+        "preview": "https://vrt.gredice.com/assets/arrangements/woodland-path.png",
+        "lines": [
+          [
+            868,
+            "WoodlandMushrooms",
+            35
+          ],
+          [
+            140,
+            "StoneMedium",
+            5
+          ],
+          [
+            871,
+            "AutumnLeafPileCrescent",
+            30
+          ],
+          [
+            869,
+            "FallenLog",
+            55
+          ]
+        ]
+      },
+      {
+        "name": "Topla večer",
+        "version": "autumn-evening:7d5f1ca337111ec4cde58723a7566fefa8120bd5abfe0c03545e59718de16d98",
+        "price": 275,
+        "preview": "https://vrt.gredice.com/assets/arrangements/evening-seat.png",
+        "lines": [
+          [
+            873,
+            "AutumnBlanketBench",
+            80
+          ],
+          [
+            874,
+            "GardenTeaTable",
+            70
+          ],
+          [
+            758,
+            "EnamelGardenLamp",
+            80
+          ],
+          [
+            864,
+            "AutumnAsterPotMauve",
+            45
+          ]
+        ]
+      }
+    ]
+  },
+  "isolatedCheckout": {
+    "productionTransactions": 0,
+    "backend": "PGlite",
+    "browser": {
+      "checkedAt": "2026-12-12T18:11:00.509Z",
+      "directoryRows": 168,
+      "startingBalance": 2000,
+      "endingBalance": 740,
+      "receipts": 6,
+      "placements": 6,
+      "replaysAfterWithdrawal": 6,
+      "remainingByReceipt": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "service": {
+      "checkedAt": "2026-12-12T18:13:22.922Z",
+      "directoryRows": 169,
+      "networkAttempts": 0,
+      "packsPassed": 3,
+      "placementsAfterWithdrawal": 12
+    }
+  }
+}
