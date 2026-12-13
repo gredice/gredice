@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useSceneTimeUniform } from '../SceneTime';
 import type { WeatherView } from '../weather/WeatherFrameContext';
 import {
@@ -12,10 +12,16 @@ import {
 import { useSnowFieldUniforms, writeSnowFieldGeometry } from './useSnowField';
 
 /** The part of the view a local snow field sizes its flakes from. */
-export type LocalSnowFieldView = Pick<
+type LocalSnowFieldView = Pick<
     WeatherView,
     'halfHeight' | 'halfWidth' | 'pixelsPerUnit'
 >;
+
+export type LocalSnowCamera = {
+    observeField: (
+        write: (view: LocalSnowFieldView | null) => void,
+    ) => undefined | (() => void);
+};
 
 /**
  * Uniforms of a local snow field, for the same disc and icon flakes as the
@@ -29,8 +35,8 @@ export type LocalSnowFieldView = Pick<
 export function useLocalSnowField(
     {
         reducedMotion,
-        view,
-    }: { reducedMotion: boolean; view: LocalSnowFieldView | null },
+        camera,
+    }: { reducedMotion: boolean; camera: LocalSnowCamera },
     {
         box: [width, height, depth],
         ceilingFade,
@@ -44,66 +50,53 @@ export function useLocalSnowField(
         velocityZ: 0,
     });
 
-    // Only the sizes of the view matter here: a camera that pans or turns
-    // publishes a new view, but leaves this geometry as it is.
-    const halfHeight = view?.halfHeight;
-    const halfWidth = view?.halfWidth;
-    const pixelsPerUnit = view?.pixelsPerUnit;
-    const geometry = useMemo(
+    const scaleRef = useRef<number | null>(null);
+    useLayoutEffect(
         () =>
-            resolveLocalSnowFieldGeometry(
-                halfHeight === undefined ||
-                    halfWidth === undefined ||
-                    pixelsPerUnit === undefined
-                    ? null
-                    : { halfHeight, halfWidth, pixelsPerUnit },
-                {
+            camera.observeField((view) => {
+                const geometry = resolveLocalSnowFieldGeometry(view, {
                     box: [width, height, depth],
                     ceilingFade,
                     edgeFade,
                     landingFade,
-                },
-            ),
+                });
+                // A flake has fallen its speed × scale × seconds, and the box here
+                // does not scale with the view as the weather's does. When the scale
+                // changes (a zoom, a resized canvas), carry the difference over, so
+                // every flake stays where it is and only its speed changes.
+                if (scaleRef.current !== null) {
+                    uniforms.uFallShift.value += resolveLocalSnowFallShift(
+                        scaleRef.current,
+                        geometry.scale,
+                        uniforms.uMotionBase.value +
+                            Math.max(
+                                0,
+                                uniforms.uTime.value -
+                                    uniforms.uMotionEpoch.value,
+                            ) *
+                                uniforms.uMotionRate.value,
+                    );
+                }
+                scaleRef.current = geometry.scale;
+                writeSnowFieldGeometry(uniforms, geometry);
+                // World axes: the uniforms start on them and nothing turns them.
+                uniforms.uAxisRight.value.set(1, 0, 0);
+                uniforms.uAxisDepth.value.set(0, 0, 1);
+                // The box lies on the world axes, a diagonal on screen; the flakes
+                // still sway sideways on screen, like the weather's.
+                uniforms.uViewSway.value = 1;
+            }),
         [
+            camera,
             ceilingFade,
             depth,
             edgeFade,
-            halfHeight,
-            halfWidth,
             height,
             landingFade,
-            pixelsPerUnit,
+            uniforms,
             width,
         ],
     );
-
-    const scaleRef = useRef<number | null>(null);
-    useLayoutEffect(() => {
-        // A flake has fallen its speed × scale × seconds, and the box here
-        // does not scale with the view as the weather's does. When the scale
-        // changes (a zoom, a resized canvas), carry the difference over, so
-        // every flake stays where it is and only its speed changes.
-        if (scaleRef.current !== null) {
-            uniforms.uFallShift.value += resolveLocalSnowFallShift(
-                scaleRef.current,
-                geometry.scale,
-                uniforms.uMotionBase.value +
-                    Math.max(
-                        0,
-                        uniforms.uTime.value - uniforms.uMotionEpoch.value,
-                    ) *
-                        uniforms.uMotionRate.value,
-            );
-        }
-        scaleRef.current = geometry.scale;
-        writeSnowFieldGeometry(uniforms, geometry);
-        // World axes: the uniforms start on them and nothing turns them.
-        uniforms.uAxisRight.value.set(1, 0, 0);
-        uniforms.uAxisDepth.value.set(0, 0, 1);
-        // The box lies on the world axes, a diagonal on screen; the flakes
-        // still sway sideways on screen, like the weather's.
-        uniforms.uViewSway.value = 1;
-    }, [geometry, uniforms]);
 
     return uniforms;
 }

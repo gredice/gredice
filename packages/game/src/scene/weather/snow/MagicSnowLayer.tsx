@@ -2,11 +2,7 @@
 
 import { MagicSnowfall } from '../../../entities/MagicSnowfall';
 import type { Stack } from '../../../types/Stack';
-import {
-    isWeatherLayerHidden,
-    useWeatherField,
-    useWeatherFrame,
-} from '../WeatherFrameContext';
+import { isWeatherLayerHidden, useWeatherFrame } from '../WeatherFrameContext';
 
 /**
  * The magic snow block's local snowfall (GAME_ART.md, the
@@ -18,19 +14,8 @@ import {
  */
 export function MagicSnowLayer({ stacks }: { stacks: Stack[] | undefined }) {
     const frame = useWeatherFrame();
-    const view = useWeatherField(frame);
     if (isWeatherLayerHidden(frame, 'snow')) {
         return null;
     }
-    return (
-        <MagicSnowfall
-            frame={{
-                caps: frame.caps,
-                reducedMotion: frame.reducedMotion,
-                roles: frame.roles,
-                view,
-            }}
-            stacks={stacks}
-        />
-    );
+    return <MagicSnowfall frame={frame} stacks={stacks} />;
 }

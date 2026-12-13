@@ -1,4 +1,5 @@
 import { type Camera, OrthographicCamera } from 'three';
+import type { StoreApi } from 'zustand/vanilla';
 import type { GameCameraSnapshot } from '../../controls/GameCameraRigApi';
 import type { ViewBasis } from './skyLayout';
 import { resolveWeatherViewSize } from './weatherView';
@@ -43,7 +44,10 @@ function sameAxis(a: ViewBasis['right'], b: ViewBasis['right']) {
 export function createWeatherCamera(
     camera: Camera,
     size: { width: number; height: number },
-    readSnapshot: () => GameCameraSnapshot | null,
+    snapshots: Pick<
+        StoreApi<GameCameraSnapshot | null>,
+        'getState' | 'subscribe'
+    >,
 ) {
     let last: GameCameraSnapshot | null | undefined;
     let view: WeatherView | null = null;
@@ -51,7 +55,7 @@ export function createWeatherCamera(
 
     function readView() {
         if (!(camera instanceof OrthographicCamera)) return null;
-        const snapshot = readSnapshot();
+        const snapshot = snapshots.getState();
         if (snapshot !== last) {
             last = snapshot;
             camera.updateMatrixWorld();
@@ -66,18 +70,39 @@ export function createWeatherCamera(
             ) {
                 field = {
                     ...dimensions,
-                    basis: { right: basis.right, forward: basis.forward },
+                    // Clouds need only the screen-right axis. Keep its identity
+                    // when only the zoom or pitch changes.
+                    basis: {
+                        right:
+                            field && sameAxis(field.basis.right, basis.right)
+                                ? field.basis.right
+                                : basis.right,
+                        forward: basis.forward,
+                    },
                 };
             }
         }
         return view;
     }
 
-    return {
-        readView,
-        readField() {
-            readView();
-            return field;
-        },
-    };
+    function readField() {
+        readView();
+        return field;
+    }
+
+    // Write the current uniforms on mount, then synchronously after a zoom
+    // or turn. A pan only changes the sky projection. No React commit sits
+    // between the camera rig and the draw that uses these uniforms.
+    function observeField(write: (value: WeatherField | null) => void) {
+        let previous = readField();
+        write(previous);
+        return snapshots.subscribe(() => {
+            const next = readField();
+            if (next === previous) return;
+            previous = next;
+            write(next);
+        });
+    }
+
+    return { readView, readField, observeField };
 }

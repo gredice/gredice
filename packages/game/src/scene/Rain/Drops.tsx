@@ -9,11 +9,14 @@ import {
 } from '../SceneTime';
 import { isWebGpuRenderer } from '../sceneRenderer';
 import { usePrecipitationFieldPosition } from '../usePrecipitationFieldPosition';
+import type { WeatherFrame } from '../weather/WeatherFrameContext';
+import { resolveWindScreenSide, resolveWindVector } from '../weather/windClass';
 import { createNativeRainDrops } from './nativeRainDrops';
 import {
     advanceRainMotionOffset,
     rainDropLook,
     rainMotionWrap,
+    resolveRainDropMotion,
 } from './rainParticles';
 import {
     rainStreakFragmentShader,
@@ -41,11 +44,14 @@ type RainDropFieldProps = {
     count: number;
     /** Fall speed at the reference zoom, units per second. */
     fallSpeed: number;
-    /** Signed sideways speed at the reference zoom (+ is screen right). */
-    slant: number;
-    /** Normalised motion (`resolveRainDropMotion`). */
-    fallVelocity: number;
-    windVelocity: number;
+    /** Live weather follows the camera. Standalone previews can supply fixed motion. */
+    motion:
+        | {
+              camera: WeatherFrame['camera'];
+              windDirection: number;
+              slant: number;
+          }
+        | { fallVelocity: number; windVelocity: number; slant: number };
     /** Quad width, streak width and streak length in CSS pixels. */
     quadWidthPx: number;
     coreWidthPx: number;
@@ -69,16 +75,14 @@ export function RainDropField({
     coreWidthPx,
     count,
     fallSpeed,
-    fallVelocity,
+    motion,
     groundY,
     head,
     lengthPx,
     opacity,
     quadWidthPx,
-    slant,
     tail,
     viewHeightPx,
-    windVelocity,
 }: RainDropFieldProps) {
     const native = useThree((state) => isWebGpuRenderer(state.renderer));
     const fieldRef = useRef<THREE.Group>(null);
@@ -167,37 +171,65 @@ export function RainDropField({
     // scene time (`fixedTimeSeconds`) places the drops at that time from
     // zero, so the frozen time scrubs the rain like every other effect.
     useLayoutEffect(() => {
-        if (fixedTime !== undefined) {
-            uniforms.uMotionEpoch.value = 0;
-            uniforms.uFallOffset.value = 0;
-            uniforms.uWindOffset.value = 0;
+        function update(
+            slant: number,
+            fallVelocity: number,
+            windVelocity: number,
+        ) {
+            uniforms.uSlant.value = slant;
+            if (fixedTime !== undefined) {
+                uniforms.uMotionEpoch.value = 0;
+                uniforms.uFallOffset.value = 0;
+                uniforms.uWindOffset.value = 0;
+                uniforms.uFallVelocity.value = fallVelocity;
+                uniforms.uWindVelocity.value = windVelocity;
+                return;
+            }
+            const now = timeUniform.value;
+            const elapsed = Math.max(0, now - uniforms.uMotionEpoch.value);
+            uniforms.uFallOffset.value = advanceRainMotionOffset(
+                uniforms.uFallOffset.value,
+                uniforms.uFallVelocity.value,
+                elapsed,
+                rainMotionWrap.fall,
+            );
+            uniforms.uWindOffset.value = advanceRainMotionOffset(
+                uniforms.uWindOffset.value,
+                uniforms.uWindVelocity.value,
+                elapsed,
+                rainMotionWrap.wind,
+            );
+            uniforms.uMotionEpoch.value = now;
             uniforms.uFallVelocity.value = fallVelocity;
             uniforms.uWindVelocity.value = windVelocity;
+        }
+        if (!('camera' in motion)) {
+            update(motion.slant, motion.fallVelocity, motion.windVelocity);
             return;
         }
-        const now = timeUniform.value;
-        const elapsed = Math.max(0, now - uniforms.uMotionEpoch.value);
-        uniforms.uFallOffset.value = advanceRainMotionOffset(
-            uniforms.uFallOffset.value,
-            uniforms.uFallVelocity.value,
-            elapsed,
-            rainMotionWrap.fall,
-        );
-        uniforms.uWindOffset.value = advanceRainMotionOffset(
-            uniforms.uWindOffset.value,
-            uniforms.uWindVelocity.value,
-            elapsed,
-            rainMotionWrap.wind,
-        );
-        uniforms.uMotionEpoch.value = now;
-        uniforms.uFallVelocity.value = fallVelocity;
-        uniforms.uWindVelocity.value = windVelocity;
-    }, [fallVelocity, fixedTime, timeUniform, uniforms, windVelocity]);
+        // Wind follows the cloud band. Rebase before drawing even on a zoom
+        // through a field-size clamp or a turn that reverses the wind.
+        const wind = resolveWindVector(motion.windDirection);
+        return motion.camera.observeField((view) => {
+            const slant =
+                motion.slant *
+                (view ? resolveWindScreenSide(wind, view.basis.right) : 1);
+            const { fallVelocity, windVelocity } = resolveRainDropMotion({
+                avatar: !view,
+                fallSpeed,
+                halfHeight: view?.halfHeight ?? 4,
+                halfWidth: view?.halfWidth ?? 7,
+                pixelsPerUnit:
+                    view?.pixelsPerUnit ?? rainDropLook.referencePixelsPerUnit,
+                slant,
+            });
+            update(slant, fallVelocity, windVelocity);
+        });
+    }, [motion, fallSpeed, fixedTime, timeUniform, uniforms]);
 
     useLayoutEffect(() => {
         geometry.instanceCount = Math.min(capacity, Math.max(0, count));
         uniforms.uFallSpeed.value = fallSpeed;
-        uniforms.uSlant.value = slant;
         uniforms.uOpacity.value = opacity;
         uniforms.uGroundY.value = groundY;
         uniforms.uCloudBase.value = rainDropLook.cloudBaseHeight;
@@ -217,7 +249,6 @@ export function RainDropField({
         lengthPx,
         opacity,
         quadWidthPx,
-        slant,
         tail,
         uniforms,
     ]);

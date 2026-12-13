@@ -51,16 +51,14 @@ export function FixtureRainField({
             coreWidthPx={dropSize.coreWidthPx}
             count={count}
             fallSpeed={fallSpeed}
-            fallVelocity={motion.fallVelocity}
+            motion={{ ...motion, slant: 0 }}
             groundY={groundY}
             head={colors.head}
             lengthPx={dropSize.lengthPx}
             opacity={resolveRainDropOpacity(rainy)}
             quadWidthPx={dropSize.quadWidthPx}
-            slant={0}
             tail={colors.tail}
             viewHeightPx={size.height}
-            windVelocity={motion.windVelocity}
         />
     );
 }

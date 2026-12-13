@@ -71,8 +71,18 @@ export function useStandaloneMagicSnowFrame(
         [height, orthographic, width, zoom],
     );
 
-    return useMemo(
-        () => ({ caps, reducedMotion, roles, view }),
+    return useMemo<MagicSnowFrame>(
+        () => ({
+            caps,
+            reducedMotion,
+            roles,
+            camera: {
+                observeField(write) {
+                    write(view);
+                    return undefined;
+                },
+            },
+        }),
         [caps, reducedMotion, roles, view],
     );
 }

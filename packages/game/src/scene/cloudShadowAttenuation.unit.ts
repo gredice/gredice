@@ -32,7 +32,7 @@ import {
     supportsCloudShadowAttenuation,
     syncCloudShadowAttenuationMaterials,
 } from './cloudShadowAttenuation';
-import { resolveCloudShadowField } from './weather/sky/CloudShadowDriver';
+import { createCloudShadowField } from './weather/sky/CloudShadowDriver';
 import { resolveCloudShadowSpeed } from './weather/windClass';
 
 /** Laps of `field` run at `speed` units per second by `seconds`. */
@@ -394,17 +394,42 @@ describe('cloud shadow field', () => {
     const diagonal = { x: -Math.SQRT1_2, z: Math.SQRT1_2 };
 
     it('measures a rectangle along its sides like its bounding box', () => {
-        const field = resolveCloudShadowField(garden(6, 4), { x: 1, z: 0 });
+        const field = createCloudShadowField(garden(6, 4))({ x: 1, z: 0 });
         assert.ok(Math.abs(field.centreX - 2.5) < 1e-9);
         assert.ok(Math.abs(field.centreZ - 1.5) < 1e-9);
         assert.ok(Math.abs(field.halfAlong - 3) < 1e-9);
         assert.ok(Math.abs(field.halfAcross - 2) < 1e-9);
-        assert.deepEqual(resolveCloudShadowField(undefined, diagonal), {
+        assert.deepEqual(createCloudShadowField(undefined)(diagonal), {
             centreX: 0,
             centreZ: 0,
             halfAlong: 2.5,
             halfAcross: 2.5,
         });
+    });
+
+    it('matches direct projection as the camera turns over an irregular garden', () => {
+        const stacks = garden(9, 7).filter(({ position: { x, z } }) => x > z);
+        const readField = createCloudShadowField(stacks);
+        for (const angle of [0, 0.12, 1.3, 1.7, -2.36, 0]) {
+            const axis = { x: Math.cos(angle), z: Math.sin(angle) };
+            const field = readField(axis);
+            const extent = (x: number, z: number) => {
+                let sum = 0;
+                for (const { position } of stacks) {
+                    sum +=
+                        ((position.x - field.centreX) * x +
+                            (position.z - field.centreZ) * z) **
+                        2;
+                }
+                return Math.sqrt(3 * (sum / stacks.length + 1 / 12));
+            };
+            assert.ok(
+                Math.abs(field.halfAlong - extent(axis.x, axis.z)) < 1e-9,
+            );
+            assert.ok(
+                Math.abs(field.halfAcross - extent(-axis.z, axis.x)) < 1e-9,
+            );
+        }
     });
 
     it('keeps the shadows over the garden when they cross it on the diagonal', () => {
@@ -414,7 +439,7 @@ describe('cloud shadow field', () => {
             stacks: ReturnType<typeof garden>,
             axis: { x: number; z: number },
         ) => {
-            const field = resolveCloudShadowField(stacks, axis);
+            const field = createCloudShadowField(stacks)(axis);
             const list = ellipses();
             const amounts = Array.from({ length: list.length }, () => 0);
             let shaded = 0;

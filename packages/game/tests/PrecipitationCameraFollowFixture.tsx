@@ -2,17 +2,21 @@ import { PerspectiveCamera } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { useMemo, useState } from 'react';
-import { Color, Vector3 } from 'three';
+import { useMemo, useRef, useState } from 'react';
+import { Color, Mesh, type Object3D, ShaderMaterial, Vector3 } from 'three';
 import { GameCameraRig } from '../src/controls/GameCameraRig';
 import { magicSnowBlockName } from '../src/entities/magicSnowfallAreas';
 import { gameQualityProfiles } from '../src/scene/gameQuality';
 import { RainDropField } from '../src/scene/Rain/Drops';
+import { resolveRainDropMotion } from '../src/scene/Rain/rainParticles';
 import { Scene } from '../src/scene/Scene';
 import { SceneBlockDataContext } from '../src/scene/SceneBlockDataContext';
 import { MagicSnowLayer } from '../src/scene/weather/snow/MagicSnowLayer';
 import { SnowLayer } from '../src/scene/weather/snow/SnowLayer';
-import { WeatherFrameProvider } from '../src/scene/weather/WeatherFrameContext';
+import {
+    useWeatherFrame,
+    WeatherFrameProvider,
+} from '../src/scene/weather/WeatherFrameContext';
 import type { Stack } from '../src/types/Stack';
 import {
     createGameState,
@@ -44,6 +48,9 @@ function CharacterCamera({ position }: { position: [number, number, number] }) {
 
 type PrecipitationPositions = {
     activeCamera: string;
+    zoom: number;
+    intermediateZoom: boolean;
+    staleFrames: number;
     localSnow: string;
     rain: string;
     snow: string;
@@ -52,6 +59,33 @@ type PrecipitationPositions = {
 const rainHead = new Color('#a2dcff');
 const rainTail = new Color('#2f9aff');
 const worldPosition = new Vector3();
+
+function WeatherRain() {
+    const { camera } = useWeatherFrame();
+    return (
+        <RainDropField
+            capacity={1}
+            coreWidthPx={2.5}
+            count={1}
+            fallSpeed={7.5}
+            motion={{ camera, windDirection: 0, slant: 0 }}
+            groundY={0.4}
+            head={rainHead}
+            lengthPx={14}
+            opacity={1}
+            quadWidthPx={5}
+            tail={rainTail}
+            viewHeightPx={400}
+        />
+    );
+}
+
+function readUniform(group: Object3D, name: string): unknown {
+    const mesh = group.getObjectByProperty('isMesh', true);
+    if (mesh instanceof Mesh && mesh.material instanceof ShaderMaterial) {
+        return mesh.material.uniforms[name]?.value;
+    }
+}
 
 function formatPosition({ x, y, z }: { x: number; y: number; z: number }) {
     return JSON.stringify([x, y, z]);
@@ -65,7 +99,9 @@ function PrecipitationPositionProbe({
     const camera = useThree((state) => state.camera);
     const scene = useThree((state) => state.scene);
 
-    useFrame(() => {
+    const staleFrames = useRef(0);
+    const intermediateZoom = useRef(false);
+    useFrame(({ size }) => {
         const globalWeather = scene.getObjectByName('GlobalWeather');
         const rain = globalWeather?.getObjectByName('Weather:Rain');
         const snow = globalWeather?.getObjectByName('Weather:Snow');
@@ -78,7 +114,29 @@ function PrecipitationPositionProbe({
             return;
         }
 
+        if (camera.zoom > 100) {
+            if (camera.zoom < 280) intermediateZoom.current = true;
+            // Capture every step, including the first draw through the rain
+            // field scale clamp. Waiting for React to settle would miss a lag.
+            const expected = resolveRainDropMotion({
+                fallSpeed: 7.5,
+                slant: 0,
+                pixelsPerUnit: camera.zoom,
+                halfHeight: size.height / (2 * camera.zoom),
+                halfWidth: size.width / (2 * camera.zoom),
+            });
+            if (
+                readUniform(rain, 'uFallVelocity') !== expected.fallVelocity ||
+                readUniform(snow, 'uUnitsPerPixel') !== 1 / camera.zoom ||
+                readUniform(localSnow, 'uUnitsPerPixel') !== 1 / camera.zoom
+            ) {
+                staleFrames.current++;
+            }
+        }
         onChange({
+            zoom: camera.zoom,
+            intermediateZoom: intermediateZoom.current,
+            staleFrames: staleFrames.current,
             activeCamera: formatPosition(camera.position),
             localSnow: formatPosition(
                 localSnow.getWorldPosition(worldPosition),
@@ -123,6 +181,9 @@ export function PrecipitationCameraFollowFixture() {
                     <div
                         data-active-camera-position={positions?.activeCamera}
                         data-local-snow-position={positions?.localSnow}
+                        data-zoom={positions?.zoom}
+                        data-intermediate-zoom={positions?.intermediateZoom}
+                        data-stale-frames={positions?.staleFrames}
                         data-rain-position={positions?.rain}
                         data-snow-position={positions?.snow}
                         data-testid="precipitation-camera-follow-fixture"
@@ -144,6 +205,18 @@ export function PrecipitationCameraFollowFixture() {
                         >
                             Move character camera
                         </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                gameStore.getState().gameCamera?.restore({
+                                    position: [-7, 10, -10],
+                                    target: [5, 0, 3],
+                                    zoom: 280,
+                                });
+                            }}
+                        >
+                            Zoom in
+                        </button>
                         <Scene
                             pixelRatio={1}
                             position={overviewPosition}
@@ -159,22 +232,7 @@ export function PrecipitationCameraFollowFixture() {
                                     weather={snowing}
                                 >
                                     <group name="GlobalWeather">
-                                        <RainDropField
-                                            capacity={1}
-                                            coreWidthPx={2.5}
-                                            count={1}
-                                            fallSpeed={7.5}
-                                            fallVelocity={0.75}
-                                            groundY={0.4}
-                                            head={rainHead}
-                                            lengthPx={14}
-                                            opacity={1}
-                                            quadWidthPx={5}
-                                            slant={0}
-                                            tail={rainTail}
-                                            viewHeightPx={400}
-                                            windVelocity={0}
-                                        />
+                                        <WeatherRain />
                                         <SnowLayer />
                                     </group>
                                     <MagicSnowLayer stacks={magicSnowStacks} />

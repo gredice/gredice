@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { OrthographicCamera, PerspectiveCamera } from 'three';
+import { createStore } from 'zustand/vanilla';
 import type { GameCameraSnapshot } from '../../controls/GameCameraRigApi';
 import {
     createGardenFootprintBlockLookup,
@@ -17,8 +18,10 @@ describe('weather camera', () => {
         camera.position.set(-100, 100, -100);
         camera.lookAt(0, 0, 0);
         camera.zoom = 100;
-        let snapshot: GameCameraSnapshot | null = null;
-        const weather = createWeatherCamera(camera, size, () => snapshot);
+        const snapshots = createStore<GameCameraSnapshot | null>(() => null);
+        const weather = createWeatherCamera(camera, size, snapshots);
+        const updates: ReturnType<typeof weather.readField>[] = [];
+        const stop = weather.observeField((value) => updates.push(value));
         const project = createWeatherProjection({
             readView: weather.readView,
             volumes: resolveGardenFootprintVolumes(
@@ -47,13 +50,15 @@ describe('weather camera', () => {
 
         camera.position.x += 1;
         camera.lookAt(1, 0, 0);
-        snapshot = {
+        const snapshot: GameCameraSnapshot = {
             version: 1,
             position: [-99, 100, -100],
             target: [1, 0, 0],
             zoom: 100,
         };
+        snapshots.setState(snapshot, true);
         assert.equal(weather.readField(), field);
+        assert.deepEqual(updates, [field]);
         const panned = project();
         assert.notEqual(panned, initial);
         assert.notDeepEqual(
@@ -64,25 +69,35 @@ describe('weather camera', () => {
         assert.equal(project(), panned);
 
         camera.zoom = 200;
-        snapshot = { ...snapshot, version: 2, zoom: 200 };
+        snapshots.setState({ ...snapshot, version: 2, zoom: 200 }, true);
         const zoomed = weather.readField();
+        assert.equal(updates[1], zoomed);
+        assert.equal(zoomed?.basis.right, field.basis.right);
         assert.equal(zoomed?.halfWidth, field.halfWidth / 2);
         assert.equal(project().view?.pixelsPerUnit, 200);
 
         camera.lookAt(50, 0, 0);
-        snapshot = { ...snapshot, version: 3, target: [50, 0, 0] };
+        snapshots.setState(
+            { ...snapshot, version: 3, zoom: 200, target: [50, 0, 0] },
+            true,
+        );
         assert.notDeepEqual(
             weather.readField()?.basis.right,
             zoomed?.basis.right,
         );
-        assert.equal(weather.readField(), weather.readField());
+        assert.equal(updates[2], weather.readField());
+        stop();
+        camera.zoom = 300;
+        snapshots.setState({ ...snapshot, version: 4, zoom: 300 }, true);
+        assert.equal(updates.length, 3);
+        assert.equal(weather.readField()?.pixelsPerUnit, 300);
     });
 
     it('leaves orthographic sky props out of avatar views', () => {
         const weather = createWeatherCamera(
             new PerspectiveCamera(),
             size,
-            () => null,
+            createStore<GameCameraSnapshot | null>(() => null),
         );
         assert.equal(weather.readField(), null);
         assert.equal(weather.readView(), null);

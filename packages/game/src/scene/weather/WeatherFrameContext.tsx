@@ -22,6 +22,7 @@ import {
     projectGardenFootprint,
     resolveGardenFootprintVolumes,
 } from './gardenFootprint';
+import { createWeatherCloudDrift } from './sky/cloudDrift';
 import { layoutSky } from './skyLayout';
 import {
     useWeatherReducedMotion,
@@ -78,6 +79,7 @@ export type WeatherFrame = {
     /** The canvas pixel area over 1280 × 800, for particle counts. */
     viewAreaScale: number;
     camera: ReturnType<typeof createWeatherCamera>;
+    readCloudDrift: ReturnType<typeof createWeatherCloudDrift>;
     readProjection: ReturnType<typeof createWeatherProjection>;
     debug: {
         hidden: ReadonlySet<WeatherHiddenLayer>;
@@ -106,16 +108,6 @@ export function isWeatherLayerHidden(
     layer: WeatherHiddenLayer,
 ) {
     return frame.debug.hidden.has(layer);
-}
-
-/** Only zoom and axis changes affect the field uniforms. */
-export function useWeatherField(frame: WeatherFrame) {
-    const snapshots = useCameraSnapshots();
-    return useSyncExternalStore(
-        snapshots.subscribe,
-        frame.camera.readField,
-        frame.camera.readField,
-    );
 }
 
 type WeatherFrameProviderProps = PropsWithChildren<{
@@ -162,8 +154,7 @@ function WeatherFrameValueProvider({
     const height = useThree((state) => state.size.height);
     const snapshots = useCameraSnapshots();
     const weatherCamera = useMemo(
-        () =>
-            createWeatherCamera(camera, { width, height }, snapshots.getState),
+        () => createWeatherCamera(camera, { width, height }, snapshots),
         [camera, height, snapshots, width],
     );
     const blockData = useContext(SceneBlockDataContext)?.data;
@@ -290,6 +281,11 @@ function WeatherFrameValueProvider({
                     ? 'orthographic'
                     : 'avatar',
             camera: weatherCamera,
+            readCloudDrift: createWeatherCloudDrift({
+                amounts,
+                reducedMotion,
+                camera: weatherCamera,
+            }),
             viewAreaScale,
             readProjection,
             debug: debugValue,
