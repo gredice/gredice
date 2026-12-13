@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useSceneTimeUniform } from '../SceneTime';
 import type { WeatherView } from '../weather/WeatherFrameContext';
 import {
     type LocalSnowField,
@@ -8,11 +9,7 @@ import {
     resolveLocalSnowFieldGeometry,
     snowFieldStyle,
 } from './snowParticles';
-import {
-    useSnowFieldMotion,
-    useSnowFieldUniforms,
-    writeSnowFieldGeometry,
-} from './useSnowField';
+import { useSnowFieldUniforms, writeSnowFieldGeometry } from './useSnowField';
 
 /** The part of the view a local snow field sizes its flakes from. */
 export type LocalSnowFieldView = Pick<
@@ -41,9 +38,7 @@ export function useLocalSnowField(
         landingFade,
     }: LocalSnowField,
 ) {
-    const uniforms = useSnowFieldUniforms();
-
-    useSnowFieldMotion(uniforms, {
+    const uniforms = useSnowFieldUniforms(useSceneTimeUniform(), {
         rate: reducedMotion ? snowFieldStyle.reducedMotionRate : 1,
         velocityX: 0,
         velocityZ: 0,

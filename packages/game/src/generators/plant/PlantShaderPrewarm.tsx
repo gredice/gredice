@@ -8,6 +8,7 @@ import {
 } from '../../scene/generatedPlantProfileMetrics';
 import { useSceneRuntimeVisible } from '../../scene/SceneTime';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
+import { registerPlantShaderIntent } from './lib/plantShaderIntent';
 import {
     GENERATED_PLANT_SHADER_PREWARM_COMPILE_TIMEOUT_MS,
     type GeneratedPlantShaderPrewarmLifecycleStatus,
@@ -75,6 +76,30 @@ export function PlantShaderPrewarm({
             completed = false;
         };
 
+        const requestPrewarm = (signal?: AbortSignal) =>
+            requestGeneratedPlantShaderPrewarm({
+                camera,
+                compiler: {
+                    compileAsync: (object, compileCamera, targetScene) =>
+                        gl.compileAsync(object, compileCamera, targetScene),
+                    isContextLost: () => gl.getContext().isContextLost(),
+                },
+                renderer: gl,
+                scene,
+                signal,
+                timeoutMs: compileTimeoutMs,
+                variantKey,
+            });
+
+        // Prime only the shared renderer cache. The normal close-up effect
+        // joins in-flight work, retries failures and publishes detail readiness.
+        const unregisterIntent =
+            runtimeVisible && !enabled
+                ? registerPlantShaderIntent(gl, () => {
+                      if (!gl.getContext().isContextLost()) requestPrewarm();
+                  })
+                : undefined;
+
         const compile = () => {
             if (!active) {
                 return;
@@ -86,19 +111,7 @@ export function PlantShaderPrewarm({
             activeAttemptController = controller;
             programCountBefore = gl.info.programs?.length ?? null;
             publishStatus('compiling');
-            const request = requestGeneratedPlantShaderPrewarm({
-                camera,
-                compiler: {
-                    compileAsync: (object, compileCamera, targetScene) =>
-                        gl.compileAsync(object, compileCamera, targetScene),
-                    isContextLost: () => gl.getContext().isContextLost(),
-                },
-                renderer: gl,
-                scene,
-                signal: controller.signal,
-                timeoutMs: compileTimeoutMs,
-                variantKey,
-            });
+            const request = requestPrewarm(controller.signal);
             if (profileSessionId !== null) {
                 recordGeneratedPlantProfileShaderPrewarm({
                     deduplicated: request.deduplicated,
@@ -179,6 +192,7 @@ export function PlantShaderPrewarm({
                 });
             }
             active = false;
+            unregisterIntent?.();
             unsubscribeContextRecovery();
             cancelActiveAttempt();
             publishStatus(null);
@@ -191,6 +205,8 @@ export function PlantShaderPrewarm({
         onStatusChange,
         native,
         runtimeEnabled,
+        runtimeVisible,
+        enabled,
         scene,
         variantKey,
     ]);

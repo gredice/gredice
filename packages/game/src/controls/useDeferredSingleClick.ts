@@ -1,6 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { areBlockInteractionsSuppressed } from './blockInteractionSuppression';
+import { scheduleDeferredClick } from './deferredClick';
 import { resolveInstancedDeferredSelectionClick } from './instancedBlockInteractionCore';
 
 const defaultDelayMs = 340;
@@ -10,36 +11,36 @@ export function useDeferredSingleClick(
     delayMs = defaultDelayMs,
 ) {
     const callbackRef = useRef(callback);
-    const timeoutRef = useRef<number | null>(null);
+    const cancelRef = useRef<(() => void) | null>(null);
 
     callbackRef.current = callback;
 
     useEffect(() => {
         return () => {
-            if (timeoutRef.current) {
-                window.clearTimeout(timeoutRef.current);
-            }
+            cancelRef.current?.();
         };
     }, []);
 
-    return (event: ThreeEvent<MouseEvent>) => {
+    return (event: ThreeEvent<MouseEvent>, prepare?: () => void) => {
         event.stopPropagation();
 
-        if (timeoutRef.current) {
-            window.clearTimeout(timeoutRef.current);
-            timeoutRef.current = null;
-        }
+        cancelRef.current?.();
+        cancelRef.current = null;
 
         if (event.nativeEvent.detail > 1 || areBlockInteractionsSuppressed()) {
             return;
         }
 
-        timeoutRef.current = window.setTimeout(() => {
-            timeoutRef.current = null;
-            if (!areBlockInteractionsSuppressed()) {
-                callbackRef.current();
-            }
-        }, delayMs);
+        cancelRef.current = scheduleDeferredClick(
+            () => {
+                cancelRef.current = null;
+                if (!areBlockInteractionsSuppressed()) {
+                    callbackRef.current();
+                }
+            },
+            delayMs,
+            prepare,
+        );
     };
 }
 
@@ -53,67 +54,72 @@ export function useDeferredSingleClickByTarget(
     delayMs = defaultDelayMs,
 ) {
     const callbackRef = useRef(callback);
-    const timeoutByTargetKeyRef = useRef(new Map<string, number>());
+    const cancelByTargetKeyRef = useRef(new Map<string, () => void>());
     const validTargetsRef = useRef(validTargets);
 
     callbackRef.current = callback;
     validTargetsRef.current = validTargets;
 
     useEffect(() => {
-        const timeoutByTargetKey = timeoutByTargetKeyRef.current;
-        for (const [targetKey, timeout] of timeoutByTargetKey) {
+        const cancelByTargetKey = cancelByTargetKeyRef.current;
+        for (const [targetKey, cancel] of cancelByTargetKey) {
             if (validTargets.has(targetKey)) {
                 continue;
             }
 
-            window.clearTimeout(timeout);
-            timeoutByTargetKey.delete(targetKey);
+            cancel();
+            cancelByTargetKey.delete(targetKey);
         }
     }, [validTargets]);
 
     useEffect(() => {
-        const timeoutByTargetKey = timeoutByTargetKeyRef.current;
+        const cancelByTargetKey = cancelByTargetKeyRef.current;
         return () => {
-            for (const timeout of timeoutByTargetKey.values()) {
-                window.clearTimeout(timeout);
+            for (const cancel of cancelByTargetKey.values()) {
+                cancel();
             }
-            timeoutByTargetKey.clear();
+            cancelByTargetKey.clear();
         };
     }, []);
 
-    return (targetKey: string, event: ThreeEvent<MouseEvent>) => {
+    return (
+        targetKey: string,
+        event: ThreeEvent<MouseEvent>,
+        prepare?: () => void,
+    ) => {
         event.stopPropagation();
 
-        const timeoutByTargetKey = timeoutByTargetKeyRef.current;
+        const cancelByTargetKey = cancelByTargetKeyRef.current;
         const suppressed = areBlockInteractionsSuppressed();
         const action = resolveInstancedDeferredSelectionClick({
             clickCount: event.nativeEvent.detail,
-            pendingTargetKeys: new Set(timeoutByTargetKey.keys()),
+            pendingTargetKeys: new Set(cancelByTargetKey.keys()),
             suppressed,
             targetKey,
         });
 
         if (action.cancelPendingTarget) {
-            const timeout = timeoutByTargetKey.get(targetKey);
-            if (timeout !== undefined) {
-                window.clearTimeout(timeout);
-            }
-            timeoutByTargetKey.delete(targetKey);
+            cancelByTargetKey.get(targetKey)?.();
+            cancelByTargetKey.delete(targetKey);
         }
 
         if (!action.shouldSchedule) {
             return;
         }
 
-        const timeout = window.setTimeout(() => {
-            timeoutByTargetKey.delete(targetKey);
-            if (
-                !areBlockInteractionsSuppressed() &&
-                validTargetsRef.current.has(targetKey)
-            ) {
-                callbackRef.current(targetKey);
-            }
-        }, delayMs);
-        timeoutByTargetKey.set(targetKey, timeout);
+        const cancel = scheduleDeferredClick(
+            () => {
+                cancelByTargetKey.delete(targetKey);
+                if (
+                    !areBlockInteractionsSuppressed() &&
+                    validTargetsRef.current.has(targetKey)
+                ) {
+                    callbackRef.current(targetKey);
+                }
+            },
+            delayMs,
+            prepare,
+        );
+        cancelByTargetKey.set(targetKey, cancel);
     };
 }

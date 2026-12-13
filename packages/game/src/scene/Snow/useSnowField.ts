@@ -1,7 +1,7 @@
 'use client';
 
 import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { type IUniform, Vector2, Vector3 } from 'three';
 import { useSceneTimeUniform } from '../SceneTime';
 import { useSceneFrameJob } from '../useSceneFrameJob';
@@ -79,69 +79,68 @@ function writeCameraAxes(
     );
 }
 
-/**
- * The uniforms of one snow field, shared by its disc and icon flakes. They
- * start as the field that covers the view; `writeSnowFieldGeometry` and
- * `useSnowFieldMotion` fill them in.
- */
-export function useSnowFieldUniforms() {
-    const timeUniform = useSceneTimeUniform();
-    return useMemo<SnowFieldUniforms>(
-        () => ({
-            uTime: timeUniform,
-            uMotionEpoch: { value: timeUniform.value },
-            uMotionBase: { value: 0 },
-            uMotionRate: { value: 1 },
-            uDriftBase: { value: new Vector2() },
-            uDriftVelocity: { value: new Vector2() },
-            uFieldBox: { value: new Vector3(14, 10, 10) },
-            uFieldScale: { value: 1 },
-            uFieldLift: { value: snowFieldStyle.fieldLift },
-            uFadeFloor: {
-                value: new Vector2(...snowFieldStyle.fieldFadeFloor),
-            },
-            uFadeCeiling: { value: snowFieldStyle.fieldFadeCeiling },
-            uFadeEdge: { value: 0 },
-            uFallSpeed: { value: snowFieldStyle.fallSpeed },
-            uFallShift: { value: 0 },
-            uViewSway: { value: 0 },
-            uAxisRight: { value: new Vector3(1, 0, 0) },
-            uAxisDepth: { value: new Vector3(0, 0, 1) },
-            uUnitsPerPixel: { value: 0.01 },
-            uPerspective: { value: 0 },
-        }),
-        [timeUniform],
-    );
-}
+type SnowMotionSettings = {
+    rate: number;
+    velocityX: number;
+    velocityZ: number;
+};
 
-/**
- * The field's motion clock: rebased when its rate (reduced motion) or its
- * wind drift changes, so flakes never jump.
- */
-export function useSnowFieldMotion(
-    uniforms: SnowFieldUniforms,
-    {
-        rate,
-        velocityX,
-        velocityZ,
-    }: { rate: number; velocityX: number; velocityZ: number },
-) {
-    const motionRef = useRef<SnowFieldMotion | null>(null);
+/** A field owns its drift and fall history. Only the scene clock is shared. */
+function createSnowField(timeUniform: IUniform<number>) {
+    let motion: SnowFieldMotion | undefined;
+    const uniforms: SnowFieldUniforms = {
+        uTime: timeUniform,
+        uMotionEpoch: { value: 0 },
+        uMotionBase: { value: 0 },
+        uMotionRate: { value: 1 },
+        uDriftBase: { value: new Vector2() },
+        uDriftVelocity: { value: new Vector2() },
+        uFieldBox: { value: new Vector3(14, 10, 10) },
+        uFieldScale: { value: 1 },
+        uFieldLift: { value: snowFieldStyle.fieldLift },
+        uFadeFloor: {
+            value: new Vector2(...snowFieldStyle.fieldFadeFloor),
+        },
+        uFadeCeiling: { value: snowFieldStyle.fieldFadeCeiling },
+        uFadeEdge: { value: 0 },
+        uFallSpeed: { value: snowFieldStyle.fallSpeed },
+        uFallShift: { value: 0 },
+        uViewSway: { value: 0 },
+        uAxisRight: { value: new Vector3(1, 0, 0) },
+        uAxisDepth: { value: new Vector3(0, 0, 1) },
+        uUnitsPerPixel: { value: 0.01 },
+        uPerspective: { value: 0 },
+    };
 
-    useLayoutEffect(() => {
-        const now = uniforms.uTime.value;
-        const motion = advanceSnowFieldMotion(
-            motionRef.current ?? createSnowFieldMotion(now),
+    // Preserve positions when wind or reduced motion changes.
+    function updateMotion(settings: SnowMotionSettings) {
+        const now = timeUniform.value;
+        motion = advanceSnowFieldMotion(
+            motion ?? createSnowFieldMotion(now),
             now,
-            { rate, velocityX, velocityZ },
+            settings,
         );
-        motionRef.current = motion;
         uniforms.uMotionEpoch.value = motion.epoch;
         uniforms.uMotionBase.value = motion.base;
         uniforms.uMotionRate.value = motion.rate;
         uniforms.uDriftBase.value.set(motion.driftX, motion.driftZ);
         uniforms.uDriftVelocity.value.set(motion.velocityX, motion.velocityZ);
-    }, [rate, uniforms, velocityX, velocityZ]);
+    }
+
+    return { uniforms, updateMotion };
+}
+
+export function useSnowFieldUniforms(
+    timeUniform: IUniform<number>,
+    { rate, velocityX, velocityZ }: SnowMotionSettings,
+) {
+    // Read the ticking value only in the layout effect. A render dependency on
+    // timeUniform.value makes React Compiler recreate both materials on zoom.
+    const field = useMemo(() => createSnowField(timeUniform), [timeUniform]);
+    useLayoutEffect(() => {
+        field.updateMotion({ rate, velocityX, velocityZ });
+    }, [field, rate, velocityX, velocityZ]);
+    return field.uniforms;
 }
 
 /** Copies a field's box, scale, pixel size and fade bands to its uniforms. */
@@ -168,11 +167,9 @@ export function writeSnowFieldGeometry(
  */
 export function useSnowField(frame: WeatherFrame) {
     const camera = useThree((state) => state.camera);
-    const uniforms = useSnowFieldUniforms();
-
     const drift = resolveSnowDrift(frame.amounts.windClass);
     const wind = resolveWindVector(frame.amounts.windDirection);
-    useSnowFieldMotion(uniforms, {
+    const uniforms = useSnowFieldUniforms(useSceneTimeUniform(), {
         rate: frame.reducedMotion ? snowFieldStyle.reducedMotionRate : 1,
         velocityX: drift * wind.x,
         velocityZ: drift * wind.z,

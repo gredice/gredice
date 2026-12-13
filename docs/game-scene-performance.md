@@ -1819,8 +1819,12 @@ Both sets use the profile controller to resolve the requested bed. The
 telemetry and lets the regular tap handler open it. Outside an active debug
 session, the generated-plant instrumentation does not publish or retain
 per-session field, scheduler, cache, worker, instance-buffer, shader, or
-render-build state. Shader prewarming starts immediately when close-up intent
-becomes active, during the camera transition. Focused near detail retains its
+render-build state. A raised-bed tap starts WebGL plant shader preparation
+during the single-click delay. Cancelling the tap cancels pending preparation.
+An attempt already running can finish and populate the renderer cache without
+opening the bed. The normal close-up path still handles direct navigation,
+joins shared work for the current shadow setting and retries failed requests.
+Three.js selects the matching program for the active lights at draw time. Focused near detail retains its
 billboard and raised-bed shadow proxy until the matching renderer/quality
 prewarm reaches a terminal state. The retained materials cover initial and
 React-updated keys for the detailed parts. Plant cards use the same material

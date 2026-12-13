@@ -1,5 +1,7 @@
+import { useThree } from '@react-three/fiber';
 import { type PropsWithChildren, useRef } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import { preparePlantShadersForTap } from '../generators/plant/lib/plantShaderIntent';
 import type { Block } from '../types/Block';
 import { useGameState } from '../useGameState';
 import {
@@ -14,6 +16,7 @@ export function RaisedBedSelectableGroup({
     block,
     raisedBedName,
 }: PropsWithChildren<{ block: Block; raisedBedName: string }>) {
+    const gl = useThree((state) => state.gl);
     const groupRef = useRef(null);
     const { track } = useGameAnalytics();
     const hovered = useHoveredBlockStore();
@@ -64,7 +67,14 @@ export function RaisedBedSelectableGroup({
                     hovered.setHoveredBlock(null);
                 }
             }}
-            onClick={handleClick}
+            onClick={(event) =>
+                handleClick(
+                    event,
+                    hasActiveDragPreview
+                        ? undefined
+                        : () => preparePlantShadersForTap(gl),
+                )
+            }
         >
             {children}
         </group>
