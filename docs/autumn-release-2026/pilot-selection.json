@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "766ba74f75e28004981998285e173611fe3ad56bd29463ea7e2ef5ff00667f9d"
+      "sha256": "4df3a45182ce179adebf356beb6d9f368352e2e7f0d7834833481e2438e6c488"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -514,7 +514,11 @@
     },
     {
       "path": "packages/game/src/useGameState.ts",
-      "sha256": "a523376c5f34eaa6cd45924218ca1512086d20c0a0a4e02d3ce88bc3541bdf4f"
+      "sha256": "a1a122c0be8a3533824beaa712443ef9404eee358648f27455400b7116dd4005"
+    },
+    {
+      "path": "packages/game/src/controls/cameraSnapshots.ts",
+      "sha256": "9455cf7026c373ce0fd797381dfbd14482426bf6376debc63081c0d25add2707"
     },
     {
       "path": "packages/game/src/utils/configureGameGLTFMaterials.ts",
@@ -638,11 +642,15 @@
     },
     {
       "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
-      "sha256": "296a9e93f2c2b4403c8291ab4724e13ffec3132455eb2cd302d141e6f254668d"
+      "sha256": "2d593d1f6d2bf984594b56fe138195df14a7588a63bf298cc2da82dcedba1f4e"
     },
     {
       "path": "packages/game/src/scene/weather/weatherCamera.ts",
-      "sha256": "aad5f689b2cecb9d4243c43bb15485447181008fbdaa4ae52b851f7f7c09ae79"
+      "sha256": "d85f34c24a9bc441d00e9be186f8073fdb3f96fc9e72028abf10c783668fbd60"
+    },
+    {
+      "path": "packages/game/src/scene/weather/sky/cloudDrift.ts",
+      "sha256": "cd3b034fed955265085e39eee5abfe684bd68d469106c290617fcbdec05db0f6"
     },
     {
       "path": "packages/game/src/scene/weather/weatherProjection.ts",

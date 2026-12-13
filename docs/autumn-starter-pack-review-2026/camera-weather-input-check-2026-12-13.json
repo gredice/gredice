@@ -1,0 +1,58 @@
+{
+  "recordedAt": "2026-12-13T22:43:01.817Z",
+  "scope": "Check the camera store, precipitation uniforms and cloud drift against the previous renderer capture. The intervening commit only changed verification records.",
+  "sources": {
+    "base": {
+      "commit": "08dec052194798dc382f63f9f25b28c48b6edd89",
+      "tree": "8a4cbea475744a5e294ea368637156a8bad55166",
+      "status": ""
+    },
+    "candidate": {
+      "commit": "d2a6e913d8e6ae473ce5ae533883a93beb5afc42",
+      "tree": "80433e41f2acbd838af7f46de403dfee670b03a1",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "baseTestsPassed": 6,
+    "candidateTestsPassed": 6,
+    "method": "Compare all PNG bytes and each capture record except its top-level Git source. Cover three arrangements at three autumn stages under four lights on desktop high and mobile low static, plus the three public previews."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/useGameState.ts",
+      "previousSha256": "a523376c5f34eaa6cd45924218ca1512086d20c0a0a4e02d3ce88bc3541bdf4f",
+      "currentSha256": "a1a122c0be8a3533824beaa712443ef9404eee358648f27455400b7116dd4005"
+    },
+    {
+      "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
+      "previousSha256": "296a9e93f2c2b4403c8291ab4724e13ffec3132455eb2cd302d141e6f254668d",
+      "currentSha256": "2d593d1f6d2bf984594b56fe138195df14a7588a63bf298cc2da82dcedba1f4e"
+    },
+    {
+      "path": "packages/game/src/scene/weather/weatherCamera.ts",
+      "previousSha256": "aad5f689b2cecb9d4243c43bb15485447181008fbdaa4ae52b851f7f7c09ae79",
+      "currentSha256": "d85f34c24a9bc441d00e9be186f8073fdb3f96fc9e72028abf10c783668fbd60"
+    },
+    {
+      "path": "packages/game/src/controls/cameraSnapshots.ts",
+      "currentSha256": "9455cf7026c373ce0fd797381dfbd14482426bf6376debc63081c0d25add2707"
+    },
+    {
+      "path": "packages/game/src/scene/weather/sky/cloudDrift.ts",
+      "currentSha256": "cd3b034fed955265085e39eee5abfe684bd68d469106c290617fcbdec05db0f6"
+    }
+  ]
+}
