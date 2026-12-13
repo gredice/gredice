@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-test('only plans with unchanged inputs can follow a moving main', (t) => {
+test('plans and Redis checks can follow a moving main only with unchanged inputs', (t) => {
     const root = mkdtempSync(join(tmpdir(), 'infra-main-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const remote = join(root, 'remote');
@@ -48,7 +48,10 @@ test('only plans with unchanged inputs can follow a moving main', (t) => {
     check(0);
     check(1, 'azure');
     check(1, 'vercel', 'apply');
+    check(1, 'azure', 'drift');
+    check(0, 'vercel', 'drift');
     commit('infra/redis-drift.mjs');
+    check(1, 'vercel', 'drift');
     check(0);
     check(1, 'vercel');
 
