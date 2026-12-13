@@ -3,6 +3,7 @@ import {
     getSocialProviderDefinition,
     isPostTypeSupportedByProvider,
 } from '../../../src/social/providers/definitions';
+import type { PublishingFormat } from '../../../src/social/publishingFormats';
 import type { SocialPublishTarget } from '../../(actions)/socialPublishPayload';
 import type { planHandoff } from '../social-planner/socialPlannerModel';
 import {
@@ -21,6 +22,8 @@ export type ChannelDraft = {
     postType?: SocialPostType;
     body?: string;
     mediaUrl?: string;
+    story?: { body?: string; mediaUrl?: string };
+    format?: PublishingFormat;
 };
 
 export function allowedDestinations(account?: PublishingAccount) {
@@ -67,12 +70,11 @@ export function initialChannels(
                     : manualChannel(copy.provider)),
                 providerAccountKey: copy.providerAccountKey,
                 destination: copy.destination,
-                postType: isPostTypeSupportedByProvider(
-                    copy.provider,
-                    copy.postType,
-                )
-                    ? copy.postType
-                    : undefined,
+                postType:
+                    copy.postType !== 'story' &&
+                    isPostTypeSupportedByProvider(copy.provider, copy.postType)
+                        ? copy.postType
+                        : undefined,
             },
         ];
     }

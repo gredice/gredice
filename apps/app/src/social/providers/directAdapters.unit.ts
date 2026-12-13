@@ -118,6 +118,77 @@ test('Instagram adapter creates and publishes a media container', async () => {
     );
 });
 
+test('direct Instagram stories publish exactly one asset as STORIES without a feed caption', async () => {
+    await withEnv(
+        {
+            SOCIAL_PROVIDER_INSTAGRAM_STORY_ENABLED: 'true',
+            SOCIAL_PROVIDER_INSTAGRAM_STORY_PUBLISH_VIA: 'direct',
+            SOCIAL_PROVIDER_INSTAGRAM_STORY_ACCESS_TOKEN: 'fixture',
+            SOCIAL_PROVIDER_INSTAGRAM_STORY_DEFAULT_DESTINATION: '12345',
+        },
+        async () => {
+            const requests: URLSearchParams[] = [];
+            const adapter = new InstagramProviderAdapter(async (_url, init) => {
+                if (init?.body instanceof URLSearchParams)
+                    requests.push(init.body);
+                return jsonResponse({ id: 'fixture' });
+            });
+            const photo = {
+                url: 'https://example.com/1.jpg',
+                type: 'image',
+            } as const;
+            const video = {
+                url: 'https://example.com/2.mp4',
+                type: 'video',
+            } as const;
+            const publish = (mediaUrls: (typeof photo | typeof video)[]) =>
+                adapter.publishPost({
+                    providerAccountKey: 'story',
+                    postType: 'story',
+                    title: 'Title',
+                    body: 'Already on asset',
+                    mediaUrls,
+                });
+            assert.equal((await publish([])).ok, false);
+            assert.equal((await publish([photo, video])).ok, false);
+            assert.equal(requests.length, 0);
+            for (const media of [photo, video]) {
+                assert.ok((await publish([media])).ok);
+                const container = requests.at(-2);
+                assert.equal(container?.get('media_type'), 'STORIES');
+                assert.equal(container?.get(`${media.type}_url`), media.url);
+                assert.equal(container?.has('caption'), false);
+                assert.equal(requests.at(-1)?.get('creation_id'), 'fixture');
+            }
+        },
+    );
+});
+
+test('a queued direct Facebook story can never become a page video or feed post', async () => {
+    await withEnv(
+        {
+            SOCIAL_PROVIDER_FACEBOOK_STORY_ENABLED: 'true',
+            SOCIAL_PROVIDER_FACEBOOK_STORY_PUBLISH_VIA: 'direct',
+            SOCIAL_PROVIDER_FACEBOOK_STORY_ACCESS_TOKEN: 'fixture',
+            SOCIAL_PROVIDER_FACEBOOK_STORY_DEFAULT_DESTINATION: '12345',
+        },
+        async () => {
+            const adapter = new FacebookProviderAdapter(async () =>
+                assert.fail('Unexpected Graph request'),
+            );
+            const result = await adapter.publishPost({
+                providerAccountKey: 'story',
+                postType: 'story',
+                title: '',
+                mediaUrls: [
+                    { url: 'https://example.com/v.mp4', type: 'video' },
+                ],
+            });
+            assert.equal(!result.ok && result.code, 'invalid_request');
+        },
+    );
+});
+
 test('Facebook adapter publishes a direct Page feed post', async () => {
     await withEnv(
         {

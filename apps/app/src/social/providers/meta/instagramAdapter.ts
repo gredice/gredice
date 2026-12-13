@@ -36,6 +36,10 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
     }
 
     async publishPost(input: SocialPostInput): Promise<SocialPublishResult> {
+        if (input.postType === 'story' && input.mediaUrls?.length !== 1)
+            return invalidRequest(
+                'Za priču odaberi točno jednu sliku ili video.',
+            );
         const buffered = await tryBufferPublish(
             this.name,
             input,
@@ -122,7 +126,8 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
             access_token: credentials.accessToken,
         });
         const caption = input.body || input.title;
-        if (caption) params.set('caption', caption);
+        if (caption && input.postType !== 'story')
+            params.set('caption', caption);
 
         if (input.postType === 'story') {
             params.set('media_type', 'STORIES');

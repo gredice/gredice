@@ -75,7 +75,8 @@ export function bufferMedia(
                 : 'Odaberi do deset fotografija. Instagram vrtuljak može sadržavati i videozapise.',
         );
 
-    const text = tiktok && !video ? body || '' : body || title;
+    // Story copy is rendered into the asset by the composer.
+    const text = story ? '' : tiktok && !video ? body || '' : body || title;
     if (!facebook && Array.from(text).length > 2200)
         return invalidRequest(
             `Opis za ${channelLabels[provider]} može imati najviše 2200 znakova.`,

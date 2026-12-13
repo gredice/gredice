@@ -1,4 +1,8 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { buffer } from 'node:stream/consumers';
 import { expect, test } from '@playwright/experimental-ct-react';
+import sharp from 'sharp';
 import { SocialPublishingStory } from './SocialPublishingStory';
 
 test('shows only connected channels, queue dates and links to filtered history', async ({
@@ -383,11 +387,13 @@ test('pending posts can be rescheduled or canceled with confirmation', async ({
     await page.setViewportSize({ width: 390, height: 850 });
     await mount(<SocialPublishingStory mode="queue" />);
     const open = page.getByRole('button', { name: 'Opcije objave' }).first();
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await open.click();
     await page.getByRole('menuitem', { name: 'Otkaži objavu' }).click();
     const confirm = page.getByRole('alertdialog');
     await confirm.getByRole('button', { name: 'Odustani' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-schedule');
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await open.click();
     await page.getByRole('menuitem', { name: 'Promijeni vrijeme' }).click();
     const dialog = page.getByRole('dialog');
@@ -402,6 +408,7 @@ test('pending posts can be rescheduled or canceled with confirmation', async ({
             ),
         }),
     );
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await open.click();
     await page.getByRole('menuitem', { name: 'Otkaži objavu' }).click();
     await confirm.getByRole('button', { name: 'Otkaži objavu' }).click();
@@ -502,4 +509,226 @@ test('TikTok and two Buffer Meta channels share one draft while preserving their
             { provider: 'facebook', destination: `buffer:${'2'.repeat(24)}` },
         ],
     });
+});
+
+test('one submission renders separate feed and Story media and reuses them across eligible channels', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1240, height: 840 });
+    const src =
+        'https://myegtvromcktt2y7.public.blob.vercel-storage.com/social/preview/test.png';
+    const original = await sharp({
+        create: { width: 900, height: 480, channels: 3, background: '#007700' },
+    })
+        .png()
+        .toBuffer();
+    const files: Buffer[] = [];
+    // Playwright omits streaming request bodies. Receive the JPEGs locally to inspect their pixels.
+    await using receiver = createServer(async (request, response) => {
+        response.setHeader('Connection', 'close');
+        response.setHeader('Access-Control-Allow-Origin', '*');
+        response.setHeader('Access-Control-Allow-Methods', 'PUT, OPTIONS');
+        response.setHeader(
+            'Access-Control-Allow-Headers',
+            request.headers['access-control-request-headers'] ?? '*',
+        );
+        if (request.method !== 'PUT') {
+            response.writeHead(204).end();
+            return;
+        }
+        files.push(await buffer(request));
+        response.setHeader('content-type', 'application/json');
+        response.end(
+            JSON.stringify({
+                url: `https://example.com/image${files.length}.jpg`,
+                contentType: 'image/jpeg',
+            }),
+        );
+    });
+    receiver.listen(0, '127.0.0.1');
+    await once(receiver, 'listening');
+    const address = receiver.address();
+    if (!address || typeof address === 'string')
+        throw new Error('Expected local TCP port');
+    await page.evaluate(
+        (url) => Reflect.set(globalThis, '__testBlobApiUrl', url),
+        `http://localhost:${address.port}`,
+    );
+    await page.route('https://vercel.com/api/blob/**', (route) =>
+        route.abort(),
+    );
+    await page.route(src, (route) =>
+        route.fulfill({
+            body: original,
+            contentType: 'image/png',
+            headers: { 'Access-Control-Allow-Origin': '*' },
+        }),
+    );
+    await page.route('**/api/social-publishing/media/upload', (route) =>
+        route.fulfill({
+            json: { clientToken: 'vercel_blob_client_test_local' },
+        }),
+    );
+    await mount(<SocialPublishingStory mode="buffer" />);
+    await page.getByRole('button', { name: 'Nova objava' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page.getByRole('menuitem', { name: /Svi povezani/ }).click();
+    await dialog.getByRole('button', { name: 'Oboje' }).click();
+    await expect(dialog.getByText('Samo objava · TikTok')).toBeVisible();
+    await dialog.getByLabel('Sadržaj objave').fill('Trajna objava');
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog.getByLabel('Poveznice na medije').fill(src);
+    await dialog.getByRole('button', { name: '4:5' }).click();
+    await dialog.getByRole('button', { name: /Uredi Story/ }).click();
+    await expect(dialog.getByLabel('Sadržaj Storyja')).toHaveValue('');
+    await dialog.getByLabel('Sadržaj Storyja').fill('Danas u vrtu');
+    await dialog.getByRole('button', { name: '9:16' }).click();
+    const story = dialog.getByRole('article', {
+        name: 'Pregled Storyja – Instagram',
+    });
+    await expect(story.getByLabel('Danas u vrtu')).toBeVisible();
+    await dialog.getByRole('button', { name: /Uredi objavu/ }).click();
+    await expect(dialog.getByLabel('Sadržaj objave')).toHaveValue(
+        'Trajna objava',
+    );
+    await expect(dialog.getByRole('button', { name: '4:5' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await dialog.getByRole('button', { name: 'Dodaj u red (5)' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(files.length).toBe(2);
+    const rendered = await Promise.all(
+        files.map(async (file) => {
+            const image = sharp(file);
+            const { width, height } = await image.metadata();
+            // Pure green input. Only the Story with white text has bright red-channel pixels.
+            const { channels } = await image.stats();
+            return [width, height, channels[0].max > 200];
+        }),
+    );
+    expect(rendered).toEqual([
+        [1080, 1350, false],
+        [1080, 1920, true],
+    ]);
+    const data = JSON.parse(
+        (await page.locator('html').getAttribute('data-post')) ?? '{}',
+    );
+    expect(data).toMatchObject({
+        body: 'Trajna objava',
+        targets: [
+            {
+                provider: 'tiktok',
+                postType: 'image',
+                mediaUrls: 'https://example.com/image1.jpg',
+            },
+            {
+                provider: 'instagram',
+                postType: 'image',
+                mediaUrls: 'https://example.com/image1.jpg',
+            },
+            {
+                provider: 'instagram',
+                postType: 'story',
+                mediaUrls: 'https://example.com/image2.jpg',
+                body: 'Danas u vrtu',
+            },
+            {
+                provider: 'facebook',
+                postType: 'image',
+                mediaUrls: 'https://example.com/image1.jpg',
+            },
+            {
+                provider: 'facebook',
+                postType: 'story',
+                mediaUrls: 'https://example.com/image2.jpg',
+                body: 'Danas u vrtu',
+            },
+        ],
+    });
+});
+
+test('a failed Story can be retried without resending the feed post on the same account', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SocialPublishingStory mode="buffer" />);
+    await page.getByRole('button', { name: 'Nova objava' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page.getByRole('menuitem', { name: /Instagram/ }).click();
+    await dialog.getByRole('button', { name: 'Oboje' }).click();
+    await dialog.getByLabel('Sadržaj objave').fill('Objava i Story');
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/vrt.jpg');
+    await dialog.getByRole('button', { name: /Uredi Story/ }).click();
+    await dialog
+        .getByRole('checkbox', { name: 'Koristi medije objave' })
+        .uncheck();
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/story.mp4');
+    await dialog.getByRole('button', { name: 'Dodaj u red (2)' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Djelomično');
+    await expect(
+        dialog.getByRole('button', { name: 'Objava', exact: true }),
+    ).toBeDisabled();
+    await expect(dialog.getByLabel('Sadržaj objave')).toHaveCount(0);
+    await dialog
+        .getByRole('button', { name: 'Dodaj u red', exact: true })
+        .click();
+    await expect(dialog).toHaveCount(0);
+    const data = JSON.parse(
+        (await page.locator('html').getAttribute('data-post')) ?? '{}',
+    );
+    expect(data.targets).toEqual([
+        expect.objectContaining({
+            accountId: 2,
+            postType: 'story',
+            mediaUrls: 'https://example.com/story.mp4',
+        }),
+    ]);
+});
+
+test('Story mode skips unsupported destinations and blocks editing untrusted URLs before sending', async ({
+    mount,
+    page,
+}) => {
+    const external: string[] = [];
+    await page.route('https://example.com/**', (r) => {
+        external.push(r.request().url());
+        return r.abort();
+    });
+    await mount(<SocialPublishingStory mode="buffer" />);
+    await page.getByRole('button', { name: 'Nova objava' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page.getByRole('menuitem', { name: /Svi povezani/ }).click();
+    await dialog.getByRole('button', { name: 'Story', exact: true }).click();
+    await expect(dialog.getByText('Bez Storyja · TikTok')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/1.jpg');
+    await dialog.getByLabel('Sadržaj Storyja').fill('Luk');
+    await dialog.getByRole('button', { name: 'Dodaj u red (2)' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Dodaj medije');
+    await expect(page.locator('html')).not.toHaveAttribute('data-post');
+    expect(external).toEqual([]);
+    await dialog.getByLabel('Sadržaj Storyja').fill('');
+    await dialog.getByRole('button', { name: 'Dodaj u red (2)' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+        JSON.parse(
+            (await page.locator('html').getAttribute('data-post')) ?? '{}',
+        ).targets,
+    ).toMatchObject([
+        { provider: 'instagram', postType: 'story' },
+        { provider: 'facebook', postType: 'story' },
+    ]);
 });

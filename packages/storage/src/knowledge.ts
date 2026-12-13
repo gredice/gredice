@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 // Client-safe types shared with the one-time Notion importer.
 export type KnowledgeKind = 'page' | 'archive' | 'project' | 'social';
+export const socialPublishingFormats = ['feed', 'story', 'both'] as const;
 export const columnTypes = [
     'text',
     'number',
@@ -102,6 +103,7 @@ export type KnowledgeFields = {
     dueDate?: string;
     issueUrl?: string;
     channels?: string[];
+    publishingFormat?: (typeof socialPublishingFormats)[number];
     plannedDate?: string;
     postUrl?: string;
     contentType?: string;

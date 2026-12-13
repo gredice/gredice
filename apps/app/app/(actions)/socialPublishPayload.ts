@@ -19,6 +19,7 @@ import {
 import { bufferMedia } from '../../src/social/providers/buffer/bufferPublishing';
 import {
     destinationError,
+    isMetaBufferDestination,
     normalizeDestination,
 } from '../../src/social/providers/setupDestinations';
 
@@ -100,6 +101,12 @@ export function normalizePayload(
     formData: FormData,
     target?: SocialPublishTarget,
 ): NormalizedPayload {
+    // Stories may reuse a shared asset, but never inherit feed copy or links.
+    const text = (field: 'title' | 'body' | 'url') =>
+        normalizeTrimmed(
+            target?.[field] ??
+                (target?.postType === 'story' ? null : formData.get(field)),
+        );
     return {
         provider:
             target?.provider ??
@@ -116,9 +123,9 @@ export function normalizePayload(
         postType:
             target?.postType ??
             normalizeTrimmed(formData.get('postType')).toLowerCase(),
-        title: normalizeTrimmed(target?.title ?? formData.get('title')),
-        body: normalizeTrimmed(target?.body ?? formData.get('body')),
-        url: normalizeTrimmed(target?.url ?? formData.get('url')),
+        title: text('title'),
+        body: text('body'),
+        url: text('url'),
         mediaUrls: parseMediaUrlLines(
             target?.mediaUrls ?? formData.get('mediaUrls'),
         ),
@@ -160,13 +167,6 @@ function targetIssue({
         return 'Neispravan ključ društvenog računa.';
     const issue = destinationError(provider, destination);
     if (issue) return issue;
-    if (
-        provider === 'facebook' &&
-        postType === 'story' &&
-        publishingMethod(provider, { providerAccountKey }) !== 'buffer' &&
-        !mediaUrls.every(isVideoMedia)
-    )
-        return 'Za Facebook priču odaberi jedan video.';
     if (provider === 'google_business' && mediaUrls.some(isVideoMedia))
         return 'Google Business podržava samo fotografije.';
     if (
@@ -201,6 +201,26 @@ type ValidatedTarget = {
     payload: ValidatedPayload;
 };
 
+// Different credential keys can still point at the same Meta or Buffer channel.
+export function publishingChannelKey({
+    provider,
+    providerAccountKey,
+    destination,
+}: ValidatedPayload) {
+    const canonical =
+        provider === 'x' || provider === 'tiktok' || provider === 'reddit'
+            ? destination.replace(/^@/, '').toLowerCase()
+            : destination;
+    const profile =
+        provider === 'instagram' ||
+        provider === 'facebook' ||
+        (provider === 'tiktok' &&
+            publishingMethod(provider, { providerAccountKey }) === 'buffer')
+            ? provider
+            : socialProviderEnvVar(provider, 'ENABLED', providerAccountKey);
+    return `${profile}:${canonical}`;
+}
+
 export function validateSubmission(
     formData: FormData,
     now = new Date(),
@@ -226,7 +246,7 @@ export function validateSubmission(
         rows.length > 20 ||
         formData.getAll('targets').length !== 1
     )
-        return invalidPayload('Odaberi od 1 do 20 kanala.');
+        return invalidPayload('Odaberi od 1 do 20 objava.');
 
     const targets: ValidatedTarget[] = [];
     const ids = new Set<string>();
@@ -244,15 +264,11 @@ export function validateSubmission(
             return { ...result, state: { ...result.state, targetId: row.id } };
         const issue = targetIssue(result.payload);
         if (issue) return invalidPayload(issue, row.id);
-        const { provider, providerAccountKey, destination } = result.payload;
-        const canonical =
-            provider === 'x' || provider === 'tiktok' || provider === 'reddit'
-                ? destination.replace(/^@/, '').toLowerCase()
-                : destination;
-        const key = `${socialProviderEnvVar(provider, 'ENABLED', providerAccountKey)}:${canonical}`;
+        const format = result.payload.postType === 'story' ? 'story' : 'feed';
+        const key = `${publishingChannelKey(result.payload)}:${format}`;
         if (ids.has(row.id.trim()) || destinations.has(key))
             return invalidPayload(
-                'Isti kanal i odredište možeš odabrati samo jednom.',
+                'Za isto odredište odaberi najviše jednu objavu i jednu priču.',
                 row.id,
             );
         ids.add(row.id.trim());
@@ -306,6 +322,24 @@ export function validatePayload(
     }
     if (!destination) {
         return invalidPayload('Odredište je obavezno.');
+    }
+    if (postType === 'story' && mediaUrls.length !== 1)
+        return invalidPayload('Za priču odaberi točno jednu sliku ili video.');
+    if (provider === 'facebook' || provider === 'instagram') {
+        const method = publishingMethod(provider, { providerAccountKey });
+        if (
+            postType === 'story' &&
+            provider === 'facebook' &&
+            method !== 'buffer'
+        )
+            return invalidPayload(
+                'Facebook priče možeš objaviti samo putem Buffera.',
+            );
+        if (
+            method === 'invalid' ||
+            isMetaBufferDestination(destination) !== (method === 'buffer')
+        )
+            return invalidPayload('Provjeri odredište i način slanja objave.');
     }
     if (title.length > TITLE_MAX_LENGTH) {
         return invalidPayload('Naslov mora imati najviše 300 znakova.');
