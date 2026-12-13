@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { storage } from '..';
 import { signalDueWork } from '../dueWork';
 import {
@@ -111,22 +111,93 @@ async function signalQueuedOutbox(message: SelectEmailMessage) {
     );
 }
 
+export const emailListViews = ['manual', 'issues', 'attachments'] as const;
+export type EmailListView = (typeof emailListViews)[number] | '';
+
+export function normalizeEmailSearch(query: string) {
+    return query.replaceAll('\0', '').trim().slice(0, 120);
+}
+
+function emailSearchFilter(query: string) {
+    const search = normalizeEmailSearch(query);
+    if (!search) return;
+    const pattern = `%${search.replace(/[\\_%]/g, '\\$&')}%`;
+    // Match values only. Casting the entire JSON to text would also match
+    // property names such as "address" and the reply-to address.
+    return or(
+        ilike(emailMessages.subject, pattern),
+        ilike(emailMessages.fromAddress, pattern),
+        sql`exists (
+            select 1
+            from jsonb_array_elements(
+                coalesce(${emailMessages.recipients}->'to', '[]'::jsonb) ||
+                coalesce(${emailMessages.recipients}->'cc', '[]'::jsonb) ||
+                coalesce(${emailMessages.recipients}->'bcc', '[]'::jsonb)
+            ) as recipient
+            where recipient->>'address' ilike ${pattern}
+               or recipient->>'displayName' ilike ${pattern}
+        )`,
+    );
+}
+
+const attachmentCount = sql<number>`jsonb_array_length(${emailMessages.attachments})`;
+
+function emailViewFilter(view: EmailListView) {
+    switch (view) {
+        case 'manual':
+            return eq(emailMessages.messageType, 'admin-manual');
+        case 'issues':
+            return inArray(emailMessages.status, ['failed', 'bounced']);
+        case 'attachments':
+            return sql`${attachmentCount} > 0`;
+    }
+}
+
 export function getEmailMessages({
     limit = 100,
     offset = 0,
     status,
+    q = '',
+    view = '',
 }: {
     limit?: number;
     offset?: number;
-    status?: EmailStatus;
-} = {}): Promise<SelectEmailMessage[]> {
-    return storage().query.emailMessages.findMany({
-        where: status ? eq(emailMessages.status, status) : undefined,
-        orderBy: desc(emailMessages.createdAt),
-        limit,
-        offset,
-    });
+    status?: EmailStatus | '';
+    q?: string;
+    view?: EmailListView;
+} = {}) {
+    return storage()
+        .select({
+            id: emailMessages.id,
+            fromAddress: emailMessages.fromAddress,
+            subject: emailMessages.subject,
+            recipients: emailMessages.recipients,
+            templateName: emailMessages.templateName,
+            messageType: emailMessages.messageType,
+            providerStatus: emailMessages.providerStatus,
+            status: emailMessages.status,
+            sentAt: emailMessages.sentAt,
+            createdAt: emailMessages.createdAt,
+            attachmentCount,
+        })
+        .from(emailMessages)
+        .where(
+            and(
+                // The checkout outbox also stores non-email notifications here.
+                eq(emailMessages.provider, 'acs'),
+                status ? eq(emailMessages.status, status) : undefined,
+                emailViewFilter(view),
+                emailSearchFilter(q),
+            ),
+        )
+        .orderBy(desc(emailMessages.createdAt), desc(emailMessages.id))
+        .limit(Math.max(0, Math.min(limit, 100)))
+        .offset(offset);
 }
+
+export type EmailMessageSummary = Awaited<
+    ReturnType<typeof getEmailMessages>
+>[number];
 
 export function getEmailMessage(
     id: number,
@@ -134,6 +205,19 @@ export function getEmailMessage(
     return storage().query.emailMessages.findFirst({
         where: eq(emailMessages.id, id),
     });
+}
+
+export async function getEmailMessageIdByProviderId(
+    providerMessageId: string,
+): Promise<number | undefined> {
+    const message = await storage().query.emailMessages.findFirst({
+        columns: { id: true },
+        where: and(
+            eq(emailMessages.provider, 'acs'),
+            eq(emailMessages.providerMessageId, providerMessageId),
+        ),
+    });
+    return message?.id;
 }
 
 export function getEmailMessageByProviderId(
