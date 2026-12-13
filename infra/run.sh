@@ -16,8 +16,8 @@ if [[ -n ${GITHUB_ACTIONS:-} && ( "$stack" == access || "$stack" == backend || "
 fi
 
 if [[ -n ${GITHUB_ACTIONS:-} ]]; then
-    if [[ "$operation" == import || (("$stack" == azure || "$stack" == posthog || "$stack" == cloudflare) && "$operation" != plan) ]]; then
-        echo "Imports and Azure, Cloudflare or PostHog changes require a local operator." >&2
+    if [[ "$operation" != plan ]]; then
+        echo "Hosted Terraform runs are plan-only. Redis checks use the isolated drift job." >&2
         exit 2
     fi
     case "$stack" in

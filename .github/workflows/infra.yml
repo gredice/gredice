@@ -1,4 +1,5 @@
 name: Infrastructure
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Infrastructure · {0} {1}', inputs.stack, inputs.operation) || github.event_name == 'schedule' && 'Infrastructure · Redis drift' || 'Infrastructure · validation' }}
 
 on:
   pull_request:
@@ -22,8 +23,8 @@ on:
       operation:
         type: choice
         required: true
-        description: Azure, Cloudflare and PostHog only support plan. Redis drift requires vercel.
-        options: [plan, apply, drift]
+        description: Plan a stack or check Redis drift with vercel.
+        options: [plan, drift]
 
 permissions:
   contents: read
@@ -49,7 +50,7 @@ jobs:
   production:
     needs: validate
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.operation != 'drift' &&
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'plan' &&
       github.repository == 'gredice/gredice' &&
       github.ref == 'refs/heads/main'
     environment: infra-production
@@ -69,8 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           STACK: ${{ inputs.stack }}
-          OPERATION: ${{ inputs.operation }}
-        run: bash infra/check-main.sh "$STACK" "$OPERATION"
+        run: bash infra/check-main.sh "$STACK" plan
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.17.3
@@ -83,26 +83,25 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Run reviewed stack
+      - name: Plan reviewed stack
         env:
           STACK: ${{ inputs.stack }}
-          OPERATION: ${{ inputs.operation }}
           ARM_USE_OIDC: "true"
           ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          VERCEL_API_TOKEN: ${{ inputs.stack == 'vercel' && secrets.INFRA_VERCEL_API_TOKEN || '' }}
+          VERCEL_API_TOKEN: ${{ inputs.stack == 'vercel' && secrets.VERCEL_TOKEN || '' }}
           POSTHOG_API_KEY: ${{ inputs.stack == 'posthog' && secrets.INFRA_POSTHOG_API_KEY || '' }}
           NEON_API_KEY: ${{ inputs.stack == 'neon' && secrets.INFRA_NEON_API_KEY || '' }}
           CLOUDFLARE_API_TOKEN: ${{ inputs.stack == 'cloudflare' && secrets.INFRA_CLOUDFLARE_API_TOKEN || '' }}
-        run: bash infra/run.sh "$STACK" "$OPERATION"
+        run: bash infra/run.sh "$STACK" plan
 
   redis-drift:
     if: >-
       github.repository == 'gredice/gredice' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'schedule' && vars.REDIS_DRIFT_ENABLED == 'true') ||
        (github.event_name == 'workflow_dispatch' && inputs.operation == 'drift' && inputs.stack == 'vercel'))
-    environment: infra-production
+    environment: infra-redis
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -114,12 +113,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.14.0"
-      - name: Require current main before reading Redis metadata
+      - run: node --test infra/redis-drift.test.mjs
+      - name: Check Redis monitor against main
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api repos/gredice/gredice/commits/main --jq .sha)" = "$GITHUB_SHA"
+        run: bash infra/check-main.sh vercel drift
       - name: Compare both Upstash stores and project links
         env:
-          VERCEL_API_TOKEN: ${{ secrets.INFRA_REDIS_READ_TOKEN }}
+          VERCEL_API_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           REDIS_INVENTORY: ${{ secrets.INFRA_REDIS_INVENTORY }}
         run: printf '%s' "$REDIS_INVENTORY" | node infra/redis-drift.mjs /dev/stdin

@@ -57,11 +57,19 @@ Sign in with a principal that has container data access and the relevant provide
 
 [Infrastructure](../.github/workflows/infra.yml) validates changed files on PRs and main pushes without state access. Dispatch a production run from the latest main commit, choose the stack and operation, and review the commit and workflow before approving the `infra-production` environment. Only main is allowed. The designated reviewer may approve their own run. Admin bypass is disabled.
 
-If main advances while a plan waits, [the preflight check](check-main.sh) compares the reviewed commit with the new tip before Azure login. The workflow, shared infrastructure code and selected stack (including its lockfile and nested modules) must still match. Application changes, the infrastructure README and independent Terraform roots can move ahead. The runner always uses the reviewed checkout. Update the comparison if a stack starts depending on another root or a file outside `infra/`. Applies and Redis drift checks still require the exact current main commit.
+If main advances while a plan waits, [the preflight check](check-main.sh) compares the reviewed commit with the new tip before Azure login. The workflow, shared infrastructure code and selected stack (including its lockfile and nested modules) must still match. Application changes, the infrastructure README and independent Terraform roots can move ahead. The runner always uses the reviewed checkout. Update the comparison if a stack starts depending on another root or a file outside `infra/`.
 
-The identity uses [GitHub OIDC](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect) and has Storage Blob Data Contributor on the state container and Reader on the shared Azure resource group. Every approved run could access every state in that container. Azure, PostHog and Cloudflare runs are plan-only. Access, backend, initial imports and Azure mutations stay local. The workflow never publishes a raw plan. Review a full plan locally before authorizing an apply.
+The identity uses [GitHub OIDC](https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect) and has Storage Blob Data Contributor on the state container and Reader on the shared Azure resource group. Every approved run could access every state in that container. All hosted Terraform runs are plan-only. Access, backend, imports and applies stay local. The workflow only prints counts. Review the full plan locally before an apply.
 
-For other stacks configure dedicated environment secrets named `INFRA_` plus each provider variable above. The workflow fails closed when credentials are missing. Never copy interactive CLI sessions into GitHub. No background job applies production changes on merge.
+| Stack | GitHub credential |
+| --- | --- |
+| Azure | Federated identity on `infra-production` |
+| Cloudflare | `INFRA_CLOUDFLARE_API_TOKEN` with the read scopes below |
+| Neon | `INFRA_NEON_API_KEY` limited to the storage project. [Project keys](https://neon.com/docs/manage/orgs-api) have member permissions, including writes. |
+| PostHog | `INFRA_POSTHOG_API_KEY` with the read scopes below |
+| Vercel | Existing repository secret `VERCEL_TOKEN`. Its permissions may exceed the reads needed for plans and Redis checks. |
+
+Keep the `INFRA_` provider secrets on `infra-production`. The workflow passes only the selected provider credential to the plan step. Never copy interactive CLI sessions into GitHub.
 
 ## Redis drift
 
@@ -74,17 +82,17 @@ For other stacks configure dedicated environment secrets named `INFRA_` plus eac
 
 Both are available Upstash Pay As You Go integrations with no read replicas or production pack. Each connects to API and app for development, preview and production. The check verifies the team, store and connection identities as well as those settings.
 
-The dedicated GitHub drift job has no Azure or Terraform access. It requires review on `infra-production`. Store a dedicated read-only Vercel credential in `INFRA_REDIS_READ_TOKEN` and the minimal inventory in `INFRA_REDIS_INVENTORY`. Team-scoped personal tokens inherit the operator's permissions. Do not copy one into this job. To refresh the private identifiers after a reviewed connection change, use the following command on the approved Vercel input file.
+The [dedicated GitHub environment](access/redis.tf) allows only main and runs without a reviewer. The job has read-only repository access, no OIDC permission and no Azure or Terraform step. It checks the workflow, guard, Redis script and tests against current main before passing `VERCEL_TOKEN` and `INFRA_REDIS_INVENTORY` to the metadata check. The script sends only GET requests to the two Vercel store endpoints. To refresh the private identifiers after a reviewed connection change, run the following command on the approved Vercel input file.
 
 ```sh
 jq -c '{inventory: (.inventory | {
   team, projects: (.projects | {app, api}),
   stores: (.stores | with_entries(select(.key | endswith("-silo")))),
   connections: (.connections | with_entries(select(.key | contains("-silo/"))))
-})}' "$work/vercel.tfvars.json" | gh secret set INFRA_REDIS_INVENTORY --env infra-production
+})}' "$work/vercel.tfvars.json" | gh secret set INFRA_REDIS_INVENTORY --env infra-redis
 ```
 
-Dispatch `vercel` with `drift` to test the credential. Set the repository variable `REDIS_DRIFT_ENABLED=true` only after a successful run to request a daily check at 06:17 UTC. Each run waits for environment approval. The job never falls back to the Terraform token.
+For bootstrap, apply the access stack locally with `TF_VAR_enable_redis_drift=false` before setting the inventory. Dispatch `vercel` with `drift` and confirm both stores and all four links pass. Then plan and apply access with the default value to set `REDIS_DRIFT_ENABLED=true` for the daily check at 06:17 UTC. To pause the schedule, set the variable to false and keep the access configuration in sync. Manual checks remain available.
 
 ## PostHog
 
