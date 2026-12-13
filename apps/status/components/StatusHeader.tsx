@@ -15,10 +15,14 @@ export function StatusHeader({ updatedAt }: StatusHeaderProps) {
                     Status
                 </p>
             </div>
-            <div className="text-sm text-muted-foreground">
-                Ažurirano{' '}
-                <time dateTime={updatedAt}>{formatTimestamp(updatedAt)}</time>
-            </div>
+            {updatedAt && (
+                <div className="text-sm text-muted-foreground">
+                    Zadnja provjera{' '}
+                    <time dateTime={updatedAt}>
+                        {formatTimestamp(updatedAt)}
+                    </time>
+                </div>
+            )}
         </header>
     );
 }

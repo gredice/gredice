@@ -1,77 +1,32 @@
-import {
-    DeliveryRequestStates,
-    getAllTimeSlots,
-    getDeliveryRequestsWithEvents,
-    TimeSlotStatuses,
-} from '@gredice/storage';
-import Link from 'next/link';
+import { type getAllTimeSlots, TimeSlotStatuses } from '@gredice/storage';
 import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
-import {
-    getTimeFilterRange,
-    inTimeFilterRange,
-} from '../../../../lib/utils/timeFilters';
-import { KnownPages } from '../../../../src/KnownPages';
 import { groupDeliveryRequests } from './DeliveryRequestGroups';
 import { DeliveryRequestListItem } from './DeliveryRequestListItem';
+import type { DeliveryRequestDetails } from './DeliveryRequestListTypes';
 import { DeliveryRequestSlotsProvider } from './DeliveryRequestSlotsProvider';
 import {
     type DeliveryRequestSlotOption,
     toDeliveryRequestMode,
 } from './DeliveryRequestTypes';
 
-export async function DeliveryRequestsList({
-    searchParams,
+export function DeliveryRequestsList({
+    visible,
+    hiddenByGroup,
+    legacy,
+    invalid,
+    total,
+    now,
+    timeSlots,
 }: {
-    searchParams?: { [key: string]: string | string[] | undefined };
+    visible: DeliveryRequestDetails[];
+    hiddenByGroup: Map<string, number>;
+    legacy: boolean;
+    invalid: boolean;
+    total: number;
+    now: Date;
+    timeSlots: Awaited<ReturnType<typeof getAllTimeSlots>>;
 }) {
-    const [deliveryRequests, timeSlots] = await Promise.all([
-        getDeliveryRequestsWithEvents(),
-        getAllTimeSlots(),
-    ]);
-
-    const statusParam =
-        typeof searchParams?.status === 'string' ? searchParams.status : '';
-    const statusFilter = statusParam || 'active';
-    const modeFilter =
-        typeof searchParams?.mode === 'string' ? searchParams.mode : '';
-    const fromFilter =
-        typeof searchParams?.from === 'string' && searchParams.from
-            ? searchParams.from
-            : 'last-30-days';
-    const range = getTimeFilterRange(fromFilter);
-    const bySlot = searchParams?.date === 'slot';
-
-    let filteredRequests = deliveryRequests;
-
-    if (statusFilter === 'active') {
-        filteredRequests = filteredRequests.filter(
-            (request) =>
-                request.state !== DeliveryRequestStates.FULFILLED &&
-                request.state !== DeliveryRequestStates.CANCELLED,
-        );
-    } else if (statusFilter && statusFilter !== 'all') {
-        filteredRequests = filteredRequests.filter(
-            (request) => request.state === statusFilter,
-        );
-    }
-
-    if (modeFilter) {
-        filteredRequests = filteredRequests.filter(
-            (request) => request.mode === modeFilter,
-        );
-    }
-
-    filteredRequests = filteredRequests.filter((request) =>
-        inTimeFilterRange(
-            bySlot
-                ? (request.slot?.startAt ?? request.createdAt)
-                : request.createdAt,
-            range,
-        ),
-    );
-
-    const now = new Date();
-    const sortedDeliveryRequests = filteredRequests.toSorted((a, b) => {
+    const sortedDeliveryRequests = visible.toSorted((a, b) => {
         const aSlot = a.slot?.startAt;
         const bSlot = b.slot?.startAt;
 
@@ -109,26 +64,21 @@ export async function DeliveryRequestsList({
     return (
         <DeliveryRequestSlotsProvider slots={slotOptions}>
             <div className="min-w-0">
-                <p
-                    role="status"
-                    className="px-4 py-2 text-sm text-muted-foreground"
-                >
-                    Zahtjevi: {filteredRequests.length} ·{' '}
-                    {bySlot
-                        ? 'Prema terminu ili datumu izrade ako termin nije dodijeljen'
-                        : 'Prema datumu izrade'}
+                <p className="px-4 py-2 text-sm text-muted-foreground">
+                    Zahtjevi · {visible.length} od {total}
+                    {legacy &&
+                        ' · Prema terminu ili datumu izrade ako termin nije dodijeljen'}
                 </p>
-                {deliveryRequestGroups.length === 0 ? (
+                {invalid ? (
+                    <p role="alert" className="p-4 text-sm">
+                        Neki filtri više nisu dostupni. Uredite ih ili očistite
+                        filtre za prikaz zahtjeva.
+                    </p>
+                ) : deliveryRequestGroups.length === 0 ? (
                     <div className="p-4">
                         <NoDataPlaceholder>
                             Nema zahtjeva za dostavu
                         </NoDataPlaceholder>
-                        <Link
-                            className="block p-3 text-center text-sm font-medium text-primary underline"
-                            href={`${KnownPages.DeliveryRequests}?from=all&status=all`}
-                        >
-                            Prikaži sve zahtjeve
-                        </Link>
                     </div>
                 ) : (
                     <ul className="divide-y">
@@ -136,6 +86,7 @@ export async function DeliveryRequestsList({
                             <DeliveryRequestListItem
                                 key={group.key}
                                 group={group}
+                                hiddenCount={hiddenByGroup.get(group.key) ?? 0}
                             />
                         ))}
                     </ul>

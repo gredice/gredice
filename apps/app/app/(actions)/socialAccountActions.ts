@@ -10,13 +10,14 @@ import {
 import { revalidatePath } from 'next/cache';
 import { auth } from '../../lib/auth/auth';
 import { KnownPages } from '../../src/KnownPages';
+import { checkBufferChannels } from '../../src/social/providers/buffer/bufferPublishing';
 import {
     checkSocialSetup,
-    tikTokPublishingMethod,
+    publishingMethod,
+    supportsBuffer,
 } from '../../src/social/providers/config';
 import { isSocialProvider } from '../../src/social/providers/definitions';
 import { parseSetupDestinations } from '../../src/social/providers/setupDestinations';
-import { checkBufferChannels } from '../../src/social/providers/tiktok/bufferTikTok';
 
 import {
     normalizeAccountPayload,
@@ -140,13 +141,15 @@ export async function checkSocialSetupAction(
     const targets = destinations.length ? destinations : [target];
     const options = { providerAccountKey: key };
     const check = checkSocialSetup(provider, targets, options);
-    const method =
-        provider === 'tiktok' ? tikTokPublishingMethod(options) : null;
+    const method = supportsBuffer(provider)
+        ? publishingMethod(provider, options)
+        : null;
     const buffer =
+        supportsBuffer(provider) &&
         method === 'buffer' &&
         !check.missing.length &&
         check.destinations === 'allowed'
-            ? await checkBufferChannels(key, targets)
+            ? await checkBufferChannels(provider, key, targets)
             : null;
     return { ...check, method, buffer };
 }

@@ -15,9 +15,7 @@ What stays the same, so the runtime keeps finding the same nodes:
   slots of every object (one primitive per node where code reads a node's
   geometry by name);
 - each home's footprint and its opening toward Blender +Y, where animals
-  enter, and the bounds pinned in `animalHomeAssets.unit.ts`;
-- the dog house's three wood colours, which `timberAssetPalette.unit.ts`
-  pins; its runtime colours live in `DogHouse.tsx`.
+  enter, and the bounds pinned in `animalHomeAssets.unit.ts`.
 
 Timber uses the shared walkway wood: warm for frames and posts, light for
 boards and wattle. Meshes carry no UVs, since none of these materials is
@@ -93,22 +91,12 @@ CODE_COLOURS = {
     ),
 }
 
-# The shared walkway wood (`defaultGameWoodColor` and its light plank), as
-# linear factors. Wood sits in the satin band.
-WOOD_COLOURS = {
-    "wood_warm": party_style.hex_to_linear("#875627"),
-    "wood_light": party_style.hex_to_linear("#975f35"),
-}
-WOOD_ROUGHNESS = 0.55
-
 # The dog house's runtime bowl colour from DogHouse.tsx, so the raw GLB
 # matches what the game shows.
 DOGHOUSE_BOWL = party_style.hex_to_linear("#2d70ad")
 
 MATERIAL_ROLES = {
     "ChickenCoop": {
-        "Material.ChickenCoop.Oak": "wood_warm",
-        "Material.ChickenCoop.OakLight": "wood_light",
         "Material.ChickenCoop.Terracotta": "roof",
         "Material.ChickenCoop.Limewash": "limewash",
         "Material.ChickenCoop.Dark": "opening",
@@ -120,36 +108,28 @@ MATERIAL_ROLES = {
         "Material.CowShelter.Limewash": "limewash",
         "Material.CowShelter.Roof": "roof",
         "Material.CowShelter.Stone": "stone",
-        "Material.CowShelter.Timber": "wood_warm",
         "Material.CowShelter.Water": "water",
     },
-    # The three dog house woods are pinned by timberAssetPalette.unit.ts.
     "DogHouse": {
         "Material.DogHouse.CharcoalRoof": "roof",
         "Material.DogHouse.BowlBlue": "doghouse_bowl",
         "Material.Water": "water",
     },
     "GoatShelter": {
-        "Material.GoatShelter.LightWood": "wood_light",
         "Material.GoatShelter.Roof": "roof",
         "Material.GoatShelter.Salt": "salt",
         "Material.GoatShelter.Stone": "stone",
-        "Material.GoatShelter.Timber": "wood_warm",
     },
     "HorseStable": {
         "Material.HorseStable.Enamel": "enamel",
-        "Material.HorseStable.Oak": "wood_warm",
-        "Material.HorseStable.Planks": "wood_light",
         "Material.HorseStable.Roof": "roof",
         "Material.HorseStable.Stone": "stone",
         "Material.HorseStable.Straw": "straw",
     },
     "PigletPen": {
         "Material.PigletPen.Enamel": "enamel",
-        "Material.PigletPen.Hazel": "wood_light",
         "Material.PigletPen.Limewash": "limewash",
         "Material.PigletPen.Mud": "mud",
-        "Material.PigletPen.Oak": "wood_warm",
         "Material.PigletPen.Roof": "roof",
         "Material.PigletPen.Stone": "stone",
         "Material.PigletPen.Straw": "straw",
@@ -157,17 +137,13 @@ MATERIAL_ROLES = {
     "RabbitHutch": {
         "Material.RabbitHutch.Dark": "opening",
         "Material.RabbitHutch.Limewash": "limewash",
-        "Material.RabbitHutch.Oak": "wood_warm",
         "Material.RabbitHutch.Roof": "roof",
         "Material.RabbitHutch.Straw": "straw",
-        "Material.RabbitHutch.Timber": "wood_light",
     },
     "SheepFold": {
-        "Material.SheepFold.Hazel": "wood_light",
         "Material.SheepFold.Roof": "roof",
         "Material.SheepFold.Stone": "stone",
         "Material.SheepFold.Straw": "straw",
-        "Material.SheepFold.Timber": "wood_warm",
     },
 }
 
@@ -196,8 +172,6 @@ def parse_args():
 
 
 def role_values(role):
-    if role in WOOD_COLOURS:
-        return WOOD_COLOURS[role], WOOD_ROUGHNESS
     if role == "doghouse_bowl":
         return DOGHOUSE_BOWL, 0.35
     if role in ROLE_NAMES:
@@ -209,6 +183,7 @@ def role_values(role):
 
 
 def apply_palette(asset):
+    party_style.apply_timber_palette(asset)
     for material_name, role in MATERIAL_ROLES[asset].items():
         material = bpy.data.materials.get(material_name)
         if material is None:

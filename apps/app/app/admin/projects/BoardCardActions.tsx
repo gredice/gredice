@@ -2,8 +2,15 @@ import type { KnowledgeItem } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
-import { ArrowDown, ArrowUp, Configuration } from '@gredice/ui/icons';
+import {
+    ArrowDown,
+    ArrowUp,
+    Configuration,
+    MoreHorizontal,
+    Move,
+} from '@gredice/ui/icons';
 import { SelectItems } from '@gredice/ui/SelectItems';
+import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useId, useState } from 'react';
 import { documentDraft } from '../knowledge/knowledgeModel';
 import { projectPriorities } from './projectModel';
@@ -14,17 +21,20 @@ export function BoardCardActions({
     status,
     lane,
     actions,
+    statusControl,
     children,
 }: {
     item: KnowledgeItem;
     status: string;
     lane?: KnowledgeItem[];
     actions: BoardActions;
+    statusControl: ReactNode;
     children: ReactNode;
 }) {
     // Capture the original version when editing starts, including across refreshes.
     const [editing, setEditing] = useState<KnowledgeItem | null>(null);
     const id = useId();
+    const [expanded, setExpanded] = useState(false);
     const index = lane?.indexOf(item) ?? -1;
     const before = lane?.[index - 1];
     const after = lane?.[index + 1];
@@ -35,45 +45,85 @@ export function BoardCardActions({
 
     return (
         <>
-            <div className="flex min-w-0 flex-wrap items-center gap-0.5">
-                {children}
-                <IconButton
-                    size="xs"
-                    title="Uredi svojstva"
-                    aria-expanded={!!editing}
-                    disabled={pending}
-                    onClick={() => setEditing(editing ? null : item)}
-                >
-                    <Configuration className="size-4" />
-                </IconButton>
-                {lane && lane.length > 1 && (
-                    <span className="inline-flex">
-                        <IconButton
-                            size="xs"
-                            title="Pomakni gore"
-                            disabled={!before || pending}
-                            onClick={() =>
-                                actions.move(item, status, lane, before)
-                            }
-                        >
-                            <ArrowUp className="size-3.5" />
-                        </IconButton>
-                        <IconButton
-                            size="xs"
-                            title="Pomakni dolje"
-                            disabled={!after || pending}
-                            onClick={() =>
-                                actions.move(item, status, lane, after, true)
-                            }
-                        >
-                            <ArrowDown className="size-3.5" />
-                        </IconButton>
-                    </span>
+            <div className="flex flex-wrap items-center min-w-0 max-w-full gap-1">
+                {lane ? (
+                    <div
+                        className="relative [@media(hover:hover)]:grid [@media(hover:hover)]:size-7 [@media(hover:hover)]:place-items-center [@media(hover:hover)]:[&_select]:absolute [@media(hover:hover)]:[&_select]:inset-0 [@media(hover:hover)]:[&_select]:size-full [@media(hover:hover)]:[&_select]:cursor-pointer [@media(hover:hover)]:[&_select]:opacity-0 rounded-md hover:bg-muted focus-within:ring-2 focus-within:ring-ring"
+                        title="Promijeni status"
+                    >
+                        <Move
+                            aria-hidden
+                            className="hidden size-4 text-muted-foreground [@media(hover:hover)]:block"
+                        />
+                        {statusControl}
+                    </div>
+                ) : (
+                    statusControl
                 )}
+                <IconButton
+                    title={`Radnje · ${item.title}`}
+                    aria-expanded={expanded}
+                    size="lg"
+                    className="[@media(hover:hover)]:hidden"
+                    onClick={() => setExpanded(!expanded)}
+                >
+                    <MoreHorizontal className="size-4" />
+                </IconButton>
+                <div
+                    className={cx(
+                        'flex flex-wrap items-center gap-0.5 transition-opacity motion-reduce:transition-none group-hover/plan:opacity-100 group-focus-within/plan:opacity-100',
+                        !expanded && '[@media(hover:none)]:hidden',
+                        !editing && '[@media(hover:hover)]:opacity-0',
+                    )}
+                >
+                    {children}
+                    <IconButton
+                        size="xs"
+                        className="[@media(hover:none)]:size-11"
+                        title="Uredi svojstva"
+                        aria-expanded={!!editing}
+                        disabled={pending}
+                        onClick={() => setEditing(editing ? null : item)}
+                    >
+                        <Configuration className="size-4" />
+                    </IconButton>
+                    {lane && lane.length > 1 && (
+                        <span className="inline-flex">
+                            <IconButton
+                                size="xs"
+                                className="[@media(hover:none)]:size-11"
+                                title="Pomakni gore"
+                                disabled={!before || pending}
+                                onClick={() =>
+                                    actions.move(item, status, lane, before)
+                                }
+                            >
+                                <ArrowUp className="size-3.5" />
+                            </IconButton>
+                            <IconButton
+                                size="xs"
+                                className="[@media(hover:none)]:size-11"
+                                title="Pomakni dolje"
+                                disabled={!after || pending}
+                                onClick={() =>
+                                    actions.move(
+                                        item,
+                                        status,
+                                        lane,
+                                        after,
+                                        true,
+                                    )
+                                }
+                            >
+                                <ArrowDown className="size-3.5" />
+                            </IconButton>
+                        </span>
+                    )}
+                </div>
             </div>
             {editing && (
                 <form
-                    className="w-full min-w-0 basis-full border-t pt-2"
+                    className="w-full min-w-0 basis-full border-t pt-2 max-md:[&_input]:text-base"
                     aria-label={`Svojstva · ${item.title}`}
                     onKeyDown={(event) => {
                         if (event.key === 'Escape' && !pending)

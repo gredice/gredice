@@ -17,8 +17,6 @@
                 "CDN_R2_ENDPOINT",
                 "CDN_R2_PUBLIC_URL",
                 "CDN_R2_SECRET_ACCESS_KEY",
-                "CHECKLY_ACCOUNT_ID",
-                "CHECKLY_API_KEY",
                 "CMS_PAGES_PREVIEW_SECRET",
                 "ENABLE_EXPERIMENTAL_COREPACK",
                 "GREDICE_GOOGLE_MAPS_API_KEY",

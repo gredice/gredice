@@ -7,6 +7,7 @@ export type AdminNavModuleKey =
     | 'home'
     | 'records'
     | 'administration'
+    | 'knowledge'
     | 'management'
     | 'communication'
     | 'systems'

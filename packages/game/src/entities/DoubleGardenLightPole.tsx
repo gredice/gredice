@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import type { MeshStandardMaterial } from 'three';
+import type { Mesh, MeshStandardMaterial } from 'three';
 import { animated } from '../scene/sceneSpring';
 import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { snowPresets } from '../snow/snowPresets';
@@ -13,9 +13,12 @@ import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 // The warm lamp glow role: its day colour on the bulbs, its emissive at night.
 const lightColor = seasonalEmissive.lampWarm;
 const bulb = seasonalRoles.lampWarm;
-// Inside the pole, below the shades, so the light reaches the ground and the
-// pole without a hotspot on the inner side of a shade.
-const lightPosition = [0, 1.45, 0] as const;
+// The bulb meshes extend into their sockets. Centre the light on the exposed globe.
+export const doubleGardenLightPoleBulbs = [
+    { node: 'DoubleGardenLightPole_BulbLeft', position: [-0.3, 1.78, 0] },
+    { node: 'DoubleGardenLightPole_BulbRight', position: [0.3, 1.78, 0] },
+] as const;
+const bulbHalo = { opacity: 0.55, size: 0.45 };
 const poleRain = {
     darkness: 0.7,
     glossiness: 0.78,
@@ -30,12 +33,6 @@ export function DoubleGardenLightPole({
     const { materials, nodes } = useGameGLTF('DoubleGardenLightPole');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
-    const leftGlowMaterialRef = useRef<MeshStandardMaterial>(null);
-    const rightGlowMaterialRef = useRef<MeshStandardMaterial>(null);
-    const emissiveMaterialRefs = useMemo(
-        () => [leftGlowMaterialRef, rightGlowMaterialRef],
-        [],
-    );
 
     return (
         <animated.group
@@ -68,9 +65,35 @@ export function DoubleGardenLightPole({
                 rain={poleRain}
                 snow={{ ...snowPresets.tool, maxThickness: 0.018 }}
             />
+            {doubleGardenLightPoleBulbs.map(({ node, position }) => (
+                <PoleBulb
+                    key={node}
+                    lightKey={`${node}:${block.id}`}
+                    node={nodes[node]}
+                    position={position}
+                />
+            ))}
+        </animated.group>
+    );
+}
+
+function PoleBulb({
+    lightKey,
+    node,
+    position,
+}: {
+    lightKey: string;
+    node: Mesh;
+    position: readonly [number, number, number];
+}) {
+    const glowMaterialRef = useRef<MeshStandardMaterial>(null);
+    const emissiveMaterialRefs = useMemo(() => [glowMaterialRef], []);
+
+    return (
+        <>
             <WeatheredEntityPart
                 castShadow={false}
-                node={nodes.DoubleGardenLightPole_BulbLeft}
+                node={node}
                 receiveShadow={false}
             >
                 <meshStandardMaterial
@@ -78,35 +101,23 @@ export function DoubleGardenLightPole({
                     emissive={lightColor}
                     emissiveIntensity={0.28}
                     metalness={0}
-                    ref={leftGlowMaterialRef}
+                    ref={glowMaterialRef}
                     roughness={bulb.roughness}
                 />
             </WeatheredEntityPart>
-            <WeatheredEntityPart
-                castShadow={false}
-                node={nodes.DoubleGardenLightPole_BulbRight}
-                receiveShadow={false}
-            >
-                <meshStandardMaterial
-                    color={bulb.albedo}
-                    emissive={lightColor}
-                    emissiveIntensity={0.28}
-                    metalness={0}
-                    ref={rightGlowMaterialRef}
-                    roughness={bulb.roughness}
-                />
-            </WeatheredEntityPart>
+            {/* A gentler falloff keeps the two nearby lights from washing out the post. */}
             <GardenNightLight
                 color={lightColor}
-                decay={2}
-                distance={7}
+                decay={1}
+                distance={5}
                 emissiveBaseIntensity={0.28}
                 emissiveMaterialRefs={emissiveMaterialRefs}
                 emissivePeakIntensity={4.6}
-                lightIntensity={3}
-                lightKey={`DoubleGardenLightPole:${block.id}`}
-                position={lightPosition}
+                halo={bulbHalo}
+                lightIntensity={0.9}
+                lightKey={lightKey}
+                position={position}
             />
-        </animated.group>
+        </>
     );
 }

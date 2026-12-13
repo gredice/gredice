@@ -194,11 +194,8 @@ import {
 } from '@gredice/ui/SurveyQuestionnaire';
 import { Switch } from '@gredice/ui/Switch';
 import { Table } from '@gredice/ui/Table';
-import {
-    type FilterOption,
-    TableFilter,
-    TIME_FILTER_OPTIONS,
-} from '@gredice/ui/TableFilter';
+import { type FilterOption, TableFilter } from '@gredice/ui/TableFilter';
+import { parseSelection } from '@gredice/ui/TableFilter/model';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { Timeline, TimelineEntry, TimelineGroup } from '@gredice/ui/Timeline';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@gredice/ui/Tooltip';
@@ -258,37 +255,10 @@ const cmsMediaPreviewUrl = `data:image/svg+xml,${encodeURIComponent(`
 </svg>
 `)}`;
 
-const tableFilters: FilterOption[] = [
-    TIME_FILTER_OPTIONS,
-    {
-        key: 'status',
-        label: 'Status',
-        activeLabel: null,
-        icon: <Filter className="size-4" />,
-        options: [
-            { value: '', label: 'Svi statusi' },
-            { value: 'ready', label: 'Spremno' },
-            { value: 'blocked', label: 'Blokirano' },
-            { value: 'review', label: 'Provjera' },
-        ],
-    },
-    {
-        key: 'owner',
-        label: 'Tim',
-        icon: <User className="size-4" />,
-        options: [
-            { value: '', label: 'Svi timovi' },
-            { value: 'ops', label: 'Operacije' },
-            { value: 'farm', label: 'Farma' },
-            { value: 'support', label: 'Podrska' },
-        ],
-    },
-];
-
 const operationRows = [
     {
         bed: 'A1',
-        crop: 'Rajcica',
+        crop: 'Rajčica',
         status: 'Spremno',
         owner: 'Ana',
         dueAt: new Date('2026-05-22T09:30:00+02:00'),
@@ -303,11 +273,40 @@ const operationRows = [
     {
         bed: 'C2',
         crop: 'Bosiljak',
-        status: 'Ceka sadnju',
+        status: 'Čeka sadnju',
         owner: 'Petra',
         dueAt: new Date('2026-05-23T08:00:00+02:00'),
     },
 ];
+
+const tableFilters: FilterOption[] = [
+    {
+        key: 'status',
+        label: 'Status',
+        kind: 'multi',
+        icon: <Filter className="size-4" />,
+        options: operationRows.map(({ status }) => ({
+            value: status,
+            label: status,
+        })),
+    },
+    {
+        key: 'owner',
+        label: 'Vlasnik',
+        kind: 'multi',
+        icon: <User className="size-4" />,
+        options: operationRows.map(({ owner }) => ({
+            value: owner,
+            label: owner,
+        })),
+    },
+];
+const defaultFilters = { status: 'Spremno,Zalijevanje' };
+
+function matchesSelection(value: string, filter: string) {
+    const { values, excluded } = parseSelection(filter);
+    return !values.length || values.includes(value) !== excluded;
+}
 
 const gardenCalendarEntries: EventCalendarEntry[] = [
     {
@@ -406,41 +405,6 @@ const publicReleaseTimelineGroups = [
         ],
     },
 ];
-
-function ControlledTableFilter() {
-    const [currentFilters, setCurrentFilters] = useState<
-        Record<string, string>
-    >({
-        status: 'ready',
-    });
-
-    return (
-        <TableFilter
-            filters={tableFilters}
-            currentFilters={currentFilters}
-            onClearAll={() => setCurrentFilters({})}
-            onApply={(values) =>
-                setCurrentFilters(
-                    Object.fromEntries(
-                        Object.entries(values).filter(([, value]) => value),
-                    ),
-                )
-            }
-            onReset={() => setCurrentFilters({ status: 'ready' })}
-            onFilterChange={(key, value) =>
-                setCurrentFilters((current) => {
-                    if (!value) {
-                        const next = { ...current };
-                        delete next[key];
-                        return next;
-                    }
-
-                    return { ...current, [key]: value };
-                })
-            }
-        />
-    );
-}
 
 function ControlledSelect() {
     const [value, setValue] = useState('today');
@@ -696,6 +660,16 @@ function MetricCard({
 }
 
 function OperationsDashboardShowcase() {
+    const [filters, setFilters] =
+        useState<Record<string, string>>(defaultFilters);
+    const rows = operationRows.filter(
+        (row) =>
+            matchesSelection(row.status, filters.status) &&
+            matchesSelection(row.owner, filters.owner),
+    );
+    function applyFilters(changes: Record<string, string>) {
+        setFilters((current) => ({ ...current, ...changes }));
+    }
     return (
         <Container className="py-8" maxWidth="xl">
             <Stack spacing={8}>
@@ -770,8 +744,8 @@ function OperationsDashboardShowcase() {
                                 <Stack spacing={1}>
                                     <CardTitle>Prioritetne radnje</CardTitle>
                                     <Typography level="body3" secondary>
-                                        Table, filters, menu, local dates, and
-                                        action variants in one dense workflow.
+                                        Prikazano {rows.length} od{' '}
+                                        {operationRows.length} radnji
                                     </Typography>
                                 </Stack>
                                 <Row className="flex-wrap" spacing={2}>
@@ -799,7 +773,19 @@ function OperationsDashboardShowcase() {
                                         Nova radnja
                                     </SplitButton>
                                     <ExpandableSearchDemo />
-                                    <ControlledTableFilter />
+                                    <TableFilter
+                                        filters={tableFilters}
+                                        currentFilters={filters}
+                                        onClearAll={() => setFilters({})}
+                                        onApply={applyFilters}
+                                        onReset={() =>
+                                            setFilters(defaultFilters)
+                                        }
+                                        onFilterChange={(key, value) =>
+                                            applyFilters({ [key]: value })
+                                        }
+                                        resultCount={rows.length}
+                                    />
                                     <StatusMenu />
                                 </Row>
                             </Row>
@@ -816,7 +802,14 @@ function OperationsDashboardShowcase() {
                                     </Table.Row>
                                 </Table.Header>
                                 <Table.Body>
-                                    {operationRows.map((row) => (
+                                    {!rows.length && (
+                                        <Table.Row>
+                                            <Table.Cell colSpan={5}>
+                                                Nema radnji za odabrane filtre.
+                                            </Table.Cell>
+                                        </Table.Row>
+                                    )}
+                                    {rows.map((row) => (
                                         <Table.Row key={row.bed}>
                                             <Table.Cell>
                                                 <Row spacing={2}>

@@ -9,8 +9,9 @@ test('preserves the physical bed search when changing status, including abandone
     await mount(<RaisedBedNavigationHarness list query="q=12" />);
     await page.getByRole('button', { name: /Ukloni filtar: Aktivna/ }).click();
     await expect(page).toHaveURL(/q=12&status=all/);
-    await page.getByRole('button', { name: /^Filtri/ }).click();
-    await page.getByLabel('Status gredice').selectOption('abandoned');
+    await page.getByRole('button', { name: 'Dodaj filtar' }).click();
+    await page.getByRole('button', { name: 'Status gredice' }).click();
+    await page.getByRole('radio', { name: 'Napuštena' }).check();
     await page.getByRole('button', { name: 'Primijeni filtre' }).click();
     await expect(page).toHaveURL(/q=12&status=abandoned/);
 });

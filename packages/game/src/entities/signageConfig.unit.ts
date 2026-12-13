@@ -45,7 +45,7 @@ describe('arrow sign configuration', () => {
         );
         assert.deepEqual(getArrowSignConfig('ArrowSignWoodRight'), {
             color: 'Wood',
-            colorHex: '#875627',
+            colorHex: '#855224',
             direction: 'Right',
             faceRotation: 0,
             name: 'ArrowSignWoodRight',

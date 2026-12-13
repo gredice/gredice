@@ -76,9 +76,10 @@ benchmark. The committed JSON records are the reproduction evidence.
 
 ## Examples awaiting review
 
-The images below were captured again on 2026-11-27 after the party-toy art
-restyle (#5874) and are awaiting the owner's visual review. The notes under the
-tables describe the original review of the earlier, muted art. In the party-toy
+The images below were captured again on 2026-12-13 with the shared timber
+palette (#5919) and narrower tree canopies (#5920). They await the
+owner's visual review. The notes under the tables describe the original
+review of the earlier, muted art. In the party-toy
 style the night is light lavender, so night views are no longer dark and the
 lamp's warm pool is much fainter.
 

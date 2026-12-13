@@ -1,0 +1,35 @@
+{
+  "recordedAt": "2026-12-12T22:37:49Z",
+  "scope": "Regenerate the autumn arrangements for the shared timber palette in #5919. Harvest Corner uses the orchard crate and scarecrow. Evening Seat uses the enamel lamp. Woodland Path shares the model registry.",
+  "captureSource": {
+    "commit": "dee4217411c103a8878aef658a2f8d03310c44ac",
+    "tree": "3bcf96f2f250f83dd4314c0ccdcee511993aea5a",
+    "status": ""
+  },
+  "command": "GREDICE_GARDEN_CT_PORT=3878 GREDICE_TEST_SWIFTSHADER=1 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --update-snapshots=all --workers=1 --timeout=720000 --reporter=list",
+  "browser": "Chromium 151.0.7922.34 with SwiftShader on macOS arm64",
+  "captureTestsPassed": 6,
+  "sceneCaptures": 72,
+  "publicPreviews": 3,
+  "comparedWith": "frame-weather-input-check-2026-12-12.json",
+  "comparison": {
+    "harvest-corner": {
+      "changedScenes": 24,
+      "previousPreviewSha256": "5b9831b74b19e8619f277c9d2203d3db740cec0e12f752b90bd8a14099b2206a",
+      "previewSha256": "e78eb0dd28777ae19bfec1ef8aec09c00f071cfb9951046068aeabd123469590"
+    },
+    "woodland-path": {
+      "changedScenes": 0,
+      "previewChanged": false,
+      "retainedArchivedCapture": true
+    },
+    "evening-seat": {
+      "changedScenes": 24,
+      "previousPreviewSha256": "5ff4f80f45e659b9a85c828d18263c08616de38b8fc43a464d222ca57594d225",
+      "previewSha256": "8a9560e27e941eabd3caeb419b7640bf0f4e260bec7d7f254c5708e2483fd82c"
+    }
+  },
+  "layoutsChanged": false,
+  "archive": "Keep the archived Woodland Path images and records. All 25 Woodland Path images matched the previous WebGL 2 capture. The two refreshed sets also reflect the seasonal grass flower density from #6015.",
+  "review": "No new owner approval recorded. The three retired offers remain disabled."
+}

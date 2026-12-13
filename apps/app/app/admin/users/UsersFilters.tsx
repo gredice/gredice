@@ -11,6 +11,7 @@ import { userRoles } from './userRoles';
 // User role filter options
 const USER_ROLE_FILTER_OPTIONS: FilterOption = {
     key: 'role',
+    kind: 'multi',
     label: 'Uloga korisnika',
     icon: <User className="size-4" />,
     options: [{ value: '', label: 'Sve uloge' }, ...userRoles],

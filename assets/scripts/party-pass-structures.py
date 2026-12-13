@@ -7,11 +7,8 @@ and hazel light arch.
 
 Parts are rebuilt as chunky rounded masses with smooth shading and weighted
 normals, thin parts are thickened, and materials move to the on-screen
-palette with metalness 0 and roughness by band. Wood keeps its colours: the
-shared `Material.Planks` profile is not touched at all, and the other wood
-materials move into the satin roughness band; only the three lightest
-(outlet table golden and honey wood, sign board) are eased under the value
-ceiling.
+palette with metalness 0 and roughness by band. Timber slots are assigned in
+assets/timber-materials.json and use the shared party_style roles.
 
 Object names, object origins, mesh data names, material names and material
 slot order stay as they were, because the runtime looks parts up by node and
@@ -44,22 +41,12 @@ GLBs may need a version bump after a re-run even though nothing moved.
 
 Pass `-- --asset FenceGate` to limit the run to one source file, and
 `--export` to export the restyled assets as well. Exporting through this
-script differs from plain export-game-assets.py in two ways, both needed
-while the repository pins Blender 5.1 but these files are saved with 5.2:
-
-- Blender 5.2's glTF exporter sorts root objects by name. 5.1 kept scene
-  order, which the manifest and the asset tests pin, so the export restores
-  scene order.
-- The shared plank colour in the exported GLBs is written as exact decimals
-  (see docs/game-party-style.md). `Material.Planks` copies Fence.glb's base
-  colour factor, so the gate matches its fence exactly.
+script keeps the pinned scene order with Blender 5.2 as well as 5.1.
 """
 
 import argparse
-import json
 import math
 import runpy
-import struct
 import sys
 from pathlib import Path
 
@@ -72,14 +59,6 @@ import party_style  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 EXPORT_SCRIPT = Path(__file__).resolve().parents[1] / "export-game-assets.py"
-MODELS_DIR = Path(__file__).resolve().parents[2] / "apps/garden/public/assets/models"
-SHARED_PLANKS = ("Fence.glb", "Material.Planks")
-
-# ------------------------------------------------------------------ palette
-# Wood other than the shared plank profile keeps its colour and moves into
-# the satin band.
-WOOD_ROUGHNESS = 0.6
-
 # On-screen colour of a sunlit top face and roughness, per material role.
 # Roles from GAME_ART.md are reused where one fits.
 SCREEN = {
@@ -97,18 +76,13 @@ SCREEN = {
     "limestone": ("#e9d2aa", 0.5),
     "steel": party_style.SCREEN_ROLES["steel"],
     "rope": ("#e2b46a", 0.8),
-    "trunk": party_style.SCREEN_ROLES["trunk"],
     "leaf": party_style.SCREEN_ROLES["crop_leaf"],
     "brass": ("#f2ad33", 0.35),
     "terracotta": ("#e2703c", 0.5),
     "water": ("#3aa6ec", 0.12),
     "moonstone": ("#d9e2f2", 0.45),
     "sign_green": party_style.SCREEN_ROLES["canopy"],
-    # Light woods on the outlet table and sign board, eased just under the
-    # 0.95 value ceiling (they showed 0.97-0.98) with their hue kept.
-    "golden_wood": ("#f2b060", WOOD_ROUGHNESS),
-    "honey_wood": ("#f0985a", WOOD_ROUGHNESS),
-    "board_wood": ("#f0aa66", WOOD_ROUGHNESS),
+
 }
 
 # The compost matches the raised bed soil from generate-party-core.py, so a
@@ -150,11 +124,6 @@ def paint(name, role):
 
 def paint_albedo(name, albedo, roughness):
     party_style.set_flat_colour(material(name), albedo, roughness)
-
-
-def wood(name):
-    """Keeps a wood colour and moves it into the satin band."""
-    party_style.set_surface(material(name), WOOD_ROUGHNESS)
 
 
 def set_slots(obj, names):
@@ -1530,9 +1499,6 @@ def restyle_garden_box():
 
 # ----------------------------------------------------- outlet display table
 def restyle_outlet_display_table():
-    paint("Material.OutletDisplayTable.HoneyWood", "honey_wood")
-    wood("Material.OutletDisplayTable.DeepWood")
-    paint("Material.OutletDisplayTable.GoldenWood", "golden_wood")
     for name in (
         "OutletDisplayTable_TopPlanks",
         "OutletDisplayTable_Frame",
@@ -1554,8 +1520,6 @@ ARROW_DEPTH = 0.08
 
 
 def restyle_arrow_sign():
-    wood("Material.ArrowSign.WarmWood")
-    paint("Material.ArrowSign.DeepWood", "trunk")
     paint("Material.ArrowSign.Color", "sign_green")
 
     post = bpy.data.objects["ArrowSign_Post"]
@@ -1611,9 +1575,6 @@ SIGN_BOARD_DEPTH = 0.065
 
 
 def restyle_wooden_sign():
-    wood("Material.WoodenSign.WarmWood")
-    paint("Material.WoodenSign.BoardWood", "board_wood")
-    paint("Material.WoodenSign.DeepWood", "trunk")
     objects = {name: bpy.data.objects[f"WoodenSign_{name}"] for name in ("Post", "Board", "Frame", "Fasteners")}
 
     def local(obj, point):
@@ -1787,7 +1748,6 @@ def torus(bm, centre_z, major, minor, slot, segments=24, sides=6):
 
 
 def restyle_moon_rain_barrel():
-    wood("Material.MoonRainBarrel.Wood")
     paint("Material.MoonRainBarrel.Zinc", "steel")
     paint("Material.MoonRainBarrel.Brass", "brass")
     paint("Material.MoonRainBarrel.Leaf", "leaf")
@@ -1888,7 +1848,6 @@ def grow_about_axis(verts, tube, factor):
 
 
 def restyle_hazel_light_arch():
-    wood("Material.HazelLightArch.HazelWood")
     paint("Material.HazelLightArch.Terracotta", "terracotta")
     paint("Material.HazelLightArch.DarkCord", "rope")
     # Bulbs are drawn with their own emissive material at runtime.
@@ -1964,39 +1923,8 @@ RESTYLERS = {
 
 
 # ------------------------------------------------------------------- export
-def read_glb(path):
-    data = path.read_bytes()
-    json_length = struct.unpack_from("<I", data, 12)[0]
-    document = json.loads(data[20 : 20 + json_length])
-    return document, data[20 + json_length :]
-
-
-def write_glb(path, document, rest):
-    payload = json.dumps(document, separators=(",", ":")).encode("utf-8")
-    payload += b" " * (-len(payload) % 4)
-    header = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(payload) + len(rest))
-    path.write_bytes(header + struct.pack("<II", len(payload), 0x4E4F534A) + payload + rest)
-
-
-def sync_shared_planks(path):
-    reference, _ = read_glb(MODELS_DIR / SHARED_PLANKS[0])
-    factor = next(
-        material["pbrMetallicRoughness"]["baseColorFactor"]
-        for material in reference["materials"]
-        if material["name"] == SHARED_PLANKS[1]
-    )
-    document, rest = read_glb(path)
-    changed = False
-    for material in document.get("materials", []):
-        if material["name"] == SHARED_PLANKS[1]:
-            material["pbrMetallicRoughness"]["baseColorFactor"] = factor
-            changed = True
-    if changed:
-        write_glb(path, document, rest)
-
-
 def export_assets(names):
-    """Exports in scene order with the shared plank factor (see the docstring)."""
+    """Exports in scene order."""
     from io_scene_gltf2.blender.exp import tree
 
     tree._sort_by_name = list
@@ -2006,8 +1934,6 @@ def export_assets(names):
         runpy.run_path(str(EXPORT_SCRIPT), run_name="__main__")
     finally:
         sys.argv = argv
-    for name in names:
-        sync_shared_planks(MODELS_DIR / f"{name}.glb")
 
 
 def check_metalness():
@@ -2038,6 +1964,7 @@ def main():
         path = ASSETS_DIR / file_name
         bpy.ops.wm.open_mainfile(filepath=str(path))
         restyle()
+        party_style.apply_timber_palette(path.stem)
         check_metalness()
         bpy.ops.wm.save_mainfile(filepath=str(path))
         print(f"Restyled {file_name}")

@@ -506,3 +506,65 @@ test('operation pagination applies the upper boundary to sowings and binds it to
     assert.equal(buildOperationsListPage(shorter).totalCount, 1);
     assert.throws(() => buildOperationsListPage({ ...shorter, cursor }));
 });
+
+test('operation groups, negative selection and text apply before totals, sorting and cursor boundaries', () => {
+    const context = buildContext();
+    context.operationFilterOptions = [
+        { value: '501', label: 'Zalijevanje' },
+        { value: '502', label: 'Plijevljenje' },
+    ];
+    const operations = [501, 501, 502].map((entityId, index) => ({
+        id: index + 1,
+        entityId,
+        entityTypeName: 'operation',
+        taskVersionEventId: index + 11,
+        status: 'planned' as const,
+        timestamp: new Date('2026-07-03T07:00:00Z'),
+    }));
+    const conditions = {
+        excluded: true,
+        status: '!completed,failed',
+        q: 'zalijevanje',
+        rules: JSON.stringify({
+            join: 'or',
+            rules: [
+                { key: 'status', value: 'planned' },
+                { key: 'operations', value: '502' },
+            ],
+        }),
+    };
+    const options = {
+        context,
+        operations,
+        conditions,
+        operationEntityIds: [502],
+        limit: 1,
+    };
+    const first = buildOperationsListPage(options);
+    assert.equal(first.totalCount, 2);
+    assert.ok(first.nextCursor);
+    const cursor = first.nextCursor;
+    assert.equal(
+        buildOperationsListPage({ ...options, cursor }).items.length,
+        1,
+    );
+    assert.throws(() =>
+        buildOperationsListPage({
+            ...options,
+            cursor,
+            conditions: { ...conditions, q: 'other' },
+        }),
+    );
+    assert.equal(
+        buildOperationsListPage({
+            ...options,
+            conditions: { ...conditions, rules: 'broken' },
+        }).totalCount,
+        0,
+    );
+    assert.equal(
+        buildOperationsListPage({ ...options, operationEntityIds: [999] })
+            .totalCount,
+        0,
+    );
+});

@@ -63,7 +63,7 @@ const groundY = 0.4;
 const facingCamera = Math.PI / 4;
 const screenRight = new Vector3(-Math.SQRT1_2, 0, Math.SQRT1_2);
 const towardCamera = new Vector3(-Math.SQRT1_2, 0, -Math.SQRT1_2);
-// One stride is 0.82 (audio/leafStepState.ts); a quarter in is its extreme.
+// One stride is 0.82 (audio/footstepState.ts); a quarter in is its extreme.
 const strideExtreme = 0.82 / 4;
 
 type AvatarShot = {

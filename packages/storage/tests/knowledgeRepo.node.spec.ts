@@ -99,6 +99,37 @@ test('section permissions also protect direct links, search, history, file metad
     assert.equal(await readKnowledge(staff, item.id), null);
 });
 
+test('first content creates a page once and cannot overwrite a colliding page', async () => {
+    const owner = await user();
+    const editor = await user(false);
+    const section = await createKnowledgeSection(owner, 'Planovi', true);
+    const parent = await writeKnowledge(owner, page(section.id));
+    const draft = {
+        ...page(section.id),
+        parentId: parent.id,
+        createId: randomUUID(),
+    };
+    await assert.rejects(writeKnowledge(editor, draft));
+    await changeKnowledgeMember(owner, section.id, editor.userId, 'editor');
+    const created = await writeKnowledge(editor, draft);
+    assert.equal(created.id, draft.createId);
+    assert.equal(created.parentId, parent.id);
+    assert.equal((await writeKnowledge(editor, draft)).version, 1);
+    await assert.rejects(writeKnowledge(owner, draft));
+    await assert.rejects(writeKnowledge(editor, { ...draft, title: 'Novo' }));
+    await assert.rejects(writeKnowledge(editor, { ...draft, kind: 'archive' }));
+    await assert.rejects(
+        writeKnowledge(editor, { ...draft, id: created.id, version: 1 }),
+    );
+    assert.equal((await readKnowledge(owner, created.id))?.history.length, 1);
+    await writeKnowledge(editor, { ...created, title: 'Promjena' });
+    await assert.rejects(writeKnowledge(editor, draft));
+    assert.equal(
+        (await readKnowledge(owner, created.id))?.item.title,
+        'Promjena',
+    );
+});
+
 test('rejects invalid planning fields, cross-section moves, cycles and orphaned children', async () => {
     const actor = await user();
     const parent = await writeKnowledge(actor, page());

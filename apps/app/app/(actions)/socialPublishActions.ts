@@ -1,8 +1,12 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import {
+    changeSocialPostSchedule,
     createSocialPost,
-    getSocialAccountByProviderKey,
+    listSocialAccounts,
+    redisCacheKeyForEnvironment,
+    redisFailFastClient,
     type SocialPostStatus,
 } from '@gredice/storage';
 import { revalidatePath } from 'next/cache';
@@ -13,13 +17,13 @@ import {
     submitSocialPost,
 } from '../../src/social/socialPublishingQueue';
 
-import {
-    normalizePayload,
-    type ProcessSocialQueueState,
-    type PublishSocialPostState,
-    type SubmissionIntent,
-    type ValidatedPayload,
-    validatePayload,
+import { publishSocialBatch } from './socialPublishBatch';
+import type {
+    ProcessSocialQueueState,
+    PublishSocialPostState,
+    SocialPublishOutcome,
+    SubmissionIntent,
+    ValidatedPayload,
 } from './socialPublishPayload';
 
 export type {
@@ -52,60 +56,116 @@ export async function publishSocialPostAction(
         };
     }
 
-    const normalizedPayload = normalizePayload(formData);
-    const payloadValidation = validatePayload(normalizedPayload);
-    if (!payloadValidation.ok) {
-        return payloadValidation.state;
+    const result = await publishSocialBatch(formData, {
+        listAccounts: listSocialAccounts,
+        reserve: reserveSubmissionToken,
+        save: saveSocialPost,
+    });
+    if (result.results || result.socialPostId || result.uncertain)
+        revalidatePath(KnownPages.SocialPublishing);
+    return result;
+}
+
+async function saveSocialPost(
+    payload: ValidatedPayload,
+): Promise<SocialPublishOutcome> {
+    const created = await createSocialPost({
+        provider: payload.provider,
+        providerAccountKey: payload.providerAccountKey,
+        destination: payload.destination,
+        status: statusForIntent(payload.intent),
+        postType: payload.postType,
+        title: payload.title || null,
+        body: payload.body || null,
+        url: payload.url || null,
+        mediaUrls: payload.mediaUrls,
+        scheduledAt: payload.scheduledAtDate,
+        providerMetadata: {
+            requestedBy: 'admin-action',
+            submissionIntent: payload.intent,
+        },
+    });
+
+    if (payload.intent === 'publish') {
+        const result = await submitSocialPost(created);
+        return (
+            result ?? {
+                ok: false,
+                errorCode: 'internal_error',
+                uncertain: true,
+                socialPostId: created.id,
+                message:
+                    'Status objave se promijenio. Prije ponovnog slanja provjeri odredišni kanal.',
+            }
+        );
     }
 
-    const payload = payloadValidation.payload;
-    const accountValidation = await validateManagedAccount(payload);
-    if (accountValidation) return accountValidation;
+    return {
+        ok: true,
+        message:
+            payload.intent === 'schedule'
+                ? 'Objava je zakazana.'
+                : 'Objava je dodana u red.',
+        socialPostId: created.id,
+        status: created.status,
+    };
+}
 
-    const duplicateState = reserveSubmissionToken(payload.submissionToken);
-    if (duplicateState) return duplicateState;
+export async function changeSocialPostScheduleAction(input: {
+    id: number;
+    scheduledAt: string | null;
+}): Promise<{ ok: boolean; message: string }> {
+    try {
+        await auth(['admin']);
+    } catch {
+        return { ok: false, message: 'Niste ovlašteni za izmjenu objave.' };
+    }
+    if (!Number.isSafeInteger(input?.id) || input.id <= 0)
+        return { ok: false, message: 'Neispravna objava.' };
+
+    let scheduledAt: Date | null = null;
+    if (input.scheduledAt !== null) {
+        const value = input.scheduledAt;
+        if (
+            typeof value !== 'string' ||
+            !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/.test(
+                value,
+            ) ||
+            !(Date.parse(value) > Date.now()) ||
+            !new Date(value.slice(0, 10))
+                .toISOString()
+                .startsWith(value.slice(0, 10))
+        )
+            return {
+                ok: false,
+                message: 'Odaberi valjano vrijeme u budućnosti.',
+            };
+        scheduledAt = new Date(value);
+    }
 
     try {
-        const created = await createSocialPost({
-            provider: payload.provider,
-            providerAccountKey: payload.providerAccountKey,
-            destination: payload.destination,
-            status: statusForIntent(payload.intent),
-            postType: payload.postType,
-            title: payload.title || null,
-            body: payload.body || null,
-            url: payload.url || null,
-            mediaUrls: payload.mediaUrls,
-            scheduledAt: payload.scheduledAtDate,
-            providerMetadata: {
-                requestedBy: 'admin-action',
-                submissionIntent: payload.intent,
-            },
+        const updated = await changeSocialPostSchedule({
+            id: input.id,
+            scheduledAt,
         });
-
-        if (payload.intent === 'publish') {
-            const result = await submitSocialPost(created);
-            revalidatePath(KnownPages.SocialPublishing);
-            return result;
-        }
-
         revalidatePath(KnownPages.SocialPublishing);
+        if (!updated)
+            return {
+                ok: false,
+                message:
+                    'Objavu više nije moguće mijenjati. Provjeri njezin status.',
+            };
         return {
             ok: true,
-            message:
-                payload.intent === 'schedule'
-                    ? 'Objava je zakazana.'
-                    : 'Objava je dodana u red.',
-            socialPostId: created.id,
-            status: created.status,
+            message: scheduledAt
+                ? 'Vrijeme objave je ažurirano.'
+                : 'Objava je otkazana.',
         };
     } catch {
-        duplicateSubmissionKeys.delete(payload.submissionToken);
         return {
             ok: false,
-            errorCode: 'internal_error',
-            message: 'Objava nije spremljena zbog neočekivane greške.',
-            status: 'failed',
+            message:
+                'Izmjena nije potvrđena. Osvježi stranicu i provjeri status objave.',
         };
     }
 }
@@ -143,63 +203,37 @@ export async function processSocialPublishingQueueAction(
     };
 }
 
-function reserveSubmissionToken(
+async function reserveSubmissionToken(
     submissionToken: string,
-): PublishSocialPostState | null {
+): Promise<boolean> {
+    const key = createHash('sha256').update(submissionToken).digest('hex');
+    const redis = redisFailFastClient('gredice', { timeoutMs: 2000 });
+    const ttlSeconds = 5 * 60;
+    if (redis) {
+        return (
+            (await redis.set(
+                redisCacheKeyForEnvironment(
+                    `social-publishing:submission:${key}`,
+                ),
+                1,
+                {
+                    nx: true,
+                    ex: ttlSeconds,
+                },
+            )) === 'OK'
+        );
+    }
+
+    // Keep the process-local guard for installations without a Redis namespace.
     const now = Date.now();
     cleanupSubmissionKeyCache(now);
-    if (duplicateSubmissionKeys.has(submissionToken)) {
-        return {
-            ok: false,
-            errorCode: 'duplicate_submission',
-            message:
-                'Objava je već poslana. Pričekajte prije ponovnog pokušaja.',
-        };
-    }
-    duplicateSubmissionKeys.set(submissionToken, now + 5 * 60_000);
-    return null;
+    if (duplicateSubmissionKeys.has(key)) return false;
+    duplicateSubmissionKeys.set(key, now + ttlSeconds * 1000);
+    return true;
 }
 
 function statusForIntent(intent: SubmissionIntent): SocialPostStatus {
     if (intent === 'queue') return 'queued';
     if (intent === 'schedule') return 'scheduled';
     return 'created';
-}
-
-async function validateManagedAccount(
-    payload: ValidatedPayload,
-): Promise<PublishSocialPostState | null> {
-    const account = await getSocialAccountByProviderKey({
-        provider: payload.provider,
-        providerAccountKey: payload.providerAccountKey,
-    });
-    if (!account) return null;
-    if (account.status !== 'active') {
-        return {
-            ok: false,
-            errorCode: 'invalid_payload',
-            message: 'Odabrani društveni račun nije aktivan.',
-        };
-    }
-
-    const allowedDestinations = normalizeAccountDestinations(
-        account.allowedDestinations,
-    );
-    if (
-        allowedDestinations.length > 0 &&
-        !allowedDestinations.includes(payload.destination)
-    ) {
-        return {
-            ok: false,
-            errorCode: 'invalid_payload',
-            message: 'Odredište nije dopušteno za odabrani društveni račun.',
-        };
-    }
-
-    return null;
-}
-
-function normalizeAccountDestinations(value: unknown): string[] {
-    if (!Array.isArray(value)) return [];
-    return value.filter((entry) => typeof entry === 'string');
 }

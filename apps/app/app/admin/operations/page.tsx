@@ -17,9 +17,12 @@ import { activeSelectedPlantingFieldIds } from './operationScope';
 import {
     getOperationsListContext,
     listOperationsPageFromContext,
+    normalizeOperationsListSortDirection,
+    normalizeOperationsListSortKey,
 } from './operationsListData';
 import {
     normalizeOperationsListRecordType,
+    operationConditions,
     parseOperationsListOperationEntityIds,
 } from './operationsListQuery';
 
@@ -85,16 +88,29 @@ export default async function OperationsPage({
             ? params.from
             : 'last-14-days';
     const operationEntityIds = parseOperationsListOperationEntityIds(
-        typeof params.operations === 'string' ? params.operations : undefined,
+        typeof params.operations === 'string'
+            ? params.operations.replace(/^!/, '')
+            : undefined,
     );
     const recordType = normalizeOperationsListRecordType(
         typeof params.type === 'string' ? params.type : undefined,
     );
+    const conditions = operationConditions(params);
+    const sort = {
+        key: normalizeOperationsListSortKey(
+            typeof params.sort === 'string' ? params.sort : null,
+        ),
+        direction: normalizeOperationsListSortDirection(
+            typeof params.direction === 'string' ? params.direction : null,
+        ),
+    };
     const range = getTimeFilterRange(fromFilter);
     const operationsListContext = await getOperationsListContext();
     const initialOperationsPage = await listOperationsPageFromContext({
         context: operationsListContext,
         ...range,
+        conditions,
+        sort,
         operationEntityIds,
         recordType,
     });
@@ -113,11 +129,13 @@ export default async function OperationsPage({
             />
             <OperationsFilters
                 operationOptions={operationsListContext.operationFilterOptions}
-                selectedOperationEntityIds={operationEntityIds}
+                resultCount={initialOperationsPage.totalCount}
             />
             <Card>
                 <CardOverflow>
                     <OperationsList
+                        conditions={conditions}
+                        sort={sort}
                         fromFilter={fromFilter}
                         initialPage={initialOperationsPage}
                         operationEntityIds={operationEntityIds}

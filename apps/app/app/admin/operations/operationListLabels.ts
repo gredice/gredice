@@ -4,7 +4,7 @@ import type {
     OperationsListStatus,
 } from './operationsListTypes';
 
-const operationStatusLabels: Record<OperationsListStatus, string> = {
+export const operationStatusLabels: Record<OperationsListStatus, string> = {
     new: 'Novo',
     planned: 'Planirano',
     pendingVerification: 'Čeka verifikaciju',

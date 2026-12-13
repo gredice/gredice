@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    changeSocialPostSchedule,
+    claimSocialPost,
     createSocialAccount,
     createSocialPost,
     getSocialAccount,
@@ -12,6 +14,7 @@ import {
     updateSocialAccount,
     updateSocialPostStatus,
 } from '@gredice/storage';
+import { withDueWorkCommitSignals } from '../src/dueWork';
 import { createTestDb } from './testDb';
 
 test('socialAccountsRepo creates, updates, and lists provider accounts', async () => {
@@ -245,4 +248,111 @@ test('socialPostsRepo preserves sanitized failure context', async () => {
         'Title is required for this destination.',
     );
     assert.ok(failed?.failureMetadata);
+});
+
+const postInput = {
+    provider: 'reddit',
+    providerAccountKey: 'brand-main',
+    destination: 'gardening',
+    postType: 'text',
+    title: 'Seasonal update',
+} as const;
+
+test('only one worker can claim a ready post and a late failure cannot overwrite delivery', async () => {
+    createTestDb();
+    const { id } = await createSocialPost({ ...postInput, status: 'queued' });
+    const future = new Date(Date.now() + 60_000);
+    const claims = await Promise.all([
+        claimSocialPost({ id, source: 'queue' }),
+        claimSocialPost({ id, source: 'queue' }),
+    ]);
+    assert.equal(claims.filter(Boolean).length, 1);
+    assert.equal(claims.find(Boolean)?.status, 'submitting');
+    assert.equal(
+        await changeSocialPostSchedule({ id, scheduledAt: null }),
+        null,
+    );
+    assert.equal(
+        await changeSocialPostSchedule({ id, scheduledAt: future }),
+        null,
+    );
+    await updateSocialPostStatus({ id, status: 'published' });
+    assert.equal(await claimSocialPost({ id, source: 'queue' }), null);
+    assert.equal(
+        await changeSocialPostSchedule({ id, scheduledAt: null }),
+        null,
+    );
+    assert.equal(
+        await updateSocialPostStatus({
+            id,
+            expectedStatus: 'submitting',
+            status: 'failed',
+        }),
+        null,
+    );
+    assert.equal((await getSocialPostById(id))?.status, 'published');
+});
+
+test('a stale queue list cannot bypass a new schedule or cancellation', async () => {
+    createTestDb();
+    const { id } = await createSocialPost({ ...postInput, status: 'queued' });
+    const future = new Date(Date.now() + 120_000);
+    assert.equal(
+        await changeSocialPostSchedule({ id, scheduledAt: new Date(0) }),
+        null,
+    );
+    const signals: number[] = [];
+    const scheduled = await withDueWorkCommitSignals(
+        () => changeSocialPostSchedule({ id, scheduledAt: future }),
+        async (job, dueAt) => {
+            if (job === 'social-publishing') signals.push(dueAt);
+        },
+    );
+    assert.equal(scheduled?.status, 'scheduled');
+    assert.deepEqual(scheduled?.scheduledAt, future);
+    assert.deepEqual(signals, [future.getTime()]);
+    assert.equal(await claimSocialPost({ id, source: 'queue' }), null);
+
+    const canceled = await changeSocialPostSchedule({ id, scheduledAt: null });
+    assert.equal(canceled?.status, 'canceled');
+    assert.ok(canceled?.canceledAt);
+    assert.equal(
+        await claimSocialPost({ id, source: 'queue', now: future }),
+        null,
+    );
+    assert.equal(
+        await changeSocialPostSchedule({ id, scheduledAt: future }),
+        null,
+    );
+});
+
+test('rescheduling a scheduled post moves its claim deadline', async () => {
+    createTestDb();
+    const before = new Date(Date.now() + 60_000);
+    const later = new Date(before.getTime() + 60_000);
+    const { id } = await createSocialPost({
+        ...postInput,
+        status: 'scheduled',
+        scheduledAt: before,
+    });
+    await changeSocialPostSchedule({ id, scheduledAt: later });
+    assert.equal(
+        await claimSocialPost({ id, source: 'queue', now: before }),
+        null,
+    );
+    const claimed = await claimSocialPost({ id, source: 'queue', now: later });
+    assert.equal(claimed?.status, 'submitting');
+});
+
+test('immediate publication has a separate single-use claim', async () => {
+    createTestDb();
+    const { id } = await createSocialPost(postInput);
+    assert.equal(await claimSocialPost({ id, source: 'queue' }), null);
+    assert.equal(
+        await changeSocialPostSchedule({ id, scheduledAt: null }),
+        null,
+    );
+    const claimed = await claimSocialPost({ id, source: 'immediate' });
+    assert.equal(claimed?.status, 'submitting');
+    assert.equal(await claimSocialPost({ id, source: 'immediate' }), null);
 });

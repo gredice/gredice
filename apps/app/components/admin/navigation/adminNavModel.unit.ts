@@ -7,6 +7,7 @@ import {
     settingsSections,
 } from '../../../app/admin/settings/settingsSections';
 import { KnownPages } from '../../../src/KnownPages';
+import { isAdminChromeHiddenPath } from './adminChromeVisibility';
 import {
     type AdminNavLink,
     type AdminNavModule,
@@ -15,6 +16,20 @@ import {
     normalizeAdminNavSearch,
     searchAdminNav,
 } from './adminNavModel';
+
+test('only CMS preview hides the normal app sidebar and header', () => {
+    assert.ok(isAdminChromeHiddenPath('/admin/cms/pages/example/preview'));
+    assert.ok(isAdminChromeHiddenPath('/admin/cms/pages/example/preview/'));
+    for (const path of [
+        '/admin',
+        '/admin/projects',
+        '/admin/knowledge',
+        '/admin/knowledge/page',
+        '/admin/knowledge-base',
+        '/admin/social-planner',
+    ])
+        assert.equal(isAdminChromeHiddenPath(path), false);
+});
 
 function link(
     href: Route,

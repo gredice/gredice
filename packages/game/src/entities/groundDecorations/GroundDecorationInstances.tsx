@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     useCallback,
     useLayoutEffect,
@@ -30,6 +30,7 @@ import {
 } from '../../scene/SceneTime';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { useGardenInitialDetail } from '../../scene/useGardenInitialDetail';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useWeatherReducedMotion } from '../../scene/weather/useWeatherReducedMotion';
 import {
     getPlantWind,
@@ -834,7 +835,7 @@ function GroundDecorationInstancedBatch({
         return gameCamera.subscribe(() => updateMatrices(camera.quaternion));
     }, [camera, gameCamera, updateMatrices]);
 
-    useFrame(
+    useSceneFrameJob(
         () => {
             if (gardenAvatarView === 'overview') {
                 avatarCameraVersionRef.current = null;

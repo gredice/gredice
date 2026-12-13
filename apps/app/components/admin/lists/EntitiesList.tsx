@@ -23,13 +23,12 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import type { Route } from 'next';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef } from 'react';
 import { updateEntity } from '../../../app/(actions)/entityActions';
-import {
-    defaultDirectoryEntityListSort,
-    defaultDirectoryEntityListSortDirection,
-} from '../../../app/admin/directories/[entityType]/directoryEntityListConfig';
+import { defaultDirectoryEntityListSortDirection } from '../../../app/admin/directories/[entityType]/directoryEntityListConfig';
 import type {
     DirectoryAttributeDefinition,
     DirectoryEntityInventoryItem,
@@ -44,7 +43,6 @@ import { formatAttributeValueWithUnit } from '../../shared/attributes/formatAttr
 import { InventoryQuantityValue } from '../../shared/inventory/InventoryQuantityValue';
 import { NoDataPlaceholder } from '../../shared/placeholders/NoDataPlaceholder';
 import { ServerActionIconButton } from '../../shared/ServerActionIconButton';
-import { useFilter } from '../providers';
 import { EntityTableStateChip } from '../tables/EntityTableStateChip';
 
 type EntitiesListProps = {
@@ -55,7 +53,9 @@ type EntitiesListProps = {
     inventoryLowCountThreshold?: number | null;
     completionFilter?: string;
     stateFilter?: string;
-    operationIds?: number[];
+    operations: string;
+    search: string;
+    sort: DirectoryEntityListSort;
     onDuplicate: (entityId: number) => Promise<void>;
     refLabelsByDefinitionId?: Record<number, Record<string, string>>;
 };
@@ -96,7 +96,7 @@ async function fetchDirectoryEntitiesPage({
     entityTypeName,
     limit,
     cursor,
-    operationIds,
+    operations,
     search,
     sortKey,
     stateFilter,
@@ -106,7 +106,7 @@ async function fetchDirectoryEntitiesPage({
     entityTypeName: string;
     limit: number;
     cursor?: string;
-    operationIds: number[];
+    operations: string;
     search: string;
     sortKey: DirectoryEntityListSortKey;
     stateFilter: string;
@@ -126,8 +126,8 @@ async function fetchDirectoryEntitiesPage({
     if (stateFilter) {
         searchParams.set('state', stateFilter);
     }
-    if (operationIds.length) {
-        searchParams.set('operations', operationIds.join(','));
+    if (operations) {
+        searchParams.set('operations', operations);
     }
     if (search.trim()) {
         searchParams.set('search', search.trim());
@@ -153,17 +153,17 @@ export function EntitiesList({
     initialPage,
     inventoryLowCountThreshold = null,
     onDuplicate,
-    operationIds = [],
+    operations,
+    search,
+    sort,
     refLabelsByDefinitionId = {},
     showInventoryColumn,
     stateFilter = '',
 }: EntitiesListProps) {
-    const { filter } = useFilter();
-    const normalizedSearch = filter.trim();
+    const pathname = usePathname();
+    const router = useRouter();
+    const searchParams = useSearchParams();
     const sentinelRef = useRef<HTMLDivElement | null>(null);
-    const [sort, setSort] = useState<DirectoryEntityListSort>(
-        defaultDirectoryEntityListSort,
-    );
     const displayDefinitions = useMemo(
         () => attributeDefinitions.filter((definition) => definition.display),
         [attributeDefinitions],
@@ -192,18 +192,14 @@ export function EntitiesList({
 
         return options;
     }, [displayDefinitions, showInventoryColumn]);
-    const shouldUseInitialPage =
-        normalizedSearch.length === 0 &&
-        sort.key === defaultDirectoryEntityListSort.key &&
-        sort.direction === defaultDirectoryEntityListSort.direction;
     const entitiesQuery = useInfiniteQuery({
         queryKey: [
             'directory-entities',
             entityTypeName,
             completionFilter,
             stateFilter,
-            operationIds.join(','),
-            normalizedSearch,
+            operations,
+            search,
             sort.key,
             sort.direction,
         ],
@@ -214,17 +210,12 @@ export function EntitiesList({
                 entityTypeName,
                 limit: initialPage.pageSize,
                 cursor: pageParam,
-                operationIds,
-                search: normalizedSearch,
+                operations,
+                search,
                 sortKey: sort.key,
                 stateFilter,
             }),
-        initialData: shouldUseInitialPage
-            ? {
-                  pages: [initialPage],
-                  pageParams: [undefined],
-              }
-            : undefined,
+        initialData: { pages: [initialPage], pageParams: [undefined] },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
         staleTime: 5000,
@@ -273,27 +264,47 @@ export function EntitiesList({
         entitiesQuery.isFetchingNextPage,
     ]);
 
+    function navigate(params: URLSearchParams) {
+        params.delete('page');
+        params.delete('cursor');
+        router.push(`${pathname}${params.size ? `?${params}` : ''}` as Route, {
+            scroll: false,
+        });
+    }
+
     function updateSortKey(key: DirectoryEntityListSortKey) {
-        setSort((current) => ({
-            key,
-            direction:
-                current.key === key
-                    ? current.direction
-                    : defaultDirectoryEntityListSortDirection(key),
-        }));
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('sort', key);
+        params.set(
+            'direction',
+            sort.key === key
+                ? sort.direction
+                : defaultDirectoryEntityListSortDirection(key),
+        );
+        navigate(params);
     }
 
     function toggleSortDirection() {
-        setSort((current) => ({
-            ...current,
-            direction: current.direction === 'asc' ? 'desc' : 'asc',
-        }));
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('direction', sort.direction === 'asc' ? 'desc' : 'asc');
+        navigate(params);
     }
+
+    const lastFilter = Array.from(searchParams.keys()).findLast(
+        (key) =>
+            ['completion', 'state', 'operations'].includes(key) &&
+            searchParams.get(key),
+    );
 
     return (
         <div className="min-w-0">
             <div className="flex min-w-0 flex-col gap-2 border-b bg-card px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-                <Row spacing={2} className="min-w-0 flex-wrap">
+                <Row
+                    spacing={2}
+                    className="min-w-0 flex-wrap"
+                    aria-live="polite"
+                    aria-atomic="true"
+                >
                     <Chip color="neutral" size="sm" variant="soft">
                         {totalCount}
                     </Chip>
@@ -344,10 +355,32 @@ export function EntitiesList({
                     <NoDataPlaceholder>
                         Nije moguće učitati zapise.
                     </NoDataPlaceholder>
+                    <Button
+                        type="button"
+                        variant="plain"
+                        onClick={() => void entitiesQuery.refetch()}
+                    >
+                        Pokušaj ponovno
+                    </Button>
                 </div>
             ) : entities.length === 0 ? (
                 <div className="p-4">
                     <NoDataPlaceholder />
+                    {lastFilter && (
+                        <Button
+                            type="button"
+                            variant="plain"
+                            onClick={() => {
+                                const params = new URLSearchParams(
+                                    searchParams.toString(),
+                                );
+                                params.delete(lastFilter);
+                                navigate(params);
+                            }}
+                        >
+                            Ukloni posljednji filtar
+                        </Button>
+                    )}
                 </div>
             ) : (
                 <ul className="divide-y">

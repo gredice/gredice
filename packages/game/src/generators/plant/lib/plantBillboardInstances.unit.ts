@@ -6,7 +6,79 @@ import {
     createPlantBillboardInstances,
     updatePlantBillboardInstances,
 } from './plantBillboardInstances';
-import { packPlantBillboardClumpAccent } from './plantMidBillboardMaterial';
+import {
+    midBillboardCardGeometry,
+    packPlantBillboardClumpAccent,
+} from './plantMidBillboardMaterial';
+
+test('live batches share both quad passes and dispose only their exact-size instance data', () => {
+    const first = createPlantBillboardInstances(7, 'shared');
+    const second = createPlantBillboardInstances(8, 'shared');
+    const prewarm = createPlantBillboardInstances(1);
+    const source = midBillboardCardGeometry;
+    assert.equal(first.data.count, 7);
+    assert.equal(second.data.count, 8);
+    assert.notEqual(first.data, second.data);
+    assert.notEqual(first.geometry, second.geometry);
+    assert.notEqual(prewarm.geometry.index, source.index);
+    assert.deepEqual(first.geometry.groups, source.groups);
+    assert.equal(first.geometry.groups.length, 2);
+    const position = source.getAttribute('position');
+    let disposed = 0;
+    first.geometry.addEventListener('dispose', () => {
+        disposed++;
+        assert.equal(first.geometry.index, null);
+        assert.equal(first.geometry.getAttribute('position'), undefined);
+        assert.equal(first.geometry.getAttribute('instanceTint'), first.tint);
+        assert.equal(second.geometry.index, source.index);
+        assert.equal(second.geometry.getAttribute('position'), position);
+    });
+    // Strict Effects can release and remount a memoized batch.
+    first.dispose();
+    assert.equal(first.geometry.index, source.index);
+    assert.equal(first.geometry.getAttribute('position'), position);
+    first.dispose();
+    assert.equal(disposed, 2);
+    second.dispose();
+    prewarm.dispose();
+});
+
+test('picking a moved card batch refreshes its bounds and ignores removed instances', () => {
+    const instances = createPlantBillboardInstances(2, 'shared');
+    const mesh = new THREE.InstancedMesh(
+        instances.geometry,
+        new THREE.MeshBasicMaterial(),
+        2,
+    );
+    mesh.frustumCulled = false;
+    const cardAt = (x: number): BillboardInstanceItem => ({
+        card: { centerX: 0, centerY: 0, halfHeight: 1, halfWidth: 1 },
+        color: '#ffffff',
+        position: [x, 0, 0],
+        scale: 1,
+        swayPhase: 0,
+    });
+    function pick(x: number) {
+        return new THREE.Raycaster(
+            new THREE.Vector3(x, 0.25, 4),
+            new THREE.Vector3(0, 0, -1),
+        ).intersectObject(mesh)[0]?.instanceId;
+    }
+
+    updatePlantBillboardInstances(mesh, instances, [cardAt(0), cardAt(5)]);
+    assert.equal(pick(5), 1);
+    assert.ok(mesh.boundingSphere);
+    mesh.computeBoundingBox();
+    updatePlantBillboardInstances(mesh, instances, [cardAt(100)]);
+    assert.equal(mesh.boundingBox, null);
+    assert.equal(mesh.boundingSphere, null);
+    assert.equal(pick(5), undefined);
+    assert.equal(pick(100), 0);
+    assert.equal(new THREE.Box3().setFromObject(mesh).min.x, 99);
+    mesh.dispose();
+    instances.dispose();
+    mesh.material.dispose();
+});
 
 test('card attributes share a single upload and retain independent colors, dot layouts and motion', () => {
     const instances = createPlantBillboardInstances(2);

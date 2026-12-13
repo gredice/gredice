@@ -19,7 +19,7 @@ Object names, origins, rotations, material names, material slot order and
 animations stay as they were, so the runtime keeps finding the same nodes.
 Some non-uniform object scales are baked into the mesh, which renders the
 same. Every wood material is set to one of the shared plank profiles
-(`WOOD_PROFILES`, checked by `timberAssetPalette.unit.ts`).
+(`assets/timber-materials.json`, checked by `timberAssetPalette.unit.ts`).
 
 Every mesh is rebuilt from parameters, so running the script again gives the
 same result. The older generators for these models
@@ -123,21 +123,6 @@ def material(name):
 def paint(name, role, band):
     """Sets a material to an on-screen role colour, a roughness band and no metal."""
     ps.set_flat_colour(material(name), ps.screen_to_albedo(SCREEN[role]), ROUGH[band])
-
-
-# Shared plank profiles, the references timberAssetPalette.unit.ts checks.
-WOOD_PROFILES = {
-    "default": ("WoodenWalkway.blend", "Material.WoodenWalkway.WarmWood"),
-    "bridgeLight": ("SmallWoodenBridge.blend", "Material.SmallWoodenBridge.LightWood"),
-    "bridgeWarm": ("SmallWoodenBridge.blend", "Material.SmallWoodenBridge.WarmWood"),
-}
-
-
-def shared_wood(name, role="default"):
-    """Copies a shared plank profile onto a prop's wood material."""
-    shader = ps.principled(material(name))
-    for input_name, value in shared_wood_profile(role).items():
-        shader.inputs[input_name].default_value = value
 
 
 def zero_metal(name):
@@ -612,7 +597,6 @@ def enamel_garden_lamp():
     paint(f"Material.{prefix}.Limestone", "limestone", "satin")
     paint(f"Material.{prefix}.BlueEnamel", "enamel_blue", "gloss")
     paint(f"Material.{prefix}.DarkMetal", "enamel_cream", "gloss")
-    shared_wood(f"Material.{prefix}.Wood")
     zero_metal(f"Material.{prefix}.Glow")
     post_x = -0.08
     shade_x = 0.13
@@ -863,7 +847,6 @@ def wooden_hand_lantern():
     # Glass and glow are drawn by WoodenHandLantern.tsx.
     paint(f"Material.{prefix}.DarkMetal", "steel", "gloss")
     paint(f"Material.{prefix}.Glass", "glass_warm", "wet")
-    shared_wood(f"Material.{prefix}.Wood")
     zero_metal(f"Material.{prefix}.Glow")
 
     def frame(bm):
@@ -1672,41 +1655,7 @@ def menu_lines(name, scale=STAND_SCALE):
             finish(obj, bm)
 
 
-WOOD_INPUTS = ("Base Color", "Metallic", "Roughness", "IOR", "Specular IOR Level", "Coat Weight", "Coat Roughness", "Emission Color", "Emission Strength", "Alpha")
-STAND_WOOD = {
-    "IceCreamCart": ("wood", "wood_dark"),
-    "LemonadeStand": ("tan", "wood", "wood_dark", "wood_light"),
-}
-
-
-def shared_wood_profile(role="default"):
-    """A shared plank profile, as apply-bridge-wood-palette.py copies it."""
-    file_name, material_name = WOOD_PROFILES[role]
-    path = ASSETS_DIR / file_name
-    with bpy.data.libraries.load(str(path), link=False) as (source, target):
-        target.materials = [material_name]
-    reference = target.materials[0]
-    shader = ps.principled(reference)
-    profile = {}
-    for name in WOOD_INPUTS:
-        value = shader.inputs[name].default_value
-        try:
-            value = tuple(value)
-        except TypeError:
-            pass
-        profile[name] = value
-    bpy.data.materials.remove(reference)
-    return profile
-
-
 def stand(name):
-    # Wood keeps the shared profile; this only re-applies it, so a source
-    # restored from an older commit matches timberAssetPalette.unit.ts.
-    profile = shared_wood_profile()
-    for material_name in STAND_WOOD[name]:
-        shader = ps.principled(material(material_name))
-        for input_name, value in profile.items():
-            shader.inputs[input_name].default_value = value
     for material_name, (role, band) in STAND_ROLES[name].items():
         paint(material_name, role, band)
     for obj in bpy.data.objects:
@@ -1775,16 +1724,6 @@ def add_sweep(bm, path, profiles):
 
 def fishing_boat():
     prefix = "Material.FishingBoat"
-    # Shared plank profiles: the warm walkway wood for rails, benches and
-    # oars, the bridge's lighter plank for the floor and its warmer plank for
-    # the lower hull band (still above 0.7 value on screen).
-    for wood, role in (
-        ("DarkWarmWood", "bridgeWarm"),
-        ("HullWood", "default"),
-        ("InteriorWood", "bridgeLight"),
-        ("WarmWood", "default"),
-    ):
-        shared_wood(f"{prefix}.{wood}", role)
     paint(f"{prefix}.Rope", "rope", "matte")
     paint(f"{prefix}.Net", "net", "matte")
     paint(f"{prefix}.FloatGold", "summer_orange", "gloss")
@@ -1965,6 +1904,7 @@ def main():
         bpy.ops.wm.open_mainfile(filepath=str(path))
         bpy.context.preferences.filepaths.save_version = 0
         RESTYLERS[name]()
+        ps.apply_timber_palette(name)
         print(f"Restyled {name}")
         report()
         bpy.ops.wm.save_mainfile(filepath=str(path))

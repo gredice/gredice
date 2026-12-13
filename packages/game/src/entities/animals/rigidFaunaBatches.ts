@@ -25,6 +25,31 @@ type GeometryEntry = {
 // Only committed, live actor models retain outputs. Source GLTF data is borrowed.
 const geometries = new WeakMap<Object3D, Map<string, GeometryEntry>>();
 
+// Only these pivots have compatible rigid details in the pet and farm rigs.
+// Legs, ears and other independently posed nodes retain their own transforms.
+const detailParents = {
+    Cat: ['Cat_HeadPivot'],
+    Chicken: ['Chicken_HeadPivot'],
+    Cow: ['Cow_HeadPivot', 'Cow_BodyPivot'],
+    Goat: ['Goat_HeadPivot'],
+    Horse: ['Horse_HeadPivot', 'Horse_BodyPivot'],
+    Piglet: ['Piglet_HeadPivot'],
+    Rabbit: ['Rabbit_HeadPivot', 'Rabbit_BodyPivot'],
+    Sheep: undefined,
+    Squirrel: ['Squirrel_HeadPivot', 'Squirrel_BodyPivot'],
+};
+
+export function rigidFaunaDetails(
+    source: Object3D,
+    species: keyof typeof detailParents,
+) {
+    return {
+        rigidParents: detailParents[species],
+        rigidSource: source,
+        smallPartsOnly: true,
+    };
+}
+
 function rigidSource(object: Object3D) {
     if (
         !(object instanceof Mesh) ||

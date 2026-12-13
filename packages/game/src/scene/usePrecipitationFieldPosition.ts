@@ -1,8 +1,9 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import { type RefObject, useCallback, useLayoutEffect } from 'react';
 import type { Group } from 'three';
 import { useGameState } from '../useGameState';
 import { resolvePrecipitationFieldPosition } from './precipitationFieldPosition';
+import { useSceneFrameJob } from './useSceneFrameJob';
 
 export function usePrecipitationFieldPosition({
     fieldRef,
@@ -63,7 +64,7 @@ export function usePrecipitationFieldPosition({
         updateFieldPosition,
     ]);
 
-    useFrame(
+    useSceneFrameJob(
         ({ camera }) => {
             if (!followCamera || avatarView === 'overview') {
                 return;

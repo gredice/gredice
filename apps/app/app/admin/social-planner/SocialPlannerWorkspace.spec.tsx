@@ -74,6 +74,8 @@ test('calendar, agenda, board and searchable list work on desktop and phone', as
     await expect(page.getByText('U mjesecu 0')).toBeVisible();
     await page.getByRole('button', { name: 'Prethodni mjesec' }).click();
     await page.setViewportSize({ width: 360, height: 740 });
+    await expect(page.getByText('Slijedi ovaj mjesec')).toBeVisible();
+    await page.getByRole('button', { name: 'Kalendar', exact: true }).click();
     await page.getByRole('button', { name: /27.*planova 1/ }).click();
     await expect(page.getByRole('button', { name: /Čili/ })).toBeVisible();
     await page.getByRole('button', { name: 'Dodaj plan' }).click();
@@ -198,6 +200,45 @@ test('handoff waits for a successful save and navigates with IDs only', async ({
         .poll(() => routes)
         .toEqual([
             '/admin/social-publishing?plan=example&channel=instagram&version=8',
+        ]);
+});
+
+test('a saved plan can open all supported channels together on a phone', async ({
+    mount,
+    page,
+}) => {
+    const routes: string[] = [];
+    await page.setViewportSize({ width: 360, height: 740 });
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            openComposer={(url) => routes.push(url)}
+        />,
+    );
+    await page.getByRole('tab', { name: 'Popis' }).click();
+    await page
+        .getByRole('tabpanel', { name: 'Popis' })
+        .getByRole('button', { name: /Čili/ })
+        .click();
+    const modal = page.getByRole('dialog');
+    const all = modal.getByRole('button', {
+        name: /Pripremi za sve podržane kanale/,
+    });
+    await modal.getByRole('checkbox', { name: 'Story' }).click();
+    await expect(all).toContainText('(2)');
+    const facebook = modal.getByRole('checkbox', { name: 'Facebook' });
+    await facebook.click();
+    await expect(all).toHaveCount(0);
+    await facebook.click();
+    const caption = modal.getByLabel('Tekst za objavu');
+    await caption.fill('/api/knowledge/files/photo');
+    await expect(all).toHaveCount(0);
+    await caption.fill('Jutarnja berba');
+    await all.click();
+    await expect
+        .poll(() => routes)
+        .toEqual([
+            '/admin/social-publishing?plan=example&channel=all&version=8',
         ]);
 });
 
@@ -392,4 +433,80 @@ test('quick capture requires an explicit destination across writable sections an
         sectionId: 'private',
         fields: { status: 'draft' },
     });
+});
+
+test('planner recalls month, selected view and editorial status without retaining searches or people', async ({
+    mount,
+    page,
+}) => {
+    const workspace = await mount(
+        <SocialPlannerWorkspace {...props} preferenceScope="editor" />,
+    );
+    await page.getByRole('button', { name: 'Sljedeći mjesec' }).click();
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    await page.getByRole('button', { name: 'Filtri', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page
+        .getByRole('listbox')
+        .getByRole('option', { name: 'Za pregled' })
+        .click();
+    await page.getByRole('searchbox').fill('Čili');
+    await page.getByRole('combobox', { name: 'Zaduženje' }).click();
+    await page.getByRole('option', { name: 'Ana' }).click();
+    const settings = await page.evaluate(() =>
+        localStorage.getItem('gredice:social:editor'),
+    );
+    expect(settings).not.toContain('Čili');
+    expect(settings).not.toContain('Ana');
+    expect(JSON.parse(settings ?? '{}')).toMatchObject({
+        view: 'board',
+        month: '2026-04',
+        filters: { status: 'review' },
+    });
+    await workspace.unmount();
+    await mount(<SocialPlannerWorkspace {...props} preferenceScope="editor" />);
+    await expect(page.getByRole('tab', { name: 'Ploča' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+    );
+    await expect(
+        page.getByRole('button', { name: 'Ukloni filtar · Status' }),
+    ).toBeVisible();
+    await expect(page.getByRole('searchbox')).toHaveValue('');
+    await page.getByRole('tab', { name: 'Kalendar' }).click();
+    await expect(page.getByLabel('Mjesec', { exact: true })).toHaveValue(
+        '2026-04',
+    );
+});
+
+test('phone agenda opens on today and offers review directly from the lane selector', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const rows = [
+        ...props.items,
+        {
+            ...sample,
+            id: 'today',
+            title: 'Danas beremo',
+            fields: { ...sample.fields, plannedDate: props.today },
+        },
+    ];
+    await mount(<SocialPlannerWorkspace {...props} items={rows} />);
+    await expect(
+        page.getByRole('button', { name: /Danas beremo/ }),
+    ).toBeInViewport();
+    await expect(page.getByRole('button', { name: /Čili/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /planova 1/ })).toHaveCount(
+        0,
+    );
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    await page.getByLabel('Stupac ploče').selectOption('review');
+    await expect(
+        page.getByRole('region', { name: 'Za pregled' }),
+    ).toBeInViewport({ ratio: 0.75 });
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
 });

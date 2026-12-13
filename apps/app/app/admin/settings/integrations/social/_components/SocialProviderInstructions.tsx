@@ -6,7 +6,7 @@ import {
     credentialOptions,
     socialProviderEnvVar,
 } from '../../../../../../src/social/providers/setupAccess';
-import { socialProviderSetupGuides } from '../../../../../../src/social/providers/setupGuide';
+import { accountSetupGuide } from '../../../../../../src/social/providers/setupGuide';
 import { SetupStepTitle } from '../../_components/SetupStepTitle';
 import { SocialSetupCheck } from './SocialSetupCheck';
 
@@ -16,23 +16,24 @@ export function SocialProviderInstructions({
     destination,
     allowed,
     canCheck,
+    viaBuffer,
 }: {
     provider: SocialProvider;
     accountKey: string;
     destination: string;
     allowed: string;
     canCheck: boolean;
+    viaBuffer: boolean;
 }) {
-    const guide = socialProviderSetupGuides[provider];
+    const guide = accountSetupGuide(provider, viaBuffer);
     const prefix = socialProviderEnvVar(
         provider,
         '',
         accountKey || 'brand-main',
     );
-    const credentials =
-        provider === 'tiktok'
-            ? [['PUBLISH_VIA=buffer', 'BUFFER_API_KEY']]
-            : credentialOptions(provider);
+    const credentials = viaBuffer
+        ? [['PUBLISH_VIA=buffer', 'BUFFER_API_KEY']]
+        : credentialOptions(provider);
     return (
         <Card className="min-w-0 space-y-4 p-4 text-sm wrap-anywhere">
             <SetupStepTitle step={3}>Provjeri postavke slanja</SetupStepTitle>
@@ -100,6 +101,14 @@ export function SocialProviderInstructions({
                             <code className="block">{prefix}ENABLED</code>
                         </div>
                     </div>
+                    {viaBuffer && provider !== 'tiktok' && (
+                        <p>
+                            U ALLOWED_DESTINATIONS spremi oznaku kanala s
+                            prefiksom <code>buffer:</code>. Ako isti račun već
+                            ima ključ na TikToku, umjesto novog ključa postavi{' '}
+                            <code>{prefix}BUFFER_KEY_PROVIDER=tiktok</code>.
+                        </p>
+                    )}
                     {provider === 'tiktok' && (
                         <>
                             <p>

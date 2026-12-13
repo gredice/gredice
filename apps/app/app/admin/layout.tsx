@@ -25,6 +25,7 @@ import {
     getDashboardQuickActionsFromConfig,
     getDefaultDashboardQuickActions,
 } from '../../src/dashboardQuickActions';
+import { loadKnowledgeNavigation } from './knowledge/knowledgeNavigation';
 import { getScheduleUnconfirmedTaskCount } from './schedule/scheduleData';
 
 export const dynamic = 'force-dynamic';
@@ -92,7 +93,11 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
                 <div className="grow bg-secondary/40" data-gredice-admin-shell>
                     <div className="relative h-full min-h-screen">
                         <DesktopNavProvider>
-                            <AdminDesktopFrame>
+                            <AdminDesktopFrame
+                                loadKnowledgeNavigationAction={
+                                    loadKnowledgeNavigation
+                                }
+                            >
                                 <div
                                     className="min-h-full border bg-[var(--admin-page-content-background)] p-3 md:rounded-2xl md:p-4"
                                     data-gredice-admin-content-panel

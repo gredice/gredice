@@ -5,14 +5,13 @@ import type {
 } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
 import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
-import { Chip } from '@gredice/ui/Chip';
-import { Input } from '@gredice/ui/Input';
-import { Add, LayoutGrid, LayoutList, Search } from '@gredice/ui/icons';
-import { SelectItems } from '@gredice/ui/SelectItems';
+import { Add, LayoutGrid, LayoutList } from '@gredice/ui/icons';
 import { useMemo, useState } from 'react';
 import { KnownPages } from '../../../src/KnownPages';
-import { BoardQuickEntry, type QuickEntry } from './BoardQuickEntry';
+import { BoardLanes } from './BoardLanes';
+import type { QuickEntry } from './BoardQuickEntry';
 import { compareCards } from './boardModel';
+import { PlannerToolbar } from './PlannerToolbar';
 import { ProjectForm } from './ProjectForm';
 import { ProjectTask } from './ProjectTask';
 import {
@@ -26,6 +25,7 @@ import {
     projectStatuses,
 } from './projectModel';
 import { useBoardActions } from './useBoardActions';
+import { usePlannerView } from './usePlannerView';
 
 export type ProjectData = {
     items: KnowledgeItem[];
@@ -34,6 +34,7 @@ export type ProjectData = {
     category?: string;
     status?: string;
     scoped?: boolean;
+    preferenceScope?: string;
 };
 type MutationResult =
     | { ok: true; item: KnowledgeItem }
@@ -51,11 +52,11 @@ export function ProjectWorkspace({
     category,
     status,
     scoped,
+    preferenceScope,
     save,
     trash,
     refresh,
 }: ProjectWorkspaceProps) {
-    const [board, setBoard] = useState(true);
     const [draft, setDraft] = useState<KnowledgeSave | null>(null);
     const actions = useBoardActions(sections, (task) =>
         mutate(() => save(task), 'Zadatak je spremljen.'),
@@ -63,13 +64,21 @@ export function ProjectWorkspace({
     const { pending, error } = actions;
     const [notice, setNotice] = useState('');
     const [query, setQuery] = useState('');
-    const [filters, setFilters] = useState<Record<string, string>>(() => {
+    const initialFilters = useMemo(() => {
         const initial: Record<string, string> = {};
         if (category) initial.category = category;
         if (status && projectStatuses.some((o) => o.value === status))
             initial.status = status;
-        return initial;
+        return Object.keys(initial).length ? initial : undefined;
+    }, [category, status]);
+    const { view, filters, collapsed, update, embedded } = usePlannerView({
+        planner: 'project',
+        month: today.slice(0, 7),
+        scope: preferenceScope,
+        initialFilters,
+        statuses: projectStatuses,
     });
+    const board = view === 'board';
     const writable = sections.filter((section) => section.canEdit);
     const rows = useMemo(() => projectRows(items), [items]);
     const visible = filterProjects(rows, filters, query, today);
@@ -170,70 +179,67 @@ export function ProjectWorkspace({
     }
 
     return (
-        <div className="ph-no-capture @container/projects min-w-0 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 className="text-xl font-semibold">Projekti</h1>
-                    {scoped && (
-                        <span className="text-sm text-muted-foreground">
-                            {sections[0]?.name}
-                        </span>
-                    )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    {scoped && (
-                        <Button href={KnownPages.Projects} variant="link">
-                            Svi odjeljci
-                        </Button>
-                    )}
-                    <Button href={KnownPages.Knowledge} variant="outlined">
+        <div className="ph-no-capture min-w-0 space-y-3">
+            {!embedded && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h1 className="text-xl font-semibold">
+                        Projekti
+                        {scoped && (
+                            <span className="text-sm font-normal text-muted-foreground">
+                                {' '}
+                                · {sections[0]?.name}
+                            </span>
+                        )}
+                    </h1>
+                    <Button
+                        href={KnownPages.Knowledge}
+                        variant="link"
+                        size="sm"
+                    >
                         Baza znanja
                     </Button>
-                    {suggestedSection && (
-                        <Button
-                            startDecorator={<Add className="size-4" />}
-                            disabled={pending}
-                            onClick={() => createTask()}
-                        >
-                            Novi projekt
-                        </Button>
-                    )}
                 </div>
-            </div>
-            <div className="grid min-w-0 grid-cols-2 gap-2 @2xl/projects:grid-cols-4 @6xl/projects:grid-cols-8">
-                <div className="col-span-2">
-                    <Input
-                        type="search"
-                        fullWidth
-                        label="Pretraži projekte"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        startDecorator={<Search className="ml-3 size-4" />}
-                    />
-                </div>
-                {filterOptions.map(({ key, label, options }) => (
-                    <SelectItems
-                        key={key}
-                        label={label}
-                        value={filters[key] ?? ''}
-                        items={[{ value: '', label: 'Sve' }, ...options]}
-                        onValueChange={(value) =>
-                            setFilters((previous) => ({
-                                ...previous,
-                                [key]: value,
-                            }))
-                        }
-                    />
-                ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+            )}
+            <PlannerToolbar
+                searchLabel="Pretraži projekte"
+                query={query}
+                onQuery={setQuery}
+                groups={filterOptions}
+                filters={filters}
+                onFilters={(next) => update({ filters: next })}
+                count={`${visible.length} / ${items.length}`}
+                actions={
+                    <>
+                        {scoped && (
+                            <Button
+                                href={KnownPages.Projects}
+                                size="sm"
+                                variant="link"
+                            >
+                                Svi odjeljci
+                            </Button>
+                        )}
+                        {suggestedSection && (
+                            <Button
+                                startDecorator={<Add className="size-4" />}
+                                size="sm"
+                                className="max-md:min-h-11"
+                                disabled={pending}
+                                onClick={() => createTask()}
+                            >
+                                Novi projekt
+                            </Button>
+                        )}
+                    </>
+                }
+            >
                 <ButtonGroup legend="Prikaz projekata">
                     <Button
                         size="sm"
                         className={buttonGroupItemClassName()}
                         variant={board ? 'solid' : 'plain'}
                         aria-pressed={board}
-                        onClick={() => setBoard(true)}
+                        onClick={() => update({ view: 'board' })}
                         startDecorator={<LayoutGrid className="size-4" />}
                     >
                         Ploča
@@ -243,28 +249,13 @@ export function ProjectWorkspace({
                         className={buttonGroupItemClassName()}
                         variant={!board ? 'solid' : 'plain'}
                         aria-pressed={!board}
-                        onClick={() => setBoard(false)}
+                        onClick={() => update({ view: 'list' })}
                         startDecorator={<LayoutList className="size-4" />}
                     >
                         Popis
                     </Button>
                 </ButtonGroup>
-                {(query || Object.values(filters).some(Boolean)) && (
-                    <Button
-                        variant="link"
-                        size="sm"
-                        onClick={() => {
-                            setFilters({});
-                            setQuery('');
-                        }}
-                    >
-                        Očisti filtre
-                    </Button>
-                )}
-                <span className="ml-auto text-sm tabular-nums text-muted-foreground">
-                    {visible.length} / {items.length}
-                </span>
-            </div>
+            </PlannerToolbar>
             <div
                 role="status"
                 className="text-sm text-muted-foreground empty:hidden"
@@ -290,7 +281,7 @@ export function ProjectWorkspace({
                             <Button
                                 variant="link"
                                 onClick={() => {
-                                    setFilters({});
+                                    update({ filters: {} });
                                     setQuery('');
                                 }}
                             >
@@ -300,68 +291,39 @@ export function ProjectWorkspace({
                     )}
                 </div>
             ) : board ? (
-                <div className="grid items-start gap-3 @xl/projects:grid-cols-2 @5xl/projects:grid-cols-4">
-                    {projectStatuses.map((column) => {
-                        const lane = visible
-                            .filter((row) => row.status.value === column.value)
-                            .sort((a, b) => compareCards(a.item, b.item));
-                        const cards = lane.map((row) => row.item);
-                        return (
-                            <section
-                                key={column.value}
-                                aria-label={column.label}
-                                className="min-h-28 min-w-0 rounded-xl bg-muted/50 p-2 data-[plan-over]:ring-2 data-[plan-over]:ring-primary"
-                                {...actions.target(
-                                    'status',
-                                    column.value,
-                                    cards,
-                                )}
-                            >
-                                <h2 className="mb-2 flex items-center gap-2 font-medium">
-                                    <Chip color={column.color}>
-                                        {column.label}
-                                    </Chip>
-                                    <span className="text-sm tabular-nums text-muted-foreground">
-                                        {lane.length}
-                                    </span>
-                                    {suggestedSection && (
-                                        <Button
-                                            type="button"
-                                            className="ml-auto"
-                                            size="sm"
-                                            variant="plain"
-                                            aria-label={`Dodaj zadatak – ${column.label}`}
-                                            onClick={() =>
-                                                createTask(column.value)
-                                            }
-                                            disabled={pending}
-                                        >
-                                            <Add className="size-4" />
-                                        </Button>
-                                    )}
-                                </h2>
-                                {suggestedSection && (
-                                    <BoardQuickEntry
-                                        key={filters.section}
-                                        label={`Brzo dodaj zadatak – ${column.label}`}
-                                        pending={pending}
-                                        destinations={destinations}
-                                        create={(entry) =>
-                                            createTask(
-                                                column.value,
-                                                undefined,
-                                                entry,
-                                            )
-                                        }
-                                    />
-                                )}
-                                <ul className="space-y-2">
-                                    {lane.map((row) => task(row, cards))}
-                                </ul>
-                            </section>
-                        );
-                    })}
-                </div>
+                <BoardLanes
+                    noun="zadatak"
+                    destinations={destinations}
+                    actions={actions}
+                    create={(status, entry) =>
+                        createTask(status, undefined, entry)
+                    }
+                    collapsed={collapsed}
+                    onCollapse={(next) => update({ collapsed: next })}
+                    lanes={projectStatuses
+                        .filter(
+                            (column) =>
+                                !filters.status ||
+                                filters.status === column.value,
+                        )
+                        .map((column) => {
+                            const lane = visible
+                                .filter(
+                                    (row) => row.status.value === column.value,
+                                )
+                                .sort((a, b) => compareCards(a.item, b.item));
+                            const cards = lane.map((row) => row.item);
+                            return {
+                                ...column,
+                                items: cards,
+                                content: (
+                                    <ul className="space-y-2">
+                                        {lane.map((row) => task(row, cards))}
+                                    </ul>
+                                ),
+                            };
+                        })}
+                />
             ) : (
                 <ul aria-label="Zadaci" className="divide-y rounded-lg border">
                     {visible.map((row) => task(row))}

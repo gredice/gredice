@@ -29,6 +29,7 @@ export type SocialAccountActionState =
 
 type NormalizedAccountPayload = {
     id: number | null;
+    route?: string;
     provider: string;
     providerAccountKey: string;
     label: string;
@@ -53,6 +54,7 @@ export function normalizeAccountPayload(
     formData: FormData,
 ): NormalizedAccountPayload {
     return {
+        route: normalizeTrimmed(formData.get('targetChoice')),
         id: normalizeId(formData.get('id')),
         provider: normalizeTrimmed(formData.get('provider')).toLowerCase(),
         providerAccountKey: normalizeTrimmed(
@@ -131,6 +133,7 @@ export function validateAccountPayload(
               provider,
               defaultDestination,
               allowedDestinations,
+              payload.route,
           );
     if (issue) return invalidPayload(issue);
 

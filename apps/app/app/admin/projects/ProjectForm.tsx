@@ -62,7 +62,7 @@ export function ProjectForm({
             }}
             dismissible={!pending}
             title={title}
-            className="ph-no-capture max-w-2xl"
+            className="ph-no-capture max-md:[&_input]:text-base max-md:[&_textarea]:text-base max-md:[&_select]:text-base max-w-2xl"
         >
             <form
                 onSubmit={(event) => {
@@ -219,7 +219,7 @@ export function ProjectForm({
                             {error}
                         </p>
                     )}
-                    <div className="flex flex-wrap items-center justify-end gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 max-md:sticky max-md:bottom-0 max-md:bg-background max-md:py-2 max-md:[&_button]:min-h-11">
                         {id && version !== undefined && !hasChildren && (
                             <ModalConfirm
                                 trigger={

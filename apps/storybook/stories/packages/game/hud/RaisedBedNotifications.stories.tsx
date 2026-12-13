@@ -75,7 +75,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'Each bed shows one card. Swipe, scroll or use the arrow keys to browse its unread photos and actions without dismissing them.',
+                    'Swipe, scroll or use the arrow keys to browse a bed’s unread notifications. The progress marker slides between items and updates instantly with reduced motion.',
             },
         },
     },
@@ -93,7 +93,7 @@ type Story = StoryObj<typeof meta>;
 export const Action: Story = {};
 export const Photo: Story = { args: { notifications: [photo] } };
 export const Gallery: Story = {
-    args: { notifications: [photo, action, canceled] },
+    args: { notifications: [photo, action, note, canceled] },
 };
 export const LongGallery: Story = {
     args: {

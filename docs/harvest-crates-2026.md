@@ -49,7 +49,7 @@ registration also supports already-owned instances.
 
 | Role | sRGB albedo (on screen) |
 | --- | --- |
-| Timber / frame | `#905935` / `#764024`, shared wood |
+| Timber / frame | `#9d6a28` / `#855224`, [shared timber](../GAME_ART.md#timber) |
 | Orange / cream pumpkins | `#98522A` / `#9D9380` (pumpkin `#F0803A` / cream `#F2E4C6`) |
 | Apples / pears | `#922D2C` / `#477E2F` (apple red `#EC3C3A` / leaf green `#6FD040`) |
 | Stems and leaves | `#3E7A2C` (crop leaf `#5FC93A`) |

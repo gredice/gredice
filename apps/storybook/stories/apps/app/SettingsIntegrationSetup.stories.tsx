@@ -10,6 +10,9 @@ function DestinationStep({
     provider: keyof typeof socialProviderSetupGuides;
     initialValue: string;
 }) {
+    const [viaBuffer, setViaBuffer] = useState(
+        initialValue.startsWith('buffer:'),
+    );
     const [values, setValues] = useState({
         defaultDestination: initialValue,
         allowedDestinations: '',
@@ -17,6 +20,14 @@ function DestinationStep({
     return (
         <div className="@container/account max-w-2xl rounded-lg border bg-card wrap-anywhere">
             <SocialDestinationStep
+                viaBuffer={viaBuffer}
+                switchRoute={(buffer) => {
+                    setViaBuffer(buffer);
+                    setValues({
+                        defaultDestination: '',
+                        allowedDestinations: '',
+                    });
+                }}
                 provider={provider}
                 values={values}
                 onChange={(patch) =>
@@ -88,4 +99,11 @@ export const TikTok: Story = {
 };
 export const X: Story = {
     args: { provider: 'x', initialValue: 'https://x.com/gredice' },
+};
+
+export const InstagramBuffer: Story = {
+    args: {
+        provider: 'instagram',
+        initialValue: 'buffer:1234567890abcdef12345678',
+    },
 };

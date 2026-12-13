@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    isValidFilterValue,
+    matchesGroup,
+    parseGroup,
+    TIME_FILTER_OPTIONS,
+} from '@gredice/ui/TableFilter/model';
+import {
+    applyView,
     filterQuery,
+    normalizeLegacyDate,
     readFilters,
+    viewValues,
 } from '../../components/shared/filters/filterQuery.ts';
 import { recordSearch } from './recordSearch.ts';
 import { getTimeFilterRange, inTimeFilterRange } from './timeFilters.ts';
@@ -107,4 +116,94 @@ test('account lookup matches an additional member, account ID, username and role
     assert.ok(
         recordSearch('a1').matchesAccount({ id: 'A1', accountUsers: [] }),
     );
+});
+
+test('view links normalize defaults, drop unrelated values, and restore only owned state', () => {
+    const fields = [TIME_FILTER_OPTIONS];
+    const params = new URLSearchParams(
+        'q=Ana&sort=date&direction=asc&page=3&cursor=older&tab=1&tab=2',
+    );
+    const values = viewValues(params, fields, { from: 'last-14-days' }, false);
+    assert.deepEqual(values, {
+        from: 'last-14-days',
+        sort: 'date',
+        direction: 'asc',
+    });
+    const restored = applyView(params, fields, { name: 'Dva tjedna', values });
+    assert.equal(
+        restored?.toString(),
+        'tab=1&tab=2&from=last-14-days&sort=date&direction=asc',
+    );
+    assert.equal(
+        applyView(params, fields, {
+            name: 'Staro',
+            values: { unrecognized: 'true' },
+        }),
+        null,
+    );
+    const legacy = normalizeLegacyDate(
+        new URLSearchParams('date=slot&from=today&q=A'),
+    );
+    assert.equal(legacy.get('legacySlot'), 'today');
+    assert.equal(legacy.get('from'), 'all');
+    assert.equal(legacy.get('q'), 'A');
+});
+
+test('relative appointments include today and six more Zagreb days spanning DST', () => {
+    const now = new Date('2026-03-28T15:00:00Z');
+    assert.deepEqual(getTimeFilterRange('tomorrow', now), {
+        fromDate: new Date('2026-03-28T23:00:00Z'),
+        toDate: new Date('2026-03-29T21:59:59.999Z'),
+    });
+    assert.deepEqual(getTimeFilterRange('next-7-days', now), {
+        fromDate: new Date('2026-03-27T23:00:00Z'),
+        toDate: new Date('2026-04-03T21:59:59.999Z'),
+    });
+    for (const period of [
+        '2026-02-29..2026-03-01',
+        '2026-10-30..2026-10-29',
+        '2026-10-30..9999-12-31',
+    ])
+        assert.equal(isValidFilterValue(TIME_FILTER_OPTIONS, period), false);
+});
+
+test('advanced rules reject unknown, malformed, too deep or overlong expressions without dropping branches', () => {
+    const fields = [TIME_FILTER_OPTIONS];
+    const rule = { key: 'from', value: 'today' };
+    const group = { join: 'and', rules: [rule] };
+    const nested = { join: 'or', rules: [group, rule] };
+    const parsed = parseGroup(JSON.stringify(nested), fields);
+    assert.ok(parsed);
+    assert.ok(
+        matchesGroup(
+            parsed,
+            (key, value) => key === 'from' && value === 'today',
+        ),
+    );
+    for (const invalid of [
+        { ...group, rules: [] },
+        { join: 'not', rules: [rule] },
+        { ...group, rules: [rule, { key: 'gone', value: '42' }] },
+        { ...group, rules: Array(13).fill(rule) },
+        { ...group, rules: [{ ...group, rules: [nested] }] },
+        { ...group, rules: [{ ...rule, value: 'all' }] },
+    ])
+        assert.equal(parseGroup(JSON.stringify(invalid), fields), null);
+});
+
+test('multi-role and excluded roles are checked against the member matching the search', () => {
+    const account = {
+        id: 'a',
+        accountUsers: ['admin', 'farmer'].map((role, index) => ({
+            user: {
+                id: String(index),
+                userName: ['Ana', 'Ivo'][index],
+                role,
+                displayName: null,
+            },
+        })),
+    };
+    assert.ok(recordSearch('Ivo', 'driver,farmer').matchesAccount(account));
+    assert.ok(!recordSearch('Ana', 'driver,farmer').matchesAccount(account));
+    assert.ok(!recordSearch('Ivo', '!farmer').matchesAccount(account));
 });

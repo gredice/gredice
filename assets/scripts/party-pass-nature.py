@@ -417,11 +417,12 @@ def lerp(a, b, t):
 PINE_TINT = (0.3384, 0.2224, 0.0348)
 PINE_FOLIAGE_UV = (0.03516, 0.79297)
 PINE_TRUNK_UV = (0.23828, 0.91797)
+# The scallops add 8.5% to the rim radius: 0.4 becomes 0.434 in the game.
 # (rim radius, rim height, top height, top radius, lobes, lobe phase)
 PINE_TIERS = [
-    (0.5, 0.3, 1.02, 0.13, 8, 0.0),
-    (0.41, 0.76, 1.46, 0.1, 6, 0.5),
-    (0.31, 1.2, 2.08, 0.0, 6, 0.0),
+    (0.4, 0.3, 1.02, 0.104, 8, 0.0),
+    (0.328, 0.76, 1.46, 0.08, 6, 0.5),
+    (0.248, 1.2, 2.08, 0.0, 6, 0.0),
 ]
 
 
@@ -1260,40 +1261,6 @@ def restyle_sunflower():
 
 
 # -------------------------------------------------------------- stake, seed
-# The shared wood profile (assets/apply-bridge-wood-palette.py): the
-# walkway's warm plank, copied input by input like that script does.
-SHARED_WOOD_SOURCE = ("WoodenWalkway.blend", "Material.WoodenWalkway.WarmWood")
-SHARED_WOOD_INPUTS = (
-    "Base Color",
-    "Metallic",
-    "Roughness",
-    "IOR",
-    "Specular IOR Level",
-    "Coat Weight",
-    "Coat Roughness",
-    "Emission Color",
-    "Emission Strength",
-    "Alpha",
-)
-
-
-def shared_wood_material(name):
-    """A material named `name` with the shared wood profile."""
-    file_name, source_name = SHARED_WOOD_SOURCE
-    with bpy.data.libraries.load(str(ASSETS_DIR / file_name), link=False) as (source, target):
-        target.materials = [source_name]
-    reference = target.materials[0]
-    material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    shader = ps.principled(material)
-    reference_shader = ps.principled(reference)
-    for link in list(shader.inputs["Base Color"].links):
-        material.node_tree.links.remove(link)
-    for input_name in SHARED_WOOD_INPUTS:
-        shader.inputs[input_name].default_value = reference_shader.inputs[input_name].default_value
-    bpy.data.materials.remove(reference)
-    return material
-
-
 def restyle_stick():
     """Plant stake, exactly one metre tall (raisedBedDimensions.ts).
 
@@ -1305,7 +1272,9 @@ def restyle_stick():
     revolve(bm, [(0.0, 0.0), (0.017, 0.0), (0.017, 0.972), (0.0125, 0.992), (0.0, 1.0)], 8)
     write_world(obj, bm)
     obj.data.materials.clear()
-    obj.data.materials.append(shared_wood_material("Material.Planks"))
+    name = "Material.Planks"
+    obj.data.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name))
+    ps.apply_timber_palette("Stick")
 
 
 def restyle_seed():

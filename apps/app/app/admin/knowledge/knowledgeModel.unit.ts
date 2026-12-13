@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    adminKnowledgePath,
     ancestors,
     checkedBody,
     fileUrl,
@@ -11,6 +12,7 @@ import {
     type Summary,
     safeRelatedPath,
 } from './knowledgeModel';
+import { blankKnowledgePage, newKnowledgePage } from './knowledgeNewPage';
 
 function row(id: string, parentId: string | null): Summary {
     return {
@@ -66,6 +68,100 @@ test('related links keep application records local', () => {
         ['test'],
     ])
         assert.equal(safeRelatedPath(url), '');
+});
+
+test('shared Knowledge links keep the same destination in the admin sidebar', () => {
+    const id = 'ac143cf1-7a95-45d7-89fa-01178653c001';
+    assert.equal(adminKnowledgePath({}), '/admin/knowledge');
+    assert.equal(
+        adminKnowledgePath({ view: 'inbox', section: id }),
+        `/admin/knowledge?view=inbox&section=${id}`,
+    );
+    assert.equal(adminKnowledgePath({}, id), `/admin/knowledge/${id}`);
+    const target = adminKnowledgePath(
+        {
+            dbView: 'Berba & plan #2',
+            comment: id,
+            mention: 'me',
+            edit: ['1', ''],
+            missing: undefined,
+        },
+        id,
+    );
+    assert.ok(target);
+    const url = new URL(target, 'https://example.test');
+    assert.equal(url.pathname, `/admin/knowledge/${id}`);
+    assert.equal(url.hash, '');
+    assert.deepEqual(
+        [...url.searchParams],
+        [
+            ['dbView', 'Berba & plan #2'],
+            ['comment', id],
+            ['mention', 'me'],
+            ['edit', '1'],
+            ['edit', ''],
+        ],
+    );
+    for (const invalid of ['', '..', '../settings', 'x?a=b', `${id}#fragment`])
+        assert.equal(adminKnowledgePath({}, invalid), null);
+});
+
+test('new page routes preserve hierarchy and related records only in writable spaces', () => {
+    const section = {
+        id: 'test',
+        name: 'Upute',
+        canEdit: true,
+        canManage: false,
+        restricted: true,
+    };
+    const parent = row('seed', null);
+    const url = new URL(
+        newKnowledgePage({
+            sectionId: section.id,
+            base: '/admin/knowledge',
+            parentId: parent.id,
+            related: '/admin/raised-beds/34',
+        }),
+        'https://example.test',
+    );
+    const id = url.pathname.split('/').pop();
+    assert.ok(id);
+    assert.equal(url.pathname, `/admin/knowledge/${id}`);
+    const query = Object.fromEntries(url.searchParams);
+    const detail = blankKnowledgePage(id, query, [section], [parent]);
+    assert.equal(detail?.item.version, 0);
+    assert.equal(detail?.item.title, '');
+    assert.equal(detail?.item.parentId, parent.id);
+    assert.equal(detail?.item.body, '[Povezani zapis](/admin/raised-beds/34)');
+    assert.equal(
+        blankKnowledgePage(
+            id,
+            query,
+            [{ ...section, canEdit: false }],
+            [parent],
+        ),
+        null,
+    );
+    assert.equal(
+        blankKnowledgePage(
+            id,
+            query,
+            [section],
+            [{ ...parent, sectionId: 'other' }],
+        ),
+        null,
+    );
+    assert.equal(blankKnowledgePage(id, query, [section], []), null);
+    assert.equal(
+        blankKnowledgePage(
+            id,
+            { ...query, new: undefined },
+            [section],
+            [parent],
+        ),
+        null,
+    );
+    assert.equal(blankKnowledgePage('bad', query, [section], [parent]), null);
 });
 
 test('a nested checkbox changes only its own marker', () => {

@@ -2,29 +2,35 @@
 
 import {
     type FilterOption,
-    TIME_FILTER_OPTIONS as timeOptions,
+    TIME_FILTER_OPTIONS,
     TableFilter as UiTableFilter,
 } from '@gredice/ui/TableFilter';
+import { isValidFilterValue, parseGroup } from '@gredice/ui/TableFilter/model';
 import type { Route } from 'next';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { filterQuery, readFilters } from './filterQuery';
+import { useState, useTransition } from 'react';
+import { FilterViews } from './FilterViews';
+import {
+    applyView,
+    type FilterView,
+    filterQuery,
+    normalizeLegacyDate,
+    readFilters,
+    sameValues,
+    viewValues,
+} from './filterQuery';
 
-export type { FilterOption };
-export const TIME_FILTER_OPTIONS: FilterOption = {
-    ...timeOptions,
-    label: 'Razdoblje',
-    activeLabel: null,
-    options: timeOptions.options.map((option) => ({
-        ...option,
-        value: option.value || 'all',
-    })),
-};
+export { type FilterOption, TIME_FILTER_OPTIONS };
 
 export interface TableFilterProps {
     filters: FilterOption[];
     className?: string;
     defaultValues?: Record<string, string>;
     onFiltersChange?: (filters: Record<string, string>) => void;
+    presets?: FilterView[];
+    advanced?: boolean;
+    legacyDate?: boolean;
+    resultCount?: number;
 }
 
 export function TableFilter({
@@ -32,50 +38,106 @@ export function TableFilter({
     defaultValues = {},
     onFiltersChange,
     className,
+    presets = [],
+    advanced,
+    legacyDate,
+    resultCount,
 }: TableFilterProps) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const pathname = usePathname();
-    const currentFilters = readFilters(filters, defaultValues, searchParams);
+    const [pending, startTransition] = useTransition();
+    const [retry, setRetry] = useState<URLSearchParams>();
+    const raw = new URLSearchParams(searchParams.toString());
+    const params = legacyDate ? normalizeLegacyDate(raw) : raw;
+    const fields: FilterOption[] = advanced
+        ? [...filters, { key: 'rules', label: 'Grupa', options: [] }]
+        : filters;
+    const currentFilters = readFilters(fields, defaultValues, params);
+    const defaults = readFilters(fields, defaultValues, new URLSearchParams());
 
-    function update(changes: Record<string, string> | 'reset') {
-        const params = filterQuery(searchParams.toString(), filters, changes);
-        router.push(`${pathname}${params.size ? `?${params}` : ''}` as Route, {
-            scroll: false,
+    function navigate(next: URLSearchParams) {
+        setRetry(undefined);
+        startTransition(() => {
+            try {
+                router.push(
+                    `${pathname}${next.size ? `?${next}` : ''}` as Route,
+                    { scroll: false },
+                );
+                onFiltersChange?.(readFilters(fields, defaultValues, next));
+            } catch {
+                setRetry(next);
+            }
         });
-        onFiltersChange?.(readFilters(filters, defaultValues, params));
     }
-
-    const choices = filters.map((filter) => {
-        const value = currentFilters[filter.key];
-        if (
-            filter.key !== 'from' ||
-            !value ||
-            !/^\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/.test(value)
-        )
-            return filter;
-        const label = value
-            .split('..')
-            .map((date) => `${date.split('-').reverse().join('.')}.`)
-            .join(' – ');
-        return { ...filter, options: [{ value, label }, ...filter.options] };
-    });
-
+    function update(changes: Record<string, string> | 'reset') {
+        navigate(filterQuery(params.toString(), fields, changes));
+    }
+    const canSave =
+        filters.every((field) =>
+            isValidFilterValue(field, currentFilters[field.key] ?? ''),
+        ) &&
+        (!currentFilters.rules || !!parseGroup(currentFilters.rules, filters));
     return (
-        <UiTableFilter
-            filters={choices}
-            currentFilters={currentFilters}
-            onFilterChange={(key, value) => update({ [key]: value })}
-            onApply={update}
-            onClearAll={() =>
-                update(Object.fromEntries(filters.map(({ key }) => [key, ''])))
-            }
-            onReset={
-                Object.values(defaultValues).some(Boolean)
-                    ? () => update('reset')
-                    : undefined
-            }
-            className={className}
-        />
+        <div className={`min-w-0 flex-col gap-1 ${className ?? 'flex'}`}>
+            <FilterViews
+                key={pathname}
+                path={pathname}
+                values={viewValues(params, fields, defaultValues)}
+                canSave={canSave}
+                presets={presets.map((view) => ({
+                    ...view,
+                    values: { ...defaults, ...view.values },
+                }))}
+                onSelect={(view) => {
+                    const next = applyView(params, fields, view);
+                    if (
+                        !next ||
+                        filters.some(
+                            (field) =>
+                                !field.lookup &&
+                                !isValidFilterValue(
+                                    field,
+                                    view.values[field.key] ?? '',
+                                ),
+                        ) ||
+                        (view.values.rules &&
+                            !parseGroup(view.values.rules, filters))
+                    )
+                        return false;
+                    navigate(next);
+                    return true;
+                }}
+            />
+            <UiTableFilter
+                filters={filters}
+                currentFilters={currentFilters}
+                onFilterChange={(key, value) => update({ [key]: value })}
+                onApply={update}
+                onClearAll={() =>
+                    update(
+                        Object.fromEntries(fields.map(({ key }) => [key, ''])),
+                    )
+                }
+                onReset={
+                    !sameValues(defaults, currentFilters)
+                        ? () => update('reset')
+                        : undefined
+                }
+                pending={pending}
+                resultCount={resultCount}
+                advanced={advanced}
+                className="flex"
+            />
+            {retry && (
+                <button
+                    type="button"
+                    className="text-sm text-destructive underline"
+                    onClick={() => navigate(retry)}
+                >
+                    Ažuriranje nije uspjelo. Pokušaj ponovno
+                </button>
+            )}
+        </div>
     );
 }

@@ -381,12 +381,11 @@ options.
   names changed. Four parts of the old can (`WateringCan_Base_Ring`,
   `WateringCan_Fill_Rim`, `WateringCan_Spout` and `WateringCan_Handle`) are
   now shapes of the zinc body, and `WateringCan_Handle_Grip` is new. The
-  pivot, the spout along +X and the draw scale of 0.35 stay as they were,
-  and the base sits on the floor.
-- In the game it is about 1.07 long, 0.40 wide and 0.72 high, down from
-  1.25 long, and keeps its contact shadow. It is still longer than the
-  0.9 × 0.9 of a 1×1 prop; that overhang is open decision 6 in
-  [docs/game-party-style.md](./docs/game-party-style.md).
+  spout points along +X and the draw scale stays at 0.35.
+- The whole silhouette, from the back of the handle to the brass rose,
+  is centred on the tile pivot. It measures 0.88 × 0.33 units and stands
+  0.59 high. The drum sits on the floor with its contact shadow 0.21 units
+  behind the pivot along −X.
 - 2,616 triangles, down from 2,892.
 - `restyle_watering_can` in `assets/scripts/party-pass-props.py` builds it,
   modelled in game units.
@@ -417,7 +416,9 @@ Colour roles, as the sRGB colour a sunlit face shows on screen:
 | Path | `#e0a765` | 0.8 |
 | Terrain soil body | `#b9693a` | 0.8 |
 | Bed soil | `#8f5530` | 0.85 |
-| Timber, light and dark | `#f2a53a`, `#dc8427` | 0.55 |
+| Timber, light | `#f2a53a` | 0.55 |
+| Timber, default plank | `#dc8427` | 0.55 |
+| Timber, deep accent | `#9c5424` | 0.55 |
 | Trunk | `#b56a3c` | 0.6 |
 | Canopy, base and highlight | `#43b93a`, `#6fd040` | 0.55 |
 | Moss | `#78cc58` | 0.6 |
@@ -491,12 +492,32 @@ Summer uses the base roles. Wood keeps its shared wood profiles in every
 season. The two glow roles give the colour the glowing part shows by day and,
 separately, its emissive colour.
 
-Timber in the game uses a few shared wood profiles: the default plank
-(`Material.WoodenWalkway.WarmWood`), three bridge woods and the dog house's
-own tones. `assets/apply-bridge-wood-palette.py` keeps them in sync and
-`timberAssetPalette.unit.ts` checks them. The default plank sits between the
-old red-brown and the timber row above. Change a profile as a whole, never
-per prop.
+### Timber
+
+Use the same golden timber in every season (#5919). All three roles are
+satin, with roughness 0.55 and metalness 0. Most props need only the
+default plank. Use the other tones to distinguish parts at garden zoom.
+
+| Role in `party_style.py` | sRGB albedo | Use |
+| --- | --- | --- |
+| `timber_dark` | `#855224` | Default plank for raised beds, fences, posts, animal homes and tools |
+| `timber_light` | `#9d6a28` | Alternating boards, crate slats, sign boards and trim |
+| `timber_deep` | `#5f3723` | Bridge stringers, bench supports, pegs and fasteners |
+
+Deep timber uses the walkway peg colour. A sunlit face has HSV value 0.61,
+above the 0.55 floor. Both the bridge and the bench keep their three tones.
+The dog house uses the shared planks and trim, with the same doorway shadow
+as the other animal homes. Bark, fresh end grain and mulch have their own
+roles. Avatar wood keeps the portrait hues and uses the same satin finish.
+
+Assign solid timber slots in `assets/timber-materials.json`. The Blender
+passes and `assets/apply-bridge-wood-palette.py` read that map. The latter
+updates existing sources without rebuilding their meshes, or checks them
+with `-- --check`. For mixed vertex colours, use the same roles in the
+autumn and harvest passes. Re-export affected models, refresh their cache
+versions, block images and release manifests. `timberAssetPalette.unit.ts`
+checks the exported slots against the walkway, the runtime palette in
+`woodPalette.ts` and the sunlit colours above.
 
 ## Textures
 

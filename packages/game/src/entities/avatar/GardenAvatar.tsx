@@ -1,5 +1,5 @@
 import { Html, PerspectiveCamera } from '@react-three/drei';
-import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
+import { type ThreeEvent, useThree } from '@react-three/fiber';
 import {
     type RefObject,
     useCallback,
@@ -21,8 +21,8 @@ import {
     Vector3,
 } from 'three';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
-import { avatarStrideLength } from '../../audio/leafStepState';
-import { useAvatarLeafCrunch } from '../../audio/useAvatarLeafCrunch';
+import { avatarStrideLength } from '../../audio/footstepState';
+import { useAvatarFootsteps } from '../../audio/useAvatarFootsteps';
 import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInteractionResolver';
 import type { GameAssetName } from '../../data/models';
 import { useBlockData } from '../../hooks/useBlockData';
@@ -38,6 +38,7 @@ import {
     useSceneTimeInvalidation,
     useSceneWallClockTimeReader,
 } from '../../scene/SceneTime';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useSnowFootsteps } from '../../snow/SnowFootprints';
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
@@ -642,7 +643,7 @@ function GardenAvatarCamera({
         camera.updateMatrixWorld();
     }, []);
 
-    useFrame(
+    useSceneFrameJob(
         (_, frameDelta) => {
             const actor = actorRef.current;
             const camera = cameraRef.current;
@@ -831,7 +832,7 @@ function WornGardenAvatar({
     const { data: blockData } = useBlockData();
     const gameStateStore = useGameStateStore();
     const { track } = useGameAnalytics();
-    const leafCrunch = useAvatarLeafCrunch(roamSeed);
+    const footsteps = useAvatarFootsteps(roamSeed);
     const snowStep = useSnowFootsteps('boot');
     const view = useGameState((state) => state.gardenAvatarView);
     const collisionDebugVisible = useGameState(
@@ -1680,7 +1681,7 @@ function WornGardenAvatar({
     useSceneFrame(({ elapsed: frameElapsed }, frameDelta) => {
         const actor = actorRef.current;
         if (!actor?.visible) {
-            leafCrunch.reset();
+            footsteps.reset();
             return;
         }
         const delta = Math.min(frameDelta, 0.05);
@@ -2252,7 +2253,7 @@ function WornGardenAvatar({
             grounded:
                 groundedRef.current && !mountedBoatRef.current && !seatPose,
         };
-        leafCrunch.update(step);
+        footsteps.update(step);
         if (model.rig.kind === 'figure') snowStep(step);
 
         gaitAmountRef.current = MathUtils.damp(

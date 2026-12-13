@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { SelectSocialPost } from '@gredice/storage';
+import {
+    copiedMedia,
+    initialChannels,
+    manualChannel,
+    resolveChannel,
+} from './composerModel';
+import {
+    type PublishingAccount,
+    publishingAccount,
+    publishingFeed,
+} from './publishingModel';
+
+const start = new Date('2026-03-20T08:00:00Z');
+const later = new Date('2026-03-21T08:00:00Z');
+const account = publishingAccount({
+    id: 1,
+    provider: 'tiktok',
+    providerAccountKey: 'gredice',
+    label: 'Gredice',
+    handle: '@gredice',
+    status: 'active',
+    defaultDestination: '@gredice',
+    allowedDestinations: null,
+    externalAccountId: null,
+    credentialReference: 'private',
+    providerMetadata: null,
+    createdAt: start,
+    updatedAt: start,
+});
+const queued: SelectSocialPost = {
+    id: 1,
+    provider: account.provider,
+    providerAccountKey: account.providerAccountKey,
+    destination: '@gredice',
+    postType: 'video',
+    status: 'queued',
+    title: null,
+    body: 'Berba',
+    url: null,
+    mediaUrls: null,
+    providerSubmissionId: null,
+    providerPermalink: null,
+    providerMetadata: { private: true },
+    failureCode: null,
+    failureMessage: null,
+    failureMetadata: null,
+    scheduledAt: null,
+    queuedAt: start,
+    submittedAt: null,
+    publishedAt: null,
+    canceledAt: null,
+    createdAt: start,
+    updatedAt: start,
+};
+
+test('a sole channel is selected unless it would hide manual destinations', () => {
+    const feed = publishingFeed([account], [queued], {});
+    assert.equal(feed.account?.id, account.id);
+    assert.ok(!('credentialReference' in account));
+    assert.ok(!('providerMetadata' in feed.posts[0]));
+
+    const posts: SelectSocialPost[] = [
+        queued,
+        { ...queued, id: 2, provider: 'instagram' },
+        { ...queued, id: 3, providerAccountKey: 'other' },
+    ];
+    assert.equal(publishingFeed([account], posts, {}).posts.length, 3);
+    const channel = publishingFeed([account], posts, { account: '1' });
+    assert.deepEqual(
+        channel.posts.map((post) => post.id),
+        [1],
+    );
+    assert.equal(channel.tabs.find((tab) => tab.key === 'all')?.count, 1);
+});
+
+test('queue includes older posts and shows upcoming times in order before pagination', () => {
+    const history: SelectSocialPost[] = Array.from(
+        { length: 21 },
+        (_, index) => ({
+            ...queued,
+            id: 23 - index,
+            status: 'published',
+            createdAt: later,
+            publishedAt: new Date(later.getTime() + index * 1000),
+        }),
+    );
+    const posts: SelectSocialPost[] = [
+        ...history,
+        { ...queued, status: 'scheduled', scheduledAt: later },
+        { ...queued, id: 2 },
+    ];
+    const queue = publishingFeed([account], posts, {});
+    assert.deepEqual(
+        queue.posts.map((post) => post.id),
+        [2, 1],
+    );
+    assert.equal(queue.tabs.find((tab) => tab.key === 'sent')?.count, 21);
+    const page = publishingFeed([account], posts, { view: 'sent', page: '2' });
+    assert.equal(page.pages, 2);
+    assert.deepEqual(
+        page.posts.map((post) => post.id),
+        [23],
+    );
+});
+
+test('sent mixes submitted and published by actual delivery time, keeping failures separate', () => {
+    const posts: SelectSocialPost[] = [
+        { ...queued, id: 2, status: 'submitted', submittedAt: start },
+        { ...queued, id: 1, status: 'published', publishedAt: later },
+        { ...queued, id: 3, status: 'failed' },
+        { ...queued, id: 4, status: 'canceled' },
+    ];
+    const ids = (view: string) =>
+        publishingFeed([account], posts, { view }).posts.map((post) => post.id);
+    assert.deepEqual(ids('sent'), [1, 2]);
+    assert.deepEqual(ids('failed'), [3]);
+    assert.deepEqual(ids('queue'), []);
+    assert.equal(ids('all').length, 4);
+});
+
+const instagram: PublishingAccount = {
+    ...account,
+    id: 2,
+    provider: 'instagram',
+    defaultDestination: null,
+    allowedDestinations: [null, '', '12345'],
+};
+const photo = 'https://example.com/berba.jpg';
+const secondPhoto = 'https://example.com/vrt.jpg';
+const video = 'https://example.com/vrt.MP4?version=1';
+
+test('a planner channel takes precedence over the feed and never guesses between accounts', () => {
+    const [single] = initialChannels([account, instagram], account, {
+        provider: 'instagram',
+        postType: 'image',
+        caption: 'Berba',
+    });
+    assert.equal(single.accountId, instagram.id);
+    assert.equal(single.destination, '12345');
+
+    const channels = initialChannels(
+        [
+            account,
+            instagram,
+            { ...instagram, id: 3, providerAccountKey: 'vrt' },
+        ],
+        instagram,
+        {
+            provider: 'instagram',
+            providers: ['instagram', 'tiktok', 'facebook'],
+            postType: 'image',
+            caption: 'Berba',
+        },
+    );
+    assert.deepEqual(
+        channels.map((draft) => draft.provider),
+        ['instagram', 'tiktok', 'facebook'],
+    );
+    assert.equal(new Set(channels.map((draft) => draft.id)).size, 3);
+    const [ambiguous, matched, manual] = channels;
+    assert.equal(ambiguous.accountId, undefined);
+    assert.equal(ambiguous.chooseAccount, true);
+    assert.ok(resolveChannel(ambiguous, [photo], '').issue);
+    assert.equal(matched.accountId, account.id);
+    assert.equal(manual.accountId, undefined);
+    assert.equal(manual.destination, '');
+    assert.ok(resolveChannel(manual, [photo], '').issue);
+});
+
+test('a copy keeps the original destination and ordered media without delivery state', () => {
+    const [post] = publishingFeed(
+        [account],
+        [
+            {
+                ...queued,
+                status: 'published',
+                destination: '@vrt',
+                postType: 'carousel',
+                mediaUrls: [
+                    { url: photo },
+                    null,
+                    { url: 1 },
+                    { url: secondPhoto },
+                ],
+                providerPermalink: 'https://example.com/published',
+                publishedAt: later,
+            },
+        ],
+        { view: 'sent' },
+    ).posts;
+    assert.equal(copiedMedia(post), [photo, secondPhoto].join('\n'));
+    assert.equal(copiedMedia({ ...post, mediaUrls: null }), '');
+    const [copy] = initialChannels(
+        [account, instagram],
+        instagram,
+        undefined,
+        post,
+    );
+    assert.notEqual(copy.id, String(post.id));
+    assert.deepEqual(copy, {
+        id: copy.id,
+        accountId: account.id,
+        provider: post.provider,
+        providerAccountKey: post.providerAccountKey,
+        destination: '@vrt',
+        postType: 'carousel',
+    });
+    const [manual] = initialChannels([instagram], instagram, undefined, post);
+    assert.equal(manual.accountId, undefined);
+    assert.equal(manual.providerAccountKey, post.providerAccountKey);
+    assert.equal(manual.destination, post.destination);
+});
+
+test('automatic formats use provider capabilities and the media supplied', () => {
+    const facebook = { ...manualChannel('facebook'), destination: '12345' };
+    const link = 'https://example.com';
+    assert.equal(resolveChannel(facebook, [], '').target.postType, 'text');
+    assert.equal(resolveChannel(facebook, [], link).target.postType, 'link');
+    assert.equal(
+        resolveChannel(facebook, [photo], link).target.postType,
+        'image',
+    );
+    assert.equal(
+        resolveChannel(facebook, [video], '').target.postType,
+        'video',
+    );
+    const carousel = resolveChannel(facebook, [photo, secondPhoto], '');
+    assert.equal(carousel.target.postType, 'carousel');
+    assert.equal(carousel.target.mediaUrls, undefined);
+    assert.deepEqual(carousel.attachments, [photo, secondPhoto]);
+    const [draft] = initialChannels([instagram]);
+    assert.ok(resolveChannel(draft, [], '').issue);
+    assert.equal(
+        resolveChannel(draft, [photo, video], '').target.postType,
+        'carousel',
+    );
+});
+
+test('channels without mixed carousels infer the format from the chosen attachment', () => {
+    const image = `${photo}?ref=video.mp4`;
+    for (const channel of [
+        manualChannel('x'),
+        manualChannel('facebook'),
+        manualChannel('tiktok'),
+    ]) {
+        const draft = { ...channel, destination: '12345' };
+        assert.ok(resolveChannel(draft, [image, video], '').issue);
+        const movie = resolveChannel(
+            { ...draft, mediaUrl: video },
+            [image, video],
+            '',
+        );
+        assert.equal(movie.issue, undefined);
+        assert.equal(movie.target.postType, 'video');
+        assert.equal(movie.target.mediaUrls, video);
+        const still = resolveChannel(
+            { ...draft, mediaUrl: image },
+            [video, image],
+            '',
+        );
+        assert.equal(still.issue, undefined);
+        assert.equal(still.target.postType, 'image');
+        assert.equal(still.target.mediaUrls, image);
+    }
+});
+
+test('a single-media channel requires a current selection from the shared attachments', () => {
+    const draft = {
+        ...manualChannel('linkedin'),
+        destination: 'urn:li:organization:1234',
+    };
+    const media = [photo, secondPhoto];
+    assert.equal(resolveChannel(draft, media, '').chooseMedia, true);
+    assert.ok(resolveChannel(draft, media, '').issue);
+    assert.ok(resolveChannel({ ...draft, mediaUrl: video }, media, '').issue);
+    const chosen = resolveChannel(
+        { ...draft, mediaUrl: secondPhoto },
+        media,
+        '',
+    );
+    assert.equal(chosen.issue, undefined);
+    assert.deepEqual(chosen.attachments, [secondPhoto]);
+    assert.equal(chosen.target.mediaUrls, secondPhoto);
+});
+
+test('text and link channels exclude shared media and preserve explicit caption overrides', () => {
+    const draft = { ...manualChannel('reddit'), destination: 'gardening' };
+    const text = resolveChannel(draft, [photo, video], '');
+    assert.equal(text.target.postType, 'text');
+    assert.equal(text.target.body, undefined);
+    assert.equal(text.target.mediaUrls, '');
+    assert.deepEqual(text.attachments, []);
+    assert.equal(text.issue, undefined);
+    for (const body of ['Berba na Redditu', '']) {
+        const link = resolveChannel(
+            { ...draft, postType: 'link', body },
+            [photo],
+            'https://example.com',
+        );
+        assert.equal(link.target.postType, 'link');
+        assert.equal(link.target.body, body);
+        assert.equal(link.target.mediaUrls, '');
+        assert.deepEqual(link.attachments, []);
+    }
+});

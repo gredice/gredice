@@ -1,92 +1,77 @@
 'use client';
+
 import { type KnowledgeView, viewTypes } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
-import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
 import { Input } from '@gredice/ui/Input';
-import { Add } from '@gredice/ui/icons';
+import { Add, LayoutGrid } from '@gredice/ui/icons';
+import { DropdownMenuItem } from '@gredice/ui/Menu';
 import { Modal } from '@gredice/ui/Modal';
 import { SelectItems } from '@gredice/ui/SelectItems';
+import { SplitButton } from '@gredice/ui/SplitButton';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useContext, useState, useTransition } from 'react';
 import { saveKnowledge } from './actions';
 import { defaultDatabase, viewLabels } from './databaseModel';
-import {
-    knowledgeLink,
-    knowledgeTemplates,
-    safeRelatedPath,
-} from './knowledgeModel';
+import { KnowledgeCreation } from './knowledgeCreation';
+import { flushKnowledgeDrafts } from './knowledgeDrafts';
+import { knowledgeLink, safeRelatedPath } from './knowledgeModel';
 
 export function KnowledgeCreate({
     sectionId,
     base,
     parentId = null,
     related,
-    openChild = false,
-    onClose,
 }: {
     sectionId: string;
     base: '/knowledge' | '/admin/knowledge';
     parentId?: string | null;
     related?: string;
-    openChild?: boolean;
-    onClose?: () => void;
 }) {
-    const [open, setOpen] = useState(openChild);
-    function close() {
-        setOpen(false);
-        onClose?.();
-    }
-    const [template, setTemplate] = useState('0');
-    const [database, setDatabase] = useState(false);
+    const create = useContext(KnowledgeCreation);
+    const [open, setOpen] = useState(false);
     const [view, setView] = useState<KnowledgeView['type']>('table');
     const [pending, start] = useTransition();
     const [error, setError] = useState('');
     const router = useRouter();
     return (
         <>
-            {!openChild && (
-                <>
-                    <Button
-                        size="sm"
-                        startDecorator={<Add className="size-4" />}
-                        onClick={() => {
-                            setDatabase(false);
+            <SplitButton
+                size="sm"
+                variant={parentId ? 'outlined' : 'solid'}
+                startDecorator={<Add className="size-4" />}
+                onClick={() => void create?.(parentId)}
+                aria-keyshortcuts={
+                    parentId ? undefined : 'Control+Alt+N Meta+Alt+N'
+                }
+                dropdownLabel={
+                    parentId
+                        ? 'Dodaj sadržaj ispod stranice'
+                        : 'Dodaj sadržaj u prostor'
+                }
+                menuContent={
+                    <DropdownMenuItem
+                        startDecorator={<LayoutGrid className="size-4" />}
+                        onSelect={() => {
                             setOpen(true);
                             setError('');
                         }}
                     >
-                        {parentId ? 'Podstranica' : 'Nova stranica'}
-                    </Button>
-                    <Button
-                        variant="outlined"
-                        size="sm"
-                        onClick={() => {
-                            setDatabase(true);
-                            setOpen(true);
-                            setError('');
-                        }}
-                    >
-                        + Nova baza
-                    </Button>
-                </>
-            )}
+                        Nova baza
+                    </DropdownMenuItem>
+                }
+            >
+                {parentId ? 'Podstranica' : 'Nova stranica'}
+            </SplitButton>
             <Modal
                 open={open}
                 onOpenChange={(value) => {
-                    if (!value && !pending) close();
+                    if (!pending) setOpen(value);
                 }}
                 dismissible={!pending}
-                title={
-                    database
-                        ? 'Nova baza podataka'
-                        : parentId
-                          ? 'Nova podstranica'
-                          : 'Nova stranica'
-                }
+                title="Nova baza podataka"
                 className="ph-no-capture max-w-md"
             >
                 <form
-                    data-knowledge-create=""
                     className="space-y-4"
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -96,25 +81,23 @@ export function KnowledgeCreate({
                                 '',
                         );
                         const path = safeRelatedPath(related);
-                        const body = [
-                            path ? knowledgeLink('Povezani zapis', path) : '',
-                            database
-                                ? ''
-                                : knowledgeTemplates[Number(template)].body,
-                        ]
-                            .filter(Boolean)
-                            .join('\n\n');
                         start(async () => {
                             try {
+                                if (!(await flushKnowledgeDrafts())) {
+                                    setError(
+                                        'Završite spremanje promjena ili slanje komentara.',
+                                    );
+                                    return;
+                                }
                                 const result = await saveKnowledge({
                                     sectionId,
                                     parentId,
-                                    kind: database ? 'archive' : 'page',
+                                    kind: 'archive',
                                     title,
-                                    body,
-                                    fields: database
-                                        ? { database: defaultDatabase(view) }
-                                        : {},
+                                    body: path
+                                        ? knowledgeLink('Povezani zapis', path)
+                                        : '',
+                                    fields: { database: defaultDatabase(view) },
                                     position: 0,
                                     tags: [],
                                 });
@@ -122,47 +105,17 @@ export function KnowledgeCreate({
                                     setError(result.error);
                                     return;
                                 }
-                                close();
+                                setOpen(false);
                                 router.push(`${base}/${result.item.id}?edit=1`);
                             } catch {
-                                setError('Stranica nije spremljena.');
+                                setError('Baza nije spremljena.');
                             }
                         });
                     }}
                 >
                     <h2 className="text-lg font-semibold">
-                        {database
-                            ? 'Nova baza podataka'
-                            : parentId
-                              ? 'Nova podstranica'
-                              : 'Nova stranica'}
+                        Nova baza podataka
                     </h2>
-                    {openChild && (
-                        <ButtonGroup legend="Vrsta sadržaja">
-                            <Button
-                                className={buttonGroupItemClassName()}
-                                variant={database ? 'plain' : 'solid'}
-                                type="button"
-                                size="sm"
-                                aria-pressed={!database}
-                                disabled={pending}
-                                onClick={() => setDatabase(false)}
-                            >
-                                Stranica
-                            </Button>
-                            <Button
-                                className={buttonGroupItemClassName()}
-                                variant={database ? 'solid' : 'plain'}
-                                type="button"
-                                size="sm"
-                                aria-pressed={database}
-                                disabled={pending}
-                                onClick={() => setDatabase(true)}
-                            >
-                                Baza podataka
-                            </Button>
-                        </ButtonGroup>
-                    )}
                     <Input
                         label="Naslov"
                         name="title"
@@ -170,27 +123,15 @@ export function KnowledgeCreate({
                         required
                         maxLength={512}
                     />
-                    {database ? (
-                        <SelectItems<KnowledgeView['type']>
-                            label="Početni prikaz"
-                            value={view}
-                            onValueChange={setView}
-                            items={viewTypes.map((value) => ({
-                                value,
-                                label: viewLabels[value],
-                            }))}
-                        />
-                    ) : (
-                        <SelectItems
-                            label="Predložak"
-                            items={knowledgeTemplates.map((t, i) => ({
-                                label: t.label,
-                                value: String(i),
-                            }))}
-                            value={template}
-                            onValueChange={setTemplate}
-                        />
-                    )}
+                    <SelectItems<KnowledgeView['type']>
+                        label="Početni prikaz"
+                        value={view}
+                        onValueChange={setView}
+                        items={viewTypes.map((value) => ({
+                            value,
+                            label: viewLabels[value],
+                        }))}
+                    />
                     {related && (
                         <p className="break-all text-sm">
                             Povezani zapis · {related}
@@ -202,7 +143,7 @@ export function KnowledgeCreate({
                         </p>
                     )}
                     <Button type="submit" disabled={pending}>
-                        {database ? 'Izradi bazu' : 'Izradi stranicu'}
+                        Izradi bazu
                     </Button>
                 </form>
             </Modal>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useThree } from '@react-three/fiber';
+import { useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -21,6 +21,7 @@ import {
     ShaderMaterial,
     Vector3,
 } from 'three';
+import { useSnowContacts } from '../../audio/SnowContactsProvider';
 import {
     actorGroundingShadowTintScale,
     contactShadowMultiplyBlending,
@@ -32,6 +33,7 @@ import {
 } from '../../scene/contactShadowStyle';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
+import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useOptionalWeatherSurfaceUniformRegistry } from '../../scene/WeatherSurfaceUniformProvider';
 import { createNativeGroundingShadowMaterial } from '../../scene/webgpu/nativeGroundingShadowMaterial';
 import { registerPreviewFauna } from '../../scene/webgpu/previewFaunaSources';
@@ -291,6 +293,7 @@ function ActorGroundingShadowBatch({
                 registry,
             });
     }, [project, registry, scene]);
+    const snowContacts = useSnowContacts();
     const snowCoverage = useOptionalGameState((state) => state.snowCoverage, 0);
     // Local snow cover (the magic snow block) lifts a blob where it lies.
     const localSnowCover =
@@ -339,7 +342,7 @@ function ActorGroundingShadowBatch({
         };
     }, [owner, registry]);
 
-    useFrame(
+    useSceneFrameJob(
         ({ elapsed: frameElapsed }) => {
             const mesh = meshRef.current;
             if (!mesh) {
@@ -375,6 +378,8 @@ function ActorGroundingShadowBatch({
                 nativeResources?.opacity.array.fill(0, 0, drawCount);
                 let visibleCount = 0;
                 for (const entry of entries) {
+                    // Reuse the grounded actor poses already collected on every tier.
+                    snowContacts?.animal(entry, frameElapsed);
                     const resolved = resolveGroundingShadow({
                         profile:
                             entry.kind === 'placement'

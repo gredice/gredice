@@ -10,17 +10,17 @@
     {
       "issue": 4949,
       "manifest": "docs/garden-scarecrow-2026/release-manifest.json",
-      "sha256": "dd15cfb74b843a928ab35402b5d7ba48780e9856e41d2abe3676b95655380bf2"
+      "sha256": "57bc0da084113aad8f87f17f2064e64c849801779d39616002b747801ce75200"
     },
     {
       "issue": 4950,
       "manifest": "docs/harvest-crates-2026/release-manifest.json",
-      "sha256": "16995d7b8b068dcc05794d3d5b0b3ed836773ea79f0f745f0d5f444f1c4a1f8a"
+      "sha256": "a0d54f05eebbb602cd93ecb7bcaf70030381bf7e8828fa13fe71f20366ec8051"
     },
     {
       "issue": 4951,
       "manifest": "docs/harvest-wheelbarrow-2026/release-manifest.json",
-      "sha256": "1e7d5103e91385f134457d61f817ed88669da63e18b1364a0f7a02c543901210"
+      "sha256": "a889bb631a400f034268ff7d03a24b6931d80478aec12a7e86af191c22bd56c9"
     },
     {
       "issue": 4952,
@@ -168,52 +168,52 @@
     },
     {
       "name": "EnamelGardenLamp",
-      "modelUrl": "/assets/models/EnamelGardenLamp.glb?v=478b7455a56d",
+      "modelUrl": "/assets/models/EnamelGardenLamp.glb?v=64507d068c92",
       "catalogueId": null,
       "files": [
         {
           "path": "assets/game-assets/EnamelGardenLamp.blend",
-          "sha256": "d7dbd16950b15f1814f9d418c9d88aad89547d5bce04f96d660452a9af251b08"
+          "sha256": "3582a291bc4975e8fc4f95ae112fb0484b884ff8cc97f73f1cfda47c1783c811"
         },
         {
           "path": "apps/garden/public/assets/models/EnamelGardenLamp.glb",
-          "sha256": "478b7455a56df435a8b6faff5af6e61a509dfe2544f995ae68a26004bd8b18e8"
+          "sha256": "64507d068c921c0e366d52a940de338bd9ca3cdbf603868388ee6bdcc9e28edb"
         },
         {
           "path": "apps/www/public/assets/blocks/EnamelGardenLamp.webp",
-          "sha256": "e96feedb04d08dee0af36dd024de1886f9be390b8ab71253bc818126637f11fd"
+          "sha256": "01355e63173e817ef0eed50bd9a64dcc75248a909f16e0182a059f85e55abe52"
         },
         {
           "path": "apps/www/public/assets/blocks/EnamelGardenLamp_1.webp",
-          "sha256": "e96feedb04d08dee0af36dd024de1886f9be390b8ab71253bc818126637f11fd"
+          "sha256": "01355e63173e817ef0eed50bd9a64dcc75248a909f16e0182a059f85e55abe52"
         },
         {
           "path": "apps/www/public/assets/blocks/EnamelGardenLamp_2.webp",
-          "sha256": "4de6538bb697072c18a7da841509569e5f0f3e794c76aee2b8b1c8346026899f"
+          "sha256": "96660ef1de120f0ac5ffb90d7dd278d044aa8b6fa45548d9512c0377ba08d45d"
         },
         {
           "path": "apps/www/public/assets/blocks/EnamelGardenLamp_3.webp",
-          "sha256": "dfc8e7585175e6c792e1a13a0b0c2304e051a965a963c50d406aed641626ec61"
+          "sha256": "b256faa05d363ba147449269e70cc1df7692ce171c740c4a516bbfc56febb1fa"
         },
         {
           "path": "apps/www/public/assets/blocks/EnamelGardenLamp_4.webp",
-          "sha256": "9d18fec48fde3657a2ca5397bb37086f89d797699485b9464741b10390c5360a"
+          "sha256": "b99138c4d0417f9a0cabc99aaf409968ca11dcc24b18a70940af66eea4f8ec4d"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/EnamelGardenLamp_1.webp",
-          "sha256": "bd674b94dcccf5ab25e74432ce3202c318bf9c032929ced9b11ece3524883c5f"
+          "sha256": "3fab44a8794a3ad41f3bd008fb5d9db0aba3d86510aaf10c71079a9c8693e14e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/EnamelGardenLamp_2.webp",
-          "sha256": "6d442ed094e2b7469e16fb8d750ea24230abbef1731d32decefc465913b8107c"
+          "sha256": "6b306541f5e62dd7e5e5c7efe88cf336a584cd87415fae5d9941ea3d04b61ffe"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/EnamelGardenLamp_3.webp",
-          "sha256": "b3e39089c6bb9b8dd003018b82a72089f88a41d17df43b7d53208e5e5addefce"
+          "sha256": "7fcf7fe21d1ac7522948adf225f14548f91c9386cce6d7ecee94b6b2b7a0b66a"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/EnamelGardenLamp_4.webp",
-          "sha256": "72a8e02e7680b5fa0aa5e87fc2e2eb3f7bb3f1e707f274b33925dfae9fb9960b"
+          "sha256": "92f399efe66b292690006f5a8befa066a9d8629b80602f02900460f25dc70fde"
         }
       ],
       "note": "Existing included dependency. StoneMedium was unversioned until the party-toy re-export added its content version; both URLs now match the generated model URLs. Only numbered top-down images exist; do not invent base filenames."
@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "9033d516459f8d381fbdf41737fd9d8c2bac09ebd2cf98ff2445a65c82584a75"
+      "sha256": "9457e873721c9062d483072066e8e4a2401d7588ea8c8950033b578cb2c62997"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -230,7 +230,7 @@
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackPreparation.ts",
-      "sha256": "f8f1955eadd1a6e833f1bd3484761cac905f27ab0ac84f8727f31b67ae937978"
+      "sha256": "4354be23347c4e4e751f0ac3dbf1ca6a0e0d3b30f5d975e21284d0c498665d83"
     },
     {
       "path": "apps/api/lib/garden/gardenPackCatalogue.ts",
@@ -242,19 +242,19 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "c6b83b0e304d1d1284d166a96ba898c04a0f545b42cddcd75910c334febe38dd"
+      "sha256": "4e45136083e36bd56796fc3ef6450510968546b7bd882878275efeaeddc09897"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
-      "sha256": "48377663981ae9ff105ae73a4fce806ec2392da13a955fc00ca57513f8b496d2"
+      "sha256": "17ab0bf238d3448d2b403050d0638e0ea1bd8a98cf005639ca47e239f9be3656"
     },
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
-      "sha256": "44aeb845ad1aae15c0fae6721bac86a1ca19282d94c3d0b814bab55627499af4"
+      "sha256": "f426a2dbe32155120091a0afc43745126f8339a7370b931cfd470eb349291ebe"
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "c7f5a6ae18de15e5d843915c4813290b62ebc0c4c2258123d9c6054c717e18d4"
+      "sha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -278,7 +278,7 @@
     },
     {
       "path": "docs/garden-scarecrow-2026/release-manifest.json",
-      "sha256": "dd15cfb74b843a928ab35402b5d7ba48780e9856e41d2abe3676b95655380bf2"
+      "sha256": "57bc0da084113aad8f87f17f2064e64c849801779d39616002b747801ce75200"
     },
     {
       "path": "docs/garden-tea-table-2026/release-manifest.json",
@@ -286,7 +286,7 @@
     },
     {
       "path": "docs/harvest-crates-2026/release-manifest.json",
-      "sha256": "16995d7b8b068dcc05794d3d5b0b3ed836773ea79f0f745f0d5f444f1c4a1f8a"
+      "sha256": "a0d54f05eebbb602cd93ecb7bcaf70030381bf7e8828fa13fe71f20366ec8051"
     },
     {
       "path": "docs/harvest-pumpkins-2026/release-manifest.json",
@@ -294,7 +294,7 @@
     },
     {
       "path": "docs/harvest-wheelbarrow-2026/release-manifest.json",
-      "sha256": "1e7d5103e91385f134457d61f817ed88669da63e18b1364a0f7a02c543901210"
+      "sha256": "a889bb631a400f034268ff7d03a24b6931d80478aec12a7e86af191c22bd56c9"
     },
     {
       "path": "docs/leaf-rake-2026/release-manifest.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "d7bb0eb784f34a8c4bc6765e4cf71ae6ab4925f1b643ccbaf22ac589d91a7767"
+      "sha256": "22086381b3d2ac7d2f124f6b31e38231528d061ced6d210496e8983e57bb1fe3"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -442,7 +442,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "96273ae745837e74b4836b55e33d234fb16d5526abde89c8b33b531d31659673"
+      "sha256": "9f3fc3a6987d9f153c74cc7639779144be18ddd8eee923e09ff9ae4939951e6a"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
@@ -490,7 +490,11 @@
     },
     {
       "path": "packages/game/src/scene/SceneFrameProvider.tsx",
-      "sha256": "ed6fbaa8a0cf42a71ff681f7c6a7f29cc853ab6afc7507b476abf7656ed38cf1"
+      "sha256": "4a58d59a8f8ed760107ffef847587c8b97b88c86d5748f27e3fdd90d60c0aecb"
+    },
+    {
+      "path": "packages/game/src/scene/useSceneFrameJob.ts",
+      "sha256": "9da38862ab9816ccd680a13b1ab40cfb842b30efe71621364c782ff0c5f4dc6a"
     },
     {
       "path": "packages/game/src/scene/SteamEmitter.tsx",
@@ -630,7 +634,7 @@
     },
     {
       "path": "packages/game/src/scene/useSceneAfterFrame.ts",
-      "sha256": "fffba5749856c2a9e03dee5a5faed912169d3c2abbfab6b1f45952749e474de7"
+      "sha256": "be41069176d4260e12234ec6fac4b29044ec8b519d8ab2a99b0c10414f83981f"
     },
     {
       "path": "packages/game/src/scene/weather/WeatherFrameContext.tsx",
@@ -666,7 +670,7 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-      "sha256": "ede2fcc6d3bd2a34a1a57843ef211d48866fc7c63bd03e1c5e97f700ed51ea3b"
+      "sha256": "83a1ca14760894b55cd9fb5573b0480e3b7ff998a0805d294ce9139304553f1d"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLod.ts",

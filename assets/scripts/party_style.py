@@ -14,7 +14,9 @@ albedo and then applies Khronos neutral tone mapping; `albedo_to_screen` and
 `generate-party-core.py` to within a few sRGB steps.
 """
 
+import json
 import math
+from pathlib import Path
 
 try:
     import bmesh
@@ -101,6 +103,7 @@ SCREEN_ROLES = {
     "bed_soil": ("#8f5530", 0.85),
     "timber_light": ("#f2a53a", 0.55),
     "timber_dark": ("#dc8427", 0.55),
+    "timber_deep": ("#9c5424", 0.55),
     "trunk": ("#b56a3c", 0.6),
     "canopy": ("#43b93a", 0.55),
     "canopy_light": ("#6fd040", 0.55),
@@ -478,6 +481,42 @@ def set_surface(material, roughness, metallic=0.0):
         for link in list(socket.links):
             material.node_tree.links.remove(link)
         socket.default_value = value
+
+
+# Only dedicated timber slots go here. Mixed vertex-colour meshes use the
+# same SCREEN_ROLES in their builders, and Tree's Material.Planks is bark.
+TIMBER_MATERIALS = json.loads(
+    (Path(__file__).resolve().parents[1] / "timber-materials.json").read_text()
+)
+
+
+def apply_timber_palette(asset, check_only=False):
+    """Apply the shared timber roles to the open model and return changed slots."""
+    drift = []
+    for name, role in TIMBER_MATERIALS.get(asset, {}).items():
+        material = bpy.data.materials[name]
+        inputs = principled(material).inputs
+        albedo, roughness = role_albedo(role)
+        expected = {
+            "Base Color": (*albedo, 1.0),
+            "Metallic": (0.0,),
+            "Roughness": (roughness,),
+        }
+        for key, values in expected.items():
+            socket = inputs[key]
+            value = socket.default_value
+            actual = (value,) if len(values) == 1 else value
+            if socket.is_linked or any(
+                abs(a - b) > 1e-6 for a, b in zip(actual, values, strict=True)
+            ):
+                drift.append(name)
+                if not check_only:
+                    set_flat_colour(material, albedo, roughness)
+                    material.diffuse_color = (*albedo, 1.0)
+                    material.roughness = roughness
+                    material.metallic = 0.0
+                break
+    return drift
 
 
 def flat_colour(material):

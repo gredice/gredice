@@ -77,6 +77,43 @@ test('editing preserves imported metadata, version and order without mutating th
     assert.equal(createPlan('space', '2026-01-02').fields.status, 'idea');
 });
 
+test('multi-channel handoff includes each supported planned provider once', () => {
+    const withChannels = (channels: string[]) => ({
+        ...sample,
+        fields: { ...sample.fields, channels },
+    });
+    assert.deepEqual(
+        planHandoff(
+            withChannels([
+                'Facebook',
+                'Story',
+                'instagram',
+                'Lokalni portal',
+                'Instagram',
+            ]),
+            true,
+            'all',
+            '7',
+        ),
+        {
+            caption: 'Jutarnja berba',
+            provider: 'instagram',
+            postType: 'image',
+            providers: ['instagram', 'facebook'],
+        },
+    );
+    for (const channels of [
+        [],
+        ['Story'],
+        ['Instagram', 'instagram', 'Story'],
+    ]) {
+        assert.equal(
+            planHandoff(withChannels(channels), true, 'all', '7'),
+            null,
+        );
+    }
+});
+
 test('only the designated caption reaches a supported composer on the reviewed version', () => {
     assert.deepEqual(
         planProviders(sample.fields.channels).map((p) => p.name),
@@ -87,49 +124,54 @@ test('only the designated caption reaches a supported composer on the reviewed v
         provider: 'instagram',
         postType: 'image',
     });
-    assert.equal(planHandoff(sample, false, 'facebook', '7'), null);
-    assert.equal(planHandoff(sample, true, 'instagram', '6'), null);
     assert.equal(planHandoff(sample, true, 'reddit', '7'), null);
     assert.equal(planHandoff(sample, true, 'story', '7'), null);
-    assert.equal(
-        planHandoff(
-            { ...sample, trashedAt: new Date() },
-            true,
-            'facebook',
-            '7',
-        ),
-        null,
-    );
-    assert.equal(
-        planHandoff({ ...sample, kind: 'page' }, true, 'facebook', '7'),
-        null,
-    );
-    for (const status of ['idea', 'draft', 'published']) {
-        assert.equal(
-            planHandoff(
-                { ...sample, fields: { ...sample.fields, status } },
-                true,
-                'instagram',
-                '7',
-            ),
-            null,
-        );
-    }
-    for (const caption of [
-        '  ',
-        '/api/knowledge/files/example',
-        'https://app.gredice.com/admin/knowledge/a',
-        'notion-file-block://example',
-    ]) {
-        assert.equal(validPlanCaption(caption), false);
-        assert.equal(
-            planHandoff(
-                { ...sample, fields: { ...sample.fields, caption } },
-                true,
-                'instagram',
-                '7',
-            ),
-            null,
-        );
-    }
 });
+
+for (const channel of ['instagram', 'all']) {
+    test(`handoff for ${channel} requires edit access and a current review-ready caption`, () => {
+        assert.equal(planHandoff(sample, false, channel, '7'), null);
+        assert.equal(planHandoff(sample, true, channel, '6'), null);
+        assert.equal(
+            planHandoff(
+                { ...sample, trashedAt: new Date() },
+                true,
+                channel,
+                '7',
+            ),
+            null,
+        );
+        assert.equal(
+            planHandoff({ ...sample, kind: 'page' }, true, channel, '7'),
+            null,
+        );
+        for (const status of ['idea', 'draft', 'published']) {
+            assert.equal(
+                planHandoff(
+                    { ...sample, fields: { ...sample.fields, status } },
+                    true,
+                    channel,
+                    '7',
+                ),
+                null,
+            );
+        }
+        for (const caption of [
+            '  ',
+            '/api/knowledge/files/example',
+            'https://app.gredice.com/admin/knowledge/a',
+            'notion-file-block://example',
+        ]) {
+            assert.equal(validPlanCaption(caption), false);
+            assert.equal(
+                planHandoff(
+                    { ...sample, fields: { ...sample.fields, caption } },
+                    true,
+                    channel,
+                    '7',
+                ),
+                null,
+            );
+        }
+    });
+}

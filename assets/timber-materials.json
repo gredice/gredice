@@ -1,0 +1,151 @@
+{
+    "ArrowSign": {
+        "Material.ArrowSign.DeepWood": "timber_deep",
+        "Material.ArrowSign.WarmWood": "timber_dark"
+    },
+    "AutumnFenceGate": {
+        "Material.Planks": "timber_dark"
+    },
+    "BeachChair": {
+        "BeachChair_DarkWood": "timber_dark",
+        "BeachChair_LightWood": "timber_dark",
+        "BeachChair_WarmWood": "timber_dark"
+    },
+    "BirdHouse": {
+        "BH_flat_dark_wood": "timber_dark",
+        "BH_flat_light_wood": "timber_dark"
+    },
+    "Bucket": {
+        "Material.Planks": "timber_dark"
+    },
+    "ChickenCoop": {
+        "Material.ChickenCoop.Oak": "timber_dark",
+        "Material.ChickenCoop.OakLight": "timber_light"
+    },
+    "Composter": {
+        "Material.Planks": "timber_dark"
+    },
+    "CowShelter": {
+        "Material.CowShelter.Timber": "timber_dark"
+    },
+    "DogHouse": {
+        "Material.DogHouse.DarkRedWood": "timber_deep",
+        "Material.DogHouse.RedWood": "timber_dark",
+        "Material.DogHouse.WarmTrim": "timber_light"
+    },
+    "DoubleGardenLightPole": {
+        "Material.DoubleGardenLightPole.WarmWood": "timber_dark"
+    },
+    "EnamelGardenLamp": {
+        "Material.EnamelGardenLamp.Wood": "timber_dark"
+    },
+    "Fence": {
+        "Material.Planks": "timber_dark"
+    },
+    "FenceGate": {
+        "Material.Planks": "timber_dark"
+    },
+    "FishingBoat": {
+        "Material.FishingBoat.DarkWarmWood": "timber_deep",
+        "Material.FishingBoat.HullWood": "timber_dark",
+        "Material.FishingBoat.InteriorWood": "timber_light",
+        "Material.FishingBoat.WarmWood": "timber_dark"
+    },
+    "GardenBox": {
+        "Material.Planks": "timber_dark"
+    },
+    "GardenScarecrow": {
+        "Material.GardenScarecrow.Timber": "timber_light"
+    },
+    "GoatShelter": {
+        "Material.GoatShelter.LightWood": "timber_light",
+        "Material.GoatShelter.Timber": "timber_dark"
+    },
+    "HarvestCrate": {
+        "Material.HarvestCrate.Frame": "timber_dark",
+        "Material.HarvestCrate.Timber": "timber_light"
+    },
+    "HarvestCrateOrchard": {
+        "Material.HarvestCrateOrchard.Frame": "timber_dark",
+        "Material.HarvestCrateOrchard.Timber": "timber_light"
+    },
+    "HarvestWheelbarrow": {
+        "Material.HarvestWheelbarrow.Frame": "timber_dark",
+        "Material.HarvestWheelbarrow.Timber": "timber_light"
+    },
+    "HazelLightArch": {
+        "Material.HazelLightArch.HazelWood": "timber_dark"
+    },
+    "HorseStable": {
+        "Material.HorseStable.Oak": "timber_dark",
+        "Material.HorseStable.Planks": "timber_light"
+    },
+    "IceCreamCart": {
+        "wood": "timber_dark",
+        "wood_dark": "timber_dark"
+    },
+    "LemonadeStand": {
+        "tan": "timber_dark",
+        "wood": "timber_dark",
+        "wood_dark": "timber_dark",
+        "wood_light": "timber_dark"
+    },
+    "MoonRainBarrel": {
+        "Material.MoonRainBarrel.Wood": "timber_dark"
+    },
+    "OutletDisplayTable": {
+        "Material.OutletDisplayTable.DeepWood": "timber_deep",
+        "Material.OutletDisplayTable.GoldenWood": "timber_light",
+        "Material.OutletDisplayTable.HoneyWood": "timber_dark"
+    },
+    "PigletPen": {
+        "Material.PigletPen.Hazel": "timber_light",
+        "Material.PigletPen.Oak": "timber_dark"
+    },
+    "RabbitHutch": {
+        "Material.RabbitHutch.Oak": "timber_dark",
+        "Material.RabbitHutch.Timber": "timber_light"
+    },
+    "RaisedBed": {
+        "Material.Planks": "timber_dark"
+    },
+    "Shade": {
+        "Material.Planks": "timber_dark"
+    },
+    "SheepFold": {
+        "Material.SheepFold.Hazel": "timber_light",
+        "Material.SheepFold.Timber": "timber_dark"
+    },
+    "SmallWoodenBridge": {
+        "Material.SmallWoodenBridge.DeepWood": "timber_deep",
+        "Material.SmallWoodenBridge.LightWood": "timber_light",
+        "Material.SmallWoodenBridge.WarmWood": "timber_dark"
+    },
+    "Stick": {
+        "Material.Planks": "timber_dark"
+    },
+    "Stool": {
+        "Material.Planks": "timber_dark"
+    },
+    "WaterWell": {
+        "Material.Planks": "timber_dark"
+    },
+    "WoodenBench": {
+        "WoodenBench_DarkWood": "timber_deep",
+        "WoodenBench_LightWood": "timber_light",
+        "WoodenBench_WarmWood": "timber_dark"
+    },
+    "WoodenHandLantern": {
+        "Material.WoodenHandLantern.Wood": "timber_dark"
+    },
+    "WoodenSign": {
+        "Material.WoodenSign.BoardWood": "timber_light",
+        "Material.WoodenSign.DeepWood": "timber_deep",
+        "Material.WoodenSign.WarmWood": "timber_dark"
+    },
+    "WoodenWalkway": {
+        "Material.WoodenWalkway.LightWood": "timber_light",
+        "Material.WoodenWalkway.Pegs": "timber_deep",
+        "Material.WoodenWalkway.WarmWood": "timber_dark"
+    }
+}

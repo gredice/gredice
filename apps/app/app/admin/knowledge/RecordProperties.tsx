@@ -3,6 +3,9 @@ import type {
     KnowledgeColumn,
     KnowledgeSave,
 } from '@gredice/storage/knowledge';
+import { Button } from '@gredice/ui/Button';
+import { Modal } from '@gredice/ui/Modal';
+import { useState } from 'react';
 import { DatabaseCell, type RelationRow } from './DatabaseCell';
 import { projectRows } from './databaseCalculation';
 import { property } from './databaseModel';
@@ -20,6 +23,7 @@ export function RecordProperties({
     canEdit: boolean;
     update: (changes: Partial<KnowledgeSave>) => void;
 }) {
+    const [opened, setOpened] = useState(false);
     const visible = columns.filter((c) => !c.hidden);
     if (!visible.length) return null;
     const siblings = relationRows.flatMap((row) =>
@@ -34,7 +38,7 @@ export function RecordProperties({
             : [],
     );
     const [item] = projectRows([draft, ...siblings], columns);
-    return (
+    const fields = (
         <dl className="divide-y border-y text-sm">
             {visible.map((column) => (
                 <div
@@ -83,5 +87,38 @@ export function RecordProperties({
                 </div>
             ))}
         </dl>
+    );
+    return (
+        <>
+            <div className="hidden sm:block">{fields}</div>
+            <div className="sm:hidden">
+                <Button
+                    fullWidth
+                    onClick={() => setOpened(true)}
+                    variant="outlined"
+                    size="sm"
+                >
+                    {canEdit ? 'Uredi svojstva' : 'Svojstva'} · {visible.length}
+                </Button>
+            </div>
+            <Modal
+                open={opened}
+                onOpenChange={setOpened}
+                title="Svojstva zapisa"
+                className="ph-no-capture sm:max-w-lg"
+            >
+                <h2 className="mb-3 text-base font-semibold">
+                    Svojstva zapisa
+                </h2>
+                {opened && fields}
+                <Button
+                    className="mt-3"
+                    fullWidth
+                    onClick={() => setOpened(false)}
+                >
+                    Gotovo
+                </Button>
+            </Modal>
+        </>
     );
 }

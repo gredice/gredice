@@ -39,6 +39,10 @@ export function DatabaseViewTabs({
     create,
     settings,
     remove,
+    copyLink,
+    pinView,
+    pinned,
+    canDelete,
 }: {
     view: KnowledgeView;
     views: KnowledgeView[];
@@ -48,6 +52,10 @@ export function DatabaseViewTabs({
     create: (type: KnowledgeView['type'], source?: KnowledgeView) => void;
     settings: () => void;
     remove: () => void;
+    copyLink?: () => void;
+    pinView?: () => void;
+    pinned: boolean;
+    canDelete: boolean;
 }) {
     const saved = views.some((item) => item.id === view.id);
     return (
@@ -73,6 +81,7 @@ export function DatabaseViewTabs({
                             size="sm"
                             variant="plain"
                             aria-pressed={active}
+                            disabled={pending}
                             startDecorator={
                                 <Icon className="size-4 shrink-0" aria-hidden />
                             }
@@ -106,7 +115,24 @@ export function DatabaseViewTabs({
                                     >
                                         Postavke prikaza
                                     </DropdownMenuItem>
-                                    {canEdit && views.length < 40 && (
+                                    {copyLink && (
+                                        <DropdownMenuItem
+                                            startDecorator={
+                                                <Copy className="size-4" />
+                                            }
+                                            onSelect={copyLink}
+                                        >
+                                            Kopiraj poveznicu prikaza
+                                        </DropdownMenuItem>
+                                    )}
+                                    {pinView && (
+                                        <DropdownMenuItem onSelect={pinView}>
+                                            {pinned
+                                                ? 'Otpusti prikaz u bloku'
+                                                : 'Prikvači prikaz u ovom bloku'}
+                                        </DropdownMenuItem>
+                                    )}
+                                    {views.length < 40 && (
                                         <DropdownMenuItem
                                             disabled={pending}
                                             startDecorator={
@@ -119,7 +145,7 @@ export function DatabaseViewTabs({
                                             Dupliciraj prikaz
                                         </DropdownMenuItem>
                                     )}
-                                    {canEdit && saved && views.length > 1 && (
+                                    {canEdit && saved && canDelete && (
                                         <DropdownMenuItem
                                             disabled={pending}
                                             startDecorator={
@@ -140,6 +166,7 @@ export function DatabaseViewTabs({
                 <select
                     value=""
                     aria-label="Novi prikaz"
+                    disabled={pending}
                     className="mb-1 h-8 w-20 shrink-0 rounded-md bg-transparent px-1 text-xs text-muted-foreground hover:bg-muted"
                     onChange={(event) => {
                         const type = viewTypes.find(

@@ -3,14 +3,14 @@
   "inputs": [
     {
       "path": "assets/game-assets.json",
-      "previousSha256": "6ed92ba963449776c75dd08d9c280223933a70415ca4c2fdf286f18a482f2d90",
-      "currentSha256": "c6b83b0e304d1d1284d166a96ba898c04a0f545b42cddcd75910c334febe38dd",
+      "previousSha256": "3e7f412dd8bc641242706053e91c8bd6f080412c6b38da95816f85a36fee1f72",
+      "currentSha256": "4e45136083e36bd56796fc3ef6450510968546b7bd882878275efeaeddc09897",
       "note": "Existing asset entries match HEAD. All additions are lazy winter assets."
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "previousSha256": "3204a285bbdc0cc53b56b0fdcead834edfac285d33d6c4b3f3be39fc9901df59",
-      "currentSha256": "d7bb0eb784f34a8c4bc6765e4cf71ae6ab4925f1b643ccbaf22ac589d91a7767",
+      "previousSha256": "92b6db9536df26ec0cfe7dfcbaf7bb34f1b6cdbfade5b258f2dfaf692997aa2c",
+      "currentSha256": "22086381b3d2ac7d2f124f6b31e38231528d061ced6d210496e8983e57bb1fe3",
       "note": "Additive winter registrations only. All previous lines retained in order."
     },
     {
@@ -51,8 +51,8 @@
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "previousSha256": "39c9f21cacc00f4dd584068b8cd3720cd5960a9c8f4c364c1c51ca7b5ae9f8cb",
-      "currentSha256": "9033d516459f8d381fbdf41737fd9d8c2bac09ebd2cf98ff2445a65c82584a75",
+      "previousSha256": "c9d1bb8484ddb8c5c4346479f3c81aa10199a6e58eda2c544b4887b71661c94d",
+      "currentSha256": "9457e873721c9062d483072066e8e4a2401d7588ea8c8950033b578cb2c62997",
       "note": "Only source hashes for the seven shared runtime files changed in each arrangement."
     }
   ]

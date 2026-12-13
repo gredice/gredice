@@ -50,6 +50,15 @@ function isVisible(mesh: Mesh) {
     return true;
 }
 
+function updateModelWorldMatrix(object: Object3D, updated: Set<Object3D>) {
+    if (updated.has(object)) return;
+    if (object.parent) updateModelWorldMatrix(object.parent, updated);
+    // A parent can move even if this object's local matrix is fixed.
+    // Three still honors matrixWorldAutoUpdate for manually posed objects.
+    object.updateWorldMatrix(false, false, true);
+    updated.add(object);
+}
+
 function disposeMaterial(surface: Surface) {
     if (Array.isArray(surface)) {
         for (const material of surface) material.dispose();
@@ -78,6 +87,7 @@ function startFade(
     // Both draws inherit the live animation or rig transform. Only the original
     // mesh participates in picking and casts into the shadow map during a fade.
     next.name = `${mesh.name}:ModelLodFade`;
+    next.matrixAutoUpdate = false;
     next.raycast = () => {};
     next.receiveShadow = mesh.receiveShadow;
     next.renderOrder = mesh.renderOrder;
@@ -120,6 +130,7 @@ function attachDebugWireframes(
             : base;
         const overlay = new Mesh(draw.geometry, material);
         overlay.name = 'ModelLodDebugWireframe';
+        overlay.matrixAutoUpdate = false;
         overlay.layers.mask = draw.layers.mask;
         overlay.renderOrder = draw.renderOrder + 1;
         overlay.frustumCulled = draw.frustumCulled;
@@ -275,10 +286,11 @@ export function trackModelLodGroup(
         part: TrackedPart,
         frame: CameraFrame,
         detailScale: number,
+        updatedMatrices: Set<Object3D>,
     ) {
         const sphere = part.source.boundingSphere;
         if (!sphere || !isVisible(mesh)) return;
-        mesh.updateWorldMatrix(true, false);
+        updateModelWorldMatrix(mesh, updatedMatrices);
         bounds.center.copy(sphere.center).applyMatrix4(mesh.matrixWorld);
         bounds.radius = mesh.matrixWorld.getMaxScaleOnAxis() * part.radius;
         if (!frame.frustum.intersectsSphere(bounds)) return;
@@ -309,6 +321,7 @@ export function trackModelLodGroup(
         delta: number,
         detailScale: number,
         debugMaterials?: ModelLodDebugMaterials,
+        updatedMatrices = new Set<Object3D>(),
     ) {
         for (const [mesh, previous] of dormant) {
             if (mesh.geometry !== previous) trackPart(mesh);
@@ -355,7 +368,8 @@ export function trackModelLodGroup(
                 part.target = 0;
                 continue;
             }
-            if (shouldMeasure || dirty) measure(mesh, part, frame, detailScale);
+            if (shouldMeasure || dirty)
+                measure(mesh, part, frame, detailScale, updatedMatrices);
             const levels = part.levels;
             if (!levels) continue;
             if (part.fade) {

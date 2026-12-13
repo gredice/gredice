@@ -4,7 +4,7 @@ import { Navigate } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
 import { KnownPages } from '../../../../../../src/KnownPages';
 
-const statuses = {
+export const socialAccountStatuses = {
     active: { label: 'Aktivan', color: 'success' },
     needs_reauth: { label: 'Treba prijavu', color: 'warning' },
     disabled: { label: 'Onemogućen', color: 'neutral' },
@@ -20,7 +20,7 @@ export function SocialAccountLink({
 }: {
     account: SocialAccountSummary;
 }) {
-    const status = statuses[account.status];
+    const status = socialAccountStatuses[account.status];
     return (
         <Link
             href={KnownPages.SocialIntegrationAccount(

@@ -1,6 +1,6 @@
 'use client';
 
-import { useFrame, useStore, useThree } from '@react-three/fiber';
+import { useStore, useThree } from '@react-three/fiber';
 import {
     createContext,
     type PropsWithChildren,
@@ -37,6 +37,7 @@ import {
 } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 import { registerGameSceneRuntimeActivity } from './sceneRuntimeActivity';
+import { useSceneFrameJob } from './useSceneFrameJob';
 
 export const sceneFrameRates = {
     ambient: 30,
@@ -385,7 +386,7 @@ export function SceneTimeProvider({
         };
     }, [gl, scheduler, suspendWhenOffscreen]);
 
-    useFrame(
+    useSceneFrameJob(
         ({ elapsed }) => {
             frameElapsedRef.current = elapsed;
             frameStartRef.current = readSceneRenderCount(gl);
@@ -397,7 +398,7 @@ export function SceneTimeProvider({
 
     // Consume this frame's requests before child finish callbacks can ask
     // for the next one. Otherwise a frozen, demand-driven scene can stall.
-    useFrame(
+    useSceneFrameJob(
         () => {
             if (
                 !manualFrameloop &&

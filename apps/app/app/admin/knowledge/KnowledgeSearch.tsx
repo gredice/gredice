@@ -1,8 +1,15 @@
 'use client';
 import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
+import { Modal } from '@gredice/ui/Modal';
 import Link from 'next/link';
-import { type KeyboardEvent, useRef, useState, useTransition } from 'react';
+import {
+    type ComponentProps,
+    type KeyboardEvent,
+    useRef,
+    useState,
+    useTransition,
+} from 'react';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
 import type { searchKnowledge } from './actions';
 import { kindLabels, type Summary } from './knowledgeModel';
@@ -11,11 +18,15 @@ export function KnowledgeSearch({
     base,
     searchAction,
     quickRows,
+    visits = [],
+    favorites = [],
     onOpen,
 }: {
     base: '/admin/knowledge' | '/knowledge';
     searchAction: typeof searchKnowledge;
     quickRows?: Summary[];
+    visits?: string[];
+    favorites?: string[];
     onOpen?: () => void;
 }) {
     const [query, setQuery] = useState('');
@@ -34,14 +45,38 @@ export function KnowledgeSearch({
         useState<Awaited<ReturnType<typeof searchKnowledge>>>();
     const [error, setError] = useState(false);
     const [pending, start] = useTransition();
+    const byId = new Map(
+        quickRows?.filter((row) => !row.trashedAt).map((row) => [row.id, row]),
+    );
+    const pinned = new Set(favorites);
+    const recent = new Map(visits.map((id, i) => [id, i]));
+    function rank(row: { id: string; title: string }) {
+        const name = normalizeAdminNavSearch(row.title);
+        const tier =
+            name === normalized
+                ? 0
+                : name.startsWith(normalized)
+                  ? 1
+                  : name.includes(normalized)
+                    ? 2
+                    : 3;
+        return (
+            tier * 100 + (recent.get(row.id) ?? (pinned.has(row.id) ? 10 : 20))
+        );
+    }
     const quickMatches =
-        quickRows && !results && query.trim()
-            ? quickRows
-                  .filter((row) =>
-                      normalizeAdminNavSearch(row.title).includes(normalized),
-                  )
-                  .slice(0, 8)
-            : [];
+        !quickRows || results
+            ? []
+            : normalized
+              ? [...byId.values()]
+                    .filter((row) =>
+                        normalizeAdminNavSearch(row.title).includes(normalized),
+                    )
+                    .sort((a, b) => rank(a) - rank(b))
+                    .slice(0, 8)
+              : [...new Set([...visits, ...favorites])]
+                    .flatMap((id) => byId.get(id) ?? [])
+                    .slice(0, 10);
     function change(next: string) {
         setQuery(next);
         setError(false);
@@ -58,7 +93,8 @@ export function KnowledgeSearch({
                     setError(false);
                     start(async () => {
                         try {
-                            setResults(await searchAction(query.trim()));
+                            const found = await searchAction(query.trim());
+                            setResults(found.sort((a, b) => rank(a) - rank(b)));
                         } catch {
                             setError(true);
                         }
@@ -116,7 +152,9 @@ export function KnowledgeSearch({
             {quickMatches.length > 0 && (
                 <section>
                     <h3 className="text-sm text-muted-foreground">
-                        U ovom prostoru
+                        {normalized
+                            ? 'U ovom prostoru'
+                            : 'Nedavno otvoreno i omiljeno'}
                     </h3>
                     <ul className="max-h-80 overflow-y-auto">
                         {quickMatches.map((row) => (
@@ -124,16 +162,41 @@ export function KnowledgeSearch({
                                 <Link
                                     prefetch={false}
                                     href={`${base}/${row.id}`}
+                                    aria-label={row.title}
+                                    aria-describedby={`quick-path-${row.id}`}
                                     onKeyDown={navigate}
                                     onNavigate={onOpen}
                                     className="block rounded p-2 text-sm hover:bg-muted focus:bg-muted [overflow-wrap:anywhere]"
                                 >
                                     {row.icon} {row.title}
+                                    <span
+                                        id={`quick-path-${row.id}`}
+                                        className="block truncate text-xs text-muted-foreground"
+                                    >
+                                        {[
+                                            pinned.has(row.id)
+                                                ? 'Omiljeno'
+                                                : undefined,
+                                            row.parentId &&
+                                                byId.get(row.parentId)?.title,
+                                            row.kind === 'archive' &&
+                                            !row.isDatabase
+                                                ? 'Zapis'
+                                                : kindLabels[row.kind],
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </span>
                                 </Link>
                             </li>
                         ))}
                     </ul>
                 </section>
+            )}
+            {quickRows && !results && (
+                <p className="text-xs text-muted-foreground">
+                    ↑ ↓ odabir · Enter u tražilici pretražuje sve prostore
+                </p>
             )}
             {error && (
                 <p role="alert">Pretraga nije uspjela. Pokušajte ponovno.</p>
@@ -157,9 +220,12 @@ export function KnowledgeSearch({
                                     <div className="text-xs text-muted-foreground">
                                         {[
                                             row.section,
+                                            row.parentTitle,
                                             kindLabels[row.kind],
                                             ...row.tags,
-                                        ].join(' · ')}
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
                                     </div>
                                 </Link>
                             </li>
@@ -168,5 +234,39 @@ export function KnowledgeSearch({
                 </section>
             )}
         </div>
+    );
+}
+
+export function KnowledgeSearchDialog({
+    open,
+    onOpenChange,
+    onOpen,
+    ...props
+}: ComponentProps<typeof KnowledgeSearch> & {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const panel = useRef<HTMLDivElement>(null);
+    return (
+        <Modal
+            open={open}
+            onOpenChange={onOpenChange}
+            initialFocus={() => panel.current?.querySelector('input') ?? false}
+            title="Pretraži sve prostore"
+            className="ph-no-capture max-w-2xl"
+        >
+            {open && (
+                <div ref={panel} className="space-y-3">
+                    <h2 className="font-semibold">Pretraži sve prostore</h2>
+                    <KnowledgeSearch
+                        {...props}
+                        onOpen={() => {
+                            onOpenChange(false);
+                            onOpen?.();
+                        }}
+                    />
+                </div>
+            )}
+        </Modal>
     );
 }

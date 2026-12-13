@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, asc, desc, eq, lte, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lte, or } from 'drizzle-orm';
 import { storage } from '..';
 import { signalDueWork } from '../dueWork';
 import {
@@ -37,6 +37,7 @@ export type CreateSocialPostInput = {
 export type UpdateSocialPostStatusInput = {
     id: number;
     status: SocialPostStatus;
+    expectedStatus?: SocialPostStatus;
     providerSubmissionId?: string | null;
     providerPermalink?: string | null;
     providerMetadata?: JsonObject | null;
@@ -109,7 +110,14 @@ export async function updateSocialPostStatus(
             canceledAt: input.status === 'canceled' ? now : undefined,
             updatedAt: now,
         })
-        .where(eq(socialPosts.id, input.id))
+        .where(
+            and(
+                eq(socialPosts.id, input.id),
+                input.expectedStatus
+                    ? eq(socialPosts.status, input.expectedStatus)
+                    : undefined,
+            ),
+        )
         .returning();
 
     if (
@@ -154,6 +162,16 @@ export async function listSocialPosts(filters?: {
         .orderBy(desc(socialPosts.createdAt));
 }
 
+function readySocialPost(now: Date) {
+    return or(
+        eq(socialPosts.status, 'queued'),
+        and(
+            eq(socialPosts.status, 'scheduled'),
+            lte(socialPosts.scheduledAt, now),
+        ),
+    );
+}
+
 export async function listReadySocialPosts({
     now = new Date(),
     limit = 20,
@@ -164,15 +182,62 @@ export async function listReadySocialPosts({
     return storage()
         .select()
         .from(socialPosts)
-        .where(
-            or(
-                eq(socialPosts.status, 'queued'),
-                and(
-                    eq(socialPosts.status, 'scheduled'),
-                    lte(socialPosts.scheduledAt, now),
-                ),
-            ),
-        )
+        .where(readySocialPost(now))
         .orderBy(asc(socialPosts.scheduledAt), asc(socialPosts.queuedAt))
         .limit(limit);
+}
+
+// A list result can be stale by the time the worker reaches this post.
+// Only the worker that receives a row back may contact the provider.
+export async function claimSocialPost({
+    id,
+    source,
+    now = new Date(),
+}: {
+    id: number;
+    source: 'queue' | 'immediate';
+    now?: Date;
+}) {
+    const [claimed] = await storage()
+        .update(socialPosts)
+        .set({ status: 'submitting', updatedAt: now })
+        .where(
+            and(
+                eq(socialPosts.id, id),
+                source === 'immediate'
+                    ? eq(socialPosts.status, 'created')
+                    : readySocialPost(now),
+            ),
+        )
+        .returning();
+    return claimed ?? null;
+}
+
+export async function changeSocialPostSchedule({
+    id,
+    scheduledAt,
+}: {
+    id: number;
+    scheduledAt: Date | null;
+}) {
+    const now = new Date();
+    if (scheduledAt !== null && !(scheduledAt > now)) return null;
+    const [updated] = await storage()
+        .update(socialPosts)
+        .set({
+            status: scheduledAt ? 'scheduled' : 'canceled',
+            scheduledAt: scheduledAt ?? undefined,
+            canceledAt: scheduledAt ? null : now,
+            updatedAt: now,
+        })
+        .where(
+            and(
+                eq(socialPosts.id, id),
+                inArray(socialPosts.status, ['queued', 'scheduled']),
+            ),
+        )
+        .returning();
+    if (updated && scheduledAt)
+        await signalDueWork('social-publishing', scheduledAt);
+    return updated ?? null;
 }

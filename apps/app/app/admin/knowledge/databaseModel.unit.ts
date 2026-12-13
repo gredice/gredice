@@ -25,6 +25,11 @@ import {
     ruleCount,
 } from './databaseRules';
 import { rescheduledDates, shiftDay } from './databaseTimelineModel';
+import {
+    databasePin,
+    databaseUrl,
+    linkedDatabase,
+} from './knowledgeDatabaseLink';
 
 const db: KnowledgeItem = {
     id: 'db',
@@ -330,4 +335,90 @@ test('timeline rescheduling preserves elapsed days, wall time and raw cells acro
     assert.equal(rescheduledDates(item, 'Od', 'Do', '9999-12-31'), undefined);
     assert.equal(shiftDay('2028-03-01', -1), '2028-02-29');
     assert.equal(property(item, 'Od'), 'March 28, 2026 9:05 PM');
+});
+
+test('day filters compare wall dates, and rolling periods use the supplied Zagreb calendar through DST', () => {
+    const columns = databaseFor(db, rows).columns;
+    const items = [
+        '2026-03-22T23:59',
+        '2026-03-23',
+        '2026-03-29T21:05',
+        '2026-03-30',
+        '2026-04-27',
+        '2026-04-28',
+        '',
+    ].map((Datum, i) => row(String(i), 'Naziv', { Datum }));
+    const matches = (operator: KnowledgeFilter['operator'], value = '') =>
+        visibleRows(
+            items,
+            columns,
+            {
+                id: 'table',
+                type: 'table',
+                name: 'Tablica',
+                filters: [{ id: 'one', key: 'Datum', operator, value }],
+            },
+            '',
+            '2026-03-29',
+        ).map((r) => r.id);
+    assert.deepEqual(matches('equals', '2026-03-29'), ['2']);
+    assert.deepEqual(matches('equals', '29. 3. 2026.'), ['2']);
+    assert.deepEqual(matches('equals', '2026-03-29T21:06'), []);
+    assert.deepEqual(matches('not', '2026-03-29'), [
+        '0',
+        '1',
+        '3',
+        '4',
+        '5',
+        '6',
+    ]);
+    assert.deepEqual(matches('after', '2026-03-29'), ['3', '4', '5']);
+    assert.deepEqual(matches('before', '2026-03-29'), ['0', '1']);
+    assert.deepEqual(matches('today'), ['2']);
+    assert.deepEqual(matches('thisWeek'), ['1', '2']);
+    assert.deepEqual(matches('overdue'), ['0', '1']);
+    assert.deepEqual(matches('next30'), ['2', '3', '4']);
+});
+
+test('filter typed properties using numeric equality and complete relation keys', () => {
+    const fields: KnowledgeColumn[] = [
+        { key: 'Veza', type: 'relation', name: 'Povezano' },
+        { key: 'Količina', type: 'number', name: 'Količina' },
+    ];
+    const filter = (
+        key: string,
+        operator: KnowledgeFilter['operator'],
+        value: string,
+    ) =>
+        visibleRows(
+            rows,
+            fields,
+            {
+                id: 'table',
+                type: 'table',
+                name: 'Tablica',
+                filters: [{ id: 'one', key, operator, value }],
+            },
+            '',
+        ).map((r) => r.id);
+    assert.deepEqual(filter('Veza', 'has', 'b'), ['a']);
+    assert.deepEqual(filter('Veza', 'hasNot', 'b'), ['b']);
+    assert.deepEqual(filter('Veza', 'has', 'b, b'), []);
+    assert.deepEqual(filter('Količina', 'equals', '2.50'), ['b']);
+});
+
+test('database embeds round-trip pinned views and keep the original portable links valid', () => {
+    const id = '2335db47-817b-4ab9-941d-4c28bf7f4914';
+    const original = `/knowledge/${id}#database`;
+    assert.equal(databaseUrl(id), original);
+    assert.equal(linkedDatabase(original), id);
+    assert.equal(databasePin(original), undefined);
+    const pin = "Žetva (A&B) '26/#1";
+    const url = databaseUrl(id, pin);
+    assert.equal(linkedDatabase(url), id);
+    assert.equal(databasePin(url), pin);
+    assert.doesNotMatch(url, /[() ]/);
+    assert.equal(databasePin(`${original}?view=%GG`), undefined);
+    assert.equal(linkedDatabase(`https://test.invalid${url}`), undefined);
+    assert.equal(linkedDatabase(`${original}?view=x&next=y`), undefined);
 });

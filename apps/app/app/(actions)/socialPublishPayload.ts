@@ -9,11 +9,18 @@ import type {
 import {
     getSocialProviderDefinition,
     isPostTypeSupportedByProvider,
+    isRecord,
     isSocialPostType,
     isSocialProvider,
-    tikTokPublishingMethod,
+    publishingMethod,
+    socialProviderEnvVar,
+    supportsBuffer,
 } from '../../src/social/providers';
-import { bufferMedia } from '../../src/social/providers/tiktok/bufferTikTok';
+import { bufferMedia } from '../../src/social/providers/buffer/bufferPublishing';
+import {
+    destinationError,
+    normalizeDestination,
+} from '../../src/social/providers/setupDestinations';
 
 const TITLE_MAX_LENGTH = 300;
 const BODY_MAX_LENGTH = 40000;
@@ -28,13 +35,32 @@ type ActionErrorCode =
 
 export type SubmissionIntent = 'publish' | 'queue' | 'schedule';
 
-export type PublishSocialPostState = {
+export type SocialPublishTarget = {
+    id: string;
+    accountId?: number;
+    provider: SocialProvider;
+    providerAccountKey: string;
+    destination: string;
+    postType: SocialPostType;
+    title?: string;
+    body?: string;
+    url?: string;
+    mediaUrls?: string;
+};
+
+export type SocialPublishOutcome = {
     ok: boolean;
     errorCode?: ActionErrorCode;
     message: string;
     socialPostId?: number;
     status?: SocialPostStatus;
     providerPermalink?: string | null;
+    uncertain?: boolean;
+};
+
+export type PublishSocialPostState = SocialPublishOutcome & {
+    targetId?: string;
+    results?: (SocialPublishOutcome & { id: string })[];
 };
 
 export type ProcessSocialQueueState = {
@@ -70,25 +96,174 @@ export type ValidatedPayload = Omit<
     intent: SubmissionIntent;
 };
 
-export function normalizePayload(formData: FormData): NormalizedPayload {
+export function normalizePayload(
+    formData: FormData,
+    target?: SocialPublishTarget,
+): NormalizedPayload {
     return {
-        provider: normalizeTrimmed(formData.get('provider')).toLowerCase(),
+        provider:
+            target?.provider ??
+            normalizeTrimmed(formData.get('provider')).toLowerCase(),
         providerAccountKey: normalizeTrimmed(
-            formData.get('providerAccountKey'),
+            target?.providerAccountKey ?? formData.get('providerAccountKey'),
         ),
-        destination: normalizeTrimmed(formData.get('destination')).replace(
-            /^r\//i,
-            '',
+        destination: target
+            ? normalizeDestination(target.provider, target.destination)
+            : normalizeTrimmed(formData.get('destination')).replace(
+                  /^r\//i,
+                  '',
+              ),
+        postType:
+            target?.postType ??
+            normalizeTrimmed(formData.get('postType')).toLowerCase(),
+        title: normalizeTrimmed(target?.title ?? formData.get('title')),
+        body: normalizeTrimmed(target?.body ?? formData.get('body')),
+        url: normalizeTrimmed(target?.url ?? formData.get('url')),
+        mediaUrls: parseMediaUrlLines(
+            target?.mediaUrls ?? formData.get('mediaUrls'),
         ),
-        postType: normalizeTrimmed(formData.get('postType')).toLowerCase(),
-        title: normalizeTrimmed(formData.get('title')),
-        body: normalizeTrimmed(formData.get('body')),
-        url: normalizeTrimmed(formData.get('url')),
-        mediaUrls: parseMediaUrlLines(formData.get('mediaUrls')),
         scheduledAt: normalizeTrimmed(formData.get('scheduledAt')),
         submissionToken: normalizeTrimmed(formData.get('submissionToken')),
         intent: normalizeTrimmed(formData.get('intent')).toLowerCase(),
     };
+}
+
+function isTarget(value: unknown): value is SocialPublishTarget {
+    return (
+        isRecord(value) &&
+        typeof value.id === 'string' &&
+        Boolean(value.id.trim()) &&
+        (value.accountId === undefined ||
+            (typeof value.accountId === 'number' &&
+                Number.isSafeInteger(value.accountId) &&
+                value.accountId > 0)) &&
+        typeof value.provider === 'string' &&
+        isSocialProvider(value.provider) &&
+        typeof value.providerAccountKey === 'string' &&
+        typeof value.destination === 'string' &&
+        typeof value.postType === 'string' &&
+        isSocialPostType(value.postType) &&
+        ['title', 'body', 'url', 'mediaUrls'].every(
+            (key) => value[key] === undefined || typeof value[key] === 'string',
+        )
+    );
+}
+
+function targetIssue({
+    provider,
+    providerAccountKey,
+    destination,
+    postType,
+    mediaUrls,
+}: ValidatedPayload) {
+    if (!/^[a-z0-9:_-]+$/i.test(providerAccountKey))
+        return 'Neispravan ključ društvenog računa.';
+    const issue = destinationError(provider, destination);
+    if (issue) return issue;
+    if (
+        provider === 'facebook' &&
+        postType === 'story' &&
+        publishingMethod(provider, { providerAccountKey }) !== 'buffer' &&
+        !mediaUrls.every(isVideoMedia)
+    )
+        return 'Za Facebook priču odaberi jedan video.';
+    if (provider === 'google_business' && mediaUrls.some(isVideoMedia))
+        return 'Google Business podržava samo fotografije.';
+    if (
+        mediaUrls.length &&
+        (provider === 'reddit' ||
+            (provider === 'facebook' &&
+                (postType === 'text' || postType === 'link')))
+    )
+        return 'Za ovaj tip objave ukloni medije.';
+    if (
+        (provider === 'facebook' || provider === 'tiktok') &&
+        postType === 'carousel' &&
+        !mediaUrls.every(isImageMedia)
+    )
+        return 'Za ovu objavu odaberi samo fotografije.';
+    if (
+        mediaUrls.length > 1 &&
+        postType !== 'carousel' &&
+        provider !== 'x' &&
+        !(
+            (provider === 'facebook' || provider === 'tiktok') &&
+            postType === 'image'
+        )
+    )
+        return 'Za ovaj tip objave odaberi samo jedan medij.';
+    return null;
+}
+
+type ValidatedTarget = {
+    id: string;
+    accountId?: number;
+    payload: ValidatedPayload;
+};
+
+export function validateSubmission(
+    formData: FormData,
+    now = new Date(),
+):
+    | { ok: true; targets: ValidatedTarget[] }
+    | { ok: false; state: PublishSocialPostState } {
+    const raw = formData.get('targets');
+    if (raw === null) {
+        const result = validatePayload(normalizePayload(formData), now);
+        if (!result.ok) return result;
+        return { ok: true, targets: [{ id: '', payload: result.payload }] };
+    }
+
+    let rows: unknown;
+    try {
+        rows = typeof raw === 'string' ? JSON.parse(raw) : null;
+    } catch {
+        return invalidPayload('Neispravan popis kanala.');
+    }
+    if (
+        !Array.isArray(rows) ||
+        !rows.length ||
+        rows.length > 20 ||
+        formData.getAll('targets').length !== 1
+    )
+        return invalidPayload('Odaberi od 1 do 20 kanala.');
+
+    const targets: ValidatedTarget[] = [];
+    const ids = new Set<string>();
+    const destinations = new Set<string>();
+    for (const row of rows) {
+        if (!isTarget(row))
+            return invalidPayload(
+                'Neispravan kanal.',
+                isRecord(row) && typeof row.id === 'string'
+                    ? row.id
+                    : undefined,
+            );
+        const result = validatePayload(normalizePayload(formData, row), now);
+        if (!result.ok)
+            return { ...result, state: { ...result.state, targetId: row.id } };
+        const issue = targetIssue(result.payload);
+        if (issue) return invalidPayload(issue, row.id);
+        const { provider, providerAccountKey, destination } = result.payload;
+        const canonical =
+            provider === 'x' || provider === 'tiktok' || provider === 'reddit'
+                ? destination.replace(/^@/, '').toLowerCase()
+                : destination;
+        const key = `${socialProviderEnvVar(provider, 'ENABLED', providerAccountKey)}:${canonical}`;
+        if (ids.has(row.id.trim()) || destinations.has(key))
+            return invalidPayload(
+                'Isti kanal i odredište možeš odabrati samo jednom.',
+                row.id,
+            );
+        ids.add(row.id.trim());
+        destinations.add(key);
+        targets.push({
+            id: row.id,
+            accountId: row.accountId,
+            payload: result.payload,
+        });
+    }
+    return { ok: true, targets };
 }
 
 export function validatePayload(
@@ -181,10 +356,11 @@ export function validatePayload(
         return invalidPayload(mediaValidationMessage);
     }
     if (
-        provider === 'tiktok' &&
-        tikTokPublishingMethod({ providerAccountKey }) === 'buffer'
+        supportsBuffer(provider) &&
+        publishingMethod(provider, { providerAccountKey }) === 'buffer'
     ) {
-        const media = bufferMedia({
+        const media = bufferMedia(provider, {
+            url,
             postType,
             mediaUrls: parsedMediaUrls,
             title,
@@ -223,7 +399,10 @@ export function validatePayload(
     };
 }
 
-function invalidPayload(message: string): {
+function invalidPayload(
+    message: string,
+    targetId?: string,
+): {
     ok: false;
     state: PublishSocialPostState;
 } {
@@ -233,6 +412,7 @@ function invalidPayload(message: string): {
             ok: false,
             errorCode: 'invalid_payload',
             message,
+            targetId,
         },
     };
 }

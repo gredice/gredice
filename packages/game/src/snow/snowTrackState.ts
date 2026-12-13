@@ -1,5 +1,5 @@
 import type { BlockData } from '@gredice/client';
-import { avatarStrideLength } from '../audio/leafStepState';
+import { avatarStrideLength } from '../audio/footstepState';
 import {
     type ActiveDragPreviewTargetOffset,
     type ActiveDragPreviewTransform,

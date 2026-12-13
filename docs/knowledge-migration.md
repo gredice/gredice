@@ -14,15 +14,18 @@ Coordinate the rollout with the database maintainer. Apply `0098_internal_knowle
 
 ### Sidebar and search
 
-- Use **+** at the top level or beside a page to add a page or database. Choose **Nova stranica** for a template. The item menu also lets you rename, duplicate, move, favorite or trash an item. Duplicating copies the item without its child pages or database rows. Project and social planner indexes cannot be duplicated.
+- Administrators choose **Baza znanja** on the app's module rail, or in the normal menu on phones. Open it from any admin screen to browse accessible pages, switch sections, search or create a page. Selecting a page keeps the app sidebar and header in place. Use the header breadcrumbs to navigate to a parent. Open the **Početna** module to return to the dashboard.
+- A shared `/knowledge` link opens the equivalent admin page for administrators. Other members keep the dedicated sidebar without admin links.
+- Use **+** at the top level or beside a page to add an item. **Nova stranica** opens a blank editor immediately. Start typing or pick a template. An untouched placeholder creates no record. The item menu also lets you rename, duplicate, move, favorite or trash an item. Duplicating copies the item without its child pages or database rows. Project and social planner indexes cannot be duplicated.
 - Drag to the upper or lower edge of a row to place an item before or after it. Drop on the center of a page to nest it, or on **Glavna razina** to return it to the root. For keyboard or touch, choose **Premjesti** and select **Unutar**, **Ispred** or **Iza**. Moves stay within the same section.
-- Collapse or resize the sidebar. The browser remembers its width and keeps favorite and recent item IDs for each user and section. Use Ctrl+K or ⌘K to find a title in this section. Press Enter to search across accessible sections.
+- Use the standard app sidebar toggle in admin. Members can collapse or resize their dedicated sidebar. The browser keeps favorite and recent item IDs for each user and section. Use Ctrl+K or ⌘K to find a title in this section. Check the parent name when results share a title. Use the arrow keys to select a result or run the full search across accessible sections. Copy a page link from the item menu. Recipients still need access.
+- Use `Ctrl+\` or `⌘+\` to toggle the sidebar and `Ctrl+Alt+N` or `⌘+Option+N` to create a page.
 
 ### Pages and history
 
 Edit the title and body directly. Choose an icon, a color or private image for the cover, and **Puna širina** for wide content. In **Blokovi**, select text for formatting or type `/` in an empty paragraph to insert a block. The **+** menu includes headings, lists, checklists, quotes, dividers, code, tables, links, files and **Nova podstranica**. Drag a block by its handle or open the handle menu to change its format, move, duplicate or remove it. Switch to **Markdown** for source edits or unsupported formatting. **Pregled** shows the rendered page.
 
-Changes save automatically. Use Ctrl+S or ⌘S to save immediately. Wait for uploads and saves before navigating away.
+Changes save automatically. Use Ctrl+S or ⌘S to save immediately. Following an internal link saves the page first. Finish pending uploads, resolve conflicts and send any unfinished comment before switching records. If a save fails, retry it or explicitly discard the draft.
 
 If someone else saves a newer version, autosave pauses. The editor compares both drafts with the version you started from. It combines independent edits and shows the two versions side by side. For each conflict, choose **Moj nacrt** or **Spremljena verzija**. Choose **Pregledaj spojeni nacrt**, review and edit the combined draft, then choose **Spremi usklađene promjene** to resume autosave. The editor has no simultaneous cursors or live text merging.
 
@@ -30,13 +33,15 @@ Use **Povijest izmjena** → **Vrati verziju** to restore one item as a new vers
 
 ### Discussion and review
 
-Open **Komentari** to read discussions. Editors can post, reply, tag section members with `@`, resolve a thread and reopen it. Authors can delete their own comments and section managers can moderate. Use **Za mene** to find mentions. Tags work inside the app only and never grant access or send notifications. Record approvals explicitly in the relevant document or workflow. Resolving a thread has no effect on a publication status.
+Open **Komentari** to read discussions. Editors can post, reply, tag section members with `@`, resolve a thread and reopen it. Authors can delete their own comments and section managers can moderate. In the page editor, type `@` and select a member to link a mention to their account. Plain text does not tag a person. Mentions work inside the app and never grant access or send email. Record approvals explicitly in the relevant document or workflow. Resolving a thread has no effect on a publication status.
+
+**Za mene** brings together page mentions, active project and social assignments, replies and open discussions across accessible sections. It includes up to 200 matching pages or assignments and 300 recent comments from other people. Free-text owners match only a unique display name in the section. Open a notice to go to the page or thread. The browser remembers which notices you read for your account. A new page version can appear unread again.
 
 Open comments refresh every 15 seconds while the tab is visible and active. Choose **Prati promjene** to refresh the page while reading. Refresh pauses in idle tabs and protects active drafts. Use **Osvježi** to check comments manually.
 
 ### Databases and views
 
-Choose **+ Nova baza** or open an imported table. Use **+ Svojstvo** to add text, numbers, dates, checkboxes, single or multiple choices, people, links, relations or calculations. Use **+ Novi zapis** to add a record. Edit cells directly, duplicate a row, or open a record in the side panel to edit its properties and body. **Otvori cijelu stranicu** opens the full record. A record stays in its original database.
+Choose **+ Nova baza** or open an imported table. Use **+ Svojstvo** to add text, numbers, dates, checkboxes, single or multiple choices, people, links, relations or calculations. Use **+ Novi zapis** to add a record. Edit cells directly, duplicate a row, or open a record in the side panel to edit its properties and body. **Otvori cijelu stranicu** opens the full record. Use the previous and next arrows to move through the current results. On desktop you can also select another row with the panel open. On phones, tables start as a compact list. Choose **Široka tablica** for the grid or open a record and choose **Uredi svojstva**. A record stays in its original database.
 
 | View | How to use it |
 | --- | --- |
@@ -47,9 +52,11 @@ Choose **+ Nova baza** or open an imported table. Use **+ Svojstvo** to add text
 | **Galerija** | Browse cards with a private cover image or excerpt and up to three visible properties other than relations. |
 | **Vremenska crta** | Choose start and end date properties to show ranges. Move a range to reschedule it. |
 
-Combine filters in nested groups that match all or any conditions. For example, show unfinished tasks assigned to either of two people by combining a status condition with a group of two owner conditions. Review active filter chips, choose sort fields in priority order and hide unneeded properties. **Spremi prikaz** saves a shared view. Editors can duplicate a view into a new tab, set the default or remove a view without deleting records.
+Combine filters in nested groups that match all or any conditions. For example, show unfinished tasks assigned to either of two people by combining a status condition with a group of two owner conditions. Review active filter chips, choose sort fields in priority order and hide unneeded properties. Date filters compare calendar days, including values with times. Relative filters use the Zagreb date and include today, this week, overdue dates and the next 30 days.
 
-To show multiple live databases on a page, use `/` → **Ugradi bazu podataka** at each insertion point. The existing **Poveži stranicu, bazu ili zapis** → **Ugrađena baza podataka** control still supports a single additional database below the page. Select a database in the same section. Edits update the source. Removing a block or choosing **Bez baze** for the separate control leaves the source intact. A Markdown table is plain page content.
+**Spremi za mene** keeps the view in this browser tab across reloads. **Vrati zajednički prikaz** clears the override. Editors can choose **Spremi za sve** to update a shared view. **Kopiraj poveznicu prikaza** opens the shared view without the recipient's personal override. Editors can duplicate a view into a new tab, set the default or remove a view without deleting records.
+
+To show multiple live databases on a page, use `/` → **Ugradi bazu podataka** at each insertion point. Each block has its own view. To open a particular shared view by default in one block, choose **Prikvači prikaz u ovom bloku**. Saving the page leaves other blocks and the source default unchanged. The existing **Poveži stranicu, bazu ili zapis** → **Ugrađena baza podataka** control still supports a single additional database below the page. Select a database in the same section. Edits update the source. Removing a block or choosing **Bez baze** for the separate control leaves the source intact. A Markdown table is plain page content.
 
 ### Calculations
 
@@ -66,9 +73,9 @@ Calculated values are read-only and recomputed for display. Reconcile important 
 - **Projekti** at `/admin/projects` provides a board and list with subtasks, owners, categories, priorities, start and due dates and issue links.
 - **Planer objava** at `/admin/social-planner` provides a calendar, list and board for ideas, drafts, review and published posts. Dragging a plan on the calendar changes its planned day.
 
-Administrators can also open these workflows from mapped database pages, scoped to the current section. On both boards, add a card in a lane, edit its properties, drag it to another status or reorder it with the arrow controls. Card order persists independently of the page tree and calendar. Changing a status or date never schedules or sends a post.
+Administrators can also open these workflows from mapped database pages, scoped to the current section. On both boards, add a card in a lane, edit its properties, drag it to another status or reorder it with the arrow controls. Collapse individual lanes or scroll through them independently. On phones, swipe between lanes or use the column selector. The social calendar starts with an agenda on narrow screens. Switch to **Kalendar** for the month grid. The browser remembers the view, month, collapsed lanes and selected status or priority filters. It does not store planner search terms or owner names. Card order persists independently of the page tree and calendar. Changing a status or date never schedules or sends a post.
 
-Open a review-ready caption in **Društvene objave** at `/admin/social-publishing` for one supported channel at a time. Review the destination, supply any public media and explicitly submit in the composer. Private attachments, notes and dates stay in the planner. Update the editorial status and published URL manually after delivery.
+Open a review-ready caption in **Društvene objave** at `/admin/social-publishing` for one planned channel or choose **Pripremi za sve podržane kanale** to prepare all supported channels selected in the plan. Review each destination, supply any public media and explicitly submit in the composer. Private attachments, notes and dates stay in the planner. Update the editorial status and published URL manually after delivery.
 
 ## Prepare a copy
 

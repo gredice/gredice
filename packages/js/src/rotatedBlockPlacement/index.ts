@@ -772,18 +772,21 @@ export function validateRotatedBlockPlacement(
     return result.valid ? { valid: true } : result;
 }
 
-/** Validate the post-purchase garden at the anchor where the new block is appended. */
+/**
+ * Validate the new block at its actual stack height. A sheet drag omits
+ * rotation and has the same footprint as a tap with zero turns.
+ */
 export function validateNewRotatedBlockPlacement({
     blockData,
     blockName,
     position,
-    rotation,
+    rotation = 0,
     snapshot,
 }: {
     blockData: readonly DirectoryBlock[];
     blockName: string;
     position: Coordinate;
-    rotation: number;
+    rotation?: number;
     snapshot: GardenRotationSnapshot;
 }) {
     const blockIds = new Set(snapshot.stacks.flatMap((stack) => stack.blocks));

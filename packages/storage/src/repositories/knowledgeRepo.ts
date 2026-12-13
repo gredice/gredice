@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
     and,
     asc,
@@ -168,6 +169,11 @@ export async function listKnowledge(
         ? await storage()
               .select({
                   ...summary,
+                  parentTitle: terms.length
+                      ? sql<
+                            string | null
+                        >`(select parent.title from knowledge_items parent where parent.id=knowledge_items.parent_id and parent.section_id=knowledge_items.section_id and parent.trashed_at is null)`
+                      : sql<null>`null`,
                   treeOrder: sql<string | null>`${items.fields}->>'treeOrder'`,
                   icon: sql<string | null>`${items.fields}->>'icon'`,
                   isPlanner: sql<boolean>`coalesce(${items.kind}='archive' and ${items.fields}->'properties' is null and (${items.fields}->>'planner' in ('project','social') or (${items.fields}->'database' is null and ${items.body} in ('[Projekti](/admin/projects)', '[Planer objava](/admin/social-planner)'))),false)`,
@@ -465,7 +471,8 @@ async function mutate(
     return storage().transaction(async (tx) => {
         const saving = change.action === 'save';
         const ref = saving ? change.input : change;
-        const id = ref.id ? uuid(ref.id) : randomUUID();
+        const createId = saving ? change.input.createId : undefined;
+        const id = ref.id ? uuid(ref.id) : (createId ?? randomUUID());
         const sectionId = saving
             ? change.input.sectionId
             : (
@@ -480,6 +487,21 @@ async function mutate(
             .select(full)
             .from(items)
             .where(and(eq(items.id, id), eq(items.sectionId, sectionId)));
+        // A lost response may cause a retry. Never turn creation into an
+        // update, even if the caller knows a page's ID.
+        if (saving && createId && current) {
+            requireKnowledge(
+                !current.trashedAt &&
+                    current.version === 1 &&
+                    current.updatedBy === actor.userId &&
+                    isDeepStrictEqual(
+                        validateDocument(current),
+                        validateDocument(change.input),
+                    ),
+                stale,
+            );
+            return current;
+        }
         requireKnowledge(
             ref.id
                 ? current && current.version === ref.version
