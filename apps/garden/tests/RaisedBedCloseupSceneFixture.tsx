@@ -33,11 +33,15 @@ import {
     useDisposeGameStateStore,
     useGameState,
 } from '../../../packages/game/src/useGameState';
-import { useRaisedBedCloseup } from '../../../packages/game/src/useRaisedBedCloseup';
+import {
+    useRaisedBedCloseup,
+    useSetRaisedBedCloseupParam,
+} from '../../../packages/game/src/useRaisedBedCloseup';
 import { createBlockOptionsFixtureBlockData } from '../../../packages/game/tests/blockOptionsFixtureData';
 import {
     type RaisedBedCloseupFixtureBed,
     raisedBedCloseupFixtureBedCenter,
+    raisedBedCloseupFixtureBedName,
     raisedBedCloseupFixtureCartItems,
     raisedBedCloseupFixtureDayTime,
     raisedBedCloseupFixtureGarden,
@@ -144,6 +148,19 @@ function ConnectCloseup() {
     const { data: garden } = useCurrentGarden();
     useRaisedBedCloseup(garden);
     return null;
+}
+
+function OpenFixtureBed() {
+    const { mutate } = useSetRaisedBedCloseupParam();
+    return (
+        <button
+            type="button"
+            data-testid="focus-fixture-bed"
+            onClick={() => void mutate(raisedBedCloseupFixtureBedName)}
+        >
+            Open bed
+        </button>
+    );
 }
 
 function RaisedBedCloseupFixtureProviders({
@@ -348,6 +365,7 @@ export function RaisedBedCloseupSceneFixture(
                 staticOpaqueSceneCache={false}
                 suppressOpeningHud
             />
+            {props.startAtOverview && <OpenFixtureBed />}
         </RaisedBedCloseupFixtureProviders>
     );
 }

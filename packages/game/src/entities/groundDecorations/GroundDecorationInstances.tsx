@@ -10,14 +10,9 @@ import {
 } from 'react';
 import {
     Box3,
-    DynamicDrawUsage,
-    Euler,
-    InstancedBufferAttribute,
     type InstancedMesh,
-    Matrix4,
     MeshLambertMaterial,
-    PlaneGeometry,
-    Quaternion,
+    type Quaternion,
     Vector3,
 } from 'three';
 import { SeededRNG } from '../../generators/plant/lib/rng';
@@ -50,18 +45,16 @@ import { useSpriteAtlasManifest } from '../../sprites/useSpriteAtlasManifest';
 import { useSpriteAtlasTexture } from '../../sprites/useSpriteAtlasTexture';
 import { useGameState } from '../../useGameState';
 import { estimateRgba8MipmappedTextureBytes } from './groundDecorationAtlasMemory';
+import {
+    createGroundDecorationBuffers,
+    type GroundDecorationBatchInstance,
+    type GroundDecorationChunk,
+    type GroundDecorationInstance,
+} from './groundDecorationBuffers';
 import { groundDecorationAtlasBasePath } from './groundDecorationConfig';
 import { createNativeGroundDecorationMaterial } from './nativeGroundDecorationMaterial';
 
-export type GroundDecorationInstance = {
-    alphaTest: number;
-    height: number;
-    opacity: number;
-    position: [number, number, number];
-    rotationZ: number;
-    spriteName: string;
-    tint?: string;
-};
+export type { GroundDecorationInstance } from './groundDecorationBuffers';
 
 export type GroundDecorationWeather = {
     cloudy?: number;
@@ -76,28 +69,6 @@ type GroundDecorationBatch = {
     instances: GroundDecorationBatchInstance[];
     key: string;
     tint?: string;
-};
-
-type GroundDecorationBatchInstance = GroundDecorationInstance & {
-    aspect: number;
-    uvTransform: [
-        offsetU: number,
-        offsetV: number,
-        scaleU: number,
-        scaleV: number,
-    ];
-    wobble: [
-        waveScale: number,
-        driftScale: number,
-        phase: number,
-        speedScale: number,
-    ];
-};
-
-type GroundDecorationChunk = {
-    bounds: Box3;
-    instances: GroundDecorationBatchInstance[];
-    key: string;
 };
 
 type GroundDecorationProfileBatchStats = {
@@ -158,35 +129,6 @@ function resolveAtlasPage(
               spriteCount: 0,
           } satisfies SpriteAtlasPage)
         : null;
-}
-
-function createSpriteGeometry(maxInstanceCount: number) {
-    const geometry = new PlaneGeometry(1, 1);
-    geometry.translate(0, 0.5, 0);
-
-    geometry.setAttribute(
-        'instanceWobble',
-        new InstancedBufferAttribute(
-            new Float32Array(maxInstanceCount * 4),
-            4,
-        ).setUsage(DynamicDrawUsage),
-    );
-    geometry.setAttribute(
-        'instanceAlphaOpacity',
-        new InstancedBufferAttribute(
-            new Float32Array(maxInstanceCount * 2),
-            2,
-        ).setUsage(DynamicDrawUsage),
-    );
-    geometry.setAttribute(
-        'instanceUvTransform',
-        new InstancedBufferAttribute(
-            new Float32Array(maxInstanceCount * 4),
-            4,
-        ).setUsage(DynamicDrawUsage),
-    );
-
-    return geometry;
 }
 
 function createBatchInstance({
@@ -606,19 +548,14 @@ function GroundDecorationInstancedBatch({
 }) {
     const meshRef = useRef<InstancedMesh | null>(null);
     const avatarCameraVersionRef = useRef<number | null>(null);
-    const visibleInstancesRef = useRef<GroundDecorationBatchInstance[]>([]);
-    const staticAttributeGeometryRef = useRef<PlaneGeometry | null>(null);
-    const profileInitializedRef = useRef(false);
+    const reportedChunksRef = useRef<GroundDecorationChunk[] | null>(null);
     const camera = useThree((state) => state.camera);
-    const matrix = useMemo(() => new Matrix4(), []);
     const readCameraFrame = useCameraFrame();
-    const position = useMemo(() => new Vector3(), []);
-    const quaternion = useMemo(() => new Quaternion(), []);
-    const rotationZ = useMemo(() => new Quaternion(), []);
-    const scale = useMemo(() => new Vector3(), []);
-    const geometry = useMemo(() => {
-        return createSpriteGeometry(batch.instances.length);
-    }, [batch.instances.length]);
+    const buffers = useMemo(
+        () => createGroundDecorationBuffers(batch.instances.length),
+        [batch.instances.length],
+    );
+    const { geometry } = buffers;
     const chunks = useMemo(
         () => createGroundDecorationChunks(batch.instances),
         [batch.instances],
@@ -725,113 +662,43 @@ function GroundDecorationInstancedBatch({
                 return;
             }
 
-            const frame = readCameraFrame();
-
-            const wobbleAttribute = geometry.getAttribute(
-                'instanceWobble',
-            ) as InstancedBufferAttribute;
-            const alphaOpacityAttribute = geometry.getAttribute(
-                'instanceAlphaOpacity',
-            ) as InstancedBufferAttribute;
-            const uvTransformAttribute = geometry.getAttribute(
-                'instanceUvTransform',
-            ) as InstancedBufferAttribute;
-            const previousVisibleInstances = visibleInstancesRef.current;
-            const initializeStaticAttributes =
-                staticAttributeGeometryRef.current !== geometry;
-            let staticAttributesChanged = false;
-            let visibleInstancesChanged = initializeStaticAttributes;
-            let visibleIndex = 0;
-
-            for (const chunk of chunks) {
-                if (!frame.intersectsBox(chunk.bounds)) {
-                    continue;
-                }
-
-                for (const instance of chunk.instances) {
-                    position.set(...instance.position);
-                    rotationZ.setFromEuler(new Euler(0, 0, instance.rotationZ));
-                    quaternion.copy(cameraQuaternion).multiply(rotationZ);
-                    scale.set(
-                        instance.height * instance.aspect,
-                        instance.height,
-                        1,
-                    );
-                    matrix.compose(position, quaternion, scale);
-                    mesh.setMatrixAt(visibleIndex, matrix);
-                    if (
-                        initializeStaticAttributes ||
-                        previousVisibleInstances[visibleIndex] !== instance
-                    ) {
-                        wobbleAttribute.setXYZW(
-                            visibleIndex,
-                            ...instance.wobble,
-                        );
-                        alphaOpacityAttribute.setXY(
-                            visibleIndex,
-                            instance.alphaTest,
-                            instance.opacity,
-                        );
-                        uvTransformAttribute.setXYZW(
-                            visibleIndex,
-                            ...instance.uvTransform,
-                        );
-                        staticAttributesChanged = true;
-                        visibleInstancesChanged = true;
-                    }
-                    previousVisibleInstances[visibleIndex] = instance;
-                    visibleIndex += 1;
-                }
-            }
-
-            if (previousVisibleInstances.length !== visibleIndex) {
-                previousVisibleInstances.length = visibleIndex;
-                visibleInstancesChanged = true;
-            }
-            staticAttributeGeometryRef.current = geometry;
-
-            mesh.count = visibleIndex;
-            mesh.visible = visibleIndex > 0;
-            mesh.instanceMatrix.needsUpdate = true;
-            if (staticAttributesChanged) {
-                wobbleAttribute.needsUpdate = true;
-                alphaOpacityAttribute.needsUpdate = true;
-                uvTransformAttribute.needsUpdate = true;
-            }
-            mesh.computeBoundingBox();
-            mesh.computeBoundingSphere();
-            if (!profileInitializedRef.current || visibleInstancesChanged) {
+            const changed = buffers.update(
+                mesh,
+                chunks,
+                readCameraFrame(),
+                cameraQuaternion,
+            );
+            if (reportedChunksRef.current !== chunks || changed) {
                 recordProfileBatch(batch.key, {
                     atlasPageIndex: batch.atlasPageIndex,
                     chunkKeys: chunks.map((chunk) => chunk.key),
                     instanceCount: batch.instances.length,
-                    visibleCount: visibleIndex,
+                    visibleCount: mesh.count,
                 });
-                profileInitializedRef.current = true;
+                reportedChunksRef.current = chunks;
             }
         },
         [
             batch.instances.length,
             batch.key,
             batch.atlasPageIndex,
+            buffers,
             chunks,
             readCameraFrame,
-            geometry,
-            matrix,
-            position,
-            quaternion,
             recordProfileBatch,
-            rotationZ,
-            scale,
         ],
     );
 
-    useLayoutEffect(() => {
-        if (!gameCamera) {
-            updateMatrices(camera.quaternion);
-            return;
-        }
+    const attachMesh = useCallback(
+        (mesh: InstancedMesh | null) => {
+            meshRef.current = mesh;
+            if (mesh) updateMatrices(camera.quaternion);
+        },
+        [camera, updateMatrices],
+    );
 
+    useLayoutEffect(() => {
+        if (!gameCamera) return;
         return gameCamera.subscribe(() => updateMatrices(camera.quaternion));
     }, [camera, gameCamera, updateMatrices]);
 
@@ -852,6 +719,7 @@ function GroundDecorationInstancedBatch({
 
     useLayoutEffect(
         () => () => {
+            reportedChunksRef.current = null;
             recordProfileBatch(batch.key, null);
         },
         [batch.key, recordProfileBatch],
@@ -859,7 +727,7 @@ function GroundDecorationInstancedBatch({
 
     return (
         <instancedMesh
-            ref={meshRef}
+            ref={attachMesh}
             name={`GroundDecorations:page:${batch.atlasPageIndex}:instances:${batch.instances.length}`}
             args={[geometry, material, batch.instances.length]}
             receiveShadow

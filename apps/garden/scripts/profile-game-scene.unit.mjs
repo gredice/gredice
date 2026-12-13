@@ -18,6 +18,7 @@ import {
 import { assertSafeGameProfileOutputDirectory } from './game-profile-output.mjs';
 import {
     assertAutumnLaunchVisibleGeometry,
+    bedFocusHudFixture,
     beginGardenSwitchProfileSample,
     beginInteractiveProfileSample,
     buildAdaptiveHighComparisons,
@@ -93,6 +94,7 @@ import {
     shouldFailProfileRun,
     shouldObserveRuntimeFrameLoopDuringRaf,
     shouldReadRuntimeOwnerLeaseRafSnapshot,
+    summarizeBedFocus,
     waitForGardenSwitchFixture,
     writeReports,
 } from './profile-game-scene.mjs';
@@ -13044,4 +13046,54 @@ test('launch scene witness rejects sky-only and missing metrics without changing
             { trianglesPerRenderedFrame: 100 },
         ),
     );
+});
+
+test('raised-bed focus uses actual mobile controls, HUD and CPU slowdown', () => {
+    const [scenario] = resolveScenarios('raised-bed-focus');
+    assert.equal(scenario.isMobile, true);
+    assert.equal(scenario.plantCloseup.tapCpuRate, 4);
+    assert.equal(scenario.plantCloseup.raisedBedId, 20);
+    const params = new URL(scenario.path, 'http://localhost').searchParams;
+    assert.equal(params.get('controls'), '1');
+    assert.equal(params.get('hud'), '1');
+    assert.deepEqual(resolveScenarios(scenario.name), [scenario]);
+});
+
+test('bed focus measures only movement and rejects a missed tap', () => {
+    const times = { input: 100, frames: [500, 520, 540, 600], cpuRate: 4 };
+    assert.deepEqual(summarizeBedFocus(times), {
+        cpuRate: 4,
+        frames: 4,
+        firstMotionMs: 400,
+        lastMotionMs: 500,
+        motionMs: 100,
+        fps: 30,
+        p95Ms: 60,
+        maxMs: 60,
+        over25Ms: 1,
+    });
+    assert.throws(() => summarizeBedFocus({ ...times, frames: [400] }));
+    assert.throws(() => summarizeBedFocus({ ...times, frames: [200, 190] }));
+    assert.throws(() => summarizeBedFocus({ ...times, input: undefined }));
+});
+
+test('mobile focus uses local HUD data and exposes unexpected requests', () => {
+    const base = '/api/gredice/api';
+    assert.equal(
+        bedFocusHudFixture(`${base}/users/current`).id,
+        'profile-user',
+    );
+    assert.deepEqual(
+        bedFocusHudFixture(`${base}/accounts/current/tutorial-checklist`)
+            .groups,
+        [],
+    );
+    for (const suffix of ['ai-history', 'sensors']) {
+        assert.deepEqual(
+            bedFocusHudFixture(`${base}/gardens/99998/raised-beds/20/${suffix}`)
+                .items,
+            [],
+        );
+    }
+    assert.equal(bedFocusHudFixture(`${base}/unknown`), undefined);
 });

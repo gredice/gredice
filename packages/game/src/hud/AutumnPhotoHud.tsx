@@ -45,8 +45,9 @@ export function AutumnPhotoHud() {
         (state) => state.authenticatedGardenQueriesEnabled,
     );
     const { data: account } = useCurrentAccount(authenticated && !localSandbox);
-    const cameraVersion = useGameState(
-        (state) => state.gameCameraSnapshot?.version,
+    // Closing cancels the capture. Only an open photo can go stale on a pan.
+    const cameraVersion = useGameState((state) =>
+        open ? state.gameCameraSnapshot?.version : undefined,
     );
     const freezeTime = useGameState((state) => state.freezeTime);
     const winterMode = useGameState((state) => state.winterMode);

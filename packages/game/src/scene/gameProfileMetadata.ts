@@ -501,6 +501,7 @@ export type GameProfileMetadata = {
     generatedPlantVisibleFieldCount?: number;
     generatedPlantVisibleInstanceCount?: number;
     gameCameraSnapshot?: GameCameraSnapshot;
+    raisedBedTapPoint?: { x: number; y: number } | null;
     profileAnimalCommandAcknowledgedIds?: string[];
     profileAnimalCommandAcknowledgementCount?: number;
     profileAnimalCommandBehavior?: string;
@@ -724,13 +725,67 @@ export function readGameProfileMetadata() {
     return window.__grediceGameProfile;
 }
 
+// A pan can publish many small patches between two observations. Only copy
+// the whole profile after a reader has received it, including direct window
+// reads and frame receipts. Keying by the getter makes deletion a clean reset.
+const profileWriters = new WeakMap<
+    typeof readGameProfileMetadata,
+    (patch: GameProfileMetadata) => void
+>();
+
+function installProfileWriter(target: Window) {
+    let profile = target.__grediceGameProfile;
+    let shared = true;
+
+    function read() {
+        shared = true;
+        return profile;
+    }
+
+    function write(patch: GameProfileMetadata) {
+        if (shared || !profile) {
+            profile = { ...profile, ...patch };
+            shared = false;
+        } else {
+            Object.assign(profile, patch);
+        }
+    }
+
+    Object.defineProperty(target, '__grediceGameProfile', {
+        configurable: true,
+        enumerable: true,
+        get: read,
+        set(value: GameProfileMetadata | undefined) {
+            profile = value;
+            shared = true;
+        },
+    });
+    profileWriters.set(read, write);
+    return write;
+}
+
 export function updateGameProfileMetadata(metadata: GameProfileMetadata) {
     if (typeof window === 'undefined') {
         return;
     }
 
-    window.__grediceGameProfile = {
-        ...window.__grediceGameProfile,
-        ...metadata,
-    };
+    const descriptor = Object.getOwnPropertyDescriptor(
+        window,
+        '__grediceGameProfile',
+    );
+    const write = descriptor?.get && profileWriters.get(descriptor.get);
+    if (write) {
+        write(metadata);
+    } else if (
+        descriptor &&
+        (!descriptor.configurable || !descriptor.writable)
+    ) {
+        // Respect existing instrumentation that owns the global property.
+        window.__grediceGameProfile = {
+            ...window.__grediceGameProfile,
+            ...metadata,
+        };
+    } else {
+        installProfileWriter(window)(metadata);
+    }
 }

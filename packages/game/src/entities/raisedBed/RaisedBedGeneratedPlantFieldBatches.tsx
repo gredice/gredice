@@ -71,6 +71,12 @@ import {
 } from './advancedSowingPlantVisualLayout';
 import { reconcileGeneratedPlantBatches } from './generatedPlantBatchReconciliation';
 import {
+    FIELD_VISIBILITY_MARGIN,
+    GeneratedPlantCardRetention,
+    type GeneratedPlantFieldLodState,
+    getPlantDrawLevel,
+} from './generatedPlantCardRetention';
+import {
     allocateGeneratedPlantDetailBudget,
     type GeneratedPlantDetailBudgetRequest,
     type GeneratedPlantDetailBudgetStats,
@@ -146,12 +152,6 @@ type GeneratedPlantRaisedBedGroup = {
     raisedBedId: number;
 };
 
-type GeneratedPlantFieldLodState = {
-    level: PlantLodLevel;
-    requestedLevel: PlantLodLevel;
-    visible: boolean;
-};
-
 type GeneratedPlantFieldLodSnapshot = {
     detailBudget: GeneratedPlantDetailBudgetStats;
     lodByFieldKey: Map<string, GeneratedPlantFieldLodState>;
@@ -169,8 +169,6 @@ const seedLayoutByPlantsPerRow = [
     { multiplier: 0.09, offset: 0.025 },
     { multiplier: 0.07, offset: 0.0225 },
 ];
-
-const FIELD_VISIBILITY_MARGIN = 0.24;
 
 // Each field shares one crop and growth stage. Sample its first seeded
 // template once on visibility, including the footprint of low, broad crops.
@@ -260,7 +258,7 @@ function readRaisedBedPlantings(value: unknown) {
         : null;
 }
 
-function resolveGeneratedFieldVisibility({
+function getGeneratedFieldMargin({
     approximatePlantHeight,
     frame,
     projectedPosition,
@@ -279,19 +277,71 @@ function resolveGeneratedFieldVisibility({
         !Number.isFinite(projectedPosition.y) ||
         !Number.isFinite(projectedPosition.z)
     ) {
-        return true;
+        return 0;
     }
 
     const plantMargin = Math.max(approximatePlantHeight, 0.25) / viewportHeight;
-    const ndcMargin = FIELD_VISIBILITY_MARGIN + plantMargin * 2;
-
     return (
-        Math.abs(projectedPosition.x) <= 1 + ndcMargin &&
-        Math.abs(projectedPosition.y) <= 1 + ndcMargin
+        Math.max(Math.abs(projectedPosition.x), Math.abs(projectedPosition.y)) -
+        1 -
+        plantMargin * 2
     );
 }
 
+// Visibility is an observation of the exact camera frame. It can change
+// without anything changing in the resident card buffers or React tree.
+function publishFieldVisibility(
+    fields: readonly GeneratedPlantField[],
+    lods: ReadonlyMap<string, GeneratedPlantFieldLodState>,
+    sessionId: number | null,
+) {
+    const counts = {
+        farFields: 0,
+        farInstances: 0,
+        midFields: 0,
+        midInstances: 0,
+        nearFields: 0,
+        nearInstances: 0,
+    };
+    for (const field of fields) {
+        const lod = lods.get(field.fieldKey);
+        if (!lod?.visible) continue;
+        counts[`${lod.level}Fields`] += 1;
+        counts[`${lod.level}Instances`] += field.instances.length;
+    }
+    updateGameProfileMetadata({
+        generatedPlantFarFieldCount: counts.farFields,
+        generatedPlantFarInstanceCount: counts.farInstances,
+        generatedPlantMidFieldCount: counts.midFields,
+        generatedPlantMidInstanceCount: counts.midInstances,
+        generatedPlantNearFieldCount: counts.nearFields,
+        generatedPlantNearInstanceCount: counts.nearInstances,
+        generatedPlantVisibleFieldCount:
+            counts.farFields + counts.midFields + counts.nearFields,
+        generatedPlantVisibleInstanceCount:
+            counts.farInstances + counts.midInstances + counts.nearInstances,
+    });
+
+    if (sessionId !== null) {
+        recordGeneratedPlantProfileFields(
+            fields.map((field) => {
+                const lod = lods.get(field.fieldKey);
+                return {
+                    fieldKey: field.fieldKey,
+                    instanceCount: field.instances.length,
+                    lodLevel: lod?.level ?? 'far',
+                    raisedBedId: field.raisedBedId,
+                    visible: lod?.visible ?? false,
+                };
+            }),
+            sessionId,
+        );
+    }
+}
+
 function useGeneratedPlantFieldLods({
+    allowCardRetention,
+    atlasCapacity,
     detailInstanceBudget,
     focusActive,
     generatedFields,
@@ -301,6 +351,8 @@ function useGeneratedPlantFieldLods({
     promotionsPerFrame,
     selectedRaisedBedId,
 }: {
+    allowCardRetention: boolean;
+    atlasCapacity: number;
     detailInstanceBudget: number;
     focusActive: boolean;
     generatedFields: GeneratedPlantField[];
@@ -352,7 +404,12 @@ function useGeneratedPlantFieldLods({
             }).stats,
             lodByFieldKey: new Map(),
         }));
-    const lodByFieldKeyRef = useRef(lodSnapshot.lodByFieldKey);
+    const retention = useMemo(() => new GeneratedPlantCardRetention(), []);
+    const latest = useRef<{
+        fields: readonly GeneratedPlantField[] | null;
+        sessionId: number | null;
+        snapshot: GeneratedPlantFieldLodSnapshot;
+    }>({ fields: null, sessionId: null, snapshot: lodSnapshot });
 
     const updateLods = useCallback(
         (advance = false) => {
@@ -360,6 +417,15 @@ function useGeneratedPlantFieldLods({
             evaluatedFrameRef.current = { frame, version: frame.version };
             const profileSessionId = getGeneratedPlantProfileSessionId();
             const profileActive = profileSessionId !== null;
+            retention.begin(
+                frame,
+                allowCardRetention && gardenAvatarView === 'overview'
+                    ? generatedFields
+                    : null,
+                performance.now(),
+            );
+            const last = latest.current;
+            const previousLods = last.snapshot.lodByFieldKey;
             const profileStartedAt = profileActive ? performance.now() : 0;
             const requests: (GeneratedPlantDetailBudgetRequest & {
                 fieldKey: string;
@@ -376,6 +442,7 @@ function useGeneratedPlantFieldLods({
             let fieldProjectionTestCount = 0;
             let groupRejectionCount = 0;
             let groupTestCount = 0;
+            let visibleSpriteRequests = 0;
 
             for (const group of raisedBedGroups) {
                 if (profileActive) {
@@ -394,11 +461,10 @@ function useGeneratedPlantFieldLods({
                 const focused = focusActive && isSelectedRaisedBed;
                 const firstRequest = requests.length;
                 for (const field of group.fields) {
-                    const previous = lodByFieldKeyRef.current.get(
-                        field.fieldKey,
-                    );
+                    const previous = previousLods.get(field.fieldKey);
                     const currentLevel = previous?.requestedLevel ?? 'far';
                     let visible = groupVisible;
+                    let retained: GeneratedPlantFieldLodState['retained'];
                     let projectedPixels = 0;
                     let requestedLevel: PlantLodLevel = 'far';
                     if (groupVisible) {
@@ -406,7 +472,7 @@ function useGeneratedPlantFieldLods({
                         worldPosition.set(...field.position);
                         if (!focused) {
                             if (profileActive) fieldProjectionTestCount++;
-                            visible = resolveGeneratedFieldVisibility({
+                            const margin = getGeneratedFieldMargin({
                                 approximatePlantHeight:
                                     field.approximatePlantHeight,
                                 frame,
@@ -414,6 +480,14 @@ function useGeneratedPlantFieldLods({
                                 viewportHeight,
                                 worldPosition,
                             });
+                            visible = margin <= FIELD_VISIBILITY_MARGIN;
+                            if (!visible) {
+                                retained = retention.retain(
+                                    previous,
+                                    margin,
+                                    field.instances.length,
+                                );
+                            }
                         }
                         if (visible && legacyDetailBudget && !focusActive) {
                             requestedLevel = resolvePlantLodLevelWithHysteresis(
@@ -446,10 +520,13 @@ function useGeneratedPlantFieldLods({
                             });
                         }
                     }
+                    if (requestedLevel !== 'far')
+                        visibleSpriteRequests += field.instances.length;
                     nextLodByFieldKey.set(field.fieldKey, {
                         level: requestedLevel,
                         requestedLevel,
                         visible,
+                        retained,
                     });
 
                     if (
@@ -505,7 +582,41 @@ function useGeneratedPlantFieldLods({
             if (allocation.hasPendingPromotions) {
                 requestRender('raised-bed-plant-detail', 2);
             }
-            lodByFieldKeyRef.current = nextLodByFieldKey;
+            const snapshot = {
+                detailBudget: allocation.stats,
+                lodByFieldKey: nextLodByFieldKey,
+            };
+            let visibilityChanged =
+                last.fields !== generatedFields ||
+                last.sessionId !== profileSessionId;
+            let drawChanged = previousLods.size !== nextLodByFieldKey.size;
+            const spritesFit = retention.spritesFit(
+                visibleSpriteRequests,
+                atlasCapacity,
+            );
+            for (const [key, next] of nextLodByFieldKey) {
+                if (!spritesFit && next.retained === 'mid')
+                    next.retained = undefined;
+                const previous = previousLods.get(key);
+                if (
+                    !previous ||
+                    previous.visible !== next.visible ||
+                    previous.level !== next.level
+                ) {
+                    visibilityChanged = true;
+                }
+                if (
+                    !previous ||
+                    getPlantDrawLevel(previous) !== getPlantDrawLevel(next)
+                ) {
+                    drawChanged = true;
+                }
+            }
+            latest.current = {
+                fields: generatedFields,
+                sessionId: profileSessionId,
+                snapshot,
+            };
             if (profileActive) {
                 recordGeneratedPlantProfileLodEvaluation(
                     {
@@ -519,42 +630,31 @@ function useGeneratedPlantFieldLods({
                 );
             }
 
-            setLodSnapshot((current) => {
-                if (
-                    current.lodByFieldKey.size !== nextLodByFieldKey.size ||
-                    !areDetailBudgetStatsEqual(
-                        current.detailBudget,
-                        allocation.stats,
-                    )
-                ) {
-                    return {
-                        detailBudget: allocation.stats,
-                        lodByFieldKey: nextLodByFieldKey,
-                    };
-                }
-
-                for (const [key, nextState] of nextLodByFieldKey) {
-                    const currentState = current.lodByFieldKey.get(key);
-                    if (
-                        !currentState ||
-                        currentState.level !== nextState.level ||
-                        currentState.requestedLevel !==
-                            nextState.requestedLevel ||
-                        currentState.visible !== nextState.visible
-                    ) {
-                        return {
-                            detailBudget: allocation.stats,
-                            lodByFieldKey: nextLodByFieldKey,
-                        };
-                    }
-                }
-
-                return current;
-            });
+            if (visibilityChanged) {
+                publishFieldVisibility(
+                    generatedFields,
+                    nextLodByFieldKey,
+                    profileSessionId,
+                );
+            }
+            if (
+                drawChanged ||
+                !areDetailBudgetStatsEqual(
+                    last.snapshot.detailBudget,
+                    allocation.stats,
+                )
+            ) {
+                setLodSnapshot(snapshot);
+            }
         },
         [
+            allowCardRetention,
+            atlasCapacity,
             camera,
             detailInstanceBudget,
+            gardenAvatarView,
+            generatedFields,
+            retention,
             focusActive,
             readCameraFrame,
             interactingRaisedBedId,
@@ -584,9 +684,13 @@ function useGeneratedPlantFieldLods({
         () => {
             const zoomingOut = camera.zoom < previousFrameZoom.current;
             previousFrameZoom.current = camera.zoom;
+            // Drop offscreen buffers and atlas pins after motion settles.
+            // Reuse a scheduled frame rather than waking a dormant scene.
+            const releaseCards = retention.expired();
             // Overview changes already publish through the camera subscription.
             // Avatar movement writes the camera directly and needs this fallback.
             if (
+                !releaseCards &&
                 !pendingPromotions.current &&
                 gameCamera &&
                 gardenAvatarView === 'overview'
@@ -594,6 +698,7 @@ function useGeneratedPlantFieldLods({
                 return;
             const frame = readCameraFrame();
             if (
+                !releaseCards &&
                 !pendingPromotions.current &&
                 gameCamera &&
                 evaluatedFrameRef.current?.frame === frame &&
@@ -1045,6 +1150,10 @@ export function RaisedBedGeneratedPlantFieldBatches({
         selectedRaisedBedId !== null &&
         (view === 'closeup' || closeupCameraActive);
     const spriteAtlas = useMemo(() => createPlantSpriteAtlas(), []);
+    const atlasCapacity = useMemo(
+        () => spriteAtlas.getStats().capacity,
+        [spriteAtlas],
+    );
     useEffect(() => () => spriteAtlas.dispose(), [spriteAtlas]);
     // Collect changes from every card batch after the priority-90 camera
     // updates. A scene shares one sheet, including pending 3D promotions.
@@ -1066,6 +1175,12 @@ export function RaisedBedGeneratedPlantFieldBatches({
         );
     const policy = getGeneratedPlantDetailPolicy(quality.tier);
     const { detailBudget, lodByFieldKey: lods } = useGeneratedPlantFieldLods({
+        allowCardRetention:
+            !legacyDetailBudget &&
+            view === 'normal' &&
+            !closeupCameraActive &&
+            selectedRaisedBedId === null,
+        atlasCapacity,
         detailInstanceBudget: legacyDetailBudget
             ? generatedPlantInstanceCount
             : policy.instanceBudget,
@@ -1106,26 +1221,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
             detailBudget.releasedBedCount;
         lastAccumulatedDetailBudgetRef.current = detailBudget;
     }, [detailBudget]);
-    useEffect(() => {
-        const sessionId = getGeneratedPlantProfileSessionId();
-        if (sessionId === null) {
-            return;
-        }
-
-        recordGeneratedPlantProfileFields(
-            generatedFields.map((field) => {
-                const lod = lods.get(field.fieldKey);
-                return {
-                    fieldKey: field.fieldKey,
-                    instanceCount: field.instances.length,
-                    lodLevel: lod?.level ?? 'far',
-                    raisedBedId: field.raisedBedId,
-                    visible: lod?.visible ?? false,
-                };
-            }),
-            sessionId,
-        );
-    }, [generatedFields, lods]);
     const previousDetailedBatchesRef = useRef<
         readonly GeneratedPlantBatch[] | undefined
     >(undefined);
@@ -1137,21 +1232,19 @@ export function RaisedBedGeneratedPlantFieldBatches({
         const clusterBatchMap = new Map<string, GeneratedPlantClusterBatch>();
 
         for (const field of generatedFields) {
-            const lod = lods.get(field.fieldKey);
-            if (!lod?.visible) {
-                continue;
-            }
+            const level = getPlantDrawLevel(lods.get(field.fieldKey));
+            if (!level) continue;
 
             const signatures = getGeneratedPlantFieldSignatures(field);
-            if (lod.level !== 'near') {
-                const batchKey = lod.level;
+            if (level !== 'near') {
+                const batchKey = level;
                 let clusterBatch = clusterBatchMap.get(batchKey);
                 if (!clusterBatch) {
                     clusterBatch = {
                         batchKey,
                         fields: [],
-                        lodLevel: lod.level,
-                        signature: lod.level,
+                        lodLevel: level,
+                        signature: level,
                     };
                     clusterBatchMap.set(batchKey, clusterBatch);
                 }
@@ -1225,30 +1318,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
     }, [compiledBatches.clusterBatches]);
     const generatedPlantBatchCount =
         detailedBatches.length + clusterBatches.length;
-    const representationCounts = useMemo(() => {
-        const counts = {
-            farFields: 0,
-            farInstances: 0,
-            midFields: 0,
-            midInstances: 0,
-            nearFields: 0,
-            nearInstances: 0,
-        };
-
-        for (const field of generatedFields) {
-            const lod = lods.get(field.fieldKey);
-            if (!lod?.visible) {
-                continue;
-            }
-
-            const fieldKey = `${lod.level}Fields` as const;
-            const instanceKey = `${lod.level}Instances` as const;
-            counts[fieldKey] += 1;
-            counts[instanceKey] += field.instances.length;
-        }
-
-        return counts;
-    }, [generatedFields, lods]);
     const highTargetOperationVisuals =
         mockGardenProfile === 'high-target' &&
         resolveHighTargetOperationVisualsEnabled(
@@ -1278,14 +1347,8 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 detailTransitionTotalsRef.current.released,
             generatedPlantDetailUsedBudgetInstanceCount:
                 detailBudget.usedBudgetInstanceCount,
-            generatedPlantFarFieldCount: representationCounts.farFields,
-            generatedPlantFarInstanceCount: representationCounts.farInstances,
             generatedPlantFieldCount: generatedFields.length,
             generatedPlantInstanceCount,
-            generatedPlantMidFieldCount: representationCounts.midFields,
-            generatedPlantMidInstanceCount: representationCounts.midInstances,
-            generatedPlantNearFieldCount: representationCounts.nearFields,
-            generatedPlantNearInstanceCount: representationCounts.nearInstances,
             generatedPlantExpectedInstanceCount:
                 mockGardenProfile === 'high-target'
                     ? highTargetOperationVisuals
@@ -1293,16 +1356,6 @@ export function RaisedBedGeneratedPlantFieldBatches({
                               .generatedPlantInstanceCount
                         : getHighTargetMockGardenPlantInstanceCount()
                     : undefined,
-            generatedPlantVisibleFieldCount: generatedFields.filter(
-                (field) => lods.get(field.fieldKey)?.visible === true,
-            ).length,
-            generatedPlantVisibleInstanceCount: generatedFields.reduce(
-                (total, field) =>
-                    lods.get(field.fieldKey)?.visible === true
-                        ? total + field.instances.length
-                        : total,
-                0,
-            ),
         });
     }, [
         detailBudget,
@@ -1310,9 +1363,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
         generatedFields,
         generatedPlantInstanceCount,
         highTargetOperationVisuals,
-        lods,
         mockGardenProfile,
-        representationCounts,
     ]);
 
     if (!renderDetails || generatedPlantBatchCount === 0) {
