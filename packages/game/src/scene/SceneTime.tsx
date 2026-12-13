@@ -608,6 +608,10 @@ export function useSceneDeadline({
     }, [deadlineMs, enabled, owner, sceneTime]);
 }
 
+export function useSceneScheduleDeadlineAfter() {
+    return useContext(SceneTimeContext)?.scheduleDeadlineAfter;
+}
+
 export function useSceneRenderRequest() {
     const sceneTime = useContext(SceneTimeContext);
     const invalidate = useThree((state) => state.invalidate);

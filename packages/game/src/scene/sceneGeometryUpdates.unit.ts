@@ -100,3 +100,22 @@ test('synchronous shadow casters share the pending bed flush and cleanup still r
     assert.equal(tick(), true);
     assert.equal(tick(), false);
 });
+
+test('only consecutive prop packet commits may share a deferred LOD shadow pass', () => {
+    const updates = new SceneGeometryUpdates();
+    assert.equal(updates.onlyPropsSince(0), false);
+    const cancelled = updates.begin('prop');
+    cancelled();
+    assert.equal(updates.onlyPropsSince(0), false);
+    const terrain = updates.begin();
+    updates.begin('prop')(true);
+    updates.begin('prop')(true);
+    assert.ok(updates.onlyPropsSince(0));
+    terrain(true);
+    updates.begin('prop')(true);
+    assert.equal(updates.onlyPropsSince(0), false);
+    assert.ok(updates.onlyPropsSince(3));
+    updates.markCommitted();
+    assert.equal(updates.onlyPropsSince(3), false);
+    assert.equal(updates.onlyPropsSince(5), false);
+});

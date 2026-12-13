@@ -274,12 +274,14 @@ const StaticRenderPacketNativeMesh = memo(
             packet.cacheGroup !== undefined,
         );
         useLayoutEffect(() => {
-            geometryUpdates.begin()(true);
+            geometryUpdates.begin(
+                packet.contributions[0]?.blockSurface ? 'geometry' : 'prop',
+            )(true);
             requestRender('native-static-packet-ready', 1);
             return () => {
                 for (const mesh of meshes) mesh.dispose();
             };
-        }, [geometryUpdates, meshes, requestRender]);
+        }, [geometryUpdates, meshes, packet, requestRender]);
         return meshes.map((mesh) => (
             <primitive key={mesh.uuid} object={mesh} />
         ));

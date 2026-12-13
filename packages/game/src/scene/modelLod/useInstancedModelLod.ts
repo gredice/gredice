@@ -172,7 +172,7 @@ export function useInstancedModelLod(
         const bounds = new Sphere(undefined, radius);
         let lastDetail = -1;
         let progress: { value: number } | undefined;
-        let settle = false;
+
         const present = (
             { partition, progress: fadeProgress }: InstancedLodPresentation,
             geometries: ModelLodGeometries,
@@ -208,6 +208,7 @@ export function useInstancedModelLod(
                 history.levels = result;
                 lastVersion = -1;
                 lastOrthoDiameter = undefined;
+                subscription.request();
                 requestRender('instanced-model-lod-ready', 1);
             });
         }
@@ -235,86 +236,136 @@ export function useInstancedModelLod(
             return centers;
         }
 
-        const unsubscribe = subscribe((frame, delta) => {
-            if (progress) {
-                progress.value = Math.min(
-                    1,
-                    progress.value + delta / modelLodFadeSeconds,
-                );
-                if (progress.value < 1) return true;
-                progress = undefined;
-                settle = true;
-            }
-            if (
-                !settle &&
-                lastFrame === frame &&
-                lastVersion === frame.version &&
-                detail.current === lastDetail
-            )
-                return false;
-            const orthoDiameter =
-                frame.zoom > 0
-                    ? projectedModelDiameter(frame, origin, radius)
-                    : undefined;
-            const unchangedOverview =
-                orthoDiameter !== undefined &&
-                orthoDiameter === lastOrthoDiameter &&
-                detail.current === lastDetail;
-            lastFrame = frame;
-            lastVersion = frame.version;
-            lastOrthoDiameter = orthoDiameter;
-            lastDetail = detail.current;
-            if (unchangedOverview && !settle) return false;
+        const subscription = subscribe({
+            kind: 'instances',
+            update(frame, delta, _matrices, pass) {
+                if (progress) {
+                    progress.value = Math.min(
+                        1,
+                        progress.value + delta / modelLodFadeSeconds,
+                    );
+                    if (progress.value < 1) return true;
+                    progress = undefined;
+                    // Fold completed fades into stable draws without admitting a
+                    // new transition during camera motion. The scheduler rechecks
+                    // this group against the latest camera after the fold.
+                    if (levels) {
+                        const partition = partitionModelLodChunks(
+                            chunks,
+                            current,
+                            (_, from) => from,
+                        );
+                        present({ partition }, levels);
+                    }
+                    return false;
+                }
+                if (
+                    lastFrame === frame &&
+                    lastVersion === frame.version &&
+                    detail.current === lastDetail
+                )
+                    return false;
+                const orthoDiameter =
+                    frame.zoom > 0
+                        ? projectedModelDiameter(frame, origin, radius)
+                        : undefined;
+                const unchangedOverview =
+                    orthoDiameter !== undefined &&
+                    orthoDiameter === lastOrthoDiameter &&
+                    detail.current === lastDetail;
+                lastFrame = frame;
+                lastVersion = frame.version;
+                lastOrthoDiameter = orthoDiameter;
+                lastDetail = detail.current;
+                if (unchangedOverview) return false;
 
-            // The overview can pan across many chunks without changing LOD.
-            // Avatar views use the depth of each visible placement.
-            const positions =
-                orthoDiameter === undefined ? worldCenters() : undefined;
-            function select(
-                instance: EntityBlockInstance,
-                from: ModelLodLevel,
-            ) {
-                if (orthoDiameter !== undefined)
-                    return selectModelLod(orthoDiameter, detail.current, from);
-                const center = positions?.get(instance);
-                if (!center) return from;
-                bounds.center.copy(center);
-                if (!frame.frustum.intersectsSphere(bounds)) return from;
-                return selectModelLod(
-                    projectedModelDiameter(frame, center, radius),
-                    detail.current,
-                    from,
+                // The overview can pan across many chunks without changing LOD.
+                // Avatar views use the depth of each visible placement.
+                const positions =
+                    orthoDiameter === undefined ? worldCenters() : undefined;
+                function select(
+                    instance: EntityBlockInstance,
+                    from: ModelLodLevel,
+                ) {
+                    if (orthoDiameter !== undefined)
+                        return selectModelLod(
+                            orthoDiameter,
+                            detail.current,
+                            from,
+                        );
+                    const center = positions?.get(instance);
+                    if (!center) return from;
+                    bounds.center.copy(center);
+                    if (!frame.frustum.intersectsSphere(bounds)) return from;
+                    return selectModelLod(
+                        projectedModelDiameter(frame, center, radius),
+                        detail.current,
+                        from,
+                    );
+                }
+                // Avoid rebuilding chunk membership (and allocating maps) on a
+                // moving camera frame unless at least one placement crosses a boundary.
+                const needsChange = () => {
+                    if (orthoDiameter !== undefined) {
+                        // Every copy projects to the same diameter. Check only
+                        // the tiers present (including mixed perspective chunks).
+                        const groups = history.presentation?.partition.groups;
+                        return groups
+                            ? groups.some(
+                                  ({ to }) =>
+                                      selectModelLod(
+                                          orthoDiameter,
+                                          detail.current,
+                                          to,
+                                      ) !== to,
+                              )
+                            : selectModelLod(
+                                  orthoDiameter,
+                                  detail.current,
+                                  0,
+                              ) !== 0 &&
+                                  chunks.some(
+                                      (chunk) => chunk.instances.length > 0,
+                                  );
+                    }
+                    return chunks.some((chunk) =>
+                        chunk.instances.some((instance) => {
+                            const from = current.get(instance) ?? 0;
+                            return select(instance, from) !== from;
+                        }),
+                    );
+                };
+                if (!levels) {
+                    if (!requested && needsChange()) requestLevels();
+                    return false;
+                }
+                if (!needsChange()) return false;
+                if (!pass.admit()) {
+                    lastVersion = -1;
+                    lastOrthoDiameter = undefined;
+                    return false;
+                }
+                const partition = partitionModelLodChunks(
+                    chunks,
+                    current,
+                    select,
                 );
-            }
-            // Avoid rebuilding chunk membership (and allocating maps) on a
-            // moving camera frame unless at least one placement crosses a boundary.
-            const needsChange = () =>
-                chunks.some((chunk) =>
-                    chunk.instances.some((instance) => {
-                        const from = current.get(instance) ?? 0;
-                        return select(instance, from) !== from;
-                    }),
+                present(
+                    {
+                        partition,
+                        progress: readReducedMotion()
+                            ? undefined
+                            : { value: 0 },
+                    },
+                    levels,
                 );
-            if (!levels) {
-                if (!requested && needsChange()) requestLevels();
-                return false;
-            }
-            if (!settle && !needsChange()) return false;
-            const partition = partitionModelLodChunks(chunks, current, select);
-            settle = false;
-            present(
-                {
-                    partition,
-                    progress: readReducedMotion() ? undefined : { value: 0 },
-                },
-                levels,
-            );
-            return true;
+                return Boolean(progress);
+            },
         });
         requestRender('instanced-model-lod', 1);
         return () => {
             active = false;
-            unsubscribe();
+            subscription.dispose();
         };
     }, [
         chunks,

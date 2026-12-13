@@ -33,20 +33,26 @@ export function ModelLodGroup({
         if (!ref.current || !subscribe) return;
         const group = trackModelLodGroup(
             ref.current,
-            () => requestRender('model-lod-ready'),
+            () => {
+                subscription.request();
+                requestRender('model-lod-ready');
+            },
             webgpu,
         );
-        const unsubscribe = subscribe((frame, delta, updatedMatrices) =>
-            group.update(
-                frame,
-                delta,
-                scale.current,
-                debug.current,
-                updatedMatrices,
-            ),
-        );
+        const subscription = subscribe({
+            kind: 'model',
+            update: (frame, delta, updatedMatrices, pass) =>
+                group.update(
+                    frame,
+                    delta,
+                    scale.current,
+                    debug.current,
+                    updatedMatrices,
+                    pass,
+                ),
+        });
         return () => {
-            unsubscribe();
+            subscription.dispose();
             group.dispose();
         };
     }, [subscribe, requestRender, webgpu]);

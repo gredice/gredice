@@ -22,6 +22,7 @@ export class SceneRootRuntime {
     readonly geometryUpdates = new SceneGeometryUpdates();
     readonly frameEpoch = createRendererFrameEpoch();
     hasRevealedGarden = false;
+    lastFrameWorkMs = 0;
     private visible = false;
     private connected = false;
     private rendering = false;
@@ -78,6 +79,7 @@ export class SceneRootRuntime {
                       Math.max(0, timestamp - this.lastTimestamp),
                   );
         this.lastTimestamp = timestamp;
+        const startedAt = performance.now();
         this.rendering = true;
         try {
             for (const animation of this.animations) {
@@ -97,6 +99,7 @@ export class SceneRootRuntime {
             this.gpuFramePacer?.recordFrame(readFenceContext(state.gl));
         } finally {
             this.rendering = false;
+            this.lastFrameWorkMs = performance.now() - startedAt;
         }
         if (this.animations.size > 0 || this.animationEvents.length > 0)
             this.invalidate();

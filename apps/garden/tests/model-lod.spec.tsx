@@ -298,3 +298,43 @@ test('LOD debug shows distinct near and far copies in the same instanced chunk',
         })
         .toBe(0);
 });
+
+for (const instanced of [false, true]) {
+    test(`a brief zoom reversal preserves the displayed ${instanced ? 'batched' : 'placed'} cart until a tier change settles`, async ({
+        mount,
+        page,
+    }) => {
+        await page.clock.install();
+        const render = (zoom: number) => (
+            <ModelLodFixture instanced={instanced} tier="low" zoom={zoom} />
+        );
+        const fixture = await mount(render(24));
+        await expect(fixture).toHaveAttribute('data-cart-lod-levels', '2');
+        await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
+        await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+        await page.clock.runFor(250);
+        const far = await fixture.getAttribute('data-triangles');
+        expect(Number(far)).toBeGreaterThan(0);
+
+        await fixture.update(render(180));
+        await page.clock.runFor(64);
+        await expect(fixture).toHaveAttribute('data-stage', 'low-180');
+        await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
+        await expect(fixture).toHaveAttribute('data-cart-lod-levels', '2');
+
+        await fixture.update(render(24));
+        await page.clock.runFor(600);
+        await expect(fixture).toHaveAttribute('data-stage', 'low-24');
+        await expect(fixture).toHaveAttribute('data-peak', String(far));
+        await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
+
+        // With no further input the scene deadline must wake the idle root.
+        await fixture.update(render(180));
+        await page.clock.runFor(800);
+        await expect(fixture).toHaveAttribute('data-cart-lod-levels', '0');
+        await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
+        expect(
+            Number(await fixture.getAttribute('data-triangles')),
+        ).toBeGreaterThan(Number(far));
+    });
+}
