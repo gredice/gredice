@@ -671,12 +671,12 @@ function useGeneratedPlantFieldLods({
     );
 
     useLayoutEffect(() => {
-        updateLods();
-
         if (!gameCamera) {
+            updateLods();
             return;
         }
 
+        // The rig delivers its current snapshot synchronously on subscribe.
         return gameCamera.subscribe(() => updateLods());
     }, [gameCamera, updateLods]);
 

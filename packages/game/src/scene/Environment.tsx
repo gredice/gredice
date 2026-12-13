@@ -898,12 +898,17 @@ export function Environment({
         shadowMapSize: qualityProfile.shadowMapSize,
         shadows: qualityProfile.shadows,
     });
+    const canopyRetention = weatherDisabled ? 1 : autumn.leafRetention;
+    const canopyShadowKey = useMemo(
+        () => getAutumnCanopyShadowKey(garden?.stacks, canopyRetention),
+        [garden?.stacks, canopyRetention],
+    );
     const shadowGeometryKey = [
         `garden:${gardenShadowSignature}`,
         `view:${view}:${closeupBlockId ?? ''}`,
         `pickup:${pickupBlockId ?? ''}`,
         `winter:${winterMode}`,
-        `canopy:${getAutumnCanopyShadowKey(garden?.stacks, weatherDisabled ? 1 : autumn.leafRetention)}`,
+        `canopy:${canopyShadowKey}`,
     ].join('||');
     const shadowMapSize = qualityProfile.shadows
         ? qualityProfile.shadowMapSize

@@ -13060,11 +13060,18 @@ test('raised-bed focus uses actual mobile controls, HUD and CPU slowdown', () =>
 });
 
 test('bed focus measures only movement and rejects a missed tap', () => {
-    const times = { input: 100, frames: [500, 520, 540, 600], cpuRate: 4 };
+    const times = {
+        input: 100,
+        frames: [500, 520, 540, 600],
+        firstMotionDrawCalls: 312,
+        cpuRate: 4,
+    };
     assert.deepEqual(summarizeBedFocus(times), {
         cpuRate: 4,
         frames: 4,
         firstMotionMs: 400,
+        firstMotionDrawCalls: 312,
+        firstGapMs: 20,
         lastMotionMs: 500,
         motionMs: 100,
         fps: 30,
@@ -13072,6 +13079,12 @@ test('bed focus measures only movement and rejects a missed tap', () => {
         maxMs: 60,
         over25Ms: 1,
     });
+    assert.throws(() =>
+        summarizeBedFocus({ ...times, firstMotionDrawCalls: undefined }),
+    );
+    assert.throws(() =>
+        summarizeBedFocus({ ...times, firstMotionDrawCalls: 0 }),
+    );
     assert.throws(() => summarizeBedFocus({ ...times, frames: [400] }));
     assert.throws(() => summarizeBedFocus({ ...times, frames: [200, 190] }));
     assert.throws(() => summarizeBedFocus({ ...times, input: undefined }));

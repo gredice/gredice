@@ -1807,7 +1807,8 @@ The test projects bed 20 in the synthetic plant-heavy garden onto the canvas
 and taps it using Playwright. Three fresh mobile contexts each record the first
 and repeat tap at 390×844, DPR 2 and 4× Chromium CPU slowdown. The camera table
 reports elapsed time from pointer down to the first and last camera updates.
-FPS and gap statistics cover only the intervals between updates for that bed.
+It includes the draw count on the first moving frame and the gap until the
+next camera update. FPS and gap statistics cover only movement for that bed.
 They exclude the single-click delay and any loading after motion stops. The
 HUD uses local fixture responses to avoid network retries. These timings
 measure camera updates. GPU presentation is unmeasured. The steady budget

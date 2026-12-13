@@ -649,7 +649,6 @@ export function GameProfileController({
             updateGameProfileMetadata({ gameCameraSnapshot: snapshot });
         };
 
-        recordCameraSnapshot(gameCamera.getSnapshot());
         return gameCamera.subscribe(recordCameraSnapshot);
     }, [gameCamera, gameStateStore]);
 

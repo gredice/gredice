@@ -4430,11 +4430,14 @@ async function waitForNormalCamera(page, timeoutMs) {
 
 // Use camera publications rather than RAF callbacks. Waiting for the single
 // tap and waiting for the last detailed plant are separate costs.
-function summarizeBedFocus({ input, frames, cpuRate }) {
+function summarizeBedFocus({ input, frames, firstMotionDrawCalls, cpuRate }) {
     if (!Number.isFinite(input) || frames.length < 2) {
         throw new Error(
             'Raised-bed tap did not move the camera to the selected bed',
         );
+    }
+    if (!Number.isInteger(firstMotionDrawCalls) || firstMotionDrawCalls <= 0) {
+        throw new Error('Missing first moving frame draw count');
     }
     const gaps = frames.slice(1).map((time, index) => time - frames[index]);
     const duration = frames.at(-1) - frames[0];
@@ -4449,6 +4452,8 @@ function summarizeBedFocus({ input, frames, cpuRate }) {
         cpuRate,
         frames: frames.length,
         firstMotionMs: round(frames[0] - input),
+        firstMotionDrawCalls,
+        firstGapMs: round(gaps[0]),
         lastMotionMs: round(frames.at(-1) - input),
         motionMs: round(duration),
         fps: round((1000 * gaps.length) / duration),
@@ -4547,6 +4552,37 @@ async function tapProfileBed(page, raisedBedId) {
         }
         performance.clearMarks('gredice:bed-camera-frame');
         performance.clearMarks('gredice:bed-pointer');
+        performance.clearMarks('gredice:bed-first-frame');
+        // Observe the natural render that contains the first rig update.
+        // Asking for an extra frame here would change the gap we measure.
+        const probe = (active) =>
+            window.dispatchEvent(
+                new CustomEvent('gredice:game-profile-frame-probe', {
+                    detail: active,
+                }),
+            );
+        function readFirstMotionFrame(event) {
+            if (
+                !performance.getEntriesByName(
+                    'gredice:bed-camera-frame',
+                    'mark',
+                ).length
+            )
+                return;
+            performance.mark('gredice:bed-first-frame', {
+                detail: event.detail.rendererRenderCalls,
+            });
+            window.removeEventListener(
+                'gredice:game-profile-frame-receipt',
+                readFirstMotionFrame,
+            );
+            probe(false);
+        }
+        window.addEventListener(
+            'gredice:game-profile-frame-receipt',
+            readFirstMotionFrame,
+        );
+        probe(true);
         document.addEventListener(
             'pointerdown',
             () => performance.mark('gredice:bed-pointer'),
@@ -4634,6 +4670,10 @@ async function runPlantCloseupPass({
                 'gredice:bed-pointer',
                 'mark',
             )[0]?.startTime,
+            firstMotionDrawCalls: performance.getEntriesByName(
+                'gredice:bed-first-frame',
+                'mark',
+            )[0]?.detail,
             frames: performance
                 .getEntriesByName('gredice:bed-camera-frame', 'mark')
                 .map((entry) => entry.startTime),
@@ -20050,14 +20090,14 @@ function buildMarkdown(report) {
             '',
             'Times start at pointer down. Camera FPS and gaps cover only actual changes to the camera, excluding tap recognition and detail loading after motion.',
             '',
-            '| Run | Phase | CPU | First motion | Last motion | Moving frames | FPS | p95 gap | Max gap | Gaps >25 ms |',
-            '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+            '| Run | Phase | CPU | First motion | First draws | First gap | Last motion | Moving frames | FPS | p95 gap | Max gap | Gaps >25 ms |',
+            '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
         );
         for (const scenario of focusScenarios) {
             for (const phase of ['cold', 'warm']) {
                 const f = scenario.closeup[phase].focus;
                 lines.push(
-                    `| ${scenario.name} | ${phase} | ${f.cpuRate}× | ${f.firstMotionMs} ms | ${f.lastMotionMs} ms | ${f.frames} | ${f.fps} | ${f.p95Ms} ms | ${f.maxMs} ms | ${f.over25Ms} |`,
+                    `| ${scenario.name} | ${phase} | ${f.cpuRate}× | ${f.firstMotionMs} ms | ${f.firstMotionDrawCalls} | ${f.firstGapMs} ms | ${f.lastMotionMs} ms | ${f.frames} | ${f.fps} | ${f.p95Ms} ms | ${f.maxMs} ms | ${f.over25Ms} |`,
                 );
             }
         }

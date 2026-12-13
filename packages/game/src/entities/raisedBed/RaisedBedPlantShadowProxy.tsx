@@ -1,9 +1,10 @@
 'use client';
 
-import { useThree } from '@react-three/fiber';
+import { useStore } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
+import { getSceneRootRuntime } from '../../scene/sceneRootRuntime';
 import {
     buildRaisedBedPlantShadowProxyMatrices,
     createRaisedBedPlantShadowProxyGeometry,
@@ -21,7 +22,7 @@ export function RaisedBedPlantShadowProxy({
     plants: readonly RaisedBedPlantShadowProxySource[];
 }) {
     const meshRef = useRef<THREE.InstancedMesh | null>(null);
-    const gl = useThree((state) => state.gl);
+    const { geometryUpdates } = getSceneRootRuntime(useStore());
     const requestRender = useSceneRenderRequest();
     const matrices = useMemo(
         () => buildRaisedBedPlantShadowProxyMatrices(plants),
@@ -45,14 +46,17 @@ export function RaisedBedPlantShadowProxy({
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingBox();
         mesh.computeBoundingSphere();
-        gl.shadowMap.needsUpdate = true;
+        // Switching to near plants can mount several proxies while the bed
+        // is still compiling. Let the shadow controller render them together
+        // with that geometry instead of forcing a second full shadow pass.
+        geometryUpdates.markCommitted();
         requestRender('raised-bed-plant-shadow-proxy');
 
         return () => {
-            gl.shadowMap.needsUpdate = true;
+            geometryUpdates.markCommitted();
             requestRender('raised-bed-plant-shadow-proxy-cleanup');
         };
-    }, [gl, matrices, requestRender]);
+    }, [geometryUpdates, matrices, requestRender]);
 
     if (matrices.length === 0) {
         return null;
