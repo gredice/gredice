@@ -139,11 +139,11 @@ Keep the existing navigation, breadcrumbs and admin components. Use Croatian int
 
 - [x] **12 · Match the email navigation to the task** — `/admin/communication/inbox` and `/admin/communication/emails`
 
-  *Sandučić* opens only a [new email form](../apps/app/app/admin/communication/inbox/EmailsList.tsx). Rename the entry *Novi email* and connect it to [sent mail](../apps/app/app/admin/communication/emails/page.tsx).
+  **Novi email** uses the signed-in admin’s email address and the existing Azure Communication Services sender. Each sender must be authorized in Azure. The admin app handles outgoing mail only. Replies arrive at the sender’s normal mailbox.
 
-  **Proposal** Use the same *Novi email* and *Poslani emailovi* links in the sidebar, breadcrumbs and page switcher. Warn before leaving an unsent draft with text or attachments. Keep the existing editor and delivery filters. After a successful send offer *Pogledaj poslano*.
+  Switch between *Novi email* and *Poslani emailovi* to consult previous messages while writing. *Nastavi skicu* restores the draft and files within this tab. The draft lives in memory and is lost on reload or leaving mail. Recent contacts come from the sender’s visible To recipients. Use *Pregled* to check the formatted text, then *Pošalji* or Ctrl/⌘ + Enter. The composer accepts up to 50 distinct recipients across To, Cc and Bcc and 4 MB of attachments in total. After an uncertain response check the send log before retrying.
 
-  **Check** An admin can choose compose or sent history by name and switch between them directly. Keep the existing route working.
+  **Check** Search by subject, recipient or sender, narrow by status, manual messages, unsuccessful deliveries or attachments, then open a delivery and return to the same filtered list. Verify the draft across those views and the warning when leaving mail. The reader blocks remote content. The log stores attachment names and sizes only.
 
 - [x] **13 · Give the records landing page a next step** — `/admin/directories`
 

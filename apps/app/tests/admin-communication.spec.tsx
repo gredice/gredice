@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { EmailDraftProvider } from '../app/admin/communication/EmailDraftProvider';
 import { EmailNavigation } from '../app/admin/communication/EmailNavigation';
 import { EmailSendForm } from '../app/admin/communication/inbox/EmailSendForm';
 import { NotificationComposerClient } from '../app/admin/communication/notifications/NotificationComposerClient';
@@ -119,10 +120,11 @@ test('leaving an unsent email warns about attachments and text, a successful sen
     page,
 }) => {
     await mount(
-        <div>
+        <EmailDraftProvider>
             <EmailNavigation current="CommunicationInbox" />
+            <a href="/admin">Početna</a>
             <EmailSendForm from="admin@example.com" />
-        </div>,
+        </EmailDraftProvider>,
     );
     const sent = page.getByRole('link', { name: 'Poslani emailovi' });
     await expect(sent).toHaveAttribute('href', '/admin/communication/emails');
@@ -139,13 +141,14 @@ test('leaving an unsent email warns about attachments and text, a successful sen
         warnings++;
         await dialog.dismiss();
     });
-    await sent.click();
+    await page.getByRole('link', { name: 'Početna' }).click();
     expect(warnings).toBe(1);
     await page.getByTitle('Ukloni prilog').click();
     await page.getByLabel('Naslov').fill('Poruka');
-    await sent.click();
+    await page.getByRole('link', { name: 'Početna' }).click();
     expect(warnings).toBe(2);
     await page.locator('input[name=to]').fill('user@example.com');
+    await page.locator('[contenteditable=true]').fill('Poruka za primatelja');
     await page.getByRole('button', { name: 'Pošalji', exact: true }).click();
     await expect(
         page.getByRole('link', { name: 'Pogledaj poslano' }),
@@ -162,7 +165,7 @@ test('email switch and breadcrumb use the same labels and keep the delivery sele
             <AdminBreadcrumbLevelSelector currentHref={href} />
             <EmailNavigation
                 current="CommunicationEmails"
-                query={{ status: 'failed', page: 2 }}
+                query={{ status: 'failed', page: 2, q: '', view: '' }}
             />
         </div>,
     );

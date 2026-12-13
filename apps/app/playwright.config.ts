@@ -62,7 +62,8 @@ export const config: PlaywrightTestConfig = {
                             );
                         }
                         if (
-                            source === './actions' &&
+                            (source === './actions' ||
+                                source === './preview') &&
                             [
                                 '/DeliveryGroupReviewModal.tsx',
                                 '/NotificationComposerClient.tsx',

@@ -2,345 +2,378 @@
 
 import { Avatar } from '@gredice/ui/Avatar';
 import { Button } from '@gredice/ui/Button';
-import {
-    Card,
-    CardActions,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@gredice/ui/Card';
-import { Input } from '@gredice/ui/Input';
-import { Clear, Mail, Send } from '@gredice/ui/icons';
-import {
-    markdownEditorClassNames,
-    markdownEditorContentEditableClassName,
-} from '@gredice/ui/MarkdownEditor';
-import { Typography } from '@gredice/ui/Typography';
-import {
-    BlockTypeSelect,
-    BoldItalicUnderlineToggles,
-    headingsPlugin,
-    InsertThematicBreak,
-    ListsToggle,
-    listsPlugin,
-    MDXEditor,
-    type MDXEditorMethods,
-    markdownShortcutPlugin,
-    quotePlugin,
-    Separator,
-    thematicBreakPlugin,
-    toolbarPlugin,
-    UndoRedo,
-} from '@mdxeditor/editor';
-import '@mdxeditor/editor/style.css';
 import { IconButton } from '@gredice/ui/IconButton';
-import { File, Paperclip } from '@gredice/ui/icons';
-import { Progress } from '@gredice/ui/Progress';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
+import { Delete, Edit, Eye, Paperclip, Send } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import Link from 'next/link';
-import {
-    type ChangeEvent,
-    useActionState,
-    useCallback,
-    useEffect,
-    useRef,
-    useState,
-} from 'react';
-import { KnownPages } from '../../../../src/KnownPages';
+import type { MDXEditorMethods } from '@mdxeditor/editor';
+import { type FormEvent, useRef, useState } from 'react';
+import { useEmailDraft } from '../EmailDraftProvider';
+import { EmailPreviewFrame } from '../emails/EmailPreviewFrame';
 import { submitEmailForm } from './actions';
-import { useEmailDraftGuard } from './useEmailDraftGuard';
+import { EmailAddressFields } from './EmailAddressFields';
+import { EmailAttachments } from './EmailAttachments';
+import { EmailEditor } from './EmailEditor';
+import { EmailFeedback } from './EmailFeedback';
+import { EmailShortcuts } from './EmailShortcuts';
+import {
+    parseRecipients,
+    validateAttachments,
+    validateEmailForm,
+} from './emailForm';
+import { previewEmail } from './preview';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-
-export function EmailSendForm({ from }: { from: string }) {
-    const [to, setTo] = useState('');
-    const [subject, setSubject] = useState('');
-    const [message, setMessage] = useState('');
+export function EmailSendForm({
+    from,
+    recentRecipients = [],
+}: {
+    from: string;
+    recentRecipients?: string[];
+}) {
+    const {
+        draft,
+        revision,
+        fileError,
+        setFileError,
+        edit,
+        hasDraft,
+        clear,
+        result,
+        sending,
+        setSending,
+        setResult,
+    } = useEmailDraft();
+    const [error, setError] = useState<ReturnType<typeof validateEmailForm>>();
+    const [preview, setPreview] = useState<string>();
+    const [previewing, setPreviewing] = useState(false);
+    const [dragging, setDragging] = useState(false);
     const editorRef = useRef<MDXEditorMethods>(null);
-    const [attachments, setAttachments] = useState<File[]>([]);
-    const [state, formAction, pending] = useActionState(
-        submitEmailForm.bind(null, attachments),
-        null,
+    const fileInput = useRef<HTMLInputElement>(null);
+    const formRef = useRef<HTMLFormElement>(null);
+    const busy = sending || previewing;
+    const locked = busy || Boolean(preview);
+    const selected = new Set(
+        [draft.to, draft.cc, draft.bcc]
+            .flatMap(parseRecipients)
+            .map((address) => address.toLowerCase()),
     );
-    const [totalSize, setTotalSize] = useState(0);
-    const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const hasDraft = Boolean(
-        to || subject || message.trim() || attachments.length,
-    );
-    useEmailDraftGuard(hasDraft);
+    function update(fields: Parameters<typeof edit>[0]) {
+        setError(undefined);
+        edit(fields);
+    }
 
-    useEffect(() => {
-        if (state?.success) {
-            setAttachments([]);
-            setTotalSize(0);
-            setTo('');
-            setSubject('');
-            setMessage('');
-            if (editorRef.current) editorRef.current.setMarkdown('');
+    function reset() {
+        clear();
+        setPreview(undefined);
+        setError(undefined);
+    }
+
+    async function send(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (busy) return;
+        const problem = validateEmailForm(draft);
+        setError(problem);
+        if (problem) {
+            setPreview(undefined);
+            requestAnimationFrame(() => {
+                if (problem.field === 'message') editorRef.current?.focus();
+                else
+                    formRef.current
+                        ?.querySelector<HTMLInputElement>(
+                            `[name="${problem.field}"]`,
+                        )
+                        ?.focus();
+            });
+            return;
         }
-    }, [state]);
-
-    const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files) {
-            const newFiles = Array.from(e.target.files);
-            e.target.value = '';
-            const newTotalSize =
-                totalSize + newFiles.reduce((acc, file) => acc + file.size, 0);
-
-            if (newTotalSize <= MAX_FILE_SIZE) {
-                setAttachments((prev) => [...prev, ...newFiles]);
-                setTotalSize(newTotalSize);
-            } else {
-                alert(
-                    'Ukupna veličina priloga prelazi maksimalnu dozvoljenu veličinu od 10MB. Molimo uklonite neke priloge ili smanjite veličinu priloga.',
-                );
-                const allowedFiles: File[] = [];
-                let allowedSize = totalSize;
-                for (const file of newFiles) {
-                    if (allowedSize + file.size <= MAX_FILE_SIZE) {
-                        allowedFiles.push(file);
-                        allowedSize += file.size;
-                    } else {
-                        break;
-                    }
-                }
-                setAttachments((prev) => [...prev, ...allowedFiles]);
-                setTotalSize(allowedSize);
-            }
+        if (fileError) return;
+        if (
+            result &&
+            !result.success &&
+            result.uncertain &&
+            !window.confirm(
+                'Prethodna poruka možda je poslana. Želite li je ipak ponovno poslati?',
+            )
+        )
+            return;
+        const data = new FormData();
+        for (const field of ['to', 'cc', 'bcc', 'subject', 'message'] as const)
+            data.set(field, draft[field]);
+        setSending(true);
+        setResult(undefined);
+        try {
+            const response = await submitEmailForm(
+                draft.attachments,
+                null,
+                data,
+            );
+            if (response.success) reset();
+            setResult(response);
+        } catch {
+            setResult({
+                success: false,
+                uncertain: true,
+                error: 'Slanje nije potvrđeno. Prije ponovnog slanja provjerite status poruke.',
+            });
+        } finally {
+            setSending(false);
         }
-    };
+    }
 
-    const removeAttachment = useCallback((index: number) => {
-        setAttachments((prev) => {
-            const newAttachments = [...prev];
-            const [removedFile] = newAttachments.splice(index, 1);
-            setTotalSize((prev) => prev - removedFile.size);
-            return newAttachments;
-        });
-    }, []);
+    async function togglePreview() {
+        if (preview) {
+            setPreview(undefined);
+            requestAnimationFrame(() => editorRef.current?.focus());
+            return;
+        }
+        setPreviewing(true);
+        setError(undefined);
+        try {
+            const html = await previewEmail(draft.message, draft.subject);
+            if (!html) throw new Error();
+            setPreview(html);
+        } catch {
+            setError({
+                field: 'message',
+                error: 'Pregled nije dostupan. Provjerite duljinu poruke i pokušajte ponovno.',
+            });
+        } finally {
+            setPreviewing(false);
+        }
+    }
 
-    const fileSizePercentage = (totalSize / MAX_FILE_SIZE) * 100;
+    function attach(files: FileList) {
+        if (locked || !files.length) return;
+        const next = [...draft.attachments, ...Array.from(files)];
+        const problem = validateAttachments(next);
+        setFileError(problem);
+        if (!problem) update({ attachments: next });
+    }
 
     return (
-        <Card>
-            <CardHeader>
-                <Row spacing={2}>
-                    <Mail className="size-6" />
-                    <CardTitle>Novi email</CardTitle>
-                </Row>
-            </CardHeader>
-            <form action={formAction}>
-                <CardContent>
-                    <Stack spacing={4}>
-                        <Stack spacing={2}>
-                            <Stack spacing={2}>
-                                <Typography className="text-sm" bold>
-                                    Od
-                                </Typography>
-                                <Row spacing={2}>
-                                    <Avatar>U</Avatar>
-                                    <div className="flex-grow">
-                                        <Input
-                                            id="from"
-                                            type="email"
-                                            value={from}
-                                            readOnly
-                                            className="bg-muted"
-                                            fullWidth
-                                        />
-                                    </div>
-                                </Row>
-                            </Stack>
-                            <Input
-                                disabled={pending}
-                                name="to"
-                                value={to}
-                                onChange={(event) => setTo(event.target.value)}
-                                label="Za"
-                                type="email"
-                                placeholder="primatelj@example.com"
-                                required
-                                fullWidth
-                            />
-                            <Input
-                                disabled={pending}
-                                name="subject"
-                                value={subject}
-                                onChange={(event) =>
-                                    setSubject(event.target.value)
-                                }
-                                label="Naslov"
-                                type="text"
-                                placeholder="Unesite naslov..."
-                                required
-                                fullWidth
-                            />
-                            <Stack spacing={2}>
-                                <input
-                                    type="hidden"
-                                    name="message"
-                                    value={message}
-                                />
-                                <Typography className="text-sm" bold>
-                                    Poruka
-                                </Typography>
-                                <MDXEditor
-                                    ref={editorRef}
-                                    readOnly={pending}
-                                    markdown=""
-                                    onChange={setMessage}
-                                    placeholder="Unesite poruku..."
-                                    className={cx(
-                                        markdownEditorClassNames,
-                                        'rounded-md border',
-                                        pending && 'bg-muted',
-                                    )}
-                                    contentEditableClassName={
-                                        markdownEditorContentEditableClassName
-                                    }
-                                    plugins={[
-                                        headingsPlugin(),
-                                        listsPlugin(),
-                                        quotePlugin(),
-                                        thematicBreakPlugin(),
-                                        markdownShortcutPlugin(),
-                                        toolbarPlugin({
-                                            toolbarContents: () => (
-                                                <>
-                                                    {' '}
-                                                    <UndoRedo />
-                                                    <Separator />
-                                                    <BlockTypeSelect />
-                                                    <BoldItalicUnderlineToggles />
-                                                    <Separator />
-                                                    <InsertThematicBreak />
-                                                    <ListsToggle />
-                                                </>
-                                            ),
-                                        }),
-                                    ]}
-                                />
-                            </Stack>
-                            {attachments.length > 0 && (
-                                <Stack>
-                                    <Typography className="text-sm" bold>
-                                        Prilozi
-                                    </Typography>
-                                    {attachments.length > 0 && (
-                                        <div className="mt-2 space-y-2">
-                                            {attachments.map((file, index) => (
-                                                <div
-                                                    // biome-ignore lint/suspicious/noArrayIndexKey: No better key
-                                                    key={index}
-                                                    className="border p-3 rounded-md text-sm flex items-center justify-between"
-                                                >
-                                                    <Row spacing={2}>
-                                                        <File className="size-5" />
-                                                        <Typography>
-                                                            {file.name} (
-                                                            {(
-                                                                file.size /
-                                                                1024 /
-                                                                1024
-                                                            ).toFixed(2)}{' '}
-                                                            MB)
-                                                        </Typography>
-                                                    </Row>
-                                                    <IconButton
-                                                        title="Ukloni prilog"
-                                                        disabled={pending}
-                                                        type="button"
-                                                        variant="plain"
-                                                        size="sm"
-                                                        className="size-5 p-0"
-                                                        onClick={() =>
-                                                            removeAttachment(
-                                                                index,
-                                                            )
-                                                        }
-                                                    >
-                                                        <Clear className="h-3 w-3" />
-                                                    </IconButton>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                    <div className="mt-2">
-                                        <Progress
-                                            value={fileSizePercentage}
-                                            className="w-full"
-                                        />
-                                        <p className="text-xs text-muted-foreground mt-1">
-                                            Max.{' '}
-                                            {(totalSize / 1024 / 1024).toFixed(
-                                                2,
-                                            )}{' '}
-                                            MB / 10 MB
-                                        </p>
-                                    </div>
-                                </Stack>
-                            )}
-                        </Stack>
-                        {!pending && state && (!state.success || !hasDraft) && (
-                            <p
-                                role={state.success ? 'status' : 'alert'}
-                                className="text-sm"
+        <div className="@container/mail min-w-0">
+            <div className="grid min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm @3xl/mail:grid-cols-[minmax(0,1fr)_16rem] @5xl/mail:grid-cols-[minmax(0,1fr)_19rem]">
+                <form
+                    ref={formRef}
+                    aria-label="Novi email"
+                    className={cx(
+                        'relative flex min-w-0 flex-col px-3 py-4 sm:px-5 sm:py-5',
+                        dragging && 'ring-2 ring-inset ring-ring',
+                    )}
+                    method="post"
+                    onSubmit={send}
+                    onKeyDownCapture={(event) => {
+                        if (
+                            event.key !== 'Enter' ||
+                            event.nativeEvent.isComposing ||
+                            (event.target instanceof Element &&
+                                event.target.closest('[role=dialog]'))
+                        )
+                            return;
+                        if (event.repeat && (event.metaKey || event.ctrlKey)) {
+                            event.preventDefault();
+                            return;
+                        }
+                        if (
+                            (event.ctrlKey || event.metaKey) &&
+                            !event.altKey &&
+                            !event.shiftKey
+                        ) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            formRef.current?.requestSubmit();
+                        } else if (
+                            event.target instanceof HTMLInputElement &&
+                            event.target.type === 'text'
+                        ) {
+                            event.preventDefault();
+                            if (event.target.name === 'subject')
+                                editorRef.current?.focus();
+                        }
+                    }}
+                    onDragOver={(event) => {
+                        if (event.dataTransfer.types.includes('Files')) {
+                            event.preventDefault();
+                            if (!locked) setDragging(true);
+                        }
+                    }}
+                    onDragLeave={(event) => {
+                        if (
+                            !(
+                                event.relatedTarget instanceof Node &&
+                                event.currentTarget.contains(
+                                    event.relatedTarget,
+                                )
+                            )
+                        )
+                            setDragging(false);
+                    }}
+                    onDropCapture={(event) => {
+                        if (!event.dataTransfer.types.includes('Files')) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setDragging(false);
+                        attach(event.dataTransfer.files);
+                    }}
+                >
+                    {dragging && (
+                        <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-lg border-2 border-dashed bg-card/95 font-medium">
+                            Ispustite priloge ovdje
+                        </div>
+                    )}
+                    <div className="flex min-w-0 items-center gap-3 border-b pb-4">
+                        <Avatar
+                            aria-hidden
+                            className="border-none bg-emerald-100 font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+                        >
+                            {from.slice(0, 1).toUpperCase()}
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                            <h1 className="font-semibold">
+                                {preview ? 'Pregled poruke' : 'Novi email'}
+                            </h1>
+                            <div
+                                className="truncate text-sm text-muted-foreground"
+                                title={from}
                             >
-                                {state.success
-                                    ? 'Email je poslan.'
-                                    : state.error}{' '}
-                                {state.success && (
-                                    <Link
-                                        href={KnownPages.CommunicationEmails}
-                                        className="font-medium underline"
-                                    >
-                                        Pogledaj poslano
-                                    </Link>
-                                )}
-                            </p>
+                                Od {from}
+                            </div>
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outlined"
+                            disabled={busy || !draft.message.trim()}
+                            loading={previewing}
+                            onClick={togglePreview}
+                            startDecorator={
+                                preview ? (
+                                    <Edit className="size-4" />
+                                ) : (
+                                    <Eye className="size-4" />
+                                )
+                            }
+                        >
+                            {preview ? 'Uredi' : 'Pregled'}
+                        </Button>
+                    </div>
+                    <EmailAddressFields
+                        key={revision}
+                        disabled={locked}
+                        onChange={update}
+                        invalidField={error?.field}
+                    />
+                    <div className="min-w-0 flex-1 py-3">
+                        <div hidden={Boolean(preview)}>
+                            <EmailEditor
+                                key={revision}
+                                editorRef={editorRef}
+                                disabled={busy}
+                                message={draft.message}
+                                onChange={(message) => update({ message })}
+                            />
+                        </div>
+                        {preview && (
+                            <EmailPreviewFrame
+                                documentHtml={preview}
+                                className="h-[clamp(16rem,39dvh,36rem)]"
+                            />
                         )}
-                        <CardActions className="flex-wrap">
-                            <input
-                                type="file"
-                                ref={fileInputRef}
-                                onChange={handleFileChange}
-                                className="hidden"
-                                multiple
-                            />
-                            <input
-                                type="hidden"
-                                name="attachments"
-                                value={attachments
-                                    .map(({ name }) => name)
-                                    .join(',')}
-                            />
-                            <Button
-                                type="button"
-                                variant="outlined"
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={pending || totalSize >= MAX_FILE_SIZE}
-                                startDecorator={
-                                    <Paperclip className="size-4" />
-                                }
-                            >
-                                Dodaj prilog
-                            </Button>
-                            <Button
-                                variant="solid"
-                                type="submit"
-                                startDecorator={<Send className="size-4" />}
-                                loading={pending}
-                                disabled={pending}
-                            >
-                                Pošalji
-                            </Button>
-                        </CardActions>
-                    </Stack>
-                </CardContent>
-            </form>
-        </Card>
+                    </div>
+                    <fieldset disabled={locked} className="min-w-0">
+                        <EmailAttachments
+                            files={draft.attachments}
+                            onRemove={(index) => {
+                                update({
+                                    attachments: draft.attachments.filter(
+                                        (_, i) => i !== index,
+                                    ),
+                                });
+                            }}
+                        />
+                        <input
+                            type="file"
+                            ref={fileInput}
+                            multiple
+                            hidden
+                            onChange={(event) => {
+                                if (event.target.files)
+                                    attach(event.target.files);
+                                event.target.value = '';
+                            }}
+                        />
+                    </fieldset>
+                    <EmailFeedback error={error?.error} />
+                    <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+                        <Button
+                            type="submit"
+                            disabled={busy || Boolean(fileError)}
+                            loading={sending}
+                            title="Pošalji (Ctrl/⌘ + Enter)"
+                            aria-keyshortcuts="Control+Enter Meta+Enter"
+                            startDecorator={<Send className="size-4" />}
+                        >
+                            Pošalji
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="plain"
+                            className="px-2"
+                            disabled={locked}
+                            title="Dodaj prilog (do 4 MB)"
+                            onClick={() => fileInput.current?.click()}
+                            startDecorator={<Paperclip className="size-4" />}
+                        >
+                            Priloži
+                        </Button>
+                        <IconButton
+                            title="Odbaci skicu"
+                            type="button"
+                            color="danger"
+                            className="ml-auto"
+                            disabled={!hasDraft || busy}
+                            onClick={() => {
+                                if (
+                                    window.confirm(
+                                        'Odbaciti skicu i sve priloge?',
+                                    )
+                                )
+                                    reset();
+                            }}
+                        >
+                            <Delete className="size-4" />
+                        </IconButton>
+                    </div>
+                </form>
+                <EmailShortcuts
+                    recipients={recentRecipients
+                        .filter(
+                            (address) => !selected.has(address.toLowerCase()),
+                        )
+                        .slice(0, 5)}
+                    disabled={locked}
+                    onAdd={(address) => {
+                        update({
+                            to: [
+                                ...parseRecipients(draft.to),
+                                address,
+                                '',
+                            ].join(','),
+                        });
+                        document.getElementById('to')?.focus();
+                    }}
+                    onInsert={(text) => {
+                        const message = [draft.message.trimEnd(), text]
+                            .filter(Boolean)
+                            .join('\n\n');
+                        editorRef.current?.setMarkdown(message);
+                        update({ message });
+                        editorRef.current?.focus(undefined, {
+                            defaultSelection: 'rootEnd',
+                        });
+                    }}
+                />
+            </div>
+        </div>
     );
 }

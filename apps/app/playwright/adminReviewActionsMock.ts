@@ -58,6 +58,23 @@ export async function progressDeliveryRequestGroupStatusAction(
     };
 }
 
-export async function submitEmailForm() {
-    return { success: true };
+export async function submitEmailForm(
+    attachments: File[],
+    _prevState: unknown,
+    data: FormData,
+) {
+    const state = document.documentElement.dataset;
+    state.submitted = JSON.stringify({
+        ...Object.fromEntries(data),
+        attachments: attachments.map((file) => file.name),
+    });
+    state.submits = String(Number(state.submits ?? '0') + 1);
+    if (state.loseResponse) throw new Error('Lost response');
+    return { success: true, emailId: 42 };
+}
+
+export async function previewEmail(message: string) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = message;
+    return paragraph.outerHTML;
 }

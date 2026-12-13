@@ -1,329 +1,50 @@
-import { emailStatusEnum, getEmailMessages } from '@gredice/storage';
-import { Card, CardOverflow } from '@gredice/ui/Card';
-import { Chip } from '@gredice/ui/Chip';
-import { LocalDateTime } from '@gredice/ui/LocalDateTime';
-import { Row } from '@gredice/ui/Row';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
-import Link from 'next/link';
-import { NoDataPlaceholder } from '../../../../components/shared/placeholders/NoDataPlaceholder';
+import { getEmailMessage, getEmailMessages } from '@gredice/storage';
 import { auth } from '../../../../lib/auth/auth';
-import { listHref } from '../../../../lib/utils/listQuery';
-import { KnownPages } from '../../../../src/KnownPages';
+import { listValue } from '../../../../lib/utils/listQuery';
+import { parsePositiveIntegerRouteParam } from '../../../../src/routeParams';
 import { EmailNavigation } from '../EmailNavigation';
-import { EmailStatusBadge } from './EmailStatusBadge';
+import { EmailHistory } from './EmailHistory';
+import { EmailReader } from './EmailReader';
 import { emailListQuery } from './emailListQuery';
 
 export const dynamic = 'force-dynamic';
-
-const STATUS_OPTIONS = ['all', ...emailStatusEnum.enumValues] as const;
-
-function formatRecipients(
-    addresses: { address: string; displayName?: string | null }[],
-) {
-    return addresses
-        .map((recipient) => recipient.displayName ?? recipient.address)
-        .join(', ');
-}
-
-function EmailDateValue({
-    label,
-    value,
-    fallback,
-}: {
-    label: string;
-    value: Date | string | null | undefined;
-    fallback?: string;
-}) {
-    return (
-        <Typography
-            component="span"
-            level="body3"
-            className="text-muted-foreground"
-        >
-            <span className="font-medium text-foreground">{label}: </span>
-            {value ? (
-                <span className="whitespace-nowrap">
-                    <LocalDateTime>{value}</LocalDateTime>
-                </span>
-            ) : (
-                fallback
-            )}
-        </Typography>
-    );
-}
 
 const ITEMS_PER_PAGE = 50;
 
 export default async function EmailsPage({
     searchParams,
-}: {
-    searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
+}: PageProps<'/admin/communication/emails'>) {
     await auth(['admin']);
-
-    const query = emailListQuery(await searchParams);
-    const currentPage = query.page;
-    const selectedStatus = query.status || undefined;
-    const offset = (currentPage - 1) * ITEMS_PER_PAGE;
-
-    // Fetch one extra item to check if there are more pages
-    const emailsResult = await getEmailMessages({
-        status: selectedStatus,
+    const params = await searchParams;
+    const query = emailListQuery(params);
+    const requested = parsePositiveIntegerRouteParam(listValue(params.message));
+    const result = await getEmailMessages({
+        ...query,
         limit: ITEMS_PER_PAGE + 1,
-        offset,
+        offset: (query.page - 1) * ITEMS_PER_PAGE,
     });
-
-    const hasMorePages = emailsResult.length > ITEMS_PER_PAGE;
-    const emails = emailsResult.slice(0, ITEMS_PER_PAGE);
-
+    const messages = result.slice(0, ITEMS_PER_PAGE);
+    const selected = messages.find((message) => message.id === requested);
+    const active = selected ?? messages[0];
+    const email = active && (await getEmailMessage(active.id));
     return (
-        <Stack spacing={4}>
+        <div className="min-w-0 space-y-4">
+            <h1 className="sr-only">Poslani emailovi</h1>
             <EmailNavigation current="CommunicationEmails" query={query} />
-            <Row spacing={2}>
-                <Chip color="primary">{emails.length}</Chip>
-            </Row>
-
-            <Row spacing={2} className="flex-wrap gap-2">
-                {STATUS_OPTIONS.map((option) => {
-                    const isActive =
-                        (option === 'all' && !selectedStatus) ||
-                        option === selectedStatus;
-                    const label =
-                        option === 'all'
-                            ? 'Svi'
-                            : {
-                                  queued: 'Na čekanju',
-                                  sending: 'U slanju',
-                                  sent: 'Poslano',
-                                  failed: 'Neuspješno',
-                                  bounced: 'Odbijeno',
-                              }[option];
-
-                    return (
-                        <Link
-                            key={option}
-                            href={listHref(KnownPages.CommunicationEmails, {
-                                status: option === 'all' ? '' : option,
-                            })}
-                            prefetch={false}
-                        >
-                            <Chip
-                                color={isActive ? 'primary' : 'neutral'}
-                                className="cursor-pointer"
-                            >
-                                {label}
-                            </Chip>
-                        </Link>
-                    );
-                })}
-            </Row>
-
-            <Card>
-                <CardOverflow>
-                    {emails.length === 0 ? (
-                        <div className="space-y-2 p-4 text-center">
-                            <NoDataPlaceholder>
-                                Trenutno nema emailova za prikaz.
-                            </NoDataPlaceholder>
-                            {(selectedStatus || currentPage > 1) && (
-                                <Link
-                                    className="text-sm underline"
-                                    href={KnownPages.CommunicationEmails}
-                                >
-                                    Prikaži sve emailove
-                                </Link>
-                            )}
-                        </div>
-                    ) : (
-                        <ul className="divide-y">
-                            {emails.map((email) => {
-                                const toRecipients = formatRecipients(
-                                    email.recipients.to,
-                                );
-                                const ccRecipients = email.recipients.cc
-                                    ? formatRecipients(email.recipients.cc)
-                                    : null;
-                                const bccRecipients = email.recipients.bcc
-                                    ? formatRecipients(email.recipients.bcc)
-                                    : null;
-
-                                return (
-                                    <li
-                                        key={email.id}
-                                        className="px-3 py-3 transition-colors hover:bg-muted/40 sm:px-4"
-                                    >
-                                        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                                            <Stack
-                                                spacing={2}
-                                                className="min-w-0 flex-1"
-                                            >
-                                                <Stack
-                                                    spacing={1}
-                                                    className="min-w-0"
-                                                >
-                                                    <Typography
-                                                        component="h3"
-                                                        level="body1"
-                                                        semiBold
-                                                        className="min-w-0"
-                                                    >
-                                                        <Link
-                                                            href={listHref(
-                                                                KnownPages.CommunicationEmail(
-                                                                    email.id,
-                                                                ),
-                                                                query,
-                                                            )}
-                                                            className="break-words text-primary underline-offset-2 hover:underline [overflow-wrap:anywhere]"
-                                                        >
-                                                            {email.subject}
-                                                        </Link>
-                                                    </Typography>
-                                                    {email.templateName && (
-                                                        <Typography
-                                                            level="body2"
-                                                            className="min-w-0 break-words text-muted-foreground [overflow-wrap:anywhere]"
-                                                        >
-                                                            {email.templateName}
-                                                        </Typography>
-                                                    )}
-                                                </Stack>
-
-                                                <Stack
-                                                    spacing={1}
-                                                    className="min-w-0"
-                                                >
-                                                    <Typography
-                                                        level="body3"
-                                                        uppercase
-                                                        className="text-muted-foreground"
-                                                    >
-                                                        Primatelji
-                                                    </Typography>
-                                                    <Typography
-                                                        level="body2"
-                                                        className="min-w-0 break-words [overflow-wrap:anywhere]"
-                                                    >
-                                                        <span className="font-medium text-foreground">
-                                                            Za:{' '}
-                                                        </span>
-                                                        {toRecipients}
-                                                    </Typography>
-                                                    {ccRecipients && (
-                                                        <Typography
-                                                            level="body2"
-                                                            className="min-w-0 break-words text-muted-foreground [overflow-wrap:anywhere]"
-                                                        >
-                                                            <span className="font-medium text-foreground">
-                                                                CC:{' '}
-                                                            </span>
-                                                            {ccRecipients}
-                                                        </Typography>
-                                                    )}
-                                                    {bccRecipients && (
-                                                        <Typography
-                                                            level="body2"
-                                                            className="min-w-0 break-words text-muted-foreground [overflow-wrap:anywhere]"
-                                                        >
-                                                            <span className="font-medium text-foreground">
-                                                                BCC:{' '}
-                                                            </span>
-                                                            {bccRecipients}
-                                                        </Typography>
-                                                    )}
-                                                </Stack>
-                                            </Stack>
-
-                                            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start lg:max-w-[32rem] lg:justify-end">
-                                                <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
-                                                    <EmailStatusBadge
-                                                        status={email.status}
-                                                    />
-                                                    {email.providerStatus && (
-                                                        <Typography
-                                                            component="span"
-                                                            level="body3"
-                                                            className="min-w-0 break-words text-muted-foreground [overflow-wrap:anywhere]"
-                                                        >
-                                                            {
-                                                                email.providerStatus
-                                                            }
-                                                        </Typography>
-                                                    )}
-                                                </div>
-
-                                                <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
-                                                    <Typography
-                                                        component="span"
-                                                        level="body3"
-                                                        className="font-medium text-foreground"
-                                                    >
-                                                        Tip:
-                                                    </Typography>
-                                                    {email.messageType ? (
-                                                        <Chip
-                                                            size="sm"
-                                                            className="whitespace-normal break-words [overflow-wrap:anywhere]"
-                                                        >
-                                                            {email.messageType}
-                                                        </Chip>
-                                                    ) : (
-                                                        <NoDataPlaceholder className="!text-left">
-                                                            Nije određeno
-                                                        </NoDataPlaceholder>
-                                                    )}
-                                                </div>
-
-                                                <div className="grid min-w-0 gap-1 sm:basis-full sm:grid-cols-2 lg:text-right">
-                                                    <EmailDateValue
-                                                        label="Poslano"
-                                                        value={email.sentAt}
-                                                        fallback="Nije poslano"
-                                                    />
-                                                    <EmailDateValue
-                                                        label="Kreirano"
-                                                        value={email.createdAt}
-                                                    />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-                </CardOverflow>
-            </Card>
-
-            {/* Pagination Controls */}
-            {(currentPage > 1 || hasMorePages) && (
-                <Row spacing={4} className="justify-center items-center">
-                    {currentPage > 1 && (
-                        <Link
-                            href={listHref(KnownPages.CommunicationEmails, {
-                                ...query,
-                                page: currentPage - 1,
-                            })}
-                        >
-                            <Chip className="cursor-pointer">← Prethodna</Chip>
-                        </Link>
-                    )}
-                    <Typography level="body2" className="text-muted-foreground">
-                        Stranica {currentPage}
-                    </Typography>
-                    {hasMorePages && (
-                        <Link
-                            href={listHref(KnownPages.CommunicationEmails, {
-                                ...query,
-                                page: currentPage + 1,
-                            })}
-                        >
-                            <Chip className="cursor-pointer">Sljedeća →</Chip>
-                        </Link>
-                    )}
-                </Row>
-            )}
-        </Stack>
+            <EmailHistory
+                query={query}
+                messages={messages}
+                hasMore={result.length > ITEMS_PER_PAGE}
+                selectedId={selected?.id}
+            >
+                {email?.provider === 'acs' ? (
+                    <EmailReader key={email.id} email={email} />
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        Poruka više nije dostupna.
+                    </p>
+                )}
+            </EmailHistory>
+        </div>
     );
 }
