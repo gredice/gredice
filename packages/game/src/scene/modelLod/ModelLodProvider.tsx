@@ -1,5 +1,6 @@
 'use client';
 
+import { useStore } from '@react-three/fiber';
 import {
     createContext,
     type ReactNode,
@@ -7,28 +8,24 @@ import {
     useEffect,
     useLayoutEffect,
     useMemo,
+    useRef,
 } from 'react';
-import type { Object3D } from 'three';
-import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useOptionalGameState } from '../../useGameState';
 import { useSceneFrame } from '../SceneFrameProvider';
-import { useSceneRenderRequest } from '../SceneTime';
-
+import {
+    useSceneRenderRequest,
+    useSceneScheduleDeadlineAfter,
+} from '../SceneTime';
+import { getSceneRootRuntime } from '../sceneRootRuntime';
 import { deferBedFocusModelLod } from './modelLod';
 import {
     createModelLodDebugMaterials,
     type ModelLodDebugMaterials,
 } from './modelLodDebug';
+import { ModelLodScheduler } from './modelLodScheduler';
 
-type FrameListener = (
-    frame: CameraFrame,
-    delta: number,
-    updatedMatrices: Set<Object3D>,
-) => boolean;
-const ModelLodFrames = createContext<
-    ((listener: FrameListener) => () => void) | null
->(null);
+const ModelLodFrames = createContext<ModelLodScheduler | null>(null);
 const ModelDetailScale = createContext(1);
 const ModelLodDebug = createContext<ModelLodDebugMaterials | undefined>(
     undefined,
@@ -38,8 +35,12 @@ export function useModelLodDebugMaterials() {
     return useContext(ModelLodDebug);
 }
 
-export function useModelLodFrames() {
+export function useModelLodScheduler() {
     return useContext(ModelLodFrames);
+}
+
+export function useModelLodFrames() {
+    return useModelLodScheduler()?.subscribe;
 }
 
 export function useModelDetailScale() {
@@ -68,40 +69,48 @@ export function ModelLodProvider({
     const readCamera = useCameraFrame();
     const focusingBed = useOptionalGameState(deferBedFocusModelLod, false);
     const requestRender = useSceneRenderRequest();
-    const listeners = useMemo(() => new Set<FrameListener>(), []);
-    const subscribe = useMemo(
-        () => (listener: FrameListener) => {
-            listeners.add(listener);
-            return () => {
-                listeners.delete(listener);
-            };
+    const runtime = getSceneRootRuntime(useStore());
+    const scheduler = useMemo(() => new ModelLodScheduler(), []);
+    const schedule = useSceneScheduleDeadlineAfter();
+    const wake = useRef<(() => void) | undefined>(undefined);
+    useLayoutEffect(
+        () => () => {
+            wake.current?.();
+            wake.current = undefined;
         },
-        [listeners],
+        [],
     );
-    // On-demand scenes also get a frame when the user changes quality at rest.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: detailScale is the invalidation signal.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: quality and inspector changes invalidate the whole queue.
     useLayoutEffect(() => {
+        scheduler.invalidate();
         if (!focusingBed) requestRender('model-detail');
-    }, [detailScale, debugVisible, focusingBed, requestRender]);
+    }, [detailScale, debugVisible, focusingBed, requestRender, scheduler]);
     useSceneFrame((_, delta) => {
-        // Orthographic zoom changes the projected size of every instance.
-        // Keep the current meshes through the flight, then choose the final
-        // levels once. The selected bed's plant detail has its own scheduler.
-        if (focusingBed || listeners.size === 0) return;
-        const frame = readCamera();
-        // A camera version can span many animation frames. Share ancestor
-        // updates only for this synchronous pass, including across groups.
-        const updatedMatrices = new Set<Object3D>();
-        let fading = false;
-        for (const listener of listeners) {
-            if (listener(frame, delta, updatedMatrices)) fading = true;
+        const delay = scheduler.update(
+            readCamera(),
+            delta,
+            focusingBed,
+            runtime.lastFrameWorkMs,
+        );
+        if (!delay && wake.current) {
+            wake.current();
+            wake.current = undefined;
         }
-        // The scheduler counts this in-flight frame when its receipt arrives.
-        // Reserve one further frame until every transition has settled.
-        if (fading) requestRender('model-lod-fade', 2);
+        if (delay === undefined) return;
+        if (delay > 0 && schedule) {
+            // One outstanding wake per scene. Recheck the latest camera when
+            // it fires instead of scheduling a timer for every wheel event.
+            wake.current ??= schedule('model-detail', delay, () => {
+                wake.current = undefined;
+                requestRender('model-detail');
+            });
+        } else {
+            // The scheduler counts this in-flight frame in its receipt.
+            requestRender('model-lod-fade', 2);
+        }
     });
     return (
-        <ModelLodFrames.Provider value={subscribe}>
+        <ModelLodFrames.Provider value={scheduler}>
             <ModelDetailScale.Provider value={detailScale}>
                 <ModelLodDebug.Provider value={debugMaterials}>
                     {children}

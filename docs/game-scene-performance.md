@@ -261,6 +261,20 @@ device profile, including 0.8 on constrained devices. Custom exposes the scale
 in **Detalji modela**. The adaptive High governor applies its current quality
 factor to this scale.
 
+The scene's `ModelLodScheduler` keeps the last usable mesh through camera
+motion. It measures the latest camera after 120 ms of quiet. Long gestures
+and avatar movement get small samples after 1.2 seconds. A scene deadline
+wakes an idle canvas. Existing fades continue, and new work is staged over
+subsequent frames. Orthographic instance groups check their current tiers
+before scanning placements. Perspective views still use individual depths.
+
+The queue checks elapsed work between groups and limits new transitions,
+since uploads and extra draws cost time after selection. A previous frame
+above 16.7 ms reduces the slice from 2 ms to 0.75 ms. One group can exceed
+that budget. Prop packet commits during these fades share a shadow refresh
+for at most 450 ms. Edits, terrain, light changes, initial reveal and
+placement flushes retain their normal refresh rules.
+
 Each qualifying source mesh supplies up to two extra index buffers. On the
 first request for cheaper geometry, meshoptimizer targets 55% and 24% of the
 original triangles. The queue processes one mesh at a time using browser idle
@@ -1184,6 +1198,9 @@ visibility to the driver. Suspension cancels the
 pending root frame; resume starts with 1/60 second and subsequent deltas are
 bounded at 64 ms. Explicit offscreen preview capture still opts out of
 intersection suspension while respecting document visibility.
+An active spring reserves its next coalesced frame before the current frame
+receipt. This preserves the scheduler cadence on high-refresh screens while
+allowing a root with no other work to sleep after the last spring step.
 
 Use `useSceneFrame` for ordinary updates inside `SceneTimeProvider`. Each
 scene runs them in subscription order from one Fiber job and shares the
@@ -1198,8 +1215,8 @@ refreshes the snapshot. Portals use Fiber's own store resolution. Treat
 frame fields as read-only. Keep custom phases, job controls, FPS limits
 and fixed steps on `useFrame`.
 
-Model LOD measurement updates common ancestors once per synchronous pass
-across the scene's model groups. The next pass starts fresh even if the
+Model LOD measurement updates common ancestors once per frame across
+the scheduled model groups. The next frame starts fresh even if the
 camera did not move. Static packet draws with baked placement and identity
 LOD overlays keep their local matrices fixed while inheriting parent
 movement. The opaque cache checks each shared material and geometry once

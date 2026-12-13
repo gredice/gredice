@@ -11,6 +11,7 @@ import {
 import type { DirectionalLight } from 'three';
 import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
+import { useModelLodScheduler } from './modelLod/ModelLodProvider';
 import { useSceneFrame } from './SceneFrameProvider';
 import { useSceneRenderRequest, useSceneResume } from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
@@ -40,6 +41,8 @@ export function ShadowMapController({
     const native = isWebGpuRenderer(renderer);
     const geometryUpdates = getSceneRootRuntime(useStore()).geometryUpdates;
     const requestRender = useSceneRenderRequest();
+    const lod = useModelLodScheduler();
+    const waitingSince = useRef<number | undefined>(undefined);
     const initialReveal = useContext(GardenInitialRevealContext);
     const refreshedRevealRef = useRef<typeof initialReveal>(null);
     const previousRevealRef = useRef(initialReveal);
@@ -222,6 +225,26 @@ export function ShadowMapController({
 
     useSceneFrame(() => {
         if (previousGeometryRevisionRef.current !== geometryUpdates.revision) {
+            // Reuse the current shadow map across a burst of prop packet
+            // commits. Terrain, edits, light changes, reveal and placement
+            // flushes always follow their existing scheduling rules.
+            if (
+                enabled &&
+                lod &&
+                !initialReveal?.needsFullFrame &&
+                !deferredRefreshRef.current.dirty &&
+                geometryUpdates.onlyPropsSince(
+                    appliedGeometryRevisionRef.current,
+                )
+            ) {
+                const now = performance.now();
+                waitingSince.current ??= now;
+                if (lod.batchingProps(now, waitingSince.current)) {
+                    requestRender('model-detail-shadows', 2);
+                    return;
+                }
+            }
+            waitingSince.current = undefined;
             previousGeometryRevisionRef.current = geometryUpdates.revision;
             queueDeferredRefresh({ geometryChanged: true });
         }

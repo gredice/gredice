@@ -27,6 +27,7 @@ import {
     modelLodFadeSeconds,
     supportsModelLodFadeMaterial,
 } from './modelLodFade';
+import type { ModelLodPass } from './modelLodScheduler';
 
 type Surface = Material | Material[];
 
@@ -238,7 +239,10 @@ export function trackModelLodGroup(
     }
 
     function onAdd({ child }: { child: Object3D }) {
+        if (child instanceof Mesh && transitionMeshes.has(child)) return;
+        const wasDirty = dirty;
         attach(child);
+        if (!wasDirty && dirty) requestFrame();
     }
     function onRemove({
         child,
@@ -247,7 +251,10 @@ export function trackModelLodGroup(
         child: Object3D;
         target: Object3D;
     }) {
+        if (child instanceof Mesh && transitionMeshes.has(child)) return;
+        const wasDirty = dirty;
         detach(child, target);
+        if (!wasDirty && dirty) requestFrame();
     }
 
     function hasSnowShell(mesh: Mesh, source: Mesh['geometry']) {
@@ -322,18 +329,20 @@ export function trackModelLodGroup(
         detailScale: number,
         debugMaterials?: ModelLodDebugMaterials,
         updatedMatrices = new Set<Object3D>(),
+        pass?: ModelLodPass,
     ) {
         for (const [mesh, previous] of dormant) {
             if (mesh.geometry !== previous) trackPart(mesh);
         }
         timeSinceMeasure += delta;
         // Actors can move or change scale while the camera stands still.
-        const shouldMeasure =
-            dirty ||
-            frame !== lastFrame ||
-            frame.version !== lastVersion ||
-            detailScale !== lastScale ||
-            timeSinceMeasure >= 0.125;
+        const shouldMeasure = pass
+            ? !pass.advancing
+            : dirty ||
+              frame !== lastFrame ||
+              frame.version !== lastVersion ||
+              detailScale !== lastScale ||
+              timeSinceMeasure >= 0.125;
         if (shouldMeasure) {
             timeSinceMeasure = 0;
             lastFrame = frame;
@@ -368,7 +377,9 @@ export function trackModelLodGroup(
                 part.target = 0;
                 continue;
             }
-            if (shouldMeasure || dirty)
+            // An in-flight fade may reverse with an actor or a zoom gesture.
+            // Only its two existing draws need a projection during motion.
+            if (shouldMeasure || (pass?.advancing ? part.fade : dirty))
                 measure(mesh, part, frame, detailScale, updatedMatrices);
             const levels = part.levels;
             if (!levels) continue;
@@ -386,7 +397,11 @@ export function trackModelLodGroup(
                     part.fade = undefined;
                 }
             }
-            if (!part.fade && levels[part.target] !== mesh.geometry) {
+            if (
+                !part.fade &&
+                levels[part.target] !== mesh.geometry &&
+                (!pass || pass.admit())
+            ) {
                 if (readReducedMotion()) {
                     part.level = part.target;
                     mesh.geometry = levels[part.target];

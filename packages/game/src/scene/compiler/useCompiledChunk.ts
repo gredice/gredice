@@ -144,7 +144,9 @@ export function useCompiledChunkSources(
     }>();
     useLayoutEffect(() => {
         const lease = acquireCompiler();
-        const finishGeometryUpdate = geometryUpdates.begin();
+        const finishGeometryUpdate = geometryUpdates.begin(
+            terrain ? 'geometry' : 'prop',
+        );
         const abandonGeometryUpdate = () => {
             if (finishGeometryUpdate())
                 requestRenderRef.current('compiled-geometry-fallback', 1);
