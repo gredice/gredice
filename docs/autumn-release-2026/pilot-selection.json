@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "9457e873721c9062d483072066e8e4a2401d7588ea8c8950033b578cb2c62997"
+      "sha256": "fb2a704f2b83e89c01627de51ce8f5dc783c18fdeb929a7de7138a38ca6e50b5"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -466,7 +466,7 @@
     },
     {
       "path": "packages/game/src/scene/Environment.tsx",
-      "sha256": "d4fa6bcdd7050daf7209800de1fef458472a1d8895f958e04ca82b3d480375c0"
+      "sha256": "a383851a49fc2daf632463218d239cad48d953220194f69eab1cbf3d4b44046d"
     },
     {
       "path": "packages/game/src/scene/gameQuality.ts",
@@ -590,7 +590,7 @@
     },
     {
       "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
-      "sha256": "4487bd39e8ece01632f6a4b5f36b89cf255b679f1bb25d5ada4bb5a0416e364b"
+      "sha256": "45d9d50f3b97d2e5048d50b4851ff509e7c298b1c8e417a014cc01e732cf4925"
     },
     {
       "path": "packages/game/src/blockOptions/blockEditingState.ts",
@@ -670,11 +670,11 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-      "sha256": "83a1ca14760894b55cd9fb5573b0480e3b7ff998a0805d294ce9139304553f1d"
+      "sha256": "fb2cc8cfa558d6832094982acea2584da1bbdeae47a6f2e5e48f1534c17a766a"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLod.ts",
-      "sha256": "03376c96969cd89bb7615b9a62622a1fe36d0b44ccd2955b498662af2cafb045"
+      "sha256": "8b23e2c1cf0809b81ddd6390855fb63472bbb31532d6b8b29d4449167e729f54"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
