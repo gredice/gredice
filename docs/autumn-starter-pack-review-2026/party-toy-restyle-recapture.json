@@ -947,8 +947,8 @@
       {
         "path": "packages/game/src/hud/ItemsHud.tsx",
         "previousSha256": "9f3fc3a6987d9f153c74cc7639779144be18ddd8eee923e09ff9ae4939951e6a",
-        "currentSha256": "96273ae745837e74b4836b55e33d234fb16d5526abde89c8b33b531d31659673",
-        "note": "The local sandbox groups winter previews under Zima. The arrangement captures omit the picker. Chromium tests cover sandbox visibility and shop exclusion."
+        "currentSha256": "8071b5a7c9f5f3b8cb45f576d6f066df7ffeba6243cdd052c8f231b733dec427",
+        "note": "The local sandbox groups winter previews under Zima and reads their thumbnails locally. The arrangement captures omit the picker. Chromium tests cover sandbox visibility and shop exclusion."
       },
       {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",

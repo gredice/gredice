@@ -303,6 +303,17 @@ export const winterCollection = [
 
 export const winterCollectionNames = winterCollection.map(({ name }) => name);
 
+export const winterAnimalNames = [
+    'WinterFox',
+    'WinterRobin',
+    'WinterOwl',
+    'WinterRoeDeer',
+    'WinterStoat',
+    'WinterWoodpecker',
+    'WinterReindeer',
+    'WinterPenguin',
+] as const satisfies readonly (typeof winterCollectionNames)[number][];
+
 const previewsByName = new Map<string, (typeof winterCollection)[number]>(
     winterCollection.map((item) => [item.name, item]),
 );

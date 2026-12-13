@@ -4,7 +4,9 @@ export {
 } from './analytics/GameAnalyticsContext';
 export {
     createWinterGarden,
+    createWinterModelGarden,
     type WinterGardenId,
+    type WinterModelName,
     winterGardenStorageKey,
     winterGardens,
 } from './arrangements/winterGardens';

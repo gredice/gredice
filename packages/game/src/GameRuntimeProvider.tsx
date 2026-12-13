@@ -77,10 +77,13 @@ export function GameRuntimeProvider({
             visualPlacementEffectsEnabled,
             winterMode: winterMode ?? 'summer',
         });
-        if (noSound) storeRef.current.getState().audio.setEnabled(false);
-        if (isLocalHudPreview) {
-            keepLocalPreviewPreferencesInMemory(storeRef.current);
+        if (localSandboxStorageKey) {
+            keepLocalPreviewPreferencesInMemory(
+                storeRef.current,
+                isLocalHudPreview,
+            );
         }
+        if (noSound) storeRef.current.getState().audio.setEnabled(false);
     }
     useDisposeGameStateStore(storeRef.current);
 

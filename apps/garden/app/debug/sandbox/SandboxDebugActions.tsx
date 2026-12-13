@@ -27,8 +27,10 @@ export function SandboxDebugActions({
                     onChange={(event) => {
                         const url = new URL(window.location.href);
                         const id = event.currentTarget.value;
-                        if (id) url.searchParams.set('winter', id);
-                        else url.searchParams.delete('winter');
+                        url.pathname = id
+                            ? `/debug/winter/${id}`
+                            : '/debug/sandbox';
+                        url.searchParams.delete('winter');
                         window.location.assign(url.href);
                     }}
                 >

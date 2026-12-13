@@ -1,6 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
-import { isWinterIce } from '@gredice/js/winterCollection';
+import { isWinterIce, winterAnimalNames } from '@gredice/js/winterCollection';
 import type { Stack } from '../../types/Stack';
 import { getStackBlockHeight } from '../../utils/stackHeightCore';
 import type {
@@ -82,7 +82,7 @@ const terrainHalfSize = 0.5;
 const collisionEpsilon = 0.0001;
 const maxMovementSubstep = 0.08;
 const gardenAvatarCollisionBucketSize = 2;
-const dynamicGardenActorBlockNames = new Set(['Cow']);
+const dynamicGardenActorBlockNames = new Set(['Cow', ...winterAnimalNames]);
 const diagonalSample = gardenAvatarRadius * Math.SQRT1_2;
 const collisionSamples = [
     { x: 0, z: 0 },
@@ -1129,7 +1129,7 @@ export function createGardenAvatarCollisionWorld({
             }
 
             waterSupportY = null;
-            // Cow roams away at runtime, so its persisted placement must not
+            // Roaming actors leave their home tiles, so placement must not
             // leave an invisible obstacle behind.
             if (dynamicGardenActorBlockNames.has(block.name)) {
                 continue;

@@ -6,18 +6,23 @@ All 46 ideas have a local sandbox implementation for review. The collection cove
 
 ## Try a garden
 
-Open `/debug/sandbox` in the Garden app. Choose **Zimski vrtovi** in the garden selector, or use one of the routes below. Add individual pieces from **Dekoracija → Zima**. Each garden saves edits locally under its own key. **Vrati zadano** resets the selected layout. **Moj vrt** returns to the original sandbox.
+In the Garden app open **Debug → Zimski vrtovi** (`/debug/winter`) or **Debug → Zaleđeno jezero**. Each card opens the game editor. Use **Prošetaj vrtom** to walk, the weather and clock controls to change conditions, and **Dekoracija → Zima** to add pieces.
+
+**Zimski modeli** (`/debug/winter/models`) lets you filter and rotate the 43 models. Open a card to try that orientation in its own editable plot. For example, `/debug/winter/models/WinterPenguin?rotation=1` starts the penguin on ice with a quarter turn.
+
+Edits stay in the current browser. Each garden and each model orientation has a separate save. **Vrati zadano** resets just the open plot. The garden selector includes **Moj vrt** for the original sandbox. Older links using `/debug/sandbox?winter=lake` share the corresponding garden's save.
 
 | Garden | Route | What to try |
 | --- | --- | --- |
-| Snježne igre | `/debug/sandbox?winter=snow` | Rotate the curved snowbank and reconnect both ends. Walk around the hare, fort and sled. |
-| Zimski ulaz | `/debug/sandbox?winter=doorstep` | Walk the stepping stones, open the gate and check the lantern at dusk. Swap the wheat on the table for snowdrops. |
-| Sanjkalište i jezero | `/debug/sandbox?winter=slope` | Climb the stairs and follow the runner grooves downhill. Break the pond, then watch the penguin choose a shorter run. |
-| Šumski gosti | `/debug/sandbox?winter=woodland` | Change **Doba dana**. Look for a roe deer at dawn, a robin on the feeder by day and an owl at the hollow after dusk. Look for fox tracks along the edge. |
-| Adventski sajam | `/debug/sandbox?winter=market` | Move the gift and watch the reindeer approach it. Check the glow around the Advent wreath and lantern at night. |
-| Životinje u šumarku | `/debug/sandbox?winter=grove` | Watch the woodpecker climb and the stoat dart between snow and timber. Rotate the two-cell wheelbarrow into a free space. |
+| Zaleđeno jezero | `/debug/winter/lake` | Skate across the five-tile ice run at dusk. Remove a tile, watch the penguin turn and restore the shoreline. |
+| Snježne igre | `/debug/winter/snow` | Rotate the curved snowbank and reconnect both ends. Walk around the hare, fort and sled. |
+| Zimski ulaz | `/debug/winter/doorstep` | Walk the stepping stones, open the gate and check the lantern at dusk. Swap the wheat on the table for snowdrops. |
+| Sanjkalište i jezero | `/debug/winter/slope` | Climb the stairs and follow the runner grooves downhill. Break the pond, then watch the penguin choose a shorter run. |
+| Šumski gosti | `/debug/winter/woodland` | Change **Doba dana**. Look for a roe deer at dawn, a robin on the feeder by day and an owl at the hollow after dusk. Look for fox tracks along the edge. |
+| Adventski sajam | `/debug/winter/market` | Move the gift and watch the reindeer approach it. Check the glow around the Advent wreath and lantern at night. |
+| Životinje u šumarku | `/debug/winter/grove` | Watch the woodpecker climb and the stoat dart between snow and timber. Rotate the two-cell wheelbarrow into a free space. |
 
-The layouts open at noon on the winter solstice. Add `&date=2026-07-01` to the grove route to see the same stoat with its warm-season coat. Fixed snapshots and reduced motion keep posed animals still. Use an animated garden for movement review.
+The gardens start on the winter solstice. The woodland opens at dawn, the lake and market at dusk, the entrance at night and the remaining gardens at noon. Open `/debug/winter/grove?date=2026-07-01` to see the same stoat with its warm-season coat. Fixed snapshots and reduced motion keep posed animals still. Use an animated garden for movement review.
 
 ## Gameplay outcomes
 
@@ -94,7 +99,7 @@ pnpm --filter @gredice/game --filter garden --filter www typecheck
 pnpm --filter garden exec playwright test --config playwright.winter-gardens.config.ts --output /tmp/gredice-winter-review --workers=2
 ```
 
-The Chromium capture suite renders six gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
+The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
 
 The full export ran in an isolated copy to avoid rewriting unrelated assets. All 43 winter outputs matched byte for byte. The 344 distinct camera and rotation slots plus 86 default covers are available for review. The [shared source comparison](autumn-starter-pack-review-2026/winter-sandbox-input-check-2026-12-12.json) records the inputs that changed for autumn preflight. Existing autumn screenshots and approvals remain unchanged.
 

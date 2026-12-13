@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canStackBlockOnBlock } from '@gredice/js/gardenBlocks';
+import { winterAnimalNames } from '@gredice/js/winterCollection';
 import { MathUtils, Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../../localSandboxBlockData';
 import { createAnimalMovementSurfaces } from '../animals/animalMovementTerrain';
@@ -65,6 +66,38 @@ test('normal and magic ice share one level with snow, but only ice carries momen
             ['Block_Snow', 'ground', 0.4],
         ],
     );
+});
+
+test('a penguin leaving its home tile keeps the whole ice run open to the avatar', () => {
+    const home = cell(1, 0, 'WinterLakeIce', 'WinterPenguin');
+    const stacks = [lake, home, cell(2, 0, 'WinterMagicIce')];
+    const world = createGardenAvatarCollisionWorld({ blockData, stacks });
+    assert.ok(isGardenAvatarOnIce(world, home.position, start.y));
+    const result = glide(stacks);
+    assert.equal(result.collided, false);
+    assert.ok(Math.abs(result.position.x - 2) < 1e-6);
+    assert.equal(result.position.y, start.y);
+});
+
+test('winter animal home cells keep their snow footing while the log reindeer remains solid', () => {
+    for (const name of [...winterAnimalNames, 'WinterLogReindeer']) {
+        const world = createGardenAvatarCollisionWorld({
+            blockData,
+            stacks: [
+                cell(0, 0, 'Block_Snow'),
+                cell(1, 0, 'Block_Snow', name),
+                snow,
+            ],
+        });
+        const result = resolveGardenAvatarHorizontalMovement({
+            position: start,
+            deltaX: 2,
+            deltaZ: 0,
+            world,
+        });
+        assert.equal(result.collided, name === 'WinterLogReindeer', name);
+        assert.equal(result.position.y, start.y, name);
+    }
 });
 
 test('missing tiles, water, changes in level and solid obstacles stop even a long glide', () => {

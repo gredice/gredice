@@ -5,10 +5,12 @@ import type { ReactNode } from 'react';
 export function DebugScenePage({
     title,
     actions,
+    back = { href: '/debug', label: 'Debug' },
     children,
     ...props
 }: {
     title: string;
+    back?: { href: string; label: string };
     actions: ReactNode;
     children: ReactNode;
 }) {
@@ -20,16 +22,16 @@ export function DebugScenePage({
             <header className="flex shrink-0 items-center justify-between gap-2 border-b bg-card px-2 py-2 text-foreground sm:px-5 sm:py-3">
                 <div className="flex min-w-0 items-center gap-2 sm:gap-4">
                     <Button
-                        href="/debug"
+                        href={back.href}
                         variant="plain"
                         color="brand"
-                        title="Debug"
+                        title={back.label}
                         className="h-9 shrink-0 px-1 max-sm:w-9"
                         startDecorator={
                             <ArrowLeft aria-hidden className="size-4" />
                         }
                     >
-                        <span className="max-sm:sr-only">Debug</span>
+                        <span className="max-sm:sr-only">{back.label}</span>
                     </Button>
                     <span
                         aria-hidden

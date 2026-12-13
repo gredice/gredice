@@ -153,6 +153,13 @@ key in the environment where overrides are used. Reuse an existing Flags SDK
 secret on that project. The tool uses the Gredice API to check the current
 administrator session.
 
+#### Winter gardens
+
+Open `/debug/winter` for seven editable gardens, `/debug/winter/lake` for the
+interactive lake or `/debug/winter/models` to try a single model. See the
+[winter review guide](./docs/winter-collection-2026.md) for local saves,
+weather controls and checks.
+
 #### Testing the Garden WebGPU renderer
 
 In Garden, set `enableGardenWebGpu` to **On** in `/debug/flags`, save and

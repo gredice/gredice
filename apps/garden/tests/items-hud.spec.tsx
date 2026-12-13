@@ -2244,10 +2244,16 @@ test('winter previews appear once inside the local sandbox picker', async ({
         page.getByRole('button', { name: 'Drvene sanjke' }),
     ).toHaveCount(0);
     await page.getByRole('button', { name: 'Zima', exact: true }).click();
-    for (const { information } of winterCollection) {
-        await expect(
-            page.getByRole('button', { name: information.label, exact: true }),
-        ).toHaveCount(1);
+    for (const { information, name } of winterCollection) {
+        const button = page.getByRole('button', {
+            name: information.label,
+            exact: true,
+        });
+        await expect(button).toHaveCount(1);
+        const src = await button.locator('img').getAttribute('src');
+        expect(decodeURIComponent(src ?? '')).toContain(
+            `/assets/blocks/top-down/${name}.webp`,
+        );
     }
 });
 

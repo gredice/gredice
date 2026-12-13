@@ -1,8 +1,14 @@
+import { normalizeGardenBlockRotation } from '@gredice/js/gardenBlocks';
+import {
+    type winterCollectionNames,
+    winterTerrainNames,
+} from '@gredice/js/winterCollection';
 import { Vector3 } from 'three';
 import type { entityNameMap } from '../entities/entityNameMap';
+import { rotateQuarter } from '../entities/terrainRim/terrainShapes';
 import type { Stack } from '../types/Stack';
 
-// Each cell lists the stack from the ground up. Unspecified cells are snow.
+// Each cell lists the stack from the ground up.
 // The camera starts in the -X, -Z corner, so faces look toward that corner.
 type Name = keyof typeof entityNameMap;
 type Piece = Name | [name: Name, rotation: number];
@@ -102,9 +108,33 @@ const layouts = {
         [-1, -2, 'WinterStoat'],
         [1, -2, 'WinterWheelbarrow'],
     ],
+    // The lake has a stepped shoreline. Keep the two front corners open
+    // and the stall behind the penguin's uninterrupted five-tile run.
+    lake: [
+        [-2, -1, 'WinterSnowSteps'],
+        [-1, -1, 'WinterMagicIce'],
+        [0, -1, 'WinterLakeIce'],
+        [1, -1, 'WinterLakeIce'],
+        [2, -1, 'WinterCliff', 'WinterAdventWreath'],
+        [-3, 0, 'WinterCliff', 'WinterRobin'],
+        [-2, 0, 'WinterLakeIce'],
+        [-1, 0, 'WinterMagicIce'],
+        [0, 0, 'WinterLakeIce'],
+        [1, 0, 'WinterLakeIce'],
+        [2, 0, 'WinterMagicIce', ['WinterPenguin', 3]],
+        [3, 0, 'WinterCliff', ['WinterFox', 3]],
+        [-3, 1, 'WinterCliff', 'WinterHollyPot'],
+        [-2, 1, 'WinterCliff', 'WinterSled'],
+        [-1, 1, 'WinterCliff', 'WinterIceLantern'],
+        [0, 1, 'WinterCliff', 'WinterFrituleStall'],
+        [1, 1, 'WinterCliff', ['WinterRoeDeer', 3]],
+        [2, 1, 'WinterCliff', 'WinterFir'],
+        [3, 1, 'WinterCliff', ['WinterSnowHare', 3]],
+    ],
 } satisfies Record<string, Cell[]>;
 
 export type WinterGardenId = keyof typeof layouts;
+export type WinterModelName = (typeof winterCollectionNames)[number];
 export const winterGardens = [
     { id: 'snow', label: 'Snježne igre' },
     { id: 'doorstep', label: 'Zimski ulaz' },
@@ -112,31 +142,92 @@ export const winterGardens = [
     { id: 'woodland', label: 'Šumski gosti' },
     { id: 'market', label: 'Adventski sajam' },
     { id: 'grove', label: 'Životinje u šumarku' },
+    { id: 'lake', label: 'Zaleđeno jezero' },
 ] satisfies { id: WinterGardenId; label: string }[];
 
 export function winterGardenStorageKey(id: WinterGardenId) {
     return `gredice.debug.sandbox.winter.${id}.v1`;
 }
 
-export function createWinterGarden(id: WinterGardenId): Stack[] {
-    const cells: Cell[] = layouts[id];
-    return Array.from({ length: 25 }, (_, index) => {
+function fillSnow(cells: Cell[]): Cell[] {
+    // Fill unspecified positions in the square gardens with plain snow.
+    return Array.from({ length: 25 }, (_, index): Cell => {
         const x = (index % 5) - 2;
         const z = Math.floor(index / 5) - 2;
-        const cell = cells.find(([cx, cz]) => cx === x && cz === z);
-        const [, , ...pieces]: Cell = cell ?? [x, z];
+        return cells.find(([cx, cz]) => cx === x && cz === z) ?? [x, z];
+    });
+}
+
+export function createWinterGarden(id: WinterGardenId): Stack[] {
+    const cells = layouts[id];
+    return createStacks(id, id === 'lake' ? cells : fillSnow(cells));
+}
+
+export function createWinterModelGarden(
+    name: WinterModelName,
+    rotation: number,
+): Stack[] {
+    const turn = normalizeGardenBlockRotation(rotation);
+    const cells = modelCells(name, turn);
+    return createStacks(`model:${name}:${turn}`, fillSnow(cells));
+}
+
+// Keep the selected piece centred. Add only the supports or destinations
+// needed to try its movement, connections or lighting.
+function modelCells(name: WinterModelName, turn: number): Cell[] {
+    const model: Piece = [name, turn];
+    const center: Cell = [0, 0, model];
+    const [x, z] = rotateQuarter([1, 0], turn);
+    switch (name) {
+        case 'WinterSledTrack_Angle': {
+            const track: Piece = ['WinterSledTrack', (turn + 1) % 4];
+            return [
+                [-x, -z, track],
+                [0, 0, 'Block_Snow', model],
+                [x, z, 'Block_Snow', track],
+            ];
+        }
+        case 'WinterSnowSteps':
+            return [
+                [0, 0, 'Block_Snow', model],
+                [x, z, 'Block_Snow', 'WinterCliff'],
+            ];
+        case 'WinterCliff':
+            return [[0, 0, 'Block_Snow', model]];
+        case 'WinterGate':
+            return [[-x, -z, 'Fence'], center, [x, z, 'Fence']];
+        case 'WinterPenguin': {
+            const [dx, dz] = rotateQuarter([0, 1], turn);
+            return [
+                [0, 0, 'WinterLakeIce', model],
+                [dx, dz, 'WinterLakeIce'],
+                [2 * dx, 2 * dz, 'WinterLakeIce'],
+            ];
+        }
+        case 'WinterRobin':
+            return [center, [1, 1, 'BirdFeeder']];
+        case 'WinterOwl':
+            return [center, [1, 1, 'WinterHollowTree']];
+        case 'WinterWoodpecker':
+            return [center, [1, 1, ['WinterHollowTree', 0]]];
+        case 'WinterRoeDeer':
+            return [center, [2, 1, 'Pine']];
+        case 'WinterStoat':
+            return [center, [-1, 0, 'WinterSnowBorder'], [1, 1, 'FallenLog']];
+        case 'WinterReindeer':
+            return [center, [2, 1, 'GiftBox_RedWhite']];
+        default:
+            return [center];
+    }
+}
+
+function createStacks(id: string, cells: Cell[]): Stack[] {
+    return cells.map(([x, z, ...pieces]) => {
         const first = pieces[0];
         const base = Array.isArray(first) ? first[0] : first;
         if (
             !base ||
-            ![
-                'Block_Snow',
-                'WinterCliff',
-                'WinterLakeIce',
-                'WinterMagicIce',
-                'WinterSledTrack',
-                'WinterSnowSteps',
-            ].includes(base)
+            (base !== 'Block_Snow' && !winterTerrainNames.includes(base))
         )
             pieces.unshift('Block_Snow');
         return {

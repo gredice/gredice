@@ -1,5 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
+import { winterAnimalNames } from '@gredice/js/winterCollection';
 import { type BufferGeometry, Color, type Group, Vector3 } from 'three';
 import { seasonalRoles } from '../scene/seasonalRoles';
 import type { Season } from '../scene/seasonState';
@@ -12,20 +13,10 @@ import {
 
 import type { FaunaWorld } from './animals/faunaWorld';
 
-const wildlife = [
-    'WinterFox',
-    'WinterRobin',
-    'WinterOwl',
-    'WinterRoeDeer',
-    'WinterStoat',
-    'WinterWoodpecker',
-    'WinterReindeer',
-    'WinterPenguin',
-] as const;
-export type WinterSpecies = (typeof wildlife)[number];
+export type WinterSpecies = (typeof winterAnimalNames)[number];
 
 export function getWinterSpecies(name: string) {
-    return wildlife.find((species) => name === species);
+    return winterAnimalNames.find((species) => name === species);
 }
 
 // In the exported tree's Y-up local space the sawn branch supports the
