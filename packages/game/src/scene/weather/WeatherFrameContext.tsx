@@ -10,8 +10,8 @@ import {
     useSyncExternalStore,
 } from 'react';
 import { OrthographicCamera } from 'three';
+import { useCameraSnapshots } from '../../controls/cameraSnapshots';
 import type { GardenStack } from '../../types/Stack';
-import { useGameStateStore } from '../../useGameState';
 import { resolveIslandFoggy } from '../atmosphereLighting';
 import type { GameQualityProfile } from '../gameQuality';
 import { SceneBlockDataContext } from '../SceneBlockDataContext';
@@ -110,9 +110,9 @@ export function isWeatherLayerHidden(
 
 /** Only zoom and axis changes affect the field uniforms. */
 export function useWeatherField(frame: WeatherFrame) {
-    const store = useGameStateStore();
+    const snapshots = useCameraSnapshots();
     return useSyncExternalStore(
-        store.subscribe,
+        snapshots.subscribe,
         frame.camera.readField,
         frame.camera.readField,
     );
@@ -160,15 +160,11 @@ function WeatherFrameValueProvider({
     const camera = useThree((state) => state.camera);
     const width = useThree((state) => state.size.width);
     const height = useThree((state) => state.size.height);
-    const store = useGameStateStore();
+    const snapshots = useCameraSnapshots();
     const weatherCamera = useMemo(
         () =>
-            createWeatherCamera(
-                camera,
-                { width, height },
-                () => store.getState().gameCameraSnapshot,
-            ),
-        [camera, height, store, width],
+            createWeatherCamera(camera, { width, height }, snapshots.getState),
+        [camera, height, snapshots, width],
     );
     const blockData = useContext(SceneBlockDataContext)?.data;
     const reducedMotion = useWeatherReducedMotion();
@@ -314,7 +310,7 @@ function WeatherFrameValueProvider({
 
     const inspect = Boolean(debug?.inspect);
     const inspected = useSyncExternalStore(
-        store.subscribe,
+        snapshots.subscribe,
         () => (inspect ? readProjection() : null),
         () => null,
     );

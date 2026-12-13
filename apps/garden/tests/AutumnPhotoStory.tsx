@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
+import { getCameraSnapshots } from '../../../packages/game/src/controls/cameraSnapshots';
 import { GameScene } from '../../../packages/game/src/GameScene';
 import {
     currentAccountKeys,
@@ -123,12 +124,11 @@ export function AutumnPhotoStory({
         [privateOwner],
     );
     useDisposeGameStateStore(store);
-    const [snapshot, setSnapshot] = useState(
-        store.getState().gameCameraSnapshot,
-    );
-    useEffect(
-        () => store.subscribe((state) => setSnapshot(state.gameCameraSnapshot)),
-        [store],
+    const snapshots = getCameraSnapshots(store);
+    const snapshot = useSyncExternalStore(
+        snapshots.subscribe,
+        snapshots.getState,
+        snapshots.getInitialState,
     );
     return (
         <NuqsTestingAdapter hasMemory>

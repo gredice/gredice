@@ -1228,7 +1228,10 @@ through `rigidFaunaDetails`. Keep independently posed parts, primary
 shadow casters and parts eligible for geometry simplification separate.
 
 `GameCameraRig` publishes its camera snapshot at priority 1, before the
-ordinary updates. Weather layers read one cached projection for that
+ordinary updates. Use `useCameraSnapshot` for reactive selectors or
+`useCameraSnapshots` for synchronous reads and subscriptions. Each game
+has its own snapshot store so pan and zoom skip unrelated game state
+subscribers. Weather layers read one cached projection for that
 snapshot. A pan moves the sky, mist and wind props in the frame that draws
 them. Components that size or orient particles subscribe to the field
 dimensions and axes, so a change of position alone leaves them mounted

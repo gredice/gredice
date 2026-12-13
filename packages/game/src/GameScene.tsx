@@ -17,6 +17,7 @@ import { type Group, Vector3 } from 'three';
 import { BlockOptionsScene } from './blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from './controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from './controls/BlockInteractionRegistry';
+import { useCameraSnapshots } from './controls/cameraSnapshots';
 import { defaultMinZoom, GameCameraRig } from './controls/GameCameraRig';
 import { HudPlacementDragPreview } from './controls/HudPlacementDragPreview';
 import { PendingHudPlacementPreview } from './controls/PendingHudPlacementPreview';
@@ -141,7 +142,6 @@ import {
     type GameState,
     type MockGardenProfile,
     useGameState,
-    useGameStateStore,
     type WinterMode,
 } from './useGameState';
 import { useRaisedBedCloseup } from './useRaisedBedCloseup';
@@ -274,7 +274,7 @@ function useAutoQualityProfileMetrics(enabled: boolean) {
 }
 
 function useAdaptiveHighInteractionActivity(enabled: boolean) {
-    const gameStateStore = useGameStateStore();
+    const snapshots = useCameraSnapshots();
     const pendingPlacementActive = usePendingHudPlacementActive();
     const placementActive =
         useGameState(
@@ -302,10 +302,9 @@ function useAdaptiveHighInteractionActivity(enabled: boolean) {
             return;
         }
 
-        let previousCameraVersion =
-            gameStateStore.getState().gameCameraSnapshot?.version ?? null;
-        const unsubscribe = gameStateStore.subscribe((state) => {
-            const cameraVersion = state.gameCameraSnapshot?.version ?? null;
+        let previousCameraVersion = snapshots.getState()?.version ?? null;
+        const unsubscribe = snapshots.subscribe((snapshot) => {
+            const cameraVersion = snapshot?.version ?? null;
             if (
                 previousCameraVersion === null ||
                 cameraVersion === null ||
@@ -338,7 +337,7 @@ function useAdaptiveHighInteractionActivity(enabled: boolean) {
             }
             cameraActiveRef.current = false;
         };
-    }, [enabled, gameStateStore]);
+    }, [enabled, snapshots]);
 
     useEffect(
         () => () => {
