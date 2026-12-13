@@ -214,6 +214,7 @@ export function publishingChannelKey({
     const profile =
         provider === 'instagram' ||
         provider === 'facebook' ||
+        (provider === 'threads' && destination !== 'me') ||
         (provider === 'tiktok' &&
             publishingMethod(provider, { providerAccountKey }) === 'buffer')
             ? provider

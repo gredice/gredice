@@ -551,6 +551,43 @@ test('different handles cannot duplicate a post on the same authenticated X prof
     }
 });
 
+test('two Threads account keys using the same profile cannot duplicate a feed post', async (t) => {
+    const targets: SocialPublishTarget[] = ['first', 'second'].map((id) => ({
+        ...reddit,
+        id,
+        provider: 'threads',
+        providerAccountKey: `threads-${id}`,
+        destination: 'me',
+    }));
+    for (const target of targets) {
+        configureRoute(t, target, 'direct');
+        const key = socialProviderEnvVar(
+            target.provider,
+            'ACCESS_TOKEN',
+            target.providerAccountKey,
+        );
+        const original = process.env[key];
+        t.after(() => {
+            if (original === undefined) delete process.env[key];
+            else process.env[key] = original;
+        });
+        process.env[key] = 'fixture-token';
+    }
+    const result = await publishSocialBatch(submission(targets), {
+        listAccounts: async () => [],
+        reserve: async () => assert.fail('Unexpected reservation'),
+        save: async () => assert.fail('Unexpected write'),
+    });
+    assert.equal(result.errorCode, 'invalid_payload');
+    assert.equal(result.targetId, 'second');
+    assert.doesNotMatch(JSON.stringify(result), /fixture-token/);
+    const sameId = targets.map((target) => ({
+        ...target,
+        destination: '12345',
+    }));
+    assert.equal(validateSubmission(submission(sameId)).ok, false);
+});
+
 test('a direct Instagram feed post and story keep independent copy, media and results', async (t) => {
     configureRoute(t, instagram, 'direct');
     const story = {

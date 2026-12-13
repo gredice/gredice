@@ -338,6 +338,8 @@ test('a second attempt only sends to the failed channel', async ({
         0,
     );
     await expect(dialog).toContainText('TikTok · @gredice · Poslano.');
+    await expect(dialog.getByLabel('Facebook Page ID')).toBeDisabled();
+    await expect(dialog.getByLabel('Sadržaj objave')).toBeEditable();
     await expect(dialog).toContainText(
         'Facebook · 12345 · Provjeri odredište.',
     );

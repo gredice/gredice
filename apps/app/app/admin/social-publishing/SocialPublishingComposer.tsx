@@ -614,6 +614,7 @@ export function SocialPublishingComposer({
                                 )}
                             {channel && (current || !channel.accountId) && (
                                 <ComposerChannelFields
+                                    lockDestination={!!retryIds}
                                     current={current ?? selectedChannel}
                                     accounts={active}
                                     media={story ? storyMedia : media}

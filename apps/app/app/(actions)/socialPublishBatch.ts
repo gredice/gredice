@@ -96,7 +96,7 @@ export async function publishSocialBatch(
                     message: issue,
                 };
             if (batch) {
-                // Direct X and TikTok calls post to the authenticated profile.
+                // Direct X, TikTok and Threads calls post to the authenticated profile.
                 // Two handles or keys can still point at that same profile.
                 const { provider, providerAccountKey } = payload;
                 const method = supportsBuffer(provider)
@@ -104,6 +104,7 @@ export async function publishSocialBatch(
                     : null;
                 if (
                     provider === 'x' ||
+                    provider === 'threads' ||
                     (provider === 'tiktok' && method === 'direct')
                 ) {
                     const token = readSocialProviderEnv(

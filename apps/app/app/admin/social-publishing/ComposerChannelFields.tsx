@@ -34,12 +34,14 @@ export function ComposerChannelFields({
     accounts,
     media,
     disabled,
+    lockDestination,
     onChange,
 }: {
     current: ResolvedChannel;
     accounts: PublishingAccount[];
     media: string[];
     disabled: boolean;
+    lockDestination: boolean;
     onChange: (patch: Partial<ChannelDraft>) => void;
 }) {
     const {
@@ -65,7 +67,7 @@ export function ComposerChannelFields({
                 <SelectItems
                     label={`Račun za ${label}`}
                     placeholder="Odaberi račun"
-                    disabled={disabled}
+                    disabled={disabled || lockDestination}
                     value=""
                     items={[
                         ...accounts
@@ -111,7 +113,7 @@ export function ComposerChannelFields({
                                     ),
                                 }),
                             )}
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                             searchable={false}
                             onValueChange={(provider) => {
                                 if (
@@ -138,7 +140,7 @@ export function ComposerChannelFields({
                                     providerAccountKey: event.target.value,
                                 })
                             }
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                             fullWidth
                         />
                     </div>
@@ -159,7 +161,7 @@ export function ComposerChannelFields({
                             onValueChange={(destination) =>
                                 onChange({ destination })
                             }
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                         />
                     ) : (
                         <Input
@@ -175,7 +177,7 @@ export function ComposerChannelFields({
                             onChange={(event) =>
                                 onChange({ destination: event.target.value })
                             }
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                             fullWidth
                         />
                     )}
