@@ -1,5 +1,5 @@
 import { Input } from '@gredice/ui/Input';
-import { Camera, Layers, Link, Play, Text } from '@gredice/ui/icons';
+import { Camera, Layers, Link, Play, Text, Timer } from '@gredice/ui/icons';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import {
     isSocialPostType,
@@ -34,12 +34,14 @@ export function ComposerChannelFields({
     accounts,
     media,
     disabled,
+    lockDestination,
     onChange,
 }: {
     current: ResolvedChannel;
     accounts: PublishingAccount[];
     media: string[];
     disabled: boolean;
+    lockDestination: boolean;
     onChange: (patch: Partial<ChannelDraft>) => void;
 }) {
     const {
@@ -65,7 +67,7 @@ export function ComposerChannelFields({
                 <SelectItems
                     label={`Račun za ${label}`}
                     placeholder="Odaberi račun"
-                    disabled={disabled}
+                    disabled={disabled || lockDestination}
                     value=""
                     items={[
                         ...accounts
@@ -111,7 +113,7 @@ export function ComposerChannelFields({
                                     ),
                                 }),
                             )}
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                             searchable={false}
                             onValueChange={(provider) => {
                                 if (
@@ -124,6 +126,8 @@ export function ComposerChannelFields({
                                         destination: '',
                                         postType: undefined,
                                         mediaUrl: undefined,
+                                        story: undefined,
+                                        format: undefined,
                                     });
                             }}
                         />
@@ -136,7 +140,7 @@ export function ComposerChannelFields({
                                     providerAccountKey: event.target.value,
                                 })
                             }
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                             fullWidth
                         />
                     </div>
@@ -157,7 +161,7 @@ export function ComposerChannelFields({
                             onValueChange={(destination) =>
                                 onChange({ destination })
                             }
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                         />
                     ) : (
                         <Input
@@ -173,43 +177,58 @@ export function ComposerChannelFields({
                             onChange={(event) =>
                                 onChange({ destination: event.target.value })
                             }
-                            disabled={disabled}
+                            disabled={disabled || lockDestination}
                             fullWidth
                         />
                     )}
-                    <SelectItems
-                        className="min-w-0"
-                        label="Tip objave"
-                        disabled={disabled}
-                        searchable={false}
-                        value={channel.postType ?? 'auto'}
-                        items={[
-                            {
-                                value: 'auto',
-                                label: `${socialPostTypeLabels[automatic]} · auto`,
-                                icon: (
-                                    <AutoIcon aria-hidden className="size-4" />
-                                ),
-                            },
-                            ...definition.supportedPostTypes.map((type) => {
-                                const Icon = typeIcons[type];
-                                return {
-                                    value: type,
-                                    label: socialPostTypeLabels[type],
+                    {target.postType === 'story' ? (
+                        <span className="flex items-center gap-1.5 self-center text-sm font-medium">
+                            <Timer aria-hidden className="size-4 text-brand" />
+                            Story · 24 h
+                        </span>
+                    ) : (
+                        <SelectItems
+                            className="min-w-0"
+                            label="Tip objave"
+                            disabled={disabled}
+                            searchable={false}
+                            value={channel.postType ?? 'auto'}
+                            items={[
+                                {
+                                    value: 'auto',
+                                    label: `${socialPostTypeLabels[automatic]} · auto`,
                                     icon: (
-                                        <Icon aria-hidden className="size-4" />
+                                        <AutoIcon
+                                            aria-hidden
+                                            className="size-4"
+                                        />
                                     ),
-                                };
-                            }),
-                        ]}
-                        onValueChange={(type) =>
-                            onChange({
-                                postType: isSocialPostType(type)
-                                    ? type
-                                    : undefined,
-                            })
-                        }
-                    />
+                                },
+                                ...definition.supportedPostTypes
+                                    .filter((type) => type !== 'story')
+                                    .map((type) => {
+                                        const Icon = typeIcons[type];
+                                        return {
+                                            value: type,
+                                            label: socialPostTypeLabels[type],
+                                            icon: (
+                                                <Icon
+                                                    aria-hidden
+                                                    className="size-4"
+                                                />
+                                            ),
+                                        };
+                                    }),
+                            ]}
+                            onValueChange={(type) =>
+                                onChange({
+                                    postType: isSocialPostType(type)
+                                        ? type
+                                        : undefined,
+                                })
+                            }
+                        />
+                    )}
                 </div>
             )}
             {chooseMedia ? (

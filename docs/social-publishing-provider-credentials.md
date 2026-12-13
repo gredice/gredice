@@ -88,8 +88,15 @@ See `apps/app/.env.example` for the complete checked-in variable list.
 
 Gredice schedules locally and submits once when due. Instagram sends a
 single feed video as a Reel. Facebook link cards use a post without media.
-Stories take one media file. Check final delivery in Buffer before retrying
-an uncertain response. A failed submission never falls back to Graph.
+Stories take one media file. Instagram supports Stories directly and through
+Buffer. Facebook requires a Buffer channel for Stories. **Oboje** sends one
+feed post and one Story to each compatible destination by default, with a
+feed post only on other channels. **Story** skips incompatible destinations.
+The composer renders optional Story text directly into the media. Use
+**Dodaj medije** to edit files from outside Gredice storage. Edited video
+requires browser support for MP4 encoding with audio preservation.
+Check final delivery in Buffer before retrying an uncertain response.
+A failed submission never falls back to Graph.
 
 ## TikTok through Buffer
 

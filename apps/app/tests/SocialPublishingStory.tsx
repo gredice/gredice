@@ -1,7 +1,12 @@
 import type { SelectSocialPost } from '@gredice/storage';
 import type { SocialPublishTarget } from '../app/(actions)/socialPublishPayload';
 import {
+    createPlan,
+    planHandoff,
+} from '../app/admin/social-planner/socialPlannerModel';
+import {
     type PublishingAccount,
+    type PublishingQuery,
     publishingFeed,
 } from '../app/admin/social-publishing/publishingModel';
 import { SocialPublishingWorkspace } from '../app/admin/social-publishing/SocialPublishingWorkspace';
@@ -43,6 +48,59 @@ const post: SelectSocialPost = {
     failureMetadata: null,
 };
 
+const story: SelectSocialPost = {
+    ...post,
+    provider: 'instagram',
+    destination: `buffer:${'1'.repeat(24)}`,
+    postType: 'story',
+    body: 'Najava berbe',
+};
+const placementPosts: SelectSocialPost[] = [
+    story,
+    { ...story, id: 2, postType: 'video', body: 'Kako beremo salatu' },
+    {
+        ...story,
+        id: 3,
+        status: 'published',
+        body: 'Jutarnja berba',
+        scheduledAt: null,
+        publishedAt: date,
+    },
+    {
+        ...story,
+        id: 4,
+        status: 'submitted',
+        body: 'Večernja berba',
+        scheduledAt: null,
+        submittedAt: date,
+    },
+];
+
+function storyHandoff() {
+    return planHandoff(
+        {
+            ...createPlan('marketing'),
+            id: 'plan',
+            version: 3,
+            title: 'Plan berbe',
+            body: 'Privatne bilješke',
+            fields: {
+                status: 'review',
+                publishingFormat: 'story',
+                channels: ['Instagram', 'Facebook', 'TikTok'],
+                caption: 'Berba iz planera',
+                media: ['private-photo'],
+            },
+            trashedAt: null,
+            updatedAt: date,
+            updatedBy: 'editor',
+        },
+        true,
+        'all',
+        '3',
+    );
+}
+
 export function SocialPublishingStory({
     mode = 'empty',
 }: {
@@ -53,8 +111,21 @@ export function SocialPublishingStory({
         | 'manual'
         | 'multiple'
         | 'all'
+        | 'storyQueue'
+        | 'feedQueue'
+        | 'storySent'
+        | 'storyPlan'
         | 'buffer';
 }) {
+    const filtered =
+        mode === 'storyQueue' || mode === 'feedQueue' || mode === 'storySent';
+    const query: PublishingQuery = filtered
+        ? {
+              account: '2',
+              kind: mode === 'feedQueue' ? 'feed' : 'story',
+              view: mode === 'storySent' ? 'sent' : 'queue',
+          }
+        : {};
     const accounts: PublishingAccount[] =
         mode === 'manual'
             ? []
@@ -70,7 +141,7 @@ export function SocialPublishingStory({
                     },
                 ]
               : [account];
-    if (mode === 'buffer') {
+    if (mode === 'buffer' || filtered || mode === 'storyPlan') {
         for (const [index, provider] of (
             ['instagram', 'facebook'] as const
         ).entries()) {
@@ -103,12 +174,14 @@ export function SocialPublishingStory({
                       postType: 'image',
                   },
               ]
-            : [];
+            : filtered
+              ? placementPosts
+              : [];
     return (
         <div className="p-4">
             <SocialPublishingWorkspace
                 accounts={accounts}
-                feed={publishingFeed(accounts, posts, {})}
+                feed={publishingFeed(accounts, posts, query)}
                 handoff={
                     mode === 'all'
                         ? {
@@ -123,7 +196,9 @@ export function SocialPublishingStory({
                                 postType: 'image',
                                 caption: 'Iz planera',
                             }
-                          : null
+                          : mode === 'storyPlan'
+                            ? storyHandoff()
+                            : null
                 }
                 publishAction={async (_, data) => {
                     const targets: SocialPublishTarget[] = JSON.parse(
@@ -133,6 +208,22 @@ export function SocialPublishingStory({
                         ...Object.fromEntries(data),
                         targets,
                     });
+                    if (
+                        data.get('body') === 'Objava i Story' &&
+                        targets.length > 1
+                    )
+                        return {
+                            ok: false,
+                            message: 'Djelomično poslano.',
+                            results: targets.map(({ id, postType }) => ({
+                                id,
+                                ok: postType !== 'story',
+                                message:
+                                    postType === 'story'
+                                        ? 'Provjeri Story.'
+                                        : 'Poslano.',
+                            })),
+                        };
                     if (data.get('body') === 'Djelomično' && targets.length > 1)
                         return {
                             ok: false,

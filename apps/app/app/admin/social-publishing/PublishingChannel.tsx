@@ -33,10 +33,12 @@ export function PublishingChannel({
     accounts,
     account,
     view,
+    kind,
 }: {
     accounts: PublishingAccount[];
     account?: PublishingAccount;
     view: PublishingFeed['view']['key'];
+    kind: PublishingFeed['kind'];
 }) {
     const status = account && socialAccountStatuses[account.status];
     return (
@@ -90,7 +92,7 @@ export function PublishingChannel({
                     className="w-72 max-w-[calc(100vw-2rem)]"
                 >
                     <DropdownMenuItem
-                        href={publishingHref(undefined, view)}
+                        href={publishingHref(undefined, view, kind)}
                         className="gap-2"
                     >
                         <Layers className="size-5" aria-hidden /> Svi kanali
@@ -101,7 +103,7 @@ export function PublishingChannel({
                     {accounts.map((channel) => (
                         <DropdownMenuItem
                             key={channel.id}
-                            href={publishingHref(channel.id, view)}
+                            href={publishingHref(channel.id, view, kind)}
                             className="gap-2"
                         >
                             <PublishingProviderIcon

@@ -42,6 +42,10 @@ export class FacebookProviderAdapter implements SocialProviderAdapter {
             this.fetchImpl,
         );
         if (buffered) return buffered;
+        if (input.postType === 'story')
+            return invalidRequest(
+                'Facebook priče možeš objaviti samo putem Buffera.',
+            );
         const credentials = readMetaProviderCredentials({
             provider: this.name,
             providerAccountKey: input.providerAccountKey,
@@ -53,11 +57,7 @@ export class FacebookProviderAdapter implements SocialProviderAdapter {
         if (input.postType === 'image' || input.postType === 'carousel') {
             return await this.publishImagePost(input, credentials, baseUrl);
         }
-        if (
-            input.postType === 'video' ||
-            input.postType === 'reel' ||
-            input.postType === 'story'
-        ) {
+        if (input.postType === 'video' || input.postType === 'reel') {
             return await this.publishVideoPost(input, credentials, baseUrl);
         }
 
@@ -314,10 +314,7 @@ export class FacebookProviderAdapter implements SocialProviderAdapter {
             metadata: {
                 destination: credentials.destination,
                 graphVersion: credentials.graphVersion,
-                submittedAs:
-                    input.postType === 'reel' || input.postType === 'story'
-                        ? 'page_video'
-                        : 'video',
+                submittedAs: input.postType === 'reel' ? 'page_video' : 'video',
             },
         });
     }

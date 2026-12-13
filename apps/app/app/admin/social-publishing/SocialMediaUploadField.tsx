@@ -35,10 +35,11 @@ type SocialMediaUploadFieldProps = {
     providerAccountKey: string;
     isUploading: boolean;
     onUploadingChange: (uploading: boolean) => void;
+    onUploaded: (url: string, file: File) => void;
 };
 
 const MAX_UPLOAD_ATTEMPTS = 3;
-const MAX_SOCIAL_MEDIA_SIZE_BYTES = 100 * 1024 * 1024;
+export const MAX_SOCIAL_MEDIA_SIZE_BYTES = 100 * 1024 * 1024;
 const MULTIPART_UPLOAD_THRESHOLD_BYTES = 8 * 1024 * 1024;
 const SUPPORTED_MEDIA_EXTENSION_PATTERN =
     /\.(avif|gif|jpe?g|m4v|mov|mp4|png|webm|webp)$/i;
@@ -98,6 +99,32 @@ function getUploadPathname(
     return `social/${toPathSegment(provider)}/${toPathSegment(providerAccountKey)}/${fileName}`;
 }
 
+export function uploadSocialFile(
+    file: File,
+    provider: string,
+    providerAccountKey: string,
+    attempt = 1,
+    onProgress?: (percentage: number) => void,
+) {
+    return upload(
+        getUploadPathname(
+            createUploadItem(file),
+            provider,
+            providerAccountKey,
+            attempt,
+        ),
+        file,
+        {
+            access: 'public',
+            contentType: file.type || undefined,
+            handleUploadUrl: '/api/social-publishing/media/upload',
+            clientPayload: JSON.stringify({ provider, providerAccountKey }),
+            multipart: file.size > MULTIPART_UPLOAD_THRESHOLD_BYTES,
+            onUploadProgress: ({ percentage }) => onProgress?.(percentage),
+        },
+    );
+}
+
 function clampUploadProgress(progress: number) {
     return Math.max(0, Math.min(100, Math.round(progress)));
 }
@@ -154,6 +181,7 @@ export function SocialMediaUploadField({
     providerAccountKey,
     isUploading,
     onUploadingChange,
+    onUploaded,
 }: SocialMediaUploadFieldProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaId = useId();
@@ -190,39 +218,24 @@ export function SocialMediaUploadField({
             }));
 
             try {
-                const uploadedMedia = await upload(
-                    getUploadPathname(
-                        uploadItem,
-                        uploadProvider,
-                        uploadProviderAccountKey,
-                        attempt,
-                    ),
+                const uploadedMedia = await uploadSocialFile(
                     uploadItem.file,
-                    {
-                        access: 'public',
-                        contentType: uploadItem.file.type || undefined,
-                        handleUploadUrl: '/api/social-publishing/media/upload',
-                        clientPayload: JSON.stringify({
-                            provider: uploadProvider,
-                            providerAccountKey: uploadProviderAccountKey,
-                        }),
-                        multipart:
-                            uploadItem.file.size >
-                            MULTIPART_UPLOAD_THRESHOLD_BYTES,
-                        onUploadProgress: ({ percentage }) => {
-                            updateUploadItem(
-                                uploadItem.id,
-                                (currentUploadItem) => ({
-                                    ...currentUploadItem,
-                                    progress: clampUploadProgress(percentage),
-                                    status: 'uploading',
-                                    attempts: attempt,
-                                }),
-                            );
-                        },
+                    uploadProvider,
+                    uploadProviderAccountKey,
+                    attempt,
+                    (percentage) => {
+                        updateUploadItem(
+                            uploadItem.id,
+                            (currentUploadItem) => ({
+                                ...currentUploadItem,
+                                progress: clampUploadProgress(percentage),
+                                status: 'uploading',
+                                attempts: attempt,
+                            }),
+                        );
                     },
                 );
-
+                onUploaded(uploadedMedia.url, uploadItem.file);
                 updateUploadItem(uploadItem.id, (currentUploadItem) => ({
                     ...currentUploadItem,
                     progress: 100,

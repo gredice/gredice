@@ -12,8 +12,12 @@ import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { useId, useState } from 'react';
 import { KnownPages } from '../../../src/KnownPages';
+import { supportsStories } from '../../../src/social/publishingFormats';
+import { PublishingFormatPicker } from '../social-publishing/PublishingFormatPicker';
 import { SocialPlanMedia } from './SocialPlanMedia';
 import {
+    planChannels,
+    planFormat,
     plannerStatuses,
     planProviders,
     validPlanCaption,
@@ -58,7 +62,14 @@ export function SocialPlanForm({
     const busy = saving || uploading;
     const disabled = busy || !canEdit;
     const heading = draft.id ? 'Plan objave' : 'Novi plan objave';
-    const providers = planProviders(selected);
+    const format = planFormat(fields);
+    const providers = planProviders(selected, format);
+    const skipped = planChannels(selected).filter(
+        (channel) => planProviders([channel], format).length === 0,
+    );
+    const feedOnly = providers
+        .filter(({ name }) => format === 'both' && !supportsStories(name))
+        .map(({ label }) => label);
     const handoffOptions =
         providers.length > 1
             ? [
@@ -201,6 +212,16 @@ export function SocialPlanForm({
                             ))}
                         </datalist>
                     </div>
+                    <PublishingFormatPicker
+                        value={format}
+                        disabled={disabled}
+                        onChange={(publishingFormat) =>
+                            change({
+                                publishingFormat,
+                                channels: planChannels(selected),
+                            })
+                        }
+                    />
                     <fieldset>
                         <legend className="mb-2 text-sm font-medium">
                             Kanali
@@ -224,13 +245,36 @@ export function SocialPlanForm({
                                 />
                             ))}
                         </div>
+                        {(format !== 'feed' || skipped.length > 0) && (
+                            <div
+                                className="mt-2 space-y-1 text-sm text-muted-foreground wrap-anywhere"
+                                aria-live="polite"
+                            >
+                                {format !== 'feed' && (
+                                    <p>
+                                        Story je dostupan za Instagram i
+                                        Facebook putem Buffera.
+                                    </p>
+                                )}
+                                {skipped.length > 0 && (
+                                    <p className="font-medium text-foreground">
+                                        Preskočeni kanali · {skipped.join(', ')}
+                                    </p>
+                                )}
+                                {feedOnly.length > 0 && (
+                                    <p className="font-medium text-foreground">
+                                        Samo objava · {feedOnly.join(', ')}
+                                    </p>
+                                )}
+                            </div>
+                        )}
                     </fieldset>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <Input
                             label="Vrsta sadržaja"
                             maxLength={512}
                             value={fields.contentType ?? ''}
-                            placeholder="Fotografija, video, priča…"
+                            placeholder="Fotografija, video, infografika…"
                             onChange={(event) =>
                                 change({ contentType: event.target.value })
                             }
@@ -310,7 +354,11 @@ export function SocialPlanForm({
                             Slanje potvrđuješ zasebno.
                         </p>
                         {providers.length === 0 ? (
-                            <p>Odaberi podržani kanal za objavu.</p>
+                            <p>
+                                {format === 'story'
+                                    ? 'Za Story odaberi Instagram ili Facebook.'
+                                    : 'Odaberi podržani kanal za objavu.'}
+                            </p>
                         ) : !validPlanCaption(fields.caption) ? (
                             <p>
                                 Unesi tekst za objavu bez privatnih poveznica.

@@ -11,6 +11,7 @@ import {
     type PublishingAccount,
     publishingAccount,
     publishingFeed,
+    publishingHref,
 } from './publishingModel';
 
 const start = new Date('2026-03-20T08:00:00Z');
@@ -131,6 +132,120 @@ const instagram: PublishingAccount = {
 const photo = 'https://example.com/berba.jpg';
 const secondPhoto = 'https://example.com/vrt.jpg';
 const video = 'https://example.com/vrt.MP4?version=1';
+
+test('kind filters run before status counts and pagination and survive navigation', () => {
+    const story: SelectSocialPost = {
+        ...queued,
+        provider: 'instagram',
+        postType: 'story',
+    };
+    const posts: SelectSocialPost[] = [
+        ...Array.from({ length: 21 }, (_, id) => ({ ...story, id: id + 1 })),
+        { ...story, id: 22, status: 'failed' },
+        { ...story, id: 23, postType: 'reel' },
+        { ...story, id: 24, providerAccountKey: 'other' },
+    ];
+    const feed = publishingFeed([instagram], posts, {
+        account: '2',
+        kind: 'story',
+        page: '2',
+    });
+    assert.equal(feed.pages, 2);
+    assert.deepEqual(
+        feed.posts.map((post) => post.id),
+        [21],
+    );
+    assert.deepEqual(
+        feed.tabs.map(({ count }) => count),
+        [21, 0, 1, 22],
+    );
+    assert.equal(
+        feed.tabs.find(({ key }) => key === 'failed')?.href,
+        '/admin/social-publishing?account=2&view=failed&kind=story',
+    );
+    assert.equal(
+        publishingHref(undefined, 'queue', feed.kind, 2),
+        '/admin/social-publishing?account=all&view=queue&kind=story&page=2',
+    );
+    assert.deepEqual(
+        publishingFeed([instagram], posts, { kind: 'feed' }).posts.map(
+            (post) => post.id,
+        ),
+        [23],
+    );
+    for (const kind of ['unknown', ['feed', 'story']]) {
+        const all = publishingFeed([instagram], posts, { kind });
+        assert.equal(all.kind, 'all');
+        assert.equal(all.tabs[0].count, 23);
+        assert.equal(
+            all.tabs[0].href,
+            '/admin/social-publishing?account=all&view=queue',
+        );
+    }
+});
+
+test('Story expiry is 24 elapsed hours from confirmed publication across a Zagreb clock change', () => {
+    const publishedAt = new Date('2026-03-28T15:00:00Z');
+    const story: SelectSocialPost = {
+        ...queued,
+        provider: 'instagram',
+        postType: 'story',
+        status: 'published',
+        scheduledAt: start,
+        submittedAt: later,
+        publishedAt,
+    };
+    const [post] = publishingFeed([instagram], [story], { view: 'sent' }).posts;
+    assert.equal(
+        post.storyExpiresAt?.toISOString(),
+        '2026-03-29T15:00:00.000Z',
+    );
+    assert.equal(post.time, publishedAt);
+    const others: SelectSocialPost[] = [
+        {
+            ...story,
+            status: 'submitted',
+            providerMetadata: { via: 'buffer', status: 'sent' },
+        },
+        { ...story, status: 'created' },
+        { ...story, status: 'queued' },
+        { ...story, status: 'scheduled' },
+        { ...story, status: 'submitting' },
+        { ...story, status: 'failed' },
+        { ...story, status: 'canceled' },
+        { ...story, publishedAt: null },
+        { ...story, postType: 'reel' },
+    ];
+    const feed = publishingFeed([instagram], others, { view: 'all' });
+    assert.equal(feed.posts.length, others.length);
+    for (const item of feed.posts) {
+        assert.equal(item.storyExpiresAt, null);
+        assert.ok(!('providerMetadata' in item));
+    }
+});
+
+test('legacy Facebook page videos are feed posts even when requested as Stories', () => {
+    const posts: SelectSocialPost[] = [
+        {
+            ...queued,
+            provider: 'facebook',
+            postType: 'story',
+            providerMetadata: { submittedAs: 'page_video' },
+            status: 'published',
+            publishedAt: later,
+        },
+    ];
+    const [post] = publishingFeed([], posts, {
+        view: 'all',
+        kind: 'feed',
+    }).posts;
+    assert.equal(post.postType, 'video');
+    assert.equal(post.storyExpiresAt, null);
+    assert.equal(
+        publishingFeed([], posts, { view: 'all', kind: 'story' }).posts.length,
+        0,
+    );
+});
 
 test('a planner channel takes precedence over the feed and never guesses between accounts', () => {
     const [single] = initialChannels([account, instagram], account, {

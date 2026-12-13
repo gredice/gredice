@@ -480,6 +480,48 @@ for (const provider of ['instagram', 'facebook'] as const) {
             assert.equal(calls.length, 0);
         }
     });
+    test(`${provider} shares a single story asset without feed text or feed distribution`, async () => {
+        configureMeta(provider);
+        const story = { ...input, postType: 'story' as const };
+        const { send, calls } = mockBuffer(
+            organization,
+            { data: { channels: [account] } },
+            ready,
+            accepted,
+        );
+        const adapter = new Adapter(send);
+        const file = {
+            type: 'image',
+            url: 'https://example.com/photo.jpg',
+        } as const;
+        for (const mediaUrls of [[], [file, file]]) {
+            assert.equal(
+                (await adapter.publishPost({ ...story, mediaUrls })).ok,
+                false,
+            );
+        }
+        assert.equal(calls.length, 0);
+        assert.ok((await adapter.publishPost(story)).ok);
+        assert.deepEqual(calls[3].body.variables, {
+            input: {
+                channelId: metaId,
+                mode: 'shareNow',
+                schedulingType: 'automatic',
+                needsApproval: false,
+                assets: [{ video: { id: 'video' } }],
+                text: '',
+                metadata:
+                    provider === 'instagram'
+                        ? {
+                              instagram: {
+                                  type: 'story',
+                                  shouldShareToFeed: false,
+                              },
+                          }
+                        : { facebook: { type: 'story' } },
+            },
+        });
+    });
     test(`${provider} sends a reel with the right metadata only once`, async () => {
         configureMeta(provider);
         const { send, calls } = mockBuffer(

@@ -10,9 +10,9 @@ import {
     socialProviderEnvVar,
     supportsBuffer,
 } from '../../src/social/providers/config';
-import { isMetaBufferDestination } from '../../src/social/providers/setupDestinations';
 import {
     type PublishSocialPostState,
+    publishingChannelKey,
     type SocialPublishOutcome,
     type ValidatedPayload,
     validateSubmission,
@@ -96,7 +96,7 @@ export async function publishSocialBatch(
                     message: issue,
                 };
             if (batch) {
-                // Direct X and TikTok calls post to the authenticated profile.
+                // Direct X, TikTok and Threads calls post to the authenticated profile.
                 // Two handles or keys can still point at that same profile.
                 const { provider, providerAccountKey } = payload;
                 const method = supportsBuffer(provider)
@@ -104,6 +104,7 @@ export async function publishSocialBatch(
                     : null;
                 if (
                     provider === 'x' ||
+                    provider === 'threads' ||
                     (provider === 'tiktok' && method === 'direct')
                 ) {
                     const token = readSocialProviderEnv(
@@ -128,18 +129,6 @@ export async function publishSocialBatch(
                         };
                     profiles.add(profile);
                 }
-                if (method === 'buffer') {
-                    const profile = `buffer:${provider}:${payload.destination.replace(/^@/, '').toLowerCase()}`;
-                    if (profiles.has(profile))
-                        return {
-                            ok: false,
-                            errorCode: 'invalid_payload',
-                            targetId: id,
-                            message:
-                                'Isti kanal u Bufferu možeš odabrati samo jednom.',
-                        };
-                    profiles.add(profile);
-                }
                 const config = readSocialProviderRuntimeConfig(
                     payload.provider,
                     payload,
@@ -147,9 +136,6 @@ export async function publishSocialBatch(
                 if (
                     method === 'invalid' ||
                     (method === 'buffer' && !config.allowedDestinations.size) ||
-                    ((provider === 'instagram' || provider === 'facebook') &&
-                        isMetaBufferDestination(payload.destination) !==
-                            (method === 'buffer')) ||
                     !resolveConfiguredDestination(
                         payload.provider,
                         payload.destination,
@@ -211,7 +197,7 @@ export async function publishSocialBatch(
             ok: false,
             errorCode: failed[0].errorCode,
             results,
-            message: `Uspješno obrađeno ${results.length - failed.length} od ${results.length} objava. Provjeri rezultate po kanalima.`,
+            message: `Uspješno obrađeno ${results.length - failed.length} od ${results.length} objava. Provjeri rezultat svake objave.`,
         };
     const label =
         intent === 'schedule'
@@ -219,9 +205,12 @@ export async function publishSocialBatch(
             : intent === 'queue'
               ? 'Dodano u red'
               : 'Poslano';
+    const channelCount = new Set(
+        targets.map(({ payload }) => publishingChannelKey(payload)),
+    ).size;
     return {
         ok: true,
-        message: `${label} na ${results.length} kanala.`,
+        message: `${label} · ${results.length} ${results.length < 5 ? 'objave' : 'objava'} · ${channelCount} ${channelCount === 1 ? 'kanal' : 'kanala'}`,
         results,
     };
 }

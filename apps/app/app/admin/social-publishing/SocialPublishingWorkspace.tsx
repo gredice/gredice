@@ -7,9 +7,11 @@ import {
     Globe,
     Inbox,
     Layers,
+    LayoutGrid,
     Send,
     Sprout,
     Success,
+    Timer,
     Warning,
 } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
@@ -29,10 +31,11 @@ import {
 } from '../settings/settingsSections';
 import type { planHandoff } from '../social-planner/socialPlannerModel';
 import { PublishingChannel } from './PublishingChannel';
-import type {
-    PublishingAccount,
-    PublishingFeed,
-    PublishingPost,
+import {
+    type PublishingAccount,
+    type PublishingFeed,
+    type PublishingPost,
+    publishingHref,
 } from './publishingModel';
 import { SocialPostTimeline } from './SocialPostTimeline';
 import { SocialPublishingComposer } from './SocialPublishingComposer';
@@ -43,6 +46,12 @@ const tabIcons = {
     failed: Warning,
     all: Layers,
 };
+
+const kinds = [
+    { key: 'all', label: 'Sve vrste', icon: Layers },
+    { key: 'feed', label: 'Objave', icon: LayoutGrid },
+    { key: 'story', label: 'Story', icon: Timer },
+] as const;
 
 type WorkspaceProps = {
     accounts: PublishingAccount[];
@@ -101,6 +110,7 @@ export function SocialPublishingWorkspace({
                     accounts={accounts}
                     account={feed.account}
                     view={feed.view.key}
+                    kind={feed.kind}
                 />
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <Button
@@ -124,7 +134,7 @@ export function SocialPublishingWorkspace({
                 </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-1 border-b @2xl/publishing:flex-row @2xl/publishing:items-center @2xl/publishing:justify-between">
+            <div className="flex flex-col-reverse gap-1 border-b @5xl/publishing:flex-row @5xl/publishing:items-center @5xl/publishing:justify-between">
                 <nav
                     aria-label="Status objava"
                     className="-mb-px flex min-w-0 items-center justify-between gap-1 overflow-x-auto @md/publishing:justify-start @md/publishing:gap-4"
@@ -166,42 +176,74 @@ export function SocialPublishingWorkspace({
                         );
                     })}
                 </nav>
-                {!empty && (
-                    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                        {queue && (
-                            <ModalConfirm
-                                trigger={
-                                    <Button
-                                        size="sm"
-                                        variant="plain"
-                                        disabled={processing}
-                                        loading={processing}
-                                        startDecorator={
-                                            <Send
-                                                className="size-3.5"
-                                                aria-hidden
-                                            />
-                                        }
-                                    >
-                                        Obradi red
-                                    </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <nav
+                        aria-label="Vrsta objave"
+                        className="flex w-full items-center gap-0.5 rounded-lg bg-muted p-1 @md/publishing:w-auto"
+                    >
+                        {kinds.map(({ key, label, icon: Icon }) => (
+                            <Link
+                                key={key}
+                                href={publishingHref(
+                                    feed.account?.id,
+                                    feed.view.key,
+                                    key,
+                                )}
+                                prefetch={false}
+                                scroll={false}
+                                aria-current={
+                                    feed.kind === key ? 'page' : undefined
                                 }
-                                title="Obradi red"
-                                header="Obradi red za sve kanale?"
-                                confirmLabel="Obradi red"
-                                onConfirm={processQueue}
+                                className={cx(
+                                    'flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-ring',
+                                    feed.kind === key
+                                        ? 'bg-background text-foreground shadow-sm ring-1 ring-border [&>svg]:text-brand'
+                                        : 'hover:text-foreground',
+                                )}
                             >
-                                Poslat će se do 20 objava iz reda i zakazanih
-                                objava kojima je došlo vrijeme slanja,
-                                uključujući objave s drugih kanala.
-                            </ModalConfirm>
-                        )}
-                        <span className="inline-flex items-center gap-1.5">
-                            <Globe aria-hidden className="size-3.5" />
-                            Zagreb
-                        </span>
-                    </div>
-                )}
+                                <Icon aria-hidden className="size-3.5" />
+                                {label}
+                            </Link>
+                        ))}
+                    </nav>
+                    {!empty && (
+                        <div className="flex w-full items-center justify-between gap-3 @md/publishing:w-auto">
+                            {queue && (
+                                <ModalConfirm
+                                    trigger={
+                                        <Button
+                                            size="sm"
+                                            variant="plain"
+                                            disabled={processing}
+                                            loading={processing}
+                                            startDecorator={
+                                                <Send
+                                                    className="size-3.5"
+                                                    aria-hidden
+                                                />
+                                            }
+                                        >
+                                            Obradi red
+                                        </Button>
+                                    }
+                                    title="Obradi red"
+                                    header="Obradi red za sve kanale?"
+                                    confirmLabel="Obradi red"
+                                    onConfirm={processQueue}
+                                >
+                                    Poslat će se do 20 objava iz reda i
+                                    zakazanih objava kojima je došlo vrijeme
+                                    slanja, uključujući sve vrste objava i druge
+                                    kanale.
+                                </ModalConfirm>
+                            )}
+                            <span className="inline-flex items-center gap-1.5">
+                                <Globe aria-hidden className="size-3.5" />
+                                Zagreb
+                            </span>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {invalidPlan && (
@@ -240,7 +282,11 @@ export function SocialPublishingWorkspace({
                             <Sprout className="size-4" />
                         </span>
                     </div>
-                    <h2 className="text-lg font-semibold">{feed.view.empty}</h2>
+                    <h2 className="text-lg font-semibold">
+                        {feed.kind === 'all'
+                            ? feed.view.empty
+                            : 'Nema rezultata za odabranu vrstu'}
+                    </h2>
                     {queue && (
                         <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                             Ovdje ćeš vidjeti zakazane objave i one koje čekaju
@@ -301,6 +347,7 @@ export function SocialPublishingWorkspace({
                     account={feed.account}
                     handoff={fromPlan}
                     copy={copy}
+                    initialFormat={feed.kind === 'all' ? undefined : feed.kind}
                     initialIntent={composer}
                     publishAction={publishAction}
                     onClose={(result) => {
