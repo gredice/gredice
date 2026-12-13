@@ -93,6 +93,24 @@ describe('weather camera', () => {
         assert.equal(weather.readField()?.pixelsPerUnit, 300);
     });
 
+    it('uses the initial pose until the next publication even when the first layer reads late', () => {
+        const camera = new OrthographicCamera();
+        camera.zoom = 80;
+        const snapshots = createStore<GameCameraSnapshot | null>(() => null);
+        const weather = createWeatherCamera(camera, size, snapshots);
+        camera.zoom = 160;
+        camera.lookAt(10, 0, 0);
+        const initial = weather.readField();
+        assert.equal(initial?.pixelsPerUnit, 80);
+        assert.equal(initial?.basis.right.x, 1);
+        snapshots.setState(
+            { position: [0, 0, 0], target: [10, 0, 0], zoom: 160, version: 1 },
+            true,
+        );
+        assert.equal(weather.readField()?.pixelsPerUnit, 160);
+        assert.notEqual(weather.readField()?.basis.right, initial?.basis.right);
+    });
+
     it('leaves orthographic sky props out of avatar views', () => {
         const weather = createWeatherCamera(
             new PerspectiveCamera(),

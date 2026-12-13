@@ -104,5 +104,9 @@ export function createWeatherCamera(
         });
     }
 
+    // Take the initial projection at provider creation, as the original field
+    // subscribers did. A static scene may never publish a rig snapshot.
+    // The first reader's effect or draw order must not select the sky layout.
+    readView();
     return { readView, readField, observeField };
 }
