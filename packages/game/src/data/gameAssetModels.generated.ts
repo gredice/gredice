@@ -345,7 +345,7 @@ export const gameAssetModels = {
     Stool: { url: '/assets/models/Stool.glb?v=29386807684f' },
     Tulip: { url: '/assets/models/Tulip.glb?v=433ce2cb0711' },
     GardenFlower: { url: '/assets/models/GardenFlower.glb?v=cf8033269bad' },
-    Sunflower: { url: '/assets/models/Sunflower.glb?v=012cb19cf7a1' },
+    Sunflower: { url: '/assets/models/Sunflower.glb?v=e6972e345c92' },
     Rose: { url: '/assets/models/Rose.glb?v=758251b67771' },
     CactusBarrel: { url: '/assets/models/CactusBarrel.glb?v=07a9e7e30083' },
     CactusColumnCluster: {
