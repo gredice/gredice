@@ -23,27 +23,31 @@ export function DatabaseViewActions({
     return (
         <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs text-muted-foreground">
-                {draft ? 'Nacrt prikaza' : 'Samo za mene · ova kartica'}
+                {draft ? 'Nacrt prikaza' : 'Samo za mene'}
             </span>
             {draft && (
                 <Button
                     size="sm"
                     variant="outlined"
                     disabled={pending}
-                    title="Samo u ovoj kartici preglednika"
+                    title="Dostupno samo vama na svim uređajima"
                     onClick={() => save(false)}
                 >
                     Spremi za mene
                 </Button>
             )}
-            {canEdit && (!embedded || !shared) && (
+            {canEdit && (
                 <Button
                     size="sm"
                     variant="outlined"
                     disabled={pending}
                     onClick={() => save(true)}
                 >
-                    {embedded ? 'Dodaj u izvornu bazu' : 'Spremi za sve'}
+                    {embedded
+                        ? shared
+                            ? 'Spremi za sve u izvornoj bazi'
+                            : 'Dodaj u izvornu bazu'
+                        : 'Spremi za sve'}
                 </Button>
             )}
             <Button

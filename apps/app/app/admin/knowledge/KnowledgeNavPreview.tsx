@@ -68,7 +68,6 @@ export function KnowledgeNavPreview({
                 visits={visits}
                 favorites={favorites}
                 onFavorite={toggleFavorite}
-                unread={0}
                 createLink={
                     section.canEdit
                         ? (row) => (

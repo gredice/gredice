@@ -1,16 +1,14 @@
 'use server';
 import {
-    changeKnowledgeDiscussion,
     changeKnowledgeMember,
     changeKnowledgeTrash,
     createKnowledgeSection,
-    type DiscussionCommand,
     KnowledgeError,
     listKnowledge,
-    listKnowledgeInbox,
+    listKnowledgeRelations,
     listKnowledgeTable,
     readKnowledge,
-    readKnowledgeDiscussion,
+    readKnowledgePersonalViews,
     reorderKnowledgePage,
     writeKnowledge,
 } from '@gredice/storage';
@@ -20,7 +18,7 @@ import {
 } from '@gredice/storage/knowledge';
 import { revalidatePath } from 'next/cache';
 import { KnownPages } from '../../../src/KnownPages';
-import { knowledgeActor } from './data';
+import { knowledgeActor, knowledgePreferenceScope } from './data';
 import { databaseFor } from './databaseModel';
 import { documentDraft } from './knowledgeModel';
 
@@ -129,10 +127,6 @@ export async function searchKnowledge(query: string): Promise<
     }));
 }
 
-export async function getKnowledgeInbox() {
-    return listKnowledgeInbox(await knowledgeActor());
-}
-
 export async function reorderKnowledge(
     id: string,
     version: number,
@@ -202,7 +196,13 @@ export async function duplicateKnowledge(id: string, version: number) {
     });
 }
 
-export async function loadKnowledgeDatabase(sectionId: string, id: string) {
+export async function loadKnowledgeDatabase(
+    sectionId: string,
+    id: string,
+    hostId: string | undefined,
+    slot: number,
+    scope: string | undefined,
+) {
     const actor = await knowledgeActor();
     const parent = (await readKnowledge(actor, id))?.item;
     if (
@@ -214,8 +214,20 @@ export async function loadKnowledgeDatabase(sectionId: string, id: string) {
         parent.trashedAt
     )
         return null;
-    const rows = await listKnowledgeTable(actor, id);
-    return { parent, rows };
+    const [rows, personalViews, relations] = await Promise.all([
+        listKnowledgeTable(actor, id),
+
+        hostId && scope === knowledgePreferenceScope(actor.userId, sectionId)
+            ? readKnowledgePersonalViews(actor, {
+                  sectionId,
+                  databaseId: id,
+                  hostId,
+                  slot,
+              })
+            : [],
+        listKnowledgeRelations(actor, sectionId, id),
+    ]);
+    return { parent, rows, personalViews, relations };
 }
 export async function loadKnowledgePreview(sectionId: string, id: string) {
     const actor = await knowledgeActor();
@@ -239,40 +251,21 @@ export async function loadKnowledgePreview(sectionId: string, id: string) {
         parent.fields.properties
     )
         return null;
-    const rows = await listKnowledgeTable(actor, parent.id);
+    const [rows, relations] = await Promise.all([
+        listKnowledgeTable(actor, parent.id),
+        listKnowledgeRelations(actor, sectionId, parent.id),
+    ]);
     return {
         row,
         canEdit: detail.section.canEdit,
         history: detail.history,
         columns: databaseFor(parent, rows).columns,
+        relations,
         siblings: rows.map(({ id, fields }) => ({
             id,
             properties: fields.properties,
         })),
     };
-}
-
-export async function discussKnowledge(
-    sectionId: string,
-    id: string,
-    input?: DiscussionCommand,
-) {
-    const actor = await knowledgeActor();
-    try {
-        const discussion =
-            input === undefined
-                ? await readKnowledgeDiscussion(actor, sectionId, id)
-                : await changeKnowledgeDiscussion(actor, sectionId, id, input);
-        return { ok: true as const, discussion };
-    } catch (error) {
-        return {
-            ok: false as const,
-            error:
-                error instanceof KnowledgeError
-                    ? error.message
-                    : 'Komentari trenutačno nisu dostupni.',
-        };
-    }
 }
 
 export async function loadLatestKnowledge(id: string) {

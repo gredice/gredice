@@ -8,10 +8,12 @@ import { ButtonGroup, buttonGroupItemClassName } from '@gredice/ui/ButtonGroup';
 import { Add, LayoutGrid, LayoutList } from '@gredice/ui/icons';
 import { useMemo, useState } from 'react';
 import { KnownPages } from '../../../src/KnownPages';
+import type { changePersonalView } from '../knowledge/personalViewActions';
 import { BoardLanes } from './BoardLanes';
 import type { QuickEntry } from './BoardQuickEntry';
-import { compareCards } from './boardModel';
+import { compareCards, plannerOrder } from './boardModel';
 import { PlannerToolbar } from './PlannerToolbar';
+import { PlannerViewControls } from './PlannerViewControls';
 import { ProjectForm } from './ProjectForm';
 import { ProjectTask } from './ProjectTask';
 import {
@@ -25,7 +27,7 @@ import {
     projectStatuses,
 } from './projectModel';
 import { useBoardActions } from './useBoardActions';
-import { usePlannerView } from './usePlannerView';
+import { type PlannerViews, usePlannerView } from './usePlannerView';
 
 export type ProjectData = {
     items: KnowledgeItem[];
@@ -35,6 +37,7 @@ export type ProjectData = {
     status?: string;
     scoped?: boolean;
     preferenceScope?: string;
+    plannerViews?: PlannerViews;
 };
 type MutationResult =
     | { ok: true; item: KnowledgeItem }
@@ -43,6 +46,7 @@ type ProjectWorkspaceProps = ProjectData & {
     save: (task: KnowledgeSave) => Promise<MutationResult>;
     trash: (id: string, version: number) => Promise<MutationResult>;
     refresh: () => void;
+    personalViewAction?: typeof changePersonalView;
 };
 
 export function ProjectWorkspace({
@@ -53,15 +57,13 @@ export function ProjectWorkspace({
     status,
     scoped,
     preferenceScope,
+    plannerViews,
+    personalViewAction,
     save,
     trash,
     refresh,
 }: ProjectWorkspaceProps) {
     const [draft, setDraft] = useState<KnowledgeSave | null>(null);
-    const actions = useBoardActions(sections, (task) =>
-        mutate(() => save(task), 'Zadatak je spremljen.'),
-    );
-    const { pending, error } = actions;
     const [notice, setNotice] = useState('');
     const [query, setQuery] = useState('');
     const initialFilters = useMemo(() => {
@@ -71,16 +73,31 @@ export function ProjectWorkspace({
             initial.status = status;
         return Object.keys(initial).length ? initial : undefined;
     }, [category, status]);
-    const { view, filters, collapsed, update, embedded } = usePlannerView({
+    const plannerView = usePlannerView({
         planner: 'project',
         month: today.slice(0, 7),
         scope: preferenceScope,
         initialFilters,
         statuses: projectStatuses,
+        plannerViews,
+        save,
+        personalViewAction,
     });
+    const { view, filters, collapsed, update, embedded, activeSort } =
+        plannerView;
+    const actions = useBoardActions(
+        sections,
+        (task) => mutate(() => save(task), 'Zadatak je spremljen.'),
+        activeSort,
+    );
+    const { pending, error } = actions;
     const board = view === 'board';
     const writable = sections.filter((section) => section.canEdit);
-    const rows = useMemo(() => projectRows(items), [items]);
+    const rows = useMemo(
+        () => projectRows(items, activeSort),
+        [items, activeSort],
+    );
+    const boardOrder = activeSort ? plannerOrder(activeSort) : compareCards;
     const visible = filterProjects(rows, filters, query, today);
     const owners = projectOptions(items, 'owner');
     const categories = projectOptions(items, 'category');
@@ -200,6 +217,7 @@ export function ProjectWorkspace({
                     </Button>
                 </div>
             )}
+            {plannerViews && <PlannerViewControls state={plannerView} />}
             <PlannerToolbar
                 searchLabel="Pretraži projekte"
                 query={query}
@@ -311,7 +329,7 @@ export function ProjectWorkspace({
                                 .filter(
                                     (row) => row.status.value === column.value,
                                 )
-                                .sort((a, b) => compareCards(a.item, b.item));
+                                .sort((a, b) => boardOrder(a.item, b.item));
                             const cards = lane.map((row) => row.item);
                             return {
                                 ...column,

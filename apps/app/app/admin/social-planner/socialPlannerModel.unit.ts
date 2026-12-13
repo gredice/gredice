@@ -248,3 +248,51 @@ for (const channel of ['instagram', 'all']) {
         }
     });
 }
+
+test('saved plan ordering respects filters, Croatian titles, stable ties and unscheduled posts', () => {
+    const filters = {
+        query: '',
+        owner: '',
+        channel: '',
+        status: 'review',
+        sectionId: '',
+    };
+    const plans = [
+        {
+            ...sample,
+            id: 'missing',
+            title: 'Žetva',
+            fields: { status: 'review' },
+        },
+        {
+            ...sample,
+            id: 'june',
+            title: 'Objava 10',
+            fields: { status: 'review', plannedDate: '2026-06-01' },
+        },
+        {
+            ...sample,
+            id: 'hidden',
+            fields: { status: 'draft', plannedDate: '2026-11-02' },
+        },
+        { ...sample, id: 'oct', title: 'Objava 2' },
+        { ...sample, id: 'same', title: 'Čili' },
+    ];
+    const original = structuredClone(plans);
+    const ids = (key: string, descending = false) =>
+        filterPlans(plans, filters, { key, descending }).map((p) => p.id);
+    assert.deepEqual(ids('plannedDate'), ['june', 'oct', 'same', 'missing']);
+    assert.deepEqual(ids('plannedDate', true), [
+        'oct',
+        'same',
+        'june',
+        'missing',
+    ]);
+    assert.deepEqual(ids('title'), ['same', 'oct', 'june', 'missing']);
+    assert.deepEqual(ids('title', true), ['missing', 'june', 'oct', 'same']);
+    assert.deepEqual(
+        filterPlans(plans, filters).map((p) => p.id),
+        ['same', 'oct', 'june', 'missing'],
+    );
+    assert.deepEqual(plans, original);
+});

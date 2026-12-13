@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { saveKnowledge, trashKnowledge } from '../knowledge/actions';
+import { changePersonalView } from '../knowledge/personalViewActions';
 import {
     type SocialPlannerData,
     SocialPlannerWorkspace,
@@ -14,6 +15,7 @@ export function SocialPlanner(data: SocialPlannerData) {
             {...data}
             saveKnowledge={saveKnowledge}
             trashKnowledge={trashKnowledge}
+            personalViewAction={changePersonalView}
             refresh={() => router.refresh()}
             openComposer={(url) => router.push(url)}
         />

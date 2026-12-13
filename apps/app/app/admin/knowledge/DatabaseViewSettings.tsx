@@ -9,10 +9,12 @@ import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import type { RelationRow } from './DatabaseCell';
+import { DatabaseChartSettings } from './DatabaseChartSettings';
 import { DatabaseFilters } from './DatabaseFilters';
 
 import { DatabaseSorts } from './DatabaseSorts';
 import { canGroup, titleColumn, viewLabels } from './databaseModel';
+import { monthColumn } from './databaseMonths';
 import { orderBy, ruleCount } from './databaseRules';
 export function DatabaseViewSettings({
     view,
@@ -60,10 +62,33 @@ export function DatabaseViewSettings({
                     }))}
                     onValueChange={(type) => update({ type })}
                 />
+                {view.type === 'table' && dates.length > 0 && (
+                    <SelectItems
+                        label="Grupiraj po mjesecu"
+                        value={monthColumn(view, columns) ?? ''}
+                        items={[
+                            { value: '', label: 'Bez grupiranja' },
+                            ...dates.map((c) => ({
+                                value: c.key,
+                                label: c.name,
+                            })),
+                        ]}
+                        onValueChange={(monthGroup) =>
+                            update({ monthGroup: monthGroup || undefined })
+                        }
+                    />
+                )}
                 {view.type === 'board' && (
                     <SelectItems
                         label="Grupiraj prema"
-                        value={view.group ?? columns.find(canGroup)?.key ?? ''}
+                        value={
+                            columns.find(
+                                (c) => c.key === view.group && canGroup(c),
+                            )?.key ??
+                            columns.find((c) => c.type === 'select')?.key ??
+                            columns.find(canGroup)?.key ??
+                            ''
+                        }
                         items={columns
                             .filter(canGroup)
                             .map((c) => ({ value: c.key, label: c.name }))}
@@ -112,6 +137,13 @@ export function DatabaseViewSettings({
                     />
                 )}
             </div>
+            {view.type === 'chart' && (
+                <DatabaseChartSettings
+                    view={view}
+                    columns={columns}
+                    update={update}
+                />
+            )}
             <DatabaseFilters
                 node={view}
                 fields={[titleColumn, ...columns]}

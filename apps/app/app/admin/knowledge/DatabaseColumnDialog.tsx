@@ -3,6 +3,7 @@ import {
     columnTypes,
     type KnowledgeColumn,
     type KnowledgeItem,
+    type KnowledgeRelation,
 } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
 import { Input } from '@gredice/ui/Input';
@@ -13,6 +14,7 @@ import { optionsFor, typeLabels } from './databaseModel';
 
 export function DatabaseColumnDialog({
     initial,
+    databases,
     columns,
     rows,
     pending,
@@ -21,6 +23,7 @@ export function DatabaseColumnDialog({
     save,
 }: {
     initial?: KnowledgeColumn;
+    databases: KnowledgeRelation[];
     columns: KnowledgeColumn[];
     rows: KnowledgeItem[];
     pending: boolean;
@@ -36,6 +39,7 @@ export function DatabaseColumnDialog({
         (initial ? optionsFor(initial, rows).slice(0, 200) : []).join('\n'),
     );
     const [expression, setExpression] = useState(initial?.expression ?? '');
+    const [target, setTarget] = useState(initial?.targetDatabaseId ?? 'local');
     const [relation, setRelation] = useState(initial?.relation ?? '');
     const [aggregate, setAggregate] = useState<
         NonNullable<KnowledgeColumn['aggregate']>
@@ -54,8 +58,17 @@ export function DatabaseColumnDialog({
                 .filter(Boolean),
         ),
     );
-    const measures = columns.filter(
-        (c) => c.type === 'number' && c.key !== initial?.key,
+    const source =
+        type === 'rollup' &&
+        columns.find((c) => c.key === relation)?.targetDatabaseId;
+    const measures = (
+        source
+            ? (databases.find((d) => d.id === source)?.columns ?? [])
+            : columns
+    ).filter(
+        (c) =>
+            ['number', 'formula', 'rollup'].includes(c.type) &&
+            (source || c.key !== initial?.key),
     );
     const valid =
         name.trim() &&
@@ -91,6 +104,9 @@ export function DatabaseColumnDialog({
                             hidden: initial?.hidden,
                             name: name.trim(),
                             type,
+                            ...(type === 'relation' && target !== 'local'
+                                ? { targetDatabaseId: target }
+                                : {}),
                             ...(select ? { options } : {}),
                             ...(type === 'formula' ? { expression } : {}),
                             ...(type === 'rollup'
@@ -122,6 +138,23 @@ export function DatabaseColumnDialog({
                         setExpression('');
                     }}
                 />
+                {type === 'relation' && (
+                    <SelectItems
+                        label="Povezana baza"
+                        items={[
+                            {
+                                value: 'local',
+                                label: 'Sve stranice u prostoru',
+                            },
+                            ...databases.map((db) => ({
+                                value: db.id,
+                                label: db.title,
+                            })),
+                        ]}
+                        value={target}
+                        onValueChange={setTarget}
+                    />
+                )}
                 {select && (
                     <label className="block space-y-1 text-sm">
                         Vrijednosti, svaka u svom retku
@@ -206,6 +239,7 @@ export function DatabaseColumnDialog({
                                     value: 'count',
                                     label: 'Broj povezanih stranica',
                                 },
+                                { value: 'first', label: 'Prva vrijednost' },
                                 { value: 'sum', label: 'Zbroj' },
                                 { value: 'average', label: 'Prosjek' },
                                 { value: 'min', label: 'Minimum' },
@@ -214,7 +248,7 @@ export function DatabaseColumnDialog({
                         />
                         {aggregate !== 'count' && (
                             <SelectItems
-                                label="Svojstvo povezanih zapisa u ovoj bazi"
+                                label="Svojstvo povezanih zapisa"
                                 items={measures.map((c) => ({
                                     value: c.key,
                                     label: c.name,

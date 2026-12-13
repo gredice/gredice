@@ -184,7 +184,7 @@ export function KnowledgeDocument({
             (action === 'trash' || (action === 'duplicate' && !peek)) &&
             hasKnowledgeDraft()
         ) {
-            setNote('Najprije spremite promjene i dovršite komentar.');
+            setNote('Najprije spremite promjene.');
             return Promise.resolve(false);
         }
         if (action === 'save' && (!editable || review || uploads.current))
@@ -321,8 +321,7 @@ export function KnowledgeDocument({
         });
         const guard = (event: MouseEvent) => saveBeforeLink(event);
         window.addEventListener('beforeunload', warn);
-        // Flush before the comment prompt on document, even when the
-        // comment was drafted first. Only the replay can ask to leave.
+        // Save before document click handlers can navigate away.
         window.addEventListener('click', guard, true);
         return () => {
             remove();

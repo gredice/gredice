@@ -13,12 +13,14 @@ import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDat
 import { KnownPages } from '../../../src/KnownPages';
 import type { saveKnowledge, trashKnowledge } from '../knowledge/actions';
 import { documentDraft } from '../knowledge/knowledgeModel';
+import type { changePersonalView } from '../knowledge/personalViewActions';
 import { BoardLanes } from '../projects/BoardLanes';
 import type { QuickEntry } from '../projects/BoardQuickEntry';
 import { compareCards } from '../projects/boardModel';
 import { PlannerToolbar } from '../projects/PlannerToolbar';
+import { PlannerViewControls } from '../projects/PlannerViewControls';
 import { useBoardActions } from '../projects/useBoardActions';
-import { usePlannerView } from '../projects/usePlannerView';
+import { type PlannerViews, usePlannerView } from '../projects/usePlannerView';
 import { publishingFormatOptions } from '../social-publishing/PublishingFormatPicker';
 import { SocialPlanCalendar } from './SocialPlanCalendar';
 import { SocialPlanForm } from './SocialPlanForm';
@@ -39,12 +41,14 @@ export type SocialPlannerData = {
     today: string;
     scoped?: boolean;
     preferenceScope?: string;
+    plannerViews?: PlannerViews;
 };
 
 type SocialPlannerProps = SocialPlannerData & {
     saveKnowledge: typeof saveKnowledge;
     trashKnowledge: typeof trashKnowledge;
     refresh: () => void;
+    personalViewAction?: typeof changePersonalView;
     openComposer: (
         url: `${typeof KnownPages.SocialPublishing}?${string}`,
     ) => void;
@@ -57,6 +61,8 @@ export function SocialPlannerWorkspace({
     today,
     scoped,
     preferenceScope,
+    plannerViews,
+    personalViewAction,
     saveKnowledge,
     trashKnowledge,
     refresh,
@@ -65,13 +71,17 @@ export function SocialPlannerWorkspace({
     const [editor, setEditor] = useState<KnowledgeSave | null>(null);
     const [query, setQuery] = useState('');
 
-    const { view, filters, collapsed, month, embedded, update } =
-        usePlannerView({
-            planner: 'social',
-            month: today.slice(0, 7),
-            scope: preferenceScope,
-            statuses: plannerStatuses,
-        });
+    const plannerView = usePlannerView({
+        planner: 'social',
+        month: today.slice(0, 7),
+        scope: preferenceScope,
+        statuses: plannerStatuses,
+        plannerViews,
+        save: saveKnowledge,
+        personalViewAction,
+    });
+    const { view, filters, collapsed, month, embedded, update, activeSort } =
+        plannerView;
     const {
         owner = '',
         status = '',
@@ -83,7 +93,7 @@ export function SocialPlannerWorkspace({
         update({ month: next });
     }
     const [message, setMessage] = useState('');
-    const drag = useBoardActions(sections, save);
+    const drag = useBoardActions(sections, save, activeSort);
     const destinations = sections.filter(
         (s) => s.canEdit && (!sectionId || s.id === sectionId),
     );
@@ -96,14 +106,18 @@ export function SocialPlannerWorkspace({
             ),
         ),
     ).sort((a, b) => a.localeCompare(b, 'hr'));
-    const matches = filterPlans(items, {
-        query,
-        owner,
-        status,
-        channel,
-        format,
-        sectionId,
-    });
+    const matches = filterPlans(
+        items,
+        {
+            query,
+            owner,
+            status,
+            channel,
+            format,
+            sectionId,
+        },
+        activeSort,
+    );
     const undated = matches.filter(
         (item) => !plannerDate(item.fields.plannedDate),
     );
@@ -203,6 +217,7 @@ export function SocialPlannerWorkspace({
                     </h1>
                 </div>
             )}
+            {plannerViews && <PlannerViewControls state={plannerView} />}
             <Tabs value={view} onValueChange={(next) => update({ view: next })}>
                 <PlannerToolbar
                     searchLabel="Pretraži planove"
@@ -353,13 +368,12 @@ export function SocialPlannerWorkspace({
                                 (stage) => !status || status === stage.value,
                             )
                             .map((stage) => {
-                                const rows = matches
-                                    .filter(
-                                        (item) =>
-                                            plannerStatus(item).value ===
-                                            stage.value,
-                                    )
-                                    .sort(compareCards);
+                                const rows = matches.filter(
+                                    (item) =>
+                                        plannerStatus(item).value ===
+                                        stage.value,
+                                );
+                                if (!activeSort) rows.sort(compareCards);
                                 return {
                                     ...stage,
                                     items: rows,

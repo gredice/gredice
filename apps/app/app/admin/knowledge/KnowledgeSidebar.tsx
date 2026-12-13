@@ -32,11 +32,11 @@ export type SidebarProps = ComponentProps<typeof KnowledgeTree> & {
     related: string;
     view: string;
     visits: string[];
-    unread?: number;
     onSearch: () => void;
 };
 
 const navigation = [
+    { key: 'inbox', label: 'Za mene', Icon: Inbox },
     { key: 'recent', label: 'Nedavno izmijenjeno', Icon: Home },
     { key: 'files', label: 'Datoteke', Icon: Paperclip },
     { key: 'trash', label: 'Smeće', Icon: Delete },
@@ -49,7 +49,6 @@ export function KnowledgeSidebar({
     view,
     related,
     visits,
-    unread,
     onSearch,
     ...tree
 }: SidebarProps) {
@@ -159,26 +158,6 @@ export function KnowledgeSidebar({
                         </kbd>
                     )}
                 </button>
-                {unread !== undefined && (
-                    <Link
-                        href={`${base}?section=${section.id}&view=inbox`}
-                        prefetch={false}
-                        aria-current={view === 'inbox' ? 'page' : undefined}
-                        className={cx(
-                            'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted',
-                            view === 'inbox' &&
-                                'bg-accent text-accent-foreground font-medium',
-                        )}
-                    >
-                        <Inbox className="size-4" />
-                        Za mene
-                        {unread > 0 && (
-                            <span className="ml-auto min-w-5 rounded-full bg-primary px-1 text-center text-xs tabular-nums text-primary-foreground">
-                                {unread}
-                            </span>
-                        )}
-                    </Link>
-                )}
                 {navigation.map(({ key, label, Icon }) => {
                     if (
                         (key === 'trash' && !section.canEdit) ||

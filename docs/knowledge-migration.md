@@ -4,7 +4,7 @@ An operator runs a one-time import into a private Gredice section. The team can 
 
 ## Working in the app
 
-Coordinate the rollout with the database maintainer. Apply `0098_internal_knowledge` followed by `0099_knowledge_comments` before deploying the updated app. An existing installation with 0098 already applied needs only 0099. Keep the existing section and its history in place. No repeat import is required. Configure the app and the import host to use the same private file store.
+The app uses the existing Knowledge tables and `0100_admin_filter_views` for personal views. Keep earlier migrations in order, including the retired comments table. This release adds no schema migration. For existing imports, follow [Upgrade existing records](#upgrade-existing-records). Configure the app and the import host to use the same private file store.
 
 ### Access
 
@@ -25,19 +25,15 @@ Coordinate the rollout with the database maintainer. Apply `0098_internal_knowle
 
 Edit the title and body directly. Choose an icon, a color or private image for the cover, and **Puna širina** for wide content. In **Blokovi**, select text for formatting or type `/` in an empty paragraph to insert a block. The **+** menu includes headings, lists, checklists, quotes, dividers, code, tables, links, files and **Nova podstranica**. Drag a block by its handle or open the handle menu to change its format, move, duplicate or remove it. Switch to **Markdown** for source edits or unsupported formatting. **Pregled** shows the rendered page.
 
-Changes save automatically. Use Ctrl+S or ⌘S to save immediately. Following an internal link saves the page first. Finish pending uploads, resolve conflicts and send any unfinished comment before switching records. If a save fails, retry it or explicitly discard the draft.
+Changes save automatically. Use Ctrl+S or ⌘S to save immediately. Following an internal link saves the page first. Finish pending uploads and resolve conflicts before switching records. If a save fails, retry it or explicitly discard the draft.
 
 If someone else saves a newer version, autosave pauses. The editor compares both drafts with the version you started from. It combines independent edits and shows the two versions side by side. For each conflict, choose **Moj nacrt** or **Spremljena verzija**. Choose **Pregledaj spojeni nacrt**, review and edit the combined draft, then choose **Spremi usklađene promjene** to resume autosave. The editor has no simultaneous cursors or live text merging.
 
-Use **Povijest izmjena** → **Vrati verziju** to restore one item as a new version. The first version of each imported item contains its state after conversion. Restoring a database definition leaves its records at their current versions. Discussions remain separate from version history. Keep the original export for exact source files. Preserve any needed Notion revision history separately before closing the old workspace. Move or trash child items before trashing a parent.
+Use **Povijest izmjena** → **Vrati verziju** to restore one item as a new version. The first version of each imported item contains its state after conversion. Restoring a database definition leaves its records at their current versions. Keep the original export for exact source files. Preserve any needed Notion revision history separately before closing the old workspace. Move or trash child items before trashing a parent.
 
-### Discussion and review
+### Mentions and assignments
 
-Open **Komentari** to read discussions. Editors can post, reply, tag section members with `@`, resolve a thread and reopen it. Authors can delete their own comments and section managers can moderate. In the page editor, type `@` and select a member to link a mention to their account. Plain text does not tag a person. Mentions work inside the app and never grant access or send email. Record approvals explicitly in the relevant document or workflow. Resolving a thread has no effect on a publication status.
-
-**Za mene** brings together page mentions, active project and social assignments, replies and open discussions across accessible sections. It includes up to 200 matching pages or assignments and 300 recent comments from other people. Free-text owners match only a unique display name in the section. Open a notice to go to the page or thread. The browser remembers which notices you read for your account. A new page version can appear unread again.
-
-Open comments refresh every 15 seconds while the tab is visible and active. Choose **Prati promjene** to refresh the page while reading. Refresh pauses in idle tabs and protects active drafts. Use **Osvježi** to check comments manually.
+Type `@` and select a section member in the page editor. **Za mene** lists mentions and active project and social assignments in accessible sections when opened. A free-text owner must match a unique display name. Mentions grant no access and send no email. The workspace keeps no read receipts or discussion threads.
 
 ### Databases and views
 
@@ -51,20 +47,21 @@ Choose **+ Nova baza** or open an imported table. Use **+ Svojstvo** to add text
 | **Popis** | Browse matching records and open their pages. |
 | **Galerija** | Browse cards with a private cover image or excerpt and up to three visible properties other than relations. |
 | **Vremenska crta** | Choose start and end date properties to show ranges. Move a range to reschedule it. |
+| **Grafikon** | Choose bars, a line or a donut. Group by a category or date and select the measure. Open a group to review its records. Use the accompanying table for exact values. |
 
-Combine filters in nested groups that match all or any conditions. For example, show unfinished tasks assigned to either of two people by combining a status condition with a group of two owner conditions. Review active filter chips, choose sort fields in priority order and hide unneeded properties. Date filters compare calendar days, including values with times. Relative filters use the Zagreb date and include today, this week, overdue dates and the next 30 days.
+Use **Grupiraj po mjesecu** in a table to group records by a date property. Empty dates appear last. Combine filters in nested groups that match all or any conditions. For example, show unfinished tasks assigned to either of two people by combining a status condition with a group of two owner conditions. Review active filter chips, choose sort fields in priority order and hide unneeded properties. Date filters compare calendar days, including values with times. Relative filters use the Zagreb date and include today, this week, overdue dates and the next 30 days.
 
-**Spremi za mene** keeps the view in this browser tab across reloads. **Vrati zajednički prikaz** clears the override. Editors can choose **Spremi za sve** to update a shared view. **Kopiraj poveznicu prikaza** opens the shared view without the recipient's personal override. Editors can duplicate a view into a new tab, set the default or remove a view without deleting records.
+**Spremi za mene** saves your filters, sorting, layout and chart settings to your account across devices. The current tab selection stays in this browser session. Each embedded occurrence has separate personal preferences. **Vrati zajednički prikaz** clears the override. Editors can choose **Spremi za sve** to publish a view to everyone with access. In an embedded block, the shared action updates the source database. Editing a cell always changes the source record. **Kopiraj poveznicu prikaza** opens the shared view without the recipient's personal override. Editors can duplicate a view into a new tab, set the default or remove a view without deleting records.
 
 To show multiple live databases on a page, use `/` → **Ugradi bazu podataka** at each insertion point. Each block has its own view. To open a particular shared view by default in one block, choose **Prikvači prikaz u ovom bloku**. Saving the page leaves other blocks and the source default unchanged. The existing **Poveži stranicu, bazu ili zapis** → **Ugrađena baza podataka** control still supports a single additional database below the page. Select a database in the same section. Edits update the source. Removing a block or choosing **Bez baze** for the separate control leaves the source intact. A Markdown table is plain page content.
 
 ### Calculations
 
-Rebuild calculations manually in new properties so the imported results remain available for comparison.
+A CSV contains results. To restore live calculations, recover property definitions from the source and verify the calculated values against the original snapshots.
 
 - **Formula** supports arithmetic, parentheses, comparisons and the numeric functions `IF`, `SUM`, `AVG`, `ABS`, `CEIL`, `FLOOR`, `MIN`, `MAX` and `ROUND`. Reference numeric or calculated properties by name in square brackets. Empty inputs count as zero and checkboxes as 1 or 0. Check references after renaming a property. Circular references, invalid expressions and division by zero return `#GREŠKA`. Expressions allow up to 1,024 characters and 150 tokens.
 - Use decimal points with comma-separated arguments, as in `IF([Količina] > 0, ROUND([Cijena] * 1.25, 2), 0)`. For decimal commas, separate arguments with semicolons, as in `ROUND([Cijena] * 1,25; 2)`.
-- **Sažetak veze** uses a relation to pages in the same section. Count uses distinct linked IDs. Sum, average, minimum and maximum use numeric values from linked records **in this database** and skip missing or nonnumeric values.
+- **Sažetak veze** uses a relation to pages in the same section. Count uses distinct linked IDs. For a cross-database calculation, choose **Povezana baza** on the relation, then select a numeric property, formula or rollup from the target. Choose first value, sum, average, minimum or maximum. Only accessible active records contribute numeric inputs. Reload to pick up edits in another open page.
 
 Calculated values are read-only and recomputed for display. Reconcile important totals against the export before relying on them.
 
@@ -73,11 +70,20 @@ Calculated values are read-only and recomputed for display. Reconcile important 
 - **Projekti** at `/admin/projects` provides a board and list with subtasks, owners, categories, priorities, start and due dates and issue links.
 - **Planer objava** at `/admin/social-planner` provides a calendar, list and board for ideas, drafts, review and published posts. Dragging a plan on the calendar changes its planned day.
 
-Administrators can also open these workflows from mapped database pages, scoped to the current section. On both boards, add a card in a lane, edit its properties, drag it to another status or reorder it with the arrow controls. Collapse individual lanes or scroll through them independently. On phones, swipe between lanes or use the column selector. The social calendar starts with an agenda on narrow screens. Switch to **Kalendar** for the month grid. The browser remembers the view, month, collapsed lanes and selected status or priority filters. It does not store planner search terms or owner names. Card order persists independently of the page tree and calendar. Changing a status or date never schedules or sends a post.
+Administrators can also open these workflows from mapped database pages, scoped to the current section. On both boards, add a card in a lane, edit its properties, drag it to another status or reorder it with the arrow controls. Collapse individual lanes or scroll through them independently. On phones, swipe between lanes or use the column selector. The social calendar starts with an agenda on narrow screens. Switch to **Kalendar** for the month grid. On imported planner pages, use **Spremi za mene** and **Spremi za sve** to save named views with filters, collapsed lanes, layout and sorting. A section-specific planner link uses those same views when that section has a single matching planner. Project ordering keeps subtasks under their parents. Clear sorting to resume manual ordering. The combined screens across all sections keep their original browser preferences. Search terms and the currently displayed calendar month stay out of shared views. Card order persists independently of the page tree and calendar. Changing a status or date never schedules or sends a post.
 
 Choose **Objava** for a regular feed post, **Story** for a story or **Oboje** for both. The calendar, list and board show the format, and **Filtri** lets you filter by it. Older plans with **Story** in their channel list keep the Story format. The free-form content type stays separate.
 
 Open a review-ready caption in **Društvene objave** at `/admin/social-publishing` for one planned channel or choose **Pripremi za sve podržane kanale** to prepare all supported channels selected in the plan. Instagram and Facebook support Stories directly and through Buffer. **Story** skips other channels. **Oboje** prepares only a regular post for those channels. Review each destination, supply any public media and explicitly submit in the composer. Private attachments, notes and dates stay in the planner. Update the editorial status and published URL manually after delivery.
+
+## Upgrade existing records
+
+Keep the original private export and the verified production manifest outside the repository. Never rerun the initial import to update saved views.
+
+1. Match the section, record IDs, source hashes, versions, original revisions and file metadata to the baseline. Stop on concurrent changes and reconcile them before writing.
+2. Recover the shared views and source schemas. Map each relation and filter to an existing record ID in its target database. Pin linked blocks to the matching shared view and keep planner links scoped to the section. Compare numeric inputs to the full-precision source, then verify every computed cell and subtask total.
+3. Rehearse on an isolated copy. Apply only changed fields and bodies under a section lock with version checks. Validate each document, rebuild its search text and append a revision. For retired imported discussions remove only the verified appended discussion section, including in historical bodies. Leave unrelated history, grants, file objects and source identity intact.
+4. After the app deploys, repeat the comparison, apply the reviewed changes in one transaction and verify them before commit. Reread in a fresh transaction. A second comparison should have zero pending changes. Check personal and shared views, linked charts and both planners.
 
 ## Prepare a copy
 
@@ -89,10 +95,9 @@ Check large files, records and tables against these limits before the rehearsal.
 | Item | 512 characters for the title, 500,000 for the body and 500,000 for the serialized property values. Up to 100 tags of 150 characters each |
 | Saved database definition | 200 properties, 200 choices per property, 40 views and 250,000 characters for the serialized definition |
 | Saved view | 20 filters and groups combined, two nested group levels and 10 sort fields |
-| Comment or reply | 4,000 characters and 20 member tags |
 | Social plan | 100 media references and a 40,000-character caption |
 
-1. Export the Gredice tree as Markdown and CSV with subpages, files and images. Include the complete underlying tables, even when a page shows only a filtered view. Keep a second HTML copy with comments, plus screenshots of important charts, formulas and their evaluated values. See [Notion exports](https://www.notion.com/help/export-your-content) and [relation exports](https://www.notion.com/help/relations-and-rollups).
+1. Export the Gredice tree as Markdown and CSV with subpages, files and images. Include the complete underlying tables, even when a page shows only a filtered view. Keep a second HTML copy and screenshots of important charts, formulas and their evaluated values. See [Notion exports](https://www.notion.com/help/export-your-content) and [relation exports](https://www.notion.com/help/relations-and-rollups).
 2. Extract the archive into a private directory outside the repository. Keep one audience per input directory. Separate financial, contact and partner records and their media before sharing. All files in the input, including unreferenced files, are visible to members of the resulting section. Keep configuration, HTML backups and metadata from other systems outside this directory.
 3. Choose a new UUID for each section with `node -p "crypto.randomUUID()"`. Record the UUID, name, admin owner and mapping alongside the original export. Reuse these values on replay.
 4. Run from the repository root with Node 26 and the pinned pnpm. Use absolute paths because pnpm executes this command in the storage package. The default import runs locally without a database or file service.
@@ -170,9 +175,9 @@ The section starts restricted to the owner. Deterministic IDs are scoped to this
 
 On the rehearsal copy, test access with a reader, an editor and an account outside the section. Include a direct link to a restricted file. Check nested checklists, parent tasks, a planner entry, an untitled row with images and a reference table. Try a board move and a calendar change, then reload to verify the saved values. Compare financial and material totals to the source.
 
-Reorder a nested page, save a filtered view and edit a record through an embedded database. Verify the source record after reloading. Use two editor sessions to test a stale draft, then tag the other editor and verify **Za mene**. Resolve and reopen the discussion. Restore an earlier page version and verify that the discussion remains available.
+Reorder a nested page, save a filtered view and edit a record through an embedded database. Verify the source record after reloading. Use two editor sessions to test a stale draft, then tag the other editor and verify **Za mene**. Verify that an account-specific filter survives a fresh session and that a second account only sees it after explicit publication.
 
-The importer never fetches external URLs or reconstructs comments, revision history, formulas, rollups, layouts or access grants. Transfer unresolved discussion decisions into the relevant guides. Review links, unusual HTML and externally hosted files manually.
+The importer never fetches external URLs or reconstructs comments, revision history, formulas, rollups, layouts or access grants. Review links, unusual HTML and externally hosted files manually.
 
 Freeze edits for the final export. Rehearse the final copy and import into a fresh restricted section if the content changed. Share only after reviewing the data and access list. Keep the original export and the old workspace available until the team has validated the result.
 
@@ -193,5 +198,5 @@ Run the database tests against disposable PostgreSQL using the storage test runn
 
 ```sh
 pnpm --filter app run test:unit
-pnpm --filter @gredice/storage run test:node knowledgeRepo.node.spec.ts knowledgeMigration.node.spec.ts knowledgeTransfer.node.spec.ts knowledgeObjects.node.spec.ts knowledgeWorkspace.node.spec.ts
+pnpm --filter @gredice/storage run test:node knowledgeRepo.node.spec.ts knowledgeMigration.node.spec.ts knowledgeTransfer.node.spec.ts knowledgeObjects.node.spec.ts knowledgeWorkspace.node.spec.ts knowledgeRelations.node.spec.ts knowledgePersonalViews.node.spec.ts
 ```

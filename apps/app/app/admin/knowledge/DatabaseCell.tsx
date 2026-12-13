@@ -1,16 +1,21 @@
 'use client';
-import type { KnowledgeColumn } from '@gredice/storage/knowledge';
+import type {
+    KnowledgeColumn,
+    KnowledgeRelation,
+} from '@gredice/storage/knowledge';
 import { SelectItems } from '@gredice/ui/SelectItems';
 import { cx } from '@gredice/ui/utils';
 import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
-import { computed, dateParts, dateValue, moveDate } from './databaseModel';
+import {
+    computed,
+    dateParts,
+    dateValue,
+    moveDate,
+    numeric,
+} from './databaseModel';
 
-export type RelationRow = {
-    id: string;
-    title: string;
-    properties?: Record<string, string>;
-};
+export type RelationRow = KnowledgeRelation;
 export type CellProps = {
     column: KnowledgeColumn;
     label: string;
@@ -40,7 +45,12 @@ export function DatabaseCell({
     const disabled = saving || pending;
     const type = column.type;
     const date = type === 'date' ? dateParts(value) : undefined;
-    const original = type === 'date' ? dateValue(value) : value;
+    const original =
+        type === 'date'
+            ? dateValue(value)
+            : type === 'number' && numeric(value) !== undefined
+              ? value.replace('€', '').trim()
+              : value;
     const classes =
         'min-h-9 w-full min-w-0 px-2 py-1.5 text-left text-sm rounded-sm hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring';
     async function commit(next: string) {
@@ -87,7 +97,14 @@ export function DatabaseCell({
     if (type === 'relation' || type === 'multi') {
         const choices = (
             type === 'relation'
-                ? relations.map((r) => ({ value: r.id, label: r.title }))
+                ? relations
+                      .filter(
+                          (r) =>
+                              !column.targetDatabaseId ||
+                              (r.isRecord &&
+                                  r.parentId === column.targetDatabaseId),
+                      )
+                      .map((r) => ({ value: r.id, label: r.title }))
                 : options.map((v) => ({ value: v, label: v }))
         ).filter((c) => !parts.includes(c.value));
         return (

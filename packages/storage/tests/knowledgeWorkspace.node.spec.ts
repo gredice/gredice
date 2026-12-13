@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
-    changeKnowledgeDiscussion,
+    listKnowledgeInbox,
     listKnowledgePeople,
-    readKnowledgeDiscussion,
-} from '../src/repositories/knowledgeDiscussionRepo';
+} from '../src/repositories/knowledgeInboxRepo';
 import {
     changeKnowledgeMember,
     changeKnowledgeTrash,
@@ -129,128 +128,24 @@ test('page order is versioned, stable between siblings and independent of child 
     await changeKnowledgeTrash(owner, c.id, 2, 'restore', 1);
     assert.deepEqual(await list(), ['A', 'Sjetva', 'B', 'C']);
 });
-test('discussions stay scoped and survive restores, while readers and revoked members cannot write', async () => {
-    const { owner, editor, reader, other, page, section } = await setup();
-    const a = await page('Vrt'),
-        b = await page('Upute');
-    const read = (actor: typeof owner) =>
-        readKnowledgeDiscussion(actor, section, a.id);
-    const post = {
-        type: 'post' as const,
-        body: 'Pregledajte prije sutra',
-        requestId: randomUUID(),
-        parentId: null,
-        mentions: [reader.userId],
-    };
+
+test('mention suggestions respect editing rights and current section membership', async () => {
+    const { owner, editor, reader, other, section } = await setup();
     assert.deepEqual(
         (await listKnowledgePeople(editor, section)).map((r) => r.name),
         ['Ana', 'Iva', 'Luka'],
     );
     assert.deepEqual(await listKnowledgePeople(reader, section), []);
     await assert.rejects(listKnowledgePeople(other, section));
-    await assert.rejects(
-        changeKnowledgeDiscussion(reader, section, a.id, post),
-    );
-    await assert.rejects(changeKnowledgeDiscussion(other, section, a.id, post));
-    await assert.rejects(
-        changeKnowledgeDiscussion(editor, section, a.id, {
-            ...post,
-            mentions: [other.userId],
-        }),
-    );
-    await assert.rejects(
-        changeKnowledgeDiscussion(editor, section, a.id, {
-            ...post,
-            body: '   ',
-        }),
-    );
-    await changeKnowledgeDiscussion(editor, section, a.id, post);
-    await changeKnowledgeDiscussion(editor, section, a.id, post);
-    const list = (await read(reader)).messages;
-    assert.equal(list.length, 1);
-    assert.equal(list[0].mentioned, true);
-    assert.deepEqual(list[0].mentions, ['Iva']);
-    assert.equal(list[0].canRemove, false);
-    assert.equal(list[0].author, 'Luka');
-    await assert.rejects(read(other));
-    const reply = {
-        ...post,
-        body: 'Pregledano',
-        requestId: randomUUID(),
-        parentId: post.requestId,
-    };
-    await assert.rejects(
-        changeKnowledgeDiscussion(owner, section, b.id, reply),
-    );
-    await changeKnowledgeDiscussion(owner, section, a.id, reply);
-    await assert.rejects(
-        changeKnowledgeDiscussion(editor, section, a.id, {
-            type: 'remove',
-            id: reply.requestId,
-        }),
-    );
-    await assert.rejects(
-        changeKnowledgeDiscussion(editor, section, a.id, {
-            ...reply,
-            requestId: randomUUID(),
-            parentId: reply.requestId,
-        }),
-    );
-    const resolve = {
-        type: 'resolve' as const,
-        id: post.requestId,
-        resolved: true,
-    };
-    await changeKnowledgeDiscussion(owner, section, a.id, resolve);
-    await assert.rejects(
-        changeKnowledgeDiscussion(editor, section, a.id, {
-            ...reply,
-            requestId: randomUUID(),
-        }),
-    );
-    const edited = await writeKnowledge(owner, { ...a, body: 'Promjena' });
-    const restored = await changeKnowledgeTrash(
-        owner,
-        a.id,
-        edited.version,
-        'restore',
-        1,
-    );
-    assert.equal(restored.version, 3);
-    assert.ok(
-        (await read(reader)).messages.find((m) => m.id === post.requestId)
-            ?.resolvedAt,
-    );
-    await changeKnowledgeDiscussion(editor, section, a.id, {
-        ...resolve,
-        resolved: false,
-    });
-    await changeKnowledgeDiscussion(editor, section, a.id, {
-        type: 'remove',
-        id: post.requestId,
-    });
-    const comments = (await read(reader)).messages;
-    assert.equal(comments.find((c) => c.id === post.requestId)?.body, '');
-    assert.equal(
-        comments.find((c) => c.id === reply.requestId)?.body,
-        'Pregledano',
-    );
     await changeKnowledgeMember(owner, section, editor.userId, 'remove');
-    await assert.rejects(read(editor));
-    await assert.rejects(
-        changeKnowledgeDiscussion(editor, section, a.id, resolve),
-    );
-    await changeKnowledgeTrash(owner, a.id, restored.version, 'trash');
-    await assert.rejects(read(reader));
-    await assert.rejects(
-        changeKnowledgeDiscussion(owner, section, a.id, resolve),
+    await assert.rejects(listKnowledgePeople(editor, section));
+    assert.deepEqual(
+        (await listKnowledgePeople(owner, section)).map((r) => r.name),
+        ['Ana', 'Iva'],
     );
 });
 
-test('inbox follows live access, scoped mentions, replies, assignments and open discussions', async () => {
-    const { listKnowledgeInbox } = await import(
-        '../src/repositories/knowledgeInboxRepo'
-    );
+test('Za mene lists only accessible page mentions and active, unambiguous assignments', async () => {
     const { owner, editor, reader, other, page, section } = await setup();
     const parent = await page('Operacije');
     const item = await page('Zapisnik', parent.id);
@@ -277,47 +172,46 @@ test('inbox follows live access, scoped mentions, replies, assignments and open 
         tags: [],
         body: '',
     });
-    const post = {
-        type: 'post' as const,
-        body: 'Pregled',
-        requestId: randomUUID(),
-        parentId: null,
-        mentions: [reader.userId],
-    };
-    await changeKnowledgeDiscussion(owner, section, item.id, post);
-    const reply = {
-        ...post,
-        requestId: randomUUID(),
-        mentions: [],
-        parentId: post.requestId,
-    };
-    await changeKnowledgeDiscussion(editor, section, item.id, reply);
-    const reasons = async (actor: typeof owner) =>
+    const inbox = async (actor: typeof owner) =>
         (await listKnowledgeInbox(actor))
             .filter((n) => n.itemId === item.id || n.itemId === assignment.id)
-            .map((n) => n.reason)
-            .sort();
-    assert.deepEqual(await reasons(editor), [
-        'assignment',
-        'discussion',
-        'page',
-    ]);
-    assert.deepEqual(await reasons(owner), ['reply']);
-    assert.deepEqual(await reasons(reader), ['discussion', 'mention']);
-    assert.deepEqual(await reasons(other), []);
-    await changeKnowledgeDiscussion(owner, section, item.id, {
-        type: 'resolve',
-        id: post.requestId,
-        resolved: true,
-    });
-    assert.deepEqual(await reasons(reader), []);
+            .map(({ title, mentioned, assigned }) => ({
+                title,
+                mentioned,
+                assigned,
+            }))
+            .sort((a, b) => a.title.localeCompare(b.title));
+    const pageMention = { title: item.title, mentioned: true, assigned: false };
+    const task = { title: assignment.title, mentioned: false, assigned: true };
+    assert.deepEqual(await inbox(editor), [task, pageMention]);
+    assert.deepEqual(await inbox(owner), []);
+    assert.deepEqual(await inbox(reader), []);
+    assert.deepEqual(await inbox(other), []);
+
     const duplicate = await user('Luka');
     await changeKnowledgeMember(owner, section, duplicate.userId, 'editor');
-    assert.deepEqual(await reasons(editor), ['page']);
-    assert.deepEqual(await reasons(duplicate), []);
-    await changeKnowledgeTrash(owner, assignment.id, 1, 'trash');
+    assert.deepEqual(await inbox(editor), [pageMention]);
+    assert.deepEqual(await inbox(duplicate), []);
+    await changeKnowledgeMember(owner, section, duplicate.userId, 'remove');
+
+    const update = await writeKnowledge(owner, {
+        ...assignment,
+        body: `[@Luka](#member-${person.mentionKey})`,
+    });
+    assert.deepEqual(await inbox(editor), [
+        { ...task, mentioned: true },
+        pageMention,
+    ]);
+    await writeKnowledge(owner, {
+        ...update,
+        fields: { ...update.fields, status: 'done' },
+    });
+    assert.deepEqual(await inbox(editor), [
+        { ...task, mentioned: true, assigned: false },
+        pageMention,
+    ]);
+    await changeKnowledgeTrash(owner, assignment.id, 3, 'trash');
+    assert.deepEqual(await inbox(editor), [pageMention]);
     await changeKnowledgeMember(owner, section, editor.userId, 'remove');
-    assert.deepEqual(await reasons(editor), []);
-    await changeKnowledgeTrash(owner, item.id, 2, 'trash');
-    assert.deepEqual(await reasons(duplicate), []);
+    assert.deepEqual(await inbox(editor), []);
 });

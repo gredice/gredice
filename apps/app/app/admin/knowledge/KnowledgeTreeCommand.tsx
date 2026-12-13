@@ -52,9 +52,7 @@ export function KnowledgeTreeCommand({
                     event.preventDefault();
                     if (pending) return;
                     if (action === 'trash' && hasKnowledgeDraft()) {
-                        setError(
-                            'Najprije spremite promjene i dovršite komentar.',
-                        );
+                        setError('Najprije spremite promjene.');
                         return;
                     }
                     if (blockedPage(row.id)) {

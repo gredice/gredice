@@ -2,6 +2,7 @@ import type {
     KnowledgeItem,
     KnowledgeSave,
     KnowledgeSection,
+    KnowledgeSort,
 } from '@gredice/storage/knowledge';
 import { type DragEvent, useRef, useState, useTransition } from 'react';
 import { documentDraft } from '../knowledge/knowledgeModel';
@@ -12,7 +13,9 @@ export type BoardActions = ReturnType<typeof useBoardActions>;
 export function useBoardActions(
     sections: KnowledgeSection[],
     save: (draft: KnowledgeSave) => Promise<string | undefined>,
+    sort?: KnowledgeSort,
 ) {
+    const manual = !sort;
     const dragging = useRef<KnowledgeItem | null>(null);
     const [over, setOver] = useState('');
     const [pending, startTransition] = useTransition();
@@ -50,9 +53,15 @@ export function useBoardActions(
         target?: KnowledgeItem,
         after?: boolean,
     ) {
-        if (!canEdit(item)) return;
+        if (!canEdit(item) || (!manual && lane.includes(item))) return;
         try {
-            const draft = moveCard(item, status, lane, target, after);
+            const draft = moveCard(
+                item,
+                status,
+                manual ? lane : undefined,
+                target,
+                after,
+            );
             if (draft) submit(draft);
         } catch {
             setError('Nije moguće promijeniti redoslijed kartica.');
@@ -87,6 +96,9 @@ export function useBoardActions(
         lane: KnowledgeItem[] = [],
         card?: KnowledgeItem,
     ) {
+        // Let drops bubble to the lane instead of showing an insertion line
+        // between cards whose order is controlled by a saved sort.
+        if (!manual && card) return {};
         function isAfter(event: DragEvent) {
             const rect = event.currentTarget.getBoundingClientRect();
             return event.clientY > rect.top + rect.height / 2;
@@ -101,6 +113,14 @@ export function useBoardActions(
                       : undefined,
             onDragOver(event: DragEvent) {
                 if (!dragging.current || pending) return;
+                if (
+                    !manual &&
+                    field === 'status' &&
+                    lane.includes(dragging.current)
+                ) {
+                    setOver('');
+                    return;
+                }
                 event.preventDefault();
                 event.stopPropagation();
                 setOver(
@@ -127,6 +147,7 @@ export function useBoardActions(
     }
 
     return {
+        manual,
         source,
         target,
         pending,

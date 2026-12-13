@@ -4,6 +4,7 @@ import type {
 } from '@gredice/storage/knowledge';
 import Link from 'next/link';
 import { dateParts, property } from './databaseModel';
+import type { MonthGroup } from './databaseMonths';
 import { useKnowledgeContext } from './knowledgeHooks';
 
 function display(value: string, column: KnowledgeColumn) {
@@ -19,13 +20,25 @@ function display(value: string, column: KnowledgeColumn) {
 export function DatabaseList({
     rows,
     columns,
+    months,
     base,
 }: {
     rows: KnowledgeItem[];
+    months?: MonthGroup[];
     columns: KnowledgeColumn[];
     base: '/knowledge' | '/admin/knowledge';
 }) {
     const activeId = useKnowledgeContext()?.activeRecordId;
+    if (months) {
+        return months.map((month) => (
+            <section key={month.key}>
+                <h3 className="rounded bg-muted/50 px-2 py-1.5 text-sm font-medium">
+                    {month.label} · {month.rows.length}
+                </h3>
+                <DatabaseList rows={month.rows} columns={columns} base={base} />
+            </section>
+        ));
+    }
     const fields = columns.filter((c) => c.type !== 'relation');
     return (
         <ul className="divide-y">

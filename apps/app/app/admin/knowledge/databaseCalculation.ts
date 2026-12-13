@@ -1,8 +1,9 @@
 import type {
     KnowledgeColumn,
     KnowledgeItem,
+    KnowledgeRelation,
 } from '@gredice/storage/knowledge';
-import { computed, normalizedDate, numeric, property } from './databaseModel';
+import { computed, normalizedDate, numeric } from './databaseModel';
 
 export function aggregate(
     numbers: number[],
@@ -10,6 +11,7 @@ export function aggregate(
 ) {
     if (kind === 'count') return String(numbers.length);
     if (!numbers.length) return '';
+    if (kind === 'first') return numberLabel(numbers[0]);
     const sum = numbers.reduce((prev, value) => prev + value, 0);
     const result =
         kind === 'average'
@@ -158,61 +160,118 @@ export function formula(
         : '#GREŠKA';
 }
 
-export function projectRows<
-    T extends Pick<KnowledgeItem, 'title' | 'fields'> & { id?: string },
->(rows: T[], columns: KnowledgeColumn[]) {
-    const byId = new Map(rows.map((row) => [row.id, row]));
+type Source = Pick<KnowledgeItem, 'title' | 'fields'> & {
+    id?: string;
+    parentId?: string | null;
+};
+type CalculationRow = {
+    parentId?: string | null;
+    values: Record<string, string>;
+    columns: KnowledgeColumn[];
+    evaluated: Map<string, string>;
+};
+
+export function projectRows<T extends Source>(
+    rows: T[],
+    columns: KnowledgeColumn[],
+    relations: KnowledgeRelation[] = [],
+) {
     const cells = columns.filter((c) => computed(c) || c.type === 'date');
     if (!cells.length) return rows;
-    const names = new Map(columns.map((c) => [c.name, c]));
-    const formulas = cells.filter((c) => c.type === 'formula');
-    return rows.map((row) => {
-        const values = { ...row.fields.properties };
-        for (const c of cells) {
-            const raw = property(row, c.key);
-            if (c.type === 'date') {
-                if (raw) values[c.key] = normalizedDate(raw);
-            } else if (c.relation) {
-                const ids = new Set(
-                    property(row, c.relation)
-                        .split(',')
-                        .map((id) => id.trim())
-                        .filter(Boolean),
-                );
-                const numbers = Array.from(ids).flatMap((id) => {
-                    const target = byId.get(id);
-                    if (!target || !c.expression) return [];
-                    const n = numeric(property(target, c.expression));
-                    return n === undefined ? [] : [n];
-                });
-                values[c.key] =
-                    c.aggregate === 'count'
-                        ? String(ids.size)
-                        : aggregate(numbers, c.aggregate);
-            }
-        }
-        const evaluated = new Map<string, string>();
-        function evaluate(c: KnowledgeColumn): string {
-            const cached = evaluated.get(c.key);
-            if (cached !== undefined) return cached;
-            // A circular dependency sees the error sentinel. Each formula is
-            // evaluated at most once per row even for diamond-shaped graphs.
-            evaluated.set(c.key, '#GREŠKA');
-            const result = formula(c.expression ?? '', (name) => {
-                const field = names.get(name);
-                if (!field) return;
-                const raw =
-                    field.type === 'formula'
-                        ? evaluate(field)
-                        : values[field.key];
-                if (field.type === 'checkbox') return raw === 'true' ? 1 : 0;
-                return raw ? numeric(raw) : 0;
+    const schemas = new Map(relations.map((r) => [r.id, r.columns]));
+    const byId = new Map<string, CalculationRow>();
+    for (const related of relations) {
+        const schema = related.parentId && schemas.get(related.parentId);
+        if (schema && related.properties)
+            byId.set(related.id, {
+                parentId: related.parentId,
+                values: related.properties,
+                columns: schema,
+                evaluated: new Map(),
             });
-            evaluated.set(c.key, result);
-            return result;
+    }
+    const local = rows.map((row) => {
+        const current: CalculationRow = {
+            parentId: row.parentId,
+            values: row.fields.properties ?? {},
+            columns,
+            evaluated: new Map(),
+        };
+        if (row.id) byId.set(row.id, current);
+        return current;
+    });
+    function evaluate(
+        row: CalculationRow,
+        column: KnowledgeColumn,
+        depth = 0,
+    ): string {
+        const raw = row.values[column.key] ?? '';
+        if (!computed(column))
+            return column.type === 'date' && raw ? normalizedDate(raw) : raw;
+        const cached = row.evaluated.get(column.key);
+        if (cached !== undefined) return cached;
+        if (depth > 64) return '#GREŠKA';
+        // Mark before recursing so cycles through other databases also stop.
+        row.evaluated.set(column.key, '#GREŠKA');
+        const result =
+            column.type === 'formula'
+                ? formula(column.expression ?? '', (name) => {
+                      const input = row.columns.find((c) => c.name === name);
+                      if (!input) return;
+                      const value = evaluate(row, input, depth + 1);
+                      if (input.type === 'checkbox')
+                          return value === 'true' ? 1 : 0;
+                      return value ? numeric(value) : 0;
+                  })
+                : rollup(row, column, depth);
+        row.evaluated.set(column.key, result);
+        return result;
+    }
+    function rollup(
+        row: CalculationRow,
+        column: KnowledgeColumn,
+        depth: number,
+    ) {
+        const link = row.columns.find(
+            (c) => c.key === column.relation && c.type === 'relation',
+        );
+        if (!link) return '';
+        const ids = new Set(
+            (row.values[link.key] ?? '')
+                .split(',')
+                .map((id) => id.trim())
+                .filter(Boolean),
+        );
+        if (column.aggregate === 'count') return String(ids.size);
+        const numbers: number[] = [];
+        for (const id of ids) {
+            const target = byId.get(id);
+            if (
+                !target ||
+                target.parentId !== (link.targetDatabaseId ?? row.parentId)
+            )
+                continue;
+            const source = target.columns.find(
+                (c) => c.key === column.expression,
+            );
+            if (!source || (source.type !== 'number' && !computed(source)))
+                continue;
+            const value = evaluate(target, source, depth + 1);
+            if (value === '#GREŠKA') return value;
+            const number = numeric(value);
+            if (number !== undefined) numbers.push(number);
+            if (column.aggregate === 'first') break;
         }
-        for (const c of formulas) values[c.key] = evaluate(c);
-        // Never send projected values through the save action.
+        return aggregate(numbers, column.aggregate);
+    }
+    return rows.map((row, index) => {
+        const current = local[index];
+        const values = { ...current.values };
+        for (const c of cells) {
+            if (c.type === 'date' && !values[c.key]) continue;
+            values[c.key] = evaluate(current, c);
+        }
+        // Keep stored input and exported snapshots out of the projected edit path.
         return { ...row, fields: { ...row.fields, properties: values } };
     });
 }

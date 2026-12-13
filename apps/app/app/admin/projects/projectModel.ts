@@ -1,5 +1,10 @@
-import type { KnowledgeItem, KnowledgeSave } from '@gredice/storage/knowledge';
+import type {
+    KnowledgeItem,
+    KnowledgeSave,
+    KnowledgeSort,
+} from '@gredice/storage/knowledge';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
+import { plannerOrder } from './boardModel';
 
 export const projectStatuses = [
     { value: 'idea', label: 'Ideja', color: 'neutral' },
@@ -84,10 +89,12 @@ export function projectParents(items: KnowledgeItem[], draft: KnowledgeSave) {
     return candidates.filter((item) => !excluded.has(item.id));
 }
 
-export function projectRows(items: KnowledgeItem[]) {
+export function projectRows(items: KnowledgeItem[], sort?: KnowledgeSort) {
+    // Sort siblings before traversal so a subtask always follows its parent.
+    const ordered = sort ? items.toSorted(plannerOrder(sort)) : items;
     const children = new Map<string, KnowledgeItem[]>();
     const byId = new Map(items.map((item) => [item.id, item]));
-    for (const item of items) {
+    for (const item of ordered) {
         if (item.parentId) {
             const siblings = children.get(item.parentId) ?? [];
             siblings.push(item);
@@ -95,7 +102,7 @@ export function projectRows(items: KnowledgeItem[]) {
         }
     }
 
-    const roots = items.filter(
+    const roots = ordered.filter(
         (item) => !item.parentId || !byId.has(item.parentId),
     );
     const pending = roots.reverse().map((item) => ({ item, depth: 0 }));

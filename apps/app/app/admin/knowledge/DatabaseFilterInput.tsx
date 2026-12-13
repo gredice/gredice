@@ -39,7 +39,14 @@ export function DatabaseFilterInput({
     ) {
         const choices =
             field === 'relation'
-                ? relations.map((r) => [r.id, r.title] as const)
+                ? relations
+                      .filter(
+                          (r) =>
+                              !column.targetDatabaseId ||
+                              (r.isRecord &&
+                                  r.parentId === column.targetDatabaseId),
+                      )
+                      .map((r) => [r.id, r.title] as const)
                 : field === 'checkbox'
                   ? ([
                         ['true', 'Da'],

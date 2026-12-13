@@ -1,14 +1,15 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
-import { and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
-    knowledgeComments as comments,
     knowledgeItems as items,
+    knowledgeMembers as members,
+    knowledgeSections as spaces,
     users,
 } from '../schema';
 import { storage } from '../storage';
-import { type Actor, access } from './knowledgeAccess';
+import { type Actor, access, forbidden, uuid } from './knowledgeAccess';
+import { requireKnowledge } from './knowledgeValidation';
 
 // Section-specific identifiers make a mention stable across renames without
 // writing an account ID or an email address into Markdown or exports.
@@ -18,20 +19,36 @@ export function knowledgeMentionKey(sectionId: string, userId: string) {
         .digest('hex');
 }
 
-export type KnowledgeNotice = {
-    key: string;
-    itemId: string;
-    title: string;
-    section: string;
-    at: Date;
-    reason: 'mention' | 'reply' | 'discussion' | 'assignment' | 'page';
-    commentId?: string;
-    excerpt?: string;
-};
+export async function listKnowledgePeople(actor: Actor, sectionId: string) {
+    const [section] = await access(storage(), actor, uuid(sectionId));
+    requireKnowledge(section, forbidden);
+    if (!section.canEdit) return [];
+    // Only the owner, named members and (in shared spaces) administrators.
+    // Do not surface e-mail addresses or account usernames.
+    const rows = await storage()
+        .select({ id: users.id, name: users.displayName })
+        .from(spaces)
+        .innerJoin(
+            users,
+            and(
+                eq(users.isTemporary, false),
+                or(
+                    eq(users.id, spaces.ownerId),
+                    and(eq(users.role, 'admin'), eq(spaces.restricted, false)),
+                    sql`exists(select 1 from ${members} where ${members.sectionId}=${spaces.id} and ${members.userId}=${users.id})`,
+                ),
+            ),
+        )
+        .where(eq(spaces.id, sectionId))
+        .orderBy(asc(users.displayName), asc(users.id));
+    return rows.map(({ id, name }, i) => ({
+        id,
+        mentionKey: knowledgeMentionKey(sectionId, id),
+        name: name || `Član ${i + 1}`,
+    }));
+}
 
-export async function listKnowledgeInbox(
-    actor: Actor,
-): Promise<KnowledgeNotice[]> {
+export async function listKnowledgeInbox(actor: Actor) {
     const db = storage();
     const sections = await access(db, actor);
     if (!sections.length) return [];
@@ -40,12 +57,6 @@ export async function listKnowledgeInbox(
         inArray(items.sectionId, [...scope.keys()]),
         isNull(items.trashedAt),
     );
-    const thread = alias(comments, 'thread');
-    const page = {
-        itemId: items.id,
-        sectionId: items.sectionId,
-        title: items.title,
-    };
     const mentioned = or(
         ...sections.map((s) =>
             and(
@@ -67,68 +78,27 @@ export async function listKnowledgeInbox(
         and (space.owner_id=other.id or (not space.restricted and other.role='admin')
             or exists(select 1 from knowledge_members m where m.user_id=other.id and m.section_id=space.id)))`,
     );
-    const [notes, messages] = await Promise.all([
-        db
-            .select({
-                ...page,
-                at: items.updatedAt,
-                version: items.version,
-                mentioned: sql<boolean>`${mentioned}`,
-            })
-            .from(items)
-            .innerJoin(users, eq(users.id, actor.userId))
-            .where(and(active, or(mentioned, assigned)))
-            .orderBy(desc(items.updatedAt), items.id)
-            .limit(200),
-        db
-            .select({
-                ...page,
-                at: comments.createdAt,
-                commentId: comments.id,
-                excerpt: sql<string>`left(${comments.body},160)`,
-                mentioned: sql<boolean>`${actor.userId} = any(${comments.mentions})`,
-                reply: sql<boolean>`${thread.authorId}=${actor.userId} or exists(
-                select 1 from knowledge_comments prior where prior.parent_id=${thread.id}
-                and prior.author_id=${actor.userId} and prior.created_at<${comments.createdAt}
-                and prior.deleted_at is null)`,
-            })
-            .from(comments)
-            .innerJoin(items, eq(items.id, comments.itemId))
-            .innerJoin(
-                thread,
-                and(
-                    eq(thread.itemId, items.id),
-                    eq(
-                        thread.id,
-                        sql`coalesce(${comments.parentId},${comments.id})`,
-                    ),
-                ),
-            )
-            .where(
-                and(
-                    active,
-                    ne(comments.authorId, actor.userId),
-                    isNull(comments.deletedAt),
-                    isNull(thread.resolvedAt),
-                ),
-            )
-            .orderBy(desc(comments.createdAt), comments.id)
-            .limit(300),
-    ]);
-    const results: KnowledgeNotice[] = [];
-    for (const { sectionId, mentioned, version, ...note } of notes)
-        results.push({
-            ...note,
-            section: scope.get(sectionId) ?? '',
-            reason: mentioned ? 'page' : 'assignment',
-            key: `${note.itemId}-${version}`,
-        });
-    for (const { sectionId, mentioned, reply, ...message } of messages)
-        results.push({
-            ...message,
-            section: scope.get(sectionId) ?? '',
-            reason: mentioned ? 'mention' : reply ? 'reply' : 'discussion',
-            key: message.commentId,
-        });
-    return results.sort((a, b) => b.at.getTime() - a.at.getTime());
+
+    const records = await db
+        .select({
+            itemId: items.id,
+            sectionId: items.sectionId,
+            title: items.title,
+            at: items.updatedAt,
+            mentioned: sql<boolean>`${mentioned}`,
+            assigned: sql<boolean>`(${assigned}) is true`,
+        })
+        .from(items)
+        .innerJoin(users, eq(users.id, actor.userId))
+        .where(and(active, or(mentioned, assigned)))
+        .orderBy(desc(items.updatedAt), items.id)
+        .limit(200);
+    return records.map(({ sectionId, ...record }) => ({
+        ...record,
+        section: scope.get(sectionId) ?? '',
+    }));
 }
+
+export type KnowledgeNotice = Awaited<
+    ReturnType<typeof listKnowledgeInbox>
+>[number];

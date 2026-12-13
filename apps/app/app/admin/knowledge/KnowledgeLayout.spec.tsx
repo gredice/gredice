@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { KnowledgeInbox } from './KnowledgeInbox';
 import { KnowledgeLayout, type LayoutProps } from './KnowledgeLayout';
 import type { Summary } from './knowledgeModel';
 
@@ -197,57 +198,71 @@ test('search offers recent pages first, disambiguates identical titles and ranks
     await expect(page.getByRole('complementary')).toHaveCount(0);
 });
 
-test('workspace inbox filters notices, links to threads and persists only opaque read identifiers', async ({
+test('Za mene filters assignments and page mentions without read tracking', async ({
     mount,
     page,
 }) => {
+    await page.setViewportSize({ width: 1320, height: 850 });
     const layout = await mount(
-        <KnowledgeLayout
-            {...props}
-            view="inbox"
-            inboxScope="actor"
-            inboxAction={async () => [
-                {
-                    key: 'one',
-                    itemId: 'id1',
-                    title: 'Vrt',
-                    section: 'Privatno',
-                    reason: 'reply',
-                    commentId: 'one',
-                    at: new Date(),
-                },
-                {
-                    key: 'two',
-                    itemId: 'id2',
-                    title: 'Voda',
-                    section: 'Privatno',
-                    reason: 'page',
-                    at: new Date(),
-                },
-            ]}
-        />,
+        <KnowledgeLayout {...props} view="inbox" selected={undefined}>
+            <KnowledgeInbox
+                base="/knowledge"
+                notices={[
+                    {
+                        itemId: 'id1',
+                        title: 'Vrt',
+                        section: 'Privatno',
+                        assigned: true,
+                        mentioned: false,
+                        at: new Date(),
+                    },
+                    {
+                        itemId: 'id2',
+                        title: 'Voda',
+                        section: 'Privatno',
+                        assigned: false,
+                        mentioned: true,
+                        at: new Date(),
+                    },
+                    {
+                        itemId: 'id3',
+                        title: 'Rokovi',
+                        section: 'Privatno',
+                        assigned: true,
+                        mentioned: true,
+                        at: new Date(),
+                    },
+                ]}
+            />
+        </KnowledgeLayout>,
     );
+    await expect(
+        layout
+            .getByRole('complementary')
+            .getByRole('link', { name: 'Za mene' }),
+    ).toHaveAttribute('aria-current', 'page');
     const inbox = layout.getByRole('region', { name: 'Za mene' });
+    await expect(inbox.getByRole('link')).toHaveCount(3);
     await expect(inbox.getByRole('link', { name: /Vrt/ })).toHaveAttribute(
         'href',
-        '/knowledge/id1?comment=one#komentar-one',
+        '/knowledge/id1',
     );
     await expect(inbox.getByRole('link', { name: /Voda/ })).toHaveAttribute(
         'href',
         '/knowledge/id2?mention=me',
     );
     await inbox.getByRole('button', { name: 'Spominjanja' }).click();
-    await expect(inbox.getByRole('link')).toHaveCount(1);
-    await inbox.getByRole('button', { name: 'Označi pročitanim' }).click();
+    await expect(inbox.getByRole('link')).toHaveText([/Voda/, /Rokovi/]);
+    await inbox.getByRole('button', { name: 'Zaduženja' }).click();
+    await expect(inbox.getByRole('link')).toHaveText([/Vrt/, /Rokovi/]);
+    await expect(inbox.getByRole('button', { name: /pročitan/i })).toHaveCount(
+        0,
+    );
     expect(
-        await page.evaluate(() => localStorage.getItem('gredice:inbox:actor')),
-    ).toEqual('["two"]');
-    await inbox.getByRole('button', { name: 'Nepročitano' }).click();
-    await expect(inbox.getByRole('link')).toHaveText(/Vrt/);
-    await inbox
-        .getByRole('button', { name: 'Označi prikazano pročitanim' })
-        .click();
-    await expect(
-        inbox.getByText('Nema obavijesti za ovaj prikaz.'),
-    ).toBeVisible();
+        await page.evaluate(() =>
+            Object.keys(localStorage).some((key) =>
+                key.startsWith('gredice:inbox:'),
+            ),
+        ),
+    ).toBe(false);
 });

@@ -2,6 +2,7 @@ import type {
     KnowledgeAttachment,
     KnowledgeItem,
     KnowledgeSection,
+    KnowledgeSort,
 } from '@gredice/storage/knowledge';
 import { documentDraft } from '../knowledge/knowledgeModel';
 
@@ -50,6 +51,28 @@ export function compareCards(a: KnowledgeItem, b: KnowledgeItem) {
     return left < right ? -1 : left > right ? 1 : a.id.localeCompare(b.id);
 }
 
+const titles = new Intl.Collator('hr', { numeric: true, sensitivity: 'base' });
+const priorities = { low: 1, medium: 2, high: 3 };
+
+// Equal values keep their source order. Unassigned priorities and dates stay
+// at the end in both directions.
+export function plannerOrder({ key, descending }: KnowledgeSort) {
+    const direction = descending ? -1 : 1;
+    function value({ fields }: KnowledgeItem) {
+        if (key === 'priority')
+            return fields.priority && priorities[fields.priority];
+        if (key === 'dueDate' || key === 'plannedDate') return fields[key];
+    }
+    return (a: KnowledgeItem, b: KnowledgeItem) => {
+        if (key === 'title')
+            return direction * titles.compare(a.title, b.title);
+        const left = value(a);
+        const right = value(b);
+        if (!left || !right) return Number(!left) - Number(!right);
+        return direction * (left < right ? -1 : left > right ? 1 : 0);
+    };
+}
+
 // A hexadecimal fraction between adjacent keys. Extending the common prefix
 // lets us keep inserting between two cards while only writing the moved one.
 function between(previous?: KnowledgeItem, next?: KnowledgeItem) {
@@ -87,10 +110,19 @@ export function cardOrder(
 export function moveCard(
     item: KnowledgeItem,
     status: string,
-    lane: KnowledgeItem[],
+    lane?: KnowledgeItem[],
     target?: KnowledgeItem,
     after = false,
 ) {
+    // Sorted boards only change status. Keep the saved manual rank for when
+    // the sort is cleared, including on cross-lane drops.
+    if (!lane) {
+        if (item.fields.status === status) return;
+        return {
+            ...documentDraft(item),
+            fields: { ...item.fields, status },
+        };
+    }
     const boardOrder = cardOrder(
         item,
         status === item.fields.status,

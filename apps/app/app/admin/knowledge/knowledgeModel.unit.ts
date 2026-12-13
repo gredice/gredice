@@ -81,7 +81,6 @@ test('shared Knowledge links keep the same destination in the admin sidebar', ()
     const target = adminKnowledgePath(
         {
             dbView: 'Berba & plan #2',
-            comment: id,
             mention: 'me',
             edit: ['1', ''],
             missing: undefined,
@@ -96,7 +95,6 @@ test('shared Knowledge links keep the same destination in the admin sidebar', ()
         [...url.searchParams],
         [
             ['dbView', 'Berba & plan #2'],
-            ['comment', id],
             ['mention', 'me'],
             ['edit', '1'],
             ['edit', ''],
