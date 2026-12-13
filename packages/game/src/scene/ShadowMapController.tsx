@@ -235,25 +235,22 @@ export function ShadowMapController({
     ]);
 
     useLayoutEffect(() => {
-        // A quick reopen can interrupt the return's pending fades. Give
-        // the new trip its own deadline so the old one cannot fire mid-flight.
-        if (bedCameraMoving) waitingSince.current = undefined;
-        else if (waitingSince.current !== undefined)
+        // A tap can outlast the previous trip's fades and precede the
+        // new trip by several frames. Start a fresh deadline at both edges
+        // so the old timeout cannot queue a shadow pass during the move.
+        if (bedCameraMoving || tapping) {
+            waitingSince.current = undefined;
+        } else if (
+            deferredRefreshRef.current.dirty ||
+            waitingSince.current !== undefined
+        ) {
             requestRender('bed-shadow-settled');
+        }
         return () => {
             wake.current?.();
             wake.current = undefined;
         };
-    }, [bedCameraMoving, requestRender]);
-
-    useLayoutEffect(() => {
-        if (
-            !tapping &&
-            (deferredRefreshRef.current.dirty ||
-                waitingSince.current !== undefined)
-        )
-            requestRender('tap-shadow-settled');
-    }, [tapping, requestRender]);
+    }, [bedCameraMoving, tapping, requestRender]);
 
     useSceneFrame(() => {
         // On return the first plant proxy may be removed one frame after
