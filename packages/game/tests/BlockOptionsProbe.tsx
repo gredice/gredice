@@ -55,6 +55,7 @@ export function BlockOptionsProbe({
     const queryClient = useQueryClient();
     const camera = useThree((state) => state.camera);
     const scene = useThree((state) => state.scene);
+    const getThree = useThree((state) => state.get);
     const gl = useThree((state) => state.gl);
     const requestRender = useSceneRenderRequest();
     const { data: garden } = useCurrentGarden();
@@ -345,6 +346,41 @@ export function BlockOptionsProbe({
             },
             snapshot,
             openBlockOptions,
+            setBedView(blockId) {
+                if (blockId === null) {
+                    store.getState().setView({ view: 'normal' });
+                    return;
+                }
+                const target = findBlockEditingTarget(
+                    latestRef.current.garden,
+                    blockId,
+                );
+                if (target?.block.name !== 'Raised_Bed')
+                    throw new Error('Expected a placed bed');
+                store
+                    .getState()
+                    .setView({ view: 'closeup', block: target.block });
+            },
+            readPlacement(blockId) {
+                const target = findBlockEditingTarget(
+                    latestRef.current.garden,
+                    blockId,
+                );
+                if (!target) return null;
+                const placed = scene.getObjectByName(
+                    `Animation:PlacementDrop:${target.block.name}:${blockId}`,
+                );
+                if (!placed) return null;
+                const { interaction } = getThree().internal;
+                let interactiveGroups = 0;
+                for (let group = placed.parent; group; group = group.parent) {
+                    if (interaction.includes(group)) interactiveGroups++;
+                }
+                placed.traverse((part) => {
+                    if (interaction.includes(part)) interactiveGroups++;
+                });
+                return { uuid: placed.uuid, interactiveGroups };
+            },
             startBlockExpand: (blockId) => {
                 const editing = store.getState().blockEditing;
                 if (editing?.mode !== 'menu' || editing.blockId !== blockId) {
@@ -434,6 +470,7 @@ export function BlockOptionsProbe({
     }, [
         entitiesRootName,
         gardenQueryKey,
+        getThree,
         gl,
         instancedRootName,
         queryClient,

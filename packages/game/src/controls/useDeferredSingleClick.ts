@@ -1,5 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { areBlockInteractionsSuppressed } from './blockInteractionSuppression';
 import { scheduleDeferredClick } from './deferredClick';
 import { resolveInstancedDeferredSelectionClick } from './instancedBlockInteractionCore';
@@ -7,7 +7,7 @@ import { resolveInstancedDeferredSelectionClick } from './instancedBlockInteract
 const defaultDelayMs = 340;
 
 export function useDeferredSingleClick(
-    callback: () => void,
+    callback: (() => void) | null,
     delayMs = defaultDelayMs,
 ) {
     const callbackRef = useRef(callback);
@@ -15,11 +15,14 @@ export function useDeferredSingleClick(
 
     callbackRef.current = callback;
 
-    useEffect(() => {
+    const enabled = callback !== null;
+    useLayoutEffect(() => {
+        if (!enabled) return;
         return () => {
             cancelRef.current?.();
+            cancelRef.current = null;
         };
-    }, []);
+    }, [enabled]);
 
     return (event: ThreeEvent<MouseEvent>, prepare?: () => void) => {
         event.stopPropagation();
@@ -27,7 +30,11 @@ export function useDeferredSingleClick(
         cancelRef.current?.();
         cancelRef.current = null;
 
-        if (event.nativeEvent.detail > 1 || areBlockInteractionsSuppressed()) {
+        if (
+            !enabled ||
+            event.nativeEvent.detail > 1 ||
+            areBlockInteractionsSuppressed()
+        ) {
             return;
         }
 
@@ -35,7 +42,7 @@ export function useDeferredSingleClick(
             () => {
                 cancelRef.current = null;
                 if (!areBlockInteractionsSuppressed()) {
-                    callbackRef.current();
+                    callbackRef.current?.();
                 }
             },
             delayMs,

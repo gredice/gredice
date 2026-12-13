@@ -55,6 +55,14 @@ export class ModelLodScheduler {
         for (const job of this.jobs) this.pending.add(job);
     }
 
+    /** A bed approach ends before the queued views and fades catch up. */
+    get settling() {
+        return (
+            this.jobs.size > 0 &&
+            (this.settleAt > 0 || this.pending.size > 0 || this.fading.size > 0)
+        );
+    }
+
     /** Include late packet commits, but never let repeated fades starve shadows. */
     batchingProps(now: number, waitingSince: number) {
         return now - this.lastInstanceChange < 70 && now - waitingSince < 450;

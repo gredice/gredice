@@ -1,4 +1,5 @@
 import type { GardenStack } from '../types/Stack';
+import type { BlockPlacementDropAnimation } from '../useGameState';
 
 type ShadowLightPosition = {
     x: number;
@@ -140,8 +141,12 @@ export function transitionDeferredShadowRefresh(
 export function consumeDeferredShadowRefresh(
     state: DeferredShadowRefreshState,
     pendingGeometryUpdates = 0,
+    tapping = false,
 ) {
+    // Preserve a coincident light or geometry change until the block has
+    // bounced back. A tap by itself doesn't make a static shadow dirty.
     if (
+        tapping ||
         state.activePlacementCount > 0 ||
         pendingGeometryUpdates > 0 ||
         !state.dirty
@@ -165,19 +170,28 @@ export function consumeDeferredShadowRefresh(
 }
 
 export function countDisplayedPlacementAnimations(
-    animations: Readonly<Record<string, { sourceBlockId: string }>>,
+    animations: Readonly<
+        Record<
+            string,
+            Pick<BlockPlacementDropAnimation, 'sourceBlockId' | 'kind'>
+        >
+    >,
     displayedBlocks?: Pick<ReadonlySet<string>, 'has'>,
+    kind: 'placement' | 'tap' = 'placement',
 ) {
-    const ids = Object.keys(animations);
-    if (!displayedBlocks) return ids.length;
-
     let count = 0;
-    for (const id of ids)
+    for (const id of Object.keys(animations)) {
+        const animation = animations[id];
+        // A tap returns to its original pose. It can temporarily split prop
+        // batches but doesn't require the flush reserved for actual edits.
+        if ((animation.kind === 'tap') !== (kind === 'tap')) continue;
         if (
+            !displayedBlocks ||
             displayedBlocks.has(id) ||
-            displayedBlocks.has(animations[id].sourceBlockId)
+            displayedBlocks.has(animation.sourceBlockId)
         )
             count++;
+    }
     return count;
 }
 

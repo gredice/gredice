@@ -119,3 +119,42 @@ test('only consecutive prop packet commits may share a deferred LOD shadow pass'
     assert.equal(updates.onlyPropsSince(3), false);
     assert.equal(updates.onlyPropsSince(5), false);
 });
+
+test('a bed camera can group soil props and plant proxies but never hide a terrain change', () => {
+    const updates = new SceneGeometryUpdates();
+    assert.equal(updates.onlyDetailSince(0), false);
+    updates.begin('prop')(true);
+    updates.markCommitted('plant');
+    assert.equal(updates.onlyPropsSince(0), false);
+    assert.ok(updates.onlyDetailSince(0));
+    updates.begin()(true);
+    updates.markCommitted('plant');
+    updates.begin('prop')(true);
+    assert.equal(updates.onlyDetailSince(0), false);
+    assert.ok(updates.onlyDetailSince(3));
+    assert.equal(updates.onlyPropsSince(3), false);
+    assert.ok(updates.onlyPropsSince(4));
+    assert.equal(updates.onlyDetailSince(5), false);
+});
+
+test('a tap alone is free and overlapping invalidations wait for the resting pose', () => {
+    const clean = createDeferredShadowRefreshState();
+    assert.equal(
+        consumeDeferredShadowRefresh(clean, 0, true).shouldRefresh,
+        false,
+    );
+    const change = transitionDeferredShadowRefresh(clean, {
+        activePlacementCount: 0,
+        forceDirty: true,
+    });
+    const waiting = consumeDeferredShadowRefresh(change.state, 0, true);
+    assert.equal(waiting.shouldRefresh, false);
+    assert.ok(waiting.state.dirty);
+    const settled = consumeDeferredShadowRefresh(waiting.state);
+    assert.ok(settled.shouldRefresh);
+    assert.equal(settled.placementFlush, false);
+    assert.equal(
+        consumeDeferredShadowRefresh(settled.state).shouldRefresh,
+        false,
+    );
+});

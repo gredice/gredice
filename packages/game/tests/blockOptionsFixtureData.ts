@@ -332,6 +332,11 @@ export type BlockOptionsProbeExpandResult =
  */
 export type BlockOptionsProbeApi = BlockOptionsProbeSnapshot & {
     snapshot: () => BlockOptionsProbeSnapshot;
+    setBedView: (blockId: string | null) => void;
+    readPlacement: (blockId: string) => {
+        uuid: string;
+        interactiveGroups: number;
+    } | null;
     /**
      * Opens the options pop-up on a placed block, as a hold-release does.
      * Returns the new editing state, or null when the block is not in the

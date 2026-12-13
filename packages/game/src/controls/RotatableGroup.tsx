@@ -1,5 +1,10 @@
 import type { ThreeEvent } from '@react-three/fiber';
-import { type PropsWithChildren, useContext, useRef } from 'react';
+import {
+    type PropsWithChildren,
+    useContext,
+    useLayoutEffect,
+    useRef,
+} from 'react';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
 import { GameStateContext, useGameState } from '../useGameState';
@@ -36,6 +41,13 @@ export function RotatableGroup({
 
     const rotatePointerDown = useRef<RotationTapPointer | null>(null);
     const firstTapTimeStamp = useRef(0);
+    const closeup = useGameState((state) => state.view === 'closeup');
+    useLayoutEffect(() => {
+        if (closeup) {
+            rotatePointerDown.current = null;
+            firstTapTimeStamp.current = 0;
+        }
+    }, [closeup]);
 
     function doRotate() {
         if (!canRotatePlacedBlock(block.name)) {
@@ -113,7 +125,7 @@ export function RotatableGroup({
     }
 
     useBlockInteractionTargetRegistration(
-        interactionTargetKey && stack && blockIndex !== undefined
+        !closeup && interactionTargetKey && stack && blockIndex !== undefined
             ? interactionTargetKey
             : undefined,
         stack && blockIndex !== undefined
@@ -136,9 +148,9 @@ export function RotatableGroup({
 
     return (
         <group
-            onPointerDown={handlePointerDown}
-            onPointerLeave={handleRotateCancel}
-            onPointerUp={handlePointerUp}
+            onPointerDown={closeup ? undefined : handlePointerDown}
+            onPointerLeave={closeup ? undefined : handleRotateCancel}
+            onPointerUp={closeup ? undefined : handlePointerUp}
         >
             {children}
         </group>

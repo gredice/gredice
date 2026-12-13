@@ -275,6 +275,15 @@ that budget. Prop packet commits during these fades share a shadow refresh
 for at most 450 ms. Edits, terrain, light changes, initial reveal and
 placement flushes retain their normal refresh rules.
 
+Opening a raised bed disconnects block controls and cancels any in-flight
+pickup. The garden objects, materials and placement animations stay mounted.
+A tap bounce returns to its starting pose, so it does not start a placement
+shadow cycle. A real change during the bounce waits for the resting pose.
+Prop and plant proxy changes can share a shadow pass after the camera and
+detail fades settle. A scene deadline bounds this wait to 1.5 seconds for
+a tap or 2.5 seconds for a bed transition, measured from the first such change.
+Initial reveal, terrain and real edits bypass the detail queue.
+
 Each qualifying source mesh supplies up to two extra index buffers. On the
 first request for cheaper geometry, meshoptimizer targets 55% and 24% of the
 original triangles. An idle callback or timer sends one copied mesh at a
@@ -1881,8 +1890,17 @@ and promote up to 12, 8 and 4 new instances per frame respectively. A field
 larger than the frame allowance can advance alone if it fits the total.
 While zooming out, newly visible fields keep their sprites until the first
 frame at a stable or increasing zoom. Existing detail follows the usual
-exit threshold. Focused fields still get immediate priority.
-While a bed is focused, all other visible fields use sprites or far cards.
+exit threshold. While a bed is focused, all other visible fields use
+sprites or far cards.
+
+On the way to a bed already drawn in the overview, the scene gives the
+camera a 72 ms head start before requesting the bed's exact geometry.
+The selected plants then take priority over background detail. The camera
+can reuse the remaining draws while all visible beds are covered and the
+largest distant crop stays below the sprite threshold. A missing destination
+field, a newly visible bed or a crop reaching 16 px triggers a fresh check.
+Normal updates resume at settlement, with a 1.5 second fallback for
+interrupted moves. Direct entry without existing coverage remains immediate.
 Focused `low` and `auto-constrained` keep compact leaves and produce.
 Standalone plant previews keep their existing geometry.
 

@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import type { PlantLodLevel } from '../../generators/plant/lib/plantLod';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 
+import {
+    type GeneratedPlantFieldLodState,
+    getPlantDrawLevel,
+} from './generatedPlantCardRetention';
+
 const FIELD_HORIZONTAL_BOUNDS_MARGIN = 0.4;
 const MINIMUM_PLANT_HEIGHT = 0.25;
 const MID_ENTER_PIXELS = 16;
@@ -43,12 +48,11 @@ export function projectGeneratedPlantSize(
     const w =
         m[3] * position.x + m[7] * position.y + m[11] * position.z + m[15];
     if (w <= 0) return 0;
-    return (
-        (extent *
-            Math.abs(frame.projection.elements[5]) *
-            frame.viewport.height) /
-        (2 * w)
-    );
+    return (plantPixelScale(frame) * extent) / w;
+}
+
+function plantPixelScale(frame: Pick<CameraFrame, 'projection' | 'viewport'>) {
+    return Math.abs(frame.projection.elements[5]) * frame.viewport.height * 0.5;
 }
 
 export function resolveGeneratedPlantFieldLod({
@@ -124,4 +128,53 @@ export function isGeneratedPlantRaisedBedGroupVisible({
     return (
         (focusActive && isSelectedRaisedBed) || frustum.intersectsSphere(bounds)
     );
+}
+
+/**
+ * A bed approach can reuse the current draws until another bed enters
+ * the frustum or a background clump grows large enough for a sprite.
+ * In an orthographic view we only need the largest such clump.
+ */
+export function getPlantFocusCoverage<Field extends { fieldKey: string }>(
+    groups: readonly {
+        raisedBedId: number;
+        fields: readonly Field[];
+        bounds: THREE.Sphere;
+    }[],
+    selectedRaisedBedId: number,
+    lods: ReadonlyMap<string, GeneratedPlantFieldLodState>,
+    getExtent: (field: Field) => number,
+) {
+    const incomplete: THREE.Sphere[] = [];
+    let largestFar = 0;
+    for (const group of groups) {
+        const selected = group.raisedBedId === selectedRaisedBedId;
+        for (const field of group.fields) {
+            const level = getPlantDrawLevel(lods.get(field.fieldKey));
+            if (!level) {
+                if (selected) return null;
+                incomplete.push(group.bounds);
+                break;
+            }
+            if (!selected && level === 'far')
+                largestFar = Math.max(largestFar, getExtent(field));
+        }
+    }
+    return (
+        frame: Pick<
+            CameraFrame,
+            'intersectsSphere' | 'projection' | 'viewport' | 'zoom'
+        >,
+    ) => {
+        if (
+            largestFar &&
+            (!frame.zoom ||
+                plantPixelScale(frame) * largestFar >= MID_ENTER_PIXELS)
+        )
+            return false;
+        for (const bounds of incomplete) {
+            if (frame.intersectsSphere(bounds)) return false;
+        }
+        return true;
+    };
 }

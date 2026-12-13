@@ -6,10 +6,99 @@ import { getGeneratedPlantDetailPolicy } from './generatedPlantDetailBudget';
 import {
     buildGeneratedPlantRaisedBedBounds,
     getGeneratedPlantBatchKey,
+    getPlantFocusCoverage,
     isGeneratedPlantRaisedBedGroupVisible,
     projectGeneratedPlantSize,
     resolveGeneratedPlantFieldLod,
 } from './generatedPlantFieldLod';
+
+test('a bed approach can reuse the draws only while they cover the moving view', () => {
+    const groups = [
+        {
+            raisedBedId: 1,
+            fields: [{ fieldKey: 'a' }, { fieldKey: 'b' }],
+            bounds: new THREE.Sphere(),
+        },
+        {
+            raisedBedId: 2,
+            fields: [{ fieldKey: 'c' }],
+            bounds: new THREE.Sphere(),
+        },
+    ];
+    const frame = {
+        projection: new THREE.Matrix4(),
+        viewport: { height: 20, width: 20 },
+        zoom: 1,
+    };
+    const mid = { visible: true, level: 'mid', requestedLevel: 'mid' } as const;
+    const incomplete = new Map([['a', mid]]);
+    assert.equal(
+        getPlantFocusCoverage(groups, 1, incomplete, () => 1),
+        null,
+    );
+    incomplete.set('b', mid);
+    const covered = getPlantFocusCoverage(groups, 1, incomplete, () => 1);
+    assert.ok(covered);
+    assert.equal(
+        covered({
+            ...frame,
+            intersectsSphere: (bounds) => bounds === groups[0].bounds,
+        }),
+        true,
+    );
+    assert.equal(
+        covered({
+            ...frame,
+            intersectsSphere: (bounds) => bounds === groups[1].bounds,
+        }),
+        false,
+    );
+    incomplete.set('c', mid);
+    const allDrawn = getPlantFocusCoverage(groups, 1, incomplete, () => 1);
+    assert.ok(allDrawn);
+    assert.equal(
+        allDrawn({
+            ...frame,
+            intersectsSphere: () =>
+                assert.fail('visible beds need no projection'),
+        }),
+        true,
+    );
+});
+
+test('a zoom only releases the background once its largest clump reaches sprite size', () => {
+    const groups = [
+        {
+            raisedBedId: 2,
+            fields: [
+                { fieldKey: 'a', extent: 0.5 },
+                { fieldKey: 'b', extent: 1 },
+            ],
+            bounds: new THREE.Sphere(),
+        },
+    ];
+    const far = { level: 'far', requestedLevel: 'far', visible: true } as const;
+    const covered = getPlantFocusCoverage(
+        groups,
+        1,
+        new Map([
+            ['a', far],
+            ['b', far],
+        ]),
+        (field) => field.extent,
+    );
+    assert.ok(covered);
+    const frame = {
+        projection: new THREE.Matrix4(),
+        viewport: { height: 30, width: 20 },
+        zoom: 1,
+        intersectsSphere: () => false,
+    };
+    assert.ok(covered(frame));
+    assert.equal(covered({ ...frame, zoom: 0 }), false);
+    frame.viewport.height = 32;
+    assert.equal(covered(frame), false);
+});
 
 const overview = {
     currentLevel: 'far',

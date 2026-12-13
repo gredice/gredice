@@ -13,7 +13,11 @@ import { GardenInitialRevealContext } from './GardenInitialRevealContext';
 import { updateGameProfileMetadata } from './gameProfileMetadata';
 import { useModelLodScheduler } from './modelLod/ModelLodProvider';
 import { useSceneFrame } from './SceneFrameProvider';
-import { useSceneRenderRequest, useSceneResume } from './SceneTime';
+import {
+    useSceneRenderRequest,
+    useSceneResume,
+    useSceneScheduleDeadlineAfter,
+} from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 import {
@@ -26,12 +30,16 @@ import {
 
 export function ShadowMapController({
     activePlacementCount = 0,
+    bedCameraMoving = false,
+    tapping = false,
     directionalLightRef,
     enabled,
     geometryKey,
     invalidationKey,
 }: {
     activePlacementCount?: number;
+    bedCameraMoving?: boolean;
+    tapping?: boolean;
     directionalLightRef: RefObject<DirectionalLight | null>;
     enabled: boolean;
     geometryKey?: string;
@@ -42,7 +50,10 @@ export function ShadowMapController({
     const geometryUpdates = getSceneRootRuntime(useStore()).geometryUpdates;
     const requestRender = useSceneRenderRequest();
     const lod = useModelLodScheduler();
+    const schedule = useSceneScheduleDeadlineAfter();
+    const wake = useRef<(() => void) | undefined>(undefined);
     const waitingSince = useRef<number | undefined>(undefined);
+    const bedDetailPending = useRef(false);
     const initialReveal = useContext(GardenInitialRevealContext);
     const refreshedRevealRef = useRef<typeof initialReveal>(null);
     const previousRevealRef = useRef(initialReveal);
@@ -223,27 +234,73 @@ export function ShadowMapController({
         queueDeferredRefresh,
     ]);
 
+    const deferDetail = tapping || bedCameraMoving;
+    useLayoutEffect(() => {
+        if (!deferDetail && waitingSince.current !== undefined)
+            requestRender('bed-shadow-settled');
+        return () => {
+            wake.current?.();
+            wake.current = undefined;
+        };
+    }, [deferDetail, requestRender]);
+
+    useLayoutEffect(() => {
+        if (!tapping && deferredRefreshRef.current.dirty)
+            requestRender('tap-shadow-settled');
+    }, [tapping, requestRender]);
+
     useSceneFrame(() => {
+        // On return the first plant proxy may be removed one frame after
+        // travel ends. Remember both directions until the LOD queue drains.
+        bedDetailPending.current =
+            bedCameraMoving || (bedDetailPending.current && !!lod?.settling);
         if (previousGeometryRevisionRef.current !== geometryUpdates.revision) {
-            // Reuse the current shadow map across a burst of prop packet
-            // commits. Terrain, edits, light changes, reveal and placement
-            // flushes always follow their existing scheduling rules.
+            // Terrain, edits, light changes, reveal and real placements
+            // always bypass camera and LOD deferral.
             if (
                 enabled &&
                 lod &&
                 !initialReveal?.needsFullFrame &&
                 !deferredRefreshRef.current.dirty &&
-                geometryUpdates.onlyPropsSince(
+                geometryUpdates.onlyDetailSince(
                     appliedGeometryRevisionRef.current,
                 )
             ) {
                 const now = performance.now();
                 waitingSince.current ??= now;
-                if (lod.batchingProps(now, waitingSince.current)) {
+                // Retain the resting shadow through the tap and the move.
+                // Give a bed up to one more second to finish its LOD queue
+                // instead of doing a second pass just for the final fades.
+                const remaining =
+                    (bedDetailPending.current ? 2500 : 1500) -
+                    (now - waitingSince.current);
+                if (
+                    schedule &&
+                    remaining > 0 &&
+                    (tapping || bedDetailPending.current)
+                ) {
+                    wake.current ??= schedule(
+                        'bed-shadow-timeout',
+                        remaining,
+                        () => {
+                            wake.current = undefined;
+                            requestRender('bed-shadow-timeout');
+                        },
+                    );
+                    return;
+                }
+                if (
+                    geometryUpdates.onlyPropsSince(
+                        appliedGeometryRevisionRef.current,
+                    ) &&
+                    lod.batchingProps(now, waitingSince.current)
+                ) {
                     requestRender('model-detail-shadows', 2);
                     return;
                 }
             }
+            wake.current?.();
+            wake.current = undefined;
             waitingSince.current = undefined;
             previousGeometryRevisionRef.current = geometryUpdates.revision;
             queueDeferredRefresh({ geometryChanged: true });
@@ -260,6 +317,7 @@ export function ShadowMapController({
         const consumption = consumeDeferredShadowRefresh(
             deferredRefreshRef.current,
             pending,
+            tapping && !reveal,
         );
         if (consumption.shouldRefresh) {
             deferredRefreshRef.current = consumption.state;

@@ -53,7 +53,10 @@ import {
     recordGeneratedPlantProfileFields,
     recordGeneratedPlantProfileLodEvaluation,
 } from '../../scene/generatedPlantProfileMetrics';
-import { useSceneRenderRequest } from '../../scene/SceneTime';
+import {
+    useSceneRenderRequest,
+    useSceneScheduleDeadlineAfter,
+} from '../../scene/SceneTime';
 import { useGardenInitialQuery } from '../../scene/useGardenInitialQuery';
 import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import type { CameraFrame } from '../../spatial/cameraFrame';
@@ -90,6 +93,7 @@ import {
 import {
     buildGeneratedPlantRaisedBedBounds,
     getGeneratedPlantBatchKey,
+    getPlantFocusCoverage,
     isGeneratedPlantRaisedBedGroupVisible,
     projectGeneratedPlantSize,
     resolveGeneratedPlantFieldLod,
@@ -153,6 +157,7 @@ type GeneratedPlantRaisedBedGroup = {
 };
 
 type GeneratedPlantFieldLodSnapshot = {
+    focusedRaisedBedId: number | null;
     detailBudget: GeneratedPlantDetailBudgetStats;
     lodByFieldKey: Map<string, GeneratedPlantFieldLodState>;
 };
@@ -399,6 +404,7 @@ function useGeneratedPlantFieldLods({
     }, [generatedFields]);
     const [lodSnapshot, setLodSnapshot] =
         useState<GeneratedPlantFieldLodSnapshot>(() => ({
+            focusedRaisedBedId: null,
             detailBudget: allocateGeneratedPlantDetailBudget([], {
                 instanceBudget: detailInstanceBudget,
             }).stats,
@@ -411,12 +417,58 @@ function useGeneratedPlantFieldLods({
         snapshot: GeneratedPlantFieldLodSnapshot;
     }>({ fields: null, sessionId: null, snapshot: lodSnapshot });
 
+    const approaching = useGameState(
+        (state) => state.view === 'closeup' && !state.closeupCameraSettled,
+    );
+    const schedule = useSceneScheduleDeadlineAfter();
+    const covered = useMemo(() => {
+        if (
+            !approaching ||
+            !gameCamera ||
+            !focusActive ||
+            selectedRaisedBedId === null ||
+            legacyDetailBudget ||
+            !schedule ||
+            (lodSnapshot.focusedRaisedBedId !== null &&
+                lodSnapshot.focusedRaisedBedId !== selectedRaisedBedId)
+        )
+            return null;
+        return getPlantFocusCoverage(
+            raisedBedGroups,
+            selectedRaisedBedId,
+            lodSnapshot.lodByFieldKey,
+            getPlantFieldExtent,
+        );
+    }, [
+        approaching,
+        schedule,
+        gameCamera,
+        focusActive,
+        selectedRaisedBedId,
+        legacyDetailBudget,
+        lodSnapshot,
+        raisedBedGroups,
+    ]);
+
     const updateLods = useCallback(
-        (advance = false) => {
+        (advance = false, release = false) => {
             const frame = readCameraFrame();
             evaluatedFrameRef.current = { frame, version: frame.version };
             const profileSessionId = getGeneratedPlantProfileSessionId();
             const profileActive = profileSessionId !== null;
+            const last = latest.current;
+            if (
+                !release &&
+                covered &&
+                last.snapshot.focusedRaisedBedId ===
+                    lodSnapshot.focusedRaisedBedId &&
+                last.fields === generatedFields &&
+                last.sessionId === profileSessionId &&
+                covered(frame)
+            ) {
+                pendingPromotions.current = false;
+                return;
+            }
             retention.begin(
                 frame,
                 allowCardRetention && gardenAvatarView === 'overview'
@@ -424,7 +476,6 @@ function useGeneratedPlantFieldLods({
                     : null,
                 performance.now(),
             );
-            const last = latest.current;
             const previousLods = last.snapshot.lodByFieldKey;
             const profileStartedAt = profileActive ? performance.now() : 0;
             const requests: (GeneratedPlantDetailBudgetRequest & {
@@ -583,6 +634,7 @@ function useGeneratedPlantFieldLods({
                 requestRender('raised-bed-plant-detail', 2);
             }
             const snapshot = {
+                focusedRaisedBedId: focusActive ? selectedRaisedBedId : null,
                 detailBudget: allocation.stats,
                 lodByFieldKey: nextLodByFieldKey,
             };
@@ -639,6 +691,8 @@ function useGeneratedPlantFieldLods({
             }
             if (
                 drawChanged ||
+                snapshot.focusedRaisedBedId !==
+                    last.snapshot.focusedRaisedBedId ||
                 !areDetailBudgetStatsEqual(
                     last.snapshot.detailBudget,
                     allocation.stats,
@@ -651,6 +705,8 @@ function useGeneratedPlantFieldLods({
             allowCardRetention,
             atlasCapacity,
             camera,
+            covered,
+            lodSnapshot.focusedRaisedBedId,
             detailInstanceBudget,
             gardenAvatarView,
             generatedFields,
@@ -677,8 +733,28 @@ function useGeneratedPlantFieldLods({
         }
 
         // The rig delivers its current snapshot synchronously on subscribe.
-        return gameCamera.subscribe(() => updateLods());
-    }, [gameCamera, updateLods]);
+        const unsubscribe = gameCamera.subscribe(() => updateLods());
+        // Leave the first few camera frames free. Promote the selected
+        // plants while still zoomed out. A second deadline releases the
+        // background even if an interrupted move never reports settlement.
+        const cancel = covered
+            ? schedule?.(
+                  'raised-bed-plant-focus',
+                  lodSnapshot.focusedRaisedBedId === null ? 72 : 1500,
+                  () => updateLods(false, true),
+              )
+            : undefined;
+        return () => {
+            unsubscribe();
+            cancel?.();
+        };
+    }, [
+        covered,
+        gameCamera,
+        lodSnapshot.focusedRaisedBedId,
+        schedule,
+        updateLods,
+    ]);
 
     useSceneFrameJob(
         () => {
@@ -1174,7 +1250,11 @@ export function RaisedBedGeneratedPlantFieldBatches({
             typeof window === 'undefined' ? undefined : window.location.search,
         );
     const policy = getGeneratedPlantDetailPolicy(quality.tier);
-    const { detailBudget, lodByFieldKey: lods } = useGeneratedPlantFieldLods({
+    const {
+        detailBudget,
+        lodByFieldKey: lods,
+        focusedRaisedBedId,
+    } = useGeneratedPlantFieldLods({
         allowCardRetention:
             !legacyDetailBudget &&
             view === 'normal' &&
@@ -1253,8 +1333,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 continue;
             }
 
-            const focused =
-                focusActive && field.raisedBedId === selectedRaisedBedId;
+            const focused = field.raisedBedId === focusedRaisedBedId;
             const batchKey = getGeneratedPlantBatchKey({
                 focused,
                 lodLevel: 'near',
@@ -1266,7 +1345,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
             if (!batch) {
                 const taskPriority = focused
                     ? 'focused'
-                    : focusActive
+                    : focusedRaisedBedId !== null
                       ? 'background'
                       : 'normal';
                 batch = {
@@ -1299,7 +1378,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
             clusterBatches: Array.from(clusterBatchMap.values()),
             detailedBatches: Array.from(detailedBatchMap.values()),
         };
-    }, [focusActive, generatedFields, lods, selectedRaisedBedId]);
+    }, [focusedRaisedBedId, generatedFields, lods]);
     const detailedBatches = useMemo(() => {
         const reconciled = reconcileGeneratedPlantBatches(
             previousDetailedBatchesRef.current,

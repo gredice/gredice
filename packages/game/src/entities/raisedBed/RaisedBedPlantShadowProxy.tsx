@@ -49,11 +49,11 @@ export function RaisedBedPlantShadowProxy({
         // Switching to near plants can mount several proxies while the bed
         // is still compiling. Let the shadow controller render them together
         // with that geometry instead of forcing a second full shadow pass.
-        geometryUpdates.markCommitted();
+        geometryUpdates.markCommitted('plant');
         requestRender('raised-bed-plant-shadow-proxy');
 
         return () => {
-            geometryUpdates.markCommitted();
+            geometryUpdates.markCommitted('plant');
             requestRender('raised-bed-plant-shadow-proxy-cleanup');
         };
     }, [geometryUpdates, matrices, requestRender]);

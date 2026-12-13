@@ -49,6 +49,45 @@ async function readHudObstacleCount(page: Page) {
     return (await readBlockOptionsProbe(page))?.hudObstacles.length ?? 0;
 }
 
+test('entering a bed keeps a snowman mounted and disables its block controls', async ({
+    mount,
+    page,
+}) => {
+    const errors = collectPageErrors(page);
+    const backend = await installBlockOptionsBackend(page);
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await mount(<BlockOptionsFixture />);
+    const { raisedBed: bed, snowman } = blockOptionsFixtureBlockIds;
+    await waitForBlockOptionsFixture(page, { blockId: snowman });
+    const placement = () =>
+        page.evaluate(
+            (id) => window.__blockOptionsProbe?.readPlacement(id),
+            snowman,
+        );
+    const before = await placement();
+    expect(before?.interactiveGroups).toBeGreaterThan(0);
+    const point = await getBlockScreenPosition(page, snowman);
+    const pickup = () =>
+        page.evaluate(() => window.__blockOptionsProbe?.pickupBlockId);
+    await page.mouse.move(point.x, point.y, { steps: 4 });
+    await page.mouse.down();
+    await expect.poll(pickup).toBe(snowman);
+    await page.evaluate(
+        (id) => window.__blockOptionsProbe?.setBedView(id),
+        bed,
+    );
+    await expect
+        .poll(placement)
+        .toEqual({ uuid: before?.uuid, interactiveGroups: 0 });
+    await expect.poll(pickup).toBeNull();
+    await page.mouse.up();
+    await page.evaluate(() => window.__blockOptionsProbe?.setBedView(null));
+    await expect.poll(placement).toEqual(before);
+    expect(await readEditingMode(page)).toBeNull();
+    expect(backend.writes).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
 test('mounts the garden and opens the options pop-up state through the probe', async ({
     mount,
     page,
