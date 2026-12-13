@@ -281,7 +281,8 @@ A tap bounce returns to its starting pose, so it does not start a placement
 shadow cycle. A real change during the bounce waits for the resting pose.
 Prop and plant proxy changes can share a shadow pass after the camera and
 detail fades settle. A scene deadline bounds this wait to 1.5 seconds for
-a tap or 2.5 seconds for a bed transition, measured from the first such change.
+a tap or 2.5 seconds for a bed transition. A new trip gets a fresh deadline
+if the previous fades are still in progress.
 Initial reveal, terrain and real edits bypass the detail queue.
 
 Each qualifying source mesh supplies up to two extra index buffers. On the

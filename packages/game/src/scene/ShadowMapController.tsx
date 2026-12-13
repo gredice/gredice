@@ -234,18 +234,24 @@ export function ShadowMapController({
         queueDeferredRefresh,
     ]);
 
-    const deferDetail = tapping || bedCameraMoving;
     useLayoutEffect(() => {
-        if (!deferDetail && waitingSince.current !== undefined)
+        // A quick reopen can interrupt the return's pending fades. Give
+        // the new trip its own deadline so the old one cannot fire mid-flight.
+        if (bedCameraMoving) waitingSince.current = undefined;
+        else if (waitingSince.current !== undefined)
             requestRender('bed-shadow-settled');
         return () => {
             wake.current?.();
             wake.current = undefined;
         };
-    }, [deferDetail, requestRender]);
+    }, [bedCameraMoving, requestRender]);
 
     useLayoutEffect(() => {
-        if (!tapping && deferredRefreshRef.current.dirty)
+        if (
+            !tapping &&
+            (deferredRefreshRef.current.dirty ||
+                waitingSince.current !== undefined)
+        )
             requestRender('tap-shadow-settled');
     }, [tapping, requestRender]);
 
