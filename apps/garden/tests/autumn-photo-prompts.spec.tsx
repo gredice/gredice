@@ -264,6 +264,24 @@ test('an encoder failure offers retry, and cancel followed by a fresh capture di
         }),
     ).toBe(800);
     await expect(page.locator('[data-private-photo-renderer]')).toHaveCount(0);
+
+    // A change of camera still invalidates an open preview.
+    await page
+        .getByRole('button', {
+            name: 'Select rotated view',
+            includeHidden: true,
+        })
+        .evaluate((button) =>
+            button.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+        );
+    await expect(
+        page.getByRole('img', {
+            name: 'Pregled odabranog vrta bez osobnih oznaka',
+        }),
+    ).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: 'Spremi PNG na uređaj' }),
+    ).toHaveCount(0);
 });
 
 test('private cached scenes require the current owner, preserve privacy, and discard a photo when the scene date changes', async ({

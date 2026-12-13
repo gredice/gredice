@@ -1,9 +1,122 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
     bindRuntimeFrameLoopProfileTelemetry,
     createRuntimeFrameLoopProfileTelemetry,
+    type GameProfileMetadata,
+    readGameProfileMetadata,
+    updateGameProfileMetadata,
 } from './gameProfileMetadata';
+
+describe('updateGameProfileMetadata', () => {
+    let previous: PropertyDescriptor | undefined;
+    beforeEach(() => {
+        previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+        Object.defineProperty(globalThis, 'window', {
+            configurable: true,
+            value: {},
+        });
+    });
+    afterEach(() => {
+        if (previous) Object.defineProperty(globalThis, 'window', previous);
+        else Reflect.deleteProperty(globalThis, 'window');
+    });
+
+    it('merges patches immediately and preserves every observed frame', () => {
+        assert.equal(readGameProfileMetadata(), undefined);
+        const patch = { generatedPlantVisibleInstanceCount: 377 };
+        updateGameProfileMetadata(patch);
+        patch.generatedPlantVisibleInstanceCount = 0;
+        updateGameProfileMetadata({ rendererStatsReceiptCount: 1 });
+        const first = window.__grediceGameProfile;
+
+        updateGameProfileMetadata({ generatedPlantVisibleInstanceCount: 400 });
+        updateGameProfileMetadata({ generatedPlantVisibleInstanceCount: 497 });
+        updateGameProfileMetadata({ rendererStatsReceiptCount: 2 });
+        const second = readGameProfileMetadata();
+        assert.equal(window.__grediceGameProfile, second);
+
+        updateGameProfileMetadata({
+            generatedPlantVisibleInstanceCount: undefined,
+        });
+        assert.deepEqual(first, {
+            generatedPlantVisibleInstanceCount: 377,
+            rendererStatsReceiptCount: 1,
+        });
+        assert.deepEqual(second, {
+            generatedPlantVisibleInstanceCount: 497,
+            rendererStatsReceiptCount: 2,
+        });
+        assert.deepEqual(structuredClone(window.__grediceGameProfile), {
+            generatedPlantVisibleInstanceCount: undefined,
+            rendererStatsReceiptCount: 2,
+        });
+    });
+
+    it('does not pull the whole published profile back for each patch', () => {
+        let reads = 0;
+        Object.defineProperty(globalThis, 'window', {
+            configurable: true,
+            value: new Proxy(window, {
+                get(target, key) {
+                    if (key === '__grediceGameProfile') reads++;
+                    return Reflect.get(target, key);
+                },
+            }),
+        });
+
+        updateGameProfileMetadata({ rendererStatsReceiptCount: 1 });
+        const receipt = readGameProfileMetadata();
+        const previousReads = reads;
+        for (let count = 1; count <= 12; count++) {
+            updateGameProfileMetadata({
+                generatedPlantSpriteInstanceCount: count,
+            });
+        }
+        assert.equal(reads, previousReads);
+        assert.deepEqual(receipt, { rendererStatsReceiptCount: 1 });
+        assert.deepEqual(readGameProfileMetadata(), {
+            rendererStatsReceiptCount: 1,
+            generatedPlantSpriteInstanceCount: 12,
+        });
+    });
+
+    it('respects preloaded values, external replacements and deletion between writes', () => {
+        window.__grediceGameProfile = Object.freeze({ profileGardenId: 1 });
+        updateGameProfileMetadata({ rendererTriangles: 42 });
+        assert.deepEqual(readGameProfileMetadata(), {
+            profileGardenId: 1,
+            rendererTriangles: 42,
+        });
+
+        updateGameProfileMetadata({ rendererTriangles: 100 });
+        window.__grediceGameProfile = Object.freeze({ profileGardenId: 2 });
+        updateGameProfileMetadata({ rendererRenderCalls: 9 });
+        assert.deepEqual(readGameProfileMetadata(), {
+            profileGardenId: 2,
+            rendererRenderCalls: 9,
+        });
+        updateGameProfileMetadata({ rendererTriangles: 101 });
+        delete window.__grediceGameProfile;
+        updateGameProfileMetadata({ profileGardenId: 3 });
+        assert.deepEqual(window.__grediceGameProfile, { profileGardenId: 3 });
+    });
+
+    it('leaves a custom profiler getter and setter attached', () => {
+        const receipts: GameProfileMetadata[] = [];
+        Object.defineProperty(window, '__grediceGameProfile', {
+            configurable: true,
+            get: () => receipts.at(-1),
+            set: (profile: GameProfileMetadata) => receipts.push(profile),
+        });
+        updateGameProfileMetadata({ profileGardenId: 1 });
+        updateGameProfileMetadata({ rendererTriangles: 42 });
+        assert.deepEqual(receipts, [
+            { profileGardenId: 1 },
+            { profileGardenId: 1, rendererTriangles: 42 },
+        ]);
+    });
+});
 
 describe('createRuntimeFrameLoopProfileTelemetry', () => {
     it('creates an independent zeroed profile-only scheduler snapshot', () => {

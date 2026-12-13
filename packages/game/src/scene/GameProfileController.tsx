@@ -3,6 +3,7 @@
 import { useStore } from '@react-three/fiber';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Vector3 } from 'three';
 import type { GameCameraSnapshot } from '../controls/GameCameraRigApi';
 import { useHoveredBlockStore } from '../controls/useHoveredBlockStore';
 import {
@@ -20,6 +21,8 @@ import {
     useRemoveRaisedBedCloseupParam,
     useSetRaisedBedCloseupParam,
 } from '../useRaisedBedCloseup';
+import { getRaisedBedFootprintSegments } from '../utils/raisedBedBlocks';
+import { getStackHeight } from '../utils/stackHeightCore';
 import {
     editChunkMatrixProfile,
     readChunkMatrixProfileCommand,
@@ -34,6 +37,7 @@ import {
     resetGeneratedPlantProfile,
     startGeneratedPlantProfile,
 } from './generatedPlantProfileMetrics';
+import { useSceneBlockData } from './SceneBlockDataContext';
 import { useSceneRenderRequest } from './SceneTime';
 import { getSceneRootRuntime } from './sceneRootRuntime';
 
@@ -74,7 +78,7 @@ export type GameProfileCloseupCommand =
           action: 'close';
       }
     | {
-          action: 'open';
+          action: 'arm' | 'open';
           raisedBedId: number;
       }
     | {
@@ -287,7 +291,7 @@ export function readGameProfileCloseupCommand(
     }
     const raisedBedId = Reflect.get(value, 'raisedBedId');
     if (
-        action === 'open' &&
+        (action === 'arm' || action === 'open') &&
         typeof raisedBedId === 'number' &&
         Number.isInteger(raisedBedId) &&
         raisedBedId > 0
@@ -429,6 +433,21 @@ export function resolveGameProfileRaisedBedTarget(
     };
 }
 
+export function getProfileBedCenter(
+    { x, z }: { x: number; z: number },
+    block: Block,
+    height: number,
+) {
+    const segments = getRaisedBedFootprintSegments(block.rotation);
+    // Aim at the middle of the soil, away from adjacent stacks and paths.
+    const center = new Vector3(x, height, z);
+    for (const { offset } of segments) {
+        center.x += offset.x / segments.length;
+        center.z += offset.z / segments.length;
+    }
+    return center;
+}
+
 export function GameProfileController({
     displayedGardenId,
     displayedMatrixProfileSequence,
@@ -512,6 +531,8 @@ export function GameProfileController({
     const closeupCameraSettled = useGameState(
         (current) => current.closeupCameraSettled,
     );
+    const blockData = useSceneBlockData();
+    const tapBlockId = useRef<string | null>(null);
     const gameCamera = useGameState((current) => current.gameCamera);
     const queueBlockPlacementDropAnimation = useGameState(
         (current) => current.queueBlockPlacementDropAnimation,
@@ -615,13 +636,21 @@ export function GameProfileController({
         const recordCameraSnapshot = (
             snapshot: ReturnType<typeof gameCamera.getSnapshot>,
         ) => {
+            // Mark actual rig updates. Idle RAFs during click arbitration and
+            // plant loading are outside the camera movement window.
+            if (
+                tapBlockId.current !== null &&
+                gameStateStore.getState().closeupBlock?.id ===
+                    tapBlockId.current
+            ) {
+                performance.mark('gredice:bed-camera-frame');
+            }
             recordGeneratedPlantProfileCamera({ zoom: snapshot.zoom });
             updateGameProfileMetadata({ gameCameraSnapshot: snapshot });
         };
 
-        recordCameraSnapshot(gameCamera.getSnapshot());
         return gameCamera.subscribe(recordCameraSnapshot);
-    }, [gameCamera]);
+    }, [gameCamera, gameStateStore]);
 
     useEffect(() => {
         if (!gameCamera) {
@@ -754,6 +783,10 @@ export function GameProfileController({
             if (!command) {
                 return;
             }
+            if (tapBlockId.current !== null) {
+                tapBlockId.current = null;
+                updateGameProfileMetadata({ raisedBedTapPoint: null });
+            }
             if (command.action === 'reset') {
                 resetGeneratedPlantProfile();
                 return;
@@ -785,6 +818,22 @@ export function GameProfileController({
                 selectedBlockId: target.blockId,
                 selectedRaisedBedId: target.raisedBedId,
             });
+            if (command.action === 'arm') {
+                const stack = garden?.stacks.find((entry) =>
+                    entry.blocks.includes(target.block),
+                );
+                const center =
+                    stack &&
+                    getProfileBedCenter(
+                        stack.position,
+                        target.block,
+                        getStackHeight(blockData, stack, target.block),
+                    );
+                const point = center && gameCamera?.projectToScreen(center);
+                if (point) tapBlockId.current = target.blockId;
+                updateGameProfileMetadata({ raisedBedTapPoint: point ?? null });
+                return;
+            }
             void setRaisedBedCloseupParam(target.raisedBedName);
         };
 
@@ -799,7 +848,13 @@ export function GameProfileController({
             );
             resetGeneratedPlantProfile();
         };
-    }, [garden, removeRaisedBedCloseupParam, setRaisedBedCloseupParam]);
+    }, [
+        blockData,
+        gameCamera,
+        garden,
+        removeRaisedBedCloseupParam,
+        setRaisedBedCloseupParam,
+    ]);
 
     useEffect(() => {
         const pendingTimeouts = new Set<number>();

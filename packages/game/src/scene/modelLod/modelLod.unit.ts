@@ -19,6 +19,7 @@ import { createAutumnFoliageGeometry } from '../autumnFoliageGeometry';
 import { getAutumnPropWindGeometry } from '../autumnPropWind';
 import { getModelLodGeometries } from '../modelLodGeometries';
 import {
+    deferBedFocusModelLod,
     getModelLodRadius,
     keepAuthoredModelDetail,
     projectedModelDiameter,
@@ -300,4 +301,32 @@ test('a sibling snow shell holds only its matching foliage clone at full detail'
     source.dispose();
     foliage.dispose();
     material.dispose();
+});
+
+test('only an active inbound bed move defers model detail changes', () => {
+    const active = {
+        closeupBlock: { id: 'bed', name: 'Raised_Bed', rotation: 0 },
+        closeupCameraActive: true,
+        closeupCameraSettled: false,
+    };
+    const focusing = { ...active, view: 'closeup' } satisfies Parameters<
+        typeof deferBedFocusModelLod
+    >[0];
+    assert.equal(deferBedFocusModelLod(focusing), true);
+    assert.equal(
+        deferBedFocusModelLod({ ...focusing, closeupCameraSettled: true }),
+        false,
+    );
+    assert.equal(
+        deferBedFocusModelLod({ ...focusing, closeupCameraActive: false }),
+        false,
+    );
+    assert.equal(deferBedFocusModelLod({ ...focusing, view: 'normal' }), false);
+    assert.equal(
+        deferBedFocusModelLod({
+            ...focusing,
+            closeupBlock: { ...active.closeupBlock, name: 'GardenBox' },
+        }),
+        false,
+    );
 });

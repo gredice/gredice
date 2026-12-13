@@ -61,6 +61,34 @@ function px(value: number) {
     return `${value}px`;
 }
 
+// Keep the title and action bar mounted to measure the camera target. The
+// sortable fields and their dialogs can wait for the last frame of the move.
+function useCloseupFieldsReady(bedId: number | null, instant: boolean) {
+    const cameraReady = useGameState(
+        (state) => !state.gameCamera || state.closeupCameraSettled,
+    );
+    const [openedBedId, setOpenedBedId] = useState<number | null>(null);
+
+    useEffect(() => {
+        if (bedId === null || instant) {
+            setOpenedBedId(bedId);
+            return;
+        }
+        // A resize can reframe an open bed. Preserve edits and open dialogs.
+        if (openedBedId === bedId) return;
+        const reveal = () => setOpenedBedId(bedId);
+        if (cameraReady) {
+            const frame = window.requestAnimationFrame(reveal);
+            return () => window.cancelAnimationFrame(frame);
+        }
+        // An interrupted move might never report a settled frame.
+        const fallback = window.setTimeout(reveal, 2_000);
+        return () => window.clearTimeout(fallback);
+    }, [bedId, cameraReady, instant, openedBedId]);
+
+    return bedId !== null && (instant || openedBedId === bedId);
+}
+
 export function RaisedBedFieldHud({
     instantTransition = false,
     show2DPlaceholder = false,
@@ -100,6 +128,12 @@ export function RaisedBedFieldHud({
             gredica,
             linkedBedId,
         )?.id === raisedBed.id;
+    const fieldsReady = useCloseupFieldsReady(
+        view === 'closeup' ? (raisedBed?.id ?? null) : null,
+        instantTransition || polje !== null || showLinkedDiary,
+    );
+    // Keep the exit available if a garden update removes the selected bed.
+    const showCloseup = fieldsReady || (view === 'closeup' && !raisedBed);
     const canUseRaisedBedActions = raisedBed
         ? raisedBed.isValid && !isRaisedBedAbandoned(raisedBed.status)
         : false;
@@ -219,14 +253,10 @@ export function RaisedBedFieldHud({
         <div
             className={cx(
                 'opacity-0 transition-opacity pointer-events-none duration-300',
-                view === 'closeup' &&
-                    cx(
-                        'opacity-100 pointer-events-auto',
-                        !instantTransition && '[transition-delay:950ms]',
-                    ),
+                showCloseup && 'opacity-100 pointer-events-auto',
             )}
             data-raised-bed-closeup-hud={compact ? 'compact' : 'wide'}
-            inert={view !== 'closeup'}
+            inert={!showCloseup}
             style={hudStyles}
         >
             {/* Measured: the whole HUD, and the HUD inside its safe area. */}
@@ -360,7 +390,7 @@ export function RaisedBedFieldHud({
                 data-raised-bed-field-grid
                 className="absolute z-0 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-grid-left)] w-[var(--raised-bed-grid-size)] h-[var(--raised-bed-grid-height)]"
             >
-                {view === 'closeup' && currentGarden && raisedBed ? (
+                {fieldsReady && currentGarden && raisedBed ? (
                     <>
                         {show2DPlaceholder ? <RaisedBed2DPlaceholder /> : null}
                         <div className="relative z-10 size-full">

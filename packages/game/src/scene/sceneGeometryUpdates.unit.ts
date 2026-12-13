@@ -68,3 +68,35 @@ test('late geometry commits and cancelled work join one final placement shadow f
         false,
     );
 });
+
+test('synchronous shadow casters share the pending bed flush and cleanup still refreshes', () => {
+    const updates = new SceneGeometryUpdates();
+    const finish = updates.begin();
+    let revision = updates.revision;
+    let state = createDeferredShadowRefreshState();
+    const tick = () => {
+        const transition = transitionDeferredShadowRefresh(state, {
+            activePlacementCount: 0,
+            geometryChanged: revision !== updates.revision,
+        });
+        revision = updates.revision;
+        const flush = consumeDeferredShadowRefresh(
+            transition.state,
+            updates.pendingCount,
+        );
+        state = flush.state;
+        return flush.shouldRefresh;
+    };
+
+    updates.markCommitted();
+    updates.markCommitted();
+    assert.equal(tick(), false);
+    assert.equal(updates.pendingCount, 1);
+    // Even if the pending build was cancelled the proxies need one refresh.
+    finish(false);
+    assert.equal(tick(), true);
+    assert.equal(tick(), false);
+    updates.markCommitted();
+    assert.equal(tick(), true);
+    assert.equal(tick(), false);
+});

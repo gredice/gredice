@@ -11,9 +11,11 @@ import {
 import type { Object3D } from 'three';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
+import { useOptionalGameState } from '../../useGameState';
 import { useSceneFrame } from '../SceneFrameProvider';
 import { useSceneRenderRequest } from '../SceneTime';
 
+import { deferBedFocusModelLod } from './modelLod';
 import {
     createModelLodDebugMaterials,
     type ModelLodDebugMaterials,
@@ -64,6 +66,7 @@ export function ModelLodProvider({
         [debugMaterials],
     );
     const readCamera = useCameraFrame();
+    const focusingBed = useOptionalGameState(deferBedFocusModelLod, false);
     const requestRender = useSceneRenderRequest();
     const listeners = useMemo(() => new Set<FrameListener>(), []);
     const subscribe = useMemo(
@@ -78,10 +81,13 @@ export function ModelLodProvider({
     // On-demand scenes also get a frame when the user changes quality at rest.
     // biome-ignore lint/correctness/useExhaustiveDependencies: detailScale is the invalidation signal.
     useLayoutEffect(() => {
-        requestRender('model-detail');
-    }, [detailScale, debugVisible, requestRender]);
+        if (!focusingBed) requestRender('model-detail');
+    }, [detailScale, debugVisible, focusingBed, requestRender]);
     useSceneFrame((_, delta) => {
-        if (listeners.size === 0) return;
+        // Orthographic zoom changes the projected size of every instance.
+        // Keep the current meshes through the flight, then choose the final
+        // levels once. The selected bed's plant detail has its own scheduler.
+        if (focusingBed || listeners.size === 0) return;
         const frame = readCamera();
         // A camera version can span many animation frames. Share ancestor
         // updates only for this synchronous pass, including across groups.

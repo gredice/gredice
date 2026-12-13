@@ -39,6 +39,34 @@ async function expectBedUnderFields(
     return scale;
 }
 
+test('the phone HUD measures the bed before mounting its interactive fields', async ({
+    mount,
+    page,
+}) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ height: 640, width: 360 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.clock.install();
+    await routeRaisedBedCloseupRequests(page);
+    await mount(<RaisedBedCloseupSceneFixture startAtOverview />);
+    await expect(page.locator('[data-closeup-camera-zoom]')).toBeAttached();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    await page.getByTestId('focus-fixture-bed').dispatchEvent('click');
+    await page.clock.runFor(250);
+
+    const hud = page.locator('[data-raised-bed-closeup-hud]');
+    const fields = hud.locator('[data-field-appearance]');
+    await expect(page.locator('[data-closeup-frame-scale]')).toBeAttached();
+    await expect(hud.locator('[data-raised-bed-action-bar]')).toBeAttached();
+    await expect(hud).toHaveAttribute('inert', '');
+    await expect(fields).toHaveCount(0);
+
+    await page.clock.resume();
+    await waitForRaisedBedCloseup(page);
+    await expect(hud).not.toHaveAttribute('inert', '');
+    await expect(fields).toHaveCount(18);
+});
+
 test('the close-up camera keeps the bed under its fields as the screen changes', async ({
     mount,
     page,
@@ -54,6 +82,29 @@ test('the close-up camera keeps the bed under its fields as the screen changes',
 
     // A small phone draws the bed smaller, between its two bars.
     expect(await expectBedUnderFields(page, phone)).toBeLessThan(1);
+    // A field's trigger switches between drawer and dialog at the breakpoint.
+    // The grid must stay interactive through the whole camera reframe.
+    const interrupted = await page.evaluateHandle(() => {
+        let lostReadiness = false;
+        const observer = new MutationObserver(() => {
+            if (
+                !document.querySelector(
+                    '[data-raised-bed-closeup-hud]:not([inert]) [data-raised-bed-field-grid] [data-field-appearance]',
+                )
+            ) {
+                lostReadiness = true;
+            }
+        });
+        observer.observe(document.body, {
+            attributeFilter: ['inert'],
+            childList: true,
+            subtree: true,
+        });
+        return () => {
+            observer.disconnect();
+            return lostReadiness;
+        };
+    });
 
     // A larger screen brings it back to full size in the middle.
     const desktop = { height: 800, width: 1280 };
@@ -62,4 +113,8 @@ test('the close-up camera keeps the bed under its fields as the screen changes',
         .poll(async () => (await readRaisedBedCloseupFrame(page)).scale)
         .toBe(1);
     expect(await expectBedUnderFields(page, desktop)).toBe(1);
+    expect(await interrupted.evaluate((read) => read())).toBe(false);
+    await expect(
+        page.locator('[data-raised-bed-field-grid] [data-field-appearance]'),
+    ).toHaveCount(18);
 });

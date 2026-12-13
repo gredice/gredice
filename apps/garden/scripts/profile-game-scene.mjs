@@ -1165,6 +1165,19 @@ const plantCloseupScenarios = [
     },
 ];
 
+const raisedBedFocusScenarios = [
+    {
+        name: 'game-raised-bed-focus-mobile',
+        path: '/debug/profile/game?mode=details&profile=plant-heavy&quality=auto&controls=1&details=1&hud=1&debugHud=0&legend=0&deferDetails=1&closeupRaisedBedId=20',
+        viewport: { width: 390, height: 844 },
+        dpr: 2,
+        isMobile: true,
+        budget: 'gameDensePlantsMobile',
+        plantCloseup: { repeat: 3, raisedBedId: 20, tapCpuRate: 4 },
+        ...constrainedAutoQualityDevice,
+    },
+];
+
 const autoQualityScenarios = [
     {
         name: 'game-auto-quality-standard-desktop',
@@ -1413,6 +1426,7 @@ const scenarioSets = {
     outline: outlineScenarios,
     placement: placementScenarios,
     'plant-closeup': plantCloseupScenarios,
+    'raised-bed-focus': raisedBedFocusScenarios,
     rewards: rewardScenarios,
     'weather-transitions': weatherTransitionScenarios,
 };
@@ -1969,7 +1983,7 @@ function printHelp(options) {
             '  --warmup-ms <ms>       Warmup wait after canvas appears. Default: 5000',
             '  --soak-ms <ms>         Run the scene before sampling. Default: 0',
             '  --sample-ms <ms>       requestAnimationFrame sample window. Default: 5000',
-            `  --scenario-set <set>    core, cross-tier, dense, dense-mobile, fauna, fenced-frames, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, auto-quality, rewards, weather-transitions, all, or comma-separated names. autumn-launch, autumn, rain-ripples, morning-mist. Current: ${options.scenarioSet}`,
+            `  --scenario-set <set>    core, cross-tier, dense, dense-mobile, fauna, fenced-frames, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, raised-bed-focus, auto-quality, rewards, weather-transitions, all, or comma-separated names. autumn-launch, autumn, rain-ripples, morning-mist. Current: ${options.scenarioSet}`,
             '  --scenario <name>       Profile exact scenario name(s). Repeat or use commas.',
             '  --screenshots           Save a PNG screenshot for each scenario.',
             '  --fail-on-budget       Exit non-zero when a budget or report-comparability check fails.',
@@ -2017,6 +2031,7 @@ function allScenarios() {
         ...outlineScenarios,
         ...placementScenarios,
         ...plantCloseupScenarios,
+        ...raisedBedFocusScenarios,
         ...autoQualityScenarios,
         ...rewardScenarios,
         ...weatherTransitionScenarios,
@@ -2051,7 +2066,7 @@ function resolveScenarios(scenarioSet, scenarioNames = []) {
 
         if (!candidates.length) {
             throw new Error(
-                `Unknown scenario set or scenario: ${token}. Use core, cross-tier, dense, dense-mobile, fauna, fenced-frames, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, auto-quality, rewards, weather-transitions, all, or one of: ${knownScenarios.map((scenario) => scenario.name).join(', ')}.`,
+                `Unknown scenario set or scenario: ${token}. Use core, cross-tier, dense, dense-mobile, fauna, fenced-frames, garden-switch, lifecycle, lifecycle-live, runtime-owners, static-idle, static-cache-clearance, static-cache-visuals, static-cache-depth, static-cache-lifecycle, static-cache-soak, static-cache-layers, high-target, high-target-foliage-budget, high-target-operation-visuals, high-target-static-scene-cache, high-target-weather-materials, high-target-weather-onset, adaptive-high, outline, placement, plant-closeup, raised-bed-focus, auto-quality, rewards, weather-transitions, all, or one of: ${knownScenarios.map((scenario) => scenario.name).join(', ')}.`,
             );
         }
 
@@ -4413,6 +4428,171 @@ async function waitForNormalCamera(page, timeoutMs) {
     );
 }
 
+// Use camera publications rather than RAF callbacks. Waiting for the single
+// tap and waiting for the last detailed plant are separate costs.
+function summarizeBedFocus({ input, frames, firstMotionDrawCalls, cpuRate }) {
+    if (!Number.isFinite(input) || frames.length < 2) {
+        throw new Error(
+            'Raised-bed tap did not move the camera to the selected bed',
+        );
+    }
+    if (!Number.isInteger(firstMotionDrawCalls) || firstMotionDrawCalls <= 0) {
+        throw new Error('Missing first moving frame draw count');
+    }
+    const gaps = frames.slice(1).map((time, index) => time - frames[index]);
+    const duration = frames.at(-1) - frames[0];
+    if (
+        frames[0] < input ||
+        gaps.some((gap) => !Number.isFinite(gap) || gap <= 0)
+    ) {
+        throw new Error('Invalid raised-bed camera timestamps');
+    }
+    const sorted = gaps.toSorted((a, b) => a - b);
+    return {
+        cpuRate,
+        frames: frames.length,
+        firstMotionMs: round(frames[0] - input),
+        firstMotionDrawCalls,
+        firstGapMs: round(gaps[0]),
+        lastMotionMs: round(frames.at(-1) - input),
+        motionMs: round(duration),
+        fps: round((1000 * gaps.length) / duration),
+        p95Ms: round(sorted[Math.ceil(sorted.length * 0.95) - 1]),
+        maxMs: round(sorted.at(-1)),
+        over25Ms: gaps.filter((gap) => gap > 25).length,
+    };
+}
+
+// The HUD normally fetches account data as soon as the bed opens. Keep
+// network latency and unauthenticated retries out of this synthetic flight.
+function bedFocusHudFixture(path) {
+    if (path.endsWith('/users/current')) {
+        return {
+            id: 'profile-user',
+            displayName: 'Profile',
+            createdAt: '2024-06-21T00:00:00.000Z',
+            isTemporary: false,
+        };
+    }
+    if (path.endsWith('/accounts/current/tutorial-checklist')) {
+        return {
+            groups: [],
+            totals: {
+                availableSunflowers: 0,
+                claimableCount: 0,
+                completedCount: 0,
+                earnedSunflowers: 0,
+                totalCount: 0,
+            },
+        };
+    }
+    if (path.endsWith('/accounts/current/sunflowers/daily')) {
+        return {
+            canClaim: false,
+            current: { amount: 0, day: 1 },
+            next: { amount: 0, day: 2 },
+        };
+    }
+    if (path.endsWith('/shopping-cart')) {
+        return {
+            id: 'profile-cart',
+            items: [],
+            hasDeliverableItems: false,
+            total: 0,
+            totalSunflowers: 0,
+        };
+    }
+    if (path.endsWith('/inventory')) {
+        return { items: [], nextCursor: null, gardenBoxes: [] };
+    }
+    if (path.endsWith('/data/weather/now')) {
+        return {
+            cloudy: 0,
+            foggy: 0,
+            measuredTemperature: null,
+            rain: 0,
+            rainy: 0,
+            snowAccumulation: 0,
+            symbol: null,
+            temperature: 20,
+            windDirection: null,
+            windSpeed: 0,
+        };
+    }
+    if (
+        [
+            '/notifications',
+            '/news/changelog',
+            '/directories/entities/operation',
+            '/directories/entities/plantSort',
+            '/outlet/offers',
+            '/data/weather',
+        ].some((suffix) => path.endsWith(suffix)) ||
+        /\/raised-beds\/\d+\/(?:ai-history|sensors)$/u.test(path)
+    ) {
+        return { items: [], nextCursor: null, total: 0 };
+    }
+    return undefined;
+}
+
+async function tapProfileBed(page, raisedBedId) {
+    await dispatchCloseupCommand(page, { action: 'arm', raisedBedId });
+    const point = await page.evaluate(() => {
+        const target = globalThis.__grediceGameProfile?.raisedBedTapPoint;
+        if (
+            !target ||
+            !(
+                document.elementFromPoint(target.x, target.y) instanceof
+                HTMLCanvasElement
+            )
+        ) {
+            throw new Error(
+                'Profile bed is outside the visible canvas or covered by the HUD',
+            );
+        }
+        performance.clearMarks('gredice:bed-camera-frame');
+        performance.clearMarks('gredice:bed-pointer');
+        performance.clearMarks('gredice:bed-first-frame');
+        // Observe the natural render that contains the first rig update.
+        // Asking for an extra frame here would change the gap we measure.
+        const probe = (active) =>
+            window.dispatchEvent(
+                new CustomEvent('gredice:game-profile-frame-probe', {
+                    detail: active,
+                }),
+            );
+        function readFirstMotionFrame(event) {
+            if (
+                !performance.getEntriesByName(
+                    'gredice:bed-camera-frame',
+                    'mark',
+                ).length
+            )
+                return;
+            performance.mark('gredice:bed-first-frame', {
+                detail: event.detail.rendererRenderCalls,
+            });
+            window.removeEventListener(
+                'gredice:game-profile-frame-receipt',
+                readFirstMotionFrame,
+            );
+            probe(false);
+        }
+        window.addEventListener(
+            'gredice:game-profile-frame-receipt',
+            readFirstMotionFrame,
+        );
+        probe(true);
+        document.addEventListener(
+            'pointerdown',
+            () => performance.mark('gredice:bed-pointer'),
+            { capture: true, once: true },
+        );
+        return target;
+    });
+    await page.touchscreen.tap(point.x, point.y);
+}
+
 async function runPlantCloseupPass({
     cdp,
     options,
@@ -4421,15 +4601,17 @@ async function runPlantCloseupPass({
     raisedBedId,
     screenshotDirectory,
     scenarioName,
+    tapCpuRate,
 }) {
     const transitionCdpBefore = metricsByName(
         await cdp.send('Performance.getMetrics'),
     );
     await page.evaluate(beginInteractiveProfileSample);
-    await dispatchCloseupCommand(page, {
-        action: 'open',
-        raisedBedId,
-    });
+    if (tapCpuRate) {
+        await tapProfileBed(page, raisedBedId);
+    } else {
+        await dispatchCloseupCommand(page, { action: 'open', raisedBedId });
+    }
     await waitForProfileSession(page, raisedBedId, options.closeupTimeoutMs);
 
     let pendingScreenshotPath = null;
@@ -4444,7 +4626,7 @@ async function runPlantCloseupPass({
                 (globalThis.__grediceGameProfile?.generatedPlantProfile
                     ?.selected.pendingNearFields ?? 0) > 0,
         );
-        if (pending && phase === 'cold') {
+        if (!tapCpuRate && pending && phase === 'cold') {
             pendingScreenshotPath = await captureProfileScreenshot(
                 page,
                 resolve(
@@ -4478,6 +4660,34 @@ async function runPlantCloseupPass({
         !transitionProfile?.error &&
         transitionProfile?.camera.settled === true &&
         transitionProfile?.milestonesMs.fullyDetailed !== null;
+    let focus;
+    if (tapCpuRate) {
+        if (!transitionProfile?.camera.settled) {
+            throw new Error('Tapped raised bed did not reach its top view');
+        }
+        const timestamps = await page.evaluate(() => ({
+            input: performance.getEntriesByName(
+                'gredice:bed-pointer',
+                'mark',
+            )[0]?.startTime,
+            firstMotionDrawCalls: performance.getEntriesByName(
+                'gredice:bed-first-frame',
+                'mark',
+            )[0]?.detail,
+            frames: performance
+                .getEntriesByName('gredice:bed-camera-frame', 'mark')
+                .map((entry) => entry.startTime),
+        }));
+        focus = summarizeBedFocus({ ...timestamps, cpuRate: tapCpuRate });
+        // The grid mounts after the flight. Verify the controls are available
+        // before capturing the final view or starting the steady sample.
+        await page
+            .locator(
+                '[data-raised-bed-closeup-hud]:not([inert]) [data-raised-bed-field-grid] [data-field-appearance]',
+            )
+            .first()
+            .waitFor({ state: 'visible', timeout: options.closeupTimeoutMs });
+    }
     let detailedScreenshotPath = null;
     if (ready) {
         detailedScreenshotPath = await captureProfileScreenshot(
@@ -4511,6 +4721,7 @@ async function runPlantCloseupPass({
         ?.generatedPlantProfile;
 
     return {
+        ...(focus ? { focus } : {}),
         detailOutcome: transitionProfile?.error
             ? 'error'
             : ready
@@ -4545,6 +4756,16 @@ async function measurePlantCloseup({ cdp, options, page, scenario }) {
         'screenshots',
         scenario.name,
     );
+    const { tapCpuRate } = scenario.plantCloseup;
+    if (tapCpuRate) {
+        // Fresh mobile contexts can have the introductory controls covering the bed.
+        const guide = page.locator(
+            '[data-controls-tooltip-hud="open"] button[aria-label="Zatvori"]',
+        );
+        if (await guide.isVisible()) await guide.click();
+        await wait(350);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: tapCpuRate });
+    }
     const normalScreenshotPath = await captureProfileScreenshot(
         page,
         resolve(screenshotDirectory, `${scenario.name}-normal.png`),
@@ -4553,6 +4774,7 @@ async function measurePlantCloseup({ cdp, options, page, scenario }) {
         cdp,
         options,
         page,
+        tapCpuRate,
         raisedBedId: scenario.plantCloseup.raisedBedId,
         screenshotDirectory,
         scenarioName: scenario.name,
@@ -9179,6 +9401,21 @@ async function measureScenario(browser, baseUrl, scenario, options) {
         viewport: scenario.viewport,
     });
     const page = await context.newPage();
+    if (scenario.plantCloseup?.tapCpuRate) {
+        await page.route('**/api/**', (route) => {
+            const request = route.request();
+            const json =
+                request.method() === 'GET'
+                    ? bedFocusHudFixture(new URL(request.url()).pathname)
+                    : undefined;
+            return json === undefined
+                ? route.fulfill({
+                      status: 404,
+                      json: { error: 'Unexpected bed profile request' },
+                  })
+                : route.fulfill({ json });
+        });
+    }
     if (scenario.autumnLaunchProfile === true) {
         // Launch fixtures use only local models and authored sandbox rows, with no live auth/data.
         await page.route('**/*', (route) => {
@@ -9815,7 +10052,12 @@ async function measureScenario(browser, baseUrl, scenario, options) {
                 hud: profileMetadata?.hud ?? request.hud,
                 isMobile: scenario.isMobile,
                 mode: profileMetadata?.mode ?? request.mode,
-                motion: 'raised-bed-closeup',
+                motion: scenario.plantCloseup.tapCpuRate
+                    ? 'raised-bed-tap'
+                    : 'raised-bed-closeup',
+                ...(scenario.plantCloseup.tapCpuRate
+                    ? { cpuThrottlingRate: scenario.plantCloseup.tapCpuRate }
+                    : {}),
                 operationVisuals:
                     profileMetadata?.operationVisuals ??
                     request.operationVisuals,
@@ -19838,6 +20080,29 @@ function buildMarkdown(report) {
         }
     }
 
+    const focusScenarios = report.scenarios.filter(
+        (scenario) => scenario.closeup?.cold.focus,
+    );
+    if (focusScenarios.length) {
+        lines.push(
+            '',
+            '## Raised-bed tap to top view',
+            '',
+            'Times start at pointer down. Camera FPS and gaps cover only actual changes to the camera, excluding tap recognition and detail loading after motion.',
+            '',
+            '| Run | Phase | CPU | First motion | First draws | First gap | Last motion | Moving frames | FPS | p95 gap | Max gap | Gaps >25 ms |',
+            '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+        );
+        for (const scenario of focusScenarios) {
+            for (const phase of ['cold', 'warm']) {
+                const f = scenario.closeup[phase].focus;
+                lines.push(
+                    `| ${scenario.name} | ${phase} | ${f.cpuRate}× | ${f.firstMotionMs} ms | ${f.firstMotionDrawCalls} | ${f.firstGapMs} ms | ${f.lastMotionMs} ms | ${f.frames} | ${f.fps} | ${f.p95Ms} ms | ${f.maxMs} ms | ${f.over25Ms} |`,
+                );
+            }
+        }
+    }
+
     if (Object.keys(report.plantCloseupMedians).length > 0) {
         lines.push('', '## Raised-bed Close-up Medians', '');
         lines.push('### Optimization acceptance gates', '');
@@ -20273,6 +20538,7 @@ function assertAutumnLaunchVisibleGeometry(scenario, sample) {
 
 export {
     assertAutumnLaunchVisibleGeometry,
+    bedFocusHudFixture,
     beginGardenSwitchProfileSample,
     beginInteractiveProfileSample,
     buildAdaptiveHighComparisons,
@@ -20349,6 +20615,7 @@ export {
     shouldFailProfileRun,
     shouldObserveRuntimeFrameLoopDuringRaf,
     shouldReadRuntimeOwnerLeaseRafSnapshot,
+    summarizeBedFocus,
     waitForGardenSwitchFixture,
     writeReports,
 };

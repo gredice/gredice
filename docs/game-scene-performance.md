@@ -1796,9 +1796,27 @@ cd apps/garden
 GAME_PROFILE_SCENARIO_SET=plant-closeup pnpm run profile:game
 ```
 
-The close-up controller is enabled only when the debug profile route receives a
-valid `closeupRaisedBedId` query. It drives the real normal/close-up game-state
-transition while leaving the initial camera untouched. Outside an active debug
+The `raised-bed-focus` scenario exercises a touch on an unobstructed bed with
+the game controls and HUD enabled. Run it from the repository root.
+
+```bash
+GAME_PROFILE_SCENARIO_SET=raised-bed-focus pnpm --filter garden run profile:game
+```
+
+The test projects bed 20 in the synthetic plant-heavy garden onto the canvas
+and taps it using Playwright. Three fresh mobile contexts each record the first
+and repeat tap at 390×844, DPR 2 and 4× Chromium CPU slowdown. The camera table
+reports elapsed time from pointer down to the first and last camera updates.
+It includes the draw count on the first moving frame and the gap until the
+next camera update. FPS and gap statistics cover only movement for that bed.
+They exclude the single-click delay and any loading after motion stops. The
+HUD uses local fixture responses to avoid network retries. These timings
+measure camera updates. GPU presentation is unmeasured. The steady budget
+and the 18-field detail checks are separate from animation smoothness.
+
+Both sets use the profile controller to resolve the requested bed. The
+`plant-closeup` scenarios open it directly while `raised-bed-focus` arms
+telemetry and lets the regular tap handler open it. Outside an active debug
 session, the generated-plant instrumentation does not publish or retain
 per-session field, scheduler, cache, worker, instance-buffer, shader, or
 render-build state. Shader prewarming starts immediately when close-up intent

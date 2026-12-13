@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Block } from '../types/Block';
 import {
+    getProfileBedCenter,
     readGameProfileAnimalCommand,
     readGameProfileCameraRestoreCommand,
     readGameProfileCloseupCommand,
@@ -24,6 +25,11 @@ test('profile closeup command validates the deterministic raised bed id', () => 
         readGameProfileCloseupCommand({ action: 'open', raisedBedId: 1 }),
         { action: 'open', raisedBedId: 1 },
     );
+    assert.deepEqual(
+        readGameProfileCloseupCommand({ action: 'arm', raisedBedId: 29 }),
+        { action: 'arm', raisedBedId: 29 },
+    );
+    assert.equal(readGameProfileCloseupCommand({ action: 'arm' }), null);
     assert.deepEqual(readGameProfileCloseupCommand({ action: 'close' }), {
         action: 'close',
     });
@@ -348,4 +354,15 @@ test('profile placement targets use one entity batch across separate chunks', ()
         }),
         ['grass-a', 'grass-b'],
     );
+});
+
+test('profile tap targets the center of either bed orientation', () => {
+    const position = { x: 2, z: -1 };
+    for (const rotation of [0, 1]) {
+        const block = { ...firstBlock, rotation };
+        assert.deepEqual(
+            getProfileBedCenter(position, block, 0.4).toArray(),
+            rotation === 0 ? [2, 0.4, -0.5] : [2.5, 0.4, -1],
+        );
+    }
 });

@@ -1,6 +1,22 @@
 import { Box3, type BufferGeometry, Mesh, type Object3D, Vector3 } from 'three';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 
+import type { GameState } from '../../useGameState';
+
+export function deferBedFocusModelLod(
+    state: Pick<
+        GameState,
+        'view' | 'closeupBlock' | 'closeupCameraActive' | 'closeupCameraSettled'
+    >,
+) {
+    return (
+        state.view === 'closeup' &&
+        state.closeupBlock?.name === 'Raised_Bed' &&
+        state.closeupCameraActive &&
+        !state.closeupCameraSettled
+    );
+}
+
 export type ModelLodLevel = 0 | 1 | 2;
 
 const nearPixels = 200;

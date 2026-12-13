@@ -11,6 +11,11 @@ export class SceneGeometryUpdates {
         return this.committedRevision;
     }
 
+    /** A synchronous caster change shares the flush of any pending geometry. */
+    markCommitted() {
+        this.committedRevision++;
+    }
+
     begin() {
         this.pending++;
         let active = true;
@@ -18,7 +23,7 @@ export class SceneGeometryUpdates {
             if (!active) return false;
             active = false;
             this.pending--;
-            if (committed) this.committedRevision++;
+            if (committed) this.markCommitted();
             return true;
         };
     }
