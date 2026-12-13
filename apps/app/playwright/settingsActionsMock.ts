@@ -60,13 +60,24 @@ export async function checkSocialSetupAction(
     const viaBuffer =
         provider === 'tiktok' ||
         destination.startsWith('https://publish.buffer.com/channels/');
+    const directMeta =
+        !viaBuffer && (provider === 'facebook' || provider === 'instagram');
     return {
         enabled: true,
         missing: provider === 'whatsapp' ? [['PHONE_NUMBER_ID']] : [],
         shared: false,
         destinations: 'allowed',
         privateTikTok: false,
-        method: viaBuffer ? 'buffer' : null,
+        method: viaBuffer ? 'buffer' : directMeta ? 'direct' : null,
+        meta: directMeta
+            ? {
+                  ok: destination === '12345',
+                  message:
+                      destination === '12345'
+                          ? 'Meta je potvrdila pristup.'
+                          : 'Meta nije potvrdila pristup.',
+              }
+            : null,
         buffer: viaBuffer
             ? destination === '@odspojen'
                 ? {

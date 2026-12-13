@@ -354,6 +354,87 @@ function configureRoute(
     }
 }
 
+test('direct Facebook Stories accept one photo or video', (t) => {
+    const story: SocialPublishTarget = {
+        ...instagram,
+        provider: 'facebook',
+        postType: 'story',
+    };
+    configureRoute(t, story, 'direct');
+    assert.ok(validateSubmission(submission([story])).ok);
+    assert.ok(
+        validateSubmission(
+            submission([
+                { ...story, mediaUrls: 'https://example.com/clip.mp4' },
+            ]),
+        ).ok,
+    );
+    assert.equal(
+        validateSubmission(
+            submission([
+                {
+                    ...story,
+                    mediaUrls:
+                        'https://example.com/a.jpg\nhttps://example.com/b.jpg',
+                },
+            ]),
+        ).ok,
+        false,
+    );
+});
+
+test('a single batch routes Meta directly and TikTok through Buffer and refuses stale channel IDs', async (t) => {
+    const targets: SocialPublishTarget[] = [
+        instagram,
+        {
+            ...instagram,
+            id: 'fb',
+            provider: 'facebook',
+            accountId: 8,
+            destination: '67890',
+        },
+        {
+            ...instagram,
+            id: 'tt',
+            provider: 'tiktok',
+            accountId: 9,
+            destination: '@vrt',
+        },
+    ];
+    for (const target of targets) {
+        configureRoute(
+            t,
+            target,
+            target.provider === 'tiktok' ? 'buffer' : 'direct',
+        );
+    }
+    let reservations = 0;
+    const saved: string[] = [];
+    const send = () =>
+        publishSocialBatch(submission(targets), {
+            listAccounts: async () =>
+                targets.map((target, i) => ({
+                    ...target,
+                    id: 7 + i,
+                    status: 'active' as const,
+                    allowedDestinations: [target.destination],
+                })),
+            reserve: async () => ++reservations === 1,
+            save: async (payload) => {
+                saved.push(payload.destination);
+                return { ok: true, message: 'U redu' };
+            },
+        });
+    assert.ok((await send()).ok);
+    assert.deepEqual(saved.sort(), ['12345', '67890', '@vrt']);
+    targets[1].destination = 'buffer:abcdefabcdefabcdefabcdef';
+    const result = await send();
+    assert.equal(result.errorCode, 'invalid_payload');
+    assert.equal(result.targetId, 'fb');
+    assert.equal(reservations, 1);
+    assert.equal(saved.length, 3);
+});
+
 test('targets inherit shared fields and can override or clear them independently', () => {
     const data = submission([
         instagram,
@@ -696,7 +777,7 @@ test('duplicate feed types, repeated stories and unsupported stories stop the wh
             },
         ],
         [feed, { ...story, provider: 'tiktok', destination: '@vrt' }],
-        [feed, facebook],
+        [feed, { ...facebook, destination: 'buffer:1234567890abcdef12345678' }],
     ]) {
         const result = await publishSocialBatch(submission(targets), {
             listAccounts: async () => [],
@@ -707,12 +788,15 @@ test('duplicate feed types, repeated stories and unsupported stories stop the wh
         assert.equal(result.targetId, targets[1].id);
     }
 
-    // The single-post form must not bypass direct Facebook's format guard.
+    // Explicit direct Stories use Page IDs. Keep Buffer destinations isolated.
+    assert.ok(validateSubmission(submission([feed, facebook])).ok);
     const legacy = submission([]);
     legacy.delete('targets');
     for (const [key, value] of Object.entries(facebook)) {
         if (typeof value === 'string') legacy.set(key, value);
     }
+    assert.ok(validateSubmission(legacy).ok);
+    legacy.set('destination', 'buffer:1234567890abcdef12345678');
     assert.equal(validateSubmission(legacy).ok, false);
 });
 

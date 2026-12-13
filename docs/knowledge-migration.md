@@ -77,7 +77,7 @@ Administrators can also open these workflows from mapped database pages, scoped 
 
 Choose **Objava** for a regular feed post, **Story** for a story or **Oboje** for both. The calendar, list and board show the format, and **Filtri** lets you filter by it. Older plans with **Story** in their channel list keep the Story format. The free-form content type stays separate.
 
-Open a review-ready caption in **Društvene objave** at `/admin/social-publishing` for one planned channel or choose **Pripremi za sve podržane kanale** to prepare all supported channels selected in the plan. Stories are available on Instagram and Facebook through Buffer. **Story** skips other channels. **Oboje** prepares only a regular post for those channels. Review each destination, supply any public media and explicitly submit in the composer. Private attachments, notes and dates stay in the planner. Update the editorial status and published URL manually after delivery.
+Open a review-ready caption in **Društvene objave** at `/admin/social-publishing` for one planned channel or choose **Pripremi za sve podržane kanale** to prepare all supported channels selected in the plan. Instagram and Facebook support Stories directly and through Buffer. **Story** skips other channels. **Oboje** prepares only a regular post for those channels. Review each destination, supply any public media and explicitly submit in the composer. Private attachments, notes and dates stay in the planner. Update the editorial status and published URL manually after delivery.
 
 ## Prepare a copy
 

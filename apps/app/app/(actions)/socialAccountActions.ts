@@ -17,6 +17,7 @@ import {
     supportsBuffer,
 } from '../../src/social/providers/config';
 import { isSocialProvider } from '../../src/social/providers/definitions';
+import { checkMetaDestination } from '../../src/social/providers/meta/checkMetaDestination';
 import { parseSetupDestinations } from '../../src/social/providers/setupDestinations';
 
 import {
@@ -151,5 +152,16 @@ export async function checkSocialSetupAction(
         check.destinations === 'allowed'
             ? await checkBufferChannels(provider, key, targets)
             : null;
-    return { ...check, method, buffer };
+    const meta =
+        (provider === 'facebook' || provider === 'instagram') &&
+        method === 'direct' &&
+        !check.missing.length &&
+        check.destinations !== 'blocked'
+            ? await checkMetaDestination(
+                  provider,
+                  target || targets[0],
+                  options,
+              )
+            : null;
+    return { ...check, method, buffer, meta };
 }

@@ -55,12 +55,7 @@ export function ComposerChannels({
 }) {
     const drafts = channels.map(({ channel }) => channel);
     const eligible = storyOnly
-        ? accounts.filter((account) =>
-              storyDestination({
-                  provider: account.provider,
-                  destination: account.defaultDestination || '',
-              }),
-          )
+        ? accounts.filter((account) => storyDestination(account))
         : accounts;
     const available = eligible.filter(
         (account) =>

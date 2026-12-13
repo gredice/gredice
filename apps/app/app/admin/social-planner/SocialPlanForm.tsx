@@ -253,7 +253,7 @@ export function SocialPlanForm({
                                 {format !== 'feed' && (
                                     <p>
                                         Story je dostupan za Instagram i
-                                        Facebook putem Buffera.
+                                        Facebook izravno ili putem Buffera.
                                     </p>
                                 )}
                                 {skipped.length > 0 && (

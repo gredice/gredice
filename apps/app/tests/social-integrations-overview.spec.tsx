@@ -464,6 +464,17 @@ for (const provider of ['instagram', 'facebook'] as const) {
         await page.getByRole('radio', { name: 'Izravno putem Mete' }).check();
         await expect(direct).toHaveValue('12345');
         await expect(result).not.toContainText('kanal povezan');
+        const verify = page.getByRole('button', {
+            name: 'Provjeri postavke poslužitelja',
+        });
+        await verify.click();
+        await expect(result).toContainText('Meta je potvrdila pristup.');
+        await expect(result).toContainText('Poslužitelj ima potrebne postavke');
+        await direct.fill('99999');
+        await expect(result).not.toContainText('Meta je potvrdila pristup.');
+        await verify.click();
+        await expect(result).toContainText('Meta nije potvrdila pristup.');
+        await expect(result).toContainText('Potrebna je dodatna priprema');
         await page.getByRole('radio', { name: 'Putem Buffera' }).check();
         await expect(field).toHaveValue(url);
     });

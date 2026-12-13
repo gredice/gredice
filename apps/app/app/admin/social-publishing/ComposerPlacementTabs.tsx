@@ -32,11 +32,6 @@ export function ComposerPlacementTabs({
     const excluded = Array.from(
         new Set(skipped.map((item) => item.label)),
     ).join(', ');
-    const facebook = skipped.some(
-        (item) =>
-            item.channel.provider === 'facebook' &&
-            !storyDestination(item.channel),
-    );
     const choices = [
         { value: 'feed', label: 'Uredi objavu', count: feeds },
         { value: 'story', label: 'Uredi Story', count: stories },
@@ -53,14 +48,12 @@ export function ComposerPlacementTabs({
                 {retrying ? (
                     'Ponovno slanje uključuje samo neuspjele objave.'
                 ) : !stories ? (
-                    'Za Story odaberi Instagram ili Facebook povezan putem Buffera.'
+                    'Za Story odaberi Instagram ili Facebook.'
                 ) : !excluded ? (
                     'Story je vidljiv 24 sata od objave.'
                 ) : (
                     <>
                         {both ? 'Samo objava' : 'Bez Storyja'} · {excluded}
-                        {facebook &&
-                            '. Za Facebook Story poveži račun putem Buffera.'}
                     </>
                 )}
             </p>

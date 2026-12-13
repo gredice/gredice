@@ -1,8 +1,4 @@
 import {
-    isMetaBufferDestination,
-    normalizeDestination,
-} from '../../../src/social/providers/setupDestinations';
-import {
     type PostPlacement,
     type PublishingFormat,
     supportsStories,
@@ -15,18 +11,8 @@ import {
 
 export type Placement = ResolvedChannel & { placement: PostPlacement };
 
-export function storyDestination({
-    provider,
-    destination,
-}: Pick<ChannelDraft, 'provider' | 'destination'>) {
-    return (
-        supportsStories(provider) &&
-        (provider !== 'facebook' ||
-            !destination.trim() ||
-            isMetaBufferDestination(
-                normalizeDestination(provider, destination),
-            ))
-    );
+export function storyDestination({ provider }: Pick<ChannelDraft, 'provider'>) {
+    return supportsStories(provider);
 }
 
 // Preserve one chip per account, even when it produces two independent submissions.
@@ -70,9 +56,7 @@ export function composerPlacements(
             selected.push({
                 ...story,
                 placement: 'story',
-                issue: supports
-                    ? story.issue
-                    : 'Za Facebook Story odaberi odredište u Bufferu.',
+                issue: supports ? story.issue : 'Ovaj kanal ne podržava Story.',
                 target: {
                     ...story.target,
                     id: storyId,

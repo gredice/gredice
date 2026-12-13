@@ -167,6 +167,12 @@ function targetIssue({
         return 'Neispravan ključ društvenog računa.';
     const issue = destinationError(provider, destination);
     if (issue) return issue;
+    if (
+        provider === 'instagram' &&
+        postType === 'carousel' &&
+        mediaUrls.length > 10
+    )
+        return 'Za Instagram vrtuljak odaberi do deset medija.';
     if (provider === 'google_business' && mediaUrls.some(isVideoMedia))
         return 'Google Business podržava samo fotografije.';
     if (
@@ -328,14 +334,6 @@ export function validatePayload(
         return invalidPayload('Za priču odaberi točno jednu sliku ili video.');
     if (provider === 'facebook' || provider === 'instagram') {
         const method = publishingMethod(provider, { providerAccountKey });
-        if (
-            postType === 'story' &&
-            provider === 'facebook' &&
-            method !== 'buffer'
-        )
-            return invalidPayload(
-                'Facebook priče možeš objaviti samo putem Buffera.',
-            );
         if (
             method === 'invalid' ||
             isMetaBufferDestination(destination) !== (method === 'buffer')

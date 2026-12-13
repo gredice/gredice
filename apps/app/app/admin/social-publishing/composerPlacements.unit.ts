@@ -111,9 +111,10 @@ test('Story-only selection skips incompatible destinations without posting to th
     const story = compose(drafts, 'story');
     assert.deepEqual(
         story.placements.map(({ channel }) => channel.id),
-        ['buffer'],
+        ['fb', 'buffer'],
     );
-    assert.ok(story.channels[0].issue && story.channels[1].issue);
+    assert.equal(story.channels[0].issue, undefined);
+    assert.ok(story.channels[1].issue);
     assert.deepEqual(
         compose(drafts, 'both').placements.map(({ channel, placement }) => [
             channel.id,
@@ -121,6 +122,7 @@ test('Story-only selection skips incompatible destinations without posting to th
         ]),
         [
             ['fb', 'feed'],
+            ['fb', 'story'],
             ['tt', 'feed'],
             ['buffer', 'feed'],
             ['buffer', 'story'],
@@ -245,5 +247,5 @@ test('changing a Story destination to a direct Facebook page never silently send
     const { placements } = compose([draft], 'both');
     assert.equal(placements.length, 1);
     assert.equal(placements[0].target.postType, 'story');
-    assert.match(placements[0].issue ?? '', /Buffer/);
+    assert.equal(placements[0].issue, undefined);
 });

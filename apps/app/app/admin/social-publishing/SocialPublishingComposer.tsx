@@ -699,7 +699,7 @@ export function SocialPublishingComposer({
                                         aria-hidden
                                     />
                                     {story
-                                        ? 'Odaberi Instagram ili Facebook putem Buffera za pregled Storyja.'
+                                        ? 'Odaberi Instagram ili Facebook za pregled Storyja.'
                                         : 'Odaberi kanale za pregled objave.'}
                                 </div>
                             )}
