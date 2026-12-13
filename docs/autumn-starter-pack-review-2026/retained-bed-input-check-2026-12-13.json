@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-13T23:34:36.416Z",
+  "recordedAt": "2026-12-13T23:52:38.289Z",
   "scope": "Check retained garden objects, staged plant detail and shadow scheduling against the previous renderer capture. This comparison also covers the intervening mesh simplification worker.",
   "sources": {
     "base": {
@@ -8,8 +8,8 @@
       "status": ""
     },
     "candidate": {
-      "commit": "4df0fa2347cda04dc824f14632cadd5485ca0ab4",
-      "tree": "e54dedfca61a1c18f7178d3fd365c9777e2c42ef",
+      "commit": "ee983858fa61714e3d42b268d84656419f64a477",
+      "tree": "018387d4fafc8c49f91d9e80b5ed6fdfe900919d",
       "status": ""
     }
   },
@@ -44,7 +44,7 @@
     {
       "path": "packages/game/src/scene/ShadowMapController.tsx",
       "previousSha256": "f72852997456ba1f6b71e6b69f62a1dd4f2afee577fd77f573afbbd32d73a593",
-      "currentSha256": "252ccd914ddefe7db4cd4cb16568d6780e1622576dd1aa646901af58e707daac"
+      "currentSha256": "9cab82e5fbd1f830d458742462ba6177767ef85a56f143a45c1a1c53fdc09f38"
     },
     {
       "path": "packages/game/src/scene/shadowMapScheduling.ts",

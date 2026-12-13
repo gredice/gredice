@@ -846,7 +846,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "252ccd914ddefe7db4cd4cb16568d6780e1622576dd1aa646901af58e707daac"
+                "sha256": "9cab82e5fbd1f830d458742462ba6177767ef85a56f143a45c1a1c53fdc09f38"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -1834,7 +1834,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "252ccd914ddefe7db4cd4cb16568d6780e1622576dd1aa646901af58e707daac"
+                "sha256": "9cab82e5fbd1f830d458742462ba6177767ef85a56f143a45c1a1c53fdc09f38"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -2823,7 +2823,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "252ccd914ddefe7db4cd4cb16568d6780e1622576dd1aa646901af58e707daac"
+                "sha256": "9cab82e5fbd1f830d458742462ba6177767ef85a56f143a45c1a1c53fdc09f38"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
