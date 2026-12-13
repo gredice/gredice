@@ -90,7 +90,7 @@ jobs:
           ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          VERCEL_API_TOKEN: ${{ inputs.stack == 'vercel' && secrets.VERCEL_TOKEN || '' }}
+          VERCEL_API_TOKEN: ${{ inputs.stack == 'vercel' && secrets.INFRA_VERCEL_TOKEN || '' }}
           POSTHOG_API_KEY: ${{ inputs.stack == 'posthog' && secrets.INFRA_POSTHOG_API_KEY || '' }}
           NEON_API_KEY: ${{ inputs.stack == 'neon' && secrets.INFRA_NEON_API_KEY || '' }}
           CLOUDFLARE_API_TOKEN: ${{ inputs.stack == 'cloudflare' && secrets.INFRA_CLOUDFLARE_API_TOKEN || '' }}
@@ -120,6 +120,6 @@ jobs:
         run: bash infra/check-main.sh vercel drift
       - name: Compare both Upstash stores and project links
         env:
-          VERCEL_API_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_API_TOKEN: ${{ secrets.INFRA_VERCEL_TOKEN }}
           REDIS_INVENTORY: ${{ secrets.INFRA_REDIS_INVENTORY }}
         run: printf '%s' "$REDIS_INVENTORY" | node infra/redis-drift.mjs /dev/stdin

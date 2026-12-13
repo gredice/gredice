@@ -67,9 +67,11 @@ The identity uses [GitHub OIDC](https://learn.microsoft.com/en-us/azure/develope
 | Cloudflare | `INFRA_CLOUDFLARE_API_TOKEN` with the read scopes below |
 | Neon | `INFRA_NEON_API_KEY` limited to the storage project. [Project keys](https://neon.com/docs/manage/orgs-api) have member permissions, including writes. |
 | PostHog | `INFRA_POSTHOG_API_KEY` with the read scopes below |
-| Vercel | Existing repository secret `VERCEL_TOKEN`. Its permissions may exceed the reads needed for plans and Redis checks. |
+| Vercel | `INFRA_VERCEL_TOKEN` scoped to the Gredice team. It inherits the issuing owner's permissions, including writes. |
 
-Keep the `INFRA_` provider secrets on `infra-production`. The workflow passes only the selected provider credential to the plan step. Never copy interactive CLI sessions into GitHub.
+Keep provider secrets on `infra-production`. The workflow passes only the selected credential to the plan step. Never copy interactive CLI sessions into GitHub.
+
+Store `INFRA_VERCEL_TOKEN` separately in both `infra-production` and `infra-redis`. Keep it out of repository secrets. The repository's existing `VERCEL_TOKEN` cannot read the stores. Rotate the 90-day team token in both environments before expiry, then verify the isolated Redis check and reviewed Vercel plan before revoking the old token.
 
 ## Redis drift
 
@@ -82,7 +84,7 @@ Keep the `INFRA_` provider secrets on `infra-production`. The workflow passes on
 
 Both are available Upstash Pay As You Go integrations with no read replicas or production pack. Each connects to API and app for development, preview and production. The check verifies the team, store and connection identities as well as those settings.
 
-The [dedicated GitHub environment](access/redis.tf) allows only main and runs without a reviewer. The job has read-only repository access, no OIDC permission and no Azure or Terraform step. It checks the workflow, guard, Redis script and tests against current main before passing `VERCEL_TOKEN` and `INFRA_REDIS_INVENTORY` to the metadata check. The script sends only GET requests to the two Vercel store endpoints. To refresh the private identifiers after a reviewed connection change, run the following command on the approved Vercel input file.
+The [dedicated GitHub environment](access/redis.tf) allows only main and runs without a reviewer. The job has read-only repository access, no OIDC permission and no Azure or Terraform step. It checks the workflow, guard, Redis script and tests against current main before passing `INFRA_VERCEL_TOKEN` and `INFRA_REDIS_INVENTORY` to the metadata check. The script sends only GET requests to the two Vercel store endpoints. To refresh the private identifiers after a reviewed connection change, run the following command on the approved Vercel input file.
 
 ```sh
 jq -c '{inventory: (.inventory | {
