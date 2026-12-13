@@ -28,6 +28,7 @@ import {
     manualChannel,
     type ResolvedChannel,
 } from './composerModel';
+import { storyDestination } from './composerPlacements';
 import { PublishingProviderIcon } from './PublishingProviderIcon';
 import type { PublishingAccount } from './publishingModel';
 
@@ -35,6 +36,9 @@ export function ComposerChannels({
     accounts,
     channels,
     selectedId,
+    storyOnly,
+    compact,
+    retrying,
     disabled,
     onSelect,
     onChange,
@@ -42,12 +46,18 @@ export function ComposerChannels({
     accounts: PublishingAccount[];
     channels: ResolvedChannel[];
     selectedId?: string;
+    storyOnly: boolean;
+    compact: boolean;
+    retrying: boolean;
     disabled: boolean;
     onSelect: (id: string) => void;
     onChange: (channels: ChannelDraft[], selectedId?: string) => void;
 }) {
     const drafts = channels.map(({ channel }) => channel);
-    const available = accounts.filter(
+    const eligible = storyOnly
+        ? accounts.filter((account) => storyDestination(account))
+        : accounts;
+    const available = eligible.filter(
         (account) =>
             !drafts.some((channel) => channel.accountId === account.id),
     );
@@ -96,8 +106,20 @@ export function ComposerChannels({
                                 provider={channel.provider}
                                 className="size-5"
                             />
-                            <span className="font-semibold">{label}</span>
-                            <span className="max-w-28 truncate text-muted-foreground">
+                            <span
+                                className={cx(
+                                    'font-semibold',
+                                    compact && 'max-[900px]:sr-only',
+                                )}
+                            >
+                                {label}
+                            </span>
+                            <span
+                                className={cx(
+                                    'max-w-28 truncate text-muted-foreground',
+                                    compact && 'max-[900px]:sr-only',
+                                )}
+                            >
                                 {name}
                             </span>
                             {issue ? (
@@ -106,7 +128,8 @@ export function ComposerChannels({
                                     className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
                                 />
                             ) : (
-                                channel.body !== undefined && (
+                                (channel.body !== undefined ||
+                                    channel.story?.body !== undefined) && (
                                     <Edit
                                         className="size-3.5 shrink-0 text-brand"
                                         aria-label="Prilagođeni tekst"
@@ -119,7 +142,10 @@ export function ComposerChannels({
                             variant="plain"
                             size="sm"
                             type="button"
-                            className="size-7 shrink-0 rounded-full text-muted-foreground"
+                            className={cx(
+                                'size-7 shrink-0 rounded-full text-muted-foreground',
+                                compact && 'max-[900px]:hidden',
+                            )}
                             disabled={disabled}
                             onClick={() => remove(channel.id)}
                         >
@@ -128,87 +154,103 @@ export function ComposerChannels({
                     </div>
                 );
             })}
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        disabled={disabled || channels.length >= 20}
-                        type="button"
-                        variant="outlined"
-                        size="sm"
-                        className="h-9 rounded-full border-dashed"
-                        startDecorator={<Add className="size-4" aria-hidden />}
-                    >
-                        {channels.length ? 'Dodaj kanal' : 'Odaberi kanale'}
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    align="start"
-                    className="max-w-[calc(100vw-2rem)]"
-                >
-                    {available.length > 1 &&
-                        drafts.length + available.length <= 20 && (
-                            <DropdownMenuItem
-                                className="gap-2"
-                                onSelect={() => {
-                                    const next = [
-                                        ...drafts,
-                                        ...available.map(accountChannel),
-                                    ];
-                                    onChange(next, selectedId ?? next[0].id);
-                                }}
-                            >
-                                <Layers aria-hidden className="size-5" />
-                                Svi povezani kanali ({accounts.length})
-                            </DropdownMenuItem>
-                        )}
-                    {available.map((account) => (
-                        <DropdownMenuItem
-                            key={account.id}
-                            className="gap-2"
-                            onSelect={() => add(accountChannel(account))}
+            {!retrying && (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button
+                            disabled={disabled || channels.length >= 20}
+                            type="button"
+                            variant="outlined"
+                            size="sm"
+                            className={cx(
+                                'h-9 rounded-full border-dashed',
+                                compact && 'max-[900px]:hidden',
+                            )}
+                            startDecorator={
+                                <Add className="size-4" aria-hidden />
+                            }
                         >
-                            <PublishingProviderIcon
-                                provider={account.provider}
-                                className="size-6"
-                            />
-                            <span className="min-w-0">
-                                <span className="block truncate font-medium">
-                                    {account.label}
+                            {channels.length ? 'Dodaj kanal' : 'Odaberi kanale'}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        align="start"
+                        className="max-w-[calc(100vw-2rem)]"
+                    >
+                        {available.length > 1 &&
+                            drafts.length + available.length <= 20 && (
+                                <DropdownMenuItem
+                                    className="gap-2"
+                                    onSelect={() => {
+                                        const next = [
+                                            ...drafts,
+                                            ...available.map(accountChannel),
+                                        ];
+                                        onChange(
+                                            next,
+                                            selectedId ?? next[0].id,
+                                        );
+                                    }}
+                                >
+                                    <Layers aria-hidden className="size-5" />
+                                    Svi povezani kanali ({eligible.length})
+                                </DropdownMenuItem>
+                            )}
+                        {available.map((account) => (
+                            <DropdownMenuItem
+                                key={account.id}
+                                className="gap-2"
+                                onSelect={() => add(accountChannel(account))}
+                            >
+                                <PublishingProviderIcon
+                                    provider={account.provider}
+                                    className="size-6"
+                                />
+                                <span className="min-w-0">
+                                    <span className="block truncate font-medium">
+                                        {account.label}
+                                    </span>
+                                    <span className="block truncate text-xs text-muted-foreground">
+                                        {
+                                            getSocialProviderDefinition(
+                                                account.provider,
+                                            )?.label
+                                        }{' '}
+                                        ·{' '}
+                                        {account.handle ||
+                                            account.providerAccountKey}
+                                    </span>
                                 </span>
-                                <span className="block truncate text-xs text-muted-foreground">
-                                    {
-                                        getSocialProviderDefinition(
-                                            account.provider,
-                                        )?.label
-                                    }{' '}
-                                    ·{' '}
-                                    {account.handle ||
-                                        account.providerAccountKey}
-                                </span>
-                            </span>
+                            </DropdownMenuItem>
+                        ))}
+                        {available.length > 0 && <DropdownMenuSeparator />}
+                        <DropdownMenuItem
+                            className="gap-2"
+                            onSelect={() =>
+                                add(
+                                    manualChannel(
+                                        storyOnly ? 'instagram' : 'reddit',
+                                    ),
+                                )
+                            }
+                        >
+                            <Globe className="size-5" aria-hidden />
+                            Ručno odredište
                         </DropdownMenuItem>
-                    ))}
-                    {available.length > 0 && <DropdownMenuSeparator />}
-                    <DropdownMenuItem
-                        className="gap-2"
-                        onSelect={() => add(manualChannel('reddit'))}
-                    >
-                        <Globe className="size-5" aria-hidden />
-                        Ručno odredište
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                        className="gap-2"
-                        href={settingsSectionHref(
-                            settingsSections.integrations,
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <Settings aria-hidden className="size-5" />
-                        Poveži novi račun
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                        <DropdownMenuItem
+                            className="gap-2"
+                            href={settingsSectionHref(
+                                settingsSections.integrations,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            <Settings aria-hidden className="size-5" />
+                            Poveži novi račun
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            )}
         </fieldset>
     );
 }

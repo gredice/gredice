@@ -7,7 +7,10 @@ import { KnownPages } from '../../../src/KnownPages';
 import { documentDraft } from '../knowledge/knowledgeModel';
 import { BoardCardActions } from '../projects/BoardCardActions';
 import type { BoardActions } from '../projects/useBoardActions';
+import { SocialPlanFormat } from './SocialPlanFormat';
 import {
+    planChannels,
+    planFormat,
     plannerDateLabel,
     plannerStatus,
     plannerStatuses,
@@ -63,13 +66,16 @@ export function SocialPlanRow({
                 )}
                 onClick={() => onOpen(item)}
             >
-                <span
-                    className={cx(
-                        'shrink-0 text-xs tabular-nums text-muted-foreground',
-                        !compact && '@xl/planner:w-28',
-                    )}
-                >
-                    {plannerDateLabel(fields.plannedDate)}
+                <span className="flex flex-wrap items-center gap-2">
+                    <span
+                        className={cx(
+                            'shrink-0 text-xs tabular-nums text-muted-foreground',
+                            !compact && '@xl/planner:w-28',
+                        )}
+                    >
+                        {plannerDateLabel(fields.plannedDate)}
+                    </span>
+                    <SocialPlanFormat format={planFormat(fields)} />
                 </span>
                 <span className="min-w-0 flex-1 space-y-1">
                     <span className="block font-medium [overflow-wrap:anywhere]">
@@ -77,7 +83,7 @@ export function SocialPlanRow({
                     </span>
                     <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
                         {[
-                            fields.channels?.join(', '),
+                            planChannels(fields.channels).join(', '),
                             fields.contentType,
                             fields.owner,
                         ]

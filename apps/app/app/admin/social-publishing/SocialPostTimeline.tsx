@@ -80,6 +80,7 @@ export function SocialPostTimeline({
                                 href={publishingHref(
                                     account?.id,
                                     view.key,
+                                    feed.kind,
                                     page - 1,
                                 )}
                                 size="sm"
@@ -93,6 +94,7 @@ export function SocialPostTimeline({
                                 href={publishingHref(
                                     account?.id,
                                     view.key,
+                                    feed.kind,
                                     page + 1,
                                 )}
                                 size="sm"

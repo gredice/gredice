@@ -119,12 +119,16 @@ compatibility, and dependency-audit decisions.
 - Integration settings use a collapsible Google Calendar form and
   `SocialIntegrationsOverview`. Group existing accounts by provider and show
   status per account. Keep the platform catalog in Settings. Social publishing
-  shows connected channels, a queue and post history. Filter by provider and
-  account key before paging. Processing the queue applies to every channel.
-  The composer shares a caption, media and delivery time across selected
-  channels. Resolve each destination, format and caption override separately
-  for both preview and submission. Validate the entire selection before
-  writing posts. Retain only confirmed failures for explicit retries.
+  shows connected channels, a queue and post history. Filter by provider,
+  account key and feed or Story placement before paging. Processing the
+  queue applies to every channel and placement. Estimate Story expiry from
+  confirmed publication time only.
+  The planner and composer share **Objava**, **Story** and **Oboje**.
+  Resolve at most one feed post and one Story per destination. They share
+  a delivery time and can use independent media, framing and copy. Render
+  Story text into the media before submission. Keep preview and export
+  framing in sync. Validate the entire selection before writing posts.
+  Retain only confirmed failures for explicit retries, by placement.
   Reschedule or cancel only pending posts. Claim a due post atomically before
   delivery, since the admin action and automatic processing can overlap.
   Keep provider setup help available on both the add and edit pages. Use

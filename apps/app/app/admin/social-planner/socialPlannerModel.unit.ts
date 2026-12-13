@@ -7,6 +7,7 @@ import {
     createPlan,
     filterPlans,
     moveMedia,
+    planFormat,
     planHandoff,
     plannerChannels,
     plannerDate,
@@ -64,6 +65,48 @@ test('filter respects channel, owner, section, archived state, and Croatian norm
     for (const key of Object.keys(filters))
         assert.deepEqual(filterPlans(items, { ...filters, [key]: 'none' }), []);
     assert.ok(plannerChannels(items).includes('Lokalni portal'));
+    assert.ok(!plannerChannels(items).includes('Story'));
+});
+
+test('format filtering keeps old Story plans and leaves free-form content types alone', () => {
+    const feed: KnowledgeItem = {
+        ...sample,
+        fields: {
+            ...sample.fields,
+            channels: ['Instagram'],
+            contentType: 'Video',
+        },
+    };
+    const both: KnowledgeItem = {
+        ...sample,
+        fields: { ...sample.fields, publishingFormat: 'both' },
+    };
+    const filters = {
+        query: '',
+        status: '',
+        channel: '',
+        owner: '',
+        sectionId: '',
+    };
+    for (const plan of [sample, feed, both]) {
+        assert.deepEqual(
+            filterPlans([feed, both, sample], {
+                ...filters,
+                format: planFormat(plan.fields),
+            }),
+            [plan],
+        );
+    }
+    assert.equal(planFormat({ channels: [' STORY '] }), 'story');
+    assert.equal(
+        planFormat({ ...sample.fields, publishingFormat: 'feed' }),
+        'feed',
+    );
+    assert.deepEqual(planHandoff(feed, true, 'instagram', '7'), {
+        caption: 'Jutarnja berba',
+        provider: 'instagram',
+        postType: 'image',
+    });
 });
 
 test('editing preserves imported metadata, version and order without mutating the source', () => {
@@ -77,7 +120,7 @@ test('editing preserves imported metadata, version and order without mutating th
     assert.equal(createPlan('space', '2026-01-02').fields.status, 'idea');
 });
 
-test('multi-channel handoff includes each supported planned provider once', () => {
+test('a legacy Story plan hands off each supported channel once and never falls back to a feed', () => {
     const withChannels = (channels: string[]) => ({
         ...sample,
         fields: { ...sample.fields, channels },
@@ -86,6 +129,7 @@ test('multi-channel handoff includes each supported planned provider once', () =
         planHandoff(
             withChannels([
                 'Facebook',
+                'TikTok',
                 'Story',
                 'instagram',
                 'Lokalni portal',
@@ -98,13 +142,15 @@ test('multi-channel handoff includes each supported planned provider once', () =
         {
             caption: 'Jutarnja berba',
             provider: 'instagram',
-            postType: 'image',
+            postType: 'story',
+            format: 'story',
             providers: ['instagram', 'facebook'],
         },
     );
     for (const channels of [
         [],
         ['Story'],
+        ['Story', 'TikTok', 'LinkedIn'],
         ['Instagram', 'instagram', 'Story'],
     ]) {
         assert.equal(
@@ -112,6 +158,32 @@ test('multi-channel handoff includes each supported planned provider once', () =
             null,
         );
     }
+});
+
+test('Story excludes unsupported channels while both keeps them for regular posts', () => {
+    const story: KnowledgeItem = {
+        ...sample,
+        fields: {
+            ...sample.fields,
+            publishingFormat: 'story',
+            channels: ['Instagram', 'TikTok'],
+        },
+    };
+    assert.equal(planHandoff(story, true, 'tiktok', '7'), null);
+    assert.equal(planHandoff(story, true, 'instagram', '7')?.postType, 'story');
+    const both: KnowledgeItem = {
+        ...story,
+        fields: { ...story.fields, publishingFormat: 'both' },
+    };
+    assert.deepEqual(planHandoff(both, true, 'all', '7'), {
+        caption: 'Jutarnja berba',
+        provider: 'instagram',
+        postType: 'image',
+        format: 'both',
+        providers: ['instagram', 'tiktok'],
+    });
+    assert.equal(planHandoff(both, true, 'instagram', '7')?.format, 'both');
+    assert.equal(planHandoff(both, true, 'tiktok', '7')?.format, 'feed');
 });
 
 test('only the designated caption reaches a supported composer on the reviewed version', () => {
@@ -122,7 +194,8 @@ test('only the designated caption reaches a supported composer on the reviewed v
     assert.deepEqual(planHandoff(sample, true, 'instagram', '7'), {
         caption: 'Jutarnja berba',
         provider: 'instagram',
-        postType: 'image',
+        postType: 'story',
+        format: 'story',
     });
     assert.equal(planHandoff(sample, true, 'reddit', '7'), null);
     assert.equal(planHandoff(sample, true, 'story', '7'), null);

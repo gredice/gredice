@@ -1,8 +1,17 @@
 import { dayKeyToUtcDate } from '@gredice/js/dates';
-import type { KnowledgeItem, KnowledgeSave } from '@gredice/storage/knowledge';
+import type { SocialPostType } from '@gredice/storage';
+import type {
+    KnowledgeFields,
+    KnowledgeItem,
+    KnowledgeSave,
+} from '@gredice/storage/knowledge';
 import type { ChipProps } from '@gredice/ui/Chip';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
 import { socialProviderDefinitions } from '../../../src/social/providers/definitions';
+import {
+    type PublishingFormat,
+    supportsStories,
+} from '../../../src/social/publishingFormats';
 
 export const plannerStatuses = [
     { value: 'idea', label: 'Ideja', color: 'neutral' },
@@ -43,12 +52,28 @@ export function changeMonth(month: string, steps: number) {
         : date.toISOString().slice(0, 7);
 }
 
+// Older plans stored Story beside platform names. Keep the free-form
+// content type independent of the delivery format.
+function isStoryMarker(channel: string) {
+    return channel.trim().toLowerCase() === 'story';
+}
+
+export function planFormat(fields: KnowledgeFields): PublishingFormat {
+    return (
+        fields.publishingFormat ??
+        (fields.channels?.some(isStoryMarker) ? 'story' : 'feed')
+    );
+}
+
+export function planChannels(channels: string[] = []) {
+    return channels.filter((channel) => !isStoryMarker(channel));
+}
+
 export function plannerChannels(items: KnowledgeItem[]) {
     return Array.from(
         new Set([
             ...socialProviderDefinitions.map((definition) => definition.label),
-            'Story',
-            ...items.flatMap((item) => item.fields.channels ?? []),
+            ...items.flatMap((item) => planChannels(item.fields.channels)),
         ]),
     );
 }
@@ -59,6 +84,7 @@ export function filterPlans(
         query: string;
         owner: string;
         channel: string;
+        format?: string;
         status: string;
         sectionId: string;
     },
@@ -72,6 +98,8 @@ export function filterPlans(
             if (filters.sectionId && item.sectionId !== filters.sectionId)
                 return false;
             if (filters.owner && item.fields.owner !== filters.owner)
+                return false;
+            if (filters.format && planFormat(item.fields) !== filters.format)
                 return false;
             if (
                 filters.channel &&
@@ -128,11 +156,15 @@ export function moveMedia(ids: string[], index: number, delta: number) {
     return next;
 }
 
-export function planProviders(channels: string[] = []) {
+export function planProviders(
+    channels: string[] = [],
+    format: PublishingFormat = 'feed',
+) {
     const labels = new Set(channels.map((channel) => channel.toLowerCase()));
     return socialProviderDefinitions.filter(
         ({ label, name }) =>
-            labels.has(label.toLowerCase()) || labels.has(name),
+            (labels.has(label.toLowerCase()) || labels.has(name)) &&
+            (format !== 'story' || supportsStories(name)),
     );
 }
 
@@ -164,17 +196,27 @@ export function planHandoff(
         !validPlanCaption(caption)
     )
         return null;
-    const planned = planProviders(item.fields.channels);
+    const format = planFormat(item.fields);
+    const planned = planProviders(item.fields.channels, format);
     const all = channel === 'all';
     if (all && planned.length < 2) return null;
     const definition = all
         ? planned[0]
         : planned.find(({ name }) => name === channel);
     if (!definition) return null;
+    const postType: SocialPostType =
+        format === 'story' ? 'story' : definition.supportedPostTypes[0];
+    const includesStories = all
+        ? planned.some(({ name }) => supportsStories(name))
+        : supportsStories(definition.name);
+    const deliveryFormat: PublishingFormat = includesStories ? format : 'feed';
     return {
         provider: definition.name,
         caption,
-        postType: definition.supportedPostTypes[0],
+        postType,
+        ...(item.fields.publishingFormat || format === 'story'
+            ? { format: deliveryFormat }
+            : {}),
         ...(all ? { providers: planned.map(({ name }) => name) } : {}),
     };
 }
