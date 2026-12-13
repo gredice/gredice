@@ -4,6 +4,7 @@ import { cx } from '@gredice/ui/utils';
 import {
     type HTMLAttributes,
     lazy,
+    memo,
     Suspense,
     useCallback,
     useEffect,
@@ -214,6 +215,11 @@ const DenseProfileActivity = lazy(
     () => import('./scene/webgpu/DenseProfileActivity'),
 );
 
+// Opening a bed updates the camera and HUD while the retained scene stays
+// unchanged. Let each entity group react to its own props and subscriptions.
+const MemoEntityInstances = memo(EntityInstances);
+const MemoRetainedEntityChunks = memo(RetainedEntityChunks);
+
 const adaptiveHighInteractionHoldMs = 350;
 
 function useAutoQualityProfileMetrics(enabled: boolean) {
@@ -421,6 +427,10 @@ export function GameScene({
         deferDetails && !coordinateInitialReveal,
     );
     const renderDetails = renderDetailsOverride ?? deferredRenderDetails;
+    const sceneDetails = useMemo(
+        () => ({ includePendingCartPlants: true, renderDetails }),
+        [renderDetails],
+    );
     const sceneDetailsRendered = renderDetails && zoom !== 'far';
     const shouldRenderGardenAvatar =
         gardenAvatarEnabled && sceneDetailsRendered;
@@ -789,9 +799,7 @@ export function GameScene({
             {...rest}
             inert={!initialSceneReady || rest.inert}
         >
-            <GameSceneDetailContext.Provider
-                value={{ includePendingCartPlants: true, renderDetails }}
-            >
+            <GameSceneDetailContext.Provider value={sceneDetails}>
                 <Scene
                     adaptiveAmbientEnabled={
                         autoQuality &&
@@ -905,7 +913,7 @@ export function GameScene({
                             />
                             <ModelLodGroup name="GameScene:Entities">
                                 <group ref={blockSurfaces}>
-                                    <RetainedEntityChunks
+                                    <MemoRetainedEntityChunks
                                         scene={retainedScene}
                                         shareInteractionActions={
                                             !noControls && Boolean(garden)
@@ -925,7 +933,7 @@ export function GameScene({
                                             />
                                         </EntityBlockPresenceGate>
                                     )}
-                                    <EntityInstances
+                                    <MemoEntityInstances
                                         deferGroundDecorations={
                                             !coordinateInitialReveal
                                         }

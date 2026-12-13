@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as THREE from 'three';
 import {
+    preparePlantShadersForTap,
+    registerPlantShaderIntent,
+} from './plantShaderIntent';
+import {
     createGeneratedPlantShaderPrewarmResources,
     generatedPlantInstancedSwayShaderPrewarmVariants,
     generatedPlantShaderPrewarmVariants,
@@ -40,6 +44,45 @@ function getVariantName(mesh: THREE.Mesh) {
 }
 
 describe('generated plant shader prewarm', () => {
+    it('shares tap preparation with close-up without publishing early readiness', async () => {
+        const renderer = {};
+        let passes = 0;
+        const options = {
+            camera: new THREE.PerspectiveCamera(),
+            compiler: {
+                compileAsync: async () => {
+                    passes++;
+                },
+                isContextLost: () => false,
+            },
+            renderer,
+            scene: new THREE.Scene(),
+            variantKey: 'shadows',
+        };
+        const releaseOld = registerPlantShaderIntent(renderer, () =>
+            assert.fail(),
+        );
+        const unregister = registerPlantShaderIntent(renderer, () => {
+            requestGeneratedPlantShaderPrewarm(options);
+        });
+        releaseOld();
+        preparePlantShadersForTap({});
+        preparePlantShadersForTap(renderer);
+        assert.equal(
+            getGeneratedPlantShaderPrewarmLifecycleStatus(options),
+            null,
+        );
+        const focus = requestGeneratedPlantShaderPrewarm(options);
+        assert.equal(focus.deduplicated, true);
+        assert.equal((await focus.completion).status, 'ready');
+        assert.equal(passes, 2);
+        unregister();
+        invalidateGeneratedPlantShaderPrewarm(renderer);
+        preparePlantShadersForTap(renderer);
+        await Promise.resolve();
+        assert.equal(passes, 2);
+    });
+
     it('publishes renderer-scoped lifecycle status and gates focused detail', () => {
         const renderer = {};
         const listenerStatuses: Array<string | null> = [];

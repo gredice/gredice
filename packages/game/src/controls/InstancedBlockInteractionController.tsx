@@ -23,6 +23,7 @@ import {
     createActiveDragPreviewTarget,
     findActiveDragPreviewTargetOffset,
 } from '../dragPreviewIdentity';
+import { preparePlantShadersForTap } from '../generators/plant/lib/plantShaderIntent';
 import { useBlockData } from '../hooks/useBlockData';
 import { useBlockDelete } from '../hooks/useBlockDelete';
 import { useBlockMove } from '../hooks/useBlockMove';
@@ -1863,7 +1864,23 @@ export function InstancedBlockInteractionController({
             return;
         }
 
-        handleDeferredSelectionClick(target.key, event);
+        handleDeferredSelectionClick(
+            target.key,
+            event,
+            target.block.name === 'Raised_Bed'
+                ? () => {
+                      if (
+                          !gameStateStore?.getState().activeDragPreview &&
+                          findRaisedBedByBlockId(
+                              getCurrentGarden(),
+                              target.block.id,
+                          )
+                      ) {
+                          preparePlantShadersForTap(gl);
+                      }
+                  }
+                : undefined,
+        );
     }
 
     function doRotate(target: BlockInteractionLayerTarget) {
