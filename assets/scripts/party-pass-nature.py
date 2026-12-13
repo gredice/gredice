@@ -417,11 +417,12 @@ def lerp(a, b, t):
 PINE_TINT = (0.3384, 0.2224, 0.0348)
 PINE_FOLIAGE_UV = (0.03516, 0.79297)
 PINE_TRUNK_UV = (0.23828, 0.91797)
+# The scallops add 8.5% to the rim radius: 0.4 becomes 0.434 in the game.
 # (rim radius, rim height, top height, top radius, lobes, lobe phase)
 PINE_TIERS = [
-    (0.5, 0.3, 1.02, 0.13, 8, 0.0),
-    (0.41, 0.76, 1.46, 0.1, 6, 0.5),
-    (0.31, 1.2, 2.08, 0.0, 6, 0.0),
+    (0.4, 0.3, 1.02, 0.104, 8, 0.0),
+    (0.328, 0.76, 1.46, 0.08, 6, 0.5),
+    (0.248, 1.2, 2.08, 0.0, 6, 0.0),
 ]
 
 

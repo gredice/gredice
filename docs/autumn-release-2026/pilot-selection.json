@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "b55f43141064e2a9762076443a2dbd36a7b87d4f2622c88867e88a1497448080"
+      "sha256": "c9d1bb8484ddb8c5c4346479f3c81aa10199a6e58eda2c544b4887b71661c94d"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -230,7 +230,7 @@
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackPreparation.ts",
-      "sha256": "72acd53a92cb2525c4dac42f4546e66a7026e2db61634daa2563bfc7a6b2e985"
+      "sha256": "4354be23347c4e4e751f0ac3dbf1ca6a0e0d3b30f5d975e21284d0c498665d83"
     },
     {
       "path": "apps/api/lib/garden/gardenPackCatalogue.ts",
@@ -242,19 +242,19 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "ae2ac14c111ff01bb7002bf0917d1757a78948f6cbd777d630412df8e94c98b6"
+      "sha256": "3e7f412dd8bc641242706053e91c8bd6f080412c6b38da95816f85a36fee1f72"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
-      "sha256": "2a93e01e1822d69aca7fbdf733342a3d22b026a423dcbfafffe8c55256d6f20f"
+      "sha256": "17ab0bf238d3448d2b403050d0638e0ea1bd8a98cf005639ca47e239f9be3656"
     },
     {
       "path": "docs/autumn-arrangements-2026/harvest-corner.json",
-      "sha256": "85a5144f4ec1bd44a18aee10b8d156fcfd7ca827fcf01d243c80cd87914cea1b"
+      "sha256": "f426a2dbe32155120091a0afc43745126f8339a7370b931cfd470eb349291ebe"
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "c7f5a6ae18de15e5d843915c4813290b62ebc0c4c2258123d9c6054c717e18d4"
+      "sha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "8d7806aa1894025c4835c172a2961a3ba959c94d198ec7a9da53a64eb95640e2"
+      "sha256": "92b6db9536df26ec0cfe7dfcbaf7bb34f1b6cdbfade5b258f2dfaf692997aa2c"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",

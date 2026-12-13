@@ -604,7 +604,11 @@ def restyle_tree():
     to_local = Matrix.Diagonal((1 / 0.125, 1 / 0.125, 1 / 0.5, 1.0)) @ Matrix.Translation(
         (0.0, 0.0, -0.5)
     )
-    to_world = to_local.inverted()
+    # Leave room for the lobes and idle motion inside the tile's 0.45 radius.
+    # Narrow the crown and its limbs together so the last leaves still cover
+    # the tips. Keep the trunk, ground contact and all heights unchanged.
+    crown_scale = 0.76
+    crown_to_local = to_local @ Matrix.Diagonal((crown_scale, crown_scale, 1.0, 1.0))
     bm = bmesh.new()
 
     # A tapered trunk with a flared root and a rounded top, in rings so its
@@ -627,7 +631,7 @@ def restyle_tree():
     canopy = add_lobed_blob(
         bm,
         (0.0, 0.0, 1.3),
-        (0.5, 0.5, 0.45),
+        (0.5 * crown_scale, 0.5 * crown_scale, 0.45),
         TREE_CROWN_LOBES,
         floor=0.92,
         sharpness=10,
@@ -639,7 +643,6 @@ def restyle_tree():
     assign(core, 2)
 
     bmesh.ops.transform(bm, matrix=to_local, verts=bm.verts)
-    del to_world
     replace_mesh(obj, bm)
 
     for object_name, blobs in TREE_AUTUMN_STAGES.items():
@@ -656,7 +659,7 @@ def restyle_tree():
                 floor=floor,
             )
             assign(faces, 0)
-        bmesh.ops.transform(bm, matrix=to_local, verts=bm.verts)
+        bmesh.ops.transform(bm, matrix=crown_to_local, verts=bm.verts)
         replace_mesh(stage, bm)
         stage.modifiers.clear()
 
@@ -676,7 +679,7 @@ def restyle_tree():
             add_limb(bm, points, radii, uv_density=TEXTURE_DENSITY),
             0,
         )
-    bmesh.ops.transform(bm, matrix=to_local, verts=bm.verts)
+    bmesh.ops.transform(bm, matrix=crown_to_local, verts=bm.verts)
     replace_mesh(branches, bm)
 
 

@@ -1292,7 +1292,7 @@ improvements below to follow-ups under #5933.
 - 1: the full party style ships.
 - 3: new assets follow the shape rules in [GAME_ART.md](../GAME_ART.md).
 - 2 and 5, timber and shared wood, settled in #5919. See [Timber](../GAME_ART.md#timber).
-- 6, oversized props: #5920.
+- 6, oversized props: resolved in #5920.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
 - 10, advent pine snow: done in #5917.
@@ -1315,11 +1315,11 @@ improvements below to follow-ups under #5933.
 5. Shared timber uses roughness 0.55. The bridge and bench use the walkway
    peg colour for deep wood, lifting its sunlit value from 0.49 to 0.61.
    The dog house shares the plank and trim colours with other homes.
-6. Oversized props: the watering can is about 1.07 × 0.40 in the game (the
-   galvanised can of 2026-12-01; the can before it was 1.25 × 0.39), and
-   the tree (1.12) and pine (1.09) canopies are wider than the 0.9 × 0.9 of a
-   1×1 prop. All three are purchased or placed items. Shrink them, or allow
-   these overhangs?
+6. The watering can and both tree canopies fit the 0.9 × 0.9 limit for a
+   1×1 prop. The centred can reaches 0.44 units from the pivot. The round
+   tree and pine each reach at most 0.434 units, including the lobes.
+   The round tree's autumn crowns and limbs narrow together, and the Advent
+   decorations follow the narrower pine tiers.
 7. Night grade: where tops fill the frame, as in the dense garden, night
    reads as midday at about 0.8 of its value, with blue-violet only on shaded
    sides and in the sky. A stronger grade on the tops would conflict with
