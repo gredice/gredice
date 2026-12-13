@@ -34,3 +34,16 @@ test('keeps global precipitation on the character camera and local magic snow on
         '[7,0,9]',
     );
 });
+
+test('rain and both snow fields match every zoom step before rendering', async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const fixture = await mount(<PrecipitationCameraFollowFixture />);
+    await expect(fixture).toHaveAttribute('data-zoom', '100');
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(fixture).toHaveAttribute('data-zoom', '280');
+    await expect(fixture).toHaveAttribute('data-intermediate-zoom', 'true');
+    await expect(fixture).toHaveAttribute('data-stale-frames', '0');
+});

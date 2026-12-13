@@ -3,7 +3,7 @@ import { useSceneTimeInvalidation } from '../scene/SceneTime';
 import { SnowDiscs } from '../scene/Snow/SnowDiscs';
 import { SnowIconFlakes } from '../scene/Snow/SnowIconFlakes';
 import {
-    type LocalSnowFieldView,
+    type LocalSnowCamera,
     useLocalSnowField,
 } from '../scene/Snow/useLocalSnowField';
 import type { ResolvedWeatherRoles } from '../scene/weather/weatherRoles';
@@ -27,8 +27,7 @@ export type MagicSnowFrame = {
         | 'iconFlakeGlint'
         | 'iconFlakeRim'
     >;
-    /** Null in the avatar (perspective) views. */
-    view: LocalSnowFieldView | null;
+    camera: LocalSnowCamera;
 };
 
 /**

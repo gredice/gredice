@@ -1228,11 +1228,17 @@ through `rigidFaunaDetails`. Keep independently posed parts, primary
 shadow casters and parts eligible for geometry simplification separate.
 
 `GameCameraRig` publishes its camera snapshot at priority 1, before the
-ordinary updates. Weather layers read one cached projection for that
+ordinary updates. Use `useCameraSnapshot` for reactive selectors or
+`useCameraSnapshots` for synchronous reads and subscriptions. Each game
+has its own snapshot store so pan and zoom skip unrelated game state
+subscribers. Weather layers read one cached projection for that
 snapshot. A pan moves the sky, mist and wind props in the frame that draws
-them. Components that size or orient particles subscribe to the field
-dimensions and axes, so a change of position alone leaves them mounted
-with the same inputs. The opt-in weather inspector still tracks every move.
+them. Rain and snow write field uniforms on mount and synchronously on
+zoom or a change of axes. A pan leaves their inputs alone. Clouds and
+their shadows share a drift direction. When the camera turns, the shadow
+field projects the garden's cached spread onto the new axes. Neither resizing
+particles nor moving through a clear sky needs a React commit for each
+zoom step. The opt-in weather inspector still tracks every move.
 
 A scene behind interactive UI can set `gpuFramePacing`. The driver then
 holds each frame until a WebGL 2 fence shows the GPU has finished the

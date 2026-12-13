@@ -9,6 +9,7 @@ import {
 } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useCameraSnapshot } from '../../../packages/game/src/controls/cameraSnapshots';
 import { GameHud } from '../../../packages/game/src/GameHud';
 import { GameScene } from '../../../packages/game/src/GameScene';
 import { currentAccountKeys } from '../../../packages/game/src/hooks/useCurrentAccount';
@@ -120,7 +121,7 @@ function bedScreenOffset(position: Vector, target: Vector, zoom: number) {
 function CloseupFrameProbe() {
     const frame = useRaisedBedCloseupFrame();
     const settled = useGameState((state) => state.closeupCameraSettled);
-    const camera = useGameState((state) => state.gameCameraSnapshot);
+    const camera = useCameraSnapshot((snapshot) => snapshot);
     const bedOffset = useMemo(
         () =>
             camera

@@ -11,10 +11,7 @@ import {
     type BlockEditingSlice,
     createBlockEditingSlice,
 } from './blockOptions/blockEditingState';
-import type {
-    GameCameraRigApi,
-    GameCameraSnapshot,
-} from './controls/GameCameraRigApi';
+import type { GameCameraRigApi } from './controls/GameCameraRigApi';
 import { createLeafRakingController } from './cosmeticLeafRaking/leafRaking';
 import {
     type ActiveDragPreviewTarget,
@@ -676,8 +673,6 @@ export type GameState = {
     // World
     gameCamera: GameCameraRigApi | null;
     setGameCamera: (ref: GameCameraRigApi | null) => void;
-    gameCameraSnapshot: GameCameraSnapshot | null;
-    setGameCameraSnapshot: (snapshot: GameCameraSnapshot) => void;
     worldRotation: number;
     worldRotate: (direction: 'cw' | 'ccw') => void;
     setWorldRotation: (worldRotation: number) => void;
@@ -1406,9 +1401,6 @@ export function createGameState({
         isDragging: false,
         gameCamera: null,
         setGameCamera: (ref) => set({ gameCamera: ref }),
-        gameCameraSnapshot: null,
-        setGameCameraSnapshot: (gameCameraSnapshot) =>
-            set({ gameCameraSnapshot }),
         worldRotation: 0,
         worldRotate: (direction) =>
             set((state) => ({

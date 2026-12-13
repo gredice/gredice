@@ -372,6 +372,12 @@ checked the new scheduler and four changed renderer inputs. All 75 images
 matched the archived files and all six capture records matched apart from
 Git provenance. The original approvals and publication status are unchanged.
 
+The [camera and weather comparison](autumn-starter-pack-review-2026/camera-weather-input-check-2026-12-13.json)
+checked three updated inputs and added the camera snapshot and cloud drift
+modules to the tracked inputs. All 75 images were byte-identical to the
+archive. The six records differed only in Git provenance. Review and
+publication status remain unchanged.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

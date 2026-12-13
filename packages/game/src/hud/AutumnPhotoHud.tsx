@@ -7,6 +7,7 @@ import { cx } from '@gredice/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCameraSnapshot } from '../controls/cameraSnapshots';
 import { createGardenPhotoScene } from '../gardenPhotoScene';
 import { resolveExplicitGarden } from '../hooks/gardenSelection';
 import {
@@ -46,8 +47,8 @@ export function AutumnPhotoHud() {
     );
     const { data: account } = useCurrentAccount(authenticated && !localSandbox);
     // Closing cancels the capture. Only an open photo can go stale on a pan.
-    const cameraVersion = useGameState((state) =>
-        open ? state.gameCameraSnapshot?.version : undefined,
+    const cameraVersion = useCameraSnapshot((snapshot) =>
+        open ? snapshot?.version : undefined,
     );
     const freezeTime = useGameState((state) => state.freezeTime);
     const winterMode = useGameState((state) => state.winterMode);

@@ -22,7 +22,6 @@ import {
 import { isWebGpuRenderer } from '../../sceneRenderer';
 import {
     isWeatherLayerHidden,
-    useWeatherField,
     useWeatherFrame,
     type WeatherFrame,
 } from '../WeatherFrameContext';
@@ -46,7 +45,6 @@ import {
     createCloudBandMaterial,
     createCloudBandUniforms,
 } from './cloudBandMaterial';
-import { resolveWeatherCloudDrift } from './cloudDrift';
 import { createNativeCloudBandData } from './nativeCloudBand';
 import { getSkyCloudGlowUniforms } from './skyCloudMaterial';
 import {
@@ -174,12 +172,6 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
 
     const frameRef = useRef(frame);
     frameRef.current = frame;
-    // The drift the cloud shadows share: px per second along screen x.
-    const field = useWeatherField(frame);
-    const drift = resolveWeatherCloudDrift(
-        frame,
-        field?.basis.right,
-    ).bandPxPerSecond;
     const travel = useMemo(createCloudDriftTravel, []);
     const motionState = useRef({
         presence: new Float32Array(bandCloudCapacity),
@@ -224,8 +216,25 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
 
     useSceneFrame((_, delta) => {
         const current = frameRef.current;
-        const sky = current.readProjection().skyLayout;
         const [skyPass, overPass] = passes;
+        const seconds = timeUniform.value;
+        const travelPx = stepCloudDriftTravel(
+            travel,
+            seconds,
+            current.readCloudDrift().bandPxPerSecond,
+            frozen,
+        );
+        // Keep travel in sync with the shadows, but once the last cloud
+        // and haze have faded, a clear sky needs no garden projection.
+        if (
+            cover === 0 &&
+            !settlingRef.current &&
+            !skyPass.mesh.visible &&
+            !overPass.mesh.visible
+        ) {
+            return;
+        }
+        const sky = current.readProjection().skyLayout;
         if (!sky) {
             skyPass.mesh.visible = false;
             overPass.mesh.visible = false;
@@ -233,7 +242,6 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
         }
         const band = sky.cloudBand;
         const { amounts, reducedMotion, roles } = current;
-        const seconds = timeUniform.value;
         const motion = reducedMotion ? 0 : 1;
         const step = { frozen, reducedMotion };
 
@@ -272,7 +280,6 @@ function CloudBand({ frame }: { frame: WeatherFrame }) {
         uniforms.uDeckGrow.value = state.deck;
         // Drift: the band's travel along screen x, the way the cloud
         // shadows go. The deck samples x + scroll, so it scrolls back.
-        const travelPx = stepCloudDriftTravel(travel, seconds, drift, frozen);
         uniforms.uDeckScroll.value = -travelPx;
 
         // Haze toward the cloud tone at the top of the sky.

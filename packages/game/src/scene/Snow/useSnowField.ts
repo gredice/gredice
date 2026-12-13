@@ -5,10 +5,7 @@ import { useLayoutEffect, useMemo } from 'react';
 import { type IUniform, Vector2, Vector3 } from 'three';
 import { useSceneTimeUniform } from '../SceneTime';
 import { useSceneFrameJob } from '../useSceneFrameJob';
-import {
-    useWeatherField,
-    type WeatherFrame,
-} from '../weather/WeatherFrameContext';
+import type { WeatherFrame } from '../weather/WeatherFrameContext';
 import { resolveSnowDrift, resolveWindVector } from '../weather/windClass';
 import {
     advanceSnowFieldMotion,
@@ -175,34 +172,39 @@ export function useSnowField(frame: WeatherFrame) {
         velocityZ: drift * wind.z,
     });
 
-    const view = useWeatherField(frame);
-    const geometry = useMemo(() => resolveSnowFieldGeometry(view), [view]);
-
-    useLayoutEffect(() => {
-        writeSnowFieldGeometry(uniforms, geometry);
-        if (view) {
-            const { forward, right } = view.basis;
-            writeHorizontalAxes(
-                right.x,
-                right.z,
-                forward.x,
-                forward.z,
-                uniforms.uAxisRight.value,
-                uniforms.uAxisDepth.value,
-            );
-        } else {
-            camera.updateMatrixWorld();
-            writeCameraAxes(
-                camera.matrixWorld.elements,
-                uniforms.uAxisRight.value,
-                uniforms.uAxisDepth.value,
-            );
-        }
-    }, [camera, geometry, uniforms, view]);
+    const weatherCamera = frame.camera;
+    useLayoutEffect(
+        () =>
+            weatherCamera.observeField((view) => {
+                writeSnowFieldGeometry(
+                    uniforms,
+                    resolveSnowFieldGeometry(view),
+                );
+                if (view) {
+                    const { forward, right } = view.basis;
+                    writeHorizontalAxes(
+                        right.x,
+                        right.z,
+                        forward.x,
+                        forward.z,
+                        uniforms.uAxisRight.value,
+                        uniforms.uAxisDepth.value,
+                    );
+                } else {
+                    camera.updateMatrixWorld();
+                    writeCameraAxes(
+                        camera.matrixWorld.elements,
+                        uniforms.uAxisRight.value,
+                        uniforms.uAxisDepth.value,
+                    );
+                }
+            }),
+        [camera, uniforms, weatherCamera],
+    );
 
     // The avatar camera moves without a new orthographic view, so its axes
     // follow it on each rendered frame (snowfall already renders each frame).
-    const avatar = geometry.perspective;
+    const avatar = frame.cameraMode === 'avatar';
     useSceneFrameJob(
         ({ camera: activeCamera }) => {
             if (!avatar) {

@@ -13,26 +13,16 @@ import type { Stack } from '../../../types/Stack';
 import { updateGameProfileMetadata } from '../../gameProfileMetadata';
 import { RainDropField } from '../../Rain/Drops';
 import {
-    rainDropLook,
     resolveRainDropFallSpeed,
-    resolveRainDropMotion,
     resolveRainDropOpacity,
     resolveRainDropSizePx,
     resolveRainSplashCount,
     resolveRainSplashOpacity,
 } from '../../Rain/rainParticles';
 import { useSceneRenderRequest } from '../../SceneTime';
-import {
-    isWeatherLayerHidden,
-    useWeatherField,
-    useWeatherFrame,
-} from '../WeatherFrameContext';
+import { isWeatherLayerHidden, useWeatherFrame } from '../WeatherFrameContext';
 import { resolveRainDropCount } from '../weatherTierCaps';
-import {
-    resolveRainSlant,
-    resolveWindScreenSide,
-    resolveWindVector,
-} from '../windClass';
+import { resolveRainSlant } from '../windClass';
 
 /** Height of the terrain tops the cloud base is measured from. */
 const rainGroundY = 0.4;
@@ -59,31 +49,13 @@ export function RainLayer({
     const requestRender = useSceneRenderRequest();
     const hidden = isWeatherLayerHidden(frame, 'rain');
     const { amounts, caps, reducedMotion, roles, viewAreaScale } = frame;
-    const view = useWeatherField(frame);
     const rainy = amounts.rainy;
 
     const dropCount = hidden
         ? 0
         : resolveRainDropCount(caps, rainy, viewAreaScale);
     const fallSpeed = resolveRainDropFallSpeed(rainy, reducedMotion);
-    // Rain slants sideways on screen, toward the side the wind blows to
-    // (the side the clouds and their shadows drift to).
-    const wind = resolveWindVector(amounts.windDirection);
-    const basis = view?.basis;
-    const windSide = basis ? resolveWindScreenSide(wind, basis.right) : 1;
-    const slant = resolveRainSlant(amounts.windClass, reducedMotion) * windSide;
-    // The avatar views have no orthographic view: the shader then fills a
-    // box in front of the camera (`rainAvatarField`), and so does the
-    // motion here, in world units per second.
-    const motion = resolveRainDropMotion({
-        avatar: frame.cameraMode === 'avatar',
-        fallSpeed,
-        halfHeight: view?.halfHeight ?? 4,
-        halfWidth: view?.halfWidth ?? 7,
-        pixelsPerUnit:
-            view?.pixelsPerUnit ?? rainDropLook.referencePixelsPerUnit,
-        slant,
-    });
+    const slant = resolveRainSlant(amounts.windClass, reducedMotion);
     const size = resolveRainDropSizePx(rainy);
     const opacity = resolveRainDropOpacity(rainy);
     const splashCount = hidden
@@ -124,16 +96,18 @@ export function RainLayer({
                     coreWidthPx={size.coreWidthPx}
                     count={dropCount}
                     fallSpeed={fallSpeed}
-                    fallVelocity={motion.fallVelocity}
+                    motion={{
+                        camera: frame.camera,
+                        slant,
+                        windDirection: amounts.windDirection,
+                    }}
                     groundY={rainGroundY}
                     head={roles.rainHead}
                     lengthPx={size.lengthPx}
                     opacity={opacity}
                     quadWidthPx={size.quadWidthPx}
-                    slant={slant}
                     tail={roles.rainTail}
                     viewHeightPx={viewHeightPx}
-                    windVelocity={motion.windVelocity}
                 />
             ) : null}
             {splashCount > 0 ? (

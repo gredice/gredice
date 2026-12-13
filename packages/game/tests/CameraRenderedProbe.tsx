@@ -1,9 +1,10 @@
 import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import { OrthographicCamera, Vector3 } from 'three';
+import { useCameraSnapshots } from '../src/controls/cameraSnapshots';
 import type { GameCameraSnapshot } from '../src/controls/GameCameraRigApi';
 import { readGameProfileMetadata } from '../src/scene/gameProfileMetadata';
-import { useGameState, useGameStateStore } from '../src/useGameState';
+import { useGameState } from '../src/useGameState';
 import type { CameraRenderedWitness } from './cameraRenderedState';
 
 function hasCurrentCameraMatrices(
@@ -36,7 +37,7 @@ function hasCurrentCameraMatrices(
 export function CameraRenderedProbe() {
     const gl = useThree((state) => state.gl);
     const gameCamera = useGameState((state) => state.gameCamera);
-    const gameStore = useGameStateStore();
+    const snapshots = useCameraSnapshots();
     const counters = useRef<ReturnType<CameraRenderedWitness['snapshot']>>({
         frames: 0,
         cameraChangeRequests: 0,
@@ -59,7 +60,7 @@ export function CameraRenderedProbe() {
                 false;
             const targetFramesPerSecond = runtime?.targetFramesPerSecond;
             const cameraSnapshot = gameCamera?.getSnapshot() ?? null;
-            const publishedCamera = gameStore.getState().gameCameraSnapshot;
+            const publishedCamera = snapshots.getState();
             const currentMatrices = hasCurrentCameraMatrices(
                 args[1],
                 publishedCamera,
@@ -110,7 +111,7 @@ export function CameraRenderedProbe() {
             gl.render = render;
             delete window.cameraRenderedWitness;
         };
-    }, [gameCamera, gameStore, gl]);
+    }, [gameCamera, snapshots, gl]);
 
     return (
         <>
@@ -122,13 +123,13 @@ export function CameraRenderedProbe() {
                     counters.current.shadowSubmissions += 1;
                     if (
                         JSON.stringify(gameCamera?.getSnapshot() ?? null) !==
-                        JSON.stringify(gameStore.getState().gameCameraSnapshot)
+                        JSON.stringify(snapshots.getState())
                     )
                         counters.current.snapshotMismatches += 1;
                     if (
                         !hasCurrentCameraMatrices(
                             gameCamera?.getCamera(),
-                            gameStore.getState().gameCameraSnapshot,
+                            snapshots.getState(),
                         )
                     )
                         counters.current.matrixMismatches += 1;

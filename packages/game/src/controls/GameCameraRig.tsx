@@ -26,6 +26,7 @@ import {
     findRaisedBedByBlockId,
     getRaisedBedFootprintSegments,
 } from '../utils/raisedBedBlocks';
+import { useCameraSnapshots } from './cameraSnapshots';
 import {
     applyCursorAnchoredZoom,
     createCursorAnchoredZoomScratch,
@@ -390,9 +391,7 @@ export function GameCameraRig({
     } = useCameraInteractionPerformance(interactionPerformanceQualityTier);
     const isOrthographicCamera = camera instanceof OrthographicCamera;
     const setGameCamera = useGameState((state) => state.setGameCamera);
-    const setGameCameraSnapshot = useGameState(
-        (state) => state.setGameCameraSnapshot,
-    );
+    const snapshots = useCameraSnapshots();
     const setCloseupCameraActive = useGameState(
         (state) => state.setCloseupCameraActive,
     );
@@ -561,11 +560,11 @@ export function GameCameraRig({
             zoom: camera.zoom,
         });
         getCameraFrame(camera, cameraViewport, snapshot.target);
-        setGameCameraSnapshot(snapshot);
+        snapshots.setState(snapshot, true);
         for (const listener of cameraListenersRef.current) {
             listener(snapshot);
         }
-    }, [camera, cameraViewport, isOrthographicCamera, setGameCameraSnapshot]);
+    }, [camera, cameraViewport, isOrthographicCamera, snapshots]);
 
     const publishSnapshot = useCallback(() => {
         if (!isOrthographicCamera) {
