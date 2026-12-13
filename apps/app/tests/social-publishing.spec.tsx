@@ -382,7 +382,10 @@ test('pending posts can be rescheduled or canceled with confirmation', async ({
 }) => {
     await page.setViewportSize({ width: 390, height: 850 });
     await mount(<SocialPublishingStory mode="queue" />);
-    const open = page.getByRole('button', { name: 'Opcije objave' }).first();
+    const open = page
+        .getByRole('listitem')
+        .filter({ hasText: 'Kako pripremamo gredice za zimu?' })
+        .getByRole('button', { name: 'Opcije objave' });
     await open.click();
     await page.getByRole('menuitem', { name: 'Otkaži objavu' }).click();
     const confirm = page.getByRole('alertdialog');
@@ -402,6 +405,7 @@ test('pending posts can be rescheduled or canceled with confirmation', async ({
             ),
         }),
     );
+    await expect(dialog).toBeHidden();
     await open.click();
     await page.getByRole('menuitem', { name: 'Otkaži objavu' }).click();
     await confirm.getByRole('button', { name: 'Otkaži objavu' }).click();

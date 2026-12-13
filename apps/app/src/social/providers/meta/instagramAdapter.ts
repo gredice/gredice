@@ -1,8 +1,15 @@
 import 'server-only';
+import { setTimeout as delay } from 'node:timers/promises';
 import { tryBufferPublish } from '../buffer/bufferPublishing';
 
 import { readSocialProviderRuntimeConfig } from '../config';
-import { type FetchLike, invalidRequest, providerDisabled } from '../http';
+import {
+    type FetchLike,
+    getString,
+    invalidRequest,
+    providerDisabled,
+    providerUnavailable,
+} from '../http';
 import type {
     SocialPostInput,
     SocialProviderAdapter,
@@ -14,6 +21,7 @@ import {
     getMetaPermalink,
     normalizeMetaPublishResult,
     postMetaForm,
+    readMetaObject,
     readMetaProviderCredentials,
 } from './metaGraph';
 
@@ -62,6 +70,12 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
             baseUrl,
         );
         if (!container.ok) return container;
+        const processingError = await this.waitForContainer(
+            baseUrl,
+            container.containerId,
+            credentials.accessToken,
+        );
+        if (processingError) return processingError;
 
         const publishPayload = await postMetaForm({
             provider: this.name,
@@ -77,7 +91,6 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
         const providerPostId = getMetaCreatedId(publishPayload);
         const permalink = providerPostId
             ? await getMetaPermalink({
-                  provider: this.name,
                   fetchImpl: this.fetchImpl,
                   baseUrl,
                   objectId: providerPostId,
@@ -95,6 +108,34 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
                 graphVersion: credentials.graphVersion,
             },
         });
+    }
+
+    // Poll only the read endpoint. Never retry a publish request, including
+    // after an ambiguous response from Meta.
+    private async waitForContainer(
+        baseUrl: string,
+        id: string,
+        accessToken: string,
+    ) {
+        const url = `${baseUrl}/${encodeURIComponent(id)}?fields=status_code`;
+        for (const wait of [0, 1000, 3000, 8000, 18000]) {
+            if (wait) await delay(wait);
+            const payload = await readMetaObject(
+                this.fetchImpl,
+                url,
+                accessToken,
+            );
+            const status = getString(payload, 'status_code');
+            if (status === 'FINISHED') return null;
+            if (status === 'ERROR' || status === 'EXPIRED')
+                return invalidRequest(
+                    'Instagram nije mogao obraditi medij. Provjeri format i dostupnost datoteke.',
+                );
+            if (status !== 'IN_PROGRESS') break;
+        }
+        return providerUnavailable(
+            'Instagram nije potvrdio završetak obrade medija.',
+        );
     }
 
     private async createContainer(
@@ -122,14 +163,14 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
             access_token: credentials.accessToken,
         });
         const caption = input.body || input.title;
-        if (caption) params.set('caption', caption);
+        if (caption && input.postType !== 'story')
+            params.set('caption', caption);
 
         if (input.postType === 'story') {
             params.set('media_type', 'STORIES');
-        } else if (input.postType === 'reel') {
+        } else if (input.postType === 'reel' || input.postType === 'video') {
             params.set('media_type', 'REELS');
-        } else if (input.postType === 'video') {
-            params.set('media_type', 'VIDEO');
+            params.set('share_to_feed', 'true');
         }
 
         if (media.type === 'video' || input.postType === 'reel') {
@@ -166,9 +207,9 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
         baseUrl: string,
     ): Promise<{ ok: true; containerId: string } | SocialPublishError> {
         const mediaUrls = input.mediaUrls ?? [];
-        if (mediaUrls.length < 2) {
+        if (mediaUrls.length < 2 || mediaUrls.length > 10) {
             return invalidRequest(
-                'Instagram carousel publishing requires at least two media URLs.',
+                'Instagram carousel publishing requires two to ten media URLs.',
             );
         }
 
@@ -203,6 +244,16 @@ export class InstagramProviderAdapter implements SocialProviderAdapter {
                 };
             }
             childContainerIds.push(childContainerId);
+        }
+
+        // A carousel cannot be assembled while a child video is processing.
+        const childErrors = await Promise.all(
+            childContainerIds.map((id) =>
+                this.waitForContainer(baseUrl, id, credentials.accessToken),
+            ),
+        );
+        for (const error of childErrors) {
+            if (error) return error;
         }
 
         const params = new URLSearchParams({

@@ -12,8 +12,10 @@ reference and external ID are record labels only.
 
 **Provjeri postavke poslužitelja** checks the enabled flag, credentials and
 permitted destinations without saving or publishing. It flags shared credentials
-and TikTok Direct Post's self-only mode. Only Buffer also performs a read-only
-channel lookup. No setup check tests media upload or publish permissions.
+and TikTok Direct Post's self-only mode. Buffer checks channel connectivity.
+For direct Meta accounts, the server checks the default destination or the
+first permitted destination if no default was entered. These checks do not
+upload media, schedule posts or publish content.
 
 The forms live in `apps/app/app/admin/settings/integrations/social`. Maintain
 the Croatian guidance in `apps/app/src/social/providers/setupGuide.ts`, the
@@ -54,6 +56,36 @@ provider-level key. Keep `ALLOWED_DESTINATIONS` narrow.
 | WhatsApp | Cloud API Messages | `ACCESS_TOKEN`, `PHONE_NUMBER_ID` |
 
 See `apps/app/.env.example` for the complete checked-in variable list.
+
+## Switching Facebook and Instagram from Buffer to Meta
+
+1. Check both publishing queues for pending posts. Existing posts can refer
+   to a Buffer channel even after the account changes. Keep the original
+   channel IDs for rollback and leave the channels connected in Buffer.
+2. Use a Page token with `pages_read_engagement` and `pages_manage_posts`
+   for Facebook. For a linked Instagram professional account, grant
+   `instagram_basic`, `instagram_content_publish` and `pages_read_engagement`.
+   Check the token's Page ID, scopes and expiry in Meta's Access Token Debugger.
+3. Use each existing account prefix. Store `ACCESS_TOKEN` as a server secret,
+   set `PUBLISH_VIA=direct` and restrict `ALLOWED_DESTINATIONS` to the numeric
+   Page ID for Facebook or the linked professional account ID for Instagram.
+   Update `DEFAULT_DESTINATION` if set. Keep the TikTok route and Buffer keys
+   unchanged. An explicit direct route ignores the Buffer key.
+4. Deploy the settings, then edit each existing account. Choose **Izravno putem
+   Mete**, enter the matching ID and run **Provjeri postavke poslužitelja**.
+   Facebook must return that same Page ID and `can_post=true`. Instagram must
+   return a publishing quota with capacity remaining. Save, reopen and repeat
+   the check. Individual uploads and publication can still fail.
+5. To revert, restore the original `buffer:<channel-id>` destinations and
+   `PUBLISH_VIA=buffer` on the server and use **Putem Buffera** on the same
+   accounts. Check delivery before retrying any pending post.
+
+Instagram sends feed videos as Reels shared to the feed. Gredice waits for
+media processing before publishing, including each carousel item. If the
+bounded status checks time out, verify delivery before retrying. Facebook
+uses separate Story and Reel endpoints. A successful upload alone does not
+count as a submission. Confirm final delivery on the Page when the status
+is **Poslano**.
 
 ## Instagram and Facebook through Buffer
 

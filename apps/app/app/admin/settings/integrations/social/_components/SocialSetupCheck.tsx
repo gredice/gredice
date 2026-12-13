@@ -10,12 +10,14 @@ export function SocialSetupCheck({
     destination,
     allowed,
     canCheck,
+    directMeta,
 }: {
     provider: SocialProvider;
     accountKey: string;
     destination: string;
     allowed: string;
     canCheck: boolean;
+    directMeta: boolean;
 }) {
     const [pending, start] = useTransition();
     const [check, setCheck] =
@@ -24,7 +26,8 @@ export function SocialSetupCheck({
         check?.enabled &&
         !check.missing.length &&
         check.destinations !== 'blocked' &&
-        (check.method !== 'buffer' || check.buffer?.ok);
+        (check.method !== 'buffer' || check.buffer?.ok) &&
+        (!directMeta || check.meta?.ok);
     function verify() {
         start(async () => {
             try {
@@ -44,12 +47,24 @@ export function SocialSetupCheck({
     return (
         <div className="space-y-2 border-t pt-4">
             <p className="text-muted-foreground">
-                {provider === 'tiktok' ||
-                provider === 'instagram' ||
-                provider === 'facebook'
-                    ? 'Ako je Buffer postavljen, provjerit ćemo povezanost kanala bez prijenosa medija ili slanja objave. Dozvola za objavu provjerava se tek pri slanju.'
-                    : 'Gredice provjeravaju postavke poslužitelja bez slanja objave ili poruke. Valjanost tokena i dozvole na platformi provjeravaju se tek pri slanju.'}
+                {directMeta
+                    ? provider === 'facebook'
+                        ? 'Provjerit ćemo pripada li token odabranoj stranici i dopušta li Facebook objavljivanje. Nećemo poslati objavu.'
+                        : 'Provjerit ćemo pristup Instagram računu i limit objava bez prijenosa medija ili slanja objave.'
+                    : provider === 'tiktok' ||
+                        provider === 'instagram' ||
+                        provider === 'facebook'
+                      ? 'Ako je Buffer postavljen, provjerit ćemo povezanost kanala bez prijenosa medija ili slanja objave. Dozvola za objavu provjerava se tek pri slanju.'
+                      : 'Gredice provjeravaju postavke poslužitelja bez slanja objave ili poruke. Valjanost tokena i dozvole na platformi provjeravaju se tek pri slanju.'}
             </p>
+            {directMeta &&
+                allowed.split(/[,\n]/).filter((value) => value.trim()).length >
+                    1 && (
+                    <p className="text-muted-foreground">
+                        Meta provjerava samo zadano odredište. Ako nije
+                        odabrano, provjerava prvo s popisa.
+                    </p>
+                )}
             <Button
                 type="button"
                 variant="outlined"
@@ -133,6 +148,7 @@ export function SocialSetupCheck({
                                 <li>Poslužitelj nema ograničenja odredišta.</li>
                             )}
                             {check.buffer && <li>{check.buffer.message}</li>}
+                            {check.meta && <li>{check.meta.message}</li>}
                             {provider === 'tiktok' &&
                                 check.method === 'direct' &&
                                 !check.missing.length && (

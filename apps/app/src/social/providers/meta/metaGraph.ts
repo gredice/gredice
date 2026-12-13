@@ -4,11 +4,13 @@ import {
     readSocialProviderEnv,
     readSocialProviderRuntimeConfig,
     resolveConfiguredDestination,
+    type SocialProviderEnvOptions,
 } from '../config';
 import {
     type FetchLike,
     getNestedString,
     getString,
+    invalidDestination,
     mapHttpProviderError,
     providerDisabled,
     readJsonResponse,
@@ -24,6 +26,19 @@ export type MetaProviderCredentials = {
     graphVersion: string;
     destination: string;
 };
+
+export function metaGraphVersion(
+    provider: SocialProviderName,
+    options: SocialProviderEnvOptions,
+) {
+    return (
+        readSocialProviderEnv(provider, 'GRAPH_VERSION', options) ||
+        readSocialProviderEnv('facebook', 'GRAPH_VERSION', {
+            env: options.env,
+        }) ||
+        'v24.0'
+    );
+}
 
 export function readMetaProviderCredentials({
     provider,
@@ -52,6 +67,13 @@ export function readMetaProviderCredentials({
             retriable: false,
         };
     }
+    if (
+        (provider === 'facebook' || provider === 'instagram') &&
+        !/^\d+$/.test(resolvedDestination.destination)
+    )
+        return invalidDestination(
+            'Za izravno slanje upotrijebi brojčani ID odredišta iz Mete.',
+        );
 
     const accessToken = readSocialProviderEnv(provider, 'ACCESS_TOKEN', {
         providerAccountKey,
@@ -68,12 +90,7 @@ export function readMetaProviderCredentials({
     return {
         accessToken,
         destination: resolvedDestination.destination,
-        graphVersion:
-            readSocialProviderEnv(provider, 'GRAPH_VERSION', {
-                providerAccountKey,
-            }) ||
-            readSocialProviderEnv('facebook', 'GRAPH_VERSION') ||
-            'v24.0',
+        graphVersion: metaGraphVersion(provider, { providerAccountKey }),
     };
 }
 
@@ -92,6 +109,7 @@ export async function postMetaForm({
     try {
         response = await fetchImpl(url, {
             method: 'POST',
+            redirect: 'error',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
             },
@@ -117,34 +135,44 @@ export async function postMetaForm({
     return payload;
 }
 
+export async function readMetaObject(
+    fetchImpl: FetchLike,
+    url: string,
+    accessToken: string,
+) {
+    try {
+        const response = await fetchImpl(url, {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            cache: 'no-store',
+            redirect: 'error',
+            signal: AbortSignal.timeout(8000),
+        });
+        return response.ok ? await readJsonResponse(response) : null;
+    } catch {
+        return null;
+    }
+}
+
 export async function getMetaPermalink({
-    provider,
     fetchImpl,
     baseUrl,
     objectId,
     accessToken,
     field = 'permalink',
 }: {
-    provider: SocialProviderName;
     fetchImpl: FetchLike;
     baseUrl: string;
     objectId: string;
     accessToken: string;
     field?: 'permalink' | 'permalink_url';
 }) {
-    const url = new URL(`${baseUrl}/${objectId}`);
-    url.searchParams.set('fields', field);
-    url.searchParams.set('access_token', accessToken);
-
-    try {
-        const response = await fetchImpl(url);
-        if (!response.ok) return '';
-        const payload = await readJsonResponse(response);
-        return getString(payload, field) ?? '';
-    } catch (error) {
-        console.warn(`${provider} permalink lookup failed.`, error);
-        return '';
-    }
+    const payload = await readMetaObject(
+        fetchImpl,
+        `${baseUrl}/${encodeURIComponent(objectId)}?fields=${field}`,
+        accessToken,
+    );
+    return getString(payload, field) ?? '';
 }
 
 export function normalizeMetaPublishResult({

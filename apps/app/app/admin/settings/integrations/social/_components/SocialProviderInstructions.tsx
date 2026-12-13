@@ -31,9 +31,13 @@ export function SocialProviderInstructions({
         '',
         accountKey || 'brand-main',
     );
+    const directMeta =
+        !viaBuffer && (provider === 'facebook' || provider === 'instagram');
     const credentials = viaBuffer
         ? [['PUBLISH_VIA=buffer', 'BUFFER_API_KEY']]
-        : credentialOptions(provider);
+        : directMeta
+          ? [['PUBLISH_VIA=direct', 'ACCESS_TOKEN']]
+          : credentialOptions(provider);
     return (
         <Card className="min-w-0 space-y-4 p-4 text-sm wrap-anywhere">
             <SetupStepTitle step={3}>Provjeri postavke slanja</SetupStepTitle>
@@ -52,7 +56,13 @@ export function SocialProviderInstructions({
                 {guide.docs}
             </Button>
             <SocialSetupCheck
-                key={JSON.stringify([accountKey, destination, allowed])}
+                key={JSON.stringify([
+                    accountKey,
+                    destination,
+                    allowed,
+                    viaBuffer,
+                ])}
+                directMeta={directMeta}
                 provider={provider}
                 accountKey={accountKey}
                 destination={destination}
@@ -101,6 +111,14 @@ export function SocialProviderInstructions({
                             <code className="block">{prefix}ENABLED</code>
                         </div>
                     </div>
+                    {directMeta && (
+                        <p>
+                            U ALLOWED_DESTINATIONS upiši brojčani ID odredišta.
+                            Pri prelasku s Buffera zadrži kanal i ključ za
+                            ostale račune. Prije promjene provjeri zakazane
+                            objave.
+                        </p>
+                    )}
                     {viaBuffer && provider !== 'tiktok' && (
                         <p>
                             U ALLOWED_DESTINATIONS spremi oznaku kanala s

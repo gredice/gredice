@@ -15,6 +15,7 @@ import {
     WhatsAppProviderAdapter,
     XProviderAdapter,
 } from './index.ts';
+import { checkMetaDestination } from './meta/checkMetaDestination.ts';
 
 function jsonResponse(
     body: unknown,
@@ -72,11 +73,119 @@ test('readSocialProviderEnv prefers account-specific direct credentials', () => 
     assert.equal(accessToken, 'account-token');
 });
 
+for (const provider of ['facebook', 'instagram'] as const) {
+    const prefix = `SOCIAL_PROVIDER_${provider.toUpperCase()}_BRAND_`;
+    const options = {
+        providerAccountKey: 'brand',
+        env: {
+            [`${prefix}ACCESS_TOKEN`]: 'page-secret',
+            [`${prefix}GRAPH_VERSION`]: 'v27.0',
+            [`${prefix}ALLOWED_DESTINATIONS`]: '123',
+            [`${prefix}PUBLISH_VIA`]: 'direct',
+            [`${prefix}BUFFER_KEY_PROVIDER`]: 'tiktok',
+            SOCIAL_PROVIDER_TIKTOK_BRAND_BUFFER_API_KEY: 'buffer-secret',
+        },
+    };
+    test(`${provider} checks only the configured Graph destination without publishing or using Buffer`, async () => {
+        const calls: { url: string; init?: RequestInit }[] = [];
+        const facebook = provider === 'facebook';
+        const result = await checkMetaDestination(
+            provider,
+            '123',
+            options,
+            async (url, init) => {
+                calls.push({ url: String(url), init });
+                return jsonResponse(
+                    facebook
+                        ? { id: '123', can_post: true }
+                        : {
+                              data: [
+                                  {
+                                      quota_usage: 0,
+                                      config: { quota_total: 100 },
+                                  },
+                              ],
+                          },
+                );
+            },
+        );
+        assert.equal(result.ok, true);
+        assert.equal(calls.length, 1);
+        const { url, init } = calls[0];
+        const path = facebook
+            ? 'me?fields=id,can_post'
+            : '123/content_publishing_limit?fields=quota_usage,config';
+        assert.equal(url, `https://graph.facebook.com/v27.0/${path}`);
+        assert.equal(init?.method, 'GET');
+        assert.equal(init?.body, undefined);
+        assert.equal(init?.cache, 'no-store');
+        assert.equal(init?.redirect, 'error');
+        assert.equal(
+            new Headers(init?.headers).get('authorization'),
+            'Bearer page-secret',
+        );
+        assert.doesNotMatch(JSON.stringify(result), /secret|123/);
+    });
+
+    test(`${provider} refuses unsafe or unconfigured Meta probes before fetching`, async () => {
+        let calls = 0;
+        for (const [destination, field, value] of [
+            ['456', 'ALLOWED_DESTINATIONS', '123'],
+            ['123', 'ALLOWED_DESTINATIONS', ''],
+            ['123/feed', 'ALLOWED_DESTINATIONS', '123/feed'],
+            ['123', 'PUBLISH_VIA', 'buffer'],
+            ['123', 'ACCESS_TOKEN', ''],
+        ]) {
+            const result = await checkMetaDestination(
+                provider,
+                destination,
+                {
+                    ...options,
+                    env: { ...options.env, [prefix + field]: value },
+                },
+                async () => {
+                    calls++;
+                    return jsonResponse({});
+                },
+            );
+            assert.equal(result.ok, false);
+        }
+        assert.equal(calls, 0);
+    });
+
+    test(`${provider} fails closed on identity, permission, quota or transport errors`, async () => {
+        for (const reply of [
+            { id: '456', can_post: true },
+            { id: '123', can_post: false },
+            { id: '123' },
+            { data: [{ quota_usage: 100, config: { quota_total: 100 } }] },
+            { data: [{ quota_usage: 0 }] },
+            { error: { message: 'page-secret' } },
+            null,
+        ]) {
+            const result = await checkMetaDestination(
+                provider,
+                '123',
+                options,
+                async () => {
+                    if (!reply) throw new Error('page-secret');
+                    return jsonResponse(reply, 'error' in reply ? 403 : 200);
+                },
+            );
+            assert.equal(result.ok, false);
+            assert.doesNotMatch(JSON.stringify(result), /secret|456/);
+        }
+    });
+}
+
 test('Instagram adapter creates and publishes a media container', async () => {
     await withEnv(
         {
             SOCIAL_PROVIDER_INSTAGRAM_ENABLED: 'true',
             SOCIAL_PROVIDER_INSTAGRAM_ACCESS_TOKEN: 'ig-token',
+            SOCIAL_PROVIDER_INSTAGRAM_DEFAULT_PUBLISH_VIA: 'direct',
+            SOCIAL_PROVIDER_INSTAGRAM_DEFAULT_BUFFER_KEY_PROVIDER: 'tiktok',
+            SOCIAL_PROVIDER_TIKTOK_DEFAULT_BUFFER_API_KEY: 'buffer-secret',
             SOCIAL_PROVIDER_INSTAGRAM_DEFAULT_DESTINATION: '17841400000000000',
             SOCIAL_PROVIDER_INSTAGRAM_ALLOWED_DESTINATIONS: '17841400000000000',
         },
@@ -85,6 +194,9 @@ test('Instagram adapter creates and publishes a media container', async () => {
             const adapter = new InstagramProviderAdapter(async (url) => {
                 const requestUrl = url.toString();
                 calls.push(requestUrl);
+                if (requestUrl.includes('/ig_container_1')) {
+                    return jsonResponse({ status_code: 'FINISHED' });
+                }
                 if (requestUrl.includes('/media_publish')) {
                     return jsonResponse({ id: 'ig_media_1' });
                 }
@@ -113,7 +225,12 @@ test('Instagram adapter creates and publishes a media container', async () => {
             if (result.ok) {
                 assert.equal(result.providerPostId, 'ig_media_1');
             }
-            assert.equal(calls.length, 3);
+            assert.equal(calls.length, 4);
+            assert.ok(
+                calls.every(
+                    (url) => new URL(url).hostname === 'graph.facebook.com',
+                ),
+            );
         },
     );
 });
@@ -123,12 +240,19 @@ test('Facebook adapter publishes a direct Page feed post', async () => {
         {
             SOCIAL_PROVIDER_FACEBOOK_ENABLED: 'true',
             SOCIAL_PROVIDER_FACEBOOK_ACCESS_TOKEN: 'fb-token',
+            SOCIAL_PROVIDER_FACEBOOK_DEFAULT_PUBLISH_VIA: 'direct',
+            SOCIAL_PROVIDER_FACEBOOK_DEFAULT_BUFFER_KEY_PROVIDER: 'tiktok',
+            SOCIAL_PROVIDER_TIKTOK_DEFAULT_BUFFER_API_KEY: 'buffer-secret',
             SOCIAL_PROVIDER_FACEBOOK_DEFAULT_DESTINATION: '12345',
             SOCIAL_PROVIDER_FACEBOOK_ALLOWED_DESTINATIONS: '12345',
         },
         async () => {
             const adapter = new FacebookProviderAdapter(async (url) => {
                 const requestUrl = url.toString();
+                assert.equal(
+                    new URL(requestUrl).hostname,
+                    'graph.facebook.com',
+                );
                 if (requestUrl.includes('/fb_post_1')) {
                     return jsonResponse({
                         permalink_url: 'https://facebook.com/fb_post_1',
@@ -150,6 +274,180 @@ test('Facebook adapter publishes a direct Page feed post', async () => {
             }
         },
     );
+});
+
+const directMetaEnv = {
+    SOCIAL_PROVIDER_FACEBOOK_BRAND_ENABLED: 'true',
+    SOCIAL_PROVIDER_FACEBOOK_BRAND_PUBLISH_VIA: 'direct',
+    SOCIAL_PROVIDER_FACEBOOK_BRAND_ACCESS_TOKEN: 'page-token',
+    SOCIAL_PROVIDER_FACEBOOK_BRAND_ALLOWED_DESTINATIONS: '123',
+    SOCIAL_PROVIDER_INSTAGRAM_BRAND_ENABLED: 'true',
+    SOCIAL_PROVIDER_INSTAGRAM_BRAND_PUBLISH_VIA: 'direct',
+    SOCIAL_PROVIDER_INSTAGRAM_BRAND_ACCESS_TOKEN: 'page-token',
+    SOCIAL_PROVIDER_INSTAGRAM_BRAND_ALLOWED_DESTINATIONS: '456',
+};
+const clip = { type: 'video', url: 'https://gredice.com/clip.mp4' } as const;
+const photo = { type: 'image', url: 'https://gredice.com/photo.jpg' } as const;
+
+function metaRequests(...replies: unknown[]) {
+    const calls: {
+        host: string;
+        path: string;
+        headers: Headers;
+        params: URLSearchParams;
+    }[] = [];
+    const send: typeof fetch = async (input, init) => {
+        const url = new URL(String(input));
+        calls.push({
+            host: url.hostname,
+            path: url.pathname.split('/').at(-1) ?? '',
+            headers: new Headers(init?.headers),
+            params:
+                init?.body instanceof URLSearchParams
+                    ? init.body
+                    : url.searchParams,
+        });
+        return jsonResponse(replies.shift());
+    };
+    return { calls, send };
+}
+
+test('direct Facebook photo Stories upload unpublished photos and never post to the feed', async () => {
+    await withEnv(directMetaEnv, async () => {
+        const { calls, send } = metaRequests(
+            { id: '100' },
+            { success: true, post_id: '200' },
+        );
+        const result = await new FacebookProviderAdapter(send).publishPost({
+            providerAccountKey: 'brand',
+            destination: '123',
+            postType: 'story',
+            title: '',
+            mediaUrls: [photo],
+        });
+        assert.ok(result.ok);
+        assert.equal(result.providerPostId, '200');
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            ['photos', 'photo_stories'],
+        );
+        assert.equal(calls[0].params.get('published'), 'false');
+        assert.equal(calls[1].params.get('photo_id'), '100');
+    });
+});
+
+for (const postType of ['reel', 'story'] as const) {
+    test(`Facebook ${postType} uses its own upload session and only finishes successful uploads`, async () => {
+        await withEnv(directMetaEnv, async () => {
+            for (const success of [true, false]) {
+                const { calls, send } = metaRequests(
+                    { video_id: '100', upload_url: 'https://example.com/' },
+                    { success },
+                    { success: true, post_id: '200' },
+                );
+                const result = await new FacebookProviderAdapter(
+                    send,
+                ).publishPost({
+                    providerAccountKey: 'brand',
+                    destination: '123',
+                    postType,
+                    title: 'Berba',
+                    mediaUrls: [clip],
+                });
+                assert.equal(result.ok, success);
+                const edge =
+                    postType === 'story' ? 'video_stories' : 'video_reels';
+                assert.equal(calls[0].path, edge);
+                assert.equal(calls[0].params.get('upload_phase'), 'start');
+                assert.equal(calls[1].host, 'rupload.facebook.com');
+                assert.equal(calls[1].headers.get('file_url'), clip.url);
+                assert.equal(
+                    calls[1].headers.get('authorization'),
+                    'OAuth page-token',
+                );
+                assert.equal(calls.length, success ? 3 : 2);
+                if (!result.ok) continue;
+                assert.equal(calls[2].path, edge);
+                assert.equal(calls[2].params.get('upload_phase'), 'finish');
+                assert.equal(
+                    calls[2].params.get('video_state'),
+                    postType === 'reel' ? 'PUBLISHED' : null,
+                );
+                assert.equal(
+                    result.providerPostId,
+                    postType === 'story' ? '200' : '100',
+                );
+            }
+        });
+    });
+}
+
+test('direct Instagram video waits for processing and publishes a Reel exactly once', async () => {
+    await withEnv(directMetaEnv, async () => {
+        const { calls, send } = metaRequests(
+            { id: '100' },
+            { status_code: 'IN_PROGRESS' },
+            { status_code: 'FINISHED' },
+            { id: '200' },
+            { permalink: 'https://instagram.com/p/200' },
+        );
+        const result = await new InstagramProviderAdapter(send).publishPost({
+            providerAccountKey: 'brand',
+            destination: '456',
+            postType: 'video',
+            title: 'Berba',
+            mediaUrls: [clip],
+        });
+        assert.ok(result.ok);
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            ['media', '100', '100', 'media_publish', '200'],
+        );
+        assert.equal(calls[0].params.get('media_type'), 'REELS');
+        assert.equal(calls[0].params.get('share_to_feed'), 'true');
+        assert.equal(calls[1].params.get('fields'), 'status_code');
+        assert.equal(
+            calls[1].headers.get('authorization'),
+            'Bearer page-token',
+        );
+        assert.equal(calls[3].params.get('creation_id'), '100');
+        assert.equal(calls[4].params.has('access_token'), false);
+    });
+});
+
+test('Instagram never publishes a failed Story or assembles an unready carousel', async () => {
+    await withEnv(directMetaEnv, async () => {
+        const story = metaRequests({ id: '100' }, { status_code: 'ERROR' });
+        const input = {
+            providerAccountKey: 'brand',
+            destination: '456',
+            title: 'Berba',
+        };
+        const result = await new InstagramProviderAdapter(
+            story.send,
+        ).publishPost({ ...input, postType: 'story', mediaUrls: [clip] });
+        assert.equal(result.ok, false);
+        assert.equal(story.calls[0].params.get('media_type'), 'STORIES');
+        assert.equal(story.calls.length, 2);
+        const carousel = metaRequests(
+            { id: '100' },
+            { id: '101' },
+            { status_code: 'FINISHED' },
+            { status_code: 'EXPIRED' },
+        );
+        const batch = await new InstagramProviderAdapter(
+            carousel.send,
+        ).publishPost({
+            ...input,
+            postType: 'carousel',
+            mediaUrls: [photo, clip],
+        });
+        assert.equal(batch.ok, false);
+        assert.deepEqual(
+            carousel.calls.map((c) => c.path),
+            ['media', 'media', '100', '101'],
+        );
+    });
 });
 
 test('Google Business adapter creates a local post directly', async () => {

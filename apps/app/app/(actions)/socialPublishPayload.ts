@@ -161,12 +161,11 @@ function targetIssue({
     const issue = destinationError(provider, destination);
     if (issue) return issue;
     if (
-        provider === 'facebook' &&
-        postType === 'story' &&
-        publishingMethod(provider, { providerAccountKey }) !== 'buffer' &&
-        !mediaUrls.every(isVideoMedia)
+        provider === 'instagram' &&
+        postType === 'carousel' &&
+        mediaUrls.length > 10
     )
-        return 'Za Facebook priču odaberi jedan video.';
+        return 'Za Instagram vrtuljak odaberi do deset medija.';
     if (provider === 'google_business' && mediaUrls.some(isVideoMedia))
         return 'Google Business podržava samo fotografije.';
     if (

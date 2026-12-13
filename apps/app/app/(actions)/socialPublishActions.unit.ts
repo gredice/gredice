@@ -334,6 +334,30 @@ function submission(targets: unknown[]) {
     return data;
 }
 
+test('direct Facebook Stories accept one photo or video', () => {
+    const story = { ...instagram, provider: 'facebook', postType: 'story' };
+    assert.ok(validateSubmission(submission([story])).ok);
+    assert.ok(
+        validateSubmission(
+            submission([
+                { ...story, mediaUrls: 'https://example.com/clip.mp4' },
+            ]),
+        ).ok,
+    );
+    assert.equal(
+        validateSubmission(
+            submission([
+                {
+                    ...story,
+                    mediaUrls:
+                        'https://example.com/a.jpg\nhttps://example.com/b.jpg',
+                },
+            ]),
+        ).ok,
+        false,
+    );
+});
+
 test('targets inherit shared fields and can override or clear them independently', () => {
     const data = submission([
         instagram,
