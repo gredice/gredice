@@ -31,6 +31,7 @@ import {
     HoverOutlineEffect,
     HoverOutlineProvider,
 } from '../entities/helpers/HoverOutline';
+import { SnowFootprintProvider } from '../snow/SnowFootprints';
 import { useOptionalGameState } from '../useGameState';
 import { WarmPropSourcesProvider } from '../warmProps/WarmPropSources';
 import { AdaptiveHighQualityController } from './AdaptiveHighQualityController';
@@ -552,7 +553,9 @@ export function Scene({
                                                                     modelDetailScale
                                                                 }
                                                             >
-                                                                {children}
+                                                                <SnowFootprintProvider>
+                                                                    {children}
+                                                                </SnowFootprintProvider>
                                                             </ModelLodProvider>
                                                         </WarmPropSourcesProvider>
                                                     </SteamSourcesProvider>

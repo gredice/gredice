@@ -18,7 +18,10 @@ export function getSlopedGroundNormalizedHeight(
     localX: number,
     localZ: number,
 ) {
-    if (isTerrainStraightStairBlockName(blockName)) {
+    if (
+        blockName === 'WinterSnowSteps' ||
+        isTerrainStraightStairBlockName(blockName)
+    ) {
         return localX < 0 ? 0.5 : 1;
     }
 

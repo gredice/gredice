@@ -276,6 +276,7 @@ describe('animal movement terrain', () => {
             'StoneFenceGate',
             'PolishedStoneFenceGate',
             'AutumnFenceGate',
+            'WinterGate',
         ]) {
             const closedGate = stack(3, 4, [
                 block(`${name}-ground`, 'Block_Grass'),

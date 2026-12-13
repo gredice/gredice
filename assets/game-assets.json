@@ -4893,6 +4893,516 @@
                 "WoodenSign_Frame",
                 "WoodenSign_Fasteners"
             ]
+        },
+        {
+            "name": "WinterSled",
+            "source": "WinterSled.blend",
+            "output": "WinterSled.glb",
+            "version": "12458912d49a",
+            "preload": "lazy",
+            "objects": [
+                "WinterSled_Model"
+            ]
+        },
+        {
+            "name": "WinterSnowHare",
+            "source": "WinterSnowHare.blend",
+            "output": "WinterSnowHare.glb",
+            "version": "4b7f974157f8",
+            "preload": "lazy",
+            "objects": [
+                "WinterSnowHare_Model"
+            ]
+        },
+        {
+            "name": "WinterSnowFort",
+            "source": "WinterSnowFort.blend",
+            "output": "WinterSnowFort.glb",
+            "version": "dbaa9a837b4e",
+            "preload": "lazy",
+            "objects": [
+                "WinterSnowFort_Model"
+            ]
+        },
+        {
+            "name": "WinterSkis",
+            "source": "WinterSkis.blend",
+            "output": "WinterSkis.glb",
+            "version": "e544774b0924",
+            "preload": "lazy",
+            "objects": [
+                "WinterSkis_Model"
+            ]
+        },
+        {
+            "name": "WinterSnowballs",
+            "source": "WinterSnowballs.blend",
+            "output": "WinterSnowballs.glb",
+            "version": "38d869315d11",
+            "preload": "lazy",
+            "objects": [
+                "WinterSnowballs_Model"
+            ]
+        },
+        {
+            "name": "WinterHollyPot",
+            "source": "WinterHollyPot.blend",
+            "output": "WinterHollyPot.glb",
+            "version": "9ea42cfd817f",
+            "preload": "lazy",
+            "objects": [
+                "WinterHollyPot_Model"
+            ]
+        },
+        {
+            "name": "WinterSnowdrops",
+            "source": "WinterSnowdrops.blend",
+            "output": "WinterSnowdrops.glb",
+            "version": "8cba6c9cbbd8",
+            "preload": "lazy",
+            "objects": [
+                "WinterSnowdrops_Model"
+            ]
+        },
+        {
+            "name": "WinterColdFrame",
+            "source": "WinterColdFrame.blend",
+            "output": "WinterColdFrame.glb",
+            "version": "72ad561b4b30",
+            "preload": "lazy",
+            "objects": [
+                "WinterColdFrame_Model",
+                "WinterColdFrame_Glass"
+            ]
+        },
+        {
+            "name": "WinterBerryShrub",
+            "source": "WinterBerryShrub.blend",
+            "output": "WinterBerryShrub.glb",
+            "version": "e873409afcc4",
+            "preload": "lazy",
+            "objects": [
+                "WinterBerryShrub_Model"
+            ]
+        },
+        {
+            "name": "WinterWheelbarrow",
+            "source": "WinterWheelbarrow.blend",
+            "output": "WinterWheelbarrow.glb",
+            "version": "5d56f81fa170",
+            "preload": "lazy",
+            "objects": [
+                "WinterWheelbarrow_Model"
+            ]
+        },
+        {
+            "name": "WinterIceLantern",
+            "source": "WinterIceLantern.blend",
+            "output": "WinterIceLantern.glb",
+            "version": "5be009077ff8",
+            "preload": "lazy",
+            "objects": [
+                "WinterIceLantern_Model",
+                "WinterIceLantern_Glow"
+            ]
+        },
+        {
+            "name": "WinterSteppingStones",
+            "source": "WinterSteppingStones.blend",
+            "output": "WinterSteppingStones.glb",
+            "version": "ef0732713d59",
+            "preload": "lazy",
+            "objects": [
+                "WinterSteppingStones_Model"
+            ]
+        },
+        {
+            "name": "WinterSkates",
+            "source": "WinterSkates.blend",
+            "output": "WinterSkates.glb",
+            "version": "d3462c87c272",
+            "preload": "lazy",
+            "objects": [
+                "WinterSkates_Model"
+            ]
+        },
+        {
+            "name": "WinterIceSwan",
+            "source": "WinterIceSwan.blend",
+            "output": "WinterIceSwan.glb",
+            "version": "b89cbdc12881",
+            "preload": "lazy",
+            "objects": [
+                "WinterIceSwan_Model"
+            ]
+        },
+        {
+            "name": "WinterSnowBorder",
+            "source": "WinterSnowBorder.blend",
+            "output": "WinterSnowBorder.glb",
+            "version": "d8d63893b156",
+            "preload": "lazy",
+            "objects": [
+                "WinterSnowBorder_Model"
+            ]
+        },
+        {
+            "name": "WinterFir",
+            "source": "WinterFir.blend",
+            "output": "WinterFir.glb",
+            "version": "5c63a78433ec",
+            "preload": "lazy",
+            "objects": [
+                "WinterFir_Model"
+            ]
+        },
+        {
+            "name": "WinterWheat",
+            "source": "WinterWheat.blend",
+            "output": "WinterWheat.glb",
+            "version": "1a1bf1680b43",
+            "preload": "lazy",
+            "objects": [
+                "WinterWheat_Model"
+            ]
+        },
+        {
+            "name": "WinterAdventWreath",
+            "source": "WinterAdventWreath.blend",
+            "output": "WinterAdventWreath.glb",
+            "version": "b71cd2744347",
+            "preload": "lazy",
+            "objects": [
+                "WinterAdventWreath_Model",
+                "WinterAdventWreath_Glow"
+            ]
+        },
+        {
+            "name": "WinterGate",
+            "source": "WinterGate.blend",
+            "output": "WinterGate.glb",
+            "version": "eb6845a9f736",
+            "preload": "lazy",
+            "objects": [
+                "WinterGate_Model",
+                "WinterGate_Leaf"
+            ]
+        },
+        {
+            "name": "WinterLogReindeer",
+            "source": "WinterLogReindeer.blend",
+            "output": "WinterLogReindeer.glb",
+            "version": "b2fa365cc589",
+            "preload": "lazy",
+            "objects": [
+                "WinterLogReindeer_Model"
+            ]
+        },
+        {
+            "name": "WinterFrituleStall",
+            "source": "WinterFrituleStall.blend",
+            "output": "WinterFrituleStall.glb",
+            "version": "86ce99257749",
+            "preload": "lazy",
+            "objects": [
+                "WinterFrituleStall_Model"
+            ]
+        },
+        {
+            "name": "WinterLicitarStand",
+            "source": "WinterLicitarStand.blend",
+            "output": "WinterLicitarStand.glb",
+            "version": "f350f3a20aa4",
+            "preload": "lazy",
+            "objects": [
+                "WinterLicitarStand_Model"
+            ]
+        },
+        {
+            "name": "WinterCocoaTable",
+            "source": "WinterCocoaTable.blend",
+            "output": "WinterCocoaTable.glb",
+            "version": "8932c211fb7c",
+            "preload": "lazy",
+            "objects": [
+                "WinterCocoaTable_Model"
+            ]
+        },
+        {
+            "name": "WinterMandarins",
+            "source": "WinterMandarins.blend",
+            "output": "WinterMandarins.glb",
+            "version": "e3fd4d8128d2",
+            "preload": "lazy",
+            "objects": [
+                "WinterMandarins_Model"
+            ]
+        },
+        {
+            "name": "WinterPostbox",
+            "source": "WinterPostbox.blend",
+            "output": "WinterPostbox.glb",
+            "version": "bac492c9b2ac",
+            "preload": "lazy",
+            "objects": [
+                "WinterPostbox_Model"
+            ]
+        },
+        {
+            "name": "WinterLakeIce",
+            "source": "WinterLakeIce.blend",
+            "output": "WinterLakeIce.glb",
+            "version": "180a0bb5bb34",
+            "preload": "lazy",
+            "objects": [
+                "WinterLakeIce_Model",
+                "WinterLakeIce_Glints"
+            ]
+        },
+        {
+            "name": "WinterSledTrack",
+            "source": "WinterSledTrack.blend",
+            "output": "WinterSledTrack.glb",
+            "version": "ccfc5a121439",
+            "preload": "lazy",
+            "objects": [
+                "WinterSledTrack_Model"
+            ]
+        },
+        {
+            "name": "WinterSnowSteps",
+            "source": "WinterSnowSteps.blend",
+            "output": "WinterSnowSteps.glb",
+            "version": "7ae97130f923",
+            "preload": "lazy",
+            "objects": [
+                "WinterSnowSteps_Model"
+            ]
+        },
+        {
+            "name": "WinterIceBricks",
+            "source": "WinterIceBricks.blend",
+            "output": "WinterIceBricks.glb",
+            "version": "f5914905e2ca",
+            "preload": "lazy",
+            "objects": [
+                "WinterIceBricks_Model"
+            ]
+        },
+        {
+            "name": "WinterCliff",
+            "source": "WinterCliff.blend",
+            "output": "WinterCliff.glb",
+            "version": "4c2f6fea9fed",
+            "preload": "lazy",
+            "objects": [
+                "WinterCliff_Model",
+                "WinterCliff_Edges",
+                "WinterCliff_Cap"
+            ]
+        },
+        {
+            "name": "WinterMagicIce",
+            "source": "WinterMagicIce.blend",
+            "output": "WinterMagicIce.glb",
+            "version": "08a1be27b26a",
+            "preload": "lazy",
+            "objects": [
+                "WinterMagicIce_Model",
+                "WinterMagicIce_Glow",
+                "WinterMagicIce_Glints"
+            ]
+        },
+        {
+            "name": "WinterHollowTree",
+            "source": "WinterHollowTree.blend",
+            "output": "WinterHollowTree.glb",
+            "version": "ceb50c7e3dce",
+            "preload": "lazy",
+            "objects": [
+                "WinterHollowTree_Model"
+            ]
+        },
+        {
+            "name": "WinterFox",
+            "source": "WinterFox.blend",
+            "output": "WinterFox.glb",
+            "version": "2dc2dc650408",
+            "preload": "lazy",
+            "objects": [
+                "WinterFox_EarL",
+                "WinterFox_EarR",
+                "WinterFox_EyeL",
+                "WinterFox_EyeR",
+                "WinterFox_Head",
+                "WinterFox_LegBL",
+                "WinterFox_LegBR",
+                "WinterFox_LegFL",
+                "WinterFox_LegFR",
+                "WinterFox_Tail",
+                "WinterFox_Body"
+            ]
+        },
+        {
+            "name": "WinterRobin",
+            "source": "WinterRobin.blend",
+            "output": "WinterRobin.glb",
+            "version": "5650139adffe",
+            "preload": "lazy",
+            "objects": [
+                "WinterRobin_EyeL",
+                "WinterRobin_EyeR",
+                "WinterRobin_Head",
+                "WinterRobin_LegFL",
+                "WinterRobin_LegFR",
+                "WinterRobin_Tail",
+                "WinterRobin_WingL",
+                "WinterRobin_WingR",
+                "WinterRobin_Body"
+            ]
+        },
+        {
+            "name": "WinterOwl",
+            "source": "WinterOwl.blend",
+            "output": "WinterOwl.glb",
+            "version": "493d45deac3d",
+            "preload": "lazy",
+            "objects": [
+                "WinterOwl_EyeL",
+                "WinterOwl_EyeR",
+                "WinterOwl_Head",
+                "WinterOwl_LegFL",
+                "WinterOwl_LegFR",
+                "WinterOwl_Tail",
+                "WinterOwl_WingL",
+                "WinterOwl_WingR",
+                "WinterOwl_Body"
+            ]
+        },
+        {
+            "name": "WinterRoeDeer",
+            "source": "WinterRoeDeer.blend",
+            "output": "WinterRoeDeer.glb",
+            "version": "063712ad7a6d",
+            "preload": "lazy",
+            "objects": [
+                "WinterRoeDeer_EarL",
+                "WinterRoeDeer_EarR",
+                "WinterRoeDeer_EyeL",
+                "WinterRoeDeer_EyeR",
+                "WinterRoeDeer_Head",
+                "WinterRoeDeer_LegBL",
+                "WinterRoeDeer_LegBR",
+                "WinterRoeDeer_LegFL",
+                "WinterRoeDeer_LegFR",
+                "WinterRoeDeer_Tail",
+                "WinterRoeDeer_Body"
+            ]
+        },
+        {
+            "name": "WinterStoat",
+            "source": "WinterStoat.blend",
+            "output": "WinterStoat.glb",
+            "version": "44e1254a36d3",
+            "preload": "lazy",
+            "objects": [
+                "WinterStoat_EarL",
+                "WinterStoat_EarR",
+                "WinterStoat_EyeL",
+                "WinterStoat_EyeR",
+                "WinterStoat_Head",
+                "WinterStoat_LegBL",
+                "WinterStoat_LegBR",
+                "WinterStoat_LegFL",
+                "WinterStoat_LegFR",
+                "WinterStoat_Tail",
+                "WinterStoat_Body"
+            ]
+        },
+        {
+            "name": "WinterWoodpecker",
+            "source": "WinterWoodpecker.blend",
+            "output": "WinterWoodpecker.glb",
+            "version": "df7d8c891710",
+            "preload": "lazy",
+            "objects": [
+                "WinterWoodpecker_EyeL",
+                "WinterWoodpecker_EyeR",
+                "WinterWoodpecker_Head",
+                "WinterWoodpecker_LegFL",
+                "WinterWoodpecker_LegFR",
+                "WinterWoodpecker_Tail",
+                "WinterWoodpecker_WingL",
+                "WinterWoodpecker_WingR",
+                "WinterWoodpecker_Body"
+            ]
+        },
+        {
+            "name": "WinterReindeer",
+            "source": "WinterReindeer.blend",
+            "output": "WinterReindeer.glb",
+            "version": "cdcfdc67fa83",
+            "preload": "lazy",
+            "objects": [
+                "WinterReindeer_EarL",
+                "WinterReindeer_EarR",
+                "WinterReindeer_EyeL",
+                "WinterReindeer_EyeR",
+                "WinterReindeer_Head",
+                "WinterReindeer_LegBL",
+                "WinterReindeer_LegBR",
+                "WinterReindeer_LegFL",
+                "WinterReindeer_LegFR",
+                "WinterReindeer_Tail",
+                "WinterReindeer_Body"
+            ]
+        },
+        {
+            "name": "WinterPenguin",
+            "source": "WinterPenguin.blend",
+            "output": "WinterPenguin.glb",
+            "version": "626b49ec3e36",
+            "preload": "lazy",
+            "objects": [
+                "WinterPenguin_EyeL",
+                "WinterPenguin_EyeR",
+                "WinterPenguin_Head",
+                "WinterPenguin_LegFL",
+                "WinterPenguin_LegFR",
+                "WinterPenguin_WingL",
+                "WinterPenguin_WingR",
+                "WinterPenguin_Body"
+            ]
+        },
+        {
+            "name": "WinterSnowBorderCurve",
+            "source": "WinterSnowBorderCurve.blend",
+            "output": "WinterSnowBorderCurve.glb",
+            "version": "fb1808514e35",
+            "preload": "lazy",
+            "objects": [
+                "WinterSnowBorderCurve_Model"
+            ]
+        },
+        {
+            "name": "WinterSledTrackCurve",
+            "source": "WinterSledTrackCurve.blend",
+            "output": "WinterSledTrackCurve.glb",
+            "version": "e951ebd20458",
+            "preload": "lazy",
+            "objects": [
+                "WinterSledTrackCurve_Model"
+            ]
+        },
+        {
+            "name": "WinterSledTrack_Angle",
+            "source": "WinterSledTrack_Angle.blend",
+            "output": "WinterSledTrack_Angle.glb",
+            "version": "fd9bfb3520ec",
+            "preload": "lazy",
+            "objects": [
+                "WinterSledTrack_Angle_Model"
+            ]
         }
     ]
 }

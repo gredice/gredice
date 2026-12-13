@@ -1,4 +1,10 @@
-import { defaultLocalSandboxStorageKey, type GameScene } from '@gredice/game';
+import {
+    defaultLocalSandboxStorageKey,
+    type GameScene,
+    winterGardenStorageKey,
+    winterGardens,
+} from '@gredice/game';
+import { getSeasonDebugDates } from '@gredice/game/seasonal-debug';
 import type { ComponentProps } from 'react';
 import { getGardenGameFlags } from '../../getGardenGameFlags';
 import { DebugScenePage } from '../DebugScenePage';
@@ -17,8 +23,13 @@ export default async function DebugSandboxPage({
     searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
     const query = await searchParams;
+    const garden = winterGardens.find(({ id }) => id === query.winter);
+    const storageKey = garden
+        ? winterGardenStorageKey(garden.id)
+        : defaultLocalSandboxStorageKey;
     const freezeTime = resolveGameProfileDate(
         Array.isArray(query.date) ? query.date[0] : query.date,
+        garden ? getSeasonDebugDates(2026).winter : undefined,
     );
     // ?avatar=<profile avatar id> walks as that avatar's figure.
     const avatarId = Array.isArray(query.avatar)
@@ -36,7 +47,9 @@ export default async function DebugSandboxPage({
             title="Lokalni vrt"
             actions={
                 <SandboxDebugActions
-                    storageKey={defaultLocalSandboxStorageKey}
+                    storageKey={storageKey}
+                    gardens={winterGardens}
+                    selected={garden?.id}
                 />
             }
         >
@@ -47,7 +60,9 @@ export default async function DebugSandboxPage({
                 deferDetails={false}
                 flags={debugSandboxFlags}
                 freezeTime={serializeGameProfileDate(freezeTime)}
-                localSandboxStorageKey={defaultLocalSandboxStorageKey}
+                localSandboxStorageKey={storageKey}
+                winterGarden={garden?.id}
+                winterMode={garden ? 'winter' : undefined}
                 noSound
             />
         </DebugScenePage>

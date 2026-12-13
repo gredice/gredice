@@ -23,7 +23,9 @@ import { useSceneCurrentGarden } from '../hooks/useSceneCurrentGarden';
 import { useSnapshotTime } from '../hooks/useSnapshotTime';
 import { useSyncGameTime } from '../hooks/useSyncGameTime';
 import { useWeatherNow } from '../hooks/useWeatherNow';
+import { SnowFootprints } from '../snow/SnowFootprints';
 import { lyingSnowFullCoverageCm } from '../snow/snowShader';
+import { hasSnowTrackSurface } from '../snow/snowTrackState';
 import type { Stack } from '../types/Stack';
 import { type GameState, useGameState } from '../useGameState';
 import { WarmProps } from '../warmProps/WarmProps';
@@ -697,6 +699,14 @@ export function Environment({
         (state) => state.weatherVisualizationDisabled,
     );
     const weatherDisabled = noWeather || weatherVisualizationDisabled;
+    const sandbox = useGameState((state) => state.localSandboxStorageKey);
+    const hasSnowTiles = useMemo(
+        () =>
+            sandbox !== null &&
+            displayedStacks &&
+            hasSnowTrackSurface(displayedStacks),
+        [sandbox, displayedStacks],
+    );
     const autumn = useAutumnState();
 
     const { data: garden } = useCurrentGarden();
@@ -1058,6 +1068,18 @@ export function Environment({
                 snow={snowParticles}
             />
             <SceneBlockDataBoundary>
+                {sandbox !== null &&
+                    displayedStacks &&
+                    !weatherVisualizationDisabled &&
+                    (snowCoverage > 0 || hasSnowTiles) && (
+                        <SnowFootprints
+                            key={`${sandbox}:${garden?.id}`}
+                            stacks={displayedStacks}
+                            quality={qualityProfile}
+                            snowCoverage={snowCoverage}
+                            snowfall={snowParticles}
+                        />
+                    )}
                 <AutumnLeaves
                     tier={qualityProfile.tier}
                     stacks={sceneGarden?.stacks}

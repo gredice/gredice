@@ -2,6 +2,12 @@ export {
     GameAnalyticsProvider,
     useGameAnalytics,
 } from './analytics/GameAnalyticsContext';
+export {
+    createWinterGarden,
+    type WinterGardenId,
+    winterGardenStorageKey,
+    winterGardens,
+} from './arrangements/winterGardens';
 export { createAllAnimalDebugStacks } from './entities/animals/allAnimalDebugStacks';
 export type {
     GardenAvatarPresenceState,

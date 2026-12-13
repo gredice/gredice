@@ -20,6 +20,7 @@ import { pumpkinLanterns } from '@gredice/js/pumpkinLanterns';
 import { seasonalMaple } from '@gredice/js/seasonalMaple';
 import { seedDryingRack } from '@gredice/js/seedDryingRack';
 import { stackedFirewood } from '@gredice/js/stackedFirewood';
+import { winterCollection } from '@gredice/js/winterCollection';
 import { woodlandArrangements } from '@gredice/js/woodlandArrangements';
 import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
 import { expect, test } from '@playwright/experimental-ct-react';
@@ -2222,6 +2223,32 @@ test('harvest pumpkin picker stays hidden before catalogue publication', async (
     await expect(
         page.getByRole('button', { name: 'Ukrasna bundeva – narančasta' }),
     ).toHaveCount(0);
+});
+
+test('winter previews stay out of the shop', async ({ mount, page }) => {
+    await mount(<ItemsHudAlignmentStory />);
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Zima', exact: true }),
+    ).toHaveCount(0);
+});
+
+test('winter previews appear once inside the local sandbox picker', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize(TABLET_VIEWPORT);
+    await mount(<LocalSandboxItemsHudStory />);
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Drvene sanjke' }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Zima', exact: true }).click();
+    for (const { information } of winterCollection) {
+        await expect(
+            page.getByRole('button', { name: information.label, exact: true }),
+        ).toHaveCount(1);
+    }
 });
 
 test('harvest pumpkin sandbox items appear only inside their picker', async ({

@@ -1,5 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import { isWaterOrSwampBlockName } from '@gredice/js/gardenBlocks';
+import { winterTerrainNames } from '@gredice/js/winterCollection';
 import type { getAutumnTreeCanopyStage } from '../../scene/autumnCanopy';
 import { contactShadowSnowCrest } from '../../scene/contactShadowStyle';
 import { snowPresets } from '../../snow/snowPresets';
@@ -211,6 +212,36 @@ const staticContactShadowProfiles: Readonly<
     WateringCan: [round(0.24, 0.19, { offsetX: 0.03 })],
     WaterWell: [box(0.55, 0.43, { radius: 0.3 })],
     WickerGardenLantern: [round(0.22)],
+    WinterAdventWreath: [round(0.31)],
+    WinterBerryShrub: [round(0.21, 0.17)],
+    WinterCocoaTable: [round(0.27)],
+    WinterColdFrame: [box(0.38, 0.3)],
+    WinterFir: trunkAndCrown(0.13, 0.28, 0.35),
+    WinterFrituleStall: [box(0.37, 0.23)],
+    WinterHollowTree: [round(0.28)],
+    WinterHollyPot: pot(0.19),
+    WinterIceBricks: [box(0.45, 0.45)],
+    WinterIceLantern: [round(0.2)],
+    WinterIceSwan: [round(0.26, 0.18)],
+    WinterLicitarStand: [box(0.32, 0.13)],
+    WinterLogReindeer: [box(0.17, 0.22)],
+    WinterMandarins: [round(0.26)],
+    WinterPostbox: [round(0.12)],
+    WinterSkates: [round(0.25)],
+    WinterSkis: [box(0.32, 0.21, { strength: 0.7 })],
+    WinterSled: [box(0.21, 0.32, { offsetZ: -0.05, strength: 0.8 })],
+    WinterSnowballs: [round(0.34, 0.19)],
+    WinterSnowBorder: [round(0.39, 0.12)],
+    WinterSnowBorderCurve: [
+        round(0.13, 0.09, { offsetX: 0.37, offsetZ: -0.02, spread: 0.13 }),
+        round(0.11, 0.11, { offsetX: 0.15, offsetZ: -0.15, spread: 0.13 }),
+        round(0.09, 0.13, { offsetX: 0.02, offsetZ: -0.37, spread: 0.13 }),
+    ],
+    WinterSnowdrops: [round(0.33, 0.25)],
+    WinterSnowFort: [box(0.37, 0.21)],
+    WinterSnowHare: [round(0.21)],
+    WinterWheat: pot(0.22),
+    WinterWheelbarrow: [box(0.82, 0.3, { strength: 0.85 })],
     WoodenBench: [box(0.5, 0.15, { strength: 0.8 })],
     WoodenHandLantern: [round(0.16)],
     WoodenSign: [round(0.13, 0.08, { spread: 0.1 })],
@@ -233,6 +264,7 @@ const profileAliases: ReadonlyArray<readonly [RegExp, string]> = [
 
 /** Flat ground cover lies on the floor and gets no blob of its own. */
 const groundCoverBlockNames: ReadonlySet<string> = new Set([
+    'WinterSteppingStones',
     'AutumnGrassTuft',
     'AutumnLeafPileCrescent',
     'AutumnLeafPileMound',
@@ -248,6 +280,7 @@ const groundCoverBlockNames: ReadonlySet<string> = new Set([
 
 /** Surfaces another block can stand on, besides flat terrain. */
 const walkableCoverBlockNames: ReadonlySet<string> = new Set([
+    'WinterSteppingStones',
     'MulchCoconut',
     'MulchHey',
     'MulchWood',
@@ -269,6 +302,14 @@ const actorOrInternalBlockNames: ReadonlySet<string> = new Set([
     'Seed',
     'Sheep',
     'Stick',
+    'WinterFox',
+    'WinterOwl',
+    'WinterPenguin',
+    'WinterReindeer',
+    'WinterRobin',
+    'WinterRoeDeer',
+    'WinterStoat',
+    'WinterWoodpecker',
 ]);
 
 export const raisedBedContactShadowName = 'Raised_Bed';
@@ -301,6 +342,7 @@ export const fenceContactShadowStyles = {
 
 export const fenceGateContactShadowStyles = {
     AutumnFenceGate: { halfThickness: 0.1, strength: 0.65 },
+    WinterGate: { halfThickness: 0.08, strength: 0.65 },
     FenceGate: { halfThickness: 0.1, strength: 0.65 },
     PolishedStoneFenceGate: { halfThickness: 0.14, strength: 1 },
     StoneFenceGate: { halfThickness: 0.15, strength: 1 },
@@ -311,7 +353,7 @@ export const fenceGateContactShadowStyles = {
 >;
 
 export function isTerrainBlockName(name: string) {
-    return name.startsWith('Block_');
+    return name.startsWith('Block_') || winterTerrainNames.includes(name);
 }
 
 export function isFlatTerrainSurfaceBlockName(name: string) {
@@ -319,6 +361,7 @@ export function isFlatTerrainSurfaceBlockName(name: string) {
         isTerrainBlockName(name) &&
         !isWaterOrSwampBlockName(name) &&
         !name.includes('_Stairs') &&
+        name !== 'WinterSnowSteps' &&
         !name.endsWith('_Angle') &&
         !name.endsWith('_Corner')
     );
@@ -387,6 +430,10 @@ function receiverSnow(
  * 0.22), `StoneWalkway`, `WoodenWalkway` and `MulchPatch`. A zero lift there
  * becomes 0.003.
  */
+const winterSurfaceSnow = receiverSnow(
+    { maxThickness: 0.018, coverageMultiplier: 0.35 },
+    0.003,
+);
 const contactShadowReceiverSnowByName: Readonly<
     Record<string, ContactShadowReceiverSnow>
 > = {
@@ -424,6 +471,12 @@ const contactShadowReceiverSnowByName: Readonly<
     MulchWood: receiverSnow(snowPresets.mulch, 0.002),
     StoneWalkway: receiverSnow(snowPresets.stone, 0.003),
     WoodenWalkway: receiverSnow({ maxThickness: 0.018 }, 0.003),
+    WinterLakeIce: receiverSnow({ maxThickness: 0 }, 0),
+    WinterMagicIce: receiverSnow({ maxThickness: 0 }, 0),
+    WinterCliff: receiverSnow(snowPresets.snow, 0.003),
+    WinterSledTrack: winterSurfaceSnow,
+    WinterSledTrackCurve: winterSurfaceSnow,
+    WinterSteppingStones: winterSurfaceSnow,
 };
 
 /** The snow a blob lying on `name` has to rise above. */

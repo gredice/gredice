@@ -1,5 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import { isWaterBlockName } from '@gredice/js/gardenBlocks';
+import { winterTerrainNames } from '@gredice/js/winterCollection';
 import type { Block } from '../../types/Block';
 import type { GardenStack } from '../../types/Stack';
 import { getStackBlockHeight } from '../../utils/stackHeightCore';
@@ -216,6 +217,8 @@ export function rotateQuarter(
 }
 
 export function terrainShapeOf(name: string): TerrainShape {
+    if (name === 'WinterSnowSteps') return 'stairs';
+    if (name === 'WinterSledTrack_Angle') return 'angle';
     return isTerrainRimBlockName(name)
         ? terrainRimBlockShapes[name].shape
         : 'flat';
@@ -319,7 +322,11 @@ export function terrainCornerGradients(
 }
 
 export function isSolidTerrainBlockName(name: string) {
-    return name.startsWith('Block_') && !isWaterBlockName(name);
+    return (
+        (name.startsWith('Block_') && !isWaterBlockName(name)) ||
+        winterTerrainNames.includes(name) ||
+        name === 'WinterIceBricks'
+    );
 }
 
 /** One block of the unbroken run of terrain at the bottom of a stack. */

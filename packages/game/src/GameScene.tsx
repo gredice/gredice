@@ -60,6 +60,7 @@ import {
 } from './entities/SunflowerDropReward';
 import { Slugs } from './entities/slugs/Slugs';
 import { Squirrels } from './entities/squirrels/Squirrels';
+import { WinterVisitors } from './entities/WinterVisitors';
 import type { GameFeatureFlags } from './GameFlagsContext';
 import { GameHudDynamic } from './GameHudDynamic';
 import { useGameLoading } from './GameLoadingContext';
@@ -970,6 +971,16 @@ export function GameScene({
                                     sharedControllerEnabled
                                     stacks={retainedScene.stacks}
                                 />
+                                {isLocalSandbox &&
+                                    sceneDetailsRendered &&
+                                    blockData && (
+                                        <GardenInitialAssetBoundary>
+                                            <WinterVisitors
+                                                stacks={retainedScene.stacks}
+                                                blockData={blockData}
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                    )}
                                 {renderDetails && zoom !== 'far' && (
                                     <GardenInitialAssetBoundary>
                                         {activityClock ? (

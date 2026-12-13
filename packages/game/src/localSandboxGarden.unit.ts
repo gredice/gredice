@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3 } from 'three';
 import {
+    createWinterGarden,
+    winterGardenStorageKey,
+    winterGardens,
+} from './arrangements/winterGardens';
+import {
     createDefaultLocalSandboxGarden,
     createLocalSandboxBlockId,
+    defaultLocalSandboxStorageKey,
     loadLocalSandboxGarden,
     persistLocalSandboxGarden,
 } from './localSandboxGarden';
@@ -183,4 +189,35 @@ test('falls back to a playable default local sandbox', () => {
             stack.blocks.some((block) => block.name === 'Block_Grass'),
         ),
     );
+});
+
+test('edits survive winter garden switches and never replace the default sandbox', () => {
+    withLocalStorage(() => {
+        const original = loadLocalSandboxGarden(defaultLocalSandboxStorageKey);
+        persistLocalSandboxGarden(defaultLocalSandboxStorageKey, original);
+        const saved = winterGardens.map(({ id }) => {
+            const key = winterGardenStorageKey(id);
+            const garden = loadLocalSandboxGarden(key, {
+                stacks: createWinterGarden(id),
+            });
+            const item = garden.stacks
+                .flatMap(({ blocks }) => blocks)
+                .find(({ name }) => name.startsWith('Winter'));
+            assert.ok(item);
+            item.rotation = (item.rotation + 1) % 4;
+            persistLocalSandboxGarden(key, garden);
+            return { key, garden };
+        });
+        for (const { key, garden } of [
+            ...saved,
+            { key: defaultLocalSandboxStorageKey, garden: original },
+        ]) {
+            const loaded = loadLocalSandboxGarden(key);
+            // Compare the persisted data, ignoring absent optional properties.
+            assert.deepEqual(
+                JSON.parse(JSON.stringify(loaded.stacks)),
+                JSON.parse(JSON.stringify(garden.stacks)),
+            );
+        }
+    });
 });

@@ -755,6 +755,7 @@ test('closed gates block the avatar and open gates leave a center passage', () =
         'StoneFenceGate',
         'PolishedStoneFenceGate',
         'AutumnFenceGate',
+        'WinterGate',
     ]) {
         const createWorld = (variant: number) =>
             createGardenAvatarCollisionWorld({

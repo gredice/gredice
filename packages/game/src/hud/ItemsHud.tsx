@@ -25,6 +25,7 @@ import { pumpkinLanternNames } from '@gredice/js/pumpkinLanterns';
 import { seasonalMaple } from '@gredice/js/seasonalMaple';
 import { seedDryingRack } from '@gredice/js/seedDryingRack';
 import { stackedFirewood } from '@gredice/js/stackedFirewood';
+import { getWinterPreview } from '@gredice/js/winterCollection';
 import { woodlandArrangementNames } from '@gredice/js/woodlandArrangements';
 import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
 import { BlockImage, getBlockImageUrl } from '@gredice/ui/BlockImage';
@@ -1007,7 +1008,20 @@ function getDecorationItemsWithSandboxExtras({
         extraItems: giftBoxItems,
     });
 
-    return [...itemsWithGiftBoxes, ...decorationExtraItems];
+    const winterItems = decorationExtraItems.filter(({ name }) =>
+        getWinterPreview(name),
+    );
+    const itemsWithWinter = addItemsToNestedPicker({
+        hudItems: itemsWithGiftBoxes,
+        label: 'Zima',
+        imageSrc: getBlockImageUrl('WinterSled'),
+        extraItems: winterItems,
+    });
+
+    return [
+        ...itemsWithWinter,
+        ...decorationExtraItems.filter(({ name }) => !getWinterPreview(name)),
+    ];
 }
 
 function filterUserPlaceableHudItems(hudItems: HudItem[]): HudItem[] {

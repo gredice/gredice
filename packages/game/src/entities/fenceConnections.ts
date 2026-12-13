@@ -21,6 +21,7 @@ export const fenceGateBlockNames = [
     'StoneFenceGate',
     'PolishedStoneFenceGate',
     'AutumnFenceGate',
+    'WinterGate',
 ] as const;
 
 export type FenceGateBlockName = (typeof fenceGateBlockNames)[number];

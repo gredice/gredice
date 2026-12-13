@@ -1,5 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
+import { winterTerrainNames } from '@gredice/js/winterCollection';
 import { Box3, Vector3 } from 'three';
 import { GardenSpatialIndex } from '../../spatial/GardenSpatialIndex';
 import type { Stack } from '../../types/Stack';
@@ -50,10 +51,13 @@ const movementSurfaceEpsilon = 0.001;
 const passThroughDecorationNames = new Set([
     'HazelLightArch',
     'StoneWalkway',
+    'WinterSteppingStones',
     'WoodenWalkway',
 ]);
 
 const groundBlockNames = new Set([
+    ...winterTerrainNames,
+    'WinterSteppingStones',
     'Block_Ground',
     'Block_Ground_Angle',
     'Block_Ground_Corner',
@@ -140,7 +144,11 @@ function createAnimalGroundSurface({
             ? 'wetland'
             : 'general',
         kind: 'ground',
-        sourceBlockName: firstBlock.name,
+        sourceBlockName:
+            winterTerrainNames.includes(supportBlock.name) ||
+            supportBlock.name === 'WinterSteppingStones'
+                ? supportBlock.name
+                : firstBlock.name,
         x: stack.position.x,
         y: height > 0 ? height + groundLift : 0,
         z: stack.position.z,
