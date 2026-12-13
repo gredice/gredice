@@ -39,7 +39,12 @@ export function DatabaseRecordForm({
     });
     const candidates = new Map(relations.map((row) => [row.id, row]));
     for (const { id, title, fields } of rows)
-        candidates.set(id, { id, title, properties: fields.properties });
+        candidates.set(id, {
+            id,
+            title,
+            parentId: parent.id,
+            properties: fields.properties,
+        });
     return (
         <form
             className="space-y-4"

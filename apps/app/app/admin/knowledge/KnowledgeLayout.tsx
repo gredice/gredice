@@ -22,12 +22,9 @@ import {
     useKnowledgePanel,
 } from '../../../components/admin/navigation/AdminNavPanelContext';
 import { AdminPageHeader } from '../../../components/admin/navigation/AdminPageHeader';
-import type { getKnowledgeInbox } from './actions';
-import { KnowledgeInbox } from './KnowledgeInbox';
 import { type KnowledgeSearch, KnowledgeSearchDialog } from './KnowledgeSearch';
 import { KnowledgeSidebar, type SidebarProps } from './KnowledgeSidebar';
 import { useKnowledgeContext } from './knowledgeHooks';
-import { useKnowledgeInbox } from './useKnowledgeInbox';
 import { useKnowledgePreferences } from './useKnowledgePreferences';
 
 export type LayoutProps = Omit<
@@ -35,8 +32,6 @@ export type LayoutProps = Omit<
     'visits' | 'onSearch' | 'favorites' | 'onFavorite' | 'embedded'
 > & {
     preferenceScope: string;
-    inboxAction?: typeof getKnowledgeInbox;
-    inboxScope?: string;
     children: ReactNode;
     createSlot?: ReactNode;
     breadcrumbs?: ReactNode;
@@ -45,8 +40,6 @@ export type LayoutProps = Omit<
 
 export function KnowledgeLayout({
     preferenceScope,
-    inboxAction,
-    inboxScope,
     children,
     createSlot,
     breadcrumbs,
@@ -56,7 +49,6 @@ export function KnowledgeLayout({
     const { base, selected, rows } = props;
     const admin = base === '/admin/knowledge';
     const closeMenu = useCloseAdminMenu();
-    const inbox = useKnowledgeInbox(inboxScope ?? preferenceScope, inboxAction);
     const context = useKnowledgeContext();
     const [peekNav, setPeekNav] = useState(false);
     const preferences = useKnowledgePreferences(
@@ -130,7 +122,6 @@ export function KnowledgeLayout({
         <KnowledgeSidebar
             {...props}
             visits={visits}
-            unread={inboxAction ? inbox.unread : undefined}
             onSearch={openSearch}
             favorites={favorites}
             onFavorite={toggleFavorite}
@@ -164,19 +155,14 @@ export function KnowledgeLayout({
             >
                 <Search className="size-4" />
             </IconButton>
-            {inboxAction && (
-                <Link
-                    href={`${base}?section=${props.section.id}&view=inbox`}
-                    prefetch={false}
-                    aria-label={`Za mene · ${inbox.unread} nepročitano`}
-                    className={`relative flex size-8 items-center justify-center rounded hover:bg-muted ${admin || collapsed ? '' : '@3xl/wiki:hidden'}`}
-                >
-                    <Inbox className="size-4" />
-                    {inbox.unread > 0 && (
-                        <span className="absolute right-0.5 top-0.5 size-2 rounded-full bg-primary" />
-                    )}
-                </Link>
-            )}
+            <Link
+                href={`${base}?section=${props.section.id}&view=inbox`}
+                prefetch={false}
+                aria-label="Za mene"
+                className={`flex size-8 items-center justify-center rounded hover:bg-muted ${admin || collapsed ? '' : '@3xl/wiki:hidden'}`}
+            >
+                <Inbox className="size-4" />
+            </Link>
             {selectedRow && (
                 <IconButton
                     title={pinned ? 'Ukloni iz omiljenih' : 'Dodaj u omiljene'}
@@ -191,12 +177,6 @@ export function KnowledgeLayout({
             )}
         </>
     );
-    const content =
-        props.view === 'inbox' && inboxAction ? (
-            <KnowledgeInbox base={base} inbox={inbox} />
-        ) : (
-            children
-        );
     const searchModal = (
         <KnowledgeSearchDialog
             open={search}
@@ -221,7 +201,7 @@ export function KnowledgeLayout({
                         </div>
                     }
                 />
-                {content}
+                {children}
                 {searchModal}
             </div>
         );
@@ -325,7 +305,7 @@ export function KnowledgeLayout({
                         />
                     </aside>
                 )}
-                <div className="min-w-0 flex-1">{content}</div>
+                <div className="min-w-0 flex-1">{children}</div>
             </div>
             <Modal
                 open={drawer}

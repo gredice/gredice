@@ -1,4 +1,5 @@
 'use client';
+import type { PersonalViewChange } from '@gredice/storage';
 import type {
     KnowledgeColumn,
     KnowledgeDatabase,
@@ -15,6 +16,7 @@ import { cardOrder, compareCards } from '../projects/boardModel';
 import { DatabaseBoard } from './DatabaseBoard';
 import { DatabaseCalendar } from './DatabaseCalendar';
 import type { RelationRow } from './DatabaseCell';
+import { DatabaseChart } from './DatabaseChart';
 import { DatabaseColumnDialog } from './DatabaseColumnDialog';
 import { DatabaseGallery } from './DatabaseGallery';
 import type { HeaderActions } from './DatabaseHeader';
@@ -26,6 +28,7 @@ import { DatabaseViewActions } from './DatabaseViewActions';
 import { DatabaseViewSettings } from './DatabaseViewSettings';
 import { DatabaseViewTabs } from './DatabaseViewTabs';
 import { projectRows } from './databaseCalculation';
+import { chartFields } from './databaseChartModel';
 import { useDatabaseMobile } from './databaseDisplay';
 import {
     canGroup,
@@ -41,6 +44,7 @@ import {
     viewLabels,
     visibleRows,
 } from './databaseModel';
+import { monthColumn, tableMonths } from './databaseMonths';
 import { useDatabaseViews } from './databasePreferences';
 import {
     newFilter,
@@ -52,8 +56,11 @@ import { rescheduledDates } from './databaseTimelineModel';
 import { KnowledgeTable } from './KnowledgeTable';
 import { useKnowledgeContext } from './knowledgeHooks';
 import { documentDraft } from './knowledgeModel';
+import type { changePersonalView } from './personalViewActions';
 
-type Result = { ok: true; item: KnowledgeItem } | { ok: false; error: string };
+type Result<T = KnowledgeItem> =
+    | { ok: true; item: T }
+    | { ok: false; error: string };
 type DatabaseProps = {
     parent: KnowledgeItem;
     embedded?: boolean;
@@ -61,6 +68,9 @@ type DatabaseProps = {
     pin?: string;
     pinView?: (view?: string) => void;
     preferenceScope?: string;
+    initialPersonalViews?: KnowledgeView[];
+    linkedView?: string;
+    personalViewAction?: typeof changePersonalView;
     initialRows: KnowledgeItem[];
     base: '/knowledge' | '/admin/knowledge';
     canEdit: boolean;
@@ -81,9 +91,14 @@ function changeColumns(
 ): KnowledgeDatabase {
     const repair = (v: KnowledgeView) => ({
         ...v,
-        group: columns.some((c) => c.key === v.group && canGroup(c))
-            ? v.group
-            : undefined,
+        ...(v.type === 'chart'
+            ? chartFields(v, columns)
+            : {
+                  group: columns.some((c) => c.key === v.group && canGroup(c))
+                      ? v.group
+                      : undefined,
+              }),
+        monthGroup: monthColumn(v, columns),
         endDate: columns.some((c) => c.key === v.endDate && c.type === 'date')
             ? v.endDate
             : undefined,
@@ -94,6 +109,8 @@ function changeColumns(
     return { ...db, columns, views: db.views.map(repair) };
 }
 
+const noPersonalViews: KnowledgeView[] = [];
+
 export function DatabaseWorkspace({
     parent,
     embedded = false,
@@ -101,6 +118,9 @@ export function DatabaseWorkspace({
     pin,
     pinView,
     preferenceScope,
+    initialPersonalViews = noPersonalViews,
+    linkedView,
+    personalViewAction,
     initialRows,
     base,
     canEdit,
@@ -114,10 +134,18 @@ export function DatabaseWorkspace({
     const db = databaseFor(container, records);
     const context = useKnowledgeContext();
     const scope = preferenceScope ?? context?.preferenceScope;
+    const hostId = embedded ? context?.currentId : parent.id;
     const sessionKey = scope
-        ? `gredice:view:${scope}:${parent.id}:${embedded ? `${context?.currentId}:${slot}:${pin ?? ''}` : 'source'}`
+        ? `gredice:view:${scope}:${parent.id}:${hostId}:${slot}`
         : '';
-    const prefs = useDatabaseViews(db, sessionKey, embedded, pin);
+    const prefs = useDatabaseViews(
+        db,
+        sessionKey,
+        embedded,
+        initialPersonalViews,
+        pin,
+        linkedView,
+    );
     const { view, draft, mine, shared } = prefs;
     const displayColumns = layoutColumns(db.columns, view);
     const mobile = useDatabaseMobile();
@@ -149,6 +177,8 @@ export function DatabaseWorkspace({
         groupColumns.find((c) => c.type === 'select') ??
         groupColumns[0];
     const dates = db.columns.filter((c) => c.type === 'date');
+    const chartView =
+        view.type === 'chart' ? chartFields(view, db.columns) : undefined;
     const date = dates.find((c) => c.key === view.date) ?? dates[0];
     const endKey = dates.find(
         (c) => c.key === view.endDate && c.key !== date?.key,
@@ -156,9 +186,16 @@ export function DatabaseWorkspace({
     const columns = displayColumns.filter(
         (c) => !c.hidden && !view.hidden?.includes(c.key),
     );
-    const allRows = projectRows(records, db.columns);
+    const allRows = projectRows(records, db.columns, relations);
     const manual = orderBy(view).length === 0;
-    const rows = visibleRows(allRows, db.columns, view, query, today);
+    const rows = visibleRows(
+        allRows,
+        db.columns,
+        view,
+        query,
+        today,
+        relations,
+    );
     if (manual && view.type === 'table') rows.sort(compareCards);
     const count = ruleCount(view);
     const canDelete =
@@ -170,7 +207,9 @@ export function DatabaseWorkspace({
         db.views.length > 1;
     const compact = embedded && !expanded;
     const mobileList = mobile && view.type === 'table' && !spreadsheet;
+    const months = tableMonths(rows, view, db.columns);
     const ordered = () => {
+        if (months) return months.flatMap((month) => month.rows);
         if (view.type !== 'board' || !group) return rows;
         const groups = Map.groupBy(
             manual ? [...rows].sort(compareCards) : rows,
@@ -186,6 +225,7 @@ export function DatabaseWorkspace({
         setDialog(next);
     }
     function edit(changes: Partial<KnowledgeView>) {
+        if (busy.current) return;
         setNote('');
         prefs.edit({ ...view, ...changes });
     }
@@ -207,8 +247,12 @@ export function DatabaseWorkspace({
         open();
     }
 
-    async function run(action: () => Promise<Result>, message: string) {
-        if (!canEdit || busy.current) return;
+    async function run<T>(
+        action: () => Promise<Result<T>>,
+        message: string,
+        personal = false,
+    ) {
+        if ((!canEdit && !personal) || busy.current) return;
         busy.current = true;
         setPending(true);
         setError('');
@@ -323,16 +367,45 @@ export function DatabaseWorkspace({
             edit({ filters: [...(view.filters ?? []), filter] });
         },
     };
+    async function changePersonal(change: PersonalViewChange) {
+        const action = personalViewAction ?? context?.personalViewAction;
+        if (!action || !scope || !hostId) {
+            setError(
+                'Spremanje osobnih prikaza nije dostupno. Osvježite stranicu.',
+            );
+            return false;
+        }
+        const updated = await run(
+            () =>
+                action(
+                    scope,
+                    {
+                        sectionId: parent.sectionId,
+                        databaseId: parent.id,
+                        hostId,
+                        slot,
+                    },
+                    change,
+                ),
+            '',
+            true,
+        );
+        if (!updated) return false;
+        prefs.updatePersonal(updated);
+        return true;
+    }
     async function saveView(everyone: boolean, makeDefault = false) {
         const next = {
             ...view,
             name: view.name.trim(),
-            group: view.type === 'board' ? group?.key : undefined,
+            group: view.type === 'board' ? group?.key : chartView?.group,
+            chart: chartView?.chart,
             date:
                 view.type === 'calendar' || view.type === 'timeline'
                     ? date?.key
                     : undefined,
             endDate: view.type === 'timeline' ? endKey : undefined,
+            monthGroup: monthColumn(view, db.columns),
         };
         if (
             !next.name ||
@@ -343,16 +416,14 @@ export function DatabaseWorkspace({
         }
         setError('');
         if (!everyone) {
-            const remembered = prefs.savePersonal(next);
-            setNote(
-                remembered
-                    ? 'Osobni prikaz spremljen je u ovoj kartici.'
-                    : 'Prikaz vrijedi do zatvaranja stranice.',
-            );
+            if (!(await changePersonal({ save: next }))) return;
+            prefs.discard(next.id);
+            prefs.select(next.id, false);
+            setNote('Osobni prikaz spremljen je na vašem računu.');
             setSettings(false);
             return;
         }
-        if (!canEdit || (embedded && shared)) return;
+        if (!canEdit) return;
         const views = shared
             ? db.views.map((v) => (v.id === next.id ? next : v))
             : [...db.views, next];
@@ -363,8 +434,15 @@ export function DatabaseWorkspace({
                 defaultView: makeDefault ? next.id : db.defaultView,
             })
         ) {
-            prefs.clear(next.id);
+            prefs.discard(next.id);
+            if (mine && !(await changePersonal({ remove: next.id }))) {
+                setError(
+                    'Prikaz je spremljen za sve. Osobni prikaz nije uklonjen. Pokušajte ga ukloniti ponovno.',
+                );
+                return;
+            }
             prefs.select(next.id, true);
+            setNote('Prikaz je spremljen za sve.');
             setSettings(false);
         }
     }
@@ -380,7 +458,7 @@ export function DatabaseWorkspace({
                     db.defaultView === view.id ? views[0].id : db.defaultView,
             }))
         ) {
-            prefs.clear();
+            prefs.discard();
             prefs.select(views[0].id);
             setSettings(false);
             setDialog(undefined);
@@ -573,9 +651,10 @@ export function DatabaseWorkspace({
             setDialog(undefined);
         }
     }
-    function resetView() {
+    async function resetView() {
         if (draft) prefs.discard();
-        else prefs.clear();
+        else if (mine && !(await changePersonal({ remove: view.id }))) return;
+        if (shared && !draft) prefs.select(view.id, true);
         if (!shared && (!draft || !mine))
             prefs.select(db.defaultView ?? db.views[0].id);
         setSettings(false);
@@ -663,6 +742,7 @@ export function DatabaseWorkspace({
                 <DatabaseViewTabs
                     view={view}
                     views={prefs.views}
+                    personal={prefs.personal}
                     canDelete={canDelete}
                     copyLink={shared && !draft && !mine ? copyLink : undefined}
                     pinned={pin === view.id}
@@ -752,6 +832,16 @@ export function DatabaseWorkspace({
                         {expanded ? 'Sažmi bazu' : 'Prikaži sve'}
                     </Button>
                 )}
+                {!mine && !draft && prefs.personal.has(view.id) && (
+                    <Button
+                        size="sm"
+                        variant="outlined"
+                        disabled={pending}
+                        onClick={() => prefs.select(view.id, false)}
+                    >
+                        Moj prikaz
+                    </Button>
+                )}
                 {(!mobile || !settings) && actions}
             </div>
             <DatabaseRuleChips
@@ -803,10 +893,16 @@ export function DatabaseWorkspace({
                 )}
             >
                 {mobileList || view.type === 'list' ? (
-                    <DatabaseList rows={rows} columns={columns} base={base} />
+                    <DatabaseList
+                        rows={rows}
+                        columns={columns}
+                        base={base}
+                        months={months}
+                    />
                 ) : view.type === 'table' ? (
                     <KnowledgeTable
                         {...common}
+                        months={months}
                         relations={relations}
                         view={view}
                         actions={headers}
@@ -826,6 +922,15 @@ export function DatabaseWorkspace({
                     <DatabaseCalendar {...common} column={date} />
                 ) : view.type === 'gallery' ? (
                     <DatabaseGallery {...common} />
+                ) : chartView ? (
+                    <DatabaseChart
+                        key={JSON.stringify([view.id, chartView.group])}
+                        {...chartView}
+                        fields={db.columns}
+                        columns={columns}
+                        rows={rows}
+                        base={base}
+                    />
                 ) : view.type === 'timeline' && date ? (
                     <DatabaseTimeline
                         {...common}
@@ -844,6 +949,7 @@ export function DatabaseWorkspace({
             {(view.type === 'table' ||
                 view.type === 'list' ||
                 view.type === 'gallery' ||
+                view.type === 'chart' ||
                 view.type === 'timeline') &&
                 !rows.length && (
                     <p className="text-sm text-muted-foreground">
@@ -875,6 +981,9 @@ export function DatabaseWorkspace({
             </div>
             {canEdit && dialog?.type === 'column' && (
                 <DatabaseColumnDialog
+                    databases={relations.filter(
+                        (r) => r.columns && r.id !== parent.id,
+                    )}
                     initial={dialog.initial}
                     columns={db.columns}
                     rows={records}

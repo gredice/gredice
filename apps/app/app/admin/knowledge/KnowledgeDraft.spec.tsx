@@ -34,13 +34,13 @@ test('a blank editor focuses the title and leaves the body ready for a template 
     expect(saves).toEqual(['Dogovor']);
 });
 
-test('failed navigation saves keep the draft, retry once, and pending comments block programmatic navigation', async ({
+test('failed saves keep the draft and block links and programmatic navigation until retry', async ({
     mount,
     page,
 }) => {
     let attempts = 0;
     const component = await mount(
-        <KnowledgeDraftHarness save={async () => ++attempts > 1} />,
+        <KnowledgeDraftHarness save={async () => ++attempts >= 3} />,
     );
     const title = page.getByLabel('Naslov', { exact: true });
     await title.fill('Nacrt');
@@ -48,13 +48,12 @@ test('failed navigation saves keep the draft, retry once, and pending comments b
     await link.click();
     await expect(component.locator('output')).toHaveText('Greška');
     await expect(title).toHaveValue('Nacrt');
-    await link.click();
-    await expect(component.locator('output')).toHaveText('Otvoreno');
-    expect(attempts).toBe(2);
-    await component.getByRole('button', { name: 'Komentar' }).click();
     await component.getByRole('button', { name: 'Dalje' }).click();
     await expect(component.locator('output')).toHaveText('Blokirano');
-    await component.getByRole('button', { name: 'Komentar' }).click();
+    await expect(title).toHaveValue('Nacrt');
+    await link.click();
+    await expect(component.locator('output')).toHaveText('Otvoreno');
+    expect(attempts).toBe(3);
     await component.getByRole('button', { name: 'Dalje' }).click();
     await expect(component.locator('output')).toHaveText('Nastavak');
 });

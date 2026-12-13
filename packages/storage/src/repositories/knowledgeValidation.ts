@@ -47,9 +47,12 @@ const column = z.strictObject({
     width: width.optional(),
     expression: z.string().max(1024).optional(),
     relation: key.optional(),
-    aggregate: z.enum(['sum', 'average', 'count', 'min', 'max']).optional(),
+    targetDatabaseId: z.uuid().optional(),
+    aggregate: z
+        .enum(['first', 'sum', 'average', 'count', 'min', 'max'])
+        .optional(),
 });
-function validFilters(
+export function validFilters(
     root: KnowledgeFilterGroup,
     valid: (key: string) => boolean,
 ) {
@@ -89,6 +92,9 @@ const database = z
             views.size === value.views.length &&
             (!value.defaultView || views.has(value.defaultView)) &&
             value.columns.every(
+                (c) => !c.targetDatabaseId || c.type === 'relation',
+            ) &&
+            value.columns.every(
                 (c) =>
                     c.type !== 'rollup' ||
                     (c.relation &&
@@ -98,6 +104,12 @@ const database = z
             value.views.every(
                 (v) =>
                     (!v.group || keys.has(v.group)) &&
+                    (!v.monthGroup ||
+                        keys.get(v.monthGroup)?.type === 'date') &&
+                    (!v.chart?.value ||
+                        ['number', 'formula', 'rollup'].includes(
+                            keys.get(v.chart.value)?.type ?? '',
+                        )) &&
                     (!v.date || keys.get(v.date)?.type === 'date') &&
                     (!v.endDate || keys.get(v.endDate)?.type === 'date') &&
                     (!v.sort || keys.has(v.sort)) &&

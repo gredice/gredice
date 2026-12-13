@@ -7,6 +7,7 @@ import type {
     KnowledgeView,
 } from '@gredice/storage/knowledge';
 import { aggregate, formula, projectRows } from './databaseCalculation';
+import { type Chart, chartData, chartFields } from './databaseChartModel';
 import {
     databaseFor,
     dateValue,
@@ -421,4 +422,100 @@ test('database embeds round-trip pinned views and keep the original portable lin
     assert.equal(databasePin(`${original}?view=%GG`), undefined);
     assert.equal(linkedDatabase(`https://test.invalid${url}`), undefined);
     assert.equal(linkedDatabase(`${original}?view=x&next=y`), undefined);
+});
+
+test('charts group imported dates locally, sum decimals and accumulate in chronological order', () => {
+    const source = [
+        ...rows,
+        row('c', 'Alat', { Količina: '€ 3,50', Datum: '2026-04-02T00:01' }),
+        row('d', 'Gnojivo', { Količina: '-1,5', Datum: '2026-04-30' }),
+        row('e', 'Sjeme', { Količina: '6', Datum: '' }),
+        row('f', 'Posuda', { Količina: '#GREŠKA', Datum: '2026-04-01' }),
+    ];
+    const chart: Chart = {
+        type: 'bar',
+        aggregate: 'sum',
+        value: 'Količina',
+        interval: 'month',
+        currency: 'EUR',
+    };
+    const months = chartData(source, 'Datum', chart);
+    assert.deepEqual(
+        months.points.map((p) => [p.key, p.value]),
+        [
+            ['2026-01', 2.5],
+            ['2026-04', 12],
+        ],
+    );
+    assert.equal(months.total, 14.5);
+    assert.equal(months.omitted, 2);
+    const days = chartData(source, 'Datum', {
+        ...chart,
+        type: 'line',
+        interval: 'day',
+        cumulative: true,
+        descending: true,
+    });
+    assert.deepEqual(
+        days.points.map((p) => [p.key, p.value]),
+        [
+            ['2026-04-30', 14.5],
+            ['2026-04-02', 16],
+            ['2026-01-23', 2.5],
+        ],
+    );
+    assert.deepEqual(
+        days.points[1].rows.map((r) => r.id),
+        ['a', 'c'],
+    );
+});
+
+test('categorical charts keep source order inside groups, calculate across records and repair incompatible fields', () => {
+    const source = [
+        ...rows,
+        row('c', 'Trešnje', { Količina: '2,5', Status: 'Novo' }),
+    ];
+    const chart: Chart = {
+        type: 'donut',
+        aggregate: 'sum',
+        value: 'Količina',
+        descending: true,
+        currency: 'EUR',
+    };
+    const groups = chartData(source, 'Status', chart);
+    assert.deepEqual(
+        groups.points.map((p) => [p.key, p.value]),
+        [
+            ['Novo', 12.5],
+            ['Gotovo', 2.5],
+        ],
+    );
+    assert.deepEqual(
+        groups.points[0].rows.map((r) => r.id),
+        ['a', 'c'],
+    );
+    assert.equal(
+        chartData(source, 'Status', { ...chart, aggregate: 'average' }).total,
+        5,
+    );
+    assert.equal(
+        chartData(source, 'Status', { ...chart, aggregate: 'min' }).total,
+        2.5,
+    );
+    assert.equal(
+        chartData(source, 'Status', { ...chart, aggregate: 'max' }).total,
+        10,
+    );
+    const repaired = chartFields(
+        { id: 'c', name: 'Grafikon', type: 'chart', group: 'Status', chart },
+        [{ key: 'Status', name: 'Status', type: 'select' }],
+    );
+    assert.deepEqual(repaired, {
+        group: 'Status',
+        chart: { type: 'donut', aggregate: 'count', descending: true },
+    });
+    assert.deepEqual(
+        chartData(source, 'Status', repaired.chart).points.map((p) => p.value),
+        [2, 1],
+    );
 });

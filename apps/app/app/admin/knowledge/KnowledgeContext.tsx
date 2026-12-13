@@ -177,29 +177,39 @@ export function KnowledgeContextProvider({
                     {children}
                 </div>
                 {peek && (
-                    <SidePeek
-                        key={peek.id}
-                        id={peek.id}
-                        onClose={close}
-                        wide={wide}
-                        panelRef={pane}
-                        blocked={blocked}
-                        position={position}
-                        count={order.length}
-                        onStep={(step) => {
-                            const id = order[position + step];
-                            if (position >= 0 && id) {
-                                const trigger = Array.from(
-                                    peek.source.querySelectorAll('a'),
-                                ).find((a) => a.pathname.endsWith(`/${id}`));
-                                void select({
-                                    ...peek,
-                                    id,
-                                    trigger: trigger ?? peek.trigger,
-                                });
-                            }
+                    <KnowledgeContext.Provider
+                        value={{
+                            ...value,
+                            activeRecordId: peek.id,
+                            currentId: peek.id,
                         }}
-                    />
+                    >
+                        <SidePeek
+                            key={peek.id}
+                            id={peek.id}
+                            onClose={close}
+                            wide={wide}
+                            panelRef={pane}
+                            blocked={blocked}
+                            position={position}
+                            count={order.length}
+                            onStep={(step) => {
+                                const id = order[position + step];
+                                if (position >= 0 && id) {
+                                    const trigger = Array.from(
+                                        peek.source.querySelectorAll('a'),
+                                    ).find((a) =>
+                                        a.pathname.endsWith(`/${id}`),
+                                    );
+                                    void select({
+                                        ...peek,
+                                        id,
+                                        trigger: trigger ?? peek.trigger,
+                                    });
+                                }
+                            }}
+                        />
+                    </KnowledgeContext.Provider>
                 )}
             </div>
         </KnowledgeContext.Provider>

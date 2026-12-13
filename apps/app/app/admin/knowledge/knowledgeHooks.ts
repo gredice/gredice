@@ -2,6 +2,8 @@
 import type {
     KnowledgeAttachment,
     KnowledgeItem,
+    KnowledgeRelation,
+    KnowledgeView,
 } from '@gredice/storage/knowledge';
 import { createContext, useContext } from 'react';
 import type {
@@ -10,6 +12,7 @@ import type {
     trashKnowledge,
 } from './actions';
 import type { Summary } from './knowledgeModel';
+import type { changePersonalView } from './personalViewActions';
 export type Workspace = {
     sectionId: string;
     preferenceScope?: string;
@@ -24,9 +27,17 @@ export type Workspace = {
     people: { id: string; name: string; mentionKey?: string }[];
     saveAction: typeof saveKnowledge;
     trashAction: typeof trashKnowledge;
-    loadDatabaseAction: typeof loadKnowledgeDatabase;
+    loadDatabaseAction: (
+        ...args: Parameters<typeof loadKnowledgeDatabase>
+    ) => Promise<EmbeddedData | null>;
+    personalViewAction?: typeof changePersonalView;
 };
-export type EmbeddedData = { parent: KnowledgeItem; rows: KnowledgeItem[] };
+export type EmbeddedData = {
+    parent: KnowledgeItem;
+    rows: KnowledgeItem[];
+    personalViews?: KnowledgeView[];
+    relations?: KnowledgeRelation[];
+};
 export const KnowledgeContext = createContext<Workspace | null>(null);
 export function useKnowledgeContext() {
     return useContext(KnowledgeContext);

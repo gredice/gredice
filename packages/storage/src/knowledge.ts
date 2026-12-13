@@ -25,7 +25,8 @@ export type KnowledgeColumn = {
     width?: number;
     expression?: string;
     relation?: string;
-    aggregate?: 'sum' | 'average' | 'count' | 'min' | 'max';
+    targetDatabaseId?: string;
+    aggregate?: 'first' | 'sum' | 'average' | 'count' | 'min' | 'max';
 };
 export const viewTypes = [
     'table',
@@ -34,6 +35,7 @@ export const viewTypes = [
     'list',
     'gallery',
     'timeline',
+    'chart',
 ] as const;
 export const filterOperators = [
     'contains',
@@ -67,6 +69,8 @@ export type KnowledgeView = KnowledgeFilterGroup & {
     name: string;
     type: (typeof viewTypes)[number];
     group?: string;
+    monthGroup?: string;
+    chart?: z.infer<typeof chartSchema>;
     date?: string;
     endDate?: string;
     sorts?: KnowledgeSort[];
@@ -76,6 +80,13 @@ export type KnowledgeView = KnowledgeFilterGroup & {
     hidden?: string[];
     layout?: { key: string; width?: number }[];
     titleWidth?: number;
+};
+export type KnowledgeRelation = {
+    id: string;
+    parentId?: string | null;
+    title: string;
+    columns?: KnowledgeColumn[];
+    properties?: Record<string, string>;
 };
 export type KnowledgeDatabase = {
     titleKey?: string;
@@ -235,10 +246,22 @@ const group = z.strictObject({
         .optional(),
 });
 const nested = group.extend({ groups: z.array(group).max(20).optional() });
+const chartSchema = z.strictObject({
+    type: z.enum(['bar', 'line', 'donut']),
+    aggregate: z.enum(['count', 'sum', 'average', 'min', 'max']),
+    value: key.optional(),
+    interval: z.enum(['day', 'month', 'year']).optional(),
+    cumulative: z.boolean().optional(),
+    descending: z.boolean().optional(),
+    color: z.enum(['red', 'auto']).optional(),
+    currency: z.literal('EUR').optional(),
+});
 export const knowledgeViewSchema = group.extend({
     name: label.trim().min(1),
     type: z.enum(viewTypes),
     group: key.optional(),
+    monthGroup: key.optional(),
+    chart: chartSchema.optional(),
     date: key.optional(),
     endDate: key.optional(),
     groups: z.array(nested).max(20).optional(),

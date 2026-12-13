@@ -14,8 +14,10 @@ import {
 } from 'drizzle-orm';
 import { z } from 'zod';
 import {
+    type KnowledgeColumn,
     type KnowledgeInput,
     type KnowledgeItem,
+    type KnowledgeRelation,
     type KnowledgeSave,
     knowledgePlanner,
     knowledgeTitleKey,
@@ -330,6 +332,38 @@ async function validateRecord(
             planner || !knowledgePlanner(data),
             'Prije dodavanja ove poveznice spremite prikaz baze podataka.',
         );
+        // A newly configured relation must name an active database in this
+        // section. Existing dangling links must not prevent unrelated edits.
+        const existing = new Set(
+            current?.fields.database?.columns.map((c) => c.targetDatabaseId),
+        );
+        const added = new Set(
+            data.fields.database?.columns.flatMap((c) =>
+                c.type === 'relation' &&
+                c.targetDatabaseId &&
+                !existing.has(c.targetDatabaseId)
+                    ? [c.targetDatabaseId]
+                    : [],
+            ),
+        );
+        if (added.size) {
+            const found = await db
+                .select({ id: items.id })
+                .from(items)
+                .where(
+                    and(
+                        inArray(items.id, [...added]),
+                        eq(items.sectionId, data.sectionId),
+                        eq(items.kind, 'archive'),
+                        isNull(items.trashedAt),
+                        sql`${items.fields}->'database' is not null`,
+                    ),
+                );
+            requireKnowledge(
+                found.length === added.size,
+                'Povezana baza nije dostupna u ovom prostoru.',
+            );
+        }
         if (planner) data.fields.planner = planner;
         return;
     }
@@ -382,6 +416,7 @@ async function validateRecord(
     );
     const columns = new Map(schema?.columns.map((c) => [c.key, c]));
     const links = new Set<string>();
+    const targets: { id: string; parent: string }[] = [];
     for (const [key, value] of Object.entries(values)) {
         if (old && Object.hasOwn(old, key) && old[key] === value) continue;
         const column = columns.get(key);
@@ -429,15 +464,23 @@ async function validateRecord(
                 requireKnowledge(value === 'true' || value === 'false');
                 break;
             case 'relation':
-                for (const part of value.split(','))
-                    links.add(uuid(part.trim()));
+                for (const part of value.split(',')) {
+                    const id = uuid(part.trim());
+                    links.add(id);
+                    if (column.targetDatabaseId)
+                        targets.push({ id, parent: column.targetDatabaseId });
+                }
                 break;
         }
     }
     if (links.size) {
         requireKnowledge(links.size <= 200);
         const found = await db
-            .select({ id: items.id })
+            .select({
+                id: items.id,
+                parent: items.parentId,
+                record: sql<boolean>`${items.kind}='archive' and ${items.fields}->'properties' is not null`,
+            })
             .from(items)
             .where(
                 and(
@@ -447,7 +490,13 @@ async function validateRecord(
                 ),
             );
         requireKnowledge(
-            found.length === links.size,
+            found.length === links.size &&
+                targets.every((t) =>
+                    found.some(
+                        (f) =>
+                            f.id === t.id && f.parent === t.parent && f.record,
+                    ),
+                ),
             'Veza mora voditi na zapis u istom prostoru.',
         );
     }
@@ -752,6 +801,84 @@ export async function downloadKnowledgeFile(actor: Actor, id: string) {
         );
     requireKnowledge(file, forbidden);
     return { file, bytes: await readKnowledgeObject(file) };
+}
+
+// Relation choices may span pages in one section. Only load calculation
+// inputs for tables reachable from this database, never page bodies.
+export async function listKnowledgeRelations(
+    actor: Actor,
+    sectionId: string,
+    databaseId: string,
+): Promise<KnowledgeRelation[]> {
+    const [section] = await access(storage(), actor, sectionId);
+    requireKnowledge(section, forbidden);
+    const active = and(
+        eq(items.sectionId, section.id),
+        isNull(items.trashedAt),
+    );
+    const choices = await storage()
+        .select({
+            id: items.id,
+            title: items.title,
+            parentId: items.parentId,
+            columns: sql<
+                KnowledgeColumn[] | null
+            >`${items.fields}->'database'->'columns'`,
+        })
+        .from(items)
+        .where(active);
+    const schemas = new Map(choices.map((row) => [row.id, row.columns]));
+    const targets = new Set([databaseId]);
+    for (const id of targets) {
+        for (const c of schemas.get(id) ?? []) {
+            if (
+                c.type === 'relation' &&
+                c.targetDatabaseId &&
+                schemas.get(c.targetDatabaseId)
+            )
+                targets.add(c.targetDatabaseId);
+        }
+    }
+    targets.delete(databaseId);
+    const rows = targets.size
+        ? await storage()
+              .select({
+                  id: items.id,
+                  parent: items.parentId,
+                  properties: sql<
+                      Record<string, string>
+                  >`${items.fields}->'properties'`,
+              })
+              .from(items)
+              .where(
+                  and(
+                      active,
+                      eq(items.kind, 'archive'),
+                      inArray(items.parentId, [...targets]),
+                      sql`${items.fields}->'properties' is not null`,
+                  ),
+              )
+        : [];
+    const inputs = new Map(
+        rows.map((row) => [
+            row.id,
+            Object.fromEntries(
+                ((row.parent && schemas.get(row.parent)) || [])
+                    .filter(
+                        (c) =>
+                            ['number', 'checkbox', 'relation'].includes(
+                                c.type,
+                            ) && Object.hasOwn(row.properties, c.key),
+                    )
+                    .map((c) => [c.key, row.properties[c.key]]),
+            ),
+        ]),
+    );
+    return choices.map(({ columns, ...row }) => ({
+        ...row,
+        columns: columns ?? undefined,
+        properties: inputs.get(row.id),
+    }));
 }
 
 export async function listKnowledgeTable(actor: Actor, parentId: string) {

@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { loadKnowledgePreview } from './actions';
 import { KnowledgeCopyLink } from './KnowledgeCopyLink';
-import { KnowledgeDiscussion } from './KnowledgeDiscussion';
 import { KnowledgeDocument } from './KnowledgeDocument';
 import { flushKnowledgeDrafts } from './knowledgeDrafts';
 import { useKnowledgeContext } from './knowledgeHooks';
@@ -151,7 +150,7 @@ export function KnowledgePeek({
             </div>
             {blocked && !confirm && (
                 <p role="alert" className="text-sm text-destructive">
-                    Prije promjene zapisa spremite izmjene i dovršite komentar.
+                    Prije promjene zapisa spremite izmjene.
                 </p>
             )}
             {confirm && (
@@ -188,26 +187,22 @@ export function KnowledgePeek({
                 </div>
             )}
             {data && data.row.sectionId === context.sectionId ? (
-                <>
-                    <KnowledgeDocument
-                        initial={data.row}
-                        history={data.history}
-                        rows={context.rows}
-                        files={context.files}
-                        canEdit={context.canEdit && data.canEdit}
-                        editing={false}
-                        databaseColumns={data.columns}
-                        relationRows={context.rows.map(({ id, title }) => ({
-                            id,
-                            title,
-                            properties: byId.get(id),
-                        }))}
-                        base={context.base}
-                        peek
-                        onClosePeek={onClose}
-                    />
-                    <KnowledgeDiscussion id={id} />
-                </>
+                <KnowledgeDocument
+                    initial={data.row}
+                    history={data.history}
+                    rows={context.rows}
+                    files={context.files}
+                    canEdit={context.canEdit && data.canEdit}
+                    editing={false}
+                    databaseColumns={data.columns}
+                    relationRows={data.relations.map((row) => ({
+                        ...row,
+                        properties: byId.get(row.id) ?? row.properties,
+                    }))}
+                    base={context.base}
+                    peek
+                    onClosePeek={onClose}
+                />
             ) : data === undefined && !failed ? (
                 <p role="status" className="text-sm text-muted-foreground">
                     Učitavanje zapisa…

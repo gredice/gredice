@@ -84,9 +84,7 @@ export function KnowledgeCreate({
                         start(async () => {
                             try {
                                 if (!(await flushKnowledgeDrafts())) {
-                                    setError(
-                                        'Završite spremanje promjena ili slanje komentara.',
-                                    );
+                                    setError('Najprije spremite promjene.');
                                     return;
                                 }
                                 const result = await saveKnowledge({

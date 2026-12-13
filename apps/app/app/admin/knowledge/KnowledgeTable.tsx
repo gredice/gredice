@@ -21,12 +21,14 @@ import {
     property,
     titleColumn,
 } from './databaseModel';
+import type { MonthGroup } from './databaseMonths';
 import { orderBy } from './databaseRules';
 import { useKnowledgeContext } from './knowledgeHooks';
 
 type TableProps = Omit<DatabaseViewProps, 'column' | 'today' | 'onCreate'> & {
     relations: RelationRow[];
     view: KnowledgeView;
+    months?: MonthGroup[];
     actions: HeaderActions;
     titleWidth?: number;
     onAdd: (title: string) => Promise<boolean>;
@@ -56,6 +58,7 @@ export function KnowledgeTable({
     canEdit,
     base,
     view,
+    months,
     actions,
     titleWidth,
     onMoveRow,
@@ -75,7 +78,7 @@ export function KnowledgeTable({
     const widths = fields.map((c) =>
         resize?.key === c.key ? resize.width : (c.width ?? (c.key ? 196 : 248)),
     );
-    const movable = canEdit && !pending && !sorts.length;
+    const movable = canEdit && !pending && !sorts.length && !months;
     const options = new Map(
         columns
             .filter((c) => ['select', 'multi', 'person'].includes(c.type))
@@ -131,181 +134,205 @@ export function KnowledgeTable({
                         )}
                     </tr>
                 </thead>
-                <tbody>
-                    {rows.map((row) => (
-                        <tr
-                            key={row.id}
-                            className={cx(
-                                'border-t align-top hover:bg-muted/20',
-                                activeId === row.id &&
-                                    'bg-primary/10 hover:bg-primary/10',
-                                over === row.id && 'bg-sky-100 dark:bg-sky-950',
-                            )}
-                            onDragOver={(event) => {
-                                if (
-                                    !movable ||
-                                    !moving.current ||
-                                    moving.current.id === row.id
-                                )
-                                    return;
-                                event.preventDefault();
-                                setOver(row.id);
-                            }}
-                            onDrop={(event) => {
-                                if (
-                                    !movable ||
-                                    !moving.current ||
-                                    moving.current.id === row.id
-                                )
-                                    return;
-                                event.preventDefault();
-                                const bounds =
-                                    event.currentTarget.getBoundingClientRect();
-                                onMoveRow(
-                                    moving.current,
-                                    row,
-                                    event.clientY >
-                                        bounds.top + bounds.height / 2,
-                                );
-                                moving.current = null;
-                                setOver('');
-                            }}
-                        >
-                            {fields.map((column) => (
-                                <td
-                                    key={column.key}
-                                    className="border-r last:border-0"
+                {(months ?? [{ key: '', label: '', rows }]).map((month) => (
+                    <tbody key={month.key}>
+                        {month.label && (
+                            <tr className="border-t bg-muted/50">
+                                <th
+                                    scope="rowgroup"
+                                    colSpan={fields.length + (canEdit ? 1 : 0)}
+                                    className="px-2 py-1.5 font-medium"
                                 >
-                                    <div className="flex min-w-0 items-center gap-1">
-                                        {!column.key && movable && (
-                                            <button
-                                                type="button"
-                                                draggable
-                                                title={`Premjesti redak · ${row.title}`}
-                                                className="cursor-grab rounded px-1 py-2 text-muted-foreground hover:bg-muted"
-                                                onDragStart={(event) => {
-                                                    moving.current = row;
-                                                    event.dataTransfer.effectAllowed =
-                                                        'move';
-                                                    event.dataTransfer.setData(
-                                                        'application/x-gredice-row',
-                                                        'move',
-                                                    );
-                                                }}
-                                                onDragEnd={() => {
-                                                    moving.current = null;
-                                                    setOver('');
-                                                }}
-                                                onKeyDown={(event) => {
-                                                    if (
-                                                        event.key !==
-                                                            'ArrowUp' &&
-                                                        event.key !==
-                                                            'ArrowDown'
-                                                    )
-                                                        return;
-                                                    event.preventDefault();
-                                                    const after =
-                                                        event.key ===
-                                                        'ArrowDown';
-                                                    const target =
-                                                        rows[
-                                                            rows.indexOf(row) +
-                                                                (after ? 1 : -1)
-                                                        ];
-                                                    if (target)
-                                                        onMoveRow(
-                                                            row,
-                                                            target,
-                                                            after,
+                                    <span className="sticky left-2">
+                                        {month.label} · {month.rows.length}
+                                    </span>
+                                </th>
+                            </tr>
+                        )}
+                        {month.rows.map((row) => (
+                            <tr
+                                key={row.id}
+                                className={cx(
+                                    'border-t align-top hover:bg-muted/20',
+                                    activeId === row.id &&
+                                        'bg-primary/10 hover:bg-primary/10',
+                                    over === row.id &&
+                                        'bg-sky-100 dark:bg-sky-950',
+                                )}
+                                onDragOver={(event) => {
+                                    if (
+                                        !movable ||
+                                        !moving.current ||
+                                        moving.current.id === row.id
+                                    )
+                                        return;
+                                    event.preventDefault();
+                                    setOver(row.id);
+                                }}
+                                onDrop={(event) => {
+                                    if (
+                                        !movable ||
+                                        !moving.current ||
+                                        moving.current.id === row.id
+                                    )
+                                        return;
+                                    event.preventDefault();
+                                    const bounds =
+                                        event.currentTarget.getBoundingClientRect();
+                                    onMoveRow(
+                                        moving.current,
+                                        row,
+                                        event.clientY >
+                                            bounds.top + bounds.height / 2,
+                                    );
+                                    moving.current = null;
+                                    setOver('');
+                                }}
+                            >
+                                {fields.map((column) => (
+                                    <td
+                                        key={column.key}
+                                        className="border-r last:border-0"
+                                    >
+                                        <div className="flex min-w-0 items-center gap-1">
+                                            {!column.key && movable && (
+                                                <button
+                                                    type="button"
+                                                    draggable
+                                                    title={`Premjesti redak · ${row.title}`}
+                                                    className="cursor-grab rounded px-1 py-2 text-muted-foreground hover:bg-muted"
+                                                    onDragStart={(event) => {
+                                                        moving.current = row;
+                                                        event.dataTransfer.effectAllowed =
+                                                            'move';
+                                                        event.dataTransfer.setData(
+                                                            'application/x-gredice-row',
+                                                            'move',
                                                         );
-                                                }}
-                                            >
-                                                <Drag className="size-4" />
-                                            </button>
-                                        )}
-                                        {!column.key && (
-                                            <Link
-                                                prefetch={false}
-                                                aria-label={`Otvori zapis · ${row.title}`}
-                                                title="Otvori zapis"
-                                                className="p-1 text-muted-foreground hover:text-foreground"
-                                                href={`${base}/${row.id}`}
-                                                aria-current={
-                                                    activeId === row.id
-                                                        ? true
-                                                        : undefined
-                                                }
-                                            >
-                                                ↗
-                                            </Link>
-                                        )}
-                                        <div
-                                            className={cx(
-                                                'min-w-0 flex-1',
-                                                !column.key && 'font-medium',
+                                                    }}
+                                                    onDragEnd={() => {
+                                                        moving.current = null;
+                                                        setOver('');
+                                                    }}
+                                                    onKeyDown={(event) => {
+                                                        if (
+                                                            event.key !==
+                                                                'ArrowUp' &&
+                                                            event.key !==
+                                                                'ArrowDown'
+                                                        )
+                                                            return;
+                                                        event.preventDefault();
+                                                        const after =
+                                                            event.key ===
+                                                            'ArrowDown';
+                                                        const target =
+                                                            rows[
+                                                                rows.indexOf(
+                                                                    row,
+                                                                ) +
+                                                                    (after
+                                                                        ? 1
+                                                                        : -1)
+                                                            ];
+                                                        if (target)
+                                                            onMoveRow(
+                                                                row,
+                                                                target,
+                                                                after,
+                                                            );
+                                                    }}
+                                                >
+                                                    <Drag className="size-4" />
+                                                </button>
                                             )}
-                                        >
-                                            <DatabaseCell
-                                                column={column}
-                                                label={`${column.name} · ${row.title}`}
-                                                editable={canEdit}
-                                                value={property(
-                                                    row,
-                                                    column.key,
+                                            {!column.key && (
+                                                <Link
+                                                    prefetch={false}
+                                                    aria-label={`Otvori zapis · ${row.title}`}
+                                                    title="Otvori zapis"
+                                                    className="p-1 text-muted-foreground hover:text-foreground"
+                                                    href={`${base}/${row.id}`}
+                                                    aria-current={
+                                                        activeId === row.id
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                >
+                                                    ↗
+                                                </Link>
+                                            )}
+                                            <div
+                                                className={cx(
+                                                    'min-w-0 flex-1',
+                                                    !column.key &&
+                                                        'font-medium',
                                                 )}
-                                                options={options.get(
-                                                    column.key,
-                                                )}
-                                                relations={relations}
-                                                pending={pending}
-                                                onCommit={(value) =>
-                                                    onChange(
+                                            >
+                                                <DatabaseCell
+                                                    column={column}
+                                                    label={`${column.name} · ${row.title}`}
+                                                    editable={canEdit}
+                                                    value={property(
                                                         row,
                                                         column.key,
-                                                        value,
-                                                    )
-                                                }
-                                            />
+                                                    )}
+                                                    options={options.get(
+                                                        column.key,
+                                                    )}
+                                                    relations={relations}
+                                                    pending={pending}
+                                                    onCommit={(value) =>
+                                                        onChange(
+                                                            row,
+                                                            column.key,
+                                                            value,
+                                                        )
+                                                    }
+                                                />
+                                            </div>
                                         </div>
-                                    </div>
-                                </td>
-                            ))}
-                            {canEdit && (
-                                <td>
-                                    <div className="flex gap-1 p-1">
-                                        <IconButton
-                                            disabled={pending}
-                                            size="sm"
-                                            variant="plain"
-                                            aria-label={`Dupliciraj · ${row.title}`}
-                                            onClick={() => onDuplicate(row)}
-                                        >
-                                            <Copy className="size-4" />
-                                        </IconButton>
-                                        <IconButton
-                                            disabled={
-                                                pending || activeId === row.id
-                                            }
-                                            size="sm"
-                                            variant="plain"
-                                            title={
-                                                activeId === row.id
-                                                    ? 'Najprije zatvorite zapis.'
-                                                    : undefined
-                                            }
-                                            aria-label={`Ukloni · ${row.title}`}
-                                            onClick={() => onTrash(row)}
-                                        >
-                                            <Delete className="size-4" />
-                                        </IconButton>
-                                    </div>
-                                </td>
-                            )}
-                        </tr>
-                    ))}
-                    {canEdit && (
-                        <tr key="new-record" className="border-t">
+                                    </td>
+                                ))}
+                                {canEdit && (
+                                    <td>
+                                        <div className="flex gap-1 p-1">
+                                            <IconButton
+                                                disabled={pending}
+                                                size="sm"
+                                                variant="plain"
+                                                aria-label={`Dupliciraj · ${row.title}`}
+                                                onClick={() => onDuplicate(row)}
+                                            >
+                                                <Copy className="size-4" />
+                                            </IconButton>
+                                            <IconButton
+                                                disabled={
+                                                    pending ||
+                                                    activeId === row.id
+                                                }
+                                                size="sm"
+                                                variant="plain"
+                                                title={
+                                                    activeId === row.id
+                                                        ? 'Najprije zatvorite zapis.'
+                                                        : undefined
+                                                }
+                                                aria-label={`Ukloni · ${row.title}`}
+                                                onClick={() => onTrash(row)}
+                                            >
+                                                <Delete className="size-4" />
+                                            </IconButton>
+                                        </div>
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                ))}
+                {canEdit && (
+                    <tbody>
+                        <tr className="border-t">
                             <td colSpan={fields.length + 1}>
                                 <DatabaseInlineNew
                                     pending={pending}
@@ -313,8 +340,8 @@ export function KnowledgeTable({
                                 />
                             </td>
                         </tr>
-                    )}
-                </tbody>
+                    </tbody>
+                )}
                 <tfoot className="border-t text-xs text-muted-foreground">
                     <tr>
                         <td className="p-2">{rows.length} zapisa</td>

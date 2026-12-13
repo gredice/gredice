@@ -1,13 +1,15 @@
-import { createHash } from 'node:crypto';
 import { timeZoneDayKey } from '@gredice/js/dates';
 import {
     knowledgeMentionKey,
     listKnowledge,
     listKnowledgeFiles,
+    listKnowledgeInbox,
     listKnowledgeMembers,
     listKnowledgePeople,
+    listKnowledgeRelations,
     listKnowledgeTable,
     readKnowledge,
+    readKnowledgePersonalViews,
 } from '@gredice/storage';
 import { knowledgePlanner } from '@gredice/storage/knowledge';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
@@ -20,7 +22,6 @@ import { Projects } from '../projects/Projects';
 import { SocialPlanner } from '../social-planner/SocialPlanner';
 import {
     duplicateKnowledge,
-    getKnowledgeInbox,
     loadKnowledgeDatabase,
     moveKnowledge,
     renameKnowledge,
@@ -30,13 +31,17 @@ import {
     trashKnowledge,
 } from './actions';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
-import { getPlannerData, knowledgeActor } from './data';
+import {
+    getPlannerData,
+    knowledgeActor,
+    knowledgePreferenceScope,
+} from './data';
 import { databaseFor } from './databaseModel';
 import { KnowledgeContextProvider } from './KnowledgeContext';
 import { KnowledgeCreate } from './KnowledgeCreate';
-import { KnowledgeDiscussion } from './KnowledgeDiscussion';
 import { KnowledgeDocument } from './KnowledgeDocument';
 import { KnowledgeFiles } from './KnowledgeFiles';
+import { KnowledgeInbox } from './KnowledgeInbox';
 import { KnowledgeShell } from './KnowledgeShell';
 import {
     adminKnowledgePath,
@@ -46,6 +51,7 @@ import {
     safeRelatedPath,
 } from './knowledgeModel';
 import { blankKnowledgePage } from './knowledgeNewPage';
+import { changePersonalView } from './personalViewActions';
 import { SectionSettings } from './SectionSettings';
 
 export async function KnowledgeWorkspace({
@@ -77,9 +83,10 @@ export async function KnowledgeWorkspace({
               : query.view === 'settings' && admin
                 ? 'settings'
                 : 'recent';
-    const [{ sections, items }, saved] = await Promise.all([
+    const [{ sections, items }, saved, notices] = await Promise.all([
         listKnowledge(actor),
         id ? readKnowledge(actor, id) : null,
+        view === 'inbox' ? listKnowledgeInbox(actor) : [],
     ]);
     const detail =
         saved ?? (id ? blankKnowledgePage(id, query, sections, items) : null);
@@ -113,23 +120,43 @@ export async function KnowledgeWorkspace({
                 ? item.parentId
                 : item.id
             : item?.fields.linkedDatabaseId;
-    const [files, members, table, container, people] = await Promise.all([
-        view === 'files' || (detail && canEdit)
-            ? listKnowledgeFiles(actor, section.id)
-            : [],
-        view === 'settings' && section.canManage
-            ? listKnowledgeMembers(actor, section.id)
-            : undefined,
-        containerId ? listKnowledgeTable(actor, containerId) : [],
-        containerId && containerId !== id
-            ? readKnowledge(actor, containerId)
-            : containerId
-              ? detail
-              : null,
-        detail && !detail.item.trashedAt
-            ? listKnowledgePeople(actor, section.id)
-            : [],
-    ]);
+    const [files, members, table, container, people, choices, personalViews] =
+        await Promise.all([
+            view === 'files' || (detail && canEdit)
+                ? listKnowledgeFiles(actor, section.id)
+                : [],
+            view === 'settings' && section.canManage
+                ? listKnowledgeMembers(actor, section.id)
+                : undefined,
+            containerId ? listKnowledgeTable(actor, containerId) : [],
+            containerId && containerId !== id
+                ? readKnowledge(actor, containerId)
+                : containerId
+                  ? detail
+                  : null,
+            detail && !detail.item.trashedAt
+                ? listKnowledgePeople(actor, section.id)
+                : [],
+            containerId
+                ? listKnowledgeRelations(actor, section.id, containerId)
+                : [],
+            containerId &&
+            !record &&
+            item &&
+            !item.trashedAt &&
+            item.version > 0 &&
+            inSection.some(
+                (row) =>
+                    row.id === containerId && row.isDatabase && !row.isPlanner,
+            )
+                ? readKnowledgePersonalViews(actor, {
+                      sectionId: section.id,
+                      databaseId: containerId,
+                      hostId: item.id,
+                      slot: -1,
+                  })
+                : [],
+        ]);
     const database =
         container?.item.sectionId === section.id &&
         container.item.kind === 'archive' &&
@@ -146,14 +173,11 @@ export async function KnowledgeWorkspace({
     const siblings = new Map(
         table.map((row) => [row.id, row.fields.properties]),
     );
-    const relations = inSection.map(({ id, title }) => ({
-        id,
-        title,
-        properties: record ? siblings.get(id) : undefined,
+    const relations = choices.map((row) => ({
+        ...row,
+        properties: (record && siblings.get(row.id)) || row.properties,
     }));
-    const preferenceScope = createHash('sha256')
-        .update(JSON.stringify([actor.userId, section.id]))
-        .digest('hex');
+    const preferenceScope = knowledgePreferenceScope(actor.userId, section.id);
     const trail = detail ? ancestors(inSection, detail.item.parentId) : [];
     const children = detail
         ? inSection.filter(
@@ -180,6 +204,7 @@ export async function KnowledgeWorkspace({
             saveAction={saveKnowledge}
             trashAction={trashKnowledge}
             loadDatabaseAction={loadKnowledgeDatabase}
+            personalViewAction={changePersonalView}
             currentId={id}
         >
             <div className="ph-no-capture min-w-0">
@@ -239,10 +264,6 @@ export async function KnowledgeWorkspace({
                             : undefined
                     }
                     searchAction={searchKnowledge}
-                    inboxAction={getKnowledgeInbox}
-                    inboxScope={createHash('sha256')
-                        .update(JSON.stringify(['inbox', actor.userId]))
-                        .digest('hex')}
                     createSlot={
                         section.canEdit ? (
                             <KnowledgeCreate
@@ -266,7 +287,9 @@ export async function KnowledgeWorkspace({
                                 Nova stranica sadržavat će vezu na {related}.
                             </p>
                         )}
-                        {view === 'settings' ? (
+                        {view === 'inbox' ? (
+                            <KnowledgeInbox base={base} notices={notices} />
+                        ) : view === 'settings' ? (
                             <SectionSettings
                                 key={section.id}
                                 sectionId={section.id}
@@ -359,11 +382,20 @@ export async function KnowledgeWorkspace({
                                                         />
                                                     ) : !planner ? (
                                                         <DatabaseWorkspace
+                                                            initialPersonalViews={
+                                                                personalViews
+                                                            }
+                                                            linkedView={
+                                                                typeof query.dbView ===
+                                                                'string'
+                                                                    ? query.dbView
+                                                                    : undefined
+                                                            }
                                                             embedded={
                                                                 database.id !==
                                                                 id
                                                             }
-                                                            key={database.id}
+                                                            key={`${preferenceScope}:${id}:${database.id}`}
                                                             parent={database}
                                                             initialRows={table}
                                                             canEdit={
@@ -402,16 +434,6 @@ export async function KnowledgeWorkspace({
                                                     />
                                                 </div>
                                             )}
-                                            <KnowledgeDiscussion
-                                                key={detail.item.id}
-                                                id={detail.item.id}
-                                                target={
-                                                    typeof query.comment ===
-                                                    'string'
-                                                        ? query.comment
-                                                        : undefined
-                                                }
-                                            />
                                             {children.length > 0 && (
                                                 <ul className="divide-y border-t">
                                                     {children.map((row) => (

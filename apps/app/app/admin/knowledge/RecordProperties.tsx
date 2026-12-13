@@ -27,17 +27,20 @@ export function RecordProperties({
     const visible = columns.filter((c) => !c.hidden);
     if (!visible.length) return null;
     const siblings = relationRows.flatMap((row) =>
-        row.properties && row.id !== draft.id
+        row.properties &&
+        row.id !== draft.id &&
+        (!row.parentId || row.parentId === draft.parentId)
             ? [
                   {
                       id: row.id,
+                      parentId: row.parentId ?? draft.parentId,
                       title: row.title,
                       fields: { properties: row.properties },
                   },
               ]
             : [],
     );
-    const [item] = projectRows([draft, ...siblings], columns);
+    const [item] = projectRows([draft, ...siblings], columns, relationRows);
     const fields = (
         <dl className="divide-y border-y text-sm">
             {visible.map((column) => (

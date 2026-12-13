@@ -15,43 +15,69 @@ export function InlineDatabase({
     pinView?: (view?: string) => void;
 }) {
     const element = useRef<HTMLDivElement>(null);
-    const [slot, setSlot] = useState(0);
+    const [slot, setSlot] = useState<number>();
+    const context = useKnowledgeContext();
+    const documentId = context?.currentId;
     useEffect(() => {
         const node = element.current;
         if (!node) return;
         const siblings = Array.from(
             document.querySelectorAll('[data-database-source]'),
-        ).filter((e) => e.getAttribute('data-database-source') === id);
+        ).filter(
+            (e) =>
+                e.getAttribute('data-database-source') === id &&
+                e.getAttribute('data-database-host') === (documentId ?? null),
+        );
         setSlot(siblings.indexOf(node));
-    }, [id]);
-    const context = useKnowledgeContext();
+    }, [id, documentId]);
     const row = context?.rows.find(
         (r) => r.id === id && r.isDatabase && !r.isPlanner,
     );
     const [loaded, setLoaded] = useState<{
+        source: string;
         attempt: number;
         data: EmbeddedData | null;
     }>();
     const [attempt, setAttempt] = useState(0);
-    const data = loaded?.attempt === attempt ? loaded.data : undefined;
+    const scope = context?.preferenceScope;
+    const hostId = context?.rows.some((item) => item.id === documentId)
+        ? documentId
+        : undefined;
+    const source = `${scope}:${hostId}:${id}:${slot}`;
+    const data =
+        loaded?.attempt === attempt && loaded.source === source
+            ? loaded.data
+            : undefined;
     const sectionId = context?.sectionId;
     const load = context?.loadDatabaseAction;
     const valid = !!row && id !== context?.currentId;
     const rows = context?.rows;
     useEffect(() => {
-        if (!load || !sectionId || !valid || !rows) return;
+        if (!load || !sectionId || !valid || !rows || slot === undefined)
+            return;
         let active = true;
-        void load(sectionId, id)
+        void load(sectionId, id, hostId, slot, scope)
             .then((result) => {
-                if (active) setLoaded({ attempt, data: result });
+                if (active) setLoaded({ source, attempt, data: result });
             })
             .catch(() => {
-                if (active) setLoaded({ attempt, data: null });
+                if (active) setLoaded({ source, attempt, data: null });
             });
         return () => {
             active = false;
         };
-    }, [load, sectionId, id, valid, rows, attempt]);
+    }, [
+        load,
+        sectionId,
+        id,
+        hostId,
+        slot,
+        scope,
+        source,
+        valid,
+        rows,
+        attempt,
+    ]);
     if (!context || !valid)
         return (
             <span className="text-sm text-muted-foreground">
@@ -65,6 +91,7 @@ export function InlineDatabase({
             data-knowledge-database=""
             ref={element}
             data-database-source={id}
+            data-database-host={documentId}
         >
             <Link
                 href={`${context.base}/${id}`}
@@ -76,7 +103,8 @@ export function InlineDatabase({
             {data?.parent.id === id &&
             data.parent.sectionId === context.sectionId ? (
                 <DatabaseWorkspace
-                    key={id}
+                    key={source}
+                    initialPersonalViews={data.personalViews}
                     embedded
                     slot={slot}
                     pin={pin}
@@ -86,10 +114,13 @@ export function InlineDatabase({
                     base={context.base}
                     today={context.today}
                     canEdit={context.canEdit}
-                    relations={context.rows.map(({ id, title }) => ({
-                        id,
-                        title,
-                    }))}
+                    relations={
+                        data.relations ??
+                        context.rows.map(({ id, title }) => ({
+                            id,
+                            title,
+                        }))
+                    }
                     saveAction={context.saveAction}
                     trashAction={context.trashAction}
                 />

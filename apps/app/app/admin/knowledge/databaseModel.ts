@@ -3,6 +3,7 @@ import {
     type KnowledgeDatabase,
     type KnowledgeFilter,
     type KnowledgeItem,
+    type KnowledgeRelation,
     type KnowledgeView,
     knowledgeDay,
     knowledgeTitleKey,
@@ -54,6 +55,7 @@ export const viewLabels = {
     list: 'Popis',
     gallery: 'Galerija',
     timeline: 'Vremenska crta',
+    chart: 'Grafikon',
 };
 export const operatorLabels = {
     contains: 'sadrži',
@@ -291,7 +293,14 @@ export function visibleRows(
     view: KnowledgeView,
     query: string,
     today?: string,
+    relations: KnowledgeRelation[] = [],
 ) {
+    const titles = new Map(relations.map((r) => [r.id, r.title]));
+    const linkedTitle = (value: string) =>
+        value
+            .split(',')
+            .map((id) => titles.get(id.trim()) ?? '')
+            .join(', ');
     const norm = (value: string) =>
         value
             .toLocaleLowerCase('hr')
@@ -307,6 +316,11 @@ export function visibleRows(
                 y = numeric(b);
             if (x !== undefined && y !== undefined) return x - y;
         }
+        if (col?.type === 'relation')
+            return linkedTitle(a).localeCompare(linkedTitle(b), 'hr', {
+                numeric: true,
+                sensitivity: 'base',
+            });
         if (col?.type === 'date')
             return normalizedDate(a).localeCompare(normalizedDate(b));
         return a.localeCompare(b, 'hr', { numeric: true, sensitivity: 'base' });
@@ -321,7 +335,12 @@ export function visibleRows(
                 [
                     row.title,
                     row.body,
-                    ...Object.values(row.fields.properties ?? {}),
+                    ...Object.entries(row.fields.properties ?? {}).map(
+                        ([key, value]) =>
+                            byKey.get(key)?.type === 'relation'
+                                ? linkedTitle(value)
+                                : value,
+                    ),
                 ].join(' '),
             );
             if (!words.every((word) => text.includes(word))) return false;

@@ -1,9 +1,15 @@
-import type { KnowledgeItem, KnowledgeSave } from '@gredice/storage/knowledge';
+import type {
+    KnowledgeItem,
+    KnowledgeSave,
+    KnowledgeView,
+} from '@gredice/storage/knowledge';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { DatabaseCell } from './DatabaseCell';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
+import { InlineDatabase } from './InlineDatabase';
 import { KnowledgeRichEditor } from './KnowledgeRichEditor';
 import { KnowledgeContext } from './knowledgeHooks';
+import type { changePersonalView } from './personalViewActions';
 
 const parent: KnowledgeItem = {
     id: 'db',
@@ -54,11 +60,26 @@ const rows = [
 function store() {
     const saved: KnowledgeSave[] = [];
     const removed: string[] = [];
+    const personal: KnowledgeView[] = [];
+    const privateCalls: Parameters<typeof changePersonalView>[] = [];
+    const personalViewAction: typeof changePersonalView = async (...args) => {
+        privateCalls.push(args);
+        const change = args[2];
+        const id = 'save' in change ? change.save.id : change.remove;
+        const index = personal.findIndex((view) => view.id === id);
+        if (index >= 0) personal.splice(index, 1);
+        if ('save' in change) personal.push(change.save);
+        return { ok: true, item: [...personal] };
+    };
     return {
         saved,
         removed,
+        personal,
+        privateCalls,
         props: {
             parent,
+            preferenceScope: 'ana',
+            personalViewAction,
             initialRows: rows,
             base: '/knowledge' as const,
             canEdit: true,
@@ -210,18 +231,19 @@ test('create with properties, trash after confirmation, and duplicate an importe
     });
 });
 
-test('readers can explore local views but cannot modify the database', async ({
+test('readers can save personal views but cannot modify the database', async ({
     mount,
     page,
 }) => {
     await page.setViewportSize({ width: 390, height: 770 });
-    const { props, saved } = store();
+    const { props, saved, personal } = store();
     const view = await mount(<DatabaseWorkspace {...props} canEdit={false} />);
     await view.getByLabel('Pretraži zapise').fill('sjetva');
     await expect(view.getByRole('link', { name: /Sjetva/ })).toBeVisible();
     await expect(view.getByRole('link', { name: /Sadnja/ })).toHaveCount(0);
     await view.getByLabel('Novi prikaz').selectOption('list');
     await page.getByRole('button', { name: 'Spremi za mene' }).click();
+    await expect.poll(() => personal.map((v) => v.type)).toEqual(['list']);
     await expect(view.getByRole('link', { name: /Sjetva/ })).toBeVisible();
     await expect(
         view.getByRole('button', {
@@ -489,7 +511,7 @@ test('typed filters keep private changes through view switches and restore only 
     mount,
     page,
 }) => {
-    const { props, saved } = store();
+    const { props, saved, personal, privateCalls } = store();
     const view = await mount(
         <DatabaseWorkspace {...props} parent={linked} preferenceScope="ana" />,
     );
@@ -517,16 +539,30 @@ test('typed filters keep private changes through view switches and restore only 
     await view.getByRole('button', { name: 'Tablica' }).click();
     await expect(first).toHaveCount(0);
     await view.getByRole('button', { name: 'Spremi za mene' }).click();
+    await expect(view.getByText('Samo za mene', { exact: true })).toBeVisible();
+    expect(privateCalls[0].slice(0, 2)).toEqual([
+        'ana',
+        { sectionId: 'demo', hostId: 'db', databaseId: 'db', slot: -1 },
+    ]);
+    expect(personal[0].filters?.[0].value).toBe('Gotovo');
     expect(page.url()).not.toContain('Gotovo');
     expect(
         await page.evaluate(() => JSON.stringify(localStorage)),
     ).not.toContain('Gotovo');
+    expect(
+        await page.evaluate(() => JSON.stringify(sessionStorage)),
+    ).not.toContain('Gotovo');
+    await page.evaluate(() => sessionStorage.clear());
     await view.update(
         <DatabaseWorkspace {...props} parent={linked} preferenceScope="luka" />,
     );
     await expect(first).toHaveCount(1);
     await view.update(
-        <DatabaseWorkspace {...props} parent={linked} preferenceScope="ana" />,
+        <DatabaseWorkspace
+            {...props}
+            parent={linked}
+            initialPersonalViews={personal}
+        />,
     );
     await expect(first).toHaveCount(0);
     await expect(second).toHaveCount(1);
@@ -540,12 +576,72 @@ test('typed filters keep private changes through view switches and restore only 
     await expect(
         view.getByRole('button', { name: 'Vrati zajednički prikaz' }),
     ).toHaveCount(0);
+    await view.getByRole('button', { name: 'Moj prikaz' }).click();
+    await expect(first).toHaveCount(0);
     await view.getByRole('button', { name: 'Napredak' }).click();
     await view.getByRole('button', { name: 'Tablica' }).click();
     await expect(first).toHaveCount(0);
     expect(new URL(page.url()).searchParams.has('dbView')).toBe(false);
     await view.getByRole('button', { name: 'Vrati zajednički prikaz' }).click();
     await expect(first).toHaveCount(1);
+    expect(personal).toEqual([]);
+    expect(saved).toHaveLength(0);
+});
+
+test('a failed private save preserves the draft and publication only clears this view after the shared write succeeds', async ({
+    mount,
+    page,
+}) => {
+    const { props, saved, personal, privateCalls } = store();
+    let rejectPrivate = true;
+    let rejectShared = true;
+    const view = await mount(
+        <DatabaseWorkspace
+            {...props}
+            parent={linked}
+            personalViewAction={async (...args) => {
+                if (!rejectPrivate) return props.personalViewAction(...args);
+                rejectPrivate = false;
+                return { ok: false, error: 'Pogreška pri spremanju' };
+            }}
+            saveAction={async (input) => {
+                if (!rejectShared) return props.saveAction(input);
+                rejectShared = false;
+                return { ok: false, error: 'Zajednički prikaz je promijenjen' };
+            }}
+        />,
+    );
+    await view.getByRole('button', { name: 'Prikaz i filtri' }).click();
+    await view.getByRole('button', { name: '+ Redoslijed' }).click();
+    await view.getByLabel('Poredaj prema 1').selectOption('Status');
+    await view.getByRole('button', { name: 'Uzlazno ↑' }).click();
+    const mine = view.getByRole('button', { name: 'Spremi za mene' });
+    await mine.click();
+    await expect(view.getByRole('alert')).toHaveText('Pogreška pri spremanju');
+    await expect(view.getByLabel('Poredaj prema 1')).toHaveValue('Status');
+    expect(personal).toHaveLength(0);
+    await mine.click();
+    await expect(mine).toHaveCount(0);
+    expect(personal[0].sorts).toEqual([{ key: 'Status', descending: true }]);
+    expect(saved).toEqual([]);
+    const publish = view.getByRole('button', { name: 'Spremi za sve' });
+    await publish.click();
+    await expect(view.getByRole('alert')).toHaveText(
+        'Zajednički prikaz je promijenjen',
+    );
+    expect(personal).toHaveLength(1);
+    await publish.click();
+    await expect(view.getByText('Prikaz je spremljen za sve.')).toBeVisible();
+    await expect(publish).toHaveCount(0);
+    expect(personal).toEqual([]);
+    expect(privateCalls[1][2]).toEqual({ remove: 'table' });
+    expect(saved[0].fields.database?.views[0].sorts).toEqual([
+        { key: 'Status', descending: true },
+    ]);
+    expect(saved[0].fields.database?.views[1]).toEqual(
+        linked.fields.database?.views[1],
+    );
+    expect(new URL(page.url()).searchParams.get('dbView')).toBe('table');
 });
 
 test('two blocks of one database can pin different views without changing the source', async ({
@@ -632,13 +728,16 @@ test('pinning an inline database serializes only the selected block', async ({
     mount,
     page,
 }) => {
-    const { props, saved } = store();
+    const { props, saved, privateCalls } = store();
     const id = '2335db47-817b-4ab9-941d-4c28bf7f4914';
     const edits: string[] = [];
     const source = { ...linked, id };
     const link = `[Baza podataka](/knowledge/${id}#database)`;
     const pinned = `[Baza podataka](/knowledge/${id}#database?view=board)`;
-    const refs = [{ ...source, isDatabase: true }];
+    const refs = [
+        { ...source, isDatabase: true },
+        { ...source, id: 'page', isDatabase: false },
+    ];
     const editor = await mount(
         <KnowledgeContext.Provider
             value={{
@@ -652,6 +751,7 @@ test('pinning an inline database serializes only the selected block', async ({
                 currentId: 'page',
                 activeRecordId: 'one',
                 preferenceScope: 'test',
+                personalViewAction: props.personalViewAction,
                 loadDatabaseAction: async () => ({ parent: source, rows }),
                 saveAction: props.saveAction,
                 trashAction: props.trashAction,
@@ -693,5 +793,69 @@ test('pinning an inline database serializes only the selected block', async ({
     await expect(
         blocks.first().getByRole('button', { name: 'Ukloni · Sadnja' }),
     ).toBeEnabled();
+    const block = blocks.nth(1);
+    await block.getByRole('button', { name: 'Prikaz i filtri' }).click();
+    await block.getByLabel('Naziv prikaza').fill('Osobna ploča');
+    await block.getByRole('button', { name: 'Spremi za mene' }).click();
+    await expect(
+        block.getByText('Samo za mene', { exact: true }),
+    ).toBeVisible();
+    expect(privateCalls[0].slice(0, 2)).toEqual([
+        'test',
+        { sectionId: 'demo', hostId: 'page', databaseId: id, slot: 1 },
+    ]);
+    await expect(
+        blocks.first().getByRole('button', { name: 'Napredak' }),
+    ).toBeVisible();
+    await expect(
+        block.getByRole('button', { name: 'Spremi za sve u izvornoj bazi' }),
+    ).toBeVisible();
+    expect(edits.at(-1)).not.toContain('Osobna ploča');
     expect(saved).toEqual([]);
+});
+
+test('the same database in two open documents restores independent private settings from each host', async ({
+    mount,
+}) => {
+    const { props } = store();
+    const loads = new Set<string>();
+    const options = {
+        ...props,
+        sectionId: linked.sectionId,
+        files: [],
+        rows: [{ ...linked, isDatabase: true }, ...rows],
+        people: [],
+        async loadDatabaseAction(
+            _section: string,
+            _database: string,
+            host: string | undefined,
+            slot: number,
+        ) {
+            loads.add(`${host}:${slot}`);
+            const personalViews: KnowledgeView[] =
+                host === 'one'
+                    ? [{ id: 'table', type: 'table', name: 'Moja tablica' }]
+                    : [];
+            return { parent: linked, rows, personalViews };
+        },
+    };
+    const wrapper = await mount(
+        <div>
+            <KnowledgeContext.Provider value={{ ...options, currentId: 'one' }}>
+                <InlineDatabase id={linked.id} />
+            </KnowledgeContext.Provider>
+            <KnowledgeContext.Provider value={{ ...options, currentId: 'two' }}>
+                <InlineDatabase id={linked.id} />
+            </KnowledgeContext.Provider>
+        </div>,
+    );
+    const blocks = wrapper.getByRole('region', { name: 'Baza · Sezona' });
+    await expect(blocks).toHaveCount(2);
+    await expect(
+        blocks.first().getByRole('button', { name: 'Moja tablica' }),
+    ).toBeVisible();
+    await expect(
+        blocks.last().getByRole('button', { name: 'Tablica', exact: true }),
+    ).toBeVisible();
+    expect(loads).toEqual(new Set(['one:0', 'two:0']));
 });

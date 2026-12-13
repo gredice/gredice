@@ -25,7 +25,6 @@ export function KnowledgeDraftHarness({
     });
     const [dirty, setDirty] = useState(false);
     const [result, setResult] = useState('');
-    const [comment, setComment] = useState(false);
     const editor = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!dirty || !editor.current) return;
@@ -80,13 +79,6 @@ export function KnowledgeDraftHarness({
             >
                 Druga stranica
             </a>
-            <button
-                type="button"
-                onClick={() => setComment(!comment)}
-                data-comment-draft={comment ? 'yes' : undefined}
-            >
-                Komentar
-            </button>
             <button
                 type="button"
                 onClick={async () =>

@@ -7,10 +7,12 @@ import {
     Dashboard,
     Delete,
     Down,
+    Graph,
     History,
     LayoutGrid,
     LayoutList,
     ListTodo,
+    Lock,
 } from '@gredice/ui/icons';
 import {
     DropdownMenu,
@@ -28,11 +30,13 @@ const icons = {
     calendar: Calendar,
     gallery: LayoutGrid,
     timeline: History,
+    chart: Graph,
 };
 
 export function DatabaseViewTabs({
     view,
     views,
+    personal,
     canEdit,
     pending,
     select,
@@ -46,6 +50,7 @@ export function DatabaseViewTabs({
 }: {
     view: KnowledgeView;
     views: KnowledgeView[];
+    personal: ReadonlyMap<string, KnowledgeView>;
     canEdit: boolean;
     pending: boolean;
     select: (id: string) => void;
@@ -66,6 +71,7 @@ export function DatabaseViewTabs({
             {(saved ? views : [...views, view]).map((item) => {
                 const active = item.id === view.id;
                 const label = active ? view : item;
+                const privateView = personal.get(item.id) === item;
                 const Icon = icons[label.type];
                 return (
                     <div
@@ -86,7 +92,11 @@ export function DatabaseViewTabs({
                                 <Icon className="size-4 shrink-0" aria-hidden />
                             }
                             className="max-w-52 gap-1.5 px-2 text-current"
-                            title={label.name}
+                            title={
+                                privateView
+                                    ? `${label.name} · Samo za mene`
+                                    : label.name
+                            }
                             onClick={() =>
                                 active ? settings() : select(item.id)
                             }
@@ -94,6 +104,12 @@ export function DatabaseViewTabs({
                             <span className="truncate">
                                 {label.name || viewLabels[label.type]}
                             </span>
+                            {privateView && (
+                                <Lock
+                                    className="size-3 shrink-0"
+                                    aria-label="Samo za mene"
+                                />
+                            )}
                         </Button>
                         {active && (
                             <DropdownMenu>

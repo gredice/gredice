@@ -15,7 +15,7 @@ export function KnowledgeShell(props: LayoutProps) {
             if (!section.canEdit) return;
             setError('');
             if (!(await flushKnowledgeDrafts())) {
-                setError('Završite spremanje promjena ili slanje komentara.');
+                setError('Najprije spremite promjene.');
                 return;
             }
             router.push(

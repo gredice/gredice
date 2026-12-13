@@ -12,7 +12,7 @@ export function registerKnowledgeDraft(
     };
 }
 
-async function saveEditors(container: ParentNode) {
+export async function flushKnowledgeDrafts(container: ParentNode = document) {
     const editors = container.querySelectorAll('[data-knowledge-draft]');
     for (const editor of editors) {
         const save = saves.get(editor);
@@ -48,19 +48,8 @@ async function saveEditors(container: ParentNode) {
     return !container.querySelector('[data-knowledge-draft]');
 }
 
-// Actions that change the current page must not run while another
-// editor or an unpublished reply still needs the user's attention.
 export function hasKnowledgeDraft(container: ParentNode = document) {
-    return !!container.querySelector(
-        '[data-knowledge-draft], [data-comment-draft]',
-    );
-}
-
-export async function flushKnowledgeDrafts(container: ParentNode = document) {
-    return (
-        (await saveEditors(container)) &&
-        !container.querySelector('[data-comment-draft]')
-    );
+    return !!container.querySelector('[data-knowledge-draft]');
 }
 
 let navigation = 0;
@@ -73,7 +62,7 @@ export function saveBeforeLink(event: MouseEvent) {
         event.shiftKey ||
         event.altKey ||
         !(event.target instanceof Element) ||
-        !document.querySelector('[data-knowledge-draft]')
+        !hasKnowledgeDraft()
     )
         return;
     const link = event.target.closest('a[href]');
@@ -91,9 +80,8 @@ export function saveBeforeLink(event: MouseEvent) {
     event.stopPropagation();
     const current = ++navigation;
     const destination = link.href;
-    void saveEditors(document).then((ok) => {
-        // Replay the original action, preserving router, peek and comment
-        // protections. Do not follow a link replaced during revalidation.
+    void flushKnowledgeDrafts().then((ok) => {
+        // Replay the original action only if its destination is unchanged.
         if (
             ok &&
             current === navigation &&
