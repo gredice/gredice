@@ -86,6 +86,7 @@ export type KnowledgeRelation = {
     parentId?: string | null;
     title: string;
     columns?: KnowledgeColumn[];
+    isRecord?: boolean;
     properties?: Record<string, string>;
 };
 export type KnowledgeDatabase = {
@@ -104,6 +105,7 @@ export type KnowledgeFields = {
     database?: KnowledgeDatabase;
     linkedDatabaseId?: string;
     planner?: 'project' | 'social';
+    plannerViews?: KnowledgeView[];
     caption?: string;
     status?: string;
     owner?: string;

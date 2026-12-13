@@ -87,7 +87,7 @@ export function BoardCardActions({
                     >
                         <Configuration className="size-4" />
                     </IconButton>
-                    {lane && lane.length > 1 && (
+                    {actions.manual && lane && lane.length > 1 && (
                         <span className="inline-flex">
                             <IconButton
                                 size="xs"

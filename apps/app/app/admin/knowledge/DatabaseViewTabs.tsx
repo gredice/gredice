@@ -37,6 +37,7 @@ export function DatabaseViewTabs({
     view,
     views,
     personal,
+    types = viewTypes,
     canEdit,
     pending,
     select,
@@ -51,6 +52,7 @@ export function DatabaseViewTabs({
     view: KnowledgeView;
     views: KnowledgeView[];
     personal: ReadonlyMap<string, KnowledgeView>;
+    types?: readonly KnowledgeView['type'][];
     canEdit: boolean;
     pending: boolean;
     select: (id: string) => void;
@@ -185,7 +187,7 @@ export function DatabaseViewTabs({
                     disabled={pending}
                     className="mb-1 h-8 w-20 shrink-0 rounded-md bg-transparent px-1 text-xs text-muted-foreground hover:bg-muted"
                     onChange={(event) => {
-                        const type = viewTypes.find(
+                        const type = types.find(
                             (value) => value === event.target.value,
                         );
                         if (type) create(type);
@@ -194,7 +196,7 @@ export function DatabaseViewTabs({
                     <option value="" disabled>
                         + Prikaz
                     </option>
-                    {viewTypes.map((type) => (
+                    {types.map((type) => (
                         <option key={type} value={type}>
                             {viewLabels[type]}
                         </option>

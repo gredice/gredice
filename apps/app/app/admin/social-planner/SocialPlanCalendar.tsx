@@ -42,7 +42,10 @@ function closestMonth(items: KnowledgeItem[], month: string) {
         const date = plannerDate(item.fields.plannedDate);
         if (!date) continue;
         const gap = Math.abs(monthIndex(date) - current);
-        if (gap < distance) {
+        if (
+            gap < distance ||
+            (gap === distance && date.slice(0, 7) > nearest)
+        ) {
             distance = gap;
             nearest = date.slice(0, 7);
         }
@@ -89,7 +92,8 @@ export function SocialPlanCalendar({
         ? activeDay
         : today.startsWith(month)
           ? today
-          : (plans.at(-1)?.fields.plannedDate ?? `${month}-01`);
+          : (calendar.weeks.flat().find((day) => day?.entries.length)?.key ??
+            `${month}-01`);
     const selectedItems = plans.filter(
         (item) => item.fields.plannedDate === selectedDay,
     );

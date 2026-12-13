@@ -43,6 +43,7 @@ export function DatabaseRecordForm({
             id,
             title,
             parentId: parent.id,
+            isRecord: true,
             properties: fields.properties,
         });
     return (

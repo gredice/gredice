@@ -12,7 +12,11 @@ import {
 } from '../schema';
 import { storage } from '../storage';
 import { type Actor, access, type DB, forbidden } from './knowledgeAccess';
-import { requireKnowledge, validFilters } from './knowledgeValidation';
+import {
+    requireKnowledge,
+    validFilters,
+    validPlannerView,
+} from './knowledgeValidation';
 
 const locationSchema = z.strictObject({
     sectionId: z.uuid(),
@@ -59,16 +63,19 @@ async function owner(db: DB, actor: Actor, location: PersonalViewLocation) {
             ),
         );
     const database = sources.find((item) => item.id === databaseId);
+    const planner = database && knowledgePlanner(database);
     requireKnowledge(
         database?.kind === 'archive' &&
             !database.fields.properties &&
-            !knowledgePlanner(database) &&
+            (!planner ||
+                (actor.admin && slot === -1 && hostId === databaseId)) &&
             sources.some((item) => item.id === hostId),
         forbidden,
     );
     // The admin filter API only accepts /admin/... paths. No private setting
     // can be modified by it or enter the document, revisions, or search text.
     return {
+        planner,
         userId: actor.userId,
         path: `knowledge:${sectionId}:${hostId}`,
         name: `${databaseId}:${slot}`,
@@ -120,11 +127,21 @@ export async function changeKnowledgePersonalView(
     const command = parsed.data;
     return storage().transaction(async (tx) => {
         const scope = await owner(tx, actor, location);
+        if (scope.planner && 'save' in command)
+            requireKnowledge(
+                validPlannerView(command.save, scope.planner),
+                'Neispravne postavke prikaza planera.',
+            );
         // Merge a single tab with the latest saved data under a row lock.
         // Another browser may have saved different views since the page loaded.
         await tx
             .insert(preferences)
-            .values({ ...scope, values: {} })
+            .values({
+                userId: scope.userId,
+                path: scope.path,
+                name: scope.name,
+                values: {},
+            })
             .onConflictDoNothing();
         const [row] = await current(tx, scope).for('update');
         requireKnowledge(row);

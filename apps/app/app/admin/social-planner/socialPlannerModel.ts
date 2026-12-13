@@ -1,8 +1,13 @@
 import { dayKeyToUtcDate } from '@gredice/js/dates';
-import type { KnowledgeItem, KnowledgeSave } from '@gredice/storage/knowledge';
+import type {
+    KnowledgeItem,
+    KnowledgeSave,
+    KnowledgeSort,
+} from '@gredice/storage/knowledge';
 import type { ChipProps } from '@gredice/ui/Chip';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
 import { socialProviderDefinitions } from '../../../src/social/providers/definitions';
+import { plannerOrder } from '../projects/boardModel';
 
 export const plannerStatuses = [
     { value: 'idea', label: 'Ideja', color: 'neutral' },
@@ -62,6 +67,7 @@ export function filterPlans(
         status: string;
         sectionId: string;
     },
+    sort?: KnowledgeSort,
 ) {
     const words = normalizeAdminNavSearch(filters.query)
         .split(/\s+/u)
@@ -94,10 +100,12 @@ export function filterPlans(
             return words.every((word) => text.includes(word));
         })
         .sort(
-            (a, b) =>
-                (b.fields.plannedDate ?? '').localeCompare(
-                    a.fields.plannedDate ?? '',
-                ) || a.title.localeCompare(b.title, 'hr'),
+            sort
+                ? plannerOrder(sort)
+                : (a, b) =>
+                      (b.fields.plannedDate ?? '').localeCompare(
+                          a.fields.plannedDate ?? '',
+                      ) || a.title.localeCompare(b.title, 'hr'),
         );
 }
 

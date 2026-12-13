@@ -7,7 +7,15 @@ import test from 'node:test';
 import { count } from 'drizzle-orm';
 import { writeExport } from '../scripts/knowledge/export';
 import { planImport } from '../scripts/knowledge/notion';
-import type { KnowledgeDatabase, KnowledgeInput } from '../src/knowledge';
+import type {
+    KnowledgeDatabase,
+    KnowledgeInput,
+    KnowledgeView,
+} from '../src/knowledge';
+import {
+    changeKnowledgePersonalView,
+    readKnowledgePersonalViews,
+} from '../src/repositories/knowledgePersonalViewsRepo';
 import {
     changeKnowledgeMember,
     changeKnowledgeTrash,
@@ -15,6 +23,7 @@ import {
     listKnowledgeTable,
     listPlannerItems,
     readKnowledge,
+    readPlannerLanding,
     writeKnowledge,
 } from '../src/repositories/knowledgeRepo';
 import {
@@ -130,6 +139,65 @@ test('Notion transfer is isolated, idempotent and never enqueues publication, ev
         body: 'Upute za pripremu objave',
     });
     assert.equal(edited.fields.planner, 'social');
+    assert.equal(
+        (await readPlannerLanding(actor, section.id, 'social'))?.id,
+        edited.id,
+    );
+    const location = {
+        sectionId: section.id,
+        databaseId: edited.id,
+        hostId: edited.id,
+        slot: -1,
+    };
+    const view: KnowledgeView = {
+        id: 'agenda',
+        type: 'list',
+        name: 'Objave',
+        sorts: [{ key: 'plannedDate', descending: true }],
+        filters: [
+            { key: 'channel', operator: 'equals', value: 'Blog', id: 'filter' },
+        ],
+    };
+    await changeKnowledgePersonalView(actor, location, { save: view });
+    assert.deepEqual(await readKnowledgePersonalViews(actor, location), [view]);
+    assert.equal(
+        (await readPlannerLanding(actor, section.id, 'social'))?.fields
+            .plannerViews,
+        undefined,
+    );
+    await assert.rejects(
+        changeKnowledgePersonalView(actor, location, {
+            save: { ...view, type: 'chart' },
+        }),
+        /planera/,
+    );
+    await assert.rejects(
+        changeKnowledgePersonalView(
+            actor,
+            { ...location, slot: 1 },
+            { save: view },
+        ),
+        /Nemate pristup/,
+    );
+    await assert.rejects(
+        writeKnowledge(actor, {
+            ...edited,
+            fields: {
+                ...edited.fields,
+                plannerViews: [{ ...view, sorts: [{ key: 'priority' }] }],
+            },
+        }),
+        /planera/,
+    );
+    await writeKnowledge(actor, {
+        ...edited,
+        fields: { ...edited.fields, plannerViews: [view] },
+    });
+    assert.deepEqual(
+        (await readPlannerLanding(actor, section.id, 'social'))?.fields
+            .plannerViews,
+        [view],
+    );
 });
 
 test('imported rows respect access and preserve the original revision through edits, trash and restores', async (t) => {

@@ -101,7 +101,8 @@ export function DatabaseCell({
                       .filter(
                           (r) =>
                               !column.targetDatabaseId ||
-                              r.parentId === column.targetDatabaseId,
+                              (r.isRecord &&
+                                  r.parentId === column.targetDatabaseId),
                       )
                       .map((r) => ({ value: r.id, label: r.title }))
                 : options.map((v) => ({ value: v, label: v }))

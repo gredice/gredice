@@ -3,6 +3,8 @@ import {
     columnTypes,
     type KnowledgeFilterGroup,
     type KnowledgeInput,
+    type KnowledgeView,
+    knowledgePlanner,
     knowledgeViewSchema,
 } from '../knowledge';
 
@@ -70,6 +72,34 @@ export function validFilters(
         return ids.size <= 20;
     }
     return visit(root);
+}
+export function validPlannerView(
+    view: KnowledgeView,
+    planner: 'project' | 'social',
+) {
+    const project = planner === 'project';
+    const filters = project
+        ? ['status', 'scope', 'owner', 'category', 'priority']
+        : ['status', 'channel', 'owner'];
+    const sorts = project
+        ? ['title', 'dueDate', 'priority']
+        : ['title', 'plannedDate'];
+    return (
+        (view.type === 'board' ||
+            view.type === 'list' ||
+            (!project && view.type === 'calendar')) &&
+        !view.groups?.length &&
+        !view.chart &&
+        !view.sort &&
+        (!view.sorts ||
+            (view.sorts.length <= 1 &&
+                view.sorts.every((s) => sorts.includes(s.key)))) &&
+        validFilters(view, (k) => filters.includes(k)) &&
+        (!view.filters ||
+            (new Set(view.filters.map((f) => f.key)).size ===
+                view.filters.length &&
+                view.filters.every((f) => f.operator === 'equals')))
+    );
 }
 const database = z
     .strictObject({
@@ -159,6 +189,7 @@ export const knowledgeInputSchema = z.object({
         database: database.optional(),
         linkedDatabaseId: z.uuid().optional(),
         planner: z.enum(['project', 'social']).optional(),
+        plannerViews: z.array(knowledgeViewSchema).min(1).max(40).optional(),
         status: z.string().max(30).optional(),
         category: label.optional(),
         owner: label.optional(),
@@ -204,6 +235,17 @@ export function validateDocument(input: KnowledgeInput) {
                 !(fields.planner && fields.database)),
         'Neispravne postavke baze podataka.',
     );
+    if (fields.plannerViews) {
+        const planner = knowledgePlanner(check.data);
+        const views = fields.plannerViews;
+        requireKnowledge(
+            planner &&
+                JSON.stringify(views).length <= 250000 &&
+                new Set(views.map((v) => v.id)).size === views.length &&
+                views.every((v) => validPlannerView(v, planner)),
+            'Neispravne postavke prikaza planera.',
+        );
+    }
     if (kind === 'project') {
         requireKnowledge(
             ['idea', 'todo', 'in-progress', 'done'].includes(

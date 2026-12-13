@@ -43,7 +43,8 @@ export function DatabaseFilterInput({
                       .filter(
                           (r) =>
                               !column.targetDatabaseId ||
-                              r.parentId === column.targetDatabaseId,
+                              (r.isRecord &&
+                                  r.parentId === column.targetDatabaseId),
                       )
                       .map((r) => [r.id, r.title] as const)
                 : field === 'checkbox'

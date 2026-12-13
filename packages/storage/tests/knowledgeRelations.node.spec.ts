@@ -199,6 +199,30 @@ test('targeted relations accept multiple real rows and reject wrong tables, ordi
         body: '',
         tags: [],
     });
+    const choices = await listKnowledgeRelations(owner, section.id, source.id);
+    assert.equal(choices.find((r) => r.id === page.id)?.isRecord, false);
+    assert.equal(choices.find((r) => r.id === expense.id)?.isRecord, true);
+    const schema = source.fields.database;
+    assert.ok(schema);
+    await assert.rejects(
+        writeKnowledge(owner, {
+            ...source,
+            fields: {
+                database: {
+                    ...schema,
+                    columns: [
+                        {
+                            type: 'relation',
+                            key: 'link',
+                            name: 'Veza',
+                            targetDatabaseId: unrelated.parentId ?? '',
+                        },
+                    ],
+                },
+            },
+        }),
+        /postojeće veze/,
+    );
     const extra = await row(target, 'Voda', { amount: '22' });
     const link = `${expense.id}, ${extra.id}`;
     const saved = await writeKnowledge(owner, {

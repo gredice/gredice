@@ -859,3 +859,63 @@ test('the same database in two open documents restores independent private setti
     ).toBeVisible();
     expect(loads).toEqual(new Set(['one:0', 'two:0']));
 });
+
+test('inserting, reordering and removing sibling embeds keeps personal settings at the displayed slot', async ({
+    mount,
+}) => {
+    const { props, privateCalls } = store();
+    const options = {
+        ...props,
+        currentId: 'one',
+        sectionId: linked.sectionId,
+        files: [],
+        rows: [{ ...linked, isDatabase: true }, ...rows],
+        people: [],
+        async loadDatabaseAction(
+            _section: string,
+            _database: string,
+            _host: string | undefined,
+            slot: number,
+        ) {
+            const personalViews: KnowledgeView[] = [
+                { id: 'table', type: 'table', name: `Mjesto ${slot + 1}` },
+            ];
+            return { parent: linked, rows, personalViews };
+        },
+    };
+    const blocks = (keys: string[]) => (
+        <KnowledgeContext.Provider value={options}>
+            <div>
+                {keys.map((key) => (
+                    <div key={key} data-testid={key}>
+                        <InlineDatabase id={linked.id} />
+                    </div>
+                ))}
+            </div>
+        </KnowledgeContext.Provider>
+    );
+    const wrapper = await mount(blocks(['a', 'b']));
+    const block = wrapper.getByTestId('a');
+    const expectSlot = (slot: number) =>
+        expect(
+            block.getByRole('button', { name: `Mjesto ${slot}` }),
+        ).toBeVisible();
+    await expectSlot(1);
+    await wrapper.update(blocks(['c', 'a', 'b']));
+    await expectSlot(2);
+    await wrapper.update(blocks(['c', 'b', 'a']));
+    await expectSlot(3);
+    await wrapper.update(blocks(['b', 'a']));
+    await expectSlot(2);
+    await block.getByRole('button', { name: 'Prikaz i filtri' }).click();
+    await block.getByLabel('Naziv prikaza').fill('Moj drugi prikaz');
+    await block.getByRole('button', { name: 'Spremi za mene' }).click();
+    await expect
+        .poll(() => privateCalls[0]?.[1])
+        .toEqual({
+            sectionId: linked.sectionId,
+            databaseId: linked.id,
+            hostId: 'one',
+            slot: 1,
+        });
+});

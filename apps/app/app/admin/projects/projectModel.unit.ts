@@ -190,3 +190,55 @@ test('one card revision orders peers with tied positions, preserving content and
         upper = result;
     }
 });
+
+test('saved sorts order project siblings while retaining nested context, stable ties and missing values last', () => {
+    const low: KnowledgeItem = {
+        ...project,
+        id: 'low',
+        fields: { priority: 'low', dueDate: '2026-03-01' },
+    };
+    const high: KnowledgeItem = {
+        ...subtask,
+        id: 'high',
+        fields: { priority: 'high', dueDate: '2026-02-01' },
+    };
+    const middle: KnowledgeItem = {
+        ...subtask,
+        id: 'middle',
+        fields: { priority: 'medium' },
+    };
+    const source = [other, subtask, low, middle, nested, project, high];
+    const original = structuredClone(source);
+    const rows = projectRows(source, { key: 'priority', descending: true });
+    assert.deepEqual(
+        rows.map(({ item, depth }) => [item.id, depth]),
+        [
+            ['one', 0],
+            ['high', 1],
+            ['middle', 1],
+            ['two', 1],
+            ['three', 2],
+            ['low', 0],
+            ['other', 0],
+        ],
+    );
+    assert.deepEqual(rows[0].children, [high, middle, subtask]);
+    assert.deepEqual(
+        projectRows(source, { key: 'dueDate' }).map(({ item }) => item.id),
+        ['low', 'one', 'two', 'three', 'high', 'middle', 'other'],
+    );
+    assert.deepEqual(
+        projectRows(source, { key: 'priority' }).map(({ item }) => item.id),
+        ['low', 'one', 'middle', 'high', 'two', 'three', 'other'],
+    );
+    assert.deepEqual(source, original);
+});
+
+test('sorted board drops update status alone and leave manual positions intact', () => {
+    const card = { ...nested, fields: { ...nested.fields, boardOrder: 'abc' } };
+    assert.equal(moveCard(card, 'todo'), undefined);
+    assert.deepEqual(moveCard(card, 'done'), {
+        ...projectDraft(card),
+        fields: { ...card.fields, status: 'done' },
+    });
+});

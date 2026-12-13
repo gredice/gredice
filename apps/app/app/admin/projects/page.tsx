@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { timeZoneDayKey } from '@gredice/js/dates';
 import { notFound } from 'next/navigation';
 import { auth } from '../../../lib/auth/auth';
-import { getPlannerData } from '../knowledge/data';
+import { getPlannerData, plannerViewData } from '../knowledge/data';
 import { scopePlanner } from './boardModel';
 import { Projects } from './Projects';
 
@@ -22,10 +22,19 @@ export default async function ProjectsPage({
     ]);
     const scoped = scopePlanner(data, params.section);
     if (!scoped) notFound();
+    const plannerViews =
+        params.section !== undefined
+            ? await plannerViewData(
+                  { userId, admin: true },
+                  scoped.sections[0],
+                  'project',
+              )
+            : undefined;
     const category = typeof params.category === 'string' ? params.category : '';
     const status = typeof params.status === 'string' ? params.status : '';
     return (
         <Projects
+            plannerViews={plannerViews}
             key={JSON.stringify([category, status, params.section])}
             items={scoped.items}
             sections={scoped.sections}

@@ -207,6 +207,42 @@ export async function listKnowledge(
     ranked.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     return { sections: spaces, items: ranked.map(({ item }) => item) };
 }
+// A section-wide planner route can address the same views as its Knowledge
+// landing page when there's an unambiguous source.
+export async function readPlannerLanding(
+    actor: Actor,
+    sectionId: string,
+    kind: 'project' | 'social',
+) {
+    requireKnowledge(actor.admin, forbidden);
+    const [section] = await access(storage(), actor, sectionId);
+    requireKnowledge(section, forbidden);
+    const candidates = await storage()
+        .select(full)
+        .from(items)
+        .where(
+            and(
+                eq(items.sectionId, section.id),
+                eq(items.kind, 'archive'),
+                isNull(items.trashedAt),
+                sql`${items.fields}->'properties' is null`,
+                or(
+                    sql`${items.fields}->>'planner'=${kind}`,
+                    eq(
+                        items.body,
+                        kind === 'project'
+                            ? '[Projekti](/admin/projects)'
+                            : '[Planer objava](/admin/social-planner)',
+                    ),
+                ),
+            ),
+        );
+    const matches = candidates.filter(
+        (item) => knowledgePlanner(item) === kind,
+    );
+    return matches.length === 1 ? matches[0] : undefined;
+}
+
 export async function listPlannerItems(
     actor: Actor,
     kind: 'project' | 'social',
@@ -301,7 +337,7 @@ async function checkParent(db: DB, item: KnowledgeInput, id: string) {
 async function validateRecord(
     db: DB,
     data: KnowledgeInput,
-    current: KnowledgeInput | undefined,
+    current: KnowledgeItem | undefined,
 ) {
     const values = data.fields.properties;
     const old = current?.fields.properties;
@@ -334,14 +370,47 @@ async function validateRecord(
         );
         // A newly configured relation must name an active database in this
         // section. Existing dangling links must not prevent unrelated edits.
-        const existing = new Set(
-            current?.fields.database?.columns.map((c) => c.targetDatabaseId),
+        const previous = new Map(
+            current?.fields.database?.columns.map((c) => [
+                c.key,
+                c.targetDatabaseId,
+            ]),
         );
+        const retargeted = data.fields.database?.columns.filter(
+            (c) =>
+                c.type === 'relation' &&
+                previous.has(c.key) &&
+                previous.get(c.key) !== c.targetDatabaseId,
+        );
+        if (current && retargeted?.length) {
+            const [used] = await db
+                .select({ id: items.id })
+                .from(items)
+                .where(
+                    and(
+                        eq(items.sectionId, data.sectionId),
+                        eq(items.parentId, current.id),
+                        eq(items.kind, 'archive'),
+                        isNull(items.trashedAt),
+                        or(
+                            ...retargeted.map(
+                                (c) =>
+                                    sql`${items.fields}->'properties'->>${c.key}::text <> ''`,
+                            ),
+                        ),
+                    ),
+                )
+                .limit(1);
+            requireKnowledge(
+                !used,
+                'Prvo uklonite postojeće veze ili dodajte novo svojstvo.',
+            );
+        }
         const added = new Set(
             data.fields.database?.columns.flatMap((c) =>
                 c.type === 'relation' &&
                 c.targetDatabaseId &&
-                !existing.has(c.targetDatabaseId)
+                previous.get(c.key) !== c.targetDatabaseId
                     ? [c.targetDatabaseId]
                     : [],
             ),
@@ -593,6 +662,14 @@ async function mutate(
             actor.admin || data.kind === 'page' || data.kind === 'archive',
             forbidden,
         );
+        requireKnowledge(
+            actor.admin ||
+                isDeepStrictEqual(
+                    data.fields.plannerViews,
+                    current?.fields.plannerViews,
+                ),
+            forbidden,
+        );
         if (saving) {
             if (change.placement) {
                 requireKnowledge(
@@ -821,6 +898,7 @@ export async function listKnowledgeRelations(
             id: items.id,
             title: items.title,
             parentId: items.parentId,
+            isRecord: sql<boolean>`${items.kind}='archive' and ${items.fields}->'properties' is not null`,
             columns: sql<
                 KnowledgeColumn[] | null
             >`${items.fields}->'database'->'columns'`,

@@ -5,6 +5,64 @@ import { useEffect, useRef, useState } from 'react';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
 import { type EmbeddedData, useKnowledgeContext } from './knowledgeHooks';
 
+// Lexical can move an existing block without remounting its React component.
+// Observe those moves once for the page and ignore edits inside tables.
+const blocks = new Map<
+    Element,
+    { group: string; setSlot: (slot: number) => void }
+>();
+let observer: MutationObserver | undefined;
+
+function updateSlots() {
+    const counts = new Map<string, number>();
+    for (const element of document.querySelectorAll('[data-database-source]')) {
+        const block = blocks.get(element);
+        if (!block) continue;
+        const index = counts.get(block.group) ?? 0;
+        counts.set(block.group, index + 1);
+        block.setSlot(index);
+    }
+}
+
+function movedBlock(nodes: NodeList) {
+    for (const node of nodes) {
+        if (!(node instanceof Element)) continue;
+        for (const block of blocks.keys()) {
+            if (node.contains(block)) return true;
+        }
+    }
+    return false;
+}
+
+function trackSlot(
+    element: Element,
+    group: string,
+    setSlot: (slot: number) => void,
+) {
+    blocks.set(element, { group, setSlot });
+    if (blocks.size > 1 && !observer) {
+        observer = new MutationObserver((changes) => {
+            if (
+                changes.some(
+                    ({ addedNodes, removedNodes }) =>
+                        movedBlock(addedNodes) || movedBlock(removedNodes),
+                )
+            )
+                updateSlots();
+        });
+        observer.observe(document.body, { subtree: true, childList: true });
+    }
+    updateSlots();
+    return () => {
+        blocks.delete(element);
+        if (blocks.size < 2) {
+            observer?.disconnect();
+            observer = undefined;
+        }
+        if (blocks.size) updateSlots();
+    };
+}
+
 export function InlineDatabase({
     id,
     pin,
@@ -18,18 +76,6 @@ export function InlineDatabase({
     const [slot, setSlot] = useState<number>();
     const context = useKnowledgeContext();
     const documentId = context?.currentId;
-    useEffect(() => {
-        const node = element.current;
-        if (!node) return;
-        const siblings = Array.from(
-            document.querySelectorAll('[data-database-source]'),
-        ).filter(
-            (e) =>
-                e.getAttribute('data-database-source') === id &&
-                e.getAttribute('data-database-host') === (documentId ?? null),
-        );
-        setSlot(siblings.indexOf(node));
-    }, [id, documentId]);
     const row = context?.rows.find(
         (r) => r.id === id && r.isDatabase && !r.isPlanner,
     );
@@ -52,6 +98,10 @@ export function InlineDatabase({
     const load = context?.loadDatabaseAction;
     const valid = !!row && id !== context?.currentId;
     const rows = context?.rows;
+    useEffect(() => {
+        if (valid && element.current)
+            return trackSlot(element.current, `${documentId}:${id}`, setSlot);
+    }, [id, documentId, valid]);
     useEffect(() => {
         if (!load || !sectionId || !valid || !rows || slot === undefined)
             return;

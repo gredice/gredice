@@ -304,7 +304,7 @@ export function DatabaseWorkspace({
         const existing = db.columns.find((c) => c.key === next.key);
         const updated = existing
             ? db.columns.map((c) => {
-                  if (c.key === next.key) return next;
+                  if (c.key === next.key) return { ...next, width: c.width };
                   if (
                       c.type === 'formula' &&
                       c.expression &&

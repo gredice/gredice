@@ -35,6 +35,7 @@ import {
     getPlannerData,
     knowledgeActor,
     knowledgePreferenceScope,
+    plannerViewData,
 } from './data';
 import { databaseFor } from './databaseModel';
 import { KnowledgeContextProvider } from './KnowledgeContext';
@@ -120,6 +121,11 @@ export async function KnowledgeWorkspace({
                 ? item.parentId
                 : item.id
             : item?.fields.linkedDatabaseId;
+    const generic =
+        containerId &&
+        inSection.some(
+            (row) => row.id === containerId && row.isDatabase && !row.isPlanner,
+        );
     const [files, members, table, container, people, choices, personalViews] =
         await Promise.all([
             view === 'files' || (detail && canEdit)
@@ -128,7 +134,7 @@ export async function KnowledgeWorkspace({
             view === 'settings' && section.canManage
                 ? listKnowledgeMembers(actor, section.id)
                 : undefined,
-            containerId ? listKnowledgeTable(actor, containerId) : [],
+            generic ? listKnowledgeTable(actor, containerId) : [],
             containerId && containerId !== id
                 ? readKnowledge(actor, containerId)
                 : containerId
@@ -137,18 +143,10 @@ export async function KnowledgeWorkspace({
             detail && !detail.item.trashedAt
                 ? listKnowledgePeople(actor, section.id)
                 : [],
-            containerId
+            generic
                 ? listKnowledgeRelations(actor, section.id, containerId)
                 : [],
-            containerId &&
-            !record &&
-            item &&
-            !item.trashedAt &&
-            item.version > 0 &&
-            inSection.some(
-                (row) =>
-                    row.id === containerId && row.isDatabase && !row.isPlanner,
-            )
+            generic && !record && item && !item.trashedAt && item.version > 0
                 ? readKnowledgePersonalViews(actor, {
                       sectionId: section.id,
                       databaseId: containerId,
@@ -165,10 +163,15 @@ export async function KnowledgeWorkspace({
             ? container.item
             : undefined;
     const planner = database && knowledgePlanner(database);
-    const scoped =
-        planner && actor.admin
-            ? scopePlanner(await getPlannerData(planner), section.id)
-            : undefined;
+    const [scoped, plannerViews] =
+        planner && actor.admin && database && !database.trashedAt
+            ? await Promise.all([
+                  getPlannerData(planner).then((data) =>
+                      scopePlanner(data, section.id),
+                  ),
+                  plannerViewData(actor, section, planner, database),
+              ])
+            : [];
     const today = timeZoneDayKey(new Date(), 'Europe/Zagreb');
     const siblings = new Map(
         table.map((row) => [row.id, row.fields.properties]),
@@ -366,6 +369,9 @@ export async function KnowledgeWorkspace({
                                                     {planner === 'project' &&
                                                     scoped ? (
                                                         <Projects
+                                                            plannerViews={
+                                                                plannerViews
+                                                            }
                                                             items={scoped.items}
                                                             sections={
                                                                 scoped.sections
@@ -376,6 +382,9 @@ export async function KnowledgeWorkspace({
                                                     ) : planner === 'social' &&
                                                       scoped ? (
                                                         <SocialPlanner
+                                                            plannerViews={
+                                                                plannerViews
+                                                            }
                                                             {...scoped}
                                                             scoped
                                                             today={today}
