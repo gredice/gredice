@@ -830,7 +830,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "6dd2d21325920b64cbff9555fdae682aa8465cf669dd222c4225e8a3bcc0a26d"
+                "sha256": "f72852997456ba1f6b71e6b69f62a1dd4f2afee577fd77f573afbbd32d73a593"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -838,11 +838,11 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "585b2a20766b3c93d84049af4fb4a13afd866a419c67a032eaad1024a72daef1"
+                "sha256": "7cee9aea4e2a0e386d3ceea94a6a0280e22bc742d385c2a1e5aa79fca6e733d3"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
-                "sha256": "45d9d50f3b97d2e5048d50b4851ff509e7c298b1c8e417a014cc01e732cf4925"
+                "sha256": "f124f3c4d35ac4636272a234863e63f4dfd4b9e9baf2c8517b03833f252e1448"
             },
             {
                 "path": "packages/game/src/blockOptions/blockEditingState.ts",
@@ -922,7 +922,11 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "fb2cc8cfa558d6832094982acea2584da1bbdeae47a6f2e5e48f1534c17a766a"
+                "sha256": "d626de8b068d6dc274372480baa6350124c8c20cc732685117ee0f8c164dfd9d"
+            },
+            {
+                "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
+                "sha256": "b9e5f68470b98913cefdc168f3356131ffeb67bcd1ec509e923f113418b270d0"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
@@ -1794,7 +1798,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "6dd2d21325920b64cbff9555fdae682aa8465cf669dd222c4225e8a3bcc0a26d"
+                "sha256": "f72852997456ba1f6b71e6b69f62a1dd4f2afee577fd77f573afbbd32d73a593"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -1802,11 +1806,11 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "585b2a20766b3c93d84049af4fb4a13afd866a419c67a032eaad1024a72daef1"
+                "sha256": "7cee9aea4e2a0e386d3ceea94a6a0280e22bc742d385c2a1e5aa79fca6e733d3"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
-                "sha256": "45d9d50f3b97d2e5048d50b4851ff509e7c298b1c8e417a014cc01e732cf4925"
+                "sha256": "f124f3c4d35ac4636272a234863e63f4dfd4b9e9baf2c8517b03833f252e1448"
             },
             {
                 "path": "packages/game/src/blockOptions/blockEditingState.ts",
@@ -1886,7 +1890,11 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "fb2cc8cfa558d6832094982acea2584da1bbdeae47a6f2e5e48f1534c17a766a"
+                "sha256": "d626de8b068d6dc274372480baa6350124c8c20cc732685117ee0f8c164dfd9d"
+            },
+            {
+                "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
+                "sha256": "b9e5f68470b98913cefdc168f3356131ffeb67bcd1ec509e923f113418b270d0"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
@@ -2759,7 +2767,7 @@
             },
             {
                 "path": "packages/game/src/scene/ShadowMapController.tsx",
-                "sha256": "6dd2d21325920b64cbff9555fdae682aa8465cf669dd222c4225e8a3bcc0a26d"
+                "sha256": "f72852997456ba1f6b71e6b69f62a1dd4f2afee577fd77f573afbbd32d73a593"
             },
             {
                 "path": "packages/game/src/scene/shadowMapScheduling.ts",
@@ -2767,11 +2775,11 @@
             },
             {
                 "path": "packages/game/src/scene/sceneRootRuntime.ts",
-                "sha256": "585b2a20766b3c93d84049af4fb4a13afd866a419c67a032eaad1024a72daef1"
+                "sha256": "7cee9aea4e2a0e386d3ceea94a6a0280e22bc742d385c2a1e5aa79fca6e733d3"
             },
             {
                 "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
-                "sha256": "45d9d50f3b97d2e5048d50b4851ff509e7c298b1c8e417a014cc01e732cf4925"
+                "sha256": "f124f3c4d35ac4636272a234863e63f4dfd4b9e9baf2c8517b03833f252e1448"
             },
             {
                 "path": "packages/game/src/blockOptions/blockEditingState.ts",
@@ -2851,7 +2859,11 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "fb2cc8cfa558d6832094982acea2584da1bbdeae47a6f2e5e48f1534c17a766a"
+                "sha256": "d626de8b068d6dc274372480baa6350124c8c20cc732685117ee0f8c164dfd9d"
+            },
+            {
+                "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
+                "sha256": "b9e5f68470b98913cefdc168f3356131ffeb67bcd1ec509e923f113418b270d0"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",

@@ -1,0 +1,59 @@
+{
+  "recordedAt": "2026-12-13T22:22:04.853Z",
+  "scope": "Verify the deferred model detail and shadow updates against the reviewed autumn arrangements.",
+  "sources": {
+    "base": {
+      "commit": "8cbef728b3289e1f234f1324440d93ebba8d544b",
+      "tree": "29bbf664786295c303fcbeedb4724ad3da6d98c4",
+      "status": ""
+    },
+    "candidate": {
+      "commit": "08dec052194798dc382f63f9f25b28c48b6edd89",
+      "tree": "8a4cbea475744a5e294ea368637156a8bad55166",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "baseTestsPassed": 6,
+    "candidateTestsPassed": 6,
+    "method": "Compare all PNG bytes and each capture record except its top-level Git source. Cover three arrangements at three autumn stages under four lights on desktop high and mobile low static, plus the three public previews."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/scene/ShadowMapController.tsx",
+      "previousSha256": "6dd2d21325920b64cbff9555fdae682aa8465cf669dd222c4225e8a3bcc0a26d",
+      "currentSha256": "f72852997456ba1f6b71e6b69f62a1dd4f2afee577fd77f573afbbd32d73a593"
+    },
+    {
+      "path": "packages/game/src/scene/sceneRootRuntime.ts",
+      "previousSha256": "585b2a20766b3c93d84049af4fb4a13afd866a419c67a032eaad1024a72daef1",
+      "currentSha256": "7cee9aea4e2a0e386d3ceea94a6a0280e22bc742d385c2a1e5aa79fca6e733d3"
+    },
+    {
+      "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
+      "previousSha256": "45d9d50f3b97d2e5048d50b4851ff509e7c298b1c8e417a014cc01e732cf4925",
+      "currentSha256": "f124f3c4d35ac4636272a234863e63f4dfd4b9e9baf2c8517b03833f252e1448"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
+      "previousSha256": "fb2cc8cfa558d6832094982acea2584da1bbdeae47a6f2e5e48f1534c17a766a",
+      "currentSha256": "d626de8b068d6dc274372480baa6350124c8c20cc732685117ee0f8c164dfd9d"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
+      "currentSha256": "b9e5f68470b98913cefdc168f3356131ffeb67bcd1ec509e923f113418b270d0"
+    }
+  ]
+}
