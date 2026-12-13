@@ -143,7 +143,7 @@ Keep the existing navigation, breadcrumbs and admin components. Use Croatian int
 
   Switch between *Novi email* and *Poslani emailovi* to consult previous messages while writing. *Nastavi skicu* restores the draft and files within this tab. The draft lives in memory and is lost on reload or leaving mail. Recent contacts come from the sender’s visible To recipients. Use *Pregled* to check the formatted text, then *Pošalji* or Ctrl/⌘ + Enter. The composer accepts up to 50 distinct recipients across To, Cc and Bcc and 4 MB of attachments in total. After an uncertain response check the send log before retrying.
 
-  **Check** Search by subject, recipient or sender, narrow by status, manual messages, unsuccessful deliveries or attachments, then open a delivery and return to the same filtered list. Verify the draft across those views and the warning when leaving mail. The reader blocks remote content. The log stores attachment names and sizes only.
+  **Check** Search by subject, recipient or sender, narrow by status, manual messages, unsuccessful deliveries or attachments, then open a delivery and return to the same filtered list. Search text stays out of URLs. The three most recent searches remain available for up to 15 minutes in a browser cookie scoped to sent mail and the signed-in admin. Verify the draft across those views and the warning when leaving mail. The reader blocks remote content. The log stores attachment names and sizes only.
 
 - [x] **13 · Give the records landing page a next step** — `/admin/directories`
 

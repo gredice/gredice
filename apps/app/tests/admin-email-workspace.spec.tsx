@@ -36,7 +36,7 @@ const messages = contacts.map(
 const query = {
     status: '',
     page: 2,
-    q: 'vrt & berba',
+    search: '26803578-9139-478b-b735-2370944654c0',
     view: 'manual',
 } as const;
 
@@ -61,6 +61,8 @@ function history(selectedId?: number) {
                 <EmailNavigation current="CommunicationEmails" query={query} />
                 <EmailHistory
                     query={query}
+                    term="vrt & berba"
+                    searchAction={async () => {}}
                     messages={messages}
                     hasMore
                     selectedId={selectedId}
@@ -118,7 +120,7 @@ test('draft, files and hidden recipients survive browsing sent mail and a lost r
         page.getByRole('link', { name: 'Nastavi skicu' }),
     ).toHaveAttribute(
         'href',
-        '/admin/communication/inbox?page=2&q=vrt+%26+berba&view=manual',
+        '/admin/communication/inbox?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual',
     );
     await mounted.update(compose());
     await expect(page.getByLabel('Naslov')).toHaveValue('Termin dostave');
@@ -210,23 +212,23 @@ test('history preserves filters across list, detail and pages and adapts to narr
         list.getByRole('link', { name: /Berba rajčica/ }),
     ).toHaveAttribute(
         'href',
-        '/admin/communication/emails?page=2&q=vrt+%26+berba&view=manual&message=2',
+        '/admin/communication/emails?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual&message=2',
     );
     await expect(
         page.getByRole('link', { name: 'Detalji slanja' }),
     ).toHaveAttribute(
         'href',
-        '/admin/communication/emails/1?page=2&q=vrt+%26+berba&view=manual',
+        '/admin/communication/emails/1?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual',
     );
     await expect(page.getByTitle('Sljedeća stranica')).toHaveAttribute(
         'href',
-        '/admin/communication/emails?page=3&q=vrt+%26+berba&view=manual',
+        '/admin/communication/emails?page=3&search=26803578-9139-478b-b735-2370944654c0&view=manual',
     );
     await expect(page.getByRole('link', { name: 'Neuspjele' })).toHaveAttribute(
         'href',
-        '/admin/communication/emails?q=vrt+%26+berba&view=issues',
+        '/admin/communication/emails?search=26803578-9139-478b-b735-2370944654c0&view=issues',
     );
-    await expect(page.getByRole('searchbox')).toHaveValue(query.q);
+    await expect(page.getByRole('searchbox')).toHaveValue('vrt & berba');
     await expect(page.getByRole('article')).toBeVisible();
     for (const width of [1280, 768, 360]) {
         await page.setViewportSize({ width, height: 840 });
@@ -242,7 +244,7 @@ test('history preserves filters across list, detail and pages and adapts to narr
     await expect(list).toHaveCount(0);
     await expect(page.getByTitle('Natrag na popis')).toHaveAttribute(
         'href',
-        '/admin/communication/emails?page=2&q=vrt+%26+berba&view=manual',
+        '/admin/communication/emails?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual',
     );
     await mounted.update(compose());
     await page.getByRole('button', { name: contacts[0] }).click();

@@ -13,7 +13,6 @@ import {
     Warning,
 } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
-import Form from 'next/form';
 import Link from 'next/link';
 import { listHref } from '../../../../lib/utils/listQuery';
 import { KnownPages } from '../../../../src/KnownPages';
@@ -29,89 +28,96 @@ const filters = [
 
 export function EmailFilters({
     query,
+    term,
+    searchAction,
 }: {
     query: ReturnType<typeof emailListQuery>;
+    term: string;
+    searchAction: (data: FormData) => Promise<void>;
 }) {
-    const { view, q, status } = query;
+    const { view, search, status } = query;
     const path = KnownPages.CommunicationEmails;
     return (
         <div className="flex flex-col gap-2 border-b p-3 @5xl/history:flex-row @5xl/history:items-center @5xl/history:justify-between">
-            <Form
-                role="search"
-                action={path}
-                prefetch={false}
-                key={JSON.stringify([q, status, view])}
-                className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
-            >
-                {view && <input type="hidden" name="view" value={view} />}
-                <div className="min-w-0 grow basis-60 @5xl/history:max-w-md">
-                    <Input
-                        name="q"
-                        maxLength={120}
-                        type="search"
-                        aria-label="Pretraži po naslovu, pošiljatelju ili primatelju"
-                        placeholder="Naslov ili adresa"
-                        defaultValue={q}
-                        fullWidth
-                        variant="soft"
-                        startDecorator={
-                            <Search className="ml-3 size-4 shrink-0 text-muted-foreground" />
-                        }
-                        endDecorator={
-                            <>
-                                {q && (
+            <search className="min-w-0 flex-1">
+                <form
+                    action={searchAction}
+                    key={JSON.stringify([search, status, view])}
+                    className="flex min-w-0 flex-wrap items-center gap-2"
+                >
+                    {view && <input type="hidden" name="view" value={view} />}
+                    <div className="min-w-0 grow basis-60 @5xl/history:max-w-md">
+                        <Input
+                            name="q"
+                            maxLength={120}
+                            type="search"
+                            aria-label="Pretraži po naslovu, pošiljatelju ili primatelju"
+                            placeholder="Naslov ili adresa"
+                            defaultValue={term}
+                            fullWidth
+                            variant="soft"
+                            startDecorator={
+                                <Search className="ml-3 size-4 shrink-0 text-muted-foreground" />
+                            }
+                            endDecorator={
+                                <>
+                                    {search && (
+                                        <IconButton
+                                            title="Očisti pretragu"
+                                            href={listHref(path, {
+                                                view,
+                                                status,
+                                            })}
+                                            size="sm"
+                                        >
+                                            <Clear className="size-4" />
+                                        </IconButton>
+                                    )}
                                     <IconButton
-                                        title="Očisti pretragu"
-                                        href={listHref(path, { view, status })}
+                                        type="submit"
+                                        className="mr-1"
+                                        title="Pretraži"
                                         size="sm"
                                     >
-                                        <Clear className="size-4" />
+                                        <ArrowRight className="size-4" />
                                     </IconButton>
-                                )}
-                                <IconButton
-                                    type="submit"
-                                    className="mr-1"
-                                    title="Pretraži"
-                                    size="sm"
-                                >
-                                    <ArrowRight className="size-4" />
-                                </IconButton>
-                            </>
-                        }
-                    />
-                </div>
-                <label className="flex h-10 w-full items-center gap-1.5 rounded-lg border px-2.5 @md/history:w-auto text-sm focus-within:ring-2 focus-within:ring-ring">
-                    <Filter className="size-4 text-muted-foreground" />
-                    <select
-                        className="grow bg-card outline-hidden"
-                        aria-label="Status slanja"
-                        name="status"
-                        defaultValue={status}
-                        onChange={(event) =>
-                            event.currentTarget.form?.requestSubmit()
-                        }
-                    >
-                        <option value="">Svi statusi</option>
-                        {(
-                            [
-                                'queued',
-                                'sending',
-                                'sent',
-                                'failed',
-                                'bounced',
-                            ] as const
-                        ).map((item) =>
-                            view !== 'issues' ||
-                            item === 'failed' ||
-                            item === 'bounced' ? (
-                                <option key={item} value={item}>
-                                    {getStatusMetadata(item).label}
-                                </option>
-                            ) : null,
-                        )}
-                    </select>
-                </label>
-            </Form>
+                                </>
+                            }
+                        />
+                    </div>
+                    <label className="flex h-10 w-full items-center gap-1.5 rounded-lg border px-2.5 @md/history:w-auto text-sm focus-within:ring-2 focus-within:ring-ring">
+                        <Filter className="size-4 text-muted-foreground" />
+                        <select
+                            className="grow bg-card outline-hidden"
+                            aria-label="Status slanja"
+                            name="status"
+                            defaultValue={status}
+                            onChange={(event) =>
+                                event.currentTarget.form?.requestSubmit()
+                            }
+                        >
+                            <option value="">Svi statusi</option>
+                            {(
+                                [
+                                    'queued',
+                                    'sending',
+                                    'sent',
+                                    'failed',
+                                    'bounced',
+                                ] as const
+                            ).map((item) =>
+                                view !== 'issues' ||
+                                item === 'failed' ||
+                                item === 'bounced' ? (
+                                    <option key={item} value={item}>
+                                        {getStatusMetadata(item).label}
+                                    </option>
+                                ) : null,
+                            )}
+                        </select>
+                    </label>
+                </form>
+            </search>
             <nav
                 aria-label="Prikazi emailova"
                 className="grid grid-cols-2 gap-1 text-sm @md/history:flex @md/history:flex-wrap"
@@ -128,7 +134,7 @@ export function EmailFilters({
                         )}
                         aria-current={view === next ? 'page' : undefined}
                         href={listHref(path, {
-                            q,
+                            search,
                             view: next,
                             status:
                                 next === 'issues' || view === 'issues'

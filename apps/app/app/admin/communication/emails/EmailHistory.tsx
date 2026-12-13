@@ -32,12 +32,16 @@ const statusDots = {
 
 export function EmailHistory({
     query,
+    term,
+    searchAction,
     messages,
     hasMore,
     selectedId,
     children,
 }: {
     query: ReturnType<typeof emailListQuery>;
+    term: string | undefined;
+    searchAction: (data: FormData) => Promise<void>;
     messages: EmailMessageSummary[];
     hasMore: boolean;
     selectedId?: number;
@@ -50,19 +54,26 @@ export function EmailHistory({
         active?.recipients.to.length === 1
             ? active.recipients.to[0].address
             : undefined;
-    const filtered = query.q || query.status || query.view || query.page > 1;
+    const filtered =
+        query.search || query.status || query.view || query.page > 1;
     return (
         <div className="@container/history min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
             <div className={cx(selectedId && 'hidden @4xl/history:block')}>
-                <EmailFilters query={query} />
+                <EmailFilters
+                    query={query}
+                    term={term ?? ''}
+                    searchAction={searchAction}
+                />
             </div>
             {!active ? (
                 <div className="flex flex-col items-center gap-3 p-10 text-center">
                     <Inbox className="size-7 text-muted-foreground" />
                     <p className="text-sm">
-                        {filtered
-                            ? 'Nema poruka za odabrane filtre.'
-                            : 'Još nema poslanih emailova.'}
+                        {term === undefined
+                            ? 'Pretraga je istekla. Ponovite pretragu.'
+                            : filtered
+                              ? 'Nema poruka za odabrane filtre.'
+                              : 'Još nema poslanih emailova.'}
                     </p>
                     {filtered && (
                         <Button size="sm" variant="outlined" href={path}>

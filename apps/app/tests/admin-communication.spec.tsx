@@ -165,7 +165,7 @@ test('email switch and breadcrumb use the same labels and keep the delivery sele
             <AdminBreadcrumbLevelSelector currentHref={href} />
             <EmailNavigation
                 current="CommunicationEmails"
-                query={{ status: 'failed', page: 2, q: '', view: '' }}
+                query={{ status: 'failed', page: 2, search: '', view: '' }}
             />
         </div>,
     );
