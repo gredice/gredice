@@ -16,7 +16,7 @@ import { type Group, Vector3 } from 'three';
 import { BlockOptionsScene } from './blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from './controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from './controls/BlockInteractionRegistry';
-import { GameCameraRig } from './controls/GameCameraRig';
+import { defaultMinZoom, GameCameraRig } from './controls/GameCameraRig';
 import { HudPlacementDragPreview } from './controls/HudPlacementDragPreview';
 import { PendingHudPlacementPreview } from './controls/PendingHudPlacementPreview';
 import { CosmeticLeafRaking } from './cosmeticLeafRaking/CosmeticLeafRaking';
@@ -1237,6 +1237,14 @@ export function GameScene({
                                 initialTarget={sceneCameraTarget}
                                 initialViewKey={gardenInitialViewKey}
                                 initialZoom={sceneCameraZoom}
+                                minZoom={
+                                    isLocalSandbox
+                                        ? Math.min(
+                                              defaultMinZoom,
+                                              sceneCameraZoom,
+                                          )
+                                        : undefined
+                                }
                                 interactionPerformanceQualityTier={
                                     performanceTelemetryEnabled
                                         ? qualityProfile.tier

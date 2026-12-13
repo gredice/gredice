@@ -116,9 +116,11 @@ function getButtonRowAlignOffset(marker: HTMLSpanElement | null) {
 export function ControlsTooltipHud({
     isCloseup = false,
     mode = 'edit',
+    onDemandOnly = false,
 }: {
     isCloseup?: boolean;
     mode?: 'edit' | 'view';
+    onDemandOnly?: boolean;
 } = {}) {
     const isLocalHudPreview = useIsLocalHudPreview();
     const storageKey = previewStorageKey(STORAGE_KEY, isLocalHudPreview);
@@ -139,6 +141,7 @@ export function ControlsTooltipHud({
                 setOpen(false);
                 return;
             }
+            if (onDemandOnly) return;
             const record =
                 readStorage(storageKey)[tooltipStorageKey(mode, nextType)];
             if (shouldShowTooltip(record)) {
@@ -149,7 +152,7 @@ export function ControlsTooltipHud({
         syncDeviceType();
         window.addEventListener('resize', syncDeviceType);
         return () => window.removeEventListener('resize', syncDeviceType);
-    }, [isCloseup, mode, storageKey]);
+    }, [isCloseup, mode, onDemandOnly, storageKey]);
 
     useEffect(() => {
         if (!open || prefersReducedMotion()) return;
@@ -178,6 +181,7 @@ export function ControlsTooltipHud({
 
     const dismiss = () => {
         setOpen(false);
+        if (onDemandOnly) return;
         const map = readStorage(storageKey);
         map[tooltipStorageKey(mode, deviceType)] = {
             dismissedAt: Date.now(),
