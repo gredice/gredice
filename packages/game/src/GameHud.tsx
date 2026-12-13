@@ -316,7 +316,10 @@ export function GameHud({
                             {viewMode === '3d' ? <AutumnPhotoHud /> : null}
                             {viewMode === '3d' ? <LeafRakingHud /> : null}
                             {viewMode === '3d' ? (
-                                <ControlsTooltipHud isCloseup={isCloseup} />
+                                <ControlsTooltipHud
+                                    isCloseup={isCloseup}
+                                    onDemandOnly={!showGameHud}
+                                />
                             ) : null}
                             {whatsNewHudEnabled && (
                                 <HudControlButton

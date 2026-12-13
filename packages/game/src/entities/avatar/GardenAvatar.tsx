@@ -26,6 +26,7 @@ import { useAvatarFootsteps } from '../../audio/useAvatarFootsteps';
 import { blockInteractionPassthroughUserDataKey } from '../../controls/BlockInteractionResolver';
 import type { GameAssetName } from '../../data/models';
 import { useBlockData } from '../../hooks/useBlockData';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import {
     type GameQualityProfileTier,
     getGameQualityAutoProfileMetrics,
@@ -38,6 +39,7 @@ import {
     useSceneWallClockTimeReader,
 } from '../../scene/SceneTime';
 import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
+import { useSnowFootsteps } from '../../snow/SnowFootprints';
 import type { Block } from '../../types/Block';
 import type { Stack } from '../../types/Stack';
 import {
@@ -124,8 +126,10 @@ import {
     gardenAvatarStandingCollisionHeight,
     getGardenAvatarCeilingY,
     getGardenAvatarGroundY,
+    getGardenAvatarMoveDamping,
     getGardenAvatarNextJumpCount,
     getGardenAvatarRoamTargets,
+    isGardenAvatarOnIce,
     resolveGardenAvatarHorizontalMovement,
 } from './gardenAvatarMovement';
 import {
@@ -172,8 +176,6 @@ const avatarRunSpeed = 4.68;
 const avatarCrouchSpeed = 0.63;
 const avatarRoamSpeed = 0.55;
 const initialAvatarRoamDelaySeconds = 4;
-const avatarAcceleration = 28;
-const avatarDeceleration = 22;
 const avatarGravity = 11.8;
 const avatarJumpVelocity = 4.35;
 const avatarTurnDamping = 26;
@@ -831,12 +833,14 @@ function WornGardenAvatar({
     const gameStateStore = useGameStateStore();
     const { track } = useGameAnalytics();
     const footsteps = useAvatarFootsteps(roamSeed);
+    const snowStep = useSnowFootsteps('boot');
     const view = useGameState((state) => state.gardenAvatarView);
     const collisionDebugVisible = useGameState(
         (state) => state.gardenAvatarCollisionDebugVisible,
     );
     const setView = useGameState((state) => state.setGardenAvatarView);
     const touchMoveInput = useGameState((state) => state.gardenAvatarMoveInput);
+    const reducedMotion = usePrefersReducedMotion();
     const touchSprintInput = useGameState(
         (state) => state.gardenAvatarSprintInput,
     );
@@ -2021,8 +2025,15 @@ function WornGardenAvatar({
                 (forwardZ * normalizedForward + rightZ * normalizedRight) *
                 targetSpeed;
             const velocity = velocityRef.current;
-            const damping =
-                inputLength > 0 ? avatarAcceleration : avatarDeceleration;
+            const gliding =
+                groundedRef.current &&
+                !crouching &&
+                !reducedMotion &&
+                isGardenAvatarOnIce(world, actor.position, groundYRef.current);
+            const damping = getGardenAvatarMoveDamping(
+                gliding,
+                inputLength > 0,
+            );
             velocity.x = MathUtils.damp(velocity.x, desiredX, damping, delta);
             velocity.z = MathUtils.damp(velocity.z, desiredZ, damping, delta);
 
@@ -2044,6 +2055,7 @@ function WornGardenAvatar({
                     : gardenAvatarStandingCollisionHeight,
                 deltaX: velocity.x * delta,
                 deltaZ: velocity.z * delta,
+                gliding,
                 maxStepHeight: availableClimbHeight,
                 position: {
                     x: actor.position.x,
@@ -2232,7 +2244,7 @@ function WornGardenAvatar({
             }
         }
 
-        footsteps.update({
+        const step = {
             x: actor.position.x,
             y: groundYRef.current,
             z: actor.position.z,
@@ -2240,7 +2252,9 @@ function WornGardenAvatar({
             distance: distanceWalkedRef.current,
             grounded:
                 groundedRef.current && !mountedBoatRef.current && !seatPose,
-        });
+        };
+        footsteps.update(step);
+        if (model.rig.kind === 'figure') snowStep(step);
 
         gaitAmountRef.current = MathUtils.damp(
             gaitAmountRef.current,

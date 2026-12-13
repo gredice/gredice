@@ -1,6 +1,7 @@
 import { clientAuthenticated } from '@gredice/client';
 import { useQuery } from '@tanstack/react-query';
 import { useIsLocalHudPreview } from '../localPreview';
+import { useOptionalGameState } from '../useGameState';
 
 export const queryKey = {
     currentUser: ['currentUser'],
@@ -44,12 +45,17 @@ async function getCurrentUser() {
 
 export function useCurrentUser(enabled = true) {
     const isLocalHudPreview = useIsLocalHudPreview();
+    const authenticatedGardenQueriesEnabled = useOptionalGameState(
+        (state) => state.authenticatedGardenQueriesEnabled,
+        true,
+    );
     return useQuery({
         queryKey: isLocalHudPreview
             ? [...queryKey.currentUser, 'local-hud-preview']
             : queryKey.currentUser,
         queryFn: getCurrentUser,
-        enabled: enabled && !isLocalHudPreview,
+        enabled:
+            authenticatedGardenQueriesEnabled && enabled && !isLocalHudPreview,
         retry: false,
         staleTime: 1000 * 60, // Refresh profile levels after returning to the garden.
     });

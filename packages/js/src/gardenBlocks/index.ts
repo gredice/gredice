@@ -160,6 +160,7 @@ const GARDEN_SURFACE_COVER_BLOCK_NAMES = new Set([
     'MulchHey',
     'MulchWood',
     'StoneWalkway',
+    'WinterSteppingStones',
     'WoodenWalkway',
 ]);
 const TERRAIN_STAIR_BLOCK_NAMES = new Set([

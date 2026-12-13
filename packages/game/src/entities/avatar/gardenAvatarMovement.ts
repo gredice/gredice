@@ -1,5 +1,6 @@
 import type { BlockData } from '@gredice/client';
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
+import { isWinterIce, winterAnimalNames } from '@gredice/js/winterCollection';
 import type { Stack } from '../../types/Stack';
 import { getStackBlockHeight } from '../../utils/stackHeightCore';
 import type {
@@ -40,6 +41,8 @@ export type GardenAvatarPoint = {
 
 export type GardenAvatarCollisionWorld = {
     blockedCells: AnimalMovementCell[];
+    hasIce?: boolean;
+    hasSnowSteps?: boolean;
     surfaces: GardenAvatarMovementSurface[];
     spatialIndex?: GardenAvatarCollisionSpatialIndex;
 };
@@ -79,7 +82,7 @@ const terrainHalfSize = 0.5;
 const collisionEpsilon = 0.0001;
 const maxMovementSubstep = 0.08;
 const gardenAvatarCollisionBucketSize = 2;
-const dynamicGardenActorBlockNames = new Set(['Cow']);
+const dynamicGardenActorBlockNames = new Set(['Cow', ...winterAnimalNames]);
 const diagonalSample = gardenAvatarRadius * Math.SQRT1_2;
 const collisionSamples = [
     { x: 0, z: 0 },
@@ -226,7 +229,13 @@ export function createIndexedGardenAvatarCollisionWorld({
 }): GardenAvatarCollisionWorld {
     return {
         blockedCells,
+        hasIce: surfaces.some((surface) =>
+            isWinterIce(surface.sourceBlockName),
+        ),
         surfaces,
+        hasSnowSteps: surfaces.some(
+            (surface) => surface.sourceBlockName === 'WinterSnowSteps',
+        ),
         spatialIndex: createGardenAvatarCollisionSpatialIndex({
             blockedCells,
             surfaces,
@@ -385,6 +394,20 @@ export function getGardenAvatarGroundY({
         return null;
     }
 
+    // A single course is as high as a climbable terrain tile. Treat it as
+    // a wall while walking, but preserve jumping and standing on top.
+    if (
+        maxStepHeight <= gardenAvatarMaxStepHeight &&
+        candidates.surfaces.some(
+            (surface) =>
+                surface.sourceBlockName === 'WinterIceBricks' &&
+                surface.y > currentGroundY + collisionEpsilon &&
+                (surface.bottomY ?? 0) < currentGroundY + collisionHeight &&
+                circleIntersectsSurface(position, surface),
+        )
+    )
+        return null;
+
     const sampleHeights: number[] = [];
     for (const sample of collisionSamples) {
         const surfaceY = getHighestSurfaceYAt(
@@ -484,7 +507,21 @@ function tryMove(
     world: GardenAvatarCollisionWorld,
     maxStepHeight: number,
     collisionHeight: number,
+    gliding = false,
 ) {
+    const walking = maxStepHeight <= gardenAvatarMaxStepHeight;
+    if (
+        (gliding ||
+            (walking && isGardenAvatarOnIce(world, position, position.y))) &&
+        !hasGlideSupport(world, position, x, z, gliding)
+    )
+        return null;
+    if (
+        walking &&
+        world.hasSnowSteps &&
+        !canCrossSnowSteps(world, position, x, z)
+    )
+        return null;
     const groundY = getGardenAvatarGroundY({
         collisionHeight,
         currentGroundY: position.y,
@@ -492,11 +529,20 @@ function tryMove(
         position: { x, z },
         world,
     });
-    return groundY === null ? null : { x, y: groundY, z };
+    // The avatar radius can reach a raised neighbour before the centre
+    // changes tiles. A glide must not carry the avatar up that ledge.
+    if (
+        groundY === null ||
+        (gliding && Math.abs(groundY - position.y) > collisionEpsilon)
+    ) {
+        return null;
+    }
+    return { x, y: groundY, z };
 }
 
 export type GardenAvatarHorizontalMovementInput = Readonly<{
     collisionHeight?: number;
+    gliding?: boolean;
     deltaX: number;
     deltaZ: number;
     maxStepHeight?: number;
@@ -506,6 +552,7 @@ export type GardenAvatarHorizontalMovementInput = Readonly<{
 
 export function resolveGardenAvatarHorizontalMovement({
     collisionHeight = gardenAvatarStandingCollisionHeight,
+    gliding = false,
     deltaX,
     deltaZ,
     maxStepHeight = gardenAvatarMaxStepHeight,
@@ -527,6 +574,7 @@ export function resolveGardenAvatarHorizontalMovement({
             world,
             maxStepHeight,
             collisionHeight,
+            gliding,
         );
         if (combined) {
             current = combined;
@@ -541,6 +589,7 @@ export function resolveGardenAvatarHorizontalMovement({
             world,
             maxStepHeight,
             collisionHeight,
+            gliding,
         );
         const zOnly = tryMove(
             current,
@@ -549,6 +598,7 @@ export function resolveGardenAvatarHorizontalMovement({
             world,
             maxStepHeight,
             collisionHeight,
+            gliding,
         );
 
         if (xOnly && zOnly) {
@@ -622,6 +672,8 @@ type FenceGateCollisionProfile = {
     leafThickness: number;
     postDepth: number;
     postWidth: number;
+    postOffset?: number;
+    leafHalfLength?: number;
 };
 
 const fenceGateCollisionProfiles: Record<
@@ -633,6 +685,14 @@ const fenceGateCollisionProfiles: Record<
         leafThickness: 0.09,
         postDepth: 0.16,
         postWidth: 0.16,
+    },
+    WinterGate: {
+        height: 0.77,
+        leafThickness: 0.09,
+        postDepth: 0.145,
+        postWidth: 0.13,
+        postOffset: 0.374,
+        leafHalfLength: 0.3,
     },
     FenceGate: {
         height: 0.72,
@@ -894,8 +954,8 @@ function createFenceGateCollisionSurfaces({
     profile: FenceGateCollisionProfile;
     stack: Stack;
 }) {
-    const gateHalfWidth = 0.43;
-    const leafHalfLength = gateHalfWidth;
+    const gateHalfWidth = profile.postOffset ?? 0.43;
+    const leafHalfLength = profile.leafHalfLength ?? gateHalfWidth;
     const alongX = block.rotation % 2 === 0;
     const open = isFenceGateOpen(block);
     const shared: Pick<
@@ -931,7 +991,7 @@ function createFenceGateCollisionSurfaces({
     }
 
     const rotation = block.rotation * (Math.PI / 2);
-    const localLeafCenter = { x: -gateHalfWidth, z: leafHalfLength };
+    const localLeafCenter = { x: -leafHalfLength, z: leafHalfLength };
     surfaces.push({
         ...shared,
         halfDepth: alongX ? leafHalfLength : profile.leafThickness / 2,
@@ -1069,7 +1129,7 @@ export function createGardenAvatarCollisionWorld({
             }
 
             waterSupportY = null;
-            // Cow roams away at runtime, so its persisted placement must not
+            // Roaming actors leave their home tiles, so placement must not
             // leave an invisible obstacle behind.
             if (dynamicGardenActorBlockNames.has(block.name)) {
                 continue;
@@ -1171,6 +1231,7 @@ export function createGardenAvatarCollisionWorld({
                 roamBlockedCells: placement.roamBlockedCells,
                 rotation: block.rotation * (Math.PI / 2),
                 slopeBlockName: isTerrain ? block.name : undefined,
+                sourceBlockName: block.name,
                 x: placement.x,
                 y: bottomY + footprint.height,
                 z: placement.z,
@@ -1246,6 +1307,77 @@ function createWalkableSurfaceMap(world: GardenAvatarCollisionWorld) {
     // Indexed worlds are built as immutable snapshots of the committed stacks.
     if (world.spatialIndex) walkableSurfacesByWorld.set(world, surfaces);
     return surfaces;
+}
+
+// The walkable map belongs to the current stack snapshot. Editing an ice
+// bridge immediately changes the available run, even during a glide.
+export function isGardenAvatarOnIce(
+    world: GardenAvatarCollisionWorld,
+    position: Pick<GardenAvatarPoint, 'x' | 'z'>,
+    groundY: number,
+) {
+    if (!world.hasIce) return false;
+    const surface = createWalkableSurfaceMap(world).get(cellKey(position));
+    return Boolean(
+        surface &&
+            isWinterIce(surface.sourceBlockName) &&
+            Math.abs(surface.y - groundY) <= collisionEpsilon,
+    );
+}
+
+// Snow stairs meet the two terraces at their ends. Their side faces
+// and an unsupported landing cannot be used to skip the climb.
+function canCrossSnowSteps(
+    world: GardenAvatarCollisionWorld,
+    from: GardenAvatarPoint,
+    x: number,
+    z: number,
+) {
+    const next = { x, z };
+    const source = cellKey(from);
+    const target = cellKey(next);
+    if (source === target) return true;
+    const surfaces = createWalkableSurfaceMap(world);
+    const a = surfaces.get(source);
+    const b = surfaces.get(target);
+    for (const step of [a, b]) {
+        if (step?.sourceBlockName !== 'WinterSnowSteps') continue;
+        if (!a || !b) return false;
+        const alongX = Math.abs(Math.cos(step.rotation ?? 0)) > 0.5;
+        if (alongX ? a.z !== b.z : a.x !== b.x) return false;
+        const entryY = getGardenAvatarSurfaceY(from, a);
+        const exitY = getGardenAvatarSurfaceY(next, b);
+        if (Math.abs(entryY - exitY) > 0.2 + collisionEpsilon) return false;
+    }
+    return true;
+}
+
+function hasGlideSupport(
+    world: GardenAvatarCollisionWorld,
+    from: GardenAvatarPoint,
+    x: number,
+    z: number,
+    gliding: boolean,
+) {
+    const surfaces = createWalkableSurfaceMap(world);
+    const level = (cx: number, cz: number) => {
+        const surface = surfaces.get(cellKey({ x: cx, z: cz }));
+        return (
+            surface &&
+            (!gliding || Math.abs(surface.y - from.y) <= collisionEpsilon)
+        );
+    };
+    // At a diagonal, require a connecting edge. An unsupported corner,
+    // open water, a closed gate or a change of level ends the glide.
+    return level(x, z) && (level(from.x, z) || level(x, from.z));
+}
+
+export function getGardenAvatarMoveDamping(
+    gliding: boolean,
+    steering: boolean,
+) {
+    if (gliding) return steering ? 9 : 4;
+    return steering ? 28 : 22;
 }
 
 export function getGardenAvatarRoamTargets(

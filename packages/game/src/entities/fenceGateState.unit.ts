@@ -30,6 +30,7 @@ describe('fence gate state', () => {
             'StoneFenceGate',
             'PolishedStoneFenceGate',
             'AutumnFenceGate',
+            'WinterGate',
         ]) {
             assert.equal(
                 getToggledFenceGateVariant({ name, variant: null }),

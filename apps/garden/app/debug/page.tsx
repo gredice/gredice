@@ -8,6 +8,8 @@ import {
     GamePawIcon,
     GameSearchIcon,
     GameSeedlingIcon,
+    GameSnowflakeIcon,
+    GameWaterIcon,
 } from '@gredice/ui/GameIcons';
 import type { Metadata } from 'next';
 import { GameSceneLauncher } from './GameSceneLauncher';
@@ -23,6 +25,18 @@ const tools = [
         icon: <GameControllerIcon />,
         title: 'Lokalni vrt',
         description: 'Promjene ostaju u ovom pregledniku.',
+    },
+    {
+        href: '/debug/winter',
+        icon: <GameSnowflakeIcon />,
+        title: 'Zimski vrtovi',
+        description: 'Uredi zimske vrtove i isprobaj sve modele.',
+    },
+    {
+        href: '/debug/winter/lake',
+        icon: <GameWaterIcon />,
+        title: 'Zaleđeno jezero',
+        description: 'Klizanje, pingvin i tragovi u snijegu.',
     },
     {
         href: '/debug/animals',

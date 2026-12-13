@@ -21,7 +21,7 @@ test('the preview requires an explicit request and a local garden', () => {
     );
 });
 
-test('preview settings update the scene and audio without saving browser preferences', (t) => {
+test('local settings update the scene and audio without saving browser preferences', (t) => {
     const originalWindow = Object.getOwnPropertyDescriptor(
         globalThis,
         'window',
@@ -46,31 +46,45 @@ test('preview settings update the scene and audio without saving browser prefere
         }
     });
 
-    const store = createGameState({
-        appBaseUrl: '',
-        dayNightCycleDisabled: false,
-        freezeTime: new Date('2026-11-30T00:00:00Z'),
-        isMock: false,
-        initialQualitySetting: 'high',
-    });
-    t.after(() => store.getState().audio.dispose());
+    for (const localHudPreview of [true, false]) {
+        const store = createGameState({
+            appBaseUrl: '',
+            dayNightCycleDisabled: false,
+            freezeTime: new Date('2026-11-30T00:00:00Z'),
+            isMock: false,
+            initialQualitySetting: 'high',
+            localSandboxStorageKey: localHudPreview
+                ? 'gredice.debug.profile.v1.default'
+                : 'gredice.debug.winter.v1.lake',
+        });
+        t.after(() => store.getState().audio.dispose());
 
-    keepLocalPreviewPreferencesInMemory(store);
-    const state = store.getState();
-    state.setDayNightCycleDisabled(true);
-    state.setWeatherVisualizationDisabled(true);
-    state.setGameQualitySetting('medium');
-    assert.equal(store.getState().gameQualitySetting, 'medium');
+        const originalViewAction = store.getState().setView;
+        keepLocalPreviewPreferencesInMemory(store, localHudPreview);
+        const state = store.getState();
+        assert.equal(state.setView === originalViewAction, !localHudPreview);
+        state.audio.setEnabled(false);
+        state.setDayNightCycleDisabled(true);
+        state.setWeatherVisualizationDisabled(true);
+        state.setGameQualitySetting('medium');
+        assert.equal(store.getState().gameQualitySetting, 'medium');
 
-    const customProfile = { ...state.gameQualityCustomProfile, shadows: false };
-    state.setGameQualityCustomProfile(customProfile);
-    state.audio.setMasterMuted(true);
+        const customProfile = {
+            ...state.gameQualityCustomProfile,
+            shadows: false,
+        };
+        state.setGameQualityCustomProfile(customProfile);
+        state.audio.setMasterMuted(true);
 
-    assert.equal(store.getState().timeOfDay, 0.5);
-    assert.equal(store.getState().dayNightCycleDisabled, true);
-    assert.equal(store.getState().weatherVisualizationDisabled, true);
-    assert.equal(store.getState().gameQualitySetting, 'custom');
-    assert.deepEqual(store.getState().gameQualityCustomProfile, customProfile);
-    assert.equal(state.audio.getState().master.isMuted, true);
-    assert.equal(writePreference.mock.callCount(), 0);
+        assert.equal(store.getState().timeOfDay, 0.5);
+        assert.equal(store.getState().dayNightCycleDisabled, true);
+        assert.equal(store.getState().weatherVisualizationDisabled, true);
+        assert.equal(store.getState().gameQualitySetting, 'custom');
+        assert.deepEqual(
+            store.getState().gameQualityCustomProfile,
+            customProfile,
+        );
+        assert.equal(state.audio.getState().master.isMuted, true);
+        assert.equal(writePreference.mock.callCount(), 0);
+    }
 });

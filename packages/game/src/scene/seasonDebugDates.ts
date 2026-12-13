@@ -1,5 +1,6 @@
 import { getSeasonDebugMilestones } from './seasonDebugMilestones';
 
+export { createDateForGameTimeOfDay } from '../utils/timeOfDay';
 export { getSeasonDebugMilestones } from './seasonDebugMilestones';
 
 /** Fresh local-noon dates, derived from the same milestones used by the HUD. */

@@ -1,0 +1,59 @@
+{
+  "scope": "Source comparison for local winter previews. No autumn image recapture or new visual approval.",
+  "inputs": [
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "3e7f412dd8bc641242706053e91c8bd6f080412c6b38da95816f85a36fee1f72",
+      "currentSha256": "4e45136083e36bd56796fc3ef6450510968546b7bd882878275efeaeddc09897",
+      "note": "Existing asset entries match HEAD. All additions are lazy winter assets."
+    },
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "92b6db9536df26ec0cfe7dfcbaf7bb34f1b6cdbfade5b258f2dfaf692997aa2c",
+      "currentSha256": "22086381b3d2ac7d2f124f6b31e38231528d061ced6d210496e8983e57bb1fe3",
+      "note": "Additive winter registrations only. All previous lines retained in order."
+    },
+    {
+      "path": "packages/game/src/entities/entityNameMap.ts",
+      "previousSha256": "cd1470a5af8561c81fcd8b0cdfbc8195e69b3272141a9e93df0476026682f50b",
+      "currentSha256": "017af1924235e10a4194f9e9ffa7380ed5e24da1ee88d5743247aacd5e1e083e",
+      "note": "Additive winter registrations only. All previous lines retained in order."
+    },
+    {
+      "path": "packages/game/src/localSandboxBlockData.ts",
+      "previousSha256": "5a0cd54552cf40296e1db904e898c8b336410db953c17525c3b2661eb0818975",
+      "currentSha256": "17b09836cbe7e37f3daec25417be63af4b0b9628ffcb9b676f36b5d10212ee84",
+      "note": "Additive winter registrations only. All previous lines retained in order."
+    },
+    {
+      "path": "packages/game/src/scene/Scene.tsx",
+      "previousSha256": "dd0ce0e74fe6724d1be744b0a0d7a3ffdc3b6f396ec81e7adb445ddd9df65986",
+      "currentSha256": "b6b7b606c9c4cbc3225319f238fffbfd73b91111c79c52e9aee607b46f76d699",
+      "note": "The new context provider adds no scene objects."
+    },
+    {
+      "path": "packages/game/src/scene/Environment.tsx",
+      "previousSha256": "12315023f0f05d920205aa1387d788f1c47a8d02e255ca78aabe740e8f8f336b",
+      "currentSha256": "d4fa6bcdd7050daf7209800de1fef458472a1d8895f958e04ca82b3d480375c0",
+      "note": "The footprint overlay requires a local sandbox and snow. The autumn arrangements have no snow or winter tiles."
+    },
+    {
+      "path": "packages/game/src/entities/walkwayPlacement.ts",
+      "previousSha256": "d206bf0f2aa2e886b02fd7265d1f52f656b69b989135ca7fd6161bf3dd1e6838",
+      "currentSha256": "6209595994b1504158afc8cae714cd9652cc627f9c3c79e922a36d9658f6e507",
+      "note": "Only WinterSteppingStones was added. Existing walkway behaviour is unchanged."
+    },
+    {
+      "path": "packages/js/src/gardenBlocks/index.ts",
+      "previousSha256": "02cc4fbd14122869a50507b12c524653a19f8d971e4db9d30e077134c5473525",
+      "currentSha256": "29f18a011acbc50e895c0ba3d269b1f511db23ae77c23839c973ac97d27652a6",
+      "note": "Only WinterSteppingStones was added. Existing walkway behaviour is unchanged."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "c9d1bb8484ddb8c5c4346479f3c81aa10199a6e58eda2c544b4887b71661c94d",
+      "currentSha256": "9457e873721c9062d483072066e8e4a2401d7588ea8c8950033b578cb2c62997",
+      "note": "Only source hashes for the seven shared runtime files changed in each arrangement."
+    }
+  ]
+}

@@ -41,6 +41,7 @@ describe('fence connections', () => {
             'StoneFenceGate',
             'PolishedStoneFenceGate',
             'AutumnFenceGate',
+            'WinterGate',
         ]);
         assert.ok(fenceGateBlockNames.every(isFenceGateBlockName));
         assert.ok(fenceGateBlockNames.every(isFenceTopologyBlockName));

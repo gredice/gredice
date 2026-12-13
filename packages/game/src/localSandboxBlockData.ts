@@ -43,6 +43,10 @@ import { seasonalMaple } from '@gredice/js/seasonalMaple';
 import { seedDryingRack } from '@gredice/js/seedDryingRack';
 import { stackedFirewood } from '@gredice/js/stackedFirewood';
 import {
+    getWinterPreview,
+    winterCollectionNames,
+} from '@gredice/js/winterCollection';
+import {
     getWoodlandArrangement,
     woodlandArrangementNames,
 } from '@gredice/js/woodlandArrangements';
@@ -213,6 +217,7 @@ export const localSandboxBlockNames = [
     'Block_Ground_Reverse_Corner',
     'Block_Sand_Reverse_Corner',
     'Block_Snow_Reverse_Corner',
+    ...winterCollectionNames,
 ] as const;
 
 export type LocalSandboxBlockName = (typeof localSandboxBlockNames)[number];
@@ -961,6 +966,7 @@ function createLocalSandboxBlockData(
     const isRaisedBed = name === 'Raised_Bed';
     const isOutletDisplayTable = name === 'OutletDisplayTable';
     const decoration =
+        getWinterPreview(name) ??
         getAutumnEntrance(name) ??
         getHedgehogShelter(name) ??
         getHalloweenAccent(name) ??

@@ -37,6 +37,11 @@ test('standard snapshots show animal houses from their authored front', () => {
     assert.equal(getStandardBlockSnapshotBaseRotation('RaisedBed'), 0);
 });
 
+test('both wheelbarrow covers show the wheel and handles together', () => {
+    assert.equal(getStandardBlockSnapshotBaseRotation('HarvestWheelbarrow'), 1);
+    assert.equal(getStandardBlockSnapshotBaseRotation('WinterWheelbarrow'), 1);
+});
+
 test('orthographic camera stays fixed while rotations expose four cardinal faces', () => {
     const centerHeight = 1.65 * 0.45;
     const views = [

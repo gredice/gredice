@@ -7,6 +7,7 @@ const terrainBlockPrefix = 'Block_';
 const walkwayMetadataHeight = 0.1;
 const walkwayVisualHeights: Partial<Record<string, number>> = {
     StoneWalkway: 0.064,
+    WinterSteppingStones: 0.086,
     WoodenWalkway: 0.096,
 };
 

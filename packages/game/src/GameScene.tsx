@@ -16,7 +16,7 @@ import { type Group, Vector3 } from 'three';
 import { BlockOptionsScene } from './blockOptions/BlockOptionsScene';
 import { BlockInteractionLayer } from './controls/BlockInteractionLayer';
 import { BlockInteractionRegistryProvider } from './controls/BlockInteractionRegistry';
-import { GameCameraRig } from './controls/GameCameraRig';
+import { defaultMinZoom, GameCameraRig } from './controls/GameCameraRig';
 import { HudPlacementDragPreview } from './controls/HudPlacementDragPreview';
 import { PendingHudPlacementPreview } from './controls/PendingHudPlacementPreview';
 import { CosmeticLeafRaking } from './cosmeticLeafRaking/CosmeticLeafRaking';
@@ -60,6 +60,7 @@ import {
 } from './entities/SunflowerDropReward';
 import { Slugs } from './entities/slugs/Slugs';
 import { Squirrels } from './entities/squirrels/Squirrels';
+import { WinterVisitors } from './entities/WinterVisitors';
 import type { GameFeatureFlags } from './GameFlagsContext';
 import { GameHudDynamic } from './GameHudDynamic';
 import { useGameLoading } from './GameLoadingContext';
@@ -970,6 +971,16 @@ export function GameScene({
                                     sharedControllerEnabled
                                     stacks={retainedScene.stacks}
                                 />
+                                {isLocalSandbox &&
+                                    sceneDetailsRendered &&
+                                    blockData && (
+                                        <GardenInitialAssetBoundary>
+                                            <WinterVisitors
+                                                stacks={retainedScene.stacks}
+                                                blockData={blockData}
+                                            />
+                                        </GardenInitialAssetBoundary>
+                                    )}
                                 {renderDetails && zoom !== 'far' && (
                                     <GardenInitialAssetBoundary>
                                         {activityClock ? (
@@ -1226,6 +1237,14 @@ export function GameScene({
                                 initialTarget={sceneCameraTarget}
                                 initialViewKey={gardenInitialViewKey}
                                 initialZoom={sceneCameraZoom}
+                                minZoom={
+                                    isLocalSandbox
+                                        ? Math.min(
+                                              defaultMinZoom,
+                                              sceneCameraZoom,
+                                          )
+                                        : undefined
+                                }
                                 interactionPerformanceQualityTier={
                                     performanceTelemetryEnabled
                                         ? qualityProfile.tier

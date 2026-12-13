@@ -6,6 +6,7 @@ import { autumnGrassNames } from '@gredice/js/autumnGrasses';
 import { autumnLeafPileNames } from '@gredice/js/autumnLeafPiles';
 import { autumnShrub } from '@gredice/js/autumnShrub';
 import { birdFeeder } from '@gredice/js/birdFeeder';
+import { getBlockImageUrl as getSharedBlockImageUrl } from '@gredice/js/blocks';
 import { chestnutRoastingCart } from '@gredice/js/chestnutRoastingCart';
 import {
     type HorseAppearanceVariant,
@@ -25,9 +26,10 @@ import { pumpkinLanternNames } from '@gredice/js/pumpkinLanterns';
 import { seasonalMaple } from '@gredice/js/seasonalMaple';
 import { seedDryingRack } from '@gredice/js/seedDryingRack';
 import { stackedFirewood } from '@gredice/js/stackedFirewood';
+import { getWinterPreview } from '@gredice/js/winterCollection';
 import { woodlandArrangementNames } from '@gredice/js/woodlandArrangements';
 import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
-import { BlockImage, getBlockImageUrl } from '@gredice/ui/BlockImage';
+import { getBlockImageUrl } from '@gredice/ui/BlockImage';
 import { Button } from '@gredice/ui/Button';
 import { Close, Down, Info, Left, Navigate, Up } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
@@ -121,12 +123,24 @@ type HudItem = HudItemEntity | HudItemPicker | { type: 'separator' };
 const pickerThumbnailSize = 56;
 const entityThumbnailSize = 64;
 
+// Winter previews ship with the sandbox before they appear on the public site.
+function getPickerImageUrl(name: string) {
+    if (getWinterPreview(name)) {
+        return (
+            getSharedBlockImageUrl(name, {
+                baseUrl: '/assets/blocks/top-down',
+            }) ?? ''
+        );
+    }
+    return getBlockImageUrl(name);
+}
+
 function getHudImagePreloads(hudItems: HudItem[]) {
     return hudItems.flatMap<HudImagePreload>((item) => {
         if (item.type === 'entity') {
             return [
                 {
-                    src: getBlockImageUrl(item.name),
+                    src: getPickerImageUrl(item.name),
                     width: entityThumbnailSize,
                     height: entityThumbnailSize,
                 },
@@ -1007,7 +1021,20 @@ function getDecorationItemsWithSandboxExtras({
         extraItems: giftBoxItems,
     });
 
-    return [...itemsWithGiftBoxes, ...decorationExtraItems];
+    const winterItems = decorationExtraItems.filter(({ name }) =>
+        getWinterPreview(name),
+    );
+    const itemsWithWinter = addItemsToNestedPicker({
+        hudItems: itemsWithGiftBoxes,
+        label: 'Zima',
+        imageSrc: getPickerImageUrl('WinterSled'),
+        extraItems: winterItems,
+    });
+
+    return [
+        ...itemsWithWinter,
+        ...decorationExtraItems.filter(({ name }) => !getWinterPreview(name)),
+    ];
 }
 
 function filterUserPlaceableHudItems(hudItems: HudItem[]): HudItem[] {
@@ -1522,8 +1549,8 @@ export function EntityItem({
                             onDragStart={dragPlacement.onDragStart}
                             onPointerDown={handleSocketPointerDown}
                         >
-                            <BlockImage
-                                blockName={name}
+                            <Image
+                                src={getPickerImageUrl(name)}
                                 alt={displayLabel}
                                 className="size-[58px] md:size-[54px]"
                                 draggable={false}
@@ -1535,8 +1562,8 @@ export function EntityItem({
                 >
                     <Stack>
                         <Row spacing={isHorse ? 2 : 4} alignItems="start">
-                            <BlockImage
-                                blockName={name}
+                            <Image
+                                src={getPickerImageUrl(name)}
                                 alt={displayLabel}
                                 width={96}
                                 height={96}

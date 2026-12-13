@@ -16,7 +16,10 @@ export function isLocalHudPreviewEnabled(
     return Boolean(requested && storageKey);
 }
 
-export function keepLocalPreviewPreferencesInMemory(store: GameStateStore) {
+export function keepLocalPreviewPreferencesInMemory(
+    store: GameStateStore,
+    isLocalHudPreview: boolean,
+) {
     const state = store.getState();
     state.audio.disableConfigPersistence();
 
@@ -40,6 +43,11 @@ export function keepLocalPreviewPreferencesInMemory(store: GameStateStore) {
             store.setState({ gameQualitySetting: setting }),
         setWeatherVisualizationDisabled: (disabled) =>
             store.setState({ weatherVisualizationDisabled: disabled }),
+    });
+
+    // Only the profile HUD has separate haptic preferences.
+    if (!isLocalHudPreview) return;
+    store.setState({
         cycleBackgroundPalette: withPreviewHaptics(
             state.cycleBackgroundPalette,
         ),

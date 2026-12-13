@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "c9d1bb8484ddb8c5c4346479f3c81aa10199a6e58eda2c544b4887b71661c94d"
+      "sha256": "9457e873721c9062d483072066e8e4a2401d7588ea8c8950033b578cb2c62997"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "3e7f412dd8bc641242706053e91c8bd6f080412c6b38da95816f85a36fee1f72"
+      "sha256": "4e45136083e36bd56796fc3ef6450510968546b7bd882878275efeaeddc09897"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "92b6db9536df26ec0cfe7dfcbaf7bb34f1b6cdbfade5b258f2dfaf692997aa2c"
+      "sha256": "22086381b3d2ac7d2f124f6b31e38231528d061ced6d210496e8983e57bb1fe3"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -342,7 +342,7 @@
     },
     {
       "path": "packages/game/src/entities/entityNameMap.ts",
-      "sha256": "cd1470a5af8561c81fcd8b0cdfbc8195e69b3272141a9e93df0476026682f50b"
+      "sha256": "017af1924235e10a4194f9e9ffa7380ed5e24da1ee88d5743247aacd5e1e083e"
     },
     {
       "path": "packages/game/src/entities/FallenLog.tsx",
@@ -422,7 +422,7 @@
     },
     {
       "path": "packages/game/src/entities/walkwayPlacement.ts",
-      "sha256": "d206bf0f2aa2e886b02fd7265d1f52f656b69b989135ca7fd6161bf3dd1e6838"
+      "sha256": "6209595994b1504158afc8cae714cd9652cc627f9c3c79e922a36d9658f6e507"
     },
     {
       "path": "packages/game/src/entities/WoodlandMushrooms.tsx",
@@ -442,7 +442,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "9f3fc3a6987d9f153c74cc7639779144be18ddd8eee923e09ff9ae4939951e6a"
+      "sha256": "8071b5a7c9f5f3b8cb45f576d6f066df7ffeba6243cdd052c8f231b733dec427"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
@@ -450,7 +450,7 @@
     },
     {
       "path": "packages/game/src/localSandboxBlockData.ts",
-      "sha256": "5a0cd54552cf40296e1db904e898c8b336410db953c17525c3b2661eb0818975"
+      "sha256": "17b09836cbe7e37f3daec25417be63af4b0b9628ffcb9b676f36b5d10212ee84"
     },
     {
       "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -466,7 +466,7 @@
     },
     {
       "path": "packages/game/src/scene/Environment.tsx",
-      "sha256": "12315023f0f05d920205aa1387d788f1c47a8d02e255ca78aabe740e8f8f336b"
+      "sha256": "d4fa6bcdd7050daf7209800de1fef458472a1d8895f958e04ca82b3d480375c0"
     },
     {
       "path": "packages/game/src/scene/gameQuality.ts",
@@ -486,7 +486,7 @@
     },
     {
       "path": "packages/game/src/scene/Scene.tsx",
-      "sha256": "dd0ce0e74fe6724d1be744b0a0d7a3ffdc3b6f396ec81e7adb445ddd9df65986"
+      "sha256": "b6b7b606c9c4cbc3225319f238fffbfd73b91111c79c52e9aee607b46f76d699"
     },
     {
       "path": "packages/game/src/scene/SceneFrameProvider.tsx",
@@ -558,7 +558,7 @@
     },
     {
       "path": "packages/js/src/gardenBlocks/index.ts",
-      "sha256": "02cc4fbd14122869a50507b12c524653a19f8d971e4db9d30e077134c5473525"
+      "sha256": "29f18a011acbc50e895c0ba3d269b1f511db23ae77c23839c973ac97d27652a6"
     },
     {
       "path": "packages/js/src/gardenTeaTable/index.ts",

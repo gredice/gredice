@@ -30,6 +30,12 @@ type FenceGateNodeName = Extract<
 const gateHalfWidth = 0.43;
 
 const fenceGateConfigs = {
+    WinterGate: {
+        assetName: 'WinterGate',
+        leafNodeNames: ['WinterGate_Leaf'],
+        postsNodeNames: ['WinterGate_Model'],
+        snowThickness: 0.035,
+    },
     AutumnFenceGate: {
         assetName: 'AutumnFenceGate',
         leafNodeNames: [
@@ -165,7 +171,11 @@ export function FenceGate({ stack, block, rotation }: EntityInstanceProps) {
             )}
             <animated.group
                 name={`FenceGate:leaf:${block.id}`}
-                position={[-gateHalfWidth, 0, 0]}
+                position={[
+                    block.name === 'WinterGate' ? -0.3 : -gateHalfWidth,
+                    0,
+                    0,
+                ]}
                 rotation={leafRotation as unknown as [number, number, number]}
             >
                 {config.leafNodeNames.map((nodeName) => {
@@ -177,6 +187,7 @@ export function FenceGate({ stack, block, rotation }: EntityInstanceProps) {
                             receiveShadow
                             geometry={node.geometry}
                             material={node.material}
+                            position-x={block.name === 'WinterGate' ? 0.3 : 0}
                         >
                             <SnowOverlay
                                 geometry={node.geometry}
