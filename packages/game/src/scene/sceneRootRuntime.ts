@@ -81,6 +81,7 @@ export class SceneRootRuntime {
         this.lastTimestamp = timestamp;
         const startedAt = performance.now();
         this.rendering = true;
+        let continuing = false;
         try {
             for (const animation of this.animations) {
                 if (!animation.idle) animation.advance(deltaMs);
@@ -92,6 +93,13 @@ export class SceneRootRuntime {
             // The Fiber scheduler uses milliseconds. Keep the root's timeline
             // continuous across pauses and cap a resumed frame's delta.
             if (state.internal.rootId) {
+                // Keep a spring's demand alive across this frame's receipt.
+                // Releasing the last request and reacquiring it after drawing
+                // resets the cadence and runs at the display rate on fast screens.
+                if (this.animations.size && this.requestDemand) {
+                    this.requestDemand(2);
+                    continuing = true;
+                }
                 this.frameTimeMs += deltaMs;
                 state.advance(this.frameTimeMs);
             }
@@ -101,7 +109,10 @@ export class SceneRootRuntime {
             this.rendering = false;
             this.lastFrameWorkMs = performance.now() - startedAt;
         }
-        if (this.animations.size > 0 || this.animationEvents.length > 0)
+        if (
+            !continuing &&
+            (this.animations.size > 0 || this.animationEvents.length > 0)
+        )
             this.invalidate();
     };
 

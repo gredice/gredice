@@ -5,6 +5,7 @@ import { createRoot } from '@react-three/fiber/legacy';
 import { act, createElement } from 'react';
 import { PerspectiveCamera, Scene } from 'three';
 import { SceneFrameProvider, useSceneFrame } from './SceneFrameProvider';
+import { getSceneRootRuntime } from './sceneRootRuntime';
 import { useSceneFrameJob } from './useSceneFrameJob';
 
 type RecordFrame = (name: string, frame: object) => void;
@@ -185,4 +186,51 @@ it('observes a camera replaced earlier in the same frame and preserves frame tim
     assert.equal(seen[1].camera, camera);
     assert.equal(seen[1].time, 42);
     assert.equal(seen[1].elapsed, seen[0].elapsed);
+});
+
+it('keeps ongoing spring demand across the frame receipt and releases it on the final step', async (t) => {
+    const root = await setup(t);
+    const order: (string | number)[] = [];
+    const store = await act(async () =>
+        root.render(
+            createElement(Job, {
+                phase: 'finish',
+                run: () => {
+                    order.push('receipt');
+                },
+            }),
+        ),
+    );
+    const runtime = getSceneRootRuntime(store);
+    const original = globalThis.requestAnimationFrame;
+    let callback: FrameRequestCallback | undefined;
+    globalThis.requestAnimationFrame = (next) => {
+        callback = next;
+        return 1;
+    };
+    const disconnect = runtime.connect((frames) => order.push(frames));
+    try {
+        runtime.setVisible(true);
+        const spring = {
+            idle: false,
+            advance() {
+                order.push('advance');
+            },
+        };
+        runtime.startAnimation(spring);
+        order.length = 0;
+        runtime.requestFrame();
+        assert.ok(callback);
+        callback(10);
+        assert.deepEqual(order, ['advance', 2, 'receipt']);
+        spring.idle = true;
+        order.length = 0;
+        runtime.requestFrame();
+        callback(26);
+        assert.deepEqual(order, ['receipt']);
+    } finally {
+        disconnect();
+        if (original) globalThis.requestAnimationFrame = original;
+        else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+    }
 });

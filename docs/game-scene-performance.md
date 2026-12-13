@@ -1198,6 +1198,9 @@ visibility to the driver. Suspension cancels the
 pending root frame; resume starts with 1/60 second and subsequent deltas are
 bounded at 64 ms. Explicit offscreen preview capture still opts out of
 intersection suspension while respecting document visibility.
+An active spring reserves its next coalesced frame before the current frame
+receipt. This preserves the scheduler cadence on high-refresh screens while
+allowing a root with no other work to sleep after the last spring step.
 
 Use `useSceneFrame` for ordinary updates inside `SceneTimeProvider`. Each
 scene runs them in subscription order from one Fiber job and shares the
