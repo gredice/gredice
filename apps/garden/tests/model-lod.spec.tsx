@@ -31,6 +31,12 @@ for (const instanced of [false, true]) {
         );
         await expect(fixture).toHaveAttribute('data-stage', 'low-110');
         await expect.poll(triangles).toBeLessThan(near);
+        // The first cheaper tier starts the worker. High detail alone
+        // should not pay the startup cost.
+        const workers = await Promise.all(
+            page.workers().map((worker) => worker.evaluate(() => self.name)),
+        );
+        expect(workers).toContain('model-lod');
         await expect(fixture).toHaveAttribute('data-fading-meshes', '0');
         const medium = await triangles();
         if (instanced) {

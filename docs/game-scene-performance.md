@@ -277,12 +277,19 @@ placement flushes retain their normal refresh rules.
 
 Each qualifying source mesh supplies up to two extra index buffers. On the
 first request for cheaper geometry, meshoptimizer targets 55% and 24% of the
-original triangles. The queue processes one mesh at a time using browser idle
-callbacks, with a timer fallback. Error limits, border locking, material groups,
-UVs, normals and vertex colours constrain the result. Meshes under 60
-triangles and unsupported deformation or draw
-ranges retain their source geometry. All placements share the generated
-indices and original vertex attributes until the source is disposed.
+original triangles. An idle callback or timer sends one copied mesh at a
+time to a shared worker. The worker welds vertices, prepares appearance
+attributes and runs meshoptimizer. Only indices and material group counts
+come back. The worker retires after 15 seconds without work. A blocked or
+failed worker leaves the authored mesh in place. The browser never runs
+the simplifier on the rendering thread.
+
+Error limits, border locking, material groups, UVs, normals and vertex
+colours constrain the result. Meshes under 60 triangles and unsupported
+deformation or draw ranges retain their source geometry. All placements
+share the generated indices and original vertex attributes until the source
+is disposed. Disposing a source also cancels queued work or discards its
+in-flight result.
 
 A model whose small details share one primitive with the surface under
 them calls `keepAuthoredModelDetail` and keeps its authored geometry at every

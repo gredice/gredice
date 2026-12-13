@@ -118,6 +118,25 @@ test('requests share the work and disposing the source releases every reduced ge
     assert.deepEqual(await next, [sphere, sphere, sphere]);
 });
 
+test('overlapping or incomplete groups retain their authored topology', async () => {
+    for (const [start, count] of [
+        [0, 96],
+        [96, 96],
+        [12, 96],
+        [0, 95],
+    ]) {
+        const source = new SphereGeometry(1, 32, 16);
+        source.addGroup(0, 96, 0);
+        source.addGroup(start, count, 1);
+        assert.deepEqual(await getModelLodGeometries(source), [
+            source,
+            source,
+            source,
+        ]);
+        source.dispose();
+    }
+});
+
 test('small, deforming, dynamic and partially drawn geometry uses the authored mesh', async () => {
     const box = new BoxGeometry();
     const dynamic = new SphereGeometry();
