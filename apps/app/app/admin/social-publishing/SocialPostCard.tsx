@@ -3,23 +3,26 @@ import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Chip, type ColorPaletteProp } from '@gredice/ui/Chip';
 import { Copy, ExternalLink, Paperclip, Play } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import {
     getSocialProviderDefinition,
     socialPostTypeLabels,
 } from '../../../src/social/providers/definitions';
 import type { changeSocialPostScheduleAction } from '../../(actions)/socialPublishActions';
+import { SocialPlanFormat } from '../social-planner/SocialPlanFormat';
 import { PublishingAvatar } from './PublishingAvatar';
 import { PublishingProviderIcon } from './PublishingProviderIcon';
 import type { PublishingAccount, PublishingPost } from './publishingModel';
 import { SocialPostScheduleMenu } from './SocialPostScheduleMenu';
+import { SocialStoryExpiry } from './SocialStoryExpiry';
 
 const postStatuses = {
     created: { label: 'Kreirano', color: 'neutral' },
     queued: { label: 'U redu', color: 'warning' },
     scheduled: { label: 'Zakazano', color: 'info' },
     submitting: { label: 'Slanje', color: 'warning' },
-    submitted: { label: 'Poslano', color: 'info' },
+    submitted: { label: 'Čeka potvrdu', color: 'info' },
     published: { label: 'Objavljeno', color: 'success' },
     failed: { label: 'Neuspjelo', color: 'error' },
     canceled: { label: 'Otkazano', color: 'neutral' },
@@ -55,6 +58,7 @@ export function SocialPostCard({
     const provider = getSocialProviderDefinition(post.provider);
     const media = Array.isArray(post.mediaUrls) ? post.mediaUrls : [];
     const first = mediaLink(media[0]);
+    const story = post.postType === 'story';
     return (
         <Card className="@container/post min-w-0 rounded-xl p-0 text-sm wrap-anywhere">
             <div className="flex items-start gap-3 p-3 @sm/post:gap-5 @sm/post:p-4">
@@ -86,6 +90,9 @@ export function SocialPostCard({
                             {status.label}
                         </Chip>
                     </div>
+                    {post.storyExpiresAt && (
+                        <SocialStoryExpiry expiresAt={post.storyExpiresAt} />
+                    )}
                     {post.title && <p className="font-medium">{post.title}</p>}
                     {post.body && (
                         <p className="max-h-48 overflow-y-auto whitespace-pre-wrap">
@@ -111,7 +118,12 @@ export function SocialPostCard({
                         aria-label={
                             first.video ? 'Otvori video' : 'Otvori sliku'
                         }
-                        className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border bg-linear-to-br from-emerald-800 via-teal-950 to-slate-950 text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring @sm/post:size-28 @xl/post:size-36"
+                        className={cx(
+                            'relative grid shrink-0 place-items-center overflow-hidden rounded-lg border bg-linear-to-br from-emerald-800 via-teal-950 to-slate-950 text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring',
+                            story
+                                ? 'aspect-9/16 w-14 @sm/post:w-20 @xl/post:w-24'
+                                : 'size-16 @sm/post:size-28 @xl/post:size-36',
+                        )}
                     >
                         {first.video ? (
                             <Play
@@ -138,7 +150,8 @@ export function SocialPostCard({
                 </p>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-3 py-2.5 text-xs text-muted-foreground @sm/post:px-4">
-                <span>{socialPostTypeLabels[post.postType]}</span>
+                <SocialPlanFormat format={story ? 'story' : 'feed'} />
+                {!story && <span>{socialPostTypeLabels[post.postType]}</span>}
                 {media.length > 0 && (
                     <span className="inline-flex items-center gap-1">
                         <Paperclip aria-hidden className="size-3.5" />

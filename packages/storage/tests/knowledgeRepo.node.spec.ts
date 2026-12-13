@@ -16,7 +16,10 @@ import {
     uploadKnowledgeFile,
     writeKnowledge,
 } from '../src/repositories/knowledgeRepo';
-import { defaultKnowledgeSection } from '../src/repositories/knowledgeValidation';
+import {
+    defaultKnowledgeSection,
+    knowledgeSaveSchema,
+} from '../src/repositories/knowledgeValidation';
 import { users } from '../src/schema';
 import { storage } from '../src/storage';
 
@@ -179,6 +182,37 @@ test('rejects invalid planning fields, cross-section moves, cycles and orphaned 
             (p) => p.id === plan.id,
         ),
     );
+});
+
+test('social plans keep the publishing format separate from imported content types', async () => {
+    const actor = await user();
+    const fields = {
+        status: 'review',
+        channels: ['Instagram', 'Facebook'],
+        contentType: 'Fotografija',
+    };
+    const input: KnowledgeInput = { ...page(), kind: 'social', fields };
+    assert.equal(
+        knowledgeSaveSchema.safeParse({
+            ...input,
+            fields: { ...fields, publishingFormat: 'video' },
+        }).success,
+        false,
+    );
+    await assert.rejects(
+        writeKnowledge(actor, {
+            ...page(),
+            fields: { publishingFormat: 'story' },
+        }),
+    );
+    const plan = await writeKnowledge(actor, {
+        ...input,
+        fields: { ...fields, publishingFormat: 'both' },
+    });
+    const saved = (await listPlannerItems(actor, 'social')).items.find(
+        (item) => item.id === plan.id,
+    );
+    assert.deepEqual(saved?.fields, { ...fields, publishingFormat: 'both' });
 });
 
 test('private storage checks membership and verifies downloaded bytes', async (t) => {

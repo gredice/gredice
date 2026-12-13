@@ -224,7 +224,18 @@ test('a saved plan can open all supported channels together on a phone', async (
     const all = modal.getByRole('button', {
         name: /Pripremi za sve podržane kanale/,
     });
-    await modal.getByRole('checkbox', { name: 'Story' }).click();
+    await expect(modal.getByRole('checkbox', { name: 'Story' })).toHaveCount(0);
+    await modal.getByRole('button', { name: 'Story', exact: true }).click();
+    await modal.getByRole('checkbox', { name: 'TikTok' }).click();
+    expect(
+        await modal.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+        ),
+    ).toBeLessThanOrEqual(1);
+    await expect(modal.getByText('Preskočeni kanali · TikTok')).toBeVisible();
+    await expect(
+        modal.getByRole('button', { name: 'Pripremi za TikTok' }),
+    ).toHaveCount(0);
     await expect(all).toContainText('(2)');
     const facebook = modal.getByRole('checkbox', { name: 'Facebook' });
     await facebook.click();
@@ -240,6 +251,83 @@ test('a saved plan can open all supported channels together on a phone', async (
         .toEqual([
             '/admin/social-publishing?plan=example&channel=all&version=8',
         ]);
+});
+
+test('format badges, filters and handoff preserve imported Story plans and content type', async ({
+    page,
+    mount,
+}) => {
+    await page.setViewportSize({ width: 820, height: 900 });
+    const routes: string[] = [];
+    const saves: KnowledgeSave[] = [];
+    const legacy = {
+        ...sample,
+        fields: {
+            ...sample.fields,
+            channels: ['Story', 'TikTok', 'Lokalni portal'],
+            contentType: 'Video o berbi',
+        },
+    };
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            items={[legacy, props.items[1]]}
+            openComposer={(url) => routes.push(url)}
+            saveKnowledge={async (input) => {
+                saves.push(input);
+                return props.saveKnowledge(input);
+            }}
+        />,
+    );
+    const plan = (name: string) =>
+        page
+            .getByRole('tabpanel', { name })
+            .getByRole('button', { name: /Čili/ });
+    await expect(
+        plan('Kalendar').getByText('Story', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('tab', { name: 'Popis' }).click();
+    await expect(
+        plan('Popis').getByText('Story', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Filtri', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Format', exact: true }).click();
+    await page.getByRole('option', { name: 'Story' }).click();
+    await expect(page.getByText('Ukupno 1')).toBeVisible();
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    await expect(
+        plan('Ploča').getByText('Story', { exact: true }),
+    ).toBeVisible();
+    await plan('Ploča').click();
+    const modal = page.getByRole('dialog');
+    await expect(
+        modal.getByRole('button', { name: 'Story', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+        modal.getByRole('button', { name: /Pripremi za/ }),
+    ).toHaveCount(0);
+    await expect(
+        modal.getByText('Preskočeni kanali · TikTok, Lokalni portal'),
+    ).toBeVisible();
+    await modal.getByRole('checkbox', { name: 'Instagram' }).click();
+    await modal.getByRole('button', { name: 'Oboje' }).click();
+    await expect(modal.getByText('Samo objava · TikTok')).toBeVisible();
+    await expect(
+        modal.getByText('Preskočeni kanali · Lokalni portal'),
+    ).toBeVisible();
+    await modal
+        .getByRole('button', { name: /Pripremi za sve podržane kanale/ })
+        .click();
+    await expect
+        .poll(() => routes)
+        .toEqual([
+            '/admin/social-publishing?plan=example&channel=all&version=8',
+        ]);
+    expect(saves[0].fields).toEqual({
+        ...legacy.fields,
+        channels: ['TikTok', 'Lokalni portal', 'Instagram'],
+        publishingFormat: 'both',
+    });
 });
 
 test('read-only sections do not offer writes or a composer handoff', async ({
@@ -258,6 +346,9 @@ test('read-only sections do not offer writes or a composer handoff', async ({
     await page.getByRole('button', { name: /Čili/ }).click();
     const modal = page.getByRole('dialog');
     await expect(modal.getByLabel('Naziv plana')).toBeDisabled();
+    await expect(
+        modal.getByRole('button', { name: 'Story', exact: true }),
+    ).toBeDisabled();
     await expect(
         modal.getByRole('button', { name: /Pripremi za|Spremi plan|U smeće/ }),
     ).toHaveCount(0);

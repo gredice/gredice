@@ -5,10 +5,14 @@ import { IconButton } from '@gredice/ui/IconButton';
 import { Add, ArrowLeft, ArrowRight } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
+import { publishingFormatLabels } from '../../../src/social/publishingFormats';
 import type { BoardActions } from '../projects/useBoardActions';
+import { SocialPlanFormat } from './SocialPlanFormat';
 import { SocialPlanRow } from './SocialPlanRow';
 import {
     changeMonth,
+    planChannels,
+    planFormat,
     plannerDate,
     plannerDateLabel,
     plannerStatus,
@@ -235,10 +239,14 @@ export function SocialPlanCalendar({
                                     const item = byId.get(entry.id);
                                     if (!item) return null;
                                     const stage = plannerStatus(item);
+                                    const format = planFormat(item.fields);
                                     const description = [
                                         entry.label,
+                                        publishingFormatLabels[format],
                                         stage.label,
-                                        item.fields.channels?.join(', '),
+                                        planChannels(item.fields.channels).join(
+                                            ', ',
+                                        ),
                                         item.fields.owner,
                                     ]
                                         .filter(Boolean)
@@ -259,8 +267,13 @@ export function SocialPlanCalendar({
                                             <span className="line-clamp-2 [overflow-wrap:anywhere] font-medium">
                                                 {entry.label}
                                             </span>
-                                            <span className="block truncate">
-                                                {stage.label}
+                                            <span className="mt-1 flex flex-wrap items-center gap-1">
+                                                <SocialPlanFormat
+                                                    format={format}
+                                                />
+                                                <span className="truncate">
+                                                    {stage.label}
+                                                </span>
                                             </span>
                                         </button>
                                     );

@@ -6,6 +6,7 @@ import {
     type KnowledgeView,
     knowledgePlanner,
     knowledgeViewSchema,
+    socialPublishingFormats,
 } from '../knowledge';
 
 export class KnowledgeError extends Error {}
@@ -80,7 +81,7 @@ export function validPlannerView(
     const project = planner === 'project';
     const filters = project
         ? ['status', 'scope', 'owner', 'category', 'priority']
-        : ['status', 'channel', 'owner'];
+        : ['status', 'channel', 'format', 'owner'];
     const sorts = project
         ? ['title', 'dueDate', 'priority']
         : ['title', 'plannedDate'];
@@ -202,6 +203,7 @@ export const knowledgeInputSchema = z.object({
         caption: z.string().max(40000).optional(),
         contentType: label.optional(),
         channels: labels.optional(),
+        publishingFormat: z.enum(socialPublishingFormats).optional(),
         media: z.array(z.uuid()).max(100).optional(),
         properties: knowledgePropertiesSchema.optional(),
     }),
@@ -227,6 +229,7 @@ export function validateDocument(input: KnowledgeInput) {
         'Provjerite naslov, poveznice, datume i duljinu sadržaja.',
     );
     const { fields, kind } = check.data;
+    requireKnowledge(!fields.publishingFormat || kind === 'social');
     requireKnowledge(!fields.linkedDatabaseId || kind === 'page');
     requireKnowledge(
         (!fields.database && !fields.planner) ||

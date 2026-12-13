@@ -21,6 +21,7 @@ import { PlannerToolbar } from '../projects/PlannerToolbar';
 import { PlannerViewControls } from '../projects/PlannerViewControls';
 import { useBoardActions } from '../projects/useBoardActions';
 import { type PlannerViews, usePlannerView } from '../projects/usePlannerView';
+import { publishingFormatOptions } from '../social-publishing/PublishingFormatPicker';
 import { SocialPlanCalendar } from './SocialPlanCalendar';
 import { SocialPlanForm } from './SocialPlanForm';
 import { SocialPlanRow } from './SocialPlanRow';
@@ -81,7 +82,13 @@ export function SocialPlannerWorkspace({
     });
     const { view, filters, collapsed, month, embedded, update, activeSort } =
         plannerView;
-    const { owner = '', status = '', channel = '', sectionId = '' } = filters;
+    const {
+        owner = '',
+        status = '',
+        channel = '',
+        format = '',
+        sectionId = '',
+    } = filters;
     function setMonth(next: string) {
         update({ month: next });
     }
@@ -106,6 +113,7 @@ export function SocialPlannerWorkspace({
             owner,
             status,
             channel,
+            format,
             sectionId,
         },
         activeSort,
@@ -129,6 +137,10 @@ export function SocialPlannerWorkspace({
         );
         if (owner) draft.fields.owner = owner;
         if (channel) draft.fields.channels = [channel];
+        if (format)
+            draft.fields.publishingFormat = publishingFormatOptions.find(
+                ({ value }) => value === format,
+            )?.value;
         if (entry) drag.submit({ ...draft, title: entry.title }, entry.done);
         else setEditor(draft);
     }
@@ -216,6 +228,11 @@ export function SocialPlannerWorkspace({
                             key: 'status',
                             label: 'Status',
                             options: plannerStatuses,
+                        },
+                        {
+                            key: 'format',
+                            label: 'Format',
+                            options: publishingFormatOptions,
                         },
                         {
                             key: 'channel',

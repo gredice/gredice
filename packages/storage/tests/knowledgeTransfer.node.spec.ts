@@ -156,6 +156,7 @@ test('Notion transfer is isolated, idempotent and never enqueues publication, ev
         sorts: [{ key: 'plannedDate', descending: true }],
         filters: [
             { key: 'channel', operator: 'equals', value: 'Blog', id: 'filter' },
+            { key: 'format', operator: 'equals', value: 'story', id: 'format' },
         ],
     };
     await changeKnowledgePersonalView(actor, location, { save: view });

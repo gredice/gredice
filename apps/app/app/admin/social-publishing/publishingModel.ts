@@ -1,9 +1,11 @@
 import type { SelectSocialAccount, SelectSocialPost } from '@gredice/storage';
 import { KnownPages } from '../../../src/KnownPages';
+import type { PostPlacement } from '../../../src/social/publishingFormats';
 
 export type PublishingQuery = {
     account?: string | string[];
     view?: string | string[];
+    kind?: string | string[];
     page?: string | string[];
 };
 
@@ -31,14 +33,30 @@ export function publishingAccount({
 
 export type PublishingAccount = ReturnType<typeof publishingAccount>;
 
+function effectivePostType(post: SelectSocialPost) {
+    // Older direct Facebook requests for a Story were published as page videos.
+    const metadata = post.providerMetadata;
+    if (
+        post.provider === 'facebook' &&
+        post.postType === 'story' &&
+        metadata &&
+        typeof metadata === 'object' &&
+        'submittedAs' in metadata &&
+        metadata.submittedAs === 'page_video'
+    )
+        return 'video';
+    return post.postType;
+}
+
 // Keep provider responses, credential references and failure metadata on the server.
 function publishingPost(post: SelectSocialPost) {
+    const postType = effectivePostType(post);
     return {
         id: post.id,
         provider: post.provider,
         providerAccountKey: post.providerAccountKey,
         status: post.status,
-        postType: post.postType,
+        postType,
         destination: post.destination,
         title: post.title,
         body: post.body,
@@ -47,6 +65,13 @@ function publishingPost(post: SelectSocialPost) {
         failureMessage: post.failureMessage,
         providerPermalink: post.providerPermalink,
         time: postTime(post),
+        storyExpiresAt:
+            postType === 'story' &&
+            post.status === 'published' &&
+            post.publishedAt &&
+            Number.isFinite(post.publishedAt.getTime())
+                ? new Date(post.publishedAt.getTime() + 24 * 60 * 60 * 1000)
+                : null,
     };
 }
 
@@ -60,6 +85,7 @@ const views = [
 ] as const;
 
 type View = (typeof views)[number]['key'];
+type Kind = 'all' | PostPlacement;
 
 function postView(status: SelectSocialPost['status']): View {
     switch (status) {
@@ -98,12 +124,14 @@ function postTime(post: SelectSocialPost) {
 export function publishingHref(
     accountId: number | undefined,
     view: View,
+    kind: Kind,
     page = 1,
 ) {
     const params = new URLSearchParams({
         account: accountId?.toString() ?? 'all',
         view,
     });
+    if (kind !== 'all') params.set('kind', kind);
     if (page > 1) params.set('page', String(page));
     return `${KnownPages.SocialPublishing}?${params}`;
 }
@@ -134,9 +162,15 @@ export function publishingFeed(
         posts.every((post) => belongsToAccount(post, accounts[0]))
             ? accounts[0]
             : accounts.find(({ id }) => String(id) === query.account);
-    const channelPosts = account
-        ? posts.filter((post) => belongsToAccount(post, account))
-        : posts;
+    const kind: Kind =
+        query.kind === 'feed' || query.kind === 'story' ? query.kind : 'all';
+    const channelPosts = posts.filter((post) => {
+        if (account && !belongsToAccount(post, account)) return false;
+        if (kind === 'all') return true;
+        const placement =
+            effectivePostType(post) === 'story' ? 'story' : 'feed';
+        return kind === placement;
+    });
     const groups = Map.groupBy(channelPosts, (post) => postView(post.status));
     const matching =
         view.key === 'all' ? channelPosts : (groups.get(view.key) ?? []);
@@ -150,6 +184,7 @@ export function publishingFeed(
     return {
         account,
         view,
+        kind,
         tabs: views.map(({ key, label }) => ({
             key,
             label,
@@ -157,7 +192,7 @@ export function publishingFeed(
                 key === 'all'
                     ? channelPosts.length
                     : (groups.get(key)?.length ?? 0),
-            href: publishingHref(account?.id, key),
+            href: publishingHref(account?.id, key, kind),
         })),
         page,
         pages,

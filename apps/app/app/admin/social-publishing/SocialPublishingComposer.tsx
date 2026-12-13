@@ -1,31 +1,47 @@
 import { Button } from '@gredice/ui/Button';
+import { Checkbox } from '@gredice/ui/Checkbox';
 import { Input } from '@gredice/ui/Input';
 import { Check, Edit, Eye, Layers, Link, Warning } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
+import { SelectItems } from '@gredice/ui/SelectItems';
 import { cx } from '@gredice/ui/utils';
-import { type FormEvent, useState, useTransition } from 'react';
+import { type FormEvent, useRef, useState, useTransition } from 'react';
+import {
+    type PostPlacement,
+    type PublishingFormat,
+    publishingFormatLabels,
+} from '../../../src/social/publishingFormats';
 import type {
     PublishSocialPostState,
     publishSocialPostAction,
 } from '../../(actions)/socialPublishActions';
 import type { SubmissionIntent } from '../../(actions)/socialPublishPayload';
 import type { planHandoff } from '../social-planner/socialPlannerModel';
+import { ComposerCaption } from './ComposerCaption';
 import { ComposerChannelFields } from './ComposerChannelFields';
 import { ComposerChannels } from './ComposerChannels';
 import { ComposerDelivery } from './ComposerDelivery';
+import { ComposerFrame } from './ComposerFrame';
+import { ComposerPlacementTabs } from './ComposerPlacementTabs';
 import {
     type ChannelDraft,
     copiedMedia,
     futureSchedule,
     initialChannels,
+    manualChannel,
     mediaLines,
-    resolveChannel,
 } from './composerModel';
-import { PublishingProviderIcon } from './PublishingProviderIcon';
+import { composerPlacements, storyDestination } from './composerPlacements';
+import {
+    PublishingFormatPicker,
+    publishingFormatOptions,
+} from './PublishingFormatPicker';
 import type { PublishingAccount, PublishingPost } from './publishingModel';
+import { prepareSocialTargets } from './renderSocialMedia';
 import { SocialMediaUploadField } from './SocialMediaUploadField';
 import { SocialPostPreview } from './SocialPostPreview';
+import { type SocialFrame, storyTextLimit } from './socialFrame';
 
 type ComposerProps = {
     accounts: PublishingAccount[];
@@ -33,6 +49,7 @@ type ComposerProps = {
     handoff?: ReturnType<typeof planHandoff>;
     copy?: PublishingPost;
     initialIntent: SubmissionIntent;
+    initialFormat?: PostPlacement;
     publishAction: typeof publishSocialPostAction;
     onClose: (result?: PublishSocialPostState) => void;
 };
@@ -43,19 +60,48 @@ export function SocialPublishingComposer({
     handoff,
     copy,
     initialIntent,
+    initialFormat,
     publishAction,
     onClose,
 }: ComposerProps) {
     const active = accounts.filter((item) => item.status === 'active');
+    const [format, setFormat] = useState<PublishingFormat>(
+        copy
+            ? copy.postType === 'story'
+                ? 'story'
+                : 'feed'
+            : handoff
+              ? (handoff.format ?? 'feed')
+              : (initialFormat ?? 'feed'),
+    );
     const [drafts, setDrafts] = useState(() =>
-        initialChannels(active, account, handoff, copy),
+        !active.length && !copy && !handoff && !account && format === 'story'
+            ? [manualChannel('instagram')]
+            : initialChannels(active, account, handoff, copy),
     );
     const [selectedId, setSelectedId] = useState<string | undefined>(
         drafts[0]?.id,
     );
+    const [editing, setEditing] = useState<PostPlacement>(
+        format === 'story' ? 'story' : 'feed',
+    );
     const [preview, setPreview] = useState(false);
-    const [body, setBody] = useState(handoff?.caption ?? copy?.body ?? '');
+    const [body, setBody] = useState(
+        format === 'story' ? '' : (handoff?.caption ?? copy?.body ?? ''),
+    );
+    // A copy already contains any Story lettering in its exported media.
+    const [storyBody, setStoryBody] = useState(
+        format === 'story' ? (handoff?.caption ?? '') : '',
+    );
     const [mediaText, setMediaText] = useState(() => copiedMedia(copy));
+    const [storyMediaText, setStoryMediaText] = useState('');
+    const [shareMedia, setShareMedia] = useState(true);
+    const [frames, setFrames] = useState<
+        Partial<Record<PostPlacement, SocialFrame>>
+    >({});
+    const [retryIds, setRetryIds] = useState<Set<string>>();
+    const files = useRef(new Map<string, File>());
+    const [processing, setProcessing] = useState(false);
     const [title, setTitle] = useState(copy?.title ?? '');
     const [url, setUrl] = useState(copy?.url ?? '');
     const [intent, setIntent] = useState(initialIntent);
@@ -77,18 +123,89 @@ export function SocialPublishingComposer({
     );
     const busy = pending || uploading;
     const media = mediaLines(mediaText);
-    const channels = drafts.map((draft) => resolveChannel(draft, media, url));
-    const current =
+    const storyMedia = shareMedia ? media : mediaLines(storyMediaText);
+    const { channels, placements } = composerPlacements(
+        drafts,
+        format,
+        media,
+        url,
+        storyMedia,
+        storyBody,
+        retryIds,
+    );
+    const feeds = placements.filter((item) => item.placement === 'feed');
+    const stories = placements.filter((item) => item.placement === 'story');
+    const selectedChannel =
         channels.find(({ channel }) => channel.id === selectedId) ??
         channels[0];
-    const channel = current?.channel;
+    const channel = selectedChannel?.channel;
+    const choices = placements.filter(
+        (item) => item.channel.id === channel?.id,
+    );
+    const current =
+        choices.find((item) => item.placement === editing) ?? choices[0];
+    const placement =
+        current?.placement ?? (format === 'story' ? 'story' : 'feed');
+    const story = placement === 'story';
     const selected = active.find((item) => item.id === channel?.accountId);
-    const customized = channel?.body !== undefined;
-    const caption = channel?.body ?? body;
-    const needsTitle = channels.some(
+    const custom = story ? channel?.story?.body : channel?.body;
+    const shared = story ? storyBody : body;
+    const needsTitle = feeds.some(
         ({ definition }) => definition?.requiresTitle,
     );
-    const needsLink = channels.some(({ target }) => target.postType === 'link');
+    const needsLink = feeds.some(({ target }) => target.postType === 'link');
+    const disabled = busy || blocked;
+    const separate = story && !shareMedia;
+
+    function changeSharing(checked: boolean | 'indeterminate') {
+        setShareMedia(checked === true);
+        setDirty(true);
+        setError('');
+    }
+
+    function customize(value?: string) {
+        updateChannel(
+            story
+                ? { story: { ...channel.story, body: value } }
+                : { body: value },
+        );
+    }
+
+    function updateFields(patch: Partial<ChannelDraft>) {
+        if (story && patch.mediaUrl !== undefined)
+            updateChannel({
+                story: { ...channel.story, mediaUrl: patch.mediaUrl },
+            });
+        else updateChannel(patch);
+    }
+
+    function selectFormat(value: PublishingFormat) {
+        setFormat(value);
+        setEditing(value === 'story' ? 'story' : 'feed');
+        if (value === 'story' && channel && !storyDestination(channel)) {
+            const first = drafts.find(storyDestination);
+            if (first) setSelectedId(first.id);
+            else if (
+                drafts.length === 1 &&
+                !channel.accountId &&
+                !channel.destination &&
+                channel.provider === 'reddit'
+            )
+                updateChannel({
+                    ...manualChannel('instagram'),
+                    id: channel.id,
+                });
+        }
+        setDirty(true);
+        setError('');
+    }
+
+    function editPlacement(value: PostPlacement) {
+        const matches = value === 'story' ? stories : feeds;
+        if (!matches.some((item) => item.channel.id === selectedId))
+            setSelectedId(matches[0]?.channel.id);
+        setEditing(value);
+    }
 
     function close() {
         if (busy) return;
@@ -107,9 +224,20 @@ export function SocialPublishingComposer({
     }
 
     function showIssue(message: string, id?: string) {
-        const problem = channels.find(({ channel }) => channel.id === id);
-        if (problem) setSelectedId(problem.channel.id);
-        setError(problem ? `${problem.label} · ${message}` : message);
+        const problem = placements.find(({ target }) => target.id === id);
+        if (problem) {
+            setSelectedId(problem.channel.id);
+            setEditing(problem.placement);
+        }
+        setError(
+            problem
+                ? [
+                      problem.label,
+                      publishingFormatLabels[problem.placement],
+                      message,
+                  ].join(' · ')
+                : message,
+        );
         setPreview(false);
     }
 
@@ -131,21 +259,40 @@ export function SocialPublishingComposer({
                 result.results.length === 1
                     ? []
                     : result.results.map((item) => {
-                          const match = channels.find(
-                              ({ channel }) => channel.id === item.id,
+                          const match = placements.find(
+                              ({ target }) => target.id === item.id,
                           );
                           return {
                               ...item,
                               label: match
-                                  ? `${match.label} · ${match.channel.destination}`
+                                  ? [
+                                        match.label,
+                                        match.channel.destination,
+                                        format === 'feed'
+                                            ? ''
+                                            : publishingFormatLabels[
+                                                  match.placement
+                                              ],
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')
                                   : '',
                           };
                       }),
             );
-            const remaining = drafts.filter(({ id }) => retryable.has(id));
+            const remaining = placements.filter(({ target }) =>
+                retryable.has(target.id),
+            );
             if (remaining.length) {
-                setDrafts(remaining);
-                setSelectedId(remaining[0].id);
+                setDrafts(
+                    drafts.filter((draft) =>
+                        remaining.some((item) => item.channel.id === draft.id),
+                    ),
+                );
+                setSelectedId(remaining[0].channel.id);
+                setEditing(remaining[0].placement);
+                if (retryable.size !== placements.length || retryIds)
+                    setRetryIds(retryable);
             } else setBlocked(true);
         }
         setToken(crypto.randomUUID());
@@ -153,24 +300,39 @@ export function SocialPublishingComposer({
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (busy || blocked || !channels.length) return;
-        const problem = channels.find(({ issue }) => issue);
-        if (problem?.issue) return showIssue(problem.issue, problem.channel.id);
+        if (disabled || !placements.length) return;
+        if (placements.length > 20)
+            return showIssue(
+                'Možeš poslati najviše 20 objava i Storyja odjednom.',
+            );
+        const problem = placements.find((item) => item.issue);
+        if (problem?.issue) return showIssue(problem.issue, problem.target.id);
+        const tooLong = stories.find(
+            (item) => (item.target.body?.length ?? 0) > storyTextLimit,
+        );
+        if (tooLong)
+            return showIssue(
+                'Skrati tekst Storyja na 160 znakova.',
+                tooLong.target.id,
+            );
         if (needsTitle && !title.trim())
-            return showIssue('Unesi naslov za Reddit.');
+            return showIssue(
+                'Unesi naslov za Reddit.',
+                feeds.find((item) => item.definition?.requiresTitle)?.target.id,
+            );
         if (needsLink && !url.trim())
-            return showIssue('Unesi poveznicu za objavu.');
+            return showIssue(
+                'Unesi poveznicu za objavu.',
+                feeds.find((item) => item.target.postType === 'link')?.target
+                    .id,
+            );
         const data = new FormData();
         data.set('intent', intent);
         data.set('submissionToken', token);
-        data.set('body', body);
-        data.set('mediaUrls', mediaText);
-        data.set('title', title);
-        data.set('url', url);
-        data.set(
-            'targets',
-            JSON.stringify(channels.map(({ target }) => target)),
-        );
+        data.set('body', feeds.length ? body : '');
+        data.set('mediaUrls', feeds.length ? mediaText : '');
+        data.set('title', feeds.length ? title : '');
+        data.set('url', feeds.length ? url : '');
         if (intent === 'schedule') {
             const scheduled = futureSchedule(
                 String(new FormData(event.currentTarget).get('scheduledAt')),
@@ -179,7 +341,37 @@ export function SocialPublishingComposer({
             data.set('scheduledAt', scheduled);
         }
         setError('');
+        setProcessing(
+            placements.some(
+                ({ placement, attachments, target }) =>
+                    attachments.length &&
+                    (frames[placement] ||
+                        (placement === 'story' && target.body?.trim())),
+            ),
+        );
         startPublishing(async () => {
+            let processingId: string | undefined;
+            try {
+                const targets = await prepareSocialTargets(
+                    placements,
+                    frames,
+                    files.current,
+                    (id) => {
+                        processingId = id;
+                    },
+                );
+                data.set('targets', JSON.stringify(targets));
+            } catch (error) {
+                showIssue(
+                    error instanceof Error && error.name === 'Error'
+                        ? error.message
+                        : 'Obrada medija nije uspjela. Ponovno učitaj datoteku ili ukloni izmjene.',
+                    processingId,
+                );
+                return;
+            } finally {
+                setProcessing(false);
+            }
             try {
                 handleResult(await publishAction(null, data));
             } catch {
@@ -243,7 +435,23 @@ export function SocialPublishingComposer({
                     </Button>
                 </header>
                 <div className="grid min-h-0 flex-1 overflow-y-auto overscroll-contain min-[900px]:grid-cols-[1.4fr_1fr]">
-                    <div className="min-w-0 space-y-4 p-4 sm:p-6">
+                    <div
+                        className={cx(
+                            'min-w-0 space-y-4 p-4 sm:p-6',
+                            preview && 'max-[900px]:space-y-1 max-[900px]:py-2',
+                        )}
+                    >
+                        <div
+                            className={cx(
+                                preview && 'hidden min-[900px]:block',
+                            )}
+                        >
+                            <PublishingFormatPicker
+                                value={format}
+                                disabled={disabled || !!retryIds}
+                                onChange={selectFormat}
+                            />
+                        </div>
                         {handoff && (
                             <p
                                 className={cx(
@@ -264,13 +472,18 @@ export function SocialPublishingComposer({
                             >
                                 Kopija objave · Provjeri odredišta i odaberi
                                 novi termin slanja.
+                                {copy.postType === 'story' &&
+                                    ' Izvorni medij već sadrži dodani tekst.'}
                             </p>
                         )}
                         <ComposerChannels
+                            compact={preview}
+                            storyOnly={format === 'story'}
+                            retrying={!!retryIds}
                             accounts={active}
                             channels={channels}
                             selectedId={channel?.id}
-                            disabled={busy || blocked}
+                            disabled={disabled}
                             onSelect={setSelectedId}
                             onChange={(items, id) => {
                                 setDrafts(items);
@@ -280,6 +493,19 @@ export function SocialPublishingComposer({
                                 setPreview(false);
                             }}
                         />
+                        {format !== 'feed' && (
+                            <ComposerPlacementTabs
+                                channels={channels}
+                                feeds={feeds.length}
+                                stories={stories.length}
+                                placement={placement}
+                                both={format === 'both'}
+                                retrying={!!retryIds}
+                                disabled={disabled}
+                                preview={preview}
+                                onSelect={editPlacement}
+                            />
+                        )}
                         <fieldset
                             disabled={pending || blocked}
                             className={cx(
@@ -287,139 +513,156 @@ export function SocialPublishingComposer({
                                 preview && 'hidden min-[900px]:block',
                             )}
                         >
-                            <div className="space-y-2">
-                                {(channels.length > 1 || customized) && (
-                                    <div className="flex flex-wrap items-center justify-between gap-1">
-                                        <span className="flex items-center gap-1.5 text-xs font-medium">
-                                            {customized ? (
-                                                <PublishingProviderIcon
-                                                    provider={channel.provider}
-                                                    className="size-4"
-                                                />
-                                            ) : (
-                                                <Layers
-                                                    aria-hidden
-                                                    className="size-4"
-                                                />
-                                            )}
-                                            {customized
-                                                ? `Tekst za ${current.label}`
-                                                : 'Zajednički tekst'}
-                                        </span>
-                                        <Button
-                                            type="button"
-                                            variant="plain"
-                                            size="xs"
-                                            className="text-brand"
-                                            disabled={busy}
-                                            startDecorator={
-                                                <Edit
-                                                    aria-hidden
-                                                    className="size-3.5"
-                                                />
+                            {(!channel || current) && (
+                                <>
+                                    <div className="overflow-hidden rounded-xl border bg-card focus-within:border-brand">
+                                        <ComposerCaption
+                                            current={current}
+                                            story={story}
+                                            custom={custom}
+                                            shared={shared}
+                                            disabled={disabled}
+                                            canCustomize={
+                                                (story ? stories : feeds)
+                                                    .length > 1
                                             }
-                                            onClick={() =>
-                                                updateChannel({
-                                                    body: customized
-                                                        ? undefined
-                                                        : body,
-                                                })
+                                            onChange={
+                                                story ? setStoryBody : setBody
                                             }
-                                        >
-                                            {customized
-                                                ? 'Vrati zajednički tekst'
-                                                : `Prilagodi za ${current.label}`}
-                                        </Button>
-                                    </div>
-                                )}
-                                <div className="overflow-hidden rounded-xl border bg-card focus-within:border-brand">
-                                    <textarea
-                                        aria-label="Sadržaj objave"
-                                        value={caption}
-                                        onChange={(event) => {
-                                            if (customized)
-                                                updateChannel({
-                                                    body: event.target.value,
-                                                });
-                                            else setBody(event.target.value);
-                                        }}
-                                        rows={5}
-                                        maxLength={40000}
-                                        placeholder="Što želiš podijeliti?"
-                                        className="block w-full resize-y bg-transparent p-4 text-sm outline-none placeholder:text-muted-foreground"
-                                    />
-                                    <div className="flex items-center justify-between gap-2 px-4 pb-2 text-xs text-muted-foreground">
-                                        <span>
-                                            {channels.length > 1 &&
-                                                'Zajednički mediji'}
-                                        </span>
-                                        <span className="tabular-nums">
-                                            {Array.from(caption).length} znakova
-                                        </span>
-                                    </div>
-                                    <div hidden={!channel}>
-                                        <SocialMediaUploadField
-                                            provider={channel?.provider ?? ''}
-                                            providerAccountKey={
-                                                channel?.providerAccountKey ??
-                                                ''
-                                            }
-                                            isUploading={uploading}
-                                            onUploadingChange={setUploading}
-                                            mediaUrlsText={mediaText}
-                                            setMediaUrlsText={setMediaText}
+                                            onCustomize={customize}
                                         />
+                                        {story &&
+                                            format === 'both' &&
+                                            !!feeds.length && (
+                                                <div className="px-3 pb-3">
+                                                    <Checkbox
+                                                        label="Koristi medije objave"
+                                                        checked={shareMedia}
+                                                        disabled={disabled}
+                                                        onCheckedChange={
+                                                            changeSharing
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
+                                        {channel && (
+                                            <SocialMediaUploadField
+                                                key={
+                                                    separate ? 'story' : 'feed'
+                                                }
+                                                provider={channel.provider}
+                                                providerAccountKey={
+                                                    channel.providerAccountKey
+                                                }
+                                                isUploading={uploading}
+                                                onUploadingChange={setUploading}
+                                                mediaUrlsText={
+                                                    separate
+                                                        ? storyMediaText
+                                                        : mediaText
+                                                }
+                                                setMediaUrlsText={
+                                                    separate
+                                                        ? setStoryMediaText
+                                                        : setMediaText
+                                                }
+                                                onUploaded={(url, file) =>
+                                                    files.current.set(url, file)
+                                                }
+                                            />
+                                        )}
                                     </div>
-                                </div>
-                            </div>
-                            {current && (
+                                    {!!current?.attachments.length && (
+                                        <ComposerFrame
+                                            story={story}
+                                            frame={frames[placement]}
+                                            disabled={disabled}
+                                            onChange={(frame) => {
+                                                setFrames({
+                                                    ...frames,
+                                                    [placement]: frame,
+                                                });
+                                                setDirty(true);
+                                                setError('');
+                                            }}
+                                        />
+                                    )}
+                                </>
+                            )}
+                            {channel &&
+                                format === 'both' &&
+                                !retryIds &&
+                                storyDestination(channel) && (
+                                    <SelectItems
+                                        label="Format na ovom kanalu"
+                                        items={publishingFormatOptions}
+                                        searchable={false}
+                                        value={channel.format ?? 'both'}
+                                        disabled={disabled}
+                                        onValueChange={(value) => {
+                                            const choice =
+                                                publishingFormatOptions.find(
+                                                    (item) =>
+                                                        item.value === value,
+                                                );
+                                            if (choice)
+                                                updateChannel({
+                                                    format: choice.value,
+                                                });
+                                        }}
+                                    />
+                                )}
+                            {channel && (current || !channel.accountId) && (
                                 <ComposerChannelFields
-                                    current={current}
+                                    lockDestination={!!retryIds}
+                                    current={current ?? selectedChannel}
                                     accounts={active}
-                                    media={media}
-                                    disabled={busy || blocked}
-                                    onChange={updateChannel}
+                                    media={story ? storyMedia : media}
+                                    disabled={disabled}
+                                    onChange={updateFields}
                                 />
                             )}
-                            <details
-                                open={
-                                    needsTitle ||
-                                    needsLink ||
-                                    !!copy?.title ||
-                                    !!copy?.url
-                                }
-                            >
-                                <summary className="cursor-pointer text-sm font-medium">
-                                    <Link
-                                        aria-hidden
-                                        className="mr-1 inline size-4"
-                                    />
-                                    Naslov i poveznica
-                                </summary>
-                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                    <Input
-                                        label="Naslov"
-                                        maxLength={300}
-                                        required={needsTitle}
-                                        value={title}
-                                        onChange={(event) =>
-                                            setTitle(event.target.value)
-                                        }
-                                        fullWidth
-                                    />
-                                    <Input
-                                        label="URL"
-                                        type="url"
-                                        required={needsLink}
-                                        placeholder="https://gredice.com"
-                                        value={url}
-                                        onChange={(event) =>
-                                            setUrl(event.target.value)
-                                        }
-                                        fullWidth
-                                    />
-                                </div>
-                            </details>
+                            {!story && (
+                                <details
+                                    open={
+                                        needsTitle ||
+                                        needsLink ||
+                                        !!copy?.title ||
+                                        !!copy?.url
+                                    }
+                                >
+                                    <summary className="cursor-pointer text-sm font-medium">
+                                        <Link
+                                            aria-hidden
+                                            className="mr-1 inline size-4"
+                                        />
+                                        Naslov i poveznica
+                                    </summary>
+                                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                        <Input
+                                            label="Naslov"
+                                            maxLength={300}
+                                            required={needsTitle}
+                                            value={title}
+                                            onChange={(event) =>
+                                                setTitle(event.target.value)
+                                            }
+                                            fullWidth
+                                        />
+                                        <Input
+                                            label="URL"
+                                            type="url"
+                                            required={needsLink}
+                                            placeholder="https://gredice.com"
+                                            value={url}
+                                            onChange={(event) =>
+                                                setUrl(event.target.value)
+                                            }
+                                            fullWidth
+                                        />
+                                    </div>
+                                </details>
+                            )}
                         </fieldset>
                     </div>
                     <aside
@@ -428,32 +671,39 @@ export function SocialPublishingComposer({
                             !preview && 'hidden',
                         )}
                     >
-                        <h3 className="hidden items-center gap-2 text-sm font-semibold min-[900px]:flex">
-                            <Eye aria-hidden className="size-4" /> Pregled
-                        </h3>
-                        {current ? (
-                            <SocialPostPreview
-                                key={channel.id}
-                                provider={channel.provider}
-                                label={selected?.label ?? current.label}
-                                handle={selected?.handle || channel.destination}
-                                destination={channel.destination}
-                                postType={current.target.postType}
-                                title={title.trim()}
-                                body={caption.trim()}
-                                url={url.trim()}
-                                mediaUrls={current.attachments}
-                            />
-                        ) : (
-                            <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
-                                <Layers
-                                    className="size-9"
-                                    strokeWidth={1.5}
-                                    aria-hidden
+                        <div className="space-y-4 min-[900px]:sticky min-[900px]:top-4">
+                            <h3 className="hidden items-center gap-2 text-sm font-semibold min-[900px]:flex">
+                                <Eye aria-hidden className="size-4" /> Pregled
+                            </h3>
+                            {current ? (
+                                <SocialPostPreview
+                                    key={current.target.id}
+                                    frame={frames[placement]}
+                                    provider={channel.provider}
+                                    label={selected?.label ?? current.label}
+                                    handle={
+                                        selected?.handle || channel.destination
+                                    }
+                                    destination={channel.destination}
+                                    postType={current.target.postType}
+                                    title={story ? '' : title.trim()}
+                                    body={(custom ?? shared).trim()}
+                                    url={story ? '' : url.trim()}
+                                    mediaUrls={current.attachments}
                                 />
-                                Odaberi kanale za pregled objave.
-                            </div>
-                        )}
+                            ) : (
+                                <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
+                                    <Layers
+                                        className="size-9"
+                                        strokeWidth={1.5}
+                                        aria-hidden
+                                    />
+                                    {story
+                                        ? 'Odaberi Instagram ili Facebook putem Buffera za pregled Storyja.'
+                                        : 'Odaberi kanale za pregled objave.'}
+                                </div>
+                            )}
+                        </div>
                     </aside>
                     {results.length > 0 && (
                         <ul className="space-y-2 border-t p-4 text-sm min-[900px]:col-span-2">
@@ -481,6 +731,11 @@ export function SocialPublishingComposer({
                         </ul>
                     )}
                 </div>
+                {processing && (
+                    <p role="status" className="border-t px-4 py-2 text-sm">
+                        Priprema medija…
+                    </p>
+                )}
                 {error && (
                     <p
                         role="alert"
@@ -492,7 +747,7 @@ export function SocialPublishingComposer({
                 <ComposerDelivery
                     intent={intent}
                     onIntentChange={setIntent}
-                    count={channels.length}
+                    count={placements.length}
                     pending={pending}
                     busy={busy}
                     blocked={blocked}

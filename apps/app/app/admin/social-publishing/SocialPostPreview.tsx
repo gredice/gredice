@@ -12,8 +12,11 @@ import {
     getSocialProviderDefinition,
     socialPostTypeLabels,
 } from '../../../src/social/providers/definitions';
+import { isVideo } from './composerModel';
 import { PublishingAvatar } from './PublishingAvatar';
-import { SocialPreviewMedia } from './SocialPreviewMedia';
+import { canPreviewMedia, SocialPreviewMedia } from './SocialPreviewMedia';
+import { StoryOverlay } from './StoryOverlay';
+import type { SocialFrame } from './socialFrame';
 
 type PreviewProps = {
     provider: SocialProvider;
@@ -25,6 +28,7 @@ type PreviewProps = {
     body: string;
     url: string;
     mediaUrls: string[];
+    frame?: SocialFrame;
 };
 
 export function SocialPostPreview({
@@ -37,11 +41,60 @@ export function SocialPostPreview({
     body,
     url,
     mediaUrls,
+    frame,
 }: PreviewProps) {
     const platform = getSocialProviderDefinition(provider)?.label ?? provider;
+    if (postType === 'story') {
+        const src = mediaUrls[0];
+        const video = src && isVideo(src) && canPreviewMedia(src);
+        const profile =
+            handle && !handle.startsWith('buffer:') && !/^\d+$/.test(handle)
+                ? handle
+                : label || platform;
+        return (
+            <article
+                aria-label={`Pregled Storyja – ${platform}`}
+                className="relative isolate mx-auto aspect-9/16 w-full min-w-0 max-w-[clamp(10rem,26dvh,15rem)] min-[900px]:max-w-[clamp(12rem,30dvh,15rem)] overflow-hidden rounded-3xl bg-black text-white shadow-md ring-1 ring-border"
+            >
+                <SocialPreviewMedia
+                    urls={mediaUrls}
+                    postType={postType}
+                    frame={frame}
+                    className="absolute inset-0"
+                />
+                {body && <StoryOverlay text={body} />}
+                <div className="pointer-events-none absolute inset-x-0 top-0 space-y-3 bg-linear-to-b from-black/70 to-transparent p-3 pb-7">
+                    <div
+                        aria-hidden
+                        className="h-0.5 overflow-hidden rounded-full bg-white/40"
+                    >
+                        <div className="h-full w-1/3 rounded-full bg-white" />
+                    </div>
+                    <div className="flex items-center gap-2.5 drop-shadow-sm">
+                        <PublishingAvatar provider={provider} compact />
+                        <span className="truncate text-xs font-semibold">
+                            {profile}
+                        </span>
+                    </div>
+                </div>
+                <div
+                    aria-hidden
+                    className={cx(
+                        'pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 bg-linear-to-t from-black/60 to-transparent p-3 pt-7',
+                        video && 'from-black/25 pb-11 [&>span]:py-0.5',
+                    )}
+                >
+                    <span className="min-w-0 flex-1 truncate rounded-full border border-white/65 px-3 py-1.5 text-xs">
+                        Pošalji poruku
+                    </span>
+                    <Heart className="size-5 shrink-0" />
+                </div>
+            </article>
+        );
+    }
     const instagram = provider === 'instagram';
-    const portrait =
-        provider === 'tiktok' || postType === 'story' || postType === 'reel';
+    const portraitFormat = provider === 'tiktok' || postType === 'reel';
+    const portrait = portraitFormat && (!frame || frame.ratio === '9:16');
     const chat = provider === 'whatsapp';
     const reddit = provider === 'reddit';
     const photoTitle =
@@ -51,7 +104,7 @@ export function SocialPostPreview({
     const caption =
         reddit && postType === 'link' ? '' : body || (headline ? '' : title);
     const link =
-        !portrait &&
+        !portraitFormat &&
         !instagram &&
         (!reddit || postType === 'link') &&
         (provider !== 'facebook' || postType === 'link' || postType === 'text')
@@ -127,6 +180,7 @@ export function SocialPostPreview({
         <SocialPreviewMedia
             urls={mediaUrls}
             postType={postType}
+            frame={frame}
             className={
                 portrait
                     ? 'absolute inset-0'
@@ -155,9 +209,7 @@ export function SocialPostPreview({
                         className={cx(
                             'pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-2 bg-linear-to-t from-black/90 via-black/55 to-transparent p-3 pt-10',
                             mediaUrls.length > 0 &&
-                                (postType === 'video' ||
-                                    postType === 'reel' ||
-                                    postType === 'story') &&
+                                (postType === 'video' || postType === 'reel') &&
                                 'pb-14',
                         )}
                     >

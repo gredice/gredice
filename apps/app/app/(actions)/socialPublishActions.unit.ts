@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { socialProviderDefinitions } from '../../src/social/providers/definitions.ts';
 import { socialProviderEnvVar } from '../../src/social/providers/setupAccess.ts';
 import { sanitizeProviderErrorDetails } from '../../src/social/socialPublishingQueue.ts';
@@ -49,9 +49,9 @@ const providerValidationCases = [
     {
         provider: 'facebook',
         destination: '1234567890',
-        postType: 'story',
-        body: 'Story caption',
-        mediaUrls: 'https://gredice.com/story.jpg',
+        postType: 'image',
+        body: 'Feed caption',
+        mediaUrls: 'https://gredice.com/feed.jpg',
     },
     {
         provider: 'google_business',
@@ -334,6 +334,26 @@ function submission(targets: unknown[]) {
     return data;
 }
 
+function configureRoute(
+    t: TestContext,
+    { provider, providerAccountKey, destination }: SocialPublishTarget,
+    method: 'buffer' | 'direct',
+) {
+    for (const [field, value] of Object.entries({
+        PUBLISH_VIA: method,
+        ALLOWED_DESTINATIONS: destination,
+        DEFAULT_DESTINATION: '',
+    })) {
+        const key = socialProviderEnvVar(provider, field, providerAccountKey);
+        const original = process.env[key];
+        t.after(() => {
+            if (original === undefined) delete process.env[key];
+            else process.env[key] = original;
+        });
+        process.env[key] = value;
+    }
+}
+
 test('targets inherit shared fields and can override or clear them independently', () => {
     const data = submission([
         instagram,
@@ -531,7 +551,172 @@ test('different handles cannot duplicate a post on the same authenticated X prof
     }
 });
 
-test('one Buffer batch accepts a Facebook photo story and rejects a Meta route mismatch before writes', async (t) => {
+test('two Threads account keys using the same profile cannot duplicate a feed post', async (t) => {
+    const targets: SocialPublishTarget[] = ['first', 'second'].map((id) => ({
+        ...reddit,
+        id,
+        provider: 'threads',
+        providerAccountKey: `threads-${id}`,
+        destination: 'me',
+    }));
+    for (const target of targets) {
+        configureRoute(t, target, 'direct');
+        const key = socialProviderEnvVar(
+            target.provider,
+            'ACCESS_TOKEN',
+            target.providerAccountKey,
+        );
+        const original = process.env[key];
+        t.after(() => {
+            if (original === undefined) delete process.env[key];
+            else process.env[key] = original;
+        });
+        process.env[key] = 'fixture-token';
+    }
+    const result = await publishSocialBatch(submission(targets), {
+        listAccounts: async () => [],
+        reserve: async () => assert.fail('Unexpected reservation'),
+        save: async () => assert.fail('Unexpected write'),
+    });
+    assert.equal(result.errorCode, 'invalid_payload');
+    assert.equal(result.targetId, 'second');
+    assert.doesNotMatch(JSON.stringify(result), /fixture-token/);
+    const sameId = targets.map((target) => ({
+        ...target,
+        destination: '12345',
+    }));
+    assert.equal(validateSubmission(submission(sameId)).ok, false);
+});
+
+test('a direct Instagram feed post and story keep independent copy, media and results', async (t) => {
+    configureRoute(t, instagram, 'direct');
+    const story = {
+        ...instagram,
+        id: 'ig-story',
+        postType: 'story',
+        mediaUrls: 'https://example.com/story.mp4',
+    };
+    const data = submission([instagram, story]);
+    data.set('url', 'https://example.com/feed-link');
+    data.set('intent', 'schedule');
+    data.set('scheduledAt', '2040-01-01T10:00:00Z');
+    const saved: ValidatedPayload[] = [];
+    const publish = () =>
+        publishSocialBatch(data, {
+            listAccounts: async () => [
+                {
+                    ...instagram,
+                    id: 7,
+                    allowedDestinations: ['12345'],
+                    status: 'active',
+                },
+            ],
+            reserve: async () => true,
+            save: async (payload) => {
+                saved.push(payload);
+                return {
+                    ok:
+                        payload.intent === 'schedule' ||
+                        payload.postType !== 'story',
+                    message: payload.postType,
+                };
+            },
+        });
+    const scheduled = await publish();
+    assert.ok(scheduled.ok);
+    assert.match(scheduled.message, /2 objave.*1 kanal/);
+    const feed = saved.find((item) => item.postType === 'image');
+    const short = saved.find((item) => item.postType === 'story');
+    assert.ok(feed && short);
+    assert.equal(feed.title, 'Berba');
+    assert.equal(feed.url, 'https://example.com/feed-link');
+    assert.equal(feed.body, 'Prva berba');
+    assert.equal(short.title, '');
+    assert.equal(short.url, '');
+    assert.equal(short.body, '');
+    assert.equal(short.mediaUrls[0].url, story.mediaUrls);
+    assert.deepEqual(short.scheduledAtDate, feed.scheduledAtDate);
+
+    data.set(
+        'targets',
+        JSON.stringify([instagram, { ...story, body: 'Danas!' }]),
+    );
+    data.set('submissionToken', 'another-submission');
+    data.set('intent', 'publish');
+    data.delete('scheduledAt');
+    saved.length = 0;
+    const partial = await publish();
+    assert.equal(partial.ok, false);
+    assert.deepEqual(
+        partial.results?.map(({ id, ok }) => [id, ok]),
+        [
+            ['ig', true],
+            ['ig-story', false],
+        ],
+    );
+    assert.equal(
+        saved.find((item) => item.postType === 'story')?.body,
+        'Danas!',
+    );
+});
+
+test('duplicate feed types, repeated stories and unsupported stories stop the whole batch', async (t) => {
+    const feed = { ...instagram, accountId: undefined };
+    const story: SocialPublishTarget = {
+        ...feed,
+        id: 'story',
+        postType: 'story',
+    };
+    const facebook: SocialPublishTarget = {
+        ...story,
+        provider: 'facebook',
+        mediaUrls: 'https://example.com/film.mp4',
+    };
+    configureRoute(t, feed, 'direct');
+    configureRoute(t, facebook, 'direct');
+    for (const targets of [
+        [feed, { ...story, id: feed.id }],
+        [
+            feed,
+            {
+                ...feed,
+                id: 'reel',
+                postType: 'reel',
+                mediaUrls: facebook.mediaUrls,
+            },
+        ],
+        [story, { ...story, id: 'again' }],
+        [feed, { ...story, mediaUrls: '' }],
+        [
+            feed,
+            {
+                ...story,
+                mediaUrls:
+                    'https://example.com/1.jpg\nhttps://example.com/2.jpg',
+            },
+        ],
+        [feed, { ...story, provider: 'tiktok', destination: '@vrt' }],
+        [feed, facebook],
+    ]) {
+        const result = await publishSocialBatch(submission(targets), {
+            listAccounts: async () => [],
+            reserve: async () => assert.fail('Unexpected reservation'),
+            save: async () => assert.fail('Unexpected write'),
+        });
+        assert.equal(result.errorCode, 'invalid_payload');
+        assert.equal(result.targetId, targets[1].id);
+    }
+
+    // The single-post form must not bypass direct Facebook's format guard.
+    const legacy = submission([]);
+    legacy.delete('targets');
+    for (const [key, value] of Object.entries(facebook)) {
+        if (typeof value === 'string') legacy.set(key, value);
+    }
+    assert.equal(validateSubmission(legacy).ok, false);
+});
+
+test('Buffer accepts one feed and one story per Meta channel and rejects duplicate routes before writes', async (t) => {
     const providerAccountKey = 'batch-fixture';
     const targets: SocialPublishTarget[] = [
         {
@@ -556,25 +741,11 @@ test('one Buffer batch accepts a Facebook photo story and rejects a Meta route m
             postType: 'story',
         },
     ];
-    for (const { provider, destination } of targets) {
-        for (const [field, value] of Object.entries({
-            PUBLISH_VIA: 'buffer',
-            ALLOWED_DESTINATIONS: destination,
-            DEFAULT_DESTINATION: '',
-        })) {
-            const key = socialProviderEnvVar(
-                provider,
-                field,
-                providerAccountKey,
-            );
-            const original = process.env[key];
-            t.after(() => {
-                if (original === undefined) delete process.env[key];
-                else process.env[key] = original;
-            });
-            process.env[key] = value;
-        }
-    }
+    for (const target of targets) configureRoute(t, target, 'buffer');
+    targets.push(
+        { ...targets[1], id: 'ig-story', postType: 'story' },
+        { ...targets[2], id: 'fb-feed', postType: 'image' },
+    );
 
     const saved: ValidatedPayload[] = [];
     let reservations = 0;
@@ -589,13 +760,30 @@ test('one Buffer batch accepts a Facebook photo story and rejects a Meta route m
         });
     const result = await publish();
     assert.ok(result.ok);
+    assert.match(result.message, /5 objava.*3 kanala/);
     assert.deepEqual(
         saved.map(({ destination }) => destination).sort(),
         targets.map(({ destination }) => destination).sort(),
     );
-    const story = saved.find(({ provider }) => provider === 'facebook');
-    assert.equal(story?.postType, 'story');
+    const story = saved.find(
+        ({ provider, postType }) =>
+            provider === 'facebook' && postType === 'story',
+    );
     assert.equal(story?.mediaUrls[0]?.type, 'image');
+
+    for (const target of targets.slice(0, 3)) {
+        const alias = {
+            ...target,
+            providerAccountKey: 'second-key',
+            id: 'duplicate',
+        };
+        configureRoute(t, alias, 'buffer');
+        targets.push(alias);
+        const duplicate = await publish();
+        assert.equal(duplicate.errorCode, 'invalid_payload');
+        assert.equal(duplicate.targetId, alias.id);
+        targets.pop();
+    }
 
     // Keep the channel allowlisted so the route itself must reject the Buffer ID.
     process.env[
@@ -605,5 +793,5 @@ test('one Buffer batch accepts a Facebook photo story and rejects a Meta route m
     assert.equal(mismatch.errorCode, 'invalid_payload');
     assert.equal(mismatch.targetId, 'ig');
     assert.equal(reservations, 1);
-    assert.equal(saved.length, 3);
+    assert.equal(saved.length, 5);
 });
