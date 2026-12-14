@@ -16,7 +16,6 @@ import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
 import { useAutumnSources } from './AutumnSources';
 import { getAutumnAccumulationYear } from './autumnAccumulation';
-import { canShedAutumnLeaves } from './autumnCanopy';
 import {
     autumnGustCaps,
     createAutumnGustAnchors,
@@ -27,6 +26,7 @@ import {
 } from './autumnLeafGusts';
 import {
     autumnLeafCaps,
+    canShedAutumnLeaves,
     createAutumnLeafDescriptor,
     resolveAutumnLeafCount,
     writeAutumnLeafSourceCounts,

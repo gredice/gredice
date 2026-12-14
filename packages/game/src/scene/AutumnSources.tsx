@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { Group } from 'three';
 import { LeafStepCoverageProvider } from '../audio/LeafStepCoverageProvider';
-import type { AutumnSourceKind } from './autumnCanopy';
+import type { AutumnSourceKind } from './autumnLeafMotion';
 
 type AutumnSource = { id: string; object: Group; kind?: AutumnSourceKind };
 const emptySources: AutumnSource[] = [];
