@@ -130,41 +130,58 @@ test('publication supports parentless sorts, deduplicates prices and preserves o
     assert.deepEqual(await getPublishedPriceList(first.id), first);
 });
 
-test('archive lists 30 days and downloads can only read price-list events', async () => {
+test('the archive retains 30 days of publications and 15 days after replacement across a long gap', async () => {
     createTestDb();
-    const [old, current, privateEvent] = await storage()
+    const publication = (csv: string, date: string) => ({
+        type: 'pricing.catalog.published',
+        aggregateId: 'public-service-price-list',
+        version: 1,
+        data: { csv, day: date.slice(0, 10) },
+        createdAt: new Date(date),
+    });
+    const replacement = '2026-02-10T12:00:00Z';
+    const update = '2026-02-11T12:00:00Z';
+    const [old, privateEvent, otherList, first, second, current] = await storage()
         .insert(events)
         .values([
+            publication('old', '2026-01-01'),
             {
-                type: 'pricing.catalog.published',
-                aggregateId: 'public-service-price-list',
-                version: 1,
-                data: { csv: 'old', day: '2026-01-01' },
-                createdAt: new Date('2026-01-01'),
-            },
-            {
-                type: 'pricing.catalog.published',
-                aggregateId: 'public-service-price-list',
-                version: 1,
-                data: { csv: 'current', day: '2026-01-30' },
-                createdAt: new Date('2026-01-30'),
-            },
-            {
+                ...publication('private', '2026-02-09'),
                 type: 'account.private',
-                aggregateId: 'private',
-                version: 1,
-                data: { secret: 'never public' },
             },
+            { ...publication('other', '2026-02-09'), aggregateId: 'other' },
+            publication('first', replacement),
+            publication('second', update),
+            publication('current', update),
         ])
         .returning();
-    const archive = await getPublishedPriceLists(new Date('2026-02-01'));
-    const index = await getPublishedPriceListArchive(new Date('2026-02-01'));
-    assert.deepEqual(
-        index,
-        archive.map(({ id, createdAt }) => ({ id, createdAt })),
-    );
-    assert.ok(!archive.some((entry) => entry.id === old.id));
-    assert.ok(archive.some((entry) => entry.id === current.id));
+
+    async function checkArchive(at: string, expected: number[]) {
+        const now = new Date(at);
+        const index = await getPublishedPriceListArchive(now);
+        const archive = await getPublishedPriceLists(now);
+        assert.deepEqual(
+            index.map((entry) => entry.id),
+            expected,
+        );
+        assert.deepEqual(
+            index,
+            archive.map(({ id, createdAt }) => ({ id, createdAt })),
+        );
+    }
+
+    // A future publication in the same cache day cannot replace the current list.
+    await checkArchive('2026-02-10T11:59:59Z', [old.id]);
+    await checkArchive(replacement, [first.id, old.id]);
+
+    // Later publications do not restart the old list's replacement clock.
+    const recent = [current.id, second.id, first.id];
+    await checkArchive('2026-02-25T12:00:00Z', [...recent, old.id]);
+    await checkArchive('2026-02-25T12:00:00.001Z', recent);
+    await checkArchive('2026-03-12T12:00:00Z', recent);
+    await checkArchive('2026-03-12T12:00:00.001Z', [current.id, second.id]);
+    await checkArchive('2026-03-13T12:00:00.001Z', [current.id]);
+
     const legacy = await getPublishedPriceList(old.id);
     assert.equal(legacy?.csv, 'old');
     assert.equal(
@@ -172,4 +189,5 @@ test('archive lists 30 days and downloads can only read price-list events', asyn
         `web_Ulica-Julija-Knifera-3-Zagreb_GREDICE_${old.id}_20260101T000000000Z.csv`,
     );
     assert.equal(await getPublishedPriceList(privateEvent.id), null);
+    assert.equal(await getPublishedPriceList(otherList.id), null);
 });

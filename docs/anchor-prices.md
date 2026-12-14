@@ -68,7 +68,9 @@ redemptions are also excluded. The public `GET /api/pricing` feed and
 ## CSV publication and retention
 
 - `/cjenik/cjenik.csv`: latest published CSV, with no browser/CDN caching.
-- `/cjenik/preuzimanje`: links to versions from the last 30 days.
+- `/cjenik/preuzimanje` lists the current version, all versions published in the
+  last 30 days and any earlier version replaced in the last 15 days. A gap in
+  publication does not shorten the replacement window.
 - `/cjenik/preuzimanje/{id}`: immutable CSV download. Older links continue to work.
 - `/api/internal/cron/publish-price-list` on API: authenticated with the existing
   `CRON_SECRET`, scheduled at 05:00 UTC daily (06:00/07:00 Zagreb).
