@@ -112,7 +112,7 @@ export function TreeCanopyBatch({
         progress,
         palette,
     );
-    const geometry = useFoliagePreview(
+    const { geometry, clustered } = useFoliagePreview(
         colored,
         'tree',
         palette,
@@ -140,7 +140,7 @@ export function TreeCanopyBatch({
                 snowLift={0.002}
                 snowOverlayMinCoverage={snowOverlayMinCoverage}
             />
-            {sprigMaterial && (
+            {!clustered && sprigMaterial && (
                 <EntityInstancesGeometry
                     instanceKey={`Tree:sprigs:${palette}`}
                     instances={selected}

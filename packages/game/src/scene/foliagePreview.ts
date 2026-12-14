@@ -2,6 +2,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
 import { treeEntityScale } from '../entities/treeEntityScale';
 import type { GameFeatureFlags } from '../GameFlagsContext';
 import { SeededRNG } from '../generators/plant/lib/rng';
+import { growPineBoughs, growRoundCrown } from './foliageClusters';
 import { inheritModelLodRadius } from './modelLod/modelLod';
 
 export type FoliageStyle = NonNullable<GameFeatureFlags['foliagePreview']>;
@@ -36,8 +37,8 @@ function pineLight(y: number) {
 }
 
 /**
- * Sample the actual triangles in garden units, including the maple's reduced
- * mesh. Bake the leaves into the crown so they share its batch and sway.
+ * Build leaves in garden units, sharing each crown's batch and sway.
+ * Clusters replace the foliage. The other previews decorate its triangles.
  */
 export function createFoliagePreview(
     source: BufferGeometry,
@@ -49,7 +50,8 @@ export function createFoliagePreview(
     const rng = new SeededRNG(crown + seed);
     const scale = scales[crown];
     const pine = crown === 'pine';
-    const shape = styles[style];
+    const clustered = style === 'clusters';
+    const shape = clustered ? styles.layers : styles[style];
     const position = source.getAttribute('position');
     const normal = source.getAttribute('normal');
     const color = source.getAttribute('color');
@@ -58,9 +60,7 @@ export function createFoliagePreview(
     const normals: number[] = [];
     const colors: number[] = [];
     const uvs: number[] = [];
-    const indices = source.index
-        ? Array.from(source.index.array)
-        : Array.from({ length: position.count }, (_, i) => i);
+    const indices: number[] = [];
     const base = new Color();
     // Pine uses separate palette swatches for the foliage and wood.
     function isWood(i: number) {
@@ -72,7 +72,7 @@ export function createFoliagePreview(
             ? base.setRGB(0.445, 0.8, 1.96)
             : base.setRGB(1, 1, 1);
     }
-    for (let i = 0; i < position.count; i++) {
+    function copyVertex(i: number) {
         positions.push(position.getX(i), position.getY(i), position.getZ(i));
         normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
         if (uv) uvs.push(uv.getX(i), uv.getY(i));
@@ -81,41 +81,40 @@ export function createFoliagePreview(
             : shape.shade *
               rng.nextRange(0.9, 1.08) *
               (pine ? pineLight(position.getY(i)) : 1);
-        leafColor(i)
-            .multiplyScalar(shade)
-            .toArray(colors, i * 3);
+        leafColor(i).multiplyScalar(shade).toArray(colors, colors.length);
     }
 
-    const a = new Vector3(),
-        ab = new Vector3(),
-        ac = new Vector3();
     const out = new Vector3(),
         anchor = new Vector3();
     const along = new Vector3(),
         across = new Vector3(),
         temp = new Vector3();
-    const fans = style === 'layers';
-    const spacing = pine ? 0.29 : style === 'lush' ? 1.94 : 0.88;
+    const fans = style === 'layers' || clustered;
     const small = crown === 'shrub' || crown === 'bush';
-    const size = small ? 0.82 : 1;
-    const density =
-        ((pine && fans ? 92 : shape.density) * detail) / (size * size);
-    let remaining = rng.nextFloat();
 
-    function addLeaf(i: number, angle: number, length: number, tone: number) {
+    function addLeaf(
+        i: number,
+        angle: number,
+        length: number,
+        tone: number,
+        tint = rng.nextRange(0.86, 1.29),
+        width = pine ? (fans ? 0.23 : 0.18) : shape.width,
+        rise = 0,
+        fine = false,
+    ) {
+        if (clustered) leafColor(i);
         // Project down along the surface. Near the apex use a stable tangent.
         along.set(0, -1, 0);
         if (out.y > 0.99) along.set(1, 0, 0);
         along.projectOnPlane(out).normalize().applyAxisAngle(out, angle);
         across.crossVectors(out, along);
         const first = positions.length / 3;
-        const tint = rng.nextRange(0.86, 1.29);
-        const width = pine ? (fans ? 0.23 : 0.18) : shape.width;
+        const shoulder = fans && !fine ? 0.8 : 0.64;
         function point(t: number, side: number, lift: number, light: number) {
             temp.copy(anchor)
                 .addScaledVector(along, t * length)
                 .addScaledVector(across, side * width * length)
-                .addScaledVector(out, lift * length)
+                .addScaledVector(out, (t === 0 ? lift : lift + rise) * length)
                 .divide(scale);
             positions.push(temp.x, temp.y, temp.z);
             // Invert the normal transform for non-uniform GLTF scales.
@@ -136,16 +135,68 @@ export function createFoliagePreview(
         // Six curved facets around a central fold, with a buried root.
         point(0, 0, -0.09, 0.48);
         point(0.34, -1, 0.06, 0.88);
-        point(0.74, fans ? -0.8 : -0.64, pine ? 0.135 : 0.09, 1.08);
+        point(0.74, -shoulder, pine ? 0.135 : 0.09, 1.08);
         point(1, 0, pine ? 0.08 : 0.11, 1.22);
-        point(0.74, fans ? 0.8 : 0.64, pine ? 0.135 : 0.09, 1.04);
+        point(0.74, shoulder, pine ? 0.135 : 0.09, 1.04);
         point(0.34, 1, 0.06, 0.82);
         point(0.49, 0, pine ? 0.15 : 0.215, 1.1);
         for (let k = 0; k < 6; k++)
             indices.push(first + 6, first + k, first + ((k + 1) % 6));
     }
 
-    const count = indices.length;
+    function finish() {
+        const result = new BufferGeometry();
+        result.setAttribute(
+            'position',
+            new Float32BufferAttribute(positions, 3),
+        );
+        result.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+        result.setAttribute('color', new Float32BufferAttribute(colors, 3));
+        if (uv) result.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+        result.setIndex(indices);
+        inheritModelLodRadius(result, source);
+        return result;
+    }
+
+    if (clustered) {
+        const branch = { rng, detail, anchor, out, addLeaf };
+        if (!pine) {
+            growRoundCrown(branch, source, scale, small, styles.layers.length);
+            return finish();
+        }
+        // Pine.glb combines trunk and foliage. Retain just the wood,
+        // remapping its indices so no hidden green cone is uploaded.
+        const wood = new Map<number, number>();
+        let swatch = -1;
+        for (let i = 0; i < position.count; i++) {
+            if (isWood(i)) {
+                wood.set(i, positions.length / 3);
+                copyVertex(i);
+            } else {
+                swatch = i;
+            }
+        }
+        const count = source.index?.count ?? position.count;
+        for (let i = 0; i < count; i++) {
+            const vertex = wood.get(source.index?.getX(i) ?? i);
+            if (vertex !== undefined) indices.push(vertex);
+        }
+        if (swatch >= 0) growPineBoughs(branch, swatch);
+        return finish();
+    }
+
+    for (let i = 0; i < position.count; i++) copyVertex(i);
+    const count = source.index?.count ?? position.count;
+    for (let i = 0; i < count; i++) indices.push(source.index?.getX(i) ?? i);
+    const a = new Vector3(),
+        ab = new Vector3(),
+        ac = new Vector3();
+    const spacing = pine ? 0.29 : style === 'lush' ? 1.94 : 0.88;
+    const size = small ? 0.82 : 1;
+    const density =
+        ((pine && fans ? 92 : shape.density) * detail) / (size * size);
+    let remaining = rng.nextFloat();
+
     for (let face = 0; face < count; face += 3) {
         const i = indices[face];
         if (isWood(i)) continue;
@@ -202,12 +253,5 @@ export function createFoliagePreview(
         }
     }
 
-    const result = new BufferGeometry();
-    result.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    result.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-    result.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    if (uv) result.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
-    result.setIndex(indices);
-    inheritModelLodRadius(result, source);
-    return result;
+    return finish();
 }

@@ -60,7 +60,7 @@ export function Bush({
         palette,
         bushTextureColor,
     );
-    const leafGeometry = useFoliagePreview(
+    const { geometry: leafGeometry, clustered } = useFoliagePreview(
         colored,
         'bush',
         palette,
@@ -102,7 +102,7 @@ export function Bush({
                 />
             </mesh>
             <SnowOverlay
-                geometry={canopyGeometry}
+                geometry={clustered ? leafGeometry : canopyGeometry}
                 {...snowPresets.bushCore}
                 renderOrder={2}
             />
@@ -114,7 +114,7 @@ export function Bush({
                     material={materials['Material.BushBranches']}
                 />
             )}
-            {canopyStage === 'full' && (
+            {!clustered && canopyStage === 'full' && (
                 <mesh
                     name={`Autumn:BushSprigs:${block.id}`}
                     castShadow

@@ -77,7 +77,7 @@ export function SeasonalMaple({
         [source, full, color, progress, seed, freshness],
     );
     useEffect(() => () => colored.dispose(), [colored]);
-    const geometry = useFoliagePreview(
+    const { geometry, clustered } = useFoliagePreview(
         colored,
         'maple',
         seed,
@@ -119,14 +119,14 @@ export function SeasonalMaple({
                 />
                 {!disabled && (
                     <SnowOverlay
-                        geometry={source.geometry}
+                        geometry={clustered ? geometry : source.geometry}
                         maxThickness={0.025}
                         coverageMultiplier={0.45}
                     />
                 )}
                 {!disabled && (
                     <RainWetOverlay
-                        geometry={source.geometry}
+                        geometry={clustered ? geometry : source.geometry}
                         glossiness={0.15}
                     />
                 )}

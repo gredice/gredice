@@ -105,7 +105,7 @@ export function BushCanopyBatch({
         palette,
         bushTextureColor,
     );
-    const geometry = useFoliagePreview(
+    const { geometry, clustered } = useFoliagePreview(
         colored,
         'bush',
         palette,
@@ -133,7 +133,7 @@ export function BushCanopyBatch({
                 snowLift={0.002}
                 snowOverlayMinCoverage={snowOverlayMinCoverage}
             />
-            {sprigMaterial && (
+            {!clustered && sprigMaterial && (
                 <EntityInstancesGeometry
                     instanceKey={`Bush:sprigs:${palette}`}
                     instances={selected}

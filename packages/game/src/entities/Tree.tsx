@@ -69,7 +69,7 @@ export function Tree({
         progress,
         palette,
     );
-    const leafGeometry = useFoliagePreview(
+    const { geometry: leafGeometry, clustered } = useFoliagePreview(
         colored,
         'tree',
         palette,
@@ -119,7 +119,7 @@ export function Tree({
                         />
                     </mesh>
                     <SnowOverlay
-                        geometry={canopyGeometry}
+                        geometry={clustered ? leafGeometry : canopyGeometry}
                         {...snowPresets.treeCanopyInner}
                         renderOrder={2}
                     />
@@ -140,7 +140,7 @@ export function Tree({
                     />
                 </>
             )}
-            {canopyStage === 'full' && (
+            {!clustered && canopyStage === 'full' && (
                 <mesh
                     name={`Autumn:Sprigs:${block.id}`}
                     castShadow

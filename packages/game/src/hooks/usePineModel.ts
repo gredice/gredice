@@ -5,7 +5,7 @@ import { useFoliagePreview } from './useFoliagePreview';
 export function usePineModel() {
     const { nodes, materials } = useGameGLTF('Pine');
     const source = nodes.Tree_2.geometry;
-    const geometry = useFoliagePreview(source, 'pine', 'evergreen');
+    const { geometry } = useFoliagePreview(source, 'pine', 'evergreen');
     const original = materials['Material.ColorPaletteMain'];
     const colored = geometry !== source;
     const material = useMemo(() => {

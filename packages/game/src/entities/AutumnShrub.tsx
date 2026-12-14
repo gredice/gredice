@@ -13,7 +13,12 @@ import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 function useShrubLobe(node: Mesh, full: boolean) {
-    const geometry = useFoliagePreview(node.geometry, 'shrub', node.name, full);
+    const { geometry } = useFoliagePreview(
+        node.geometry,
+        'shrub',
+        node.name,
+        full,
+    );
     return useMemo(() => {
         if (geometry === node.geometry) return node;
         const lobe = node.clone(false);

@@ -26,6 +26,7 @@ const foliageOptions = [
     ['sprigs', 'A · Sprigs'],
     ['layers', 'B · Layers'],
     ['lush', 'C · Lush'],
+    ['clusters', 'D · Clusters'],
 ] as const;
 
 type ProfileGameSceneProps = Omit<GameSceneProps, 'freezeTime'> & {
@@ -148,8 +149,9 @@ export function ProfileGameScene({
 
     const [style, setStyle] = useState(foliageStyle);
     const flags = useMemo<GameSceneProps['flags']>(() => {
-        if (style === 'sprigs' || style === 'layers' || style === 'lush')
-            return { ...gameSceneProps.flags, foliagePreview: style };
+        const selected = foliageOptions.find(([value]) => value === style)?.[0];
+        if (selected && selected !== 'current')
+            return { ...gameSceneProps.flags, foliagePreview: selected };
         return gameSceneProps.flags;
     }, [gameSceneProps.flags, style]);
     const scene = (
@@ -195,7 +197,7 @@ export function ProfileGameScene({
             {scene}
             {showFoliagePicker && (
                 <fieldset
-                    className="absolute inset-x-0 bottom-5 z-40 mx-auto flex w-fit gap-1 rounded-full bg-white/95 p-1 text-xs font-medium text-stone-700 shadow-lg"
+                    className="absolute inset-x-0 bottom-18 min-[900px]:bottom-5 z-40 mx-auto flex w-fit gap-1 rounded-full bg-white/95 p-1 text-xs font-medium text-stone-700 shadow-lg"
                     aria-label="Foliage preview"
                 >
                     {foliageOptions.map(([value, label]) => (
@@ -205,7 +207,7 @@ export function ProfileGameScene({
                             aria-pressed={
                                 (flags?.foliagePreview ?? 'current') === value
                             }
-                            className="cursor-pointer rounded-full px-2 py-2.5 min-[365px]:px-3 hover:bg-stone-100 aria-pressed:bg-emerald-800 aria-pressed:text-white"
+                            className="cursor-pointer whitespace-nowrap rounded-full px-1 py-2.5 text-[11px] min-[360px]:px-1.5 min-[390px]:text-xs min-[450px]:px-3 hover:bg-stone-100 aria-pressed:bg-emerald-800 aria-pressed:text-white"
                             onClick={() => {
                                 setStyle(value);
                                 const url = new URL(window.location.href);

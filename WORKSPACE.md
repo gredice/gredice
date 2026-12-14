@@ -217,9 +217,11 @@ Repeat at `quality=medium` to test the lighter mesh with chunk culling.
 #### Comparing foliage styles
 
 Open the comparison grove on the Garden dev server at
-`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=145&controls=1&meadow=1&soil=1&foliage=layers`.
+`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=145&controls=1&meadow=1&soil=1&foliage=clusters`.
 Switch between **Current**, **A · Sprigs**,
-**B · Layers** and **C · Lush** without moving the camera. The selector
+**B · Layers**, **C · Lush** and **D · Clusters** without moving the camera.
+Clusters builds the full crowns entirely from leaves, with smaller groups at
+the top and four overlapping tiers on the pine. The selector
 updates the profiler URL. Use `legend=0` to hide it for a clean capture.
 Medium reduces leaf density and Low keeps the original meshes. The styles
 are local previews and do not change the default garden or any remote flags.

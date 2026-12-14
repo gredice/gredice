@@ -39,6 +39,11 @@ test('the foliage picker changes geometry on the same canvas and restores the cu
         );
     await expect.poll(camera).toBeDefined();
     const original = await camera();
+    const clusters = option('D · Clusters');
+    await expect(clusters).toBeInViewport({ ratio: 1 });
+    await clusters.click();
+    await expect(clusters).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(/foliage=clusters/);
     await option('A · Sprigs').click();
     await expect(option('A · Sprigs')).toHaveAttribute('aria-pressed', 'true');
     await expect(page).toHaveURL(/foliage=sprigs/);

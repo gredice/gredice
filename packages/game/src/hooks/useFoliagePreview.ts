@@ -27,5 +27,8 @@ export function useFoliagePreview(
         [source, crown, foliagePreview, seed, full, detail],
     );
     useEffect(() => () => geometry?.dispose(), [geometry]);
-    return geometry ?? source;
+    return {
+        geometry: geometry ?? source,
+        clustered: geometry !== null && foliagePreview === 'clusters',
+    };
 }
