@@ -124,6 +124,31 @@ function mesh(group: Group, name: string) {
     return node;
 }
 
+test('winter rigs keep moving animals out of the directional shadow map', async () => {
+    for (const species of [
+        'WinterFox',
+        'WinterStoat',
+        'WinterRoeDeer',
+        'WinterReindeer',
+        'WinterRobin',
+        'WinterOwl',
+        'WinterWoodpecker',
+        'WinterPenguin',
+    ] as const) {
+        const rig = createWinterRig(await loadRig(species), species, 'winter');
+        assert.equal(rig.primaryCasterCount, 0, species);
+        let meshes = 0;
+        rig.scene.traverse((node) => {
+            if (!(node instanceof Mesh)) return;
+            meshes++;
+            assert.equal(node.castShadow, false, node.name);
+            assert.equal(node.receiveShadow, true, node.name);
+        });
+        assert.ok(meshes > 0, species);
+        rig.dispose();
+    }
+});
+
 test('the exported stoat moults without altering shared geometry, eye shine, nose or tail tip', async () => {
     const source = await loadRig('WinterStoat');
     const winter = createWinterRig(source, 'WinterStoat', 'winter');

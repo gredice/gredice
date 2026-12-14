@@ -1,5 +1,6 @@
-import { type BufferGeometry, type Group, MathUtils, Mesh } from 'three';
+import { type BufferGeometry, type Group, MathUtils, type Mesh } from 'three';
 import type { Season } from '../scene/seasonState';
+import { configureActorMeshShadows } from './animals/actorMeshShadows';
 import { type WinterSpecies, winterAnimalGeometry } from './winterWildlife';
 
 export type WinterMotion = {
@@ -24,9 +25,11 @@ export function createWinterRig(
     const scene = source.clone(true);
     const owned: BufferGeometry[] = [];
     const parts = new Map<string, Mesh>();
-    scene.traverse((node) => {
-        if (!(node instanceof Mesh)) return;
-        node.castShadow = node.receiveShadow = true;
+    // Moving actors stay out of the event-refreshed directional shadow map,
+    // which would keep their shadow at the pose it last drew. The grounding
+    // shadow follows them instead, as it does for the other animals.
+    const { primaryCasterCount } = configureActorMeshShadows(scene, (node) => {
+        node.receiveShadow = true;
         if (visitor) node.raycast = () => null;
         const part = node.name.slice(species.length + 1);
         parts.set(part, node);
@@ -194,6 +197,7 @@ export function createWinterRig(
     }
     return {
         scene,
+        primaryCasterCount,
         pose,
         reset,
         dispose: () => {
