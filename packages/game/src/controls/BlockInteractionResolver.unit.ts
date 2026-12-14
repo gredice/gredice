@@ -239,7 +239,10 @@ describe('hasCloserNonLayerIntersection', () => {
     it('lets a pickup above shoreline water receive the tap without losing the water edit target', () => {
         const layerObject = new Object3D();
         const pickup = new Object3D();
-        const ray = new Ray(new Vector3(0, 3, 0), new Vector3(0, -1, 0));
+        const ray = new Ray(
+            new Vector3(1.1, 3, 1.1),
+            new Vector3(-1, -2, -1).normalize(),
+        );
 
         for (const [name, support, aboveWater] of [
             ['Block_Water', 'Block_Grass_Angle', true],
@@ -262,7 +265,10 @@ describe('hasCloserNonLayerIntersection', () => {
             const resolved = resolveBlockInteractionLayerTarget([target], ray);
             assert.ok(resolved);
             assert.equal(resolved.target, target);
-            const layer = { object: layerObject, distance: 1 };
+            const layer = {
+                object: layerObject,
+                distance: ray.origin.distanceTo(resolved.hitPoint),
+            };
             const isInFront = (height?: number) =>
                 hasCloserNonLayerIntersection({
                     intersections:
@@ -272,7 +278,9 @@ describe('hasCloserNonLayerIntersection', () => {
                                   layer,
                                   {
                                       object: pickup,
-                                      distance: ray.origin.y - height,
+                                      distance:
+                                          (height - ray.origin.y) /
+                                          ray.direction.y,
                                   },
                               ],
                     layerObject,
@@ -284,6 +292,8 @@ describe('hasCloserNonLayerIntersection', () => {
             // The edit box goes up to 1.2 even where water fills a slope
             // below 0.8. A reward in that gap is in front of the surface.
             assert.equal(isInFront(0.9), aboveWater);
+            assert.equal(isInFront(0.75), aboveWater);
+            assert.equal(isInFront(0.73), false);
             assert.equal(isInFront(0.6), false);
             assert.equal(isInFront(), false);
         }
