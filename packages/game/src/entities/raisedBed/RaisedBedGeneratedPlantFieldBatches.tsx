@@ -89,6 +89,7 @@ import {
 } from './generatedPlantDetailBudget';
 import {
     type GeneratedPlantCardField,
+    getGeneratedPlantDefinitionSignature,
     getGeneratedPlantFieldSignatures,
 } from './generatedPlantFieldCards';
 import {
@@ -1360,7 +1361,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                     lodLevel: 'near',
                     signature: [
                         'near',
-                        field.definition.name,
+                        getGeneratedPlantDefinitionSignature(field.definition),
                         taskPriority,
                         field.visualStage.key,
                         field.visualStage.flowerGrowth,
