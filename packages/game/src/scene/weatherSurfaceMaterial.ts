@@ -105,6 +105,8 @@ export type WeatherSurfaceMaterialOptions = {
         noiseInfluence: number;
         noiseScale: number;
         slopeExponent: number;
+        /** Lay snow at an even vertical depth across a sculpted terrain top. */
+        verticalTop?: boolean;
     };
 };
 
@@ -193,7 +195,10 @@ vGrediceWeatherWorldNormalY = normalize(
 ).y;
 `;
 
-function weatherSnowVertexDisplacement(useBuiltInViewNormal: boolean) {
+function weatherSnowVertexDisplacement(
+    useBuiltInViewNormal: boolean,
+    verticalTop: boolean,
+) {
     const worldNormalSetup = useBuiltInViewNormal
         ? ''
         : `
@@ -271,7 +276,8 @@ if (grediceSnowAmount > 0.001) {
         0.0,
         1.0
     );
-    float grediceSnowSlopeCoverage = pow(
+    ${verticalTop ? 'bool grediceSnowOnTop = grediceSnowSlopeAlignment > 0.5;' : ''}
+    float grediceSnowSlopeCoverage = ${verticalTop ? 'grediceSnowOnTop ? 1.0 : ' : ''}pow(
         grediceSnowSlopeAlignment,
         uGrediceSnowSlopeExponent
     );
@@ -285,7 +291,7 @@ if (grediceSnowAmount > 0.001) {
         grediceSnowBaseThickness,
         0.0001
     );
-    grediceSnowSideFactor = 1.0 - smoothstep(
+    grediceSnowSideFactor = ${verticalTop ? 'grediceSnowOnTop ? 0.0 : ' : ''}1.0 - smoothstep(
         0.4,
         0.85,
         grediceSnowSlopeAlignment
@@ -333,7 +339,7 @@ if (grediceSnowAmount > 0.001) {
         mix(
             objectNormal,
             grediceWeatherLocalUp,
-            grediceSnowSideFactor
+            ${verticalTop ? 'grediceSnowOnTop ? 1.0 : ' : ''}grediceSnowSideFactor
         )
     );
     transformed +=
@@ -346,6 +352,7 @@ vGrediceSnowSideDepth = grediceSnowDistanceForSide;
 vGrediceSnowSideFactor = grediceSnowSideFactor;
 vGrediceSnowSurface = aWeatherSurface;
 vGrediceSnowThickness = grediceSnowThickness;
+${verticalTop ? 'vGrediceSnowTerrainTint = aSnowTerrainTint;' : ''}
 ${worldNormalAssignment}
 `;
 }
@@ -498,7 +505,10 @@ export const weatherSnowLightTint = 0.6;
  */
 export const weatherSnowLightFloor = 0.62;
 
-function weatherFastSnowFragment(useBuiltInViewNormal: boolean) {
+function weatherFastSnowFragment(
+    useBuiltInViewNormal: boolean,
+    terrainTint: boolean,
+) {
     const earlyNormal = useBuiltInViewNormal
         ? `normalize(vNormal)`
         : `normalize(
@@ -655,7 +665,7 @@ if (grediceWeatherSnowShare > 0.001) {
         uGrediceSnowColor * 0.85,
         uGrediceSnowColor,
         grediceWeatherEarlySnowStrength
-    );
+    )${terrainTint ? ' * vGrediceSnowTerrainTint' : ''};
     grediceWeatherSnowLit = max(
         grediceWeatherEarlySnowColor *
             grediceWeatherEarlyLight *
@@ -835,6 +845,10 @@ function injectWeatherSurfaceShader(
     const includesRain = modeIncludesRain(mode);
     const includesSnow = modeIncludesSnow(mode);
     const usesBuiltInSnowViewNormal = mode === 'snow-only' && !flatShaded;
+    const trackSnow = includesSnow && options.snow.verticalTop === true;
+    const trackTintVarying = trackSnow
+        ? 'varying vec3 vGrediceSnowTerrainTint;'
+        : '';
 
     if (includesRain) {
         bindFrostSurfaceUniforms(
@@ -890,14 +904,19 @@ function injectWeatherSurfaceShader(
                 : usesBuiltInSnowViewNormal
                   ? ''
                   : weatherWorldNormalVertexPars
-        }${includesSnow ? weatherSnowVertexPars : ''}`,
+        }${includesSnow ? weatherSnowVertexPars : ''}
+        ${trackTintVarying}
+        ${trackSnow ? 'attribute vec3 aSnowTerrainTint;' : ''}`,
     );
     shader.vertexShader = replaceShaderChunk(
         shader.vertexShader,
         '#include <project_vertex>',
         `${
             includesSnow
-                ? weatherSnowVertexDisplacement(usesBuiltInSnowViewNormal)
+                ? weatherSnowVertexDisplacement(
+                      usesBuiltInSnowViewNormal,
+                      trackSnow,
+                  )
                 : mode === 'rain-only'
                   ? weatherRainOnlyNormalVertex
                   : weatherWorldNormalVertex
@@ -919,7 +938,8 @@ function injectWeatherSurfaceShader(
                   : weatherWorldNormalFragmentPars
         }${
             includesRain ? weatherRainFragmentPars : ''
-        }${includesSnow ? weatherSnowFragmentPars : ''}`,
+        }${includesSnow ? weatherSnowFragmentPars : ''}
+        ${trackTintVarying}`,
     );
     if (includesSnow) {
         shader.fragmentShader = replaceShaderChunk(
@@ -927,6 +947,7 @@ function injectWeatherSurfaceShader(
             '#include <map_fragment>',
             `${weatherFastSnowFragment(
                 usesBuiltInSnowViewNormal,
+                trackSnow,
             )}\n#include <map_fragment>`,
         );
     }
@@ -1016,7 +1037,7 @@ export function createIntegratedWeatherSurfaceMaterial(
         originalOnBeforeCompile.call(material, shader, renderer);
     };
     material.customProgramCacheKey = () =>
-        `${originalCustomProgramCacheKey.call(material)}|${pluginVariantKey}`;
+        `${originalCustomProgramCacheKey.call(material)}|${pluginVariantKey}${options.snow.verticalTop ? ':vertical-top' : ''}`;
     material.userData = {
         ...material.userData,
         grediceWeatherSurface: true,

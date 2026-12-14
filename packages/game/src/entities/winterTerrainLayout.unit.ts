@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BoxGeometry, Vector3 } from 'three';
+import {
+    BoxGeometry,
+    BufferGeometry,
+    Float32BufferAttribute,
+    Vector3,
+} from 'three';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
+import { getWeatherSurfaceGeometryTriangleStats } from '../scene/weatherSurfaceGeometry';
+import {
+    blockBoundaryFace,
+    isBlockFaceHidden,
+    readTriangle,
+} from './blockFaceCoverage';
 import { resolveTerrainRimPlacements } from './terrainRim/terrainRimPlacements';
 import {
     createWinterShoreGeometry,
+    getIndividualSnowFaceCoverage,
     getSnowTileHiddenSides,
+    getWinterSnowSurfaceGeometry,
     getWinterTerrainLayout,
     hideSnowTileSides,
     icicleScale,
@@ -40,6 +53,10 @@ test('flat snow erases buried walls and preserves walls next to lower or sloped 
     const garden = [tile, east, north, west, south];
     const hidden = getSnowTileHiddenSides(garden, data, tile.position, 0.4);
     assert.equal(hidden, 0b0101);
+    assert.equal(
+        getSnowTileHiddenSides([tile, east], data, tile.position, 0.4, 1),
+        0b1000,
+    );
     // The full ramp crest hides the west wall; the slanted south side
     // reveals part of its wall. The lower north tile reveals the upper wall.
     const source = new BoxGeometry(1, 0.4, 1);
@@ -48,6 +65,58 @@ test('flat snow erases buried walls and preserves walls next to lower or sloped 
     assert.equal(hideSnowTileSides(source, hidden), exposed);
     assert.equal(hideSnowTileSides(source, 0), source);
     assert.equal(source.index?.count, 36);
+    source.dispose();
+});
+
+test('a snow tile hides both triangles of the opposite batched wall', () => {
+    const source = new BoxGeometry(1, 0.4, 1);
+    const faces = getIndividualSnowFaceCoverage(source, 0, 0.2, 0, 0);
+    const batch = source.clone().translate(1, Math.fround(0.2), 0);
+    const shared = [];
+    for (let i = 0; i < (batch.index?.count ?? 0); i += 3) {
+        const triangle = readTriangle(batch, i);
+        if (!triangle.every(([x]) => x === 0.5)) continue;
+        const face = blockBoundaryFace(triangle);
+        assert.ok(face);
+        shared.push(face);
+    }
+    assert.equal(shared.length, 2);
+    assert.ok(shared.every((face) => isBlockFaceHidden(face, [faces])));
+    source.dispose();
+    batch.dispose();
+});
+
+test('track snow stays on the terrain mesh and fades the groove tint at joins', () => {
+    const source = new BufferGeometry();
+    source.setAttribute(
+        'position',
+        new Float32BufferAttribute(
+            [-0.5, 0, 0, 0, 0.187, -0.2, 0.5, 0.4, 0],
+            3,
+        ),
+    );
+    source.setAttribute(
+        'color',
+        new Float32BufferAttribute(
+            [0.3, 0.4, 0.5, 0.3, 0.4, 0.5, 0.3, 0.4, 0.5],
+            3,
+        ),
+    );
+    const snowy = getWinterSnowSurfaceGeometry(source, 0, 'ramp');
+    assert.equal(getWinterSnowSurfaceGeometry(source, 0, 'ramp'), snowy);
+    assert.equal(
+        getWeatherSurfaceGeometryTriangleStats(snowy)?.skirtTriangleCount,
+        0,
+    );
+    const tint = snowy.getAttribute('aSnowTerrainTint');
+    assert.equal(tint.getX(0), 1);
+    assert.notEqual(tint.getX(1), 1);
+    assert.equal(tint.getX(2), 1);
+    const distance = snowy.getAttribute('aSnowTopDistance');
+    assert.equal(distance.getX(0), 0);
+    assert.ok(Math.abs(distance.getX(1) - 0.013) < 1e-6);
+    assert.equal(distance.getX(2), 0);
+    assert.equal(source.hasAttribute('aSnowTerrainTint'), false);
     source.dispose();
 });
 

@@ -1,7 +1,5 @@
 import { useContext } from 'react';
 import { useBlockData } from '../hooks/useBlockData';
-import { SnowOverlay } from '../snow/SnowOverlay';
-import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { getStackHeight } from '../utils/stackHeightCore';
 import { useGameGLTF } from '../utils/useGameGLTF';
@@ -11,12 +9,15 @@ import {
     useGroundPatchStandardMaterial,
 } from './helpers/groundPatchMaterial';
 import { RetainedEntitySceneContext } from './retainedEntitySceneContext';
-import {
-    getSnowTileHiddenSides,
-    hideSnowTileSides,
-} from './winterTerrainLayout';
+import { SnowTerrainMesh } from './SnowTerrainMesh';
+import { getSnowTileHiddenSides } from './winterTerrainLayout';
 
-export function BlockSnow({ stack, block, stacks }: EntityInstanceProps) {
+export function BlockSnow({
+    stack,
+    block,
+    stacks,
+    weatherDisabled,
+}: EntityInstanceProps) {
     const { nodes } = useGameGLTF('BlockSand');
     const { data } = useBlockData();
     const scene = useContext(RetainedEntitySceneContext);
@@ -41,16 +42,17 @@ export function BlockSnow({ stack, block, stacks }: EntityInstanceProps) {
 
     return (
         <group position={stack.position.clone().setY(currentStackHeight + 0.2)}>
-            <mesh
-                castShadow
-                receiveShadow
-                geometry={hideSnowTileSides(geometry, hiddenSides)}
-                material={snowMaterial}
-            />
-            <SnowOverlay
+            <SnowTerrainMesh
                 geometry={geometry}
-                {...snowPresets.snowTile}
-                hiddenTerrainSides={hiddenSides}
+                blockId={block.id}
+                terrainOrigin={[
+                    stack.position.x,
+                    currentStackHeight + 0.2,
+                    stack.position.z,
+                ]}
+                hiddenSides={hiddenSides}
+                material={snowMaterial}
+                weatherDisabled={weatherDisabled}
             />
         </group>
     );

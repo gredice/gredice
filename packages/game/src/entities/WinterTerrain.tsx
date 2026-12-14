@@ -17,6 +17,7 @@ import {
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { RetainedEntitySceneContext } from './retainedEntitySceneContext';
+import { SnowTerrainMesh } from './SnowTerrainMesh';
 import {
     createSharedTerrainRimResources,
     useSharedTerrainRimResource,
@@ -24,6 +25,7 @@ import {
 import { getWinterPropParts } from './winterPropParts';
 import {
     createWinterShoreGeometry,
+    getSnowTileHiddenSides,
     getWinterTerrainLayout,
     icicleScale,
 } from './winterTerrainLayout';
@@ -209,6 +211,78 @@ export function WinterTerrain({
                     </group>
                 </>
             )}
+        </animated.group>
+    );
+}
+
+export type WinterTrackName =
+    | 'WinterSledTrack'
+    | 'WinterSledTrackCurve'
+    | 'WinterSledTrack_Angle';
+
+export function WinterTrack({
+    name,
+    block,
+    rotation,
+    stack,
+    stacks,
+    weatherDisabled,
+}: EntityInstanceProps & { name: WinterTrackName }) {
+    const { nodes } = useGameGLTF(name);
+    const { data } = useBlockData();
+    const scene = useContext(RetainedEntitySceneContext);
+    const preview = useContext(EntityPreviewContext);
+    const disabled = useGameState(
+        (state) => state.weatherVisualizationDisabled,
+    );
+    const [turn] = useAnimatedEntityRotation(rotation);
+    const height = getStackHeight(data, stack, block);
+    const ramp = name === 'WinterSledTrack_Angle';
+    const neighbours = preview
+        ? empty
+        : scene.length
+          ? scene
+          : (stacks ?? empty);
+    const buried = getSnowTileHiddenSides(
+        neighbours,
+        data,
+        stack.position,
+        height,
+        rotation,
+    );
+    // Only the crest is at the full tile height of the ramp.
+    const hiddenSides = ramp ? buried & 1 : buried;
+    return (
+        <animated.group
+            name={`${name}:${block.id}`}
+            position={stack.position.clone().setY(height)}
+            rotation-y={turn?.to((_, y) => y)}
+        >
+            {getWinterPropParts(name, nodes).map(({ node: nodeName }) => {
+                const node = nodes[nodeName];
+                return (
+                    <SnowTerrainMesh
+                        key={nodeName}
+                        geometry={node.geometry}
+                        blockId={block.id}
+                        terrainOrigin={[
+                            stack.position.x,
+                            height,
+                            stack.position.z,
+                        ]}
+                        terrainRotation={rotation}
+                        material={node.material}
+                        name={node.name}
+                        position={node.position}
+                        rotation={node.rotation}
+                        scale={node.scale}
+                        visible={node.visible}
+                        weatherDisabled={weatherDisabled || disabled}
+                        track={ramp ? 'ramp' : 'flat'}
+                        hiddenSides={hiddenSides}
+                    />
+                );
+            })}
         </animated.group>
     );
 }

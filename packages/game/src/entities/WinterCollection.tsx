@@ -18,7 +18,7 @@ import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { StaticProp } from './StaticProp';
 import { WinterAnimal } from './WinterAnimal';
-import { WinterTerrain } from './WinterTerrain';
+import { WinterTerrain, WinterTrack } from './WinterTerrain';
 import { getWinterPropParts } from './winterPropParts';
 import {
     getWinterSnowBorderVariant,
@@ -134,6 +134,12 @@ export function WinterCollection(props: EntityInstanceProps) {
     const { name } = props.block;
     if (name === 'WinterCliff' || name === 'WinterLakeIce')
         return <WinterTerrain {...props} name={name} />;
+    if (
+        name === 'WinterSledTrack' ||
+        name === 'WinterSledTrackCurve' ||
+        name === 'WinterSledTrack_Angle'
+    )
+        return <WinterTrack {...props} name={name} />;
     if (name === 'WinterColdFrame') return <WinterColdFrame {...props} />;
     if (isWinterSnowBorder(name))
         return <WinterSnowBorder {...props} name={name} />;

@@ -27,11 +27,13 @@ import {
 } from 'three';
 import { ActorGroundingShadowProvider } from '../entities/animals/ActorGroundingShadows';
 import { FaunaRuntimeProvider } from '../entities/animals/FaunaRuntimeProvider';
+import { BlockFaceNeighborsProvider } from '../entities/GreedyBlockMesh';
 import {
     HoverOutlineEffect,
     HoverOutlineProvider,
 } from '../entities/helpers/HoverOutline';
 import { SnowFootprintProvider } from '../snow/SnowFootprints';
+import { GroundSnowMinCoverageContext } from '../snow/useGroundSnowSurface';
 import { useOptionalGameState } from '../useGameState';
 import { WarmPropSourcesProvider } from '../warmProps/WarmPropSources';
 import { AdaptiveHighQualityController } from './AdaptiveHighQualityController';
@@ -556,7 +558,17 @@ export function Scene({
                                                                 }
                                                             >
                                                                 <SnowFootprintProvider>
-                                                                    {children}
+                                                                    <GroundSnowMinCoverageContext
+                                                                        value={
+                                                                            qualityProfile.snowOverlayMinCoverage
+                                                                        }
+                                                                    >
+                                                                        <BlockFaceNeighborsProvider>
+                                                                            {
+                                                                                children
+                                                                            }
+                                                                        </BlockFaceNeighborsProvider>
+                                                                    </GroundSnowMinCoverageContext>
                                                                 </SnowFootprintProvider>
                                                             </ModelLodProvider>
                                                         </WarmPropSourcesProvider>
