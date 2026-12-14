@@ -1,3 +1,4 @@
+import { displaySurveyText, isChoiceFormat } from '@gredice/js/surveys';
 import type {
     SelectSurveyQuestion,
     SelectSurveyVersion,
@@ -128,12 +129,22 @@ function questionHeader(
 export function createSurveyResponseCsvColumns(
     versions: SelectSurveyVersion[],
     questions: SelectSurveyQuestion[],
+    minimal = false,
 ): SurveyResponseCsvColumn[] {
     const versionNumberById = new Map(
         versions.map((version) => [version.id, version.versionNumber]),
     );
     const answerColumns = sortedQuestions(versions, questions).flatMap(
         (question): SurveyResponseCsvColumn[] => {
+            if (
+                minimal &&
+                question.type !== 'opinion_scale' &&
+                !(
+                    question.settings.type === 'long_text' &&
+                    isChoiceFormat(question.settings.format)
+                )
+            )
+                return [];
             const versionNumber =
                 versionNumberById.get(question.versionId) ?? 0;
             if (question.type !== 'contact_info') {
@@ -156,7 +167,14 @@ export function createSurveyResponseCsvColumns(
         },
     );
 
-    return [...fixedColumns, ...answerColumns];
+    const base = minimal
+        ? fixedColumns.filter(
+              (column) =>
+                  column.kind === 'fixed' &&
+                  ['version_number', 'source'].includes(column.key),
+          )
+        : fixedColumns;
+    return [...base, ...answerColumns];
 }
 
 function fixedColumnValue(key: FixedColumnKey, row: SurveyResponseExportRow) {
@@ -231,7 +249,7 @@ function answerColumnValue(
         }
     }
     if (answer.numericValue !== null) return answer.numericValue;
-    return answer.textValue ?? '';
+    return displaySurveyText(answer.textValue ?? '', detail.question.settings);
 }
 
 function normalizedCsvValue(value: string | number | Date | null | undefined) {

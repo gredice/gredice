@@ -20,16 +20,38 @@ export const advent2026Survey = {
             settings: {
                 type: 'contact_info',
                 fields: ['first_name', 'last_name'],
+                requireAll: true,
             },
         },
         {
             key: 'fulfillment',
             title: 'Želiš li dostavu ili osobno preuzimanje?',
-            description:
-                'Za dostavu upiši ulicu i kućni broj, poštanski broj i mjesto u Hrvatskoj. Za osobno preuzimanje upiši „osobno preuzimanje” i nemoj unositi adresu.',
             type: 'long_text',
             required: true,
-            settings: { type: 'long_text', maxLength: 300 },
+            settings: {
+                type: 'long_text',
+                format: 'single_choice',
+                options: ['Dostava u Hrvatskoj', 'Osobno preuzimanje'],
+            },
         },
+        ...(['street', 'postal_code', 'city'] as const).map((format) => ({
+            key: format,
+            title: {
+                street: 'Ulica i kućni broj',
+                postal_code: 'Poštanski broj',
+                city: 'Mjesto',
+            }[format],
+            type: 'long_text' as const,
+            required: true,
+            settings: {
+                type: 'long_text' as const,
+                format,
+                maxLength: format === 'postal_code' ? 5 : 150,
+                showWhen: {
+                    questionKey: 'fulfillment',
+                    equals: 'Dostava u Hrvatskoj',
+                },
+            },
+        })),
     ],
 } satisfies SurveyDefinitionInput;

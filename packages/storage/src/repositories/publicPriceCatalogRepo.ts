@@ -7,7 +7,10 @@ import type {
 } from '@gredice/directory-types';
 import { serviceAnchorDate } from '@gredice/js/pricing';
 import { getEntitiesFormatted } from './entitiesRepo';
-import { getEntityAnchorPrices } from './entityAnchorPricesRepo';
+import {
+    getEntityAnchorPrices,
+    getServiceBasePrices,
+} from './entityAnchorPricesRepo';
 import { getPublishedSunflowerPackages } from './sunflowerPackagesRepo';
 
 export const publicPriceEntityTypes = [
@@ -18,15 +21,14 @@ export const publicPriceEntityTypes = [
     'sunflowerPackage',
 ];
 
-/** The catalog sells cultivation, garden actions, delivery and prepaid credit;
- * harvested food is not sold here as a separate retail product. */
-export async function getPublicPriceCatalog({
-    afterKey,
-    limit,
-}: {
+type CatalogOptions = {
     afterKey?: string;
     limit?: number;
-} = {}) {
+};
+
+/** The catalog sells cultivation, garden actions, delivery and prepaid credit;
+ * harvested food is not sold here as a separate retail product. */
+async function getCatalogEntries({ afterKey, limit }: CatalogOptions) {
     const [plants, sorts, operations, locations, packages] = await Promise.all([
         getEntitiesFormatted<PlantData>('plant'),
         getEntitiesFormatted<PlantSortData & { prices?: PlantData['prices'] }>(
@@ -120,11 +122,11 @@ export async function getPublicPriceCatalog({
         )
         .sort((left, right) => left.key.localeCompare(right.key))
         .slice(0, limit);
-    const anchors = await getEntityAnchorPrices(
-        pageEntries.map((entry) => ({ ...entry, currentPrice: entry.price })),
-        serviceAnchorDate,
-    );
-    return pageEntries.map((entry) => ({
+    const requests = pageEntries.map((entry) => ({
+        ...entry,
+        currentPrice: entry.price,
+    }));
+    const items = pageEntries.map((entry) => ({
         key: entry.key,
         entityId: entry.entityId,
         entityTypeName: entry.entityTypeName,
@@ -134,6 +136,24 @@ export async function getPublicPriceCatalog({
         unit: entry.unit,
         available: entry.entityTypeName === 'hqLocations' || entry.price > 0,
         specialSale: '',
-        anchorPrice: anchors[entry.key] ?? null,
+    }));
+    return { requests, items };
+}
+
+export async function getPublicPriceCatalog(options: CatalogOptions = {}) {
+    const { requests, items } = await getCatalogEntries(options);
+    const anchors = await getEntityAnchorPrices(requests, serviceAnchorDate);
+    return items.map((item) => ({
+        ...item,
+        anchorPrice: anchors[item.key] ?? null,
+    }));
+}
+
+export async function getPublicServicePriceList() {
+    const { requests, items } = await getCatalogEntries({});
+    const bases = await getServiceBasePrices(requests);
+    return items.map((item) => ({
+        ...item,
+        basePrice: bases[item.key] ?? null,
     }));
 }

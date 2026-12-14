@@ -15,21 +15,46 @@ const settledLeafColors = [
     seasonalRoles.autumnRed.albedo,
 ];
 
+// A 30° tilt from the long axis keeps a full-sized leaf on a narrow slat or rim.
+const singleLeaves = {
+    'single-x': {
+        palette: [seasonalRoles.autumnGold.albedo],
+        yaw: Math.PI / 3,
+    },
+    'single-z': {
+        palette: [seasonalRoles.autumnRed.albedo],
+        yaw: -Math.PI / 6,
+    },
+};
+
+/** Numbers are quarter turns of the three-leaf ground cluster. */
+export type AutumnLeafVariant = number | keyof typeof singleLeaves;
+
 export function createAutumnLeafClusterGeometry(
     gradientX: number,
     gradientZ: number,
-    variant: number,
+    variant: AutumnLeafVariant,
 ) {
     const positions: number[] = [];
     const colors: number[] = [];
-    for (const [index, hex] of settledLeafColors.entries()) {
+    const { palette, yaw } =
+        typeof variant === 'number'
+            ? { palette: settledLeafColors, yaw: (variant * Math.PI) / 2 }
+            : singleLeaves[variant];
+    for (const [index, hex] of palette.entries()) {
         const source = createAutumnLeafGeometry();
         const leaf = source.toNonIndexed();
         source.dispose();
         leaf.scale(0.8, 0.8, 0.8);
         leaf.rotateX(-Math.PI / 2);
-        leaf.rotateY(index * 2.3);
-        leaf.translate((index - 1) * 0.045, index * 0.006, (index % 2) * 0.03);
+        if (typeof variant === 'number') {
+            leaf.rotateY(index * 2.3);
+            leaf.translate(
+                (index - 1) * 0.045,
+                index * 0.006,
+                (index % 2) * 0.03,
+            );
+        }
         positions.push(...leaf.attributes.position.array);
         const color = new Color(hex);
         for (let vertex = 0; vertex < leaf.attributes.position.count; vertex++)
@@ -39,7 +64,7 @@ export function createAutumnLeafClusterGeometry(
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    geometry.rotateY((variant * Math.PI) / 2);
+    geometry.rotateY(yaw);
     geometry.applyQuaternion(
         new Quaternion().setFromUnitVectors(
             new Vector3(0, 1, 0),

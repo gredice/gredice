@@ -23,7 +23,7 @@ export default async function PriceListDownloadsPage() {
         <Container maxWidth="md" padded={false} className="pb-12">
             <PageHeader
                 header="Preuzimanje cjenika"
-                subHeader="CSV cjenici objavljeni u posljednjih 30 dana. Svaka verzija ostaje dostupna putem svoje poveznice."
+                subHeader="Preuzmi aktualni CSV cjenik i verzije objavljene u posljednjih 30 dana ili zamijenjene u posljednjih 15 dana. Poveznice na starije verzije i dalje vrijede."
             />
             {snapshots.length === 0 ? (
                 <p>Cjenik za preuzimanje još nije objavljen.</p>

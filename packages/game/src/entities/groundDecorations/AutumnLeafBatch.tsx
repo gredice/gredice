@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { DoubleSide, type Group, Mesh, MeshStandardMaterial } from 'three';
 import type { AutumnLeafBatchData } from '../../scene/autumnAccumulation';
-import { createAutumnLeafClusterGeometry } from '../../scene/autumnLeafClusterGeometry';
+import {
+    type AutumnLeafVariant,
+    createAutumnLeafClusterGeometry,
+} from '../../scene/autumnLeafClusterGeometry';
 import { useGameState } from '../../useGameState';
 import { EntityInstancesGeometry } from '../EntityInstancesBlock';
 
@@ -33,7 +36,6 @@ export function AutumnLeafBatch({
                 instances={batch.instances}
                 geometry={geometry}
                 material={material}
-                scale={batch.scale ?? 1}
                 renderSnow={false}
                 castShadow={false}
                 receiveShadow
@@ -46,7 +48,7 @@ export function AutumnLeafBatch({
 export function useAutumnLeafBatchResources(
     gradientX: number,
     gradientZ: number,
-    variant: number,
+    variant: AutumnLeafVariant,
 ) {
     const rain = useGameState(
         (state) => Math.round(state.rainSurfaceIntensity * 10) / 10,

@@ -227,3 +227,39 @@ test('uses sparse light-brown cover only for swamp ground', () => {
         ),
     );
 });
+
+test('meadow preserves seeded flower identities and raises the pollinator landing spots', () => {
+    let flowers = 0;
+    for (let i = 0; i < 20; i++) {
+        const block = { id: `meadow-${i}`, name: 'Block_Grass', rotation: 0 };
+        const sparse = getBlockSurfaceDecorations({
+            block,
+            gardenId: 23,
+            surface: 'grass',
+        });
+        const meadow = getBlockSurfaceDecorations({
+            block,
+            gardenId: 23,
+            surface: 'grass',
+            meadow: true,
+        });
+        assert.equal(meadow.length, sparse.length);
+        for (const [index, placement] of sparse.entries()) {
+            const current = meadow[index];
+            if (placement.kind === 'flower') {
+                flowers++;
+                const [x, y, z] = placement.position;
+                assert.deepEqual(
+                    { ...current, position: [x, y, z] },
+                    placement,
+                );
+                assert.equal(current.position[0], x);
+                assert.equal(current.position[2], z);
+                assert.equal(round(current.position[1] - y), 0.09);
+            } else {
+                assert.deepEqual(current, placement);
+            }
+        }
+    }
+    assert.ok(flowers > 0);
+});

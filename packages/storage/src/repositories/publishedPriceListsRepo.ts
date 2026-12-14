@@ -1,15 +1,16 @@
 import 'server-only';
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { storage } from '..';
 import { publicReadCached } from '../cache/publicReadCache';
 import { signalAutomationEventWrite } from '../dueWork';
-import { priceListCsv } from '../helpers/priceListCsv';
+import { priceListCsv, priceListFilename } from '../helpers/priceListCsv';
 import { events } from '../schema';
-import { getPublicPriceCatalog } from './publicPriceCatalogRepo';
+import { getPublicServicePriceList } from './publicPriceCatalogRepo';
 
 const type = 'pricing.catalog.published';
 const aggregateId = 'public-service-price-list';
+const version = 2;
 const snapshotSchema = z.object({
     csv: z.string(),
     day: z.string(),
@@ -22,13 +23,12 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit',
 });
 
-function toPriceList(row: { id: number; createdAt: Date; data: unknown }) {
+function toPriceList(row: typeof events.$inferSelect) {
     const snapshot = snapshotSchema.parse(row.data);
-    const stamp = row.createdAt.toISOString().replaceAll(/[-:.]/g, '');
     return {
         id: row.id,
         createdAt: row.createdAt,
-        filename: `web_Ulica-Julija-Knifera-3-Zagreb_GREDICE_${row.id}_${stamp}.csv`,
+        filename: priceListFilename(row),
         csv: snapshot.csv,
     };
 }
@@ -37,7 +37,7 @@ export async function publishPublicPriceList() {
     // Catalog readers use their own connections, so do not hold a transaction
     // while loading them. The observation timestamp rejects late stale writers.
     const observedAt = new Date();
-    const csv = priceListCsv(await getPublicPriceCatalog());
+    const csv = priceListCsv(await getPublicServicePriceList());
     return storage().transaction(async (tx) => {
         await tx.execute(
             sql`select pg_advisory_xact_lock(hashtext(${aggregateId}))`,
@@ -59,8 +59,13 @@ export async function publishPublicPriceList() {
             ) {
                 return toPriceList(latest);
             }
-            if (previous.csv === csv && previous.day === day)
+            if (
+                latest.version === version &&
+                previous.csv === csv &&
+                previous.day === day
+            ) {
                 return toPriceList(latest);
+            }
         }
         const [saved] = await signalAutomationEventWrite(
             tx
@@ -68,7 +73,7 @@ export async function publishPublicPriceList() {
                 .values({
                     type,
                     aggregateId,
-                    version: 1,
+                    version,
                     createdAt: now,
                     data: { csv, day, observedAt: observedAt.toISOString() },
                 })
@@ -80,6 +85,8 @@ export async function publishPublicPriceList() {
 }
 
 export async function getPublishedPriceLists(now = new Date()) {
+    const index = await getPublishedPriceListArchive(now);
+    if (!index.length) return [];
     const rows = await storage()
         .select()
         .from(events)
@@ -87,11 +94,10 @@ export async function getPublishedPriceLists(now = new Date()) {
             and(
                 eq(events.type, type),
                 eq(events.aggregateId, aggregateId),
-                gte(
-                    events.createdAt,
-                    new Date(now.getTime() - 30 * 86_400_000),
+                inArray(
+                    events.id,
+                    index.map((entry) => entry.id),
                 ),
-                lte(events.createdAt, now),
             ),
         )
         .orderBy(desc(events.id));
@@ -100,28 +106,55 @@ export async function getPublishedPriceLists(now = new Date()) {
 
 export async function getPublishedPriceListArchive(now = new Date()) {
     const since = new Date(now.getTime() - 30 * 86_400_000);
+    const replacedSince = new Date(now.getTime() - 15 * 86_400_000);
     const start = new Date(since);
     start.setUTCHours(0, 0, 0, 0);
     const end = new Date(now);
     end.setUTCHours(24, 0, 0, 0);
-    const prices =
-        await publicReadCached(`published-price-list-archive:${start.toISOString()}`, async () => {
-            return storage()
+    const prices = await publicReadCached(
+        `published-price-list-archive:v2:${start.toISOString()}`,
+        async () => {
+            const db = storage();
+            const scope = and(
+                eq(events.type, type),
+                eq(events.aggregateId, aggregateId),
+            );
+            // Include the list in effect when the window opened, even if
+            // there were no publications for more than 30 days.
+            const preceding = db
+                .select({ id: events.id })
+                .from(events)
+                .where(and(scope, lt(events.createdAt, start)))
+                .orderBy(desc(events.id))
+                .limit(1);
+            return db
                 .select({ id: events.id, createdAt: events.createdAt })
                 .from(events)
                 .where(
                     and(
-                        eq(events.type, type),
-                        eq(events.aggregateId, aggregateId),
-                        gte(events.createdAt, start),
+                        scope,
                         lte(events.createdAt, end),
+                        or(
+                            gte(events.createdAt, start),
+                            inArray(events.id, preceding),
+                        ),
                     ),
                 )
                 .orderBy(desc(events.id));
-        }, ['events:price-list']);
-    return prices.filter(
-        (price) => price.createdAt >= since && price.createdAt <= now,
+        },
+        ['events:price-list'],
     );
+
+    // The publisher serializes writes. In descending event ID order the
+    // previous row replaced this one, even for matching timestamps.
+    return prices
+        .filter((price) => price.createdAt <= now)
+        .filter(
+            (price, index, visible) =>
+                index === 0 ||
+                price.createdAt >= since ||
+                visible[index - 1].createdAt >= replacedSince,
+        );
 }
 
 export async function getPublishedPriceList(id?: number) {

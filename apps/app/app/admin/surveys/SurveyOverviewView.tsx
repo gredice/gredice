@@ -72,7 +72,7 @@ export function SurveyOverviewView({
                                     Slanja
                                 </Typography>
                                 <Typography level="h4">
-                                    {details.sends.length}
+                                    {details.sendCount}
                                 </Typography>
                             </CardContent>
                         </Card>
@@ -162,6 +162,8 @@ export function SurveyOverviewView({
                         versions={details.versions}
                     />
                     <SurveyArchiveButton
+                        paused={survey.metadata.paused === true}
+                        published={survey.status === 'published'}
                         archived={survey.status === 'archived'}
                         surveyId={survey.id}
                         surveyKey={survey.key}

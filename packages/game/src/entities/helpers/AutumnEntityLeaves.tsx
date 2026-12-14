@@ -6,6 +6,7 @@ import { useLiveTime } from '../../hooks/useLiveTime';
 import { useAutumnParts } from '../../scene/AutumnParts';
 import { useAutumnSources } from '../../scene/AutumnSources';
 import { getAutumnAccumulationYear } from '../../scene/autumnAccumulation';
+import type { AutumnLeafVariant } from '../../scene/autumnLeafClusterGeometry';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import type { GameQualityProfileTier } from '../../scene/gameQuality';
 import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
@@ -193,9 +194,9 @@ export function AutumnEntityLeaves({
         (sum, batch) => sum + batch.instances.length,
         0,
     );
-    const renderedPartCounts = useRef(new Map<number, number>());
+    const renderedPartCounts = useRef(new Map<AutumnLeafVariant, number>());
     const reportPartCount = useCallback(
-        (variant: number, count: number) => {
+        (variant: AutumnLeafVariant, count: number) => {
             renderedPartCounts.current.set(variant, count);
             updateGameProfileMetadata({
                 autumnEntityLeafClusters:

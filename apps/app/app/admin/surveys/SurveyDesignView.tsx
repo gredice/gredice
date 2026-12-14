@@ -1,4 +1,8 @@
-import type { getSurveyWorkspaceAdminDetails } from '@gredice/storage';
+import {
+    DELIVERY_SATISFACTION_SURVEY_KEY,
+    type getSurveyWorkspaceAdminDetails,
+} from '@gredice/storage';
+import { advent2026SurveyKey } from '@gredice/storage/adventPhysicalGiftSurveyContract';
 import { Button } from '@gredice/ui/Button';
 import {
     Card,
@@ -13,8 +17,9 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
 import { KnownPages } from '../../../src/KnownPages';
-import { publishSurveyVersionAction } from './actions';
+import { createSurveyTemplateDraftAction } from './actions';
 import { SurveyDefinitionForm } from './SurveyDefinitionForm';
+import { SurveyPublishReview } from './SurveyPublishReview';
 import { SurveyVersionPreview } from './SurveyVersionPreview';
 import { SurveyWorkspaceShell } from './SurveyWorkspaceShell';
 import { surveyVersionToFormValues } from './surveyDefinitionFormModel';
@@ -37,6 +42,9 @@ export function SurveyDesignView({
     sourceGroup: SurveyQuestionGroup | null;
 }) {
     const { survey } = details;
+    const active = details.questionGroups.find(
+        (g) => g.version.id === survey.activeVersionId,
+    );
     const formGroup = editGroup ?? sourceGroup;
     const formValues = formGroup
         ? surveyVersionToFormValues({
@@ -53,6 +61,28 @@ export function SurveyDesignView({
                 <Card>
                     <CardHeader>
                         <CardTitle>Verzije i pitanja</CardTitle>
+                        {survey.status !== 'archived' &&
+                            (survey.key === advent2026SurveyKey ||
+                                survey.key ===
+                                    DELIVERY_SATISFACTION_SURVEY_KEY) && (
+                                <form
+                                    action={createSurveyTemplateDraftAction.bind(
+                                        null,
+                                        survey.id,
+                                    )}
+                                >
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        variant="outlined"
+                                    >
+                                        Novi nacrt iz predloška ·{' '}
+                                        {survey.key === advent2026SurveyKey
+                                            ? 'odabir preuzimanja'
+                                            : 'zadovoljstvo dostavom'}
+                                    </Button>
+                                </form>
+                            )}
                     </CardHeader>
                     <CardOverflow>
                         <ul className="divide-y">
@@ -159,32 +189,15 @@ export function SurveyDesignView({
                                                             >
                                                                 Uredi nacrt
                                                             </Button>
-                                                            <form
-                                                                action={
-                                                                    publishSurveyVersionAction
+                                                            <SurveyPublishReview
+                                                                active={active}
+                                                                version={
+                                                                    version
                                                                 }
-                                                            >
-                                                                <input
-                                                                    name="surveyId"
-                                                                    type="hidden"
-                                                                    value={
-                                                                        survey.id
-                                                                    }
-                                                                />
-                                                                <input
-                                                                    name="versionId"
-                                                                    type="hidden"
-                                                                    value={
-                                                                        version.id
-                                                                    }
-                                                                />
-                                                                <Button
-                                                                    type="submit"
-                                                                    size="xs"
-                                                                >
-                                                                    Objavi
-                                                                </Button>
-                                                            </form>
+                                                                questions={
+                                                                    questions
+                                                                }
+                                                            />
                                                         </>
                                                     ) : null}
                                                 </div>

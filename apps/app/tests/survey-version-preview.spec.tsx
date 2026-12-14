@@ -88,11 +88,14 @@ test('previews questionnaire and thank-you states without a submit path', async 
         name: 'Pregled — slanje isključeno',
     });
     await expect(submit).toBeDisabled();
-    await component.getByRole('button', { name: '3' }).click();
-    await expect(component.getByRole('button', { name: '3' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-    );
+    const middle = component.getByRole('radio', { name: '3' });
+    await middle.check();
+    await expect(middle).toBeChecked();
+    await middle.press('ArrowRight');
+    await expect(
+        component.getByRole('radio', { name: /5 – Odlično/ }),
+    ).toBeChecked();
+    await expect(component.getByRole('radio')).toHaveCount(3);
 
     await component.getByRole('button', { name: 'Zahvala' }).click();
     await expect(component.getByText('Hvala!')).toBeVisible();

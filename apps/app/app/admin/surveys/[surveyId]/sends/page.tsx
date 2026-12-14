@@ -4,9 +4,17 @@ export const dynamic = 'force-dynamic';
 
 export default async function SurveySendsPage({
     params,
+    searchParams,
 }: {
+    searchParams: Promise<{ page?: string }>;
     params: Promise<{ surveyId: string }>;
 }) {
     const { surveyId } = await params;
-    return <SurveyAdminWorkspace surveyId={surveyId} view="sends" />;
+    return (
+        <SurveyAdminWorkspace
+            searchParams={searchParams}
+            surveyId={surveyId}
+            view="sends"
+        />
+    );
 }

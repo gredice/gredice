@@ -91,3 +91,22 @@ test('short desktop sidebar scrolls vertically in the rail and module panel', as
         ),
     ).toBe(0);
 });
+
+test('communication has a single Email destination', async ({
+    mount,
+    page,
+}) => {
+    await mount(<DesktopAdminNavHarness />);
+    const rail = page.locator('[data-gredice-admin-nav-rail]');
+    await rail.getByRole('button', { name: 'Komunikacija' }).click();
+    const panel = page.locator('[data-gredice-admin-nav-panel]');
+    const messages = panel.getByRole('button', { name: 'Poruke' });
+    if ((await messages.getAttribute('aria-expanded')) === 'false')
+        await messages.click();
+    await expect(
+        panel.getByRole('link', { name: 'Email', exact: true }),
+    ).toHaveAttribute('href', '/admin/communication/emails');
+    await expect(
+        panel.getByRole('link', { name: /Novi email|Poslani emailovi/ }),
+    ).toHaveCount(0);
+});

@@ -953,6 +953,13 @@ export function DebugHud() {
                                             : 'n/a'
                                     }
                                 />
+                                {profileSnapshot?.meadowEnabled && (
+                                    <InfoRow
+                                        icon={Fence}
+                                        label="Meadow"
+                                        value={`${profileSnapshot.meadowVisibleClumps ?? 0} clumps · ${profileSnapshot.meadowVisibleChunks ?? 0} chunks · ${profileSnapshot.meadowTriangles ?? 0} triangles`}
+                                    />
+                                )}
                             </Stack>
                             <Row spacing={1}>
                                 {QUALITY_OPTIONS.map((option) => (

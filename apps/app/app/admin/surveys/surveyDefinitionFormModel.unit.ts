@@ -30,6 +30,17 @@ describe('survey definition form model', () => {
                 },
             },
             {
+                key: 'pickup',
+                title: 'Uručenje',
+                type: 'long_text',
+                required: true,
+                settings: {
+                    type: 'long_text',
+                    format: 'single_choice',
+                    options: ['Delivery', 'Pickup'],
+                },
+            },
+            {
                 key: 'comment',
                 title: 'Što možemo poboljšati?',
                 description: null,
@@ -38,6 +49,7 @@ describe('survey definition form model', () => {
                 settings: {
                     type: 'long_text',
                     maxLength: 750,
+                    showWhen: { questionKey: 'pickup', equals: 'Delivery' },
                     placeholder: 'Napišite komentar',
                 },
                 scoreMetadata: {},
@@ -52,6 +64,7 @@ describe('survey definition form model', () => {
                     type: 'contact_info',
                     fields: ['first_name', 'phone', 'email'],
                     phoneDefaultCountry: 'SI',
+                    requireAll: true,
                 },
                 scoreMetadata: {},
             },

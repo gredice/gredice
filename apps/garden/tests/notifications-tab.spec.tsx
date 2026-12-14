@@ -182,6 +182,28 @@ async function mockNotificationSettingsApi(
         const method = request.method();
         const { pathname } = new URL(request.url());
 
+        if (pathname.endsWith('/api/accounts/current') && method === 'GET') {
+            await fulfillJson(route, { id: 'test-account' });
+            return;
+        }
+
+        if (
+            pathname.endsWith('/api/accounts/current/sunflowers') &&
+            method === 'GET'
+        ) {
+            await fulfillJson(route, {
+                amount: 0,
+                items: [],
+                nextCursor: null,
+            });
+            return;
+        }
+
+        if (pathname.endsWith('/api/surveys/assignments') && method === 'GET') {
+            await fulfillJson(route, { items: [], nextCursor: null });
+            return;
+        }
+
         if (pathname.includes('/api/users/current')) {
             await fulfillJson(route, {
                 avatarUrl: null,
@@ -336,6 +358,47 @@ test('notification list starts with the requested all filter', async ({
     await mount(<NotificationsTabStory initialFilter="all" />);
 
     await expect.poll(() => recorded.notificationReads).toContain('true');
+});
+
+test('notification inbox keeps open surveys visible when loading more', async ({
+    mount,
+    page,
+}) => {
+    await mockNotificationSettingsApi(page);
+    await page.route('**/api/surveys/assignments?*', async (route) => {
+        const { searchParams } = new URL(route.request().url());
+        const more = searchParams.get('cursor') === 'next-page';
+        const id = more ? 'garden' : 'delivery';
+        await fulfillJson(route, {
+            items: [
+                {
+                    id,
+                    surveyId: `survey-${id}`,
+                    versionId: `version-${id}`,
+                    title: more ? 'Vrt' : 'Dostava',
+                    status: more ? 'pending' : 'started',
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                    expiresAt: null,
+                    purpose: null,
+                },
+            ],
+            nextCursor: more ? null : 'next-page',
+        });
+    });
+
+    await mount(<NotificationsTabStory />);
+    const inbox = page.getByRole('region', { name: 'Ankete' });
+    await expect(inbox.getByText(/Započeta/)).toBeVisible();
+    const more = inbox.getByRole('button', { name: 'Još anketa' });
+    await more.click();
+    await expect(inbox.getByText('Nova anketa')).toBeVisible();
+    await expect(
+        inbox.getByRole('button', { name: 'Otvori Vrt' }),
+    ).toBeVisible();
+    await expect(
+        inbox.getByRole('button', { name: 'Otvori Dostava' }),
+    ).toBeVisible();
+    await expect(more).toHaveCount(0);
 });
 
 test('notification settings shows loading, status, and empty device states', async ({

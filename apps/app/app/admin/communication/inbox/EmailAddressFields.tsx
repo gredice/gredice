@@ -1,13 +1,8 @@
 import { Button } from '@gredice/ui/Button';
-import { Input } from '@gredice/ui/Input';
 import { useState } from 'react';
 import { useEmailDraft } from '../EmailDraftProvider';
 import { EmailRecipients } from './EmailRecipients';
-import {
-    type EmailFields,
-    MAX_SUBJECT_LENGTH,
-    recipientLabels,
-} from './emailForm';
+import { type EmailFields, recipientLabels } from './emailForm';
 
 const extraFields = ['cc', 'bcc'] as const;
 
@@ -73,29 +68,6 @@ export function EmailAddressFields({
                         />
                     ),
             )}
-            <div className="flex items-center gap-2 border-b py-1.5 focus-within:border-ring">
-                <label
-                    htmlFor="subject"
-                    className="w-12 shrink-0 text-sm text-muted-foreground"
-                >
-                    Naslov
-                </label>
-                <Input
-                    fullWidth
-                    variant="plain"
-                    className="border-0 font-medium focus-within:ring-0 focus-within:ring-offset-0 [&_input]:px-0"
-                    name="subject"
-                    type="text"
-                    placeholder="Naslov poruke"
-                    maxLength={MAX_SUBJECT_LENGTH}
-                    aria-required
-                    aria-invalid={invalidField === 'subject'}
-                    value={draft.subject}
-                    onChange={(event) =>
-                        onChange({ subject: event.target.value })
-                    }
-                />
-            </div>
         </fieldset>
     );
 }

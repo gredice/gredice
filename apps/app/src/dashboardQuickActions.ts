@@ -184,13 +184,8 @@ const DASHBOARD_BUILTIN_QUICK_ACTIONS = [
         href: KnownPages.DeliverySlots,
     },
     {
-        key: 'communication-inbox',
-        label: 'Novi email',
-        href: KnownPages.CommunicationInbox,
-    },
-    {
         key: 'communication-emails',
-        label: 'Poslani emailovi',
+        label: 'Email',
         href: KnownPages.CommunicationEmails,
     },
     {
@@ -373,8 +368,14 @@ export function getDashboardQuickActionsFromConfig(
     const selected: DashboardQuickActionOption[] = [];
 
     for (const action of actions) {
-        const option = optionsMap.get(toQuickActionId(action));
-        if (option) {
+        // Existing pinned compose shortcuts now point to the unified workspace.
+        const id = toQuickActionId(action);
+        const option = optionsMap.get(
+            id === 'builtin:communication-inbox'
+                ? 'builtin:communication-emails'
+                : id,
+        );
+        if (option && !selected.includes(option)) {
             selected.push(option);
         }
     }

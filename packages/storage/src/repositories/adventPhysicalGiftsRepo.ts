@@ -6,6 +6,7 @@ import {
 } from '../adventPhysicalGiftSurveyContract';
 import { events } from '../schema/eventsSchema';
 import {
+    surveyAnswers,
     surveyAssignments,
     surveyResponses,
     surveySendDeliveries,
@@ -60,6 +61,29 @@ export async function getAdventPhysicalGifts(calendarId: string) {
         storage(),
         sql`${events.data}->>'calendarId' = ${calendarId}`,
     ).orderBy(asc(events.createdAt), asc(events.aggregateId));
+}
+
+export async function getAdventGiftSurveyReplies() {
+    return storage()
+        .select({
+            accountId: surveyResponses.accountId,
+            responseId: surveyResponses.id,
+            surveyId: surveyResponses.surveyId,
+            // Legacy fulfillment was free text and may contain an address.
+            method: sql<
+                string | null
+            >`case when ${surveyAnswers.textValue} in ('Dostava u Hrvatskoj','Osobno preuzimanje') then ${surveyAnswers.textValue} end`,
+        })
+        .from(surveyResponses)
+        .innerJoin(surveys, eq(surveys.id, surveyResponses.surveyId))
+        .leftJoin(
+            surveyAnswers,
+            and(
+                eq(surveyAnswers.responseId, surveyResponses.id),
+                eq(surveyAnswers.questionKey, 'fulfillment'),
+            ),
+        )
+        .where(eq(surveys.key, advent2026SurveyKey));
 }
 
 export async function hasPendingAdventPhysicalGift(

@@ -91,3 +91,14 @@ export const enableGardenWebGpuFlag = flag<boolean>({
     defaultValue: false,
     options: booleanFlagOptions,
 });
+
+export const enableGardenMeadowFlag = flag<boolean>({
+    key: 'enableGardenMeadow',
+    description:
+        'Gusta livadska trava u 3D vrtu za usporedbu performansi uređaja.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});

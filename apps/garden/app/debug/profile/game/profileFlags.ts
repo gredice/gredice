@@ -76,11 +76,13 @@ export function resolveGameProfileFlags(
     weatherSurface: string | undefined,
     gardenAvatar?: string,
     debugTelemetry = true,
+    meadow?: string,
 ) {
     const weatherSurfaceMode = resolveGameProfileWeatherSurface(weatherSurface);
 
     return {
         enableDebugHudFlag: debugTelemetry,
+        enableGardenMeadowFlag: meadow === '1',
         enableGardenAvatarFlag: resolveGameProfileGardenAvatar(gardenAvatar),
         enableIntegratedWeatherSurfacesFlag:
             weatherSurfaceMode === 'integrated',

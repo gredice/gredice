@@ -32,7 +32,10 @@ export default function SurveyAssignmentPage({
             </SignedIn>
             <SignedOut>
                 <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-lg items-center justify-center">
-                    <LoginModal />
+                    <LoginModal
+                        title="Prijava za anketu"
+                        description="Prijavi se računom na koji je stigla anketa."
+                    />
                 </div>
             </SignedOut>
         </main>

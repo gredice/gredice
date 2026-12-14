@@ -6,6 +6,7 @@ import { SurveyResponseFilterField } from './SurveyResponseFilterField';
 import {
     type SurveyResponseQuery,
     surveyResponseHref,
+    surveyResponseLink,
     surveyResponseQueryForPage,
 } from './surveyResponseQuery';
 
@@ -30,6 +31,11 @@ export function SurveyResponseFilters({
         query.monthKey,
         query.context,
         query.source,
+        query.followUp,
+        query.sendId,
+        query.hasComment,
+        query.score !== undefined,
+        query.maxScore !== undefined,
     ].some(Boolean);
     const exportHref = surveyResponseHref(
         KnownPages.SurveyResponsesExport(surveyId),
@@ -149,6 +155,90 @@ export function SurveyResponseFilters({
                     placeholder="Ključ, kontekst ili metapodaci"
                 />
             </SurveyResponseFilterField>
+            <SurveyResponseFilterField
+                htmlFor="maxScore"
+                label="Najviša tražena ocjena"
+            >
+                <select
+                    className={fieldClassName}
+                    id="maxScore"
+                    name="maxScore"
+                    defaultValue={query.maxScore ?? ''}
+                >
+                    <option value="">Sve ocjene</option>
+                    {Array.from({ length: 11 }, (_, n) => n).map((n) => (
+                        <option key={n} value={n}>
+                            Barem jedna ocjena ≤ {n}
+                        </option>
+                    ))}
+                </select>
+            </SurveyResponseFilterField>
+            <SurveyResponseFilterField htmlFor="followUp" label="Praćenje">
+                <select
+                    className={fieldClassName}
+                    id="followUp"
+                    name="followUp"
+                    defaultValue={query.followUp ?? ''}
+                >
+                    <option value="">Svi odgovori</option>
+                    <option value="open">Za provjeru</option>
+                    <option value="done">Riješeno</option>
+                    <option value="none">Bez oznake</option>
+                </select>
+            </SurveyResponseFilterField>
+            <label className="flex items-center gap-2 text-sm">
+                <input
+                    type="checkbox"
+                    name="hasComment"
+                    value="1"
+                    defaultChecked={query.hasComment}
+                />{' '}
+                Ima komentar
+            </label>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+                {query.score !== undefined && (
+                    <>
+                        <input type="hidden" name="score" value={query.score} />
+                        <input
+                            type="hidden"
+                            name="questionId"
+                            value={query.questionId ?? ''}
+                        />
+                        <Link
+                            className="underline"
+                            href={surveyResponseLink(
+                                KnownPages.SurveyResponses(surveyId),
+                                {
+                                    ...query,
+                                    score: undefined,
+                                    questionId: undefined,
+                                    page: 1,
+                                },
+                            )}
+                        >
+                            Ocjena {query.score} iz statistike ×
+                        </Link>
+                    </>
+                )}
+                {query.sendId && (
+                    <>
+                        <input
+                            type="hidden"
+                            name="sendId"
+                            value={query.sendId}
+                        />
+                        <Link
+                            className="underline"
+                            href={surveyResponseLink(
+                                KnownPages.SurveyResponses(surveyId),
+                                { ...query, sendId: undefined, page: 1 },
+                            )}
+                        >
+                            Odabrano slanje ×
+                        </Link>
+                    </>
+                )}
+            </div>
             <div className="flex flex-wrap items-center gap-2 md:col-span-2 xl:col-span-4">
                 <Button type="submit" variant="outlined">
                     Primijeni filtre
@@ -160,6 +250,17 @@ export function SurveyResponseFilters({
                 >
                     Izvezi filtrirane odgovore (CSV)
                 </a>
+                <a
+                    className="text-sm underline"
+                    download
+                    href={
+                        exportHref +
+                        (exportHref.includes('?') ? '&' : '?') +
+                        'minimal=1'
+                    }
+                >
+                    Samo ocjene i odabiri (CSV)
+                </a>
                 {hasFilters ? (
                     <Link
                         className="text-sm font-medium text-primary hover:underline"
@@ -169,6 +270,10 @@ export function SurveyResponseFilters({
                     </Link>
                 ) : null}
             </div>
+            <p className="text-xs text-muted-foreground md:col-span-2 xl:col-span-4">
+                Oba izvoza prate filtre. Puni izvoz uključuje identitet, kontakt
+                i slobodan tekst koji može sadržavati osobne podatke.
+            </p>
         </form>
     );
 }

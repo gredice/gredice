@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import sharp from 'sharp';
 import { OperationCompletionEvidenceEditHarness } from '../../../playwright/OperationCompletionEvidenceEditHarness';
+import { retushaFixture } from '../../../tests/retushaFixture';
 
 const suggestion = 'Predlažemo uklanjanje vrhova rajčica.';
 
@@ -192,7 +194,6 @@ const firstPhoto =
 const secondPhoto = 'https://cdn.gredice.com/operations/5089/second.jpg';
 
 async function makeSubmittedJpeg() {
-    const sharp = (await import('sharp')).default;
     return sharp({
         create: { width: 96, height: 64, channels: 3, background: '#d95524' },
     })
@@ -204,6 +205,7 @@ test('retouches the selected submitted gallery photo, then saves its replacement
     mount,
     page,
 }) => {
+    const connect = await retushaFixture(page);
     const original = await makeSubmittedJpeg();
     const approvedUrl = firstPhoto.replace('first.jpg', 'approved.jpg');
     let sourceRequests = 0;
@@ -248,11 +250,9 @@ test('retouches the selected submitted gallery photo, then saves its replacement
     await page
         .getByRole('button', { name: 'Uredi sliku', exact: true })
         .click();
-    const editor = page.getByRole('dialog', { name: 'Uredi sliku u Retushi' });
-    await editor.getByLabel('Predložak').selectOption({ label: 'Crno-bijelo' });
-    await editor
-        .getByRole('button', { name: 'Primijeni', exact: true })
-        .click();
+    const editor = await connect();
+    expect(editor.active).toMatchObject({ id: '0', name: 'second.jpg' });
+    await editor.apply([await sharp(original).grayscale().jpeg().toBuffer()]);
     const form = page.getByRole('dialog', { name: 'Uredi zapis završetka' });
     const preview = form.locator('img[src^="blob:"]');
     await expect(preview).toHaveCount(1);
@@ -267,8 +267,9 @@ test('retouches the selected submitted gallery photo, then saves its replacement
     expect(rgb[0]).toBeGreaterThan(30);
     expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThanOrEqual(2);
     await form.getByRole('button', { name: 'Uredi sliku 2' }).click();
-    await expect(editor.getByLabel('Predložak')).toHaveValue('builtin:bw');
-    await editor.getByRole('button', { name: 'Odustani' }).click();
+    const reopened = await connect();
+    expect(reopened.active.adjustments).toEqual({ saturation: -100 });
+    await reopened.cancel();
     expect(sourceRequests).toBe(1);
     expect(uploadRequests).toBe(0);
     await page.evaluate(() => {
@@ -338,6 +339,7 @@ test('returns to the editable notes when another admin verifies the operation du
     mount,
     page,
 }) => {
+    const connect = await retushaFixture(page);
     const original = await makeSubmittedJpeg();
     await page.route('**/api/operations/images/source?**', (route) =>
         route.fulfill({ contentType: 'image/jpeg', body: original }),
@@ -351,16 +353,14 @@ test('returns to the editable notes when another admin verifies the operation du
     const note = page.getByRole('textbox', { name: 'Napomena', exact: true });
     await note.fill('Moja skica napomene');
     await page.getByRole('button', { name: 'Uredi sliku 1' }).click();
-    await page
-        .getByRole('dialog', { name: 'Uredi sliku u Retushi' })
-        .getByLabel('Predložak')
-        .selectOption({ label: 'Crno-bijelo' });
+    await connect();
     await row.update(
         <OperationCompletionEvidenceEditHarness
             submittedImages={[secondPhoto]}
             verified
         />,
     );
+    await expect(page.locator('iframe')).toHaveCount(0);
     const verified = page.getByRole('dialog', {
         name: 'Uredi napomenu završetka',
     });

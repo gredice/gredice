@@ -7,5 +7,7 @@ export async function SurveyResponse({
 }) {
     const { assignmentId } = await params;
 
-    return <SurveyResponseClient assignmentId={assignmentId} />;
+    return (
+        <SurveyResponseClient key={assignmentId} assignmentId={assignmentId} />
+    );
 }

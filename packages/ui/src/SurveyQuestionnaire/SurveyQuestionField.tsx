@@ -1,6 +1,8 @@
+import { useId } from 'react';
 import { Typography } from '../Typography';
 import { SurveyContactFields } from './SurveyContactFields';
 import { SurveyOpinionScale } from './SurveyOpinionScale';
+import { SurveyTextAnswer } from './SurveyTextAnswer';
 import {
     isSurveyContactValue,
     type SurveyAnswerValue,
@@ -20,9 +22,15 @@ export function SurveyQuestionField({
     onAnswerChange: (value: SurveyAnswerValue) => void;
     question: SurveyQuestionnaireQuestion;
 }) {
+    const id = useId();
+    const errorId = error ? `${id}-error` : undefined;
     return (
-        <fieldset className="space-y-3">
-            <legend className="min-w-0">
+        <fieldset
+            className="min-w-0 space-y-2"
+            aria-describedby={errorId}
+            data-survey-error={error ? true : undefined}
+        >
+            <legend id={id} className="mb-2 min-w-0 wrap-anywhere">
                 <Typography level="h6">
                     {index + 1}. {question.title}
                     {question.required ? ' *' : ''}
@@ -37,6 +45,8 @@ export function SurveyQuestionField({
             {question.type === 'opinion_scale' &&
             question.settings.type === 'opinion_scale' ? (
                 <SurveyOpinionScale
+                    required={question.required}
+                    errorId={errorId}
                     max={question.settings.max}
                     maxLabel={question.settings.maxLabel}
                     min={question.settings.min}
@@ -49,28 +59,31 @@ export function SurveyQuestionField({
 
             {question.type === 'long_text' &&
             question.settings.type === 'long_text' ? (
-                <textarea
-                    className="min-h-28 w-full rounded-md border bg-field px-3 py-2 text-sm outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30"
-                    maxLength={question.settings.maxLength}
-                    placeholder={question.settings.placeholder ?? undefined}
-                    value={typeof answer === 'string' ? answer : ''}
-                    onChange={(event) => onAnswerChange(event.target.value)}
+                <SurveyTextAnswer
+                    settings={question.settings}
+                    answer={answer}
+                    onChange={onAnswerChange}
+                    required={question.required}
+                    labelId={id}
+                    errorId={errorId}
                 />
             ) : null}
 
             {question.type === 'contact_info' &&
             question.settings.type === 'contact_info' ? (
                 <SurveyContactFields
+                    errorId={errorId}
                     fields={question.settings.fields}
+                    required={question.required && question.settings.requireAll}
                     value={isSurveyContactValue(answer) ? answer : {}}
                     onChange={onAnswerChange}
                 />
             ) : null}
 
             {error ? (
-                <Typography level="body2" className="text-red-700">
+                <p id={errorId} className="text-sm text-destructive">
                     {error}
-                </Typography>
+                </p>
             ) : null}
         </fieldset>
     );

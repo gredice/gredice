@@ -90,13 +90,9 @@ export const adminPages = {
         href: KnownPages.DeliveryOperations,
         label: 'Dostava - Operacije',
     },
-    CommunicationInbox: {
-        href: KnownPages.CommunicationInbox,
-        label: 'Novi email',
-    },
     CommunicationEmails: {
         href: KnownPages.CommunicationEmails,
-        label: 'Poslani emailovi',
+        label: 'Email',
     },
     CommunicationSlack: { href: KnownPages.CommunicationSlack, label: 'Slack' },
     Notifications: { href: KnownPages.Notifications, label: 'Obavijesti' },
@@ -113,7 +109,6 @@ export const adminPages = {
 } as const;
 
 export const communicationMessagePageHrefs = [
-    adminPages.CommunicationInbox.href,
     adminPages.CommunicationEmails.href,
     adminPages.Notifications.href,
     adminPages.Feedback.href,
@@ -163,7 +158,6 @@ export const adminBreadcrumbPages = [
     adminPages.DeliveryRequests,
     adminPages.DeliveryOperations,
     adminPages.DeliveryNotifications,
-    adminPages.CommunicationInbox,
     adminPages.CommunicationEmails,
     adminPages.CommunicationSlack,
     adminPages.Notifications,

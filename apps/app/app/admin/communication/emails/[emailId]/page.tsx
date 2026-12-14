@@ -187,7 +187,7 @@ export default async function EmailDetailPage({
                                 }
                                 className="self-start"
                             >
-                                Poslani emailovi
+                                Email
                             </Button>
                             {address && isEmailAddress(address) && (
                                 <EmailFollowUp

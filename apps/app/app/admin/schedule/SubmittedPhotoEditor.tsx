@@ -2,9 +2,9 @@
 
 import { Button } from '@gredice/ui/Button';
 import { Stack } from '@gredice/ui/Stack';
-import type { PhotoEdit } from '@retusha/inline-editor';
 import { useEffect, useState } from 'react';
 import { PendingPhotoEditor } from '../../../components/shared/media/PendingPhotoEditor';
+import type { PhotoEdit } from '../../../components/shared/media/photoEdits';
 import {
     isGrediceWebsiteImage,
     MAX_OPERATION_IMAGE_SIZE_BYTES,
@@ -79,9 +79,11 @@ export function SubmittedPhotoEditor({
         original,
         file: edit?.file ?? original,
         adjustments: edit?.adjustments,
+        cutout: edit?.cutout,
     };
     return (
         <PendingPhotoEditor
+            title="Uredi sliku u Retushi"
             photo={photo}
             pending={[photo]}
             maxFileBytes={MAX_OPERATION_IMAGE_SIZE_BYTES}

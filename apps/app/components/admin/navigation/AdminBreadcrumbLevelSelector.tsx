@@ -236,10 +236,6 @@ const breadcrumbSections: {
         title: 'Komunikacija',
         pages: [
             {
-                ...adminPages.CommunicationInbox,
-                icon: <Inbox className="size-4" />,
-            },
-            {
                 ...adminPages.CommunicationEmails,
                 icon: <Mail className="size-4" />,
             },

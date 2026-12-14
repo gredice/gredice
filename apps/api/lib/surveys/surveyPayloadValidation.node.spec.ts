@@ -45,3 +45,37 @@ test('survey API rejects an empty opinion scale range', () => {
         true,
     );
 });
+
+test('survey API checks options and typed conditions', () => {
+    const choice = { type: 'long_text', format: 'single_choice' };
+    assert.equal(questionSettingsSchema.safeParse(choice).success, false);
+    assert.equal(
+        questionSettingsSchema.safeParse({ ...choice, options: ['A', ' A '] })
+            .success,
+        false,
+    );
+    assert.equal(
+        questionSettingsSchema.safeParse({
+            ...choice,
+            options: ['A', 'B'],
+            showWhen: { questionKey: 'score', atMost: 0 },
+        }).success,
+        true,
+    );
+    assert.equal(
+        questionSettingsSchema.safeParse({
+            type: 'contact_info',
+            fields: [],
+            requireAll: true,
+        }).success,
+        false,
+    );
+    assert.equal(
+        questionSettingsSchema.safeParse({
+            type: 'long_text',
+            format: 'postal_code',
+            showWhen: { questionKey: 'pickup', equals: 'Delivery' },
+        }).success,
+        true,
+    );
+});

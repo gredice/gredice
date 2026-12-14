@@ -1,113 +1,133 @@
 'use client';
-import { Checkbox } from '@gredice/ui/Checkbox';
+
+import { Button } from '@gredice/ui/Button';
+import { Modal } from '@gredice/ui/Modal';
+import { mountRetusha } from '@retusha/embed';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { PhotoVersionPicker } from './PhotoVersionPicker';
 import {
-    BUILT_IN_PRESETS,
-    copyLook,
-    type ImageAdjustments,
-    InlinePhotoEditor,
-    normalizeAdjustments,
+    editorImage,
+    type PendingPhoto,
     type PhotoEdit,
-    renderEditedPhoto,
-} from '@retusha/inline-editor';
-import '@retusha/inline-editor/style.css';
-import { useEffect, useRef, useState } from 'react';
-import { fitPhotoEdit } from './fitPhotoEdit';
-
-export type PendingPhoto = {
-    id: string;
-    file: File;
-    original?: File;
-    adjustments?: ImageAdjustments;
-};
-
-const names: Record<string, string> = {
-    'builtin:natural': 'Prirodno',
-    'builtin:vibrant': 'Živopisno',
-    'builtin:crisp': 'Istaknuti detalji',
-    'builtin:warm': 'Toplo',
-    'builtin:bw': 'Crno-bijelo',
-};
-
-const presets = BUILT_IN_PRESETS.filter((preset) => preset.id in names).map(
-    (preset) => ({
-        ...preset,
-        name: names[preset.id],
-    }),
-);
+    type PhotoEditOptions,
+    photoEditOptions,
+} from './photoEdits';
 
 export function PendingPhotoEditor({
     photo,
     pending,
+    title,
     maxFileBytes,
     onApply,
     onCancel,
 }: {
     photo: PendingPhoto;
     pending: PendingPhoto[];
+    title: string;
     maxFileBytes?: number;
     onApply: (edits: Map<string, PhotoEdit>) => void;
     onCancel: () => void;
 }) {
-    const [applyToAll, setApplyToAll] = useState(false);
-    const mounted = useRef(false);
-    useEffect(() => {
-        mounted.current = true;
-        return () => {
-            mounted.current = false;
-        };
-    }, []);
+    // The parent rebuilds its pending array on every render. Mount one frame
+    // per editing session so those renders never discard in-progress edits.
+    const [batch, setBatch] = useState(pending);
+    const [container, setContainer] = useState<HTMLDivElement | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [options, setOptions] = useState<PhotoEditOptions>();
+    const apply = useEffectEvent(onApply);
+    const cancel = useEffectEvent(onCancel);
 
-    async function save(edit: PhotoEdit) {
-        const edits = new Map([
-            [
-                photo.id,
-                await fitPhotoEdit(
-                    edit,
-                    photo.original ?? photo.file,
+    useEffect(() => {
+        if (!container || failed || options) return;
+        let active = true;
+        const dispose = mountRetusha(container, {
+            activeId: photo.id,
+            images: batch.map(editorImage),
+            async onApply(results) {
+                // Commit only after every output meets the upload limit.
+                const versions = await photoEditOptions(
+                    batch,
+                    results,
                     maxFileBytes,
-                ),
-            ],
-        ]);
-        if (applyToAll) {
-            // Render sequentially to bound GPU memory. Commit the queue only
-            // after every render succeeds, so a failed batch is safe to retry.
-            for (const item of pending) {
-                if (!mounted.current) return;
-                if (item.id === photo.id) continue;
-                const adjustments = copyLook(
-                    edit.adjustments,
-                    normalizeAdjustments(item.adjustments),
                 );
-                const original = item.original ?? item.file;
-                const rendered = await renderEditedPhoto(original, adjustments);
-                edits.set(
-                    item.id,
-                    await fitPhotoEdit(rendered, original, maxFileBytes),
-                );
-            }
-        }
-        if (mounted.current) onApply(edits);
-    }
+                if (!active) return;
+                if (
+                    Array.from(versions.values()).some(
+                        (items) => items.length > 1,
+                    )
+                ) {
+                    setOptions(versions);
+                } else if (versions.size) {
+                    apply(
+                        new Map(
+                            Array.from(versions, ([id, items]) => [
+                                id,
+                                items[0],
+                            ]),
+                        ),
+                    );
+                } else {
+                    cancel();
+                }
+            },
+            onCancel: () => cancel(),
+            onError: () => setFailed(true),
+        });
+        return () => {
+            active = false;
+            dispose();
+        };
+    }, [container, batch, photo.id, failed, options, maxFileBytes]);
 
     return (
-        <>
-            <InlinePhotoEditor
-                file={photo.original ?? photo.file}
-                initialAdjustments={photo.adjustments}
-                locale="hr"
-                presets={presets}
-                onSave={save}
-                onCancel={onCancel}
-            />
-            {pending.length > 1 && (
-                <Checkbox
-                    label={`Primijeni izgled na sve odabrane fotografije (${pending.length})`}
-                    checked={applyToAll}
-                    onCheckedChange={(checked) =>
-                        setApplyToAll(checked === true)
-                    }
+        <Modal
+            open
+            disableMobile
+            disablePointerDismissal
+            hideClose
+            title={title}
+            className="h-dvh max-h-dvh w-screen max-w-none grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden border-0 p-0 sm:rounded-none"
+            onOpenChange={(open) => {
+                if (!open) onCancel();
+            }}
+        >
+            {failed ? (
+                <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                    <p role="alert">
+                        Uređivač nije moguće otvoriti. Provjerite vezu i format
+                        fotografija.
+                    </p>
+                    <Button type="button" onClick={() => setFailed(false)}>
+                        Pokušaj ponovno
+                    </Button>
+                    {batch.length > 1 && (
+                        <Button
+                            type="button"
+                            variant="outlined"
+                            onClick={() => {
+                                setBatch([photo]);
+                                setFailed(false);
+                            }}
+                        >
+                            Uredi samo odabranu sliku
+                        </Button>
+                    )}
+                    <Button type="button" variant="plain" onClick={onCancel}>
+                        Odustani
+                    </Button>
+                </div>
+            ) : options ? (
+                <PhotoVersionPicker
+                    options={options}
+                    onApply={onApply}
+                    onCancel={onCancel}
+                />
+            ) : (
+                <div
+                    ref={setContainer}
+                    className="min-h-0 min-w-0 bg-neutral-950"
                 />
             )}
-        </>
+        </Modal>
     );
 }

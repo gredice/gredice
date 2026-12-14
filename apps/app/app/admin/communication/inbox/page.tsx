@@ -1,16 +1,15 @@
-import { Stack } from '@gredice/ui/Stack';
-import { EmailNavigation } from '../EmailNavigation';
+import { redirect } from 'next/navigation';
+import { listHref } from '../../../../lib/utils/listQuery';
+import { KnownPages } from '../../../../src/KnownPages';
 import { emailListQuery } from '../emails/emailListQuery';
-import { EmailsList } from './EmailsList';
 
 export default async function InboxPage({
     searchParams,
 }: PageProps<'/admin/communication/inbox'>) {
-    const query = emailListQuery(await searchParams);
-    return (
-        <Stack spacing={4}>
-            <EmailNavigation current="CommunicationInbox" query={query} />
-            <EmailsList />
-        </Stack>
+    redirect(
+        listHref(KnownPages.CommunicationEmails, {
+            ...emailListQuery(await searchParams),
+            compose: '1',
+        }),
     );
 }

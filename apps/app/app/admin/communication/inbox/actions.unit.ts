@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import type { SendEmailParams } from '@gredice/email/acs';
 import {
+    composeMessage,
     MAX_ATTACHMENT_BYTES,
     MAX_RECIPIENTS,
     validateAttachments,
@@ -252,4 +253,19 @@ test('a cache or log failure cannot turn a confirmed send into a failed draft', 
     assert.equal(result.emailId, undefined);
     assert.equal(warning.mock.callCount(), 1);
     assert.equal(sent.length, 1);
+});
+
+test('quoted history cannot introduce Markdown links or markup and can be removed with the signature', () => {
+    const composed = composeMessage(
+        'Pozdrav',
+        sender,
+        '<img>\r\n[tekst](https://example.org)',
+    );
+    assert.ok(composed.includes('Tim Gredice  \nadmin@example.com'));
+    assert.ok(
+        composed.includes(
+            '> \\<img\\>\n> \\[tekst\\]\\(https://example\\.org\\)',
+        ),
+    );
+    assert.equal(composeMessage('Pozdrav', '', ''), 'Pozdrav');
 });

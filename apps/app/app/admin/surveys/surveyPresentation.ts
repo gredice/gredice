@@ -2,6 +2,9 @@ export function surveyStatusLabel(status: string) {
     return (
         {
             archived: 'Arhivirano',
+            scheduled: 'Zakazano',
+            failed: 'Neuspjelo',
+            canceled: 'Otkazano',
             draft: 'Nacrt',
             expired: 'Isteklo',
             pending: 'Čeka',

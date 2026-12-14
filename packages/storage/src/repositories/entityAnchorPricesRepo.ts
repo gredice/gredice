@@ -6,6 +6,7 @@ import { publicReadCached } from '../cache/publicReadCache';
 import {
     anchorDateCutoff,
     resolveEntityAnchorPrice,
+    resolveServiceBasePrice,
 } from '../helpers/entityAnchorPrice';
 import {
     attributeDefinitions,
@@ -19,8 +20,25 @@ export async function getEntityAnchorPrices(
     requests: ReadonlyArray<EntityPriceHistoryRequest>,
     date: string,
     now = new Date(),
-): Promise<Record<string, AnchorPrice | null>> {
+) {
     anchorDateCutoff(date);
+    return getEntityReferencePrices(requests, now, (history) =>
+        resolveEntityAnchorPrice({ ...history, date }),
+    );
+}
+
+export function getServiceBasePrices(
+    requests: ReadonlyArray<EntityPriceHistoryRequest>,
+    now = new Date(),
+) {
+    return getEntityReferencePrices(requests, now, resolveServiceBasePrice);
+}
+
+async function getEntityReferencePrices(
+    requests: ReadonlyArray<EntityPriceHistoryRequest>,
+    now: Date,
+    resolvePrice: typeof resolveServiceBasePrice,
+): Promise<Record<string, AnchorPrice | null>> {
     if (requests.length === 0) return {};
     const entityIds = [...new Set(requests.map((request) => request.entityId))];
     const end = new Date(now);
@@ -160,8 +178,7 @@ export async function getEntityAnchorPrices(
             const value = matchingValues[0];
             return [
                 request.key,
-                resolveEntityAnchorPrice({
-                    date,
+                resolvePrice({
                     now,
                     entity,
                     value,

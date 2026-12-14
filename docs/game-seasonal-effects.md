@@ -210,15 +210,19 @@ runtime scale/offset. The initial audit covers Stool seats, StoneMedium top
 facets, both Raised_Bed U-segment rims, Fence central post caps (shared by
 connected variants), and all six gift-box colours on the box top away from the
 ribbon/bow. Top heights and stone facet gradients were checked against exported
-GLB triangles. Small clusters use 45% of the ground-cluster size.
+GLB triangles. All settled leaves have the same size in world units. Broad
+surfaces carry the three-leaf ground cluster. Bench slats, raised-bed rims and
+wooden post caps each carry one leaf per anchor so the tips stay on the wood.
 
 The global layer reuses block instances and the raised-bed footprint helper, so
 quarter-turns, stack heights, drag previews and placement/drop animation keep the
 same block identity. Authored anchor ordering is seeded by garden/block/year and
 anchor ID. Summer, absent nearby trees, covered props and full snow produce no
 leaves. Shared material wetness and raycast exclusion match the ground layer.
-Entity cluster caps are 24/48/96/160/128 for low/constrained/medium/high/custom;
-flat surfaces share one or two batches and the two stone slopes add at most four.
+Entity placement caps are 24/48/96/160/128 for low/constrained/medium/high/custom.
+A single leaf counts as one placement. Flat surfaces share one or two cluster
+rotations and two single-leaf orientations. The two stone slopes add at most
+four batches.
 Profile metadata exposes `autumnEntityLeafClusters`.
 
 ### Part-local expansion and exported-geometry audit (#4921)
@@ -231,26 +235,26 @@ allocator applies the same 24/48/96/160/128 cap to both coordinate spaces.
 Each part candidate declares `coordinateSpace: 'part-local'` and an
 `eligibilityPolicy`; fixed exposed parts use `always`, while the box lid uses
 `closed-and-settled`. Current eligibility and cover are checked separately.
-The dynamic batch samples `inverse(batchRoot.matrixWorld) × renderedPart.matrixWorld
-× localAnchorMatrix` after scene spring writes and before rendering. It applies
-the part's node, root, pickup and hinge transforms once. The 0.45 local scale
-on the bench slats becomes 0.234 in world units under the bench's 0.52 root
-scale; the other new clusters use 0.45 world scale. Both leaf geometry yaw
-variants must fit their entire footprint, not just the anchor center.
+The dynamic batch reads the rendered part's world matrix after scene spring
+updates. It transforms each anchor with the full matrix, takes the part's
+rotation for the leaf, then converts that pose to the batch's local space.
+This keeps leaves attached to moving parts and preserves their size under
+the bench's 0.52 root scale.
 
 The audit below uses triangles from `apps/garden/public/assets/models`, with
 manifest versions from `assets/game-assets.json` as of 2026-09-23. Coordinates
 are `(x,y,z)` and the listed normal is in the anchor's local space. A 0.006
 surface lift is added at render time. `autumnSurfaceGeometry.unit.ts` samples
-every vertex of both three-leaf variants against the exported supporting face.
+every vertex of both cluster rotations or the specified single leaf against
+the exported supporting face.
 
 | Entity / GLB version | Exported mesh node; variant/state | Space, anchor, normal | Render transform; footprint and decision |
 | --- | --- | --- | --- |
-| WoodenBench `238606505a28` | `WoodenBench_SeatSlatFront/Center/Back`; all rotations, exposed | Part-local, each slat `x=±0.4, y=0.065, z=0`, up | Node translation `(0,0.71,±0.205 or 0)`, root scale `0.52`, stack/root spring, pickup/drop wrappers. A 0.45 local cluster stays inside the flat center of the 0.17-wide slat and away from end pins; six anchors. Rails, braces, legs and pins excluded. |
+| WoodenBench `238606505a28` | `WoodenBench_SeatSlatFront/Center/Back`; all rotations, exposed | Part-local, each slat `x=±0.4, y=0.065, z=0`, up | Node translation `(0,0.71,±0.205 or 0)`, root scale `0.52`, stack/root spring, pickup/drop wrappers. Each of the six anchors holds one leaf angled 30° along the slat, clear of the end pins. Rails, braces, legs and pins excluded. |
 | OutletDisplayTable `88f3aa524c7f` | `OutletDisplayTable_TopPlanks`; exposed, no displayed item at the corners | Part-local, `x=±0.27, y=0.67, z=±0.255`, up | Node transform, stack/root spring and pickup/drop wrappers. Four outer-plank anchors clear the seams, edge and center display area. `LowerShelf` is sheltered; frame excluded. |
-| GardenBox `c007d6f4b671` | `GardenBox_Lid_HingeOrigin`; closed and settled only | Part-local, `x=±0.23, y=0.06, z=0.3`, up | Standalone rendered hinge group; instanced root rotation `+2` quarter turns then hinge `(0,0.6,-0.38)`. Two clusters fit the flat exterior panel, clear of raised strip/hinge/edges. Open, opening and closing lids, interior and body rim excluded. A hover/open request removes leaves immediately; the standalone closing spring's `onRest` restores the same IDs. |
-| StoneLarge `StoneLarge.glb` (manifest unversioned; SHA-256 `b2de5f92d275`) | `Stone Large`; exposed top facet | Block-local `(-0.10343,0.58665,-0.05734)`, slope `(0.081585,0.329026)` or normal `(-0.081585,1,-0.329026)` | Renderer scale `(0.263,0.426,0.291)`, block quarter-turn and stack. One cluster fits wholly inside the broad upper triangle. Other stone heights/slopes are not reused. |
-| FenceGate `ce707c4e9253` | `FenceGate_Posts`; fixed caps, all gate states | Part-local `x=±0.43, y=0.55, z=0`, up | Rendered posts mesh under root/placement spring. The 0.15-wide caps support two clusters; moving leaf and narrow rails excluded. |
+| GardenBox `c007d6f4b671` | `GardenBox_Lid_HingeOrigin`; closed and settled only | Part-local, `x=-0.18 or 0.21, y=0.06, z=0.3`, up | Standalone rendered hinge group; instanced root rotation `+2` quarter turns then hinge `(0,0.6,-0.38)`. Two clusters fit the flat exterior panel, clear of raised strip/hinge/edges. Open, opening and closing lids, interior and body rim excluded. A hover/open request removes leaves immediately; the standalone closing spring's `onRest` restores the same IDs. |
+| StoneLarge `StoneLarge.glb` (manifest unversioned; SHA-256 `b2de5f92d275`) | `Stone Large`; exposed top facet | Block-local `(-0.01,0.671,-0.05)`, up | Renderer scale `(0.263,0.426,0.291)`, block quarter-turn and stack. Both cluster rotations fit the rounded crown. Other stone heights/slopes are not reused. |
+| FenceGate `ce707c4e9253` | `FenceGate_Posts`; fixed caps, all gate states | Part-local `x=±0.43, y=0.55, z=0`, up | Rendered posts mesh under root/placement spring. Each cap supports one leaf. The moving gate and narrow rails stay clear. |
 | StoneFenceGate `1e715ef5972d` | `StoneFenceGate_Posts_Mesh`; fixed caps, all gate states | Part-local `x=±0.43, y=0.68, z=0`, up | Rendered posts mesh under root/placement spring. Two clusters fit the 0.32-wide caps; moving leaf excluded. |
 | PolishedStoneFenceGate `6a06de6cfa10` | `PolishedStoneFenceGate_Posts`; fixed caps, all gate states | Part-local `x=±0.43, y=0.68, z=0`, up | Rendered posts mesh under root/placement spring. Two clusters fit the 0.28-wide caps; moving leaf excluded. |
 

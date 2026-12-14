@@ -951,6 +951,12 @@
         "note": "The local sandbox groups winter previews under Zima and reads their thumbnails locally. The arrangement captures omit the picker. Chromium tests cover sandbox visibility and shop exclusion."
       },
       {
+        "path": "packages/game/src/hud/ItemsHud.tsx",
+        "previousSha256": "8071b5a7c9f5f3b8cb45f576d6f066df7ffeba6243cdd052c8f231b733dec427",
+        "currentSha256": "a36b03e7cf9515afc58b2e81786c0f05b901d803ff5c68fcf8b786961a172ac3",
+        "note": "Swipes scroll the item grid. A brief hold highlights an item for dragging when the grid overflows. The arrangement captures omit the picker and are unchanged."
+      },
+      {
         "path": "packages/game/src/rain/RainWetOverlay.tsx",
         "previousSha256": "5936bd2ac52183b4cb2a0c6ac7b494beddfc30add8ed1dabc2c606179e81cd5a",
         "currentSha256": "9a667f2b96d5f0aa38c459c4cda5b3b2dce4150d7d658370dc29b997a4a05b91"

@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { type InstancedMesh, Vector3 } from 'three';
 import { useAutumnSources } from '../../scene/AutumnSources';
+import type { AutumnLeafVariant } from '../../scene/autumnLeafClusterGeometry';
 import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useAutumnLeafBatchResources } from '../groundDecorations/AutumnLeafBatch';
 import {
@@ -21,8 +22,8 @@ export function AutumnPartLeafBatch({
     snow,
 }: {
     placements: readonly AutumnPartLeafPlacement[];
-    variant: number;
-    onCount: (variant: number, count: number) => void;
+    variant: AutumnLeafVariant;
+    onCount: (variant: AutumnLeafVariant, count: number) => void;
     amount: number;
     snow: number;
 }) {

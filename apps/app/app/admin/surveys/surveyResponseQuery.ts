@@ -8,6 +8,12 @@ import {
 export const surveyResponseTimeZone = 'Europe/Zagreb';
 
 export type SurveyResponseSearchParams = {
+    sendId?: string | string[];
+    hasComment?: string | string[];
+    maxScore?: string | string[];
+    score?: string | string[];
+    questionId?: string | string[];
+    followUp?: string | string[];
     versionId?: string | string[];
     from?: string | string[];
     to?: string | string[];
@@ -19,7 +25,10 @@ export type SurveyResponseSearchParams = {
     page?: string | string[];
 };
 
-export type SurveyResponseQuery = {
+export type SurveyResponseQuery = Pick<
+    SurveyResponseFilters,
+    'sendId' | 'hasComment' | 'maxScore' | 'score' | 'questionId' | 'followUp'
+> & {
     versionId: string | null;
     from: string | null;
     to: string | null;
@@ -73,7 +82,26 @@ function normalizedPage(value: string | string[] | undefined) {
 export function parseSurveyResponseQuery(
     params: SurveyResponseSearchParams,
 ): SurveyResponseQuery {
+    const followUp = normalizedText(params.followUp);
+    const sendId = normalizedText(params.sendId);
+    const questionId = normalizedText(params.questionId);
+    const maxScore = normalizedText(params.maxScore);
+    const score = normalizedText(params.score);
     return {
+        ...(sendId ? { sendId } : {}),
+        ...(questionId ? { questionId } : {}),
+        ...(normalizedText(params.hasComment) === '1'
+            ? { hasComment: true }
+            : {}),
+        ...(followUp === 'open' || followUp === 'done' || followUp === 'none'
+            ? { followUp }
+            : {}),
+        ...(maxScore && /^(?:[0-9]|10)$/.test(maxScore)
+            ? { maxScore: Number(maxScore) }
+            : {}),
+        ...(score && /^(?:[0-9]|10)$/.test(score)
+            ? { score: Number(score) }
+            : {}),
         versionId: normalizedText(params.versionId),
         from: normalizedDate(params.from),
         to: normalizedDate(params.to),
@@ -90,6 +118,16 @@ export function toSurveyResponseFilters(
     query: SurveyResponseQuery,
 ): SurveyResponseFilters {
     return {
+        ...(query.sendId !== undefined ? { sendId: query.sendId } : {}),
+        ...(query.hasComment !== undefined
+            ? { hasComment: query.hasComment }
+            : {}),
+        ...(query.maxScore !== undefined ? { maxScore: query.maxScore } : {}),
+        ...(query.score !== undefined ? { score: query.score } : {}),
+        ...(query.questionId !== undefined
+            ? { questionId: query.questionId }
+            : {}),
+        ...(query.followUp !== undefined ? { followUp: query.followUp } : {}),
         versionId: query.versionId,
         submittedFrom: query.from
             ? getTimeZoneDayRange(query.from, surveyResponseTimeZone).from
@@ -109,6 +147,16 @@ export function serializeSurveyResponseQuery(
     query: SurveyResponseQuery,
 ): URLSearchParams {
     const params = new URLSearchParams();
+    if (query.sendId !== undefined) params.set('sendId', String(query.sendId));
+    if (query.hasComment !== undefined)
+        params.set('hasComment', query.hasComment ? '1' : '0');
+    if (query.maxScore !== undefined)
+        params.set('maxScore', String(query.maxScore));
+    if (query.score !== undefined) params.set('score', String(query.score));
+    if (query.questionId !== undefined)
+        params.set('questionId', String(query.questionId));
+    if (query.followUp !== undefined)
+        params.set('followUp', String(query.followUp));
     if (query.versionId) params.set('versionId', query.versionId);
     if (query.from) params.set('from', query.from);
     if (query.to) params.set('to', query.to);
@@ -119,6 +167,16 @@ export function serializeSurveyResponseQuery(
     if (query.source) params.set('source', query.source);
     if (query.page > 1) params.set('page', query.page.toString());
     return params;
+}
+
+export function surveyResponseLink(
+    pathname: string,
+    query: SurveyResponseQuery,
+) {
+    return {
+        pathname,
+        query: Object.fromEntries(serializeSurveyResponseQuery(query)),
+    };
 }
 
 export function surveyResponseHref(

@@ -222,6 +222,7 @@ function createBeeHabitats(
     blockData: BlockData[] | null | undefined,
     groundDecorationDensity: number,
     grassFlowerDensity: number,
+    meadow: boolean,
 ) {
     if (!garden) {
         return [];
@@ -242,6 +243,7 @@ function createBeeHabitats(
             garden,
             groundDecorationDensity,
             grassFlowerDensity,
+            meadow,
         }),
     });
     if (targetGroups.length <= 0) {
@@ -1248,6 +1250,7 @@ export function Bees({
     weatherDisabled?: boolean;
 }) {
     const { data: blockData } = useBlockData();
+    const { enableGardenMeadowFlag: meadow = false } = useGameFlags();
     const grassFlowerDensity = useGameState((state) =>
         getGrassFlowerDensity(state.seasonState),
     );
@@ -1270,8 +1273,15 @@ export function Bees({
                 blockData,
                 groundDecorationDensity,
                 grassFlowerDensity,
+                meadow,
             ),
-        [blockData, garden, groundDecorationDensity, grassFlowerDensity],
+        [
+            blockData,
+            garden,
+            groundDecorationDensity,
+            grassFlowerDensity,
+            meadow,
+        ],
     );
     const active = habitats.length > 0 && isBeeActive(timeOfDay, beeWeather);
     useSceneTimeInvalidation('fauna:bees', active, sceneFrameRates.ambient);

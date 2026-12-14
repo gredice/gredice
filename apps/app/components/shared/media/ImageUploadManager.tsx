@@ -3,14 +3,11 @@
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Camera, Clear, Upload } from '@gredice/ui/icons';
-import { Modal } from '@gredice/ui/Modal';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
-import type { PhotoEdit } from '@retusha/inline-editor';
 import { upload } from '@vercel/blob/client';
-import dynamic from 'next/dynamic';
 import {
     type ChangeEvent,
     type ClipboardEvent,
@@ -22,16 +19,9 @@ import {
     useState,
 } from 'react';
 import { ImageUploadPreview } from './ImageUploadPreview';
-import type { PendingPhoto } from './PendingPhotoEditor';
+import { PendingPhotoEditor } from './PendingPhotoEditor';
+import type { PendingPhoto, PhotoEdit } from './photoEdits';
 import { runTasksWithConcurrency } from './runTasksWithConcurrency';
-
-const PendingPhotoEditor = dynamic(
-    () =>
-        import('./PendingPhotoEditor').then(
-            (module) => module.PendingPhotoEditor,
-        ),
-    { ssr: false, loading: () => <p role="status">Otvaranje uređivača…</p> },
-);
 
 type UploadItemStatus = 'pending' | 'uploading' | 'uploaded' | 'failed';
 
@@ -229,12 +219,15 @@ export const ImageUploadManager = forwardRef<
                 const edit = edits.get(item.id);
                 if (
                     !edit ||
+                    item.file === edit.file ||
                     (item.status !== 'pending' && item.status !== 'failed')
                 )
                     return item;
                 return {
                     ...item,
-                    ...edit,
+                    file: edit.file,
+                    cutout: edit.cutout,
+                    adjustments: edit.adjustments,
                     original: item.original ?? item.file,
                     progress: 0,
                     status: 'pending',
@@ -710,23 +703,15 @@ export const ImageUploadManager = forwardRef<
                 </div>
             )}
             {editingPhoto && (
-                <Modal
-                    open
+                <PendingPhotoEditor
+                    key={editingPhoto.id}
                     title={`Uredi sliku ${editingPhoto.file.name}`}
-                    className="max-w-2xl"
-                    onOpenChange={(open) => {
-                        if (!open) setEditingId(null);
-                    }}
-                >
-                    <PendingPhotoEditor
-                        key={editingPhoto.id}
-                        photo={editingPhoto}
-                        maxFileBytes={maxFileBytes}
-                        pending={pending}
-                        onApply={applyPhotoEdits}
-                        onCancel={() => setEditingId(null)}
-                    />
-                </Modal>
+                    photo={editingPhoto}
+                    maxFileBytes={maxFileBytes}
+                    pending={pending}
+                    onApply={applyPhotoEdits}
+                    onCancel={() => setEditingId(null)}
+                />
             )}
             {errorMessage && (
                 <Typography level="body2" className="text-red-600">

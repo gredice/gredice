@@ -8,6 +8,7 @@ import {
     enableAdventEpicTestingFlag,
     enableDebugHudFlag,
     enableGardenAvatarFlag,
+    enableGardenMeadowFlag,
     enableGardenWebGpuFlag,
     enableSuncokretDebugFlag,
 } from './flags';
@@ -20,6 +21,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
     const [
         enableDebugHud,
         enableGardenAvatar,
+        enableGardenMeadow,
         enableGardenWebGpu,
         enableSuncokretDebug,
         enableAdventCalendarRedesign,
@@ -28,6 +30,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
         [
             enableDebugHudFlag,
             enableGardenAvatarFlag,
+            enableGardenMeadowFlag,
             enableGardenWebGpuFlag,
             enableSuncokretDebugFlag,
             enableAdventCalendarRedesignFlag,
@@ -41,6 +44,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
     return {
         enableDebugHudFlag: enableDebugHud || enableAdventEpicTesting,
         enableGardenAvatarFlag: enableGardenAvatar,
+        enableGardenMeadowFlag: enableGardenMeadow,
         enableGardenWebGpuFlag: enableGardenWebGpu,
         enableSuncokretDebugFlag: enableSuncokretDebug,
         enableAdventCalendarRedesignFlag:

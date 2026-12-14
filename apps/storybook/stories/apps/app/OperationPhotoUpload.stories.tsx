@@ -54,9 +54,10 @@ export const EditingPhoto: Story = {
                 name: 'Uredi sliku gredica.jpg',
             }),
         );
-        await within(canvasElement.ownerDocument.body).findByRole('checkbox', {
-            name: 'Primijeni izgled na sve odabrane fotografije (2)',
-        });
+        const dialog = await within(
+            canvasElement.ownerDocument.body,
+        ).findByRole('dialog', { name: 'Uredi sliku gredica.jpg' });
+        await within(dialog).findByTitle('Retusha photo editor');
     },
 };
 

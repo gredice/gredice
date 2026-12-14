@@ -51,6 +51,7 @@ export function AutumnSceneProbe({
     onGustCount,
     onGroundCount,
     onGroundDecorationCount,
+    onSettledLeafLengths,
     onEntityCount,
     onPartCount,
     onPartMismatchFrames,
@@ -70,6 +71,7 @@ export function AutumnSceneProbe({
     focus?: readonly [number, number, number];
     onGroundCount?: (count: number) => void;
     onGroundDecorationCount?: (count: number) => void;
+    onSettledLeafLengths?: (lengths: string) => void;
     onLeafCount?: (count: number) => void;
     onLeafHeights?: (heights: string) => void;
     onGustCount?: (count: number) => void;
@@ -132,12 +134,33 @@ export function AutumnSceneProbe({
         let entityCount = 0;
         let partCount = 0;
         const leafPositions: Vector3[] = [];
+        const leafLengths = new Set<string>();
         const expectedPositions: Vector3[] = [];
         // A model LOD crossfade draws a fading chunk twice, once per level,
         // for a moment after mount or a change (`FadingInstanceChunks`).
         let lodFading = false;
         scene.traverse((object) => {
             if (object.name.endsWith(':lod-fade')) lodFading = true;
+            if (
+                onSettledLeafLengths &&
+                object instanceof InstancedMesh &&
+                object.name.startsWith('BlockInstances:Autumn:')
+            ) {
+                // Vertices 0 and 4 are the two tips of the first leaf in
+                // the non-indexed geometry, also for a single leaf.
+                const positions = object.geometry.attributes.position;
+                const matrix = new Matrix4();
+                const tip = new Vector3();
+                const base = new Vector3();
+                object.updateWorldMatrix(true, false);
+                for (let index = 0; index < object.count; index++) {
+                    object.getMatrixAt(index, matrix);
+                    matrix.premultiply(object.matrixWorld);
+                    tip.fromBufferAttribute(positions, 0).applyMatrix4(matrix);
+                    base.fromBufferAttribute(positions, 4).applyMatrix4(matrix);
+                    leafLengths.add(tip.distanceTo(base).toFixed(5));
+                }
+            }
             if (
                 object.name.startsWith('GroundDecorations:page:') &&
                 object instanceof InstancedMesh
@@ -234,6 +257,7 @@ export function AutumnSceneProbe({
             }
         });
         onGroundCount?.(groundCount);
+        onSettledLeafLengths?.([...leafLengths].join(','));
         onGroundDecorationCount?.(groundDecorationCount);
         onEntityCount?.(entityCount);
         onPartCount?.(partCount);

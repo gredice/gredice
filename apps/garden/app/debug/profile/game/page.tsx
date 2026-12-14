@@ -407,6 +407,7 @@ export default async function GameProfilePage({
         firstValue(params.weatherSurface),
         firstValue(params.avatar),
         mockGardenProfile !== 'fauna-heavy',
+        firstValue(params.meadow),
     );
     const staticSceneCacheMode = rendererPreviewActive
         ? 'legacy'
@@ -491,6 +492,9 @@ export default async function GameProfilePage({
             data-game-profile-garden-profile={mockGardenProfile}
             data-game-profile-garden-switch={gardenSwitchProfile ? '1' : '0'}
             data-game-profile-lifecycle={lifecycleProfile ? '1' : '0'}
+            data-game-profile-meadow={
+                debugGameFlags.enableGardenMeadowFlag ? '1' : '0'
+            }
             data-game-profile-quality={quality ?? 'auto'}
             data-game-profile-adaptive-high={adaptiveHigh ? '1' : '0'}
             data-game-profile-avatar={gardenAvatar ? '1' : '0'}

@@ -721,6 +721,8 @@ export function EntityInstances({
                 {shouldRenderGroundDecorations && (
                     <GroundDecorations
                         density={qualityProfile.groundDecorationDensity}
+                        detailScale={qualityProfile.modelDetailScale}
+                        snowThreshold={qualityProfile.snowOverlayMinCoverage}
                         farmId={farmId}
                         stacks={stacks}
                         weather={weather}
