@@ -9,6 +9,13 @@ import {
 } from 'react';
 import { Color, type InstancedMesh, Matrix4 } from 'three';
 import {
+    type StoatMotion,
+    stoatBound,
+    stoatPawPair,
+    stoatStanceCenter,
+    type WinterWalk,
+} from '../entities/winterWalk';
+import {
     contactShadowMultiplyBlending,
     contactShadowTint,
     resolveContactShadowSnowCoverage,
@@ -24,10 +31,10 @@ import {
     createSnowStride,
     createSnowTrackSurfaceReader,
     createSnowTracks,
-    type FootKind,
     reducedSnowTrackLimit,
     type SnowContact,
     type StepSample,
+    type StrideFootKind,
     snowTrackLimit,
     snowTrackShapes,
 } from './snowTrackState';
@@ -45,7 +52,7 @@ export function SnowFootprintProvider({ children }: PropsWithChildren) {
 }
 
 /** Each walker keeps its own cadence, and all walkers share the scene's mark budget. */
-export function useSnowFootsteps(kind: FootKind) {
+export function useSnowFootsteps(kind: StrideFootKind) {
     const channel = useContext(SnowFootprintContext);
     return useMemo(() => {
         const step = createSnowStride(kind, (contact) =>
@@ -55,6 +62,71 @@ export function useSnowFootsteps(kind: FootKind) {
             if (channel?.emit) step(sample);
         };
     }, [channel, kind]);
+}
+
+// Emit each paired landing at the same world location the rig uses for
+// stance. Catch landings between rendered frames without stamping past pauses,
+// route replacements or long gaps.
+export function useStoatSnowFootsteps() {
+    const channel = useContext(SnowFootprintContext);
+    return useMemo(() => {
+        let previous:
+            | {
+                  walk: WinterWalk | undefined;
+                  motion: StoatMotion | undefined;
+                  time: number;
+              }
+            | undefined;
+        const firstLanding =
+            stoatStanceCenter(0, true) -
+            (stoatBound.stance * stoatBound.stride) / 2;
+        const step = stoatBound.stride / 2;
+
+        return (
+            walk: WinterWalk | undefined,
+            motion: StoatMotion | undefined,
+            time: number,
+        ) => {
+            const last = previous;
+            previous = { walk, motion, time };
+            if (
+                !walk ||
+                !motion ||
+                !channel?.emit ||
+                last?.walk !== walk ||
+                time <= last.time ||
+                time - last.time > 0.25 ||
+                (last.motion && last.motion.returning !== motion.returning)
+            )
+                return;
+            const distance = last.motion?.distance ?? 0;
+            const first = Math.floor((distance - firstLanding) / step) + 1;
+            const final = Math.floor((motion.distance - firstLanding) / step);
+            for (let index = first; index <= final; index++) {
+                const front = index % 2 === 0;
+                const center = stoatStanceCenter(Math.floor(index / 2), front);
+                const { x, y, z, yaw } = stoatPawPair(
+                    walk,
+                    motion.returning,
+                    center,
+                    front,
+                );
+                const dx = Math.sin(yaw);
+                const dz = Math.cos(yaw);
+                for (const side of [-0.5, 0.5]) {
+                    const offset = side * stoatBound.pawSpacing;
+                    channel.emit({
+                        kind: 'stoatPaw',
+                        dx,
+                        dz,
+                        x: x + dz * offset,
+                        y,
+                        z: z - dx * offset,
+                    });
+                }
+            }
+        };
+    }, [channel]);
 }
 
 const tint = new Color(...contactShadowTint);
