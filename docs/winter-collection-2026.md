@@ -101,6 +101,8 @@ pnpm --filter garden exec playwright test --config playwright.winter-gardens.con
 
 The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
 
+Render the covers and picker images from the 43 items in ignored `apps/www/generate/test-cases.json`, with `BLOCK_SNAPSHOT_FREEZE_TIME=2026-12-28T12:00:00+01:00` (`blocks-snapshots.specgen.tsx`, then `blocks-top-down-snapshots.specgen.tsx`, from `apps/www`). Before 21 December the game is in autumn and the stoat would show its brown coat.
+
 The full export ran in an isolated copy to avoid rewriting unrelated assets. All 43 winter outputs matched byte for byte. The 344 distinct camera and rotation slots plus 86 default covers are available for review. The [shared source comparison](autumn-starter-pack-review-2026/winter-sandbox-input-check-2026-12-12.json) records the inputs that changed for autumn preflight. Existing autumn screenshots and approvals remain unchanged.
 
 ## Remaining review
