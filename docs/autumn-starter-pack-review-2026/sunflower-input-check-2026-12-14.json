@@ -1,0 +1,45 @@
+{
+  "recordedAt": "2026-12-14T00:01:45.771Z",
+  "scope": "Compare the updated model registry and asset manifest after simplifying the sunflower. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "commit": "ee983858fa61714e3d42b268d84656419f64a477",
+      "tree": "018387d4fafc8c49f91d9e80b5ed6fdfe900919d",
+      "status": ""
+    },
+    "candidate": {
+      "commit": "378de467932370de0572f9c57afdeb0d392ad36a",
+      "tree": "4135696beb75063b3d197aa3cdfd31b996ddd63e",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "baseTestsPassed": 6,
+    "candidateTestsPassed": 6,
+    "method": "Compare all PNG bytes and each capture record except its top-level Git source. Cover three arrangements at three autumn stages under four lights on desktop high and mobile low static, plus the three public previews."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "22086381b3d2ac7d2f124f6b31e38231528d061ced6d210496e8983e57bb1fe3",
+      "currentSha256": "c3153e181d5bcd5f16ae58a6237de2b03c3fae8e2adafc44caa213ba8fbcd58c"
+    },
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "4e45136083e36bd56796fc3ef6450510968546b7bd882878275efeaeddc09897",
+      "currentSha256": "56bba625b9815e3feda1befc5437dbc9d7a9acdbd601bcd41c1cae8ec3625e15"
+    }
+  ]
+}
