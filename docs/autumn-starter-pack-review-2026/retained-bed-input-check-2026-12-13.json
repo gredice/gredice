@@ -1,0 +1,77 @@
+{
+  "recordedAt": "2026-12-13T23:52:38.289Z",
+  "scope": "Check retained garden objects, staged plant detail and shadow scheduling against the previous renderer capture. This comparison also covers the intervening mesh simplification worker.",
+  "sources": {
+    "base": {
+      "commit": "d2a6e913d8e6ae473ce5ae533883a93beb5afc42",
+      "tree": "80433e41f2acbd838af7f46de403dfee670b03a1",
+      "status": ""
+    },
+    "candidate": {
+      "commit": "ee983858fa61714e3d42b268d84656419f64a477",
+      "tree": "018387d4fafc8c49f91d9e80b5ed6fdfe900919d",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "baseTestsPassed": 6,
+    "candidateTestsPassed": 6,
+    "method": "Compare all PNG bytes and each capture record except its top-level Git source. Cover three arrangements at three autumn stages under four lights on desktop high and mobile low static, plus the three public previews."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/entities/EntityFactory.tsx",
+      "previousSha256": "a74ceadc8d3a43942f6b0d0c8fa98ed3dbbc8bac96e2618a0012420cfed671dd",
+      "currentSha256": "258c9fb7fdca897bf4047a0377e61badf23af8d4236ab458d198e0f5d6febfa7"
+    },
+    {
+      "path": "packages/game/src/scene/Environment.tsx",
+      "previousSha256": "a383851a49fc2daf632463218d239cad48d953220194f69eab1cbf3d4b44046d",
+      "currentSha256": "ab14bbc49730e4b286cdb5ce47b6a58a4abb2933e8d279317fd48aa240b5f89c"
+    },
+    {
+      "path": "packages/game/src/scene/ShadowMapController.tsx",
+      "previousSha256": "f72852997456ba1f6b71e6b69f62a1dd4f2afee577fd77f573afbbd32d73a593",
+      "currentSha256": "9cab82e5fbd1f830d458742462ba6177767ef85a56f143a45c1a1c53fdc09f38"
+    },
+    {
+      "path": "packages/game/src/scene/shadowMapScheduling.ts",
+      "previousSha256": "9014474edf845e164ea73da1acf32e1add36fbd1e17af49ebb89812a08cd3ce2",
+      "currentSha256": "e770554eb82a83d2e516183c871443d30074f6664ff0906a86a64a7c2e5b215b"
+    },
+    {
+      "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
+      "previousSha256": "f124f3c4d35ac4636272a234863e63f4dfd4b9e9baf2c8517b03833f252e1448",
+      "currentSha256": "d80046f7fd599f1956db4e435831b435b0dab76c1c8b38733de6684c656f72e9"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
+      "previousSha256": "b9e5f68470b98913cefdc168f3356131ffeb67bcd1ec509e923f113418b270d0",
+      "currentSha256": "536d82a3ff1c9ee819d44474ae1d817541287a7a6ff6d40dc0246d53d0a5a51e"
+    },
+    {
+      "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
+      "currentSha256": "f9a3d2cd1d7cb8ca39cb93a0e7439e5efaae5ae30df0fece827e63ecd63fd1ae"
+    },
+    {
+      "path": "packages/game/src/entities/raisedBed/generatedPlantFieldLod.ts",
+      "currentSha256": "c8e763e890aca3461aec3ff37dcfd4b00036346834c6dae550ad7c8725de653e"
+    },
+    {
+      "path": "packages/game/src/entities/raisedBed/RaisedBedPlantShadowProxy.tsx",
+      "currentSha256": "db6dafdcc1e5c791bfb7aae30e2d74f491e08943cc9b818120b952b68ab9b35c"
+    }
+  ]
+}

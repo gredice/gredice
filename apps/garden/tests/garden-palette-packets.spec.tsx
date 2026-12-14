@@ -1675,6 +1675,12 @@ for (const [entityName, rain, sameChunk] of [
                         { timeout: 15_000 },
                     )
                     .toBe(batch);
+                // The detail worker runs independently of the packet compiler.
+                // Let it finish on the live clock before the time jump can
+                // expire its watchdog, then let the last fade finish below.
+                await page.evaluate(() =>
+                    window.gardenPaletteInteractionWitness?.waitForModelLevels(),
+                );
                 await page.clock.pauseAt(
                     await page.evaluate(() => Date.now() + 60_000),
                 );
@@ -1684,6 +1690,7 @@ for (const [entityName, rain, sameChunk] of [
                         const value = await read();
                         return value &&
                             value.receipts > 4 &&
+                            !value.lodFading &&
                             value.compiler.pendingJobs === 0 &&
                             value.pendingMeshes === 0
                             ? value.batch
@@ -1761,6 +1768,7 @@ for (const [entityName, rain, sameChunk] of [
                     expect(rainOverlays).toHaveLength(0);
                     expect(readback.rainOverlayDrawCount).toBe(0);
                     if (!activeDrop) {
+                        expect(readback.lodFading).toBe(false);
                         expect(readback.compiler.pendingJobs).toBe(0);
                         expect(readback.pendingMeshes).toBe(0);
                         expect(readback.paletteMeshes > 0).toBe(batch);

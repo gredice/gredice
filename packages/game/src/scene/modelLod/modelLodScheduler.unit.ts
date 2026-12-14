@@ -188,3 +188,31 @@ test('instanced shadow work coalesces through active fades with a hard limit on 
     job.dispose();
     assert.equal(scheduler.batchingProps(530, 460), false);
 });
+
+test('bed shadows can wait for camera quiet, queued views and the last transition', () => {
+    const { scheduler, camera, tick } = createScene();
+    let fade = false;
+    assert.equal(scheduler.settling, false);
+    const job = scheduler.subscribe({
+        kind: 'instances',
+        update() {
+            return fade;
+        },
+    });
+    assert.ok(scheduler.settling);
+    tick(16);
+    assert.equal(scheduler.settling, false);
+    camera.version++;
+    tick(16, 0, true);
+    assert.ok(scheduler.settling);
+    fade = true;
+    tick(120);
+    assert.ok(scheduler.settling);
+    fade = false;
+    tick(16);
+    assert.equal(scheduler.settling, false);
+    camera.version++;
+    tick(16);
+    job.dispose();
+    assert.equal(scheduler.settling, false);
+});

@@ -284,6 +284,7 @@ function PickableGroupContent({
         storeBlockInGardenBox,
     } = useEntityInteractionActions();
     const gameStateStore = useContext(GameStateContext);
+    const closeup = useGameState((state) => state.view === 'closeup');
     const camera = useThree((state) => state.camera);
     const gl = useThree((state) => state.gl);
     const getThree = useThree((state) => state.get);
@@ -404,7 +405,7 @@ function PickableGroupContent({
             previousStackPosition.current.x !== stack.position.x ||
             previousStackPosition.current.z !== stack.position.z;
 
-        if (hasStackPositionChanged) {
+        if (hasStackPositionChanged || (closeup && wasPreviewTarget.current)) {
             dragSpringsApi.set({ internalPosition: [0, 0, 0], scale: 1 });
             setIsBlocked(false);
             setIsOverRecycler(false);
@@ -414,7 +415,7 @@ function PickableGroupContent({
             x: stack.position.x,
             z: stack.position.z,
         };
-    }, [dragSpringsApi, stack.position.x, stack.position.z]);
+    }, [closeup, dragSpringsApi, stack.position.x, stack.position.z]);
 
     useEffect(() => {
         if (isPreviewSource) {
@@ -465,13 +466,15 @@ function PickableGroupContent({
         setStationaryPickupOutlineTarget,
     ]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
+        if (closeup) return;
         return () => {
             const session = pointerSession.current;
             if (!session) {
                 return;
             }
 
+            pointerSession.current = null;
             if (session.hintTimer) {
                 window.clearTimeout(session.hintTimer);
             }
@@ -481,10 +484,16 @@ function PickableGroupContent({
             stopDragAutopan(session);
             pointerSessionCleanup.current?.();
             pointerSessionCleanup.current = null;
+            setPickupOutlineVisible(false);
+            // The hint lifts the block before activation. A retained group
+            // will no longer get pointerup to put it back.
+            dragSpringsApi.set({ internalPosition: [0, 0, 0], scale: 1 });
             if (!session.activated) {
                 return;
             }
 
+            setIsBlocked(false);
+            setIsOverRecycler(false);
             // The drag cannot finish without this group, so let go of the
             // block: a pickup left in the store blocks hover, rotation and
             // every later pickup.
@@ -495,14 +504,14 @@ function PickableGroupContent({
             gameState?.clearPickupSelectionTargets();
             gameState?.setItemsHudDropTargetActive(false);
         };
-    }, [gameStateStore, stopDragAutopan]);
+    }, [closeup, gameStateStore, dragSpringsApi, stopDragAutopan]);
 
     // Pomakni in the options pop-up hands its pointer to this group, which
     // starts the pickup synchronously inside the button's pointerdown (D18).
     // Proxies stay out: the first receiver for a block id wins, and a sheep
     // would lift instead of its fold.
     useEffect(() => {
-        if (!gameStateStore || noControl || blockProxy) {
+        if (!gameStateStore || noControl || blockProxy || closeup) {
             return;
         }
 
@@ -512,7 +521,7 @@ function PickableGroupContent({
                 ({ blockId, pointer }) =>
                     startMenuMoveRef.current?.(blockId, pointer) ?? false,
             );
-    }, [blockProxy, gameStateStore, noControl]);
+    }, [blockProxy, closeup, gameStateStore, noControl]);
 
     function getMovingSegments(
         garden: CurrentGarden | null | undefined = getCurrentGarden(),
@@ -1624,7 +1633,7 @@ function PickableGroupContent({
     }
 
     useBlockInteractionTargetRegistration(
-        noControl ? undefined : interactionTargetKey,
+        noControl || closeup ? undefined : interactionTargetKey,
         {
             block,
             blockIndex,
@@ -1724,9 +1733,9 @@ function PickableGroupContent({
             name={isEditingTarget ? editingOutlineObjectName : ''}
             position={dragPosition}
             scale={dragSprings.scale}
-            onPointerEnter={handlePickupPointerEnter}
-            onPointerDown={handlePointerDown}
-            onClick={handleClick}
+            onPointerEnter={closeup ? undefined : handlePickupPointerEnter}
+            onPointerDown={closeup ? undefined : handlePointerDown}
+            onClick={closeup ? undefined : handleClick}
         >
             {blockedIndicator}
             {pickupOutlineContent}

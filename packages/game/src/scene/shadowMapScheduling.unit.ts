@@ -367,6 +367,36 @@ describe('shadow refresh on the existing reveal confirmation frame', () => {
 });
 
 describe('displayed garden placement shadows', () => {
+    it('separates cosmetic taps from real changes without hiding an overlapping edit', () => {
+        const animations = {
+            tapped: { sourceBlockId: 'original', kind: 'tap' },
+            moved: { sourceBlockId: 'moved', kind: 'land' },
+            picked: { sourceBlockId: 'picked', kind: 'pickup' },
+            placed: { sourceBlockId: 'placed' },
+        } as const;
+        const current = new Set(['original', 'moved', 'picked', 'placed']);
+        assert.equal(countDisplayedPlacementAnimations(animations, current), 3);
+        assert.equal(
+            countDisplayedPlacementAnimations(animations, current, 'tap'),
+            1,
+        );
+        assert.equal(
+            countDisplayedPlacementAnimations(
+                animations,
+                new Set(['original']),
+            ),
+            0,
+        );
+        assert.equal(
+            countDisplayedPlacementAnimations(
+                animations,
+                new Set(['placed']),
+                'tap',
+            ),
+            0,
+        );
+    });
+
     it('matches either placement ID and excludes placements in the outgoing garden', () => {
         const animations = {
             saved: { sourceBlockId: 'optimistic' },

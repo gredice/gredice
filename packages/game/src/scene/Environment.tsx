@@ -682,7 +682,18 @@ export function Environment({
         (state) => state.closeupCameraSettled,
     );
     const isGroundView = view === 'closeup' || closeupCameraActive;
-    const closeupBlockId = useGameState((state) => state.closeupBlock?.id);
+    const closeupBlock = useGameState((state) => state.closeupBlock);
+    const tapping = useGameState(
+        (state) =>
+            countDisplayedPlacementAnimations(
+                state.blockPlacementDropAnimations,
+                displayedBlocks,
+                'tap',
+            ) > 0,
+    );
+    const bedCameraMoving =
+        closeupBlock?.name === 'Raised_Bed' &&
+        (view === 'closeup' ? !closeupCameraSettled : closeupCameraActive);
     const pickupBlockId = useGameState((state) => state.pickupBlock?.id);
     const winterMode = useGameState((state) => state.winterMode);
     const activePlacementCount = useGameState((state) =>
@@ -905,7 +916,11 @@ export function Environment({
     );
     const shadowGeometryKey = [
         `garden:${gardenShadowSignature}`,
-        `view:${view}:${closeupBlockId ?? ''}`,
+        // The bed camera keeps the same scene. Plant shadow proxies signal
+        // their own changes when the focused mesh actually commits.
+        view === 'closeup' && closeupBlock?.name !== 'Raised_Bed'
+            ? `view:${closeupBlock?.id ?? ''}`
+            : '',
         `pickup:${pickupBlockId ?? ''}`,
         `winter:${winterMode}`,
         `canopy:${canopyShadowKey}`,
@@ -956,6 +971,8 @@ export function Environment({
             />
             <ShadowMapController
                 activePlacementCount={activePlacementCount}
+                bedCameraMoving={bedCameraMoving}
+                tapping={tapping}
                 directionalLightRef={directionalLightRef}
                 enabled={qualityProfile.shadows}
                 geometryKey={shadowGeometryKey}

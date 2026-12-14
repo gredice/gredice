@@ -103,7 +103,6 @@ function EntityFactoryComponent({
     noRenderInView,
     ...rest
 }: EntityFactoryComponentProps) {
-    const view = useGameState((state) => state.view);
     const debugVisible = useGameState(
         (state) => state.entityRenderModeDebugVisible,
     );
@@ -142,7 +141,10 @@ function EntityFactoryComponent({
         </LocalSnowCoverBoundary>
     );
 
-    if (noControl || view === 'closeup') {
+    // Keep the visual subtree attached across bed transitions. The controls
+    // remove their handlers in close-up, without rebuilding every mesh,
+    // placement group, shadow caster and GPU buffer on the first frame.
+    if (noControl) {
         return (
             <>
                 {debugOverlay}
