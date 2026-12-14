@@ -1,8 +1,7 @@
-import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
-import type { AutumnPartLeafSurface } from './autumnLeafSurfaces';
+import { Matrix3, Matrix4, Vector3 } from 'three';
+import type { AutumnLeafSurface } from './autumnLeafSurfaces';
 
 const up = new Vector3(0, 1, 0);
-const identity = new Quaternion();
 
 /** Matrix input follows the live rendered part. Neither block placement nor
  * node/root transforms are reapplied by the leaf renderer.
@@ -10,7 +9,7 @@ const identity = new Quaternion();
 export function createAutumnPartLeafInstanceMatrix(
     batchRootWorld: Matrix4,
     renderedPartWorld: Matrix4,
-    surface: AutumnPartLeafSurface,
+    surface: AutumnLeafSurface,
 ) {
     const normal = up
         .clone()
@@ -19,16 +18,15 @@ export function createAutumnPartLeafInstanceMatrix(
     if (!normal.toArray().every(Number.isFinite) || normal.y <= 0.2)
         return null;
     const [x, y, z] = surface.position;
-    const scale = surface.scale ?? 0.45;
-    const localAnchor = new Matrix4().compose(
-        new Vector3(x, y + 0.006, z),
-        identity,
-        new Vector3(scale, scale, scale),
-    );
+    // Scale affects where the anchor sits on the model, but leaves keep
+    // their world size even on scaled parts such as the bench slats.
+    const anchor = new Vector3(x, y + 0.006, z).applyMatrix4(renderedPartWorld);
+    const leafWorld = new Matrix4()
+        .extractRotation(renderedPartWorld)
+        .setPosition(anchor);
     const matrix = new Matrix4()
         .copy(batchRootWorld)
         .invert()
-        .multiply(renderedPartWorld)
-        .multiply(localAnchor);
+        .multiply(leafWorld);
     return matrix.elements.every(Number.isFinite) ? matrix : null;
 }

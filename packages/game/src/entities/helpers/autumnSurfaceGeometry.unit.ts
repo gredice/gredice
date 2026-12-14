@@ -6,7 +6,6 @@ import { Vector3 } from 'three';
 import { createAutumnLeafClusterGeometry } from '../../scene/autumnLeafClusterGeometry';
 import {
     type AutumnLeafSurface,
-    type AutumnPartLeafSurface,
     autumnLeafSurfaces,
     autumnPartLeafSurfaces,
 } from './autumnLeafSurfaces';
@@ -32,6 +31,7 @@ function exportedTriangles(
     asset: string,
     nodeName: string,
     scale = new Vector3(1, 1, 1),
+    offsetY = 0,
 ) {
     const file = readFileSync(
         resolve(
@@ -79,9 +79,10 @@ function exportedTriangles(
     const node = document.nodes.find((entry) => entry.name === nodeName);
     assert(node?.mesh !== undefined, `${asset}:${nodeName}`);
     const triangles: Triangle[] = [];
+    const offsetVector = new Vector3(0, offsetY, 0);
     for (const primitive of document.meshes[node.mesh].primitives) {
         const positions = read(primitive.attributes.POSITION).map(([x, y, z]) =>
-            new Vector3(x, y, z).multiply(scale),
+            new Vector3(x, y, z).multiply(scale).add(offsetVector),
         );
         const indices = read(primitive.indices).map(([index]) => index);
         for (let i = 0; i < indices.length; i += 3)
@@ -121,10 +122,13 @@ function upwardFaceAt(x: number, z: number, triangles: Triangle[]) {
 function assertFootprint(
     asset: string,
     node: string,
-    surface: AutumnLeafSurface | AutumnPartLeafSurface,
+    surface: AutumnLeafSurface,
     triangles: Triangle[],
+    partScale = 1,
 ) {
-    for (const variant of [0, 1]) {
+    for (const variant of surface.variant === undefined
+        ? [0, 1]
+        : [surface.variant]) {
         const geometry = createAutumnLeafClusterGeometry(
             surface.gradientX ?? 0,
             surface.gradientZ ?? 0,
@@ -134,9 +138,8 @@ function assertFootprint(
         for (let index = 0; index < positions.count; index++) {
             const vertex = new Vector3()
                 .fromBufferAttribute(positions, index)
-                .multiplyScalar(
-                    'scale' in surface ? (surface.scale ?? 0.45) : 0.45,
-                )
+                // Compare a world-sized leaf to the part's local triangles.
+                .divideScalar(partScale)
                 .add(new Vector3(...surface.position))
                 .add(new Vector3(0, 0.006, 0));
             const faceY = upwardFaceAt(vertex.x, vertex.z, triangles);
@@ -157,6 +160,19 @@ function assertFootprint(
     }
 }
 
+test('full-size leaves fit the stool, gift box, fence post and raised-bed rims', () => {
+    for (const [asset, node, name, offsetY] of [
+        ['Stool', 'Stool', 'Stool', 1],
+        ['GiftBox', 'GiftBox_Box', 'GiftBox_RedWhite', 0.25],
+        ['Fence', 'Fence Solo', 'Fence', 1],
+        ['RaisedBed', 'Raised Bed U', 'Raised_Bed', 1],
+    ] as const) {
+        const triangles = exportedTriangles(asset, node, undefined, offsetY);
+        for (const surface of autumnLeafSurfaces[name])
+            assertFootprint(asset, node, surface, triangles);
+    }
+});
+
 test('both cluster variants fit the exported medium-stone top', () => {
     const stone = exportedTriangles(
         'StoneMedium',
@@ -167,7 +183,7 @@ test('both cluster variants fit the exported medium-stone top', () => {
         assertFootprint('StoneMedium', 'Stone Medium', surface, stone);
 });
 
-test('both cluster variants fit the exported exposed bench, table, closed-lid and large-stone faces', () => {
+test('full-size leaves fit the exported bench, table, closed lid, gates and large stone', () => {
     for (const node of [
         'WoodenBench_SeatSlatFront',
         'WoodenBench_SeatSlatCenter',
@@ -175,7 +191,7 @@ test('both cluster variants fit the exported exposed bench, table, closed-lid an
     ]) {
         const triangles = exportedTriangles('WoodenBench', node);
         for (const surface of autumnPartLeafSurfaces[node])
-            assertFootprint('WoodenBench', node, surface, triangles);
+            assertFootprint('WoodenBench', node, surface, triangles, 0.52);
     }
     for (const [asset, node] of [
         ['OutletDisplayTable', 'OutletDisplayTable_TopPlanks'],
