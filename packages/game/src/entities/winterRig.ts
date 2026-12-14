@@ -33,7 +33,7 @@ export function createWinterRig(
         if (visitor) node.raycast = () => null;
         const part = node.name.slice(species.length + 1);
         parts.set(part, node);
-        if (!part.startsWith('Eye')) {
+        if (!part.startsWith('Eye') && !part.startsWith('Glint')) {
             const geometry = winterAnimalGeometry(
                 node.geometry,
                 species,
@@ -54,6 +54,10 @@ export function createWinterRig(
         head = joint('Head'),
         eyeL = joint('EyeL'),
         eyeR = joint('EyeR');
+    // Each glint is a child of its eye, so it closes with it; a closed eye
+    // shows no glint.
+    const glintL = parts.get('GlintL'),
+        glintR = parts.get('GlintR');
     const left = joint('LegFL'),
         right = joint('LegFR');
     const backL = parts.get('LegBL'),
@@ -97,7 +101,9 @@ export function createWinterRig(
             0,
             1 - Math.abs((t % (owl ? 3.3 : 4.7)) - 2.4) / 0.115,
         );
-        eyeL.scale.y = eyeR.scale.y = 1 - 0.94 * Math.max(sleep, blink);
+        const closed = Math.max(sleep, blink);
+        eyeL.scale.y = eyeR.scale.y = 1 - 0.94 * closed;
+        if (glintL && glintR) glintL.visible = glintR.visible = closed < 0.5;
         const swing = moving ? Math.sin(stride) : 0;
         const sniff = Math.sin(3 * t) * 0.043;
         head.rotation.x = sniff;
@@ -114,7 +120,9 @@ export function createWinterRig(
             // planted diagonal pair and tuck the feet before settling.
             const strideDrop = stoat ? 0.007 : fox ? 0.012 : 0.016;
             body.position.y -= strideDrop * swing ** 2 * (1 - bound);
-            body.position.y -= (stoat ? 0.039 : 0.061) * fold ** 2;
+            // The stoat's short legs hardly shorten until they are well
+            // folded, so its hips follow later than the fox's.
+            body.position.y -= stoat ? 0.05 * fold ** 3 : 0.061 * fold ** 2;
             const lift = moving ? 0.04 * Math.cos(stride) : 0;
             left.position.y += Math.max(0, lift);
             backR.position.y += Math.max(0, lift);

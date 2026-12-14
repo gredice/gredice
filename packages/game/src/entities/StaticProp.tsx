@@ -16,7 +16,13 @@ type StaticPropPart = {
     snow: SnowMaterialOptions;
 };
 
-export type StaticPropModel = {
+type StaticPropParts =
+    | readonly StaticPropPart[]
+    | ((nodes: GLTFResult['nodes']) => readonly StaticPropPart[]);
+
+export type StaticPropModel<
+    Parts extends StaticPropParts = readonly StaticPropPart[],
+> = {
     name: string;
     asset: GameAssetName;
     disableSnowWithWeather?: boolean;
@@ -24,7 +30,7 @@ export type StaticPropModel = {
         stack: EntityInstanceProps['stack'],
         block: EntityInstanceProps['block'],
     ) => number;
-    parts: readonly StaticPropPart[];
+    parts: Parts;
 };
 
 export function StaticProp({
@@ -33,7 +39,7 @@ export function StaticProp({
     block,
     rotation,
     weatherDisabled,
-}: EntityInstanceProps & { model: StaticPropModel }) {
+}: EntityInstanceProps & { model: StaticPropModel<StaticPropParts> }) {
     const { materials, nodes } = useGameGLTF(model.asset);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const height = useStackHeight(stack, block);
@@ -43,6 +49,8 @@ export function StaticProp({
     const renderSnow =
         !model.disableSnowWithWeather || !(weatherDisabled || disableWeather);
     const y = height + (model.placementYOffset?.(stack, block) ?? 0);
+    const parts =
+        typeof model.parts === 'function' ? model.parts(nodes) : model.parts;
 
     return (
         <animated.group
@@ -50,7 +58,7 @@ export function StaticProp({
             position={stack.position.clone().setY(y)}
             rotation-y={animatedRotation?.to((_, value) => value)}
         >
-            {model.parts.map((part) => {
+            {parts.map((part) => {
                 const node = nodes[part.node];
                 return (
                     <WeatheredEntityPart

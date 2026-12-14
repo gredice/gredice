@@ -1,415 +1,521 @@
-"""Small winter visitors. The game animates each rigid part about its own pivot.
+"""Winter animals: the rig, palette, face and checks the eight species share.
 
-Use the kit in Blender space with forward = -Y. GLTF maps this to +Z.
-One vertex-coloured mesh per joint keeps the glint with the eye through
-a blink and lets every moving part share the same two materials.
+Each species has its own design module run by `party-animals.py`
+(`winterfox.py`, `winterstoat.py`, `winterroedeer.py`, `winterreindeer.py`,
+`winterrobin.py`, `winterowl.py`, `winterwoodpecker.py`, `winterpenguin.py`),
+built from the animal kit (`kit.py`). The modules are `FROM_SCRATCH`: the
+.blend is output only, so every run builds the whole rig in an empty file.
+
+Rig (`entities/winterRig.ts` poses it in code; there are no clips): every
+joint is a mesh node named `<Species>_<Joint>` whose origin is its pivot.
+`Body` is the root, `Head`, the legs, wings and tail hang from it, and the
+ears and eyes hang from the head. Each eye has a child `Glint<side>` node
+that holds only the glint, so it stays under 60 triangles and the model LOD
+leaves it whole. The code blinks by squashing the eye nodes along the up
+axis and hides the glints while an eye is shut.
+
+Design space is the rest pose: Blender world units, +Z up, feet on z = 0,
+facing -Y (glTF +Z), L nodes on +X.
+
+One vertex-coloured mesh per joint and two shared materials: the fur
+(`Material.Winter.Coat`, roughness 0.8) and the glossy eyes and glints
+(`Material.Winter.Eyes`, 0.35). A face's colour key becomes its vertex
+colour: the albedo of the on-screen colour in `COLOURS`, or of a role in
+`party_style` (the holiday red and gold of collars, scarves and bells).
 """
 
-from math import cos, sin, tau
+import math
 
+import bmesh
 import bpy
-import party_style as style
 from mathutils import Euler, Matrix, Vector
 
-from . import kit
+SIDES = (("L", 1.0), ("R", -1.0))  # L nodes are on +X
 
-INK = "ink_violet"
-SNOW = "rime_light"
-CREAM = "cream"
-GOLD = "holiday_gold"
-RED = "holiday_red"
-CARAMEL = "nut_caramel"
-BARK = "trunk"
-ORANGE = "carrot_orange"
-SIDES = ((1, "L"), (-1, "R"))
+# On-screen colours (GAME_ART.md, "Animals", "Colour and materials"), then
+# the coats the species share. A module passes its own extra colours.
+COLOURS = {
+    "cream": "#f2e0c0",
+    "white": "#f2ddbe",
+    "white_shade": "#e8d4b5",
+    "brown": "#c46c3a",
+    "slate": "#73708f",
+    "pink": "#f59a92",  # inner ear and blush
+    "horn": "#efbd62",
+    "hoof": "#8e6f80",
+    "ink": "#5c4590",
+    "glint": "#fff4dc",
+    "tan": "#e39c44",  # the dog's fur
+    "orange": "#ee6c2b",  # the fox's coat and the robin's breast
+    "beak": "#f08a2c",  # the chicken's beak and feet
+}
+MATERIALS = (("Coat", 0.8), ("Eyes", 0.35))
+LOD_MIN_TRIANGLES = 60  # scene/modelLodGeometries.ts leaves smaller meshes whole
+FOOTPRINT = 0.45  # half the 0.9 hitbox of a winter animal
 
 
-class Visitor:
-    def __init__(self, species):
+class Rig:
+    """The joints of one animal: a `kit.Part` and a pivot per mesh node."""
+
+    def __init__(self, kit, party_style, species, colours=None):
+        self.kit = kit
+        self.style = party_style
         self.species = species
-        self.joints = {}
-        self.body = self.joint("Body", (0, 0, 0), None)
+        self.prefix = species + "_"
+        self.colours = {**COLOURS, **(colours or {})}
+        self.parts = {}
+        self.pivots = {}
+        self.parents = {}
+        self.gloss = set()
+        self.body = self.joint("Body", (0.0, 0.0, 0.0), None)
 
-    def joint(self, name, pivot, parent="Body"):
-        part = kit.Part(self.species + "_" + name)
-        self.joints[name] = (Vector(pivot), parent, part)
-        return part
+    def joint(self, name, pivot=None, parent="Body", gloss=False):
+        """A new mesh node under `parent`. `pivot` (design space) may be
+        set later with `place`, for a node whose origin a builder finds
+        (an eye's centre)."""
+        if name in self.parts:
+            raise RuntimeError(f"{self.prefix}{name} exists already")
+        self.parts[name] = self.kit.Part(self.prefix + name)
+        self.parents[name] = parent
+        if pivot is not None:
+            self.pivots[name] = Vector(pivot)
+        if gloss:
+            self.gloss.add(name)
+        return self.parts[name]
 
-    def eyes(self, x, y, z, width, height, owl=False):
-        for s, suffix in SIDES:
-            center = (s * x, y, z)
-            eye = self.joint("Eye" + suffix, center, "Head")
-            if owl:
-                egg(
-                    eye,
-                    GOLD,
-                    (s * x, y + 0.014, z),
-                    (width * 0.72, 0.033, height * 0.71),
-                )
-            egg(eye, INK, center, (width * 0.50, 0.031, height * 0.50), res=4)
-            radius = max(0.012, 0.207 * width)
-            egg(
-                eye,
-                CREAM,
-                (s * x - 0.115 * width, y - 0.028, z + height * 0.165),
-                (radius, 0.010, radius * 1.1),
-                res=3,
-            )
+    def place(self, name, pivot):
+        self.pivots[name] = Vector(pivot)
+
+    def frame(self, name):
+        """The joint's pivot as a design-space matrix, for the kit's limb
+        builders (`pivot_leg`, `pivot_foot`)."""
+        return Matrix.Translation(self.pivots[name])
+
+    def surface(self, *names):
+        """One ray target of one or more joints, for details laid on them."""
+        merged = self.kit.Part()
+        for name in names:
+            merged.extend(self.parts[name])
+        return self.kit.Surface(merged)
+
+    def albedo(self, key):
+        if key in self.colours:
+            return self.style.screen_to_albedo(self.colours[key])
+        return self.style.seasonal_role_albedo(key)[0]
 
     def finish(self):
-        mats = []
-        for suffix, roughness in (("Coat", 0.62), ("Eyes", 0.35)):
-            mat = bpy.data.materials.new("Material.Winter." + suffix)
-            shader = style.principled(mat)
-            style.set_surface(mat, roughness)
-            color = mat.node_tree.nodes.new("ShaderNodeVertexColor")
-            color.layer_name = "Color"
-            mat.node_tree.links.new(color.outputs["Color"], shader.inputs["Base Color"])
-            mats.append(mat)
+        """Write every joint as a mesh node of an empty file."""
+        kit, style = self.kit, self.style
+        if any(o.name.startswith(self.prefix) for o in bpy.data.objects):
+            raise RuntimeError(f"{self.species}: the file is not empty; the build starts from nothing")
+        materials = {}
+        for suffix, roughness in MATERIALS:
+            material = bpy.data.materials.new("Material.Winter." + suffix)
+            shader = style.principled(material)
+            style.set_surface(material, roughness)
+            colour = material.node_tree.nodes.new("ShaderNodeVertexColor")
+            colour.layer_name = "Color"
+            material.node_tree.links.new(colour.outputs["Color"], shader.inputs["Base Color"])
+            materials[suffix] = material
         objects = {}
-        for name, (position, parent, part) in self.joints.items():
-            vertices = [v - position for v in part.verts]
+        for name, part in self.parts.items():
+            if not part.verts:
+                raise RuntimeError(f"{part.name} has no geometry")
+            if name not in self.pivots:
+                raise RuntimeError(f"{part.name} has no pivot")
+            pivot = self.pivots[name]
+            shades = [(*self.albedo(key), 1.0) for key in part.materials]
             mesh = bpy.data.meshes.new(part.name)
-            mesh.from_pydata(vertices, [], [f for f, _ in part.faces])
-            mesh.materials.append(mats[int(name.startswith("Eye"))])
-            colors = mesh.color_attributes.new(
-                name="Color", type="FLOAT_COLOR", domain="CORNER"
-            )
-            shades = [
-                (*style.seasonal_role_albedo(role)[0], 1) for role in part.materials
-            ]
-            for face, (_, slot) in zip(mesh.polygons, part.faces, strict=True):
-                face.use_smooth = True
-                for index in face.loop_indices:
-                    colors.data[index].color = shades[slot]
-            mesh.update()
+            bm = bmesh.new()
+            layer = bm.loops.layers.float_color.new("Color")
+            verts = [bm.verts.new(v - pivot) for v in part.verts]
+            for face, slot in part.faces:
+                try:
+                    f = bm.faces.new([verts[i] for i in face])
+                except ValueError:
+                    continue
+                f.smooth = True
+                for loop in f.loops:
+                    loop[layer] = shades[slot]
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+            bm.normal_update()
+            bm.to_mesh(mesh)
+            bm.free()
+            mesh.materials.append(materials["Eyes" if name in self.gloss else "Coat"])
+            mesh.color_attributes.active_color = mesh.color_attributes["Color"]
+            mesh.color_attributes.render_color_index = mesh.color_attributes.active_color_index
             obj = bpy.data.objects.new(part.name, mesh)
-            bpy.context.collection.objects.link(obj)
+            bpy.context.scene.collection.objects.link(obj)
+            parent = self.parents[name]
             if parent:
                 obj.parent = objects[parent]
-                obj.location = position - self.joints[parent][0]
+                obj.location = pivot - self.pivots[parent]
             else:
-                obj.location = position
+                obj.location = pivot
             objects[name] = obj
+            kit.REBUILT.add(obj.name)
         bpy.context.view_layer.update()
-        coords = [v for _, _, p in self.joints.values() for v in p.verts]
-        assert abs(min(v.z for v in coords)) < 1e-5, self.species
-        assert max(max(abs(v.x), abs(v.y)) for v in coords) <= 0.45, self.species
-        print(
-            self.species,
-            len(objects),
-            "joints,",
-            sum(p.triangles() for _, _, p in self.joints.values()),
-            "triangles,",
-            round(max(v.z for v in coords), 4),
-            "height",
-        )
+        coords = [v for part in self.parts.values() for v in part.verts]
+        lowest = min(v.z for v in coords)
+        reach = max(max(abs(v.x), abs(v.y)) for v in coords)
+        if abs(lowest) > 1e-5:
+            raise RuntimeError(f"{self.species}: the lowest point is at z {lowest:+.5f}, not on the ground")
+        if reach > FOOTPRINT:
+            raise RuntimeError(f"{self.species}: reaches {reach:.4f} from the middle, past the {FOOTPRINT} footprint")
+        return objects
 
 
-def egg(part, role, center, radii, rot=(0, 0, 0), res=4, **options):
-    frame = Matrix.Translation(center) @ Euler(rot).to_matrix().to_4x4()
-    kit.blob(part, role, center, *radii, frame=frame, res=res, **options)
+# ------------------------------------------------------------------ builders
+def egg(kit, part, role, centre, radii, rot=(0.0, 0.0, 0.0), res=4, **options):
+    """`kit.blob` turned by the Euler angles `rot` about its centre."""
+    frame = Matrix.Translation(Vector(centre)) @ Euler(rot).to_matrix().to_4x4()
+    return kit.blob(part, role, centre, *radii, frame=frame, res=res, **options)
 
 
-def limb(part, role, start, end, r0, r1=None):
-    kit.capsule(part, role, start, r0, end, r0 if r1 is None else r1, segments=8, arc=2)
+def outside(core, at, sx=1.0, distance=0.5):
+    """A point outside the head on the line from `core` through `at`. A pad
+    cast from there lands on whatever is on top (a face decal), where one
+    cast from `core` lands on the skull under it."""
+    core, at = Vector((sx * core[0], core[1], core[2])), Vector((sx * at[0], at[1], at[2]))
+    return at + (at - core).normalized() * distance
 
 
-def collar(part, role, center, radius, width):
-    ring = []
-    for j in range(20):
-        a = tau * j / 20
-        for k in range(8):
-            b = tau * k / 8
-            r = radius + width * cos(b)
-            ring.append(
-                Vector(center) + Vector((r * cos(a), r * sin(a), width * sin(b)))
-            )
-    faces = []
-    for j in range(20):
-        for k in range(8):
-            left = 8 * j
-            right = 8 * ((j + 1) % 20)
-            nxt = (k + 1) % 8
-            faces.append((left + k, right + k, right + nxt, left + nxt))
-    part.add(ring, faces, role)
+def eyes(rig, surface, core, at, height, width, glint, head="Head", role="ink", pupil=None, dome=0.02,
+         segments=14, glint_segments=9, glint_raise=0.17, glint_side=0.12, on_top=False):
+    """Both eyes as `kit.eye` pads on `surface` (the head, with whatever
+    marking the eyes lie on), each in its own `Eye<side>` joint whose pivot
+    is the eye's centre, with the glint alone in a child `Glint<side>`
+    joint. `at` is the left eye's target; the right eye mirrors it. `pupil`
+    is (role, height fraction, width fraction, raise fraction) for an ink
+    pupil on a coloured iris (`role` is then the iris). `on_top` casts the
+    eye from outside the head, for an eye that lies on a face decal.
+    Returns the left eye's centre and normal."""
+    kit = rig.kit
+    out = None
+    for suffix, sx in SIDES:
+        eye = rig.joint("Eye" + suffix, None, head, gloss=True)
+        shine = rig.joint("Glint" + suffix, None, "Eye" + suffix, gloss=True)
+        target = Vector((sx * at[0], at[1], at[2]))
+        spec = (eye, pupil[0], pupil[1], pupil[2], pupil[3]) if pupil else None
+        origin = outside(core, at, sx) if on_top else Vector((sx * core[0], core[1], core[2]))
+        centre, normal = kit.eye(eye, shine, surface, origin, target, height,
+                                 width, role, "glint", glint_size=glint, dome=dome, segments=segments, pupil=spec,
+                                 glint_segments=glint_segments, glint_raise=glint_raise, glint_side=glint_side)
+        rig.place("Eye" + suffix, centre)
+        rig.place("Glint" + suffix, sum(shine.verts, Vector()) / len(shine.verts))
+        out = out or (centre, normal)
+    return out
 
 
-def woodland(rig):
-    fox = rig.species == "WinterFox"
-    stoat = rig.species == "WinterStoat"
-    stag = rig.species == "WinterReindeer"
-    low = fox or stoat
-    coat = "autumn_orange" if fox else SNOW if stoat else BARK if stag else CARAMEL
-    body = rig.body
-    h = 0.175 if stoat else 0.211 if fox else 0.385
-    z = 0.31 if stoat else 0.377 if fox else 0.665
-    width = 0.119 if stoat else 0.158 if fox else 0.172
-    egg(
-        body,
-        coat,
-        (0, 0.043, h),
-        (width, 0.237, 0.105 if stoat else 0.148 if fox else 0.186),
-        ex=0.87,
-        ey=0.9,
-        ez=(0.65, 0.9),
-        taper={"y": ("x", 0.08)},
-        res=6,
-    )
-    if not low:
-        limb(body, coat, (0, -0.086, h + 0.027), (0, -0.156, z - 0.068), 0.134, 0.115)
-    elif fox:
-        egg(body, CREAM, (0, -0.109, h + 0.005), (0.113, 0.097, 0.123))
-    head = rig.joint("Head", (0, -0.123, z - 0.066), "Body")
-    half = 0.163 if stoat else 0.209 if fox else 0.201
-    egg(
-        head,
-        coat,
-        (0, -0.174, z),
-        (half, 0.158, 0.15 if stoat else 0.18),
-        ex=0.87,
-        ez=0.89,
-        res=6,
-    )
-    if fox:
-        for s, _ in SIDES:
-            egg(
-                head,
-                CREAM,
-                (s * 0.117, -0.275, z - 0.062),
-                (0.101, 0.046, 0.054),
-                (0, -s * 0.3, 0),
-            )
-    egg(
-        head,
-        CREAM,
-        (0, -0.304, z - 0.055),
-        (0.091 if stoat else 0.119, 0.089, 0.073),
-        ez=0.85,
-    )
-    egg(head, INK, (0, -0.385, z - 0.029), (0.041, 0.032, 0.031), ez=0.82)
-    rig.eyes(
-        0.078 if stoat else 0.098,
-        -0.311,
-        z + 0.028,
-        0.075 if stoat else 0.082,
-        0.102 if stoat else 0.112,
-    )
-    for s, suffix in SIDES:
-        for prefix, y in (("F", -0.104), ("B", 0.19)):
-            x = s * (0.069 if stoat else 0.095)
-            leg = rig.joint("Leg" + prefix + suffix, (x, y, h))
-            limb(
-                leg,
-                coat,
-                (x, y, h),
-                (x, y, 0.052),
-                0.049 if stoat else 0.067,
-                0.037 if stoat else 0.047,
-            )
-            egg(
-                leg,
-                CREAM if stoat else "conker",
-                (x, y - 0.012, 0.045),
-                (0.047 if stoat else 0.056, 0.067, 0.045),
-                ez=(0.65, 0.93),
-            )
-        base = (s * half * 0.57, -0.15, z + 0.088)
-        ear = rig.joint("Ear" + suffix, base, "Head")
-        if fox:
-            limb(ear, coat, base, (s * 0.18, -0.116, z + 0.278), 0.088, 0.016)
-            egg(
-                ear,
-                "blossom_pink",
-                (s * 0.14, -0.199, z + 0.17),
-                (0.039, 0.021, 0.074),
-                (0, s * 0.32, 0),
-            )
-        elif stoat:
-            egg(ear, coat, (s * 0.129, -0.15, z + 0.112), (0.058, 0.041, 0.065))
-            egg(
-                ear,
-                "blossom_pink",
-                (s * 0.136, -0.183, z + 0.121),
-                (0.035, 0.017, 0.041),
-            )
-        else:
-            egg(
-                ear,
-                coat,
-                (s * 0.205, -0.149, z + 0.117),
-                (0.073, 0.061, 0.14),
-                (0, s * 0.932, 0),
-            )
-            egg(
-                ear,
-                CREAM,
-                (s * 0.211, -0.19, z + 0.129),
-                (0.047, 0.031, 0.102),
-                (0, s * 0.932, 0),
-            )
-            if stag:
-                fork = (s * 0.218, -0.122, z + 0.25)
-                limb(
-                    head,
-                    "nut_caramel",
-                    (s * 0.092, -0.14, z + 0.112),
-                    fork,
-                    0.039,
-                    0.032,
-                )
-                for dx, dz in ((-0.034, 0.137), (0.104, 0.071)):
-                    limb(
-                        head,
-                        "nut_caramel",
-                        fork,
-                        (s * (0.218 + dx), -0.12, z + 0.25 + dz),
-                        0.031,
-                        0.02,
-                    )
-            else:
-                for j in range(3):
-                    egg(
-                        body,
-                        CREAM,
-                        (s * (0.137 - 0.008 * j), 0.025 + 0.065 * j, h + 0.098),
-                        (0.03, 0.032, 0.027),
-                        res=3,
-                    )
-    if stag:
-        collar(body, RED, (0, -0.122, 0.511), 0.131, 0.031)
-        egg(body, GOLD, (0, -0.285, 0.48), (0.056, 0.05, 0.058))
-    tail = rig.joint("Tail", (0, 0.227, h))
-    if low:
-        radius = 0.042 if stoat else 0.094
-        fork = (0.207, 0.323, h + 0.084)
-        limb(tail, coat, (0, 0.225, h), fork, radius * 0.62, radius)
-        limb(
-            tail, INK if stoat else SNOW, fork, (0.363, 0.247, h + 0.232), radius, 0.029
-        )
+def blush(rig, part, surface, core, at, height, width, role="pink", segments=10, on_top=False):
+    """A blush oval below and outside each eye (`at` is the left one);
+    `on_top` as for `eyes`."""
+    for _, sx in SIDES:
+        origin = outside(core, at, sx) if on_top else Vector((sx * core[0], core[1], core[2]))
+        rig.kit.blush(part, role, surface, origin, Vector((sx * at[0], at[1], at[2])), height, width,
+                      segments=segments)
+
+
+def hull(kit, surfaces, origin, axis, half, rows=8, segments=32):
+    """A guide tube round several overlapping forms (a head on a body): for
+    `kit.band_decal`, which casts from the axis and would stop at the first
+    surface. Every ring point is the farthest hit among `surfaces`."""
+    o, ax = Vector(origin), Vector(axis).normalized()
+    e1 = ax.orthogonal().normalized()
+    e2 = ax.cross(e1).normalized()
+    part = kit.Part()
+    verts, faces = [], []
+    for r in range(rows + 1):
+        start = o + ax * (half * (2.0 * r / rows - 1.0))
+        for j in range(segments):
+            a = 2 * math.pi * j / segments
+            d = e1 * math.cos(a) + e2 * math.sin(a)
+            reach = 0.0
+            for surface in surfaces:
+                # walk out through every layer of this surface
+                at = start
+                for _ in range(6):
+                    hit, _ = surface.hit(at, d)
+                    if hit is None:
+                        break
+                    reach = max(reach, (hit - start).length)
+                    at = hit + d * 1e-4
+            verts.append(start + d * reach)
+    for r in range(rows):
+        for j in range(segments):
+            a, b = r * segments + j, r * segments + (j + 1) % segments
+            faces.append([a, b, b + segments, a + segments])
+    part.add(verts, faces, "guide")
+    return part
+
+
+def toe_sections(scale, reach):
+    """`sections` for `kit.paw_profile`, like `kit.PAW_TOE`: the sole is
+    `scale` times as long as it is wide and reaches `reach` forward, and
+    the top ring stays round on the leg."""
+    return [(1.0, 1.0 + (scale - 1.0) * f, -reach * f) for f in (1.0, 1.0, 0.87, 0.6, 0.3, 0.1, 0.0)]
+
+
+def paw(rig, name, coat, sock, radius, top_radius, foot_radius, foot_height, bottom=0.052, toe=(1.18, 0.03),
+        segments=10):
+    """A leg and a mitten paw in the joint's own frame (`kit.pivot_leg`,
+    `kit.pivot_foot` with `paw_profile`): the top sphere is centred on the
+    hip pivot, the paw is revolved about the leg and reaches a toe forward
+    (`toe`: sole length to width, forward reach)."""
+    kit, part, pivot = rig.kit, rig.parts[name], rig.frame(name)
+    hip = rig.pivots[name].z
+    kit.pivot_leg(part, coat, pivot, radius, hip - bottom, arc=1, top_radius=top_radius, segments=segments)
+    neck = radius + (top_radius - radius) * (foot_height - bottom) / (hip - bottom)
+    kit.pivot_foot(part, sock, pivot, 0.0, -hip, kit.paw_profile(foot_radius, foot_height, neck),
+                   segments=segments, sections=toe_sections(*toe))
+
+
+def hoof(rig, name, coat, radius, top_radius, hoof_radius, hoof_height, bottom=0.052, bevel=0.02):
+    """A leg on a chunky hoof (`kit.hoof_profile` with `HOOF_RINGS`)."""
+    kit, part, pivot = rig.kit, rig.parts[name], rig.frame(name)
+    hip = rig.pivots[name].z
+    kit.pivot_leg(part, coat, pivot, radius, hip - bottom, arc=1, top_radius=top_radius)
+    neck = radius + (top_radius - radius) * (hoof_height - bottom) / (hip - bottom)
+    kit.pivot_foot_rings(part, "hoof", pivot, 0.0, -hip, kit.hoof_profile(hoof_radius, hoof_height, neck, bevel),
+                         kit.HOOF_RINGS)
+
+
+def bird_foot(rig, name, role, leg_radius, radius, height, reach, spread=1.0, lobes=0.0, leg_role=None, segments=10):
+    """A bird's short leg and foot in the leg joint's frame.
+
+    The leg is a stub from the pivot inside the body. The foot is revolved
+    about it (`kit.pivot_foot`): a low pad whose sole reaches `reach`
+    forward of the leg and is `spread` times as wide as it is at the heel.
+    `lobes` scallops the front into three toes, for a foot big enough to
+    keep every toe 0.03 game units wide."""
+    kit, part, pivot = rig.kit, rig.parts[name], rig.frame(name)
+    hip = rig.pivots[name].z
+    bottom = max(height * 0.6, leg_radius + 0.006)  # the leg's end stays inside the foot
+    kit.pivot_leg(part, leg_role or role, pivot, leg_radius, hip - bottom, arc=1, segments=segments)
+    profile = [(0.0, 0.0), (radius * 0.7, 0.0), (radius, height * 0.22), (radius * 0.96, height * 0.5),
+               (radius * 0.8, height * 0.82), (leg_radius, height)]
+    sections = []
+    for k, (_, z) in enumerate(profile):
+        f = max(0.0, 1.0 - z / height) ** 0.7  # the toes spread on the ground, the top stays round
+        length = 1.0 + (reach / radius - 1.0) * f * 0.5
+        sections.append((1.0 + (spread - 1.0) * f, length, -(length - 1.0) * radius))
+    ids = kit.pivot_foot(part, role, pivot, 0.0, -hip, profile, segments=segments, sections=sections)
+    if lobes:
+        origin = rig.pivots[name]
+        for i in ids:
+            v = part.verts[i]
+            dx, dy = v.x - origin.x, v.y - origin.y
+            if dy < 0 and v.z < height * 0.6:
+                a = math.atan2(dx, -dy)  # 0 straight ahead
+                k = 1.0 - lobes * (0.5 - 0.5 * math.cos(3.0 * a)) * min(1.0, -dy / radius)
+                part.verts[i] = Vector((origin.x + dx * k, origin.y + dy * k, v.z))
+
+
+def fan(kit, part, role, root, tip, normal, width, thickness, root_width=0.55, widest=0.6, segments=14):
+    """A short tail fan: one `kit.wing_panel` from inside the rump."""
+    return kit.wing_panel(part, role, root, tip, normal, width, thickness, root_width=root_width, widest=widest,
+                          segments=segments)
+
+
+def stripe(kit, part, role, surface, at, normal, along, half_length, half_width, height=0.008, segments=12):
+    """A flat bar or oval marking on a wing or body: a long `kit.pad` laid
+    on the face of `surface` that looks along `normal` at the point `at`."""
+    at, normal = Vector(at), Vector(normal).normalized()
+    return kit.pad(part, role, surface, at - normal * 0.3, at + normal * 0.3, half_length, half_width, height,
+                   u_hint=along, rim=0.008, segments=segments, rings=(0.0, 0.75, 1.0), lift=(1.0, 0.8, None),
+                   project="parallel")
+
+
+# ------------------------------------------------------------------ poses
+def yxz(x, y, z):
+    """three.js Euler 'YXZ' angles as the 'XYZ' angles `kit.apply_pose`
+    adds to a node at rest (the winter rig's rest rotations are zero)."""
+    e = Euler((x, y, z), "ZXY").to_matrix().to_euler("ZYX")
+    return (e.x, e.y, e.z)
+
+
+def _merge(*poses):
+    out = {}
+    for pose in poses:
+        for node, spec in pose.items():
+            if not isinstance(spec, dict):
+                spec = {"rot": spec}
+            have = out.setdefault(node, {})
+            for key, value in spec.items():
+                if key == "scale":
+                    have[key] = tuple(a * b for a, b in zip(have.get(key, (1.0, 1.0, 1.0)), value))
+                else:
+                    have[key] = tuple(a + b for a, b in zip(have.get(key, (0.0, 0.0, 0.0)), value))
+    return out
+
+
+def woodland_poses(prefix, kind):
+    """Extremes of `createWinterRig().pose` for the four-legged species, as
+    three.js node-local offsets on the rest pose (`kit.apply_pose`). `kind`
+    is "fox", "stoat", "roe" or "reindeer". Keep in step with winterRig.ts."""
+    n = prefix
+    deer = kind in ("roe", "reindeer")
+    reach = 0.36 if deer else 0.52
+    drop = {"stoat": 0.007, "fox": 0.012}.get(kind, 0.016)
+
+    def legs(fl, fr, bl, br, body=0.0):
+        return {n + "LegFL": (fl, 0, 0), n + "LegFR": (fr, 0, 0), n + "LegBL": (bl, 0, 0), n + "LegBR": (br, 0, 0),
+                n + "Body": {"pos": (0.0, body, 0.0)}}
+
+    def walk(s):
+        w = reach * s
+        return legs(w, -w, -w, w, -drop * s * s)
+
+    def step(sign):
+        lifted = ("LegFL", "LegBR") if sign > 0 else ("LegFR", "LegBL")
+        return {n + leg: {"pos": (0.0, 0.04, 0.0)} for leg in lifted}
+
+    fold = legs(1.1, 1.1, -1.08, -1.08, -0.05 if kind == "stoat" else -0.061)
+    poses = {
+        "rest": {},
+        "walk +": walk(1.0),
+        "walk -": walk(-1.0),
+        "step +": step(1.0),
+        "step -": step(-1.0),
+        "bound": legs(-0.8, -0.8, 0.78, 0.78),
+        "sniff +": {n + "Head": (0.043, 0.19, 0)},
+        "sniff -": {n + "Head": (-0.043, -0.19, 0)},
+        "tail +": {n + "Tail": (0, 0.11, 0)},
+        "tail -": {n + "Tail": (0, -0.11, 0)},
+        "ear twitch": {n + "EarL": (0, 0, 0.25), n + "EarR": (0, 0, -0.1)},
+    }
+    if kind == "fox":
+        poses["curl"] = _merge(fold, {
+            n + "Head": {"pos": (0.0, -0.093, -0.032), "rot": yxz(0.19 + 0.043, 1.37, 0.14)},
+            n + "Tail": {"rot": yxz(0.0, -1.06, -0.44), "scale": (1.12, 1.0, 1.0)},
+            n + "EarL": (0, 0, -0.44 + 0.25), n + "EarR": (0, 0, 0.44 + 0.1),
+        })
+    elif kind == "stoat":
+        poses["run +"] = _merge(walk(1.0), {n + "Head": {"pos": (0.0, -0.035, 0.0), "rot": (0.13 + 0.043, 0.035, 0)}})
+        poses["look up"] = {n + "Head": {"pos": (0.0, 0.025, 0.0), "rot": (-0.17 - 0.043, 0.19, 0)}}
+        poses["tuck"] = _merge(fold, {n + "Head": {"pos": (0.0, -0.075, 0.0), "rot": (0.26 + 0.043, 0.19, 0)},
+                                      n + "Tail": (0, 0.11, -0.35)})
+    elif kind == "roe":
+        poses["alert"] = {n + "Head": (-0.19 - 0.043, 0.19, 0), n + "EarL": (0, 0, 0.49 + 0.25),
+                          n + "EarR": (0, 0, -0.49 - 0.1)}
     else:
-        egg(tail, CREAM, (0, 0.257, h + 0.04), (0.069, 0.07, 0.092), (0.34, 0, 0))
+        poses["bow"] = {n + "Head": (0.62 + 0.09 + 0.043, 0, 0)}
+    return poses
 
 
-def bird(rig):
-    name = rig.species
-    robin, owl, pecker, penguin = (
-        name == n
-        for n in ("WinterRobin", "WinterOwl", "WinterWoodpecker", "WinterPenguin")
-    )
-    coat, h, w = {
-        "WinterRobin": (CARAMEL, 0.27, 0.127),
-        "WinterOwl": (BARK, 0.428, 0.227),
-        "WinterWoodpecker": (INK, 0.385, 0.14),
-        "WinterPenguin": (INK, 0.488, 0.182),
-    }[name]
-    body = rig.body
-    egg(body, coat, (0, 0.037, h * 0.547), (w, w, h * 0.51), ez=(0.77, 0.94), res=6)
-    bib = ORANGE if robin else CREAM
-    egg(body, bib, (0, 0.037 - w * 0.55, h * 0.528), (w * 0.81, w * 0.58, h * 0.396))
-    head = rig.joint("Head", (0, -0.04, h - 0.056))
-    egg(
-        head,
-        coat,
-        (0, -0.04, h),
-        (w * 1.08, w * 0.949, w * 0.977),
-        ex=0.92,
-        ez=0.92,
-        res=6,
-    )
-    for s, suffix in SIDES:
-        foot = rig.joint("LegF" + suffix, (s * w * 0.49, -0.025, 0.066))
-        egg(
-            foot,
-            ORANGE,
-            (s * w * 0.49, -0.057, 0.039),
-            (0.057, 0.094, 0.039),
-            ez=(0.65, 0.96),
-        )
-        wing = rig.joint("Wing" + suffix, (s * w * 0.86, -0.009, h * 0.79))
-        egg(
-            wing,
-            coat if not robin else BARK,
-            (s * w, 0.029, h * 0.55),
-            (0.051, w * 0.655, h * 0.392),
-            (-0.48, s * (-0.35 if penguin else -0.08), 0),
-        )
-        if pecker:
-            for j in range(3):
-                egg(
-                    wing,
-                    SNOW,
-                    (s * 0.184, 0.017 + j * 0.041, 0.248 - j * 0.04),
-                    (0.027, 0.028, 0.027),
-                    res=3,
-                )
-        if owl:
-            limb(
-                head,
-                BARK,
-                (s * 0.14, -0.024, h + 0.115),
-                (s * 0.215, -0.017, h + 0.227),
-                0.074,
-                0.016,
-            )
-            for k in range(2):
-                egg(
-                    body,
-                    CARAMEL,
-                    (s * (0.047 + k * 0.045), -0.208 + k * 0.013, h - 0.21),
-                    (0.029, 0.017, 0.041),
-                    (0, s * 0.33, 0),
-                    res=3,
-                )
-        egg(
-            head,
-            bib,
-            (s * w * 0.397, -0.04 - w * 0.706, h),
-            (0.524 * w, 0.281 * w, 0.599 * w),
-        )
-    if penguin:
-        collar(body, RED, (0, -0.013, 0.366), 0.184, 0.042)
-        egg(
-            body,
-            RED,
-            (0.093, -0.159, 0.27),
-            (0.044, 0.022, 0.107),
-            (0, -0.239, 0),
-            ez=0.64,
-        )
+def bird_poses(prefix, kind):
+    """Extremes of `createWinterRig().pose` for the birds: "robin", "owl",
+    "woodpecker" or "penguin". Keep in step with winterRig.ts."""
+    n = prefix
+    flutter = 1.5 if kind == "owl" else 1.82
+    poses = {
+        "rest": {},
+        "sniff +": {n + "Head": (0.043, 0.19, 0), n + "WingL": (0, 0, 0.005), n + "WingR": (0, 0, -0.005)},
+        "sniff -": {n + "Head": (-0.043, -0.19, 0)},
+        "flight": {n + "WingL": (0, 0, flutter), n + "WingR": (0, 0, -flutter), n + "LegFL": (0.91, 0, 0),
+                   n + "LegFR": (0.91, 0, 0)},
+    }
+    if kind == "owl":
+        poses["gaze +"] = {n + "Head": (0.043, 1.36, 0)}
+        poses["gaze -"] = {n + "Head": (-0.043, -1.36, 0)}
+    elif kind == "woodpecker":
+        climb = {n + "LegFL": (-0.6, 0, 0), n + "LegFR": (-0.6, 0, 0), n + "Tail": (-1.12, 0, 0)}
+        poses["tap back"] = {n + "Head": (-0.42, 0, 0)}
+        poses["tap hit"] = {n + "Head": (0.11, 0, 0)}
+        poses["climb back"] = _merge(climb, {n + "Head": {"pos": (0.0, 0.0, -0.04), "rot": (-0.42, 0, 0)}})
+        poses["climb hit"] = _merge(climb, {n + "Head": (0.11, 0, 0)})
+    elif kind == "penguin":
+        del poses["flight"]
+        poses["waddle L"] = {n + "LegFL": {"pos": (0.0, 0.038, 0.0)}, n + "WingL": (0, 0, 0.44),
+                             n + "WingR": (0, 0, -0.44)}
+        poses["waddle R"] = {n + "LegFR": {"pos": (0.0, 0.038, 0.0)}, n + "WingL": (0, 0, 0.12),
+                             n + "WingR": (0, 0, -0.12)}
+        poses["dive"] = {n + "WingL": (0, 0, 1.22), n + "WingR": (0, 0, -1.22)}
     else:
-        tail = rig.joint("Tail", (0, w, h * 0.43))
-        egg(
-            tail,
-            coat,
-            (0, w + 0.047, h * 0.41),
-            (w * 0.61, 0.135, 0.049),
-            (-0.298, 0, 0),
-        )
-    if pecker:
-        egg(head, RED, (0, -0.006, h + 0.116), (0.103, 0.118, 0.056))
-    rig.eyes(
-        0.45 * w,
-        -0.042 - w * (1.079 if owl else 0.96),
-        h + 0.018,
-        0.53 * w,
-        0.68 * w,
-        owl,
-    )
-    kit.beak(
-        head,
-        INK if pecker else ORANGE,
-        (0, -0.04 - w * 0.81, h - 0.036),
-        (0, -0.04 - w - (0.148 if pecker else 0.068), h - 0.058),
-        w * 0.256,
-        0.015,
-    )
+        poses["tilt +"] = {n + "Head": (0.043, 0.19, 0.21), n + "Tail": (0.17, 0, 0)}
+        poses["tilt -"] = {n + "Head": (-0.043, -0.19, -0.21), n + "Tail": (-0.17, 0, 0)}
+    return poses
 
 
-def build(species):
-    rig = Visitor(species)
-    if species in ("WinterFox", "WinterStoat", "WinterReindeer", "WinterRoeDeer"):
-        woodland(rig)
-    else:
-        bird(rig)
-    rig.finish()
+# ------------------------------------------------------------------ checks
+def _triangles(obj):
+    return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+def glint_report(kit, prefix, scale):
+    """Each glint node against the model LOD's floor, and each glint
+    against its eye: seen straight down the eye, every glint vertex must
+    lie inside the eye's visible outline (the eye's rim ring is tucked
+    under the head, so the outline is taken 8% inside it). On an eye
+    with an iris the outline is the pupil's."""
+    out = []
+    for suffix, _ in SIDES:
+        eye = bpy.data.objects[prefix + "Eye" + suffix]
+        glint = bpy.data.objects[prefix + "Glint" + suffix]
+        tris = _triangles(glint)
+        text = f"Glint{suffix} {tris} triangles" + (" <-- SIMPLIFIED BY THE MODEL LOD" if tris >= LOD_MIN_TRIANGLES
+                                                    else "")
+        normal = Vector()
+        for poly in eye.data.polygons:
+            normal += poly.normal * poly.area
+        normal.normalize()
+        up = Vector((0.0, 0.0, 1.0)) - normal * normal.z
+        up.normalize()
+        side = normal.cross(up)
+        centre = eye.matrix_world.translation
+        bm = bmesh.new()
+        bm.from_mesh(eye.data)
+        rim = []
+        for edge in bm.edges:
+            if edge.is_boundary:
+                for v in edge.verts:
+                    p = eye.matrix_world @ v.co - centre
+                    rim.append((math.atan2(p.dot(side), p.dot(up)), math.hypot(p.dot(side), p.dot(up))))
+        bm.free()
+        margin = 1e9
+        for v in glint.data.vertices:
+            p = glint.matrix_world @ v.co - centre
+            angle, radius = math.atan2(p.dot(side), p.dot(up)), math.hypot(p.dot(side), p.dot(up))
+            # the innermost rim near this direction: the pupil's on an eye with an iris
+            near = sorted(rim, key=lambda r: abs(math.atan2(math.sin(r[0] - angle), math.cos(r[0] - angle))))[:3]
+            margin = min(margin, min(r for _, r in near) * 0.92 - radius)
+        text += f", {margin * scale:+.4f} inside the eye" + ("" if margin >= 0 else " <-- GLINT OVER THE RIM")
+        out.append(text)
+    print(f"CHECK glints (the model LOD leaves under {LOD_MIN_TRIANGLES} triangles whole): " + "; ".join(out))
+
+
+def core_objects(prefix, body, head):
+    """The closed body and head forms as objects under their joints, for
+    the proportion check only (never saved): markings and face parts are
+    open shells or small, and would spoil the volumes."""
+    made = []
+    for name, part, joint in (("Check_BodyCore", body, "Body"), ("Check_HeadCore", head, "Head")):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata([tuple(v) for v in part.verts], [], [list(f) for f, _ in part.faces])
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        made.append(obj)
+    bpy.context.view_layer.update()
+    return made
+
+
+def check(kit, prefix, scale, budget, reference, poses, body_core, head_core, legs, tails=(), joints=()):
+    """The runner's report: size at the smallest runtime scale against the
+    model this one replaced, proportions, triangles, thickness, the glints
+    and every code pose. Node names are without the prefix."""
+    n = prefix
+    kit.size_report(prefix, reference, scale=scale)
+    made = core_objects(prefix, body_core, head_core)
+    kit.proportion_report("Check_BodyCore", ["Check_HeadCore"])
+    for obj in made:
+        mesh = obj.data
+        bpy.data.objects.remove(obj)
+        bpy.data.meshes.remove(mesh)
+    kit.triangle_report(prefix, budget)
+    kit.thickness_report(prefix, scale, floors={n + "Glint" + s: kit.GLINT_MINIMUM for s, _ in SIDES})
+    glint_report(kit, prefix, scale)
+    feet = [n + leg for leg in legs]
+    if joints:
+        print("      joints-in: " + ", ".join(f"{a}/{b}" for a, b in joints))
+    kit.procedural_report(n + "Body", n + "Head", feet, feet, [n + t for t in tails], poses,
+                          joints=[(n + a, n + b) for a, b in joints])

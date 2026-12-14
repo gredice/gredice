@@ -158,18 +158,18 @@ test('the exported stoat moults without altering shared geometry, eye shine, nos
         winterAnimalGeometry(original, 'WinterFox', 'summer'),
         original,
     );
-    for (const part of ['Body', 'Head', 'Tail', 'EyeL', 'EyeR']) {
+    for (const part of ['Body', 'Head', 'Tail', 'EyeL', 'EyeR', 'GlintL']) {
         const name = `WinterStoat_${part}`;
         const before = mesh(winter.scene, name).geometry;
         const after = mesh(warm.scene, name).geometry;
         assert.equal(before, mesh(source, name).geometry);
-        if (part.startsWith('Eye')) {
+        if (part.startsWith('Eye') || part.startsWith('Glint')) {
             assert.equal(before, after);
             continue;
         }
         assert.notEqual(before, after);
         const fur = before.getAttribute('color');
-        const caramel = after.getAttribute('color');
+        const brown = after.getAttribute('color');
         assert.deepEqual(
             before.getAttribute('position').array,
             after.getAttribute('position').array,
@@ -179,10 +179,11 @@ test('the exported stoat moults without altering shared geometry, eye shine, nos
         for (let i = 0; i < fur.count; i++) {
             if (fur.getX(i) < 0.06) {
                 black++;
-                assert.equal(fur.getX(i), caramel.getX(i));
+                assert.equal(fur.getX(i), brown.getX(i));
             }
-            if (fur.getX(i) === caramel.getX(i)) continue;
-            assert.ok(fur.getX(i) > 0.6 && caramel.getX(i) < 0.4);
+            if (fur.getX(i) === brown.getX(i)) continue;
+            // linear vertex colours: white fur 0.34 red, the brown coat 0.19
+            assert.ok(fur.getX(i) > 0.3 && brown.getX(i) < 0.2);
             changed++;
         }
         assert.ok(changed > 0, name);
@@ -190,7 +191,9 @@ test('the exported stoat moults without altering shared geometry, eye shine, nos
     }
     warm.pose(2.4, { moving: true, stride: 1 });
     assert.ok(mesh(warm.scene, 'WinterStoat_EyeL').scale.y < 0.1);
+    assert.equal(mesh(warm.scene, 'WinterStoat_GlintL').visible, false);
     assert.equal(mesh(winter.scene, 'WinterStoat_EyeL').scale.y, 1);
+    assert.equal(mesh(winter.scene, 'WinterStoat_GlintL').visible, true);
     warm.dispose();
 });
 

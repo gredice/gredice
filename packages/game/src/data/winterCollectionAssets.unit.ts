@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { winterCollection } from '@gredice/js/winterCollection';
-import { Box3, Mesh } from 'three';
+import { Box3, Mesh, MeshStandardMaterial } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { getWinterPropParts } from '../entities/winterPropParts';
 import { getWinterSpecies } from '../entities/winterWildlife';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import { blockAssetRequirements } from '../scene/resources/gardenSceneManifest';
@@ -50,7 +51,7 @@ test('winter models have the expected parts, fit their footprints and rest on th
         const species = getWinterSpecies(name);
         const parts = species
             ? ['Body', 'Head', 'EyeL', 'EyeR', 'LegFL', 'LegFR']
-            : ['Model'];
+            : [];
         if (species) {
             const fliesOrSwims = [
                 'WinterRobin',
@@ -73,6 +74,39 @@ test('winter models have the expected parts, fit their footprints and rest on th
             name === 'WinterAdventWreath'
         )
             parts.push('Glow');
+        if (!species) {
+            const meshes = new Map<string, Mesh>();
+            scene.traverse((node) => {
+                if (node instanceof Mesh) meshes.set(node.name, node);
+            });
+            const surfaces = getWinterPropParts(
+                name,
+                Object.fromEntries(meshes),
+            );
+            assert.ok(surfaces.length > 0, name);
+            for (const { node, roughness } of surfaces) {
+                const material = meshes.get(node)?.material;
+                assert.ok(material instanceof MeshStandardMaterial, node);
+                assert.ok(
+                    Math.abs(material.roughness - roughness) < 1e-6,
+                    node,
+                );
+                assert.ok(material.vertexColors, node);
+                assert.equal(material.metalness, 0, node);
+            }
+            const expected = [
+                ...parts.map((part) => `${name}_${part}`),
+                ...surfaces.map(({ node }) => node),
+            ];
+            assert.deepEqual([...meshes.keys()].sort(), expected.sort(), name);
+            if (name === 'WinterGate')
+                assert.ok(meshes.has('WinterGate_Model'));
+            if (name === 'WinterLakeIce' || name === 'WinterMagicIce')
+                assert.ok(meshes.has(`${name}_Wet`), name);
+            for (const { node } of surfaces) {
+                parts.push(node.slice(name.length + 1));
+            }
+        }
         for (const part of parts) {
             const node = scene.getObjectByName(`${name}_${part}`);
             assert.ok(
@@ -91,7 +125,7 @@ test('winter models have the expected parts, fit their footprints and rest on th
             );
         }
         if (name.startsWith('WinterSledTrack')) {
-            const node = scene.getObjectByName(`${name}_Model`);
+            const node = scene.getObjectByName(`${name}_Matte`);
             assert.ok(node instanceof Mesh);
             const vertices = node.geometry.getAttribute('position');
             // All three pieces share the parked sled's 0.4 runner gauge.

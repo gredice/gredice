@@ -1364,6 +1364,24 @@ afterwards: each must give a byte-identical GLB.
   `frog.py` writes the clip on every rebuild, and its
   check prints how much eye shows in each frame from the game camera's
   height and any glint off its eye (`BLINK`).
+- The eight winter animals (`WinterFox`, `WinterStoat`, `WinterRoeDeer`,
+  `WinterReindeer`, `WinterRobin`, `WinterOwl`, `WinterWoodpecker`,
+  `WinterPenguin`) have no clips: `entities/winterRig.ts` finds their nodes
+  by name and poses them. Every mesh node is a joint with its origin on its
+  pivot. `<Name>_Body` is the root; `_Head`, the legs (`_LegFL`, `_LegFR`,
+  and `_LegBL`, `_LegBR` on the four walkers), `_WingL`, `_WingR` and
+  `_Tail` are its children; `_EarL`, `_EarR`, `_EyeL` and `_EyeR` are the
+  head's; each `_GlintL` or `_GlintR` is its eye's only child. A blink
+  squashes the eye nodes, the glints with them, and hides the glints while
+  the eyes are shut. Each animal's module (`party_animals/winterfox.py` and
+  so on) builds the whole rig in an empty file (`FROM_SCRATCH`);
+  `party_animals/winter.py` holds the rig builder, the code poses
+  (`woodland_poses`, `bird_poses`: keep them in step with `winterRig.ts`)
+  and the checks. Three things in the game depend on the models and change
+  with them: the stoat's white fur vertex colour, which
+  `winterAnimalGeometry` swaps for brown outside winter; the three outline
+  points `penguinSlide.ts` tips the penguin over; and the fox's nose and
+  tail tip in `winterWildlife.unit.ts`.
 - Design in the pose players see: the stored pose for animals that code
   poses (cow), the idle clip's first frame for clip-animated animals (cat).
   A .blend with clips on NLA tracks opens with a clip evaluated into the

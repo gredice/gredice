@@ -1,0 +1,107 @@
+"""WinterFox: an orange fox with a white-tipped brush.
+
+Posed in code (`entities/winterRig.ts`): it walks, sniffs, twitches its
+ears and curls up with its nose beside the brush. The rig and the checks
+are in `winter.py`. The fox is drawn at 1.0 on a walk route and at 0.68 on
+its short circuit (`poseWinterAnimal`), so the floors are checked at 0.68.
+
+One loaf body and one big head; a white bib, cheeks, muzzle and tail tip in
+the white fur role; flat cone ears (`kit.cone_ear`) with a pink lining that
+follows their outline; legs on dark mitten paws; and one brush
+(`kit.sliced_tail`) that sweeps round to the fox's left, its white tip
+starting on a shared ring. The curl turns the tail about its root until
+the tip lies by the nose, so the tail keeps that path.
+"""
+
+from mathutils import Vector
+
+from . import winter
+
+PREFIX = "WinterFox_"
+FROM_SCRATCH = True
+SCALE = 0.68  # the smallest size the game draws it at (poseWinterAnimal)
+BUDGET = 3800
+# The model this one replaced (two shared templates, commit c9288ad6c) at
+# SCALE: width x, length y, height z in game units.
+REFERENCE = (0.4113, 0.5637, 0.4559)
+
+COLOURS = {"sock": "#a35c3c"}  # the goat's dark fur
+
+H, Z = 0.211, 0.377  # body centre and head centre heights
+BODY_C = Vector((0.0, 0.043, H))
+HEAD_C = Vector((0.0, -0.174, Z))
+HEAD_PIVOT = (0.0, -0.123, Z - 0.066)
+LEG_X, LEG_FRONT, LEG_BACK = 0.095, -0.104, 0.19
+EYE = (0.106, -0.311, Z + 0.046)
+EYE_H, EYE_W, GLINT = 0.112, 0.086, 0.04
+TAIL = ((0.0, 0.227, H), (0.2, 0.312, H + 0.084), (0.35, 0.245, H + 0.224))
+
+
+def body_core(kit):
+    part = kit.Part()
+    winter.egg(kit, part, "orange", BODY_C, (0.158, 0.237, 0.148), ex=0.87, ey=0.9, ez=(0.65, 0.9),
+               taper={"y": ("x", 0.08)}, res=(6, 7, 6))
+    return part
+
+
+def head_core(kit):
+    part = kit.Part()
+    winter.egg(kit, part, "orange", HEAD_C, (0.209, 0.158, 0.18), ex=0.87, ez=0.89, res=6)
+    return part
+
+
+def brush(t):
+    """Tail radius along the curve: a full brush, widest past the middle,
+    with a round tip."""
+    knots = ((0.0, 0.05), (0.33, 0.058), (0.62, 0.076), (0.78, 0.08), (0.92, 0.064), (1.0, 0.042))
+    for (t0, r0), (t1, r1) in zip(knots, knots[1:]):
+        if t <= t1:
+            return r0 + (r1 - r0) * kit_smooth((t - t0) / (t1 - t0))
+    return knots[-1][1]
+
+
+def kit_smooth(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def build(kit, party_style):
+    rig = winter.Rig(kit, party_style, "WinterFox", COLOURS)
+    body = rig.body
+    body.extend(body_core(kit))
+    torso = kit.Surface(body)
+    # white bib on the chest, between the front legs
+    kit.decal(body, "white", torso, BODY_C, (0.0, -1.0, -0.42), 0.5, squash=(1.0, 0.8), rings=3, segments=16,
+              lift=0.014)
+
+    head = rig.joint("Head", HEAD_PIVOT)
+    head.extend(head_core(kit))
+    skull = kit.Surface(head)
+    for _, sx in winter.SIDES:  # white cheeks, inside the head's outline
+        kit.decal(head, "white", skull, HEAD_C, (sx * 0.62, -1.0, -0.62), 0.42, squash=(0.7, 1.15),
+                  harmonics=((2, 0.08, 0.0),), rings=3, segments=14, lift=0.014)
+    winter.egg(kit, head, "white", (0.0, -0.304, Z - 0.062), (0.108, 0.089, 0.066), ez=0.85, res=4)
+    winter.egg(kit, head, "ink", (0.0, -0.385, Z - 0.029), (0.041, 0.032, 0.031), ez=0.82, res=3)
+    # the eyes lie on the skull, above the cheeks and the muzzle
+    winter.eyes(rig, skull, HEAD_C, EYE, EYE_H, EYE_W, GLINT)
+    winter.blush(rig, head, kit.Surface(head), HEAD_C, (0.172, -0.26, Z - 0.03), 0.05, 0.066)
+
+    for suffix, sx in winter.SIDES:
+        for name, y in (("LegF", LEG_FRONT), ("LegB", LEG_BACK)):
+            rig.joint(name + suffix, (sx * LEG_X, y, H))
+            winter.paw(rig, name + suffix, "orange", "sock", 0.047, 0.067, 0.054, 0.084, toe=(1.06, 0.006))
+        base = Vector((sx * 0.119, -0.15, Z + 0.088))
+        ear = rig.joint("Ear" + suffix, base, "Head")
+        kit.cone_ear(ear, ear, "orange", "pink", base, (sx * 0.178, -0.118, Z + 0.262), 0.092, 0.03,
+                     (0.0, -1.0, 0.3), flatten=0.5, inner=(0.62, 0.68), segments=16)
+
+    tail = rig.joint("Tail", TAIL[0])
+    kit.sliced_tail(TAIL, brush, [(tail, "orange"), (tail, "white")], lead_in=(0.0, 0.11, H), samples=4,
+                    segments=12, collar="ring")
+    rig.finish()
+
+
+def check(kit):
+    legs = ["LegFL", "LegFR", "LegBL", "LegBR"]
+    winter.check(kit, PREFIX, SCALE, BUDGET, REFERENCE, winter.woodland_poses(PREFIX, "fox"), body_core(kit),
+                 head_core(kit), legs, tails=["Tail"], joints=[("EarL", "Head"), ("EarR", "Head")])
