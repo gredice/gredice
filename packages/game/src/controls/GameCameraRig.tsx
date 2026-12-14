@@ -50,6 +50,7 @@ const focusStopDistance = 0.01;
 export const defaultMinZoom = 50;
 const maxZoom = 500;
 const cameraDragThresholdPx = 4;
+const wheelBurstGapMs = 50;
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 
 const up = new Vector3(0, 1, 0);
@@ -575,7 +576,7 @@ export function GameCameraRig({
     }, [isOrthographicCamera]);
 
     const applyCamera = useCallback(
-        (requestNextFrame = true) => {
+        (requestedFrames = 1) => {
             if (!isOrthographicCamera) {
                 return;
             }
@@ -585,8 +586,8 @@ export function GameCameraRig({
             camera.updateMatrixWorld();
             getCameraFrame(camera, cameraViewport, targetRef.current.toArray());
             publishSnapshot();
-            if (requestNextFrame) {
-                requestRender('camera-change');
+            if (requestedFrames > 0) {
+                requestRender('camera-change', requestedFrames);
             }
         },
         [
@@ -630,14 +631,14 @@ export function GameCameraRig({
     );
 
     const panByWorldVector = useCallback(
-        (offset: Vector3, requestNextFrame = true) => {
+        (offset: Vector3, requestedFrames = 1) => {
             if (!isOrthographicCamera) {
                 return;
             }
 
             camera.position.add(offset);
             targetRef.current.add(offset);
-            applyCamera(requestNextFrame);
+            applyCamera(requestedFrames);
             saveNormalCamera();
         },
         [applyCamera, camera, isOrthographicCamera, saveNormalCamera],
@@ -1145,12 +1146,16 @@ export function GameCameraRig({
             }
         };
 
+        let lastWheelZoomAt = Number.NEGATIVE_INFINITY;
         const handleWheel = (event: WheelEvent) => {
             if (controlsDisabled) {
                 return;
             }
 
             event.preventDefault();
+            // Zoom is handled here on the canvas. Letting it bubble to
+            // Fiber's parent would raycast every interactive object.
+            event.stopPropagation();
             const nextZoom = MathUtils.clamp(
                 camera.zoom * Math.exp(-event.deltaY * 0.001),
                 resolvedMinZoom,
@@ -1165,7 +1170,12 @@ export function GameCameraRig({
                 viewport: element.getBoundingClientRect(),
             });
             if (changed) {
-                applyCamera();
+                // A single wheel tick needs one frame. During a burst keep
+                // one coalesced follow-up across the current frame's receipt
+                // so the interactive cadence doesn't restart on every tick.
+                const now = performance.now();
+                applyCamera(now - lastWheelZoomAt <= wheelBurstGapMs ? 2 : 1);
+                lastWheelZoomAt = now;
                 saveNormalCamera();
             }
         };
@@ -1394,7 +1404,7 @@ export function GameCameraRig({
                         worldRotation,
                     }),
                 );
-                applyCamera(false);
+                applyCamera(0);
                 saveNormalCamera();
             }
         }
@@ -1421,7 +1431,7 @@ export function GameCameraRig({
             camera.zoom =
                 animation.startZoom +
                 (animation.endZoom - animation.startZoom) * easedProgress;
-            applyCamera(false);
+            applyCamera(0);
 
             if (
                 progress >= 1 ||
@@ -1435,7 +1445,7 @@ export function GameCameraRig({
                 camera.zoom = animation.endZoom;
                 animationRef.current = null;
                 setIsAnimating(false);
-                applyCamera(false);
+                applyCamera(0);
                 saveNormalCamera();
                 animation.onComplete?.();
             }
@@ -1454,7 +1464,7 @@ export function GameCameraRig({
                 )
                 .normalize()
                 .multiplyScalar(0.2);
-            panByWorldVector(offset, false);
+            panByWorldVector(offset, 0);
         }
 
         flushSnapshot();

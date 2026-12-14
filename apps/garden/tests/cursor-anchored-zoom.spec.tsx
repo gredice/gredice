@@ -287,7 +287,7 @@ test('wheel and drag wake an idle camera, submit current shadows and snapshots, 
         bounds.x + bounds.width / 2,
         bounds.y + bounds.height / 2,
     );
-    for (const action of ['wheel', 'drag']) {
+    for (const action of ['wheel', 'burst', 'drag']) {
         const before = await page.evaluate(() =>
             window.cameraRenderedWitness?.snapshot(),
         );
@@ -298,6 +298,10 @@ test('wheel and drag wake an idle camera, submit current shadows and snapshots, 
         await page.evaluate(() => window.cameraRenderedWitness?.reset());
         if (action === 'wheel') {
             await page.mouse.wheel(0, -200);
+        } else if (action === 'burst') {
+            // Both inputs arrive before the first frame is submitted.
+            await page.mouse.wheel(0, -100);
+            await page.mouse.wheel(0, -100);
         } else {
             await page.mouse.down();
             await page.mouse.move(
@@ -314,6 +318,14 @@ test('wheel and drag wake an idle camera, submit current shadows and snapshots, 
         expectCurrentSubmission(after);
         expect(after?.submittedCamera).not.toEqual(before?.submittedCamera);
         expect(after?.cameraChangeRequests).toBeGreaterThan(0);
+        if (action !== 'drag') {
+            expect(after?.objectRaycasts).toBe(0);
+            expect(after?.cameraChangeRequests).toBe(
+                action === 'wheel' ? 1 : 2,
+            );
+        } else {
+            expect(after?.objectRaycasts).toBeGreaterThan(0);
+        }
         await page.clock.runFor(320);
         expect(
             await page.evaluate(() => window.cameraRenderedWitness?.snapshot()),

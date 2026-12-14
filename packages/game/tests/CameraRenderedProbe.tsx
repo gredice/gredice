@@ -41,6 +41,7 @@ export function CameraRenderedProbe() {
     const counters = useRef<ReturnType<CameraRenderedWitness['snapshot']>>({
         frames: 0,
         cameraChangeRequests: 0,
+        objectRaycasts: 0,
         targetFramesPerSecond: [],
         submittedCamera: null,
         submittedCameras: [],
@@ -90,6 +91,7 @@ export function CameraRenderedProbe() {
                 counters.current = {
                     frames: 0,
                     cameraChangeRequests: 0,
+                    objectRaycasts: 0,
                     targetFramesPerSecond: [],
                     submittedCamera: null,
                     submittedCameras: [],
@@ -119,6 +121,11 @@ export function CameraRenderedProbe() {
             <mesh
                 castShadow
                 position={[0, 0.5, 0]}
+                // Register a pick target without consuming pointer events.
+                onPointerDown={() => undefined}
+                raycast={() => {
+                    counters.current.objectRaycasts += 1;
+                }}
                 onBeforeShadow={() => {
                     counters.current.shadowSubmissions += 1;
                     if (
