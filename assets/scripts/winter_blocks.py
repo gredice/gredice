@@ -1,7 +1,7 @@
 """Winter building pieces, one tile across and 0.4 units per storey."""
 
 from itertools import pairwise
-from math import cos, pi, sin, sqrt, tau
+from math import atan, cos, pi, sin, tan, tau
 
 import bmesh
 from mathutils import Vector
@@ -204,31 +204,161 @@ def track(m, i):
         flat(m, "Snowpack", "snow", walls((-0.5, -0.5, 0), (0.5, 0.5, 0.4), "-x+x-y+y"))
 
 
-def hoop(m, name, role, path, radii, sides=8):
-    """A closed tube through `path`, whose points lie around the y axis."""
-    count = len(path)
-    rows = []
-    for k, (point, radius) in enumerate(zip(path, radii)):
-        point = Vector(point)
-        tangent = (Vector(path[(k + 1) % count]) - Vector(path[k - 1])).normalized()
-        out = tangent.cross(Vector((0, -1, 0))).normalized()
-        along = out.cross(tangent)
-        rows.append(
-            [
-                m.bm.verts.new(
-                    point
-                    + radius * (out * cos(j * tau / sides) + along * sin(j * tau / sides))
-                )
-                for j in range(sides)
-            ]
-        )
-    faces = [
-        m.bm.faces.new((rows[k - 1][j - 1], rows[k][j - 1], rows[k][j], rows[k - 1][j]))
-        for k in range(count)
-        for j in range(sides)
+def hollow_trunk(m):
+    """The hollow tree's trunk, bark and hollow as one welded skin.
+
+    The hollow is an opening in the trunk, not a ring on it: the bark swells
+    a little around the mouth, rolls over the edge and carries on as the dark
+    inside, so no angle shows a gap behind the rim. A window of the trunk's
+    grid is left open in front and closed by rings around the mouth. Its
+    columns and rows sit where the spokes of those rings meet the window's
+    edge, so every vertex is shared.
+
+    Furrows give the bark its grain away from the hollow. Each one is three
+    columns of the grid, deep over its own part of the height and swaying a
+    little on the way up.
+    """
+    centre_z, bore = 0.85, 0.248  # the owl looks out at this height
+    half_w, half_h = 0.15, 0.2  # the mouth, along the bark and up
+    window_u, window_v = 0.235, 0.3
+    cells = 8
+    spokes = 4 * cells
+    step = tau / spokes
+    taper = (
+        (0, 0.307),
+        (0.049, 0.319),
+        (0.226, 0.283),
+        (0.48, 0.255),
+        (0.63, 0.253),
+        (0.85, 0.248),
+        (1.0, 0.246),
+        (1.07, 0.243),
+        (1.16, 0.236),
+    )
+
+    def radius(z):
+        for (z0, r0), (z1, r1) in pairwise(taper):
+            if z <= z1:
+                return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+        return taper[-1][1]
+
+    def ease(x):
+        x = min(1, max(0, x))
+        return x * x * (3 - 2 * x)
+
+    def point(theta, z, lift=0):
+        # theta turns from the front (-y) toward +x.
+        r = radius(z) + lift
+        return (r * sin(theta), -r * cos(theta), z)
+
+    ticks = [tan((k - cells / 2) * step) for k in range(cells + 1)]
+    # Columns: the window, then the furrows round the back. Each column is
+    # (angle, furrow or None, place across the furrow).
+    columns = [(window_u / bore * t, None, 0) for t in ticks]
+    # (degrees from the front, depth, from z, to z, sway, phase). The widest
+    # ridge is at the back, where the woodpecker climbs.
+    furrows = (
+        (76, 0.032, 0.22, 0.8, 0.045, 0.4),
+        (104, 0.028, 0.5, 1.3, -0.04, 2.1),
+        (130, 0.034, 0.16, 0.92, 0.05, 4.0),
+        (156, 0.028, 0.46, 1.3, 0.035, 5.3),
+        (204, 0.03, 0.3, 1.02, -0.045, 1.2),
+        (230, 0.032, 0.56, 1.3, 0.04, 3.1),
+        (256, 0.034, 0.16, 0.84, -0.05, 0.2),
+        (282, 0.028, 0.5, 1.3, 0.04, 4.6),
+    )
+    ridges = (90, 117, 143, 172, 188, 217, 243, 269)
+    for degrees in ridges:
+        columns.append((degrees * pi / 180, None, 1))
+    for furrow in furrows:
+        for across in (-1, 0, 1):
+            columns.append(((furrow[0] + 8 * across) * pi / 180, furrow, across))
+    columns.sort(key=lambda column: column[0] % tau)
+    heights = [0, 0.049, 0.226, 0.4] + [centre_z + window_v * t for t in ticks]
+    row_of = [4 + k for k in range(cells + 1)]
+    column_of = [
+        next(j for j, column in enumerate(columns) if column[0] == window_u / bore * t)
+        for t in ticks
     ]
-    bmesh.ops.recalc_face_normals(m.bm, faces=faces)
-    m.part(name, role, faces)
+
+    grid = []
+    for z in heights:
+        row = []
+        for theta, furrow, across in columns:
+            lift = 0
+            if furrow:
+                _, depth, low, high, sway, phase = furrow
+                theta += sway * sin(2.3 * z + phase) * ease((z - 0.1) / 0.3)
+                if across == 0:
+                    lift = -depth * ease((z - low) / 0.16) * ease((high - z) / 0.16)
+            elif across:
+                lift = 0.008 * ease((z - 0.2) / 0.3)
+            row.append(m.bm.verts.new(point(theta, z, lift)))
+        grid.append(row)
+    trunk = [m.bm.faces.new(grid[0]), m.bm.faces.new(grid[-1])]
+    for i, (low, high) in enumerate(pairwise(grid)):
+        for j in range(len(columns)):
+            window = (
+                row_of[0] <= i < row_of[-1]
+                and j in column_of
+                and (j - 1) % len(columns) in column_of
+            )
+            if not window:
+                trunk.append(m.bm.faces.new((low[j - 1], low[j], high[j], high[j - 1])))
+
+    # Rings from the window's edge in to the middle of the hollow: (size of
+    # the ring against the mouth, lift off the trunk, how much it wobbles).
+    profile = (
+        (1.42, 0, 0.4),
+        (1.27, 0.012, 0.8),
+        (1.13, 0.027, 1),
+        (1.01, 0.022, 1),
+        (0.93, 0.002, 1),
+        (0.95, -0.035, 1),
+        (0.97, -0.09, 1),
+        (0.88, -0.155, 1),
+        (0.52, -0.188, 1),
+    )
+    dark_from = 5  # the ring that starts the inside
+    rings = []
+    edge = []
+    for k in range(spokes):
+        a = k * step
+        reach = max(abs(cos(a)), abs(sin(a)))
+        across = round(atan(cos(a) / reach) / step) + cells // 2
+        up = round(atan(sin(a) / reach) / step) + cells // 2
+        edge.append(grid[row_of[up]][column_of[across]])
+    rings.append(edge)
+    for size, lift, wobble in profile:
+        ring = []
+        for k in range(spokes):
+            a = k * step
+            uneven = 1 + 0.07 * wobble * sin(3 * a + 0.7)
+            # A thicker sill below, a thinner brow under the snow.
+            swell = lift * (1 - 0.22 * sin(a)) if lift > 0 else lift
+            ring.append(
+                m.bm.verts.new(
+                    point(
+                        size * uneven * half_w * cos(a) / bore,
+                        centre_z + size * uneven * half_h * sin(a),
+                        swell,
+                    )
+                )
+            )
+        rings.append(ring)
+    bark, dark = [], []
+    for index, (outer, inner) in enumerate(pairwise(rings)):
+        for k in range(spokes):
+            (dark if index >= dark_from else bark).append(
+                m.bm.faces.new((outer[k - 1], outer[k], inner[k], inner[k - 1]))
+            )
+    middle = m.bm.verts.new(point(0, centre_z, -0.194))
+    for k in range(spokes):
+        dark.append(m.bm.faces.new((rings[-1][k - 1], rings[-1][k], middle)))
+    bmesh.ops.recalc_face_normals(m.bm, faces=trunk + bark + dark)
+    m.part("Trunk", "trunk", trunk)
+    m.part("Bark", "trunk", bark)
+    m.part("Hollow", "timber_deep", dark)
 
 
 def build(i, m):
@@ -379,39 +509,9 @@ def build(i, m):
                 0.009,
             )
     elif i == 32:
-        from winter_decorations import loft, stem
+        from winter_decorations import stem
 
-        # A fluted trunk with the mouth of the hollow pressed into the
-        # front. The top and base remain round under the cut and root fans.
-        rows = []
-        for z, r in (
-            (0, 0.307),
-            (0.049, 0.319),
-            (0.226, 0.283),
-            (0.48, 0.255),
-            (0.63, 0.253),
-            (0.7, 0.247),
-            (0.775, 0.247),
-            (0.85, 0.248),
-            (0.925, 0.247),
-            (1.0, 0.246),
-            (1.07, 0.243),
-            (1.16, 0.236),
-        ):
-            row = []
-            for j in range(32):
-                a = j * tau / 32
-                radius = r * (1 + 0.024 * cos(11 * a + z) + 0.035 * sin(8 * a + 2 * z))
-                x = cos(a) * radius
-                y = sin(a) * radius
-                if y < 0:
-                    # Steep at the rim and flat at the back, like a real hole.
-                    y += 0.17 * sqrt(
-                        max(0, 1 - (x / 0.15) ** 2 - ((z - 0.85) / 0.2) ** 2)
-                    )
-                row.append((x, y, z))
-            rows.append(row)
-        loft(m, "Trunk", "trunk", rows)
+        hollow_trunk(m)
         # The woodpecker climbs the back between two roots, so the trunk and
         # root surfaces below the hollow keep their positions.
         for j in range(5):
@@ -426,22 +526,10 @@ def build(i, m):
                     (0.334 * cos(a), 0.334 * sin(a), 0.077),
                     (0.398 * cos(a), 0.398 * sin(a), 0.038),
                 ],
-                [0.127, 0.106, 0.066, 0.037],
+                [0.127, 0.106, 0.066, 0.038],
                 12,
+                round_end=True,
             )
-            ball("Root", "trunk", (0.398 * cos(a), 0.398 * sin(a), 0.038), 0.038)
-        # A dark back wall well behind the bark, and one uneven rolled lip
-        # that follows the curve of the trunk. The owl peeks out between them.
-        ball("Hollow", "timber_deep", (0, -0.1, 0.85), (0.16, 0.045, 0.19))
-        path = []
-        radii = []
-        for k in range(20):
-            a = k * tau / 20
-            wobble = 1 + 0.07 * sin(3 * a + 0.7)
-            x = 0.158 * wobble * cos(a)
-            path.append((x, 0.012 - sqrt(0.25**2 - x * x), 0.85 + 0.208 * wobble * sin(a)))
-            radii.append(0.046 - 0.012 * sin(a + 0.4))
-        hoop(m, "Bark", "trunk", path, radii)
         # A broad, level branch. Its top carries the owl's landing point.
         stem(
             m,

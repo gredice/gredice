@@ -1,8 +1,8 @@
 """WinterFox: an orange fox with a white-tipped brush.
 
 Posed in code (`entities/winterRig.ts`): it walks, sniffs, twitches its
-ears and curls up with its nose beside the brush. The rig and the checks
-are in `winter.py`. The fox is drawn at 1.0 on a walk route and at 0.68 on
+ears and curls up with its chin on the brush. The rig and the checks are
+in `winter.py`. The fox is drawn at 1.0 on a walk route and at 0.68 on
 its short circuit (`poseWinterAnimal`), so the floors are checked at 0.68.
 
 One loaf body and one big head with a fox's mask: a snout that tapers to a
@@ -12,10 +12,14 @@ colours meeting on a grid line), and a white cheek either side of it
 and the tail tip are the same white fur role. Flat cone ears
 (`kit.cone_ear`) with a pink lining that follows their outline; legs on
 dark mitten paws; and one brush (`kit.sliced_tail`) that sweeps round to
-the fox's left, its white tip starting on a shared ring. The curl turns
-the tail about its root until the tip lies by the nose, so the tail keeps
-that path. `winterWildlife.unit.ts` holds the nose (`NOSE`) and the tail
-tip in the head's and the tail's frames: change them there with these.
+the fox's left. Its white tip is a joint of its own (`TailTip`, a child of
+`Tail`) that starts on a ring shared with the orange brush, where the
+brush ends in a ball. The curl lays the brush along the flank and bends
+the tip in at that ring until it lies under the chin, while the head
+turns back to it and tips the face up; the mask then shows from all four
+sides of the game camera, so the tail keeps that path and that joint.
+`winterWildlife.unit.ts` holds the chin, the nose (`NOSE`) and the end of
+the tip in the head's and the tip's frames: change them there with these.
 """
 
 from mathutils import Vector
@@ -117,7 +121,8 @@ def build(kit, party_style):
                      (0.0, -1.0, 0.3), flatten=0.5, inner=(0.62, 0.68), segments=16)
 
     tail = rig.joint("Tail", TAIL[0])
-    kit.sliced_tail(TAIL, brush, [(tail, "orange"), (tail, "white")], lead_in=(0.0, 0.11, H), samples=4,
+    tip = rig.joint("TailTip", TAIL[1], "Tail")
+    kit.sliced_tail(TAIL, brush, [(tail, "orange"), (tip, "white")], lead_in=(0.0, 0.11, H), samples=4,
                     segments=12, collar="ring")
     rig.finish()
 

@@ -394,7 +394,7 @@ test('the exported penguin stays inside both ends and skims the ice through its 
     }
 });
 
-test('a fox follows supported border cells, curls with its nose beside the brush and stops at a removed step', async () => {
+test('a fox follows supported border cells, curls with its chin on the brush and stops at a removed step', async () => {
     const home = stack(0, 0, 'Block_Snow', 'WinterFox');
     const trail = [
         home,
@@ -433,16 +433,20 @@ test('a fox follows supported border cells, curls with its nose beside the brush
             );
         if (motion.rest === 1) {
             assert.equal(motion.moving, false);
-            const nose = mesh(rig.scene, 'WinterFox_Head').localToWorld(
-                new Vector3(0, 0.016, 0.287),
-            );
-            const tip = mesh(rig.scene, 'WinterFox_Tail').localToWorld(
-                new Vector3(0.38, 0.23, -0.01),
+            // Asleep, the chin lies on the end of the brush and the nose
+            // points up, so the mask shows from every side.
+            const head = mesh(rig.scene, 'WinterFox_Head');
+            const chin = head.localToWorld(new Vector3(0, -0.06, 0.16));
+            const nose = head.localToWorld(new Vector3(0, 0.016, 0.287));
+            const tip = mesh(rig.scene, 'WinterFox_TailTip').localToWorld(
+                new Vector3(0.18, 0.17, 0.084),
             );
             assert.ok(
-                tip.distanceTo(nose) < 0.15,
-                `tip distance ${tip.distanceTo(nose)}`,
+                tip.distanceTo(chin) < 0.08,
+                `tip distance ${tip.distanceTo(chin)}`,
             );
+            const rise = nose.y - head.getWorldPosition(new Vector3()).y;
+            assert.ok(rise > 0.17, `nose rise ${rise}`);
             assert.equal(actor.position.x, 2);
             const bottom = new Box3().setFromObject(actor, true).min.y;
             assert.ok(Math.abs(bottom - 0.4) < 0.012, `bottom ${bottom}`);

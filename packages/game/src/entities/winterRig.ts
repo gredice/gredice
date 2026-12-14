@@ -116,6 +116,8 @@ export function createWinterRig(
     const earL = parts.get('EarL'),
         earR = parts.get('EarR');
     const tail = parts.get('Tail');
+    // The fox's white brush tip bends at the colour seam.
+    const tailTip = parts.get('TailTip');
     const rest = [...parts.values()].map((node) => ({
         node,
         position: node.position.clone(),
@@ -224,29 +226,32 @@ export function createWinterRig(
             right.position.y += Math.max(0, -lift);
             backL.position.y += Math.max(0, -lift);
             const twitch = 0.25 * Math.max(0, Math.sin(t * 2.7)) ** 12;
-            const alert = deer ? 0.49 * rest : -0.22 * sleep;
+            const alert = deer ? 0.49 * rest : -0.08 * sleep;
             earL.rotation.z = alert + twitch;
             earR.rotation.z = -alert - 0.1 * Math.sin(t * 2);
             if (tail) tail.rotation.y = 0.11 * Math.sin(t * (moving ? 6 : 2.2));
             if (fox && tail) {
-                // Fold the paws, turn the cheek toward the white brush, then
-                // bring the tip forward around the haunches until it lies
-                // against the outside of the snout.
-                head.position.y -= 0.093 * sleep;
-                head.position.z -= 0.032 * sleep;
+                // Fold the paws and lay the brush low along the flank, its
+                // white tip bent in under the chin. The head turns back to
+                // it and tips the face up, cheek on the brush: the mask then
+                // shows from every side of the garden camera, and the brush
+                // stays below it.
+                head.position.x += 0.01 * sleep;
+                head.position.y -= 0.135 * sleep;
+                head.position.z -= 0.02 * sleep;
                 head.rotation.set(
-                    0.19 * sleep + sniff,
-                    1.37 * sleep + head.rotation.y * (1 - sleep),
-                    0.14 * sleep,
+                    -0.8 * sleep + sniff,
+                    1.45 * sleep + head.rotation.y * (1 - sleep),
+                    0.4 * sleep,
                     'YXZ',
                 );
                 tail.rotation.set(
                     0,
                     -0.84 * sleep + tail.rotation.y * (1 - sleep),
-                    -0.6 * sleep,
+                    -0.68 * sleep,
                     'YXZ',
                 );
-                tail.scale.x += 0.12 * sleep;
+                if (tailTip) tailTip.rotation.y = -0.72 * sleep;
             } else if (deer) {
                 head.rotation.x -= 0.19 * rest;
             } else {

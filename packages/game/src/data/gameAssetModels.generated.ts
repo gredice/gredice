@@ -450,9 +450,9 @@ export const gameAssetModels = {
     WinterCliff: { url: '/assets/models/WinterCliff.glb?v=8e3ee395b4c6' },
     WinterMagicIce: { url: '/assets/models/WinterMagicIce.glb?v=1ef29607b109' },
     WinterHollowTree: {
-        url: '/assets/models/WinterHollowTree.glb?v=91a98118efda',
+        url: '/assets/models/WinterHollowTree.glb?v=6fa71aa9556f',
     },
-    WinterFox: { url: '/assets/models/WinterFox.glb?v=6d46883c0bf6' },
+    WinterFox: { url: '/assets/models/WinterFox.glb?v=8974532265fd' },
     WinterRobin: { url: '/assets/models/WinterRobin.glb?v=634abf8c0062' },
     WinterOwl: { url: '/assets/models/WinterOwl.glb?v=58ece0a691cd' },
     WinterRoeDeer: { url: '/assets/models/WinterRoeDeer.glb?v=64740839132b' },

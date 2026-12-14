@@ -2769,6 +2769,7 @@ export type GLTFResult = GLTF & {
         WinterFox_LegFL: THREE.Mesh;
         WinterFox_LegFR: THREE.Mesh;
         WinterFox_Tail: THREE.Mesh;
+        WinterFox_TailTip: THREE.Mesh;
         WinterFrituleStall_Matte: THREE.Mesh;
         WinterFrituleStall_Model: THREE.Mesh;
         WinterGate_Leaf: THREE.Mesh;
