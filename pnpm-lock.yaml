@@ -456,9 +456,9 @@ importers:
       '@posthog/next':
         specifier: 0.11.1
         version: 0.11.1(@opentelemetry/api@1.10.0)(@types/react@19.3.3)(@vercel/functions@3.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3))(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@retusha/inline-editor':
-        specifier: file:vendor/retusha-inline-editor-0.1.0.tgz
-        version: file:apps/app/vendor/retusha-inline-editor-0.1.0.tgz(react@19.3.1)
+      '@retusha/embed':
+        specifier: file:vendor/retusha-embed-0.1.0.tgz
+        version: file:apps/app/vendor/retusha-embed-0.1.0.tgz
       '@vercel/blob':
         specifier: 2.9.0
         version: 2.9.0
@@ -4778,11 +4778,9 @@ packages:
       react-redux:
         optional: true
 
-  '@retusha/inline-editor@file:apps/app/vendor/retusha-inline-editor-0.1.0.tgz':
-    resolution: {integrity: sha512-fusEehqMgpqyPzyWmGXnqHDNOcbDsKgE0j8XFwgzE8mB5Iki3+i0/YX5e+3PBZ2mDSi5pcvtmSPlD355ATOKBw==, tarball: file:apps/app/vendor/retusha-inline-editor-0.1.0.tgz}
+  '@retusha/embed@file:apps/app/vendor/retusha-embed-0.1.0.tgz':
+    resolution: {integrity: sha512-SbVXJQK0a6d2i/b01KHgYnPIzLO4DtFFBZa9Y2tyoV+43kb/1jirmxyP/dJYJBwStfY8V6qHPQ2OCpLWtsbGIg==, tarball: file:apps/app/vendor/retusha-embed-0.1.0.tgz}
     version: 0.1.0
-    peerDependencies:
-      react: 19.3.1
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     resolution: {integrity: sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg==}
@@ -13065,9 +13063,7 @@ snapshots:
       react: 19.3.1
       react-redux: 9.3.0(@types/react@19.3.3)(react@19.3.1)(redux@5.0.1)
 
-  '@retusha/inline-editor@file:apps/app/vendor/retusha-inline-editor-0.1.0.tgz(react@19.3.1)':
-    dependencies:
-      react: 19.3.1
+  '@retusha/embed@file:apps/app/vendor/retusha-embed-0.1.0.tgz': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true

@@ -339,13 +339,13 @@ export function OperationCompletionEvidenceEditModal({
                 defaultTrigger,
             })}
             <Modal
-                title={editingSrc ? 'Uredi sliku u Retushi' : editorTitle}
+                title={editorTitle}
                 open={open}
                 onOpenChange={handleOpenChange}
                 trigger={
                     renderTrigger ? undefined : (trigger ?? defaultTrigger)
                 }
-                className={editingSrc ? 'max-w-4xl' : 'max-w-2xl'}
+                className="max-w-2xl"
             >
                 {open && editingSrc && (
                     <SubmittedPhotoEditor

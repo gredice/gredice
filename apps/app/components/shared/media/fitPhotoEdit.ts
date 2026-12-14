@@ -1,4 +1,4 @@
-import type { PhotoEdit } from '@retusha/inline-editor';
+import type { PhotoEdit } from './photoEdits';
 
 /** Keep normal exports and resets byte-exact. Only re-encode oversized edits. */
 export async function fitPhotoEdit(
