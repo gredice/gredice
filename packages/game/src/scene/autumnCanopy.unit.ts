@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
     autumnBareRetention,
     autumnBareRetentionSpread,
+    canShedAutumnLeaves,
     getAutumnCanopyShadowKey,
     getAutumnCanopyStage,
     getAutumnShrubCanopyStage,
@@ -171,6 +172,36 @@ test('the sparse bush leaves are held up on the twigs, not lying on the ground',
     assert.ok(sparse.min[1] > 0.1);
     assert.ok(sparse.min[1] < twigs.max[1]);
     assert.ok(sparse.max[1] > twigs.max[1]);
+});
+
+test('only trees with a canopy shed leaves during the late autumn transition', () => {
+    const { leafRetention, fallingLeafIntensity } = getAutumnState(
+        getSeasonState(new Date(2026, 11, 2, 12)),
+    );
+    assert.ok(fallingLeafIntensity > 0);
+    const trees = Array.from({ length: 100 }, (_, index) => ({
+        id: `tree:${index}`,
+    }));
+    const shedding = trees.filter((tree) =>
+        canShedAutumnLeaves(tree, leafRetention),
+    );
+    assert.ok(shedding.length > 0 && shedding.length < trees.length);
+    assert.deepEqual(
+        shedding,
+        trees.filter(
+            ({ id }) =>
+                getAutumnTreeCanopyStage(leafRetention, id) === 'sparse',
+        ),
+    );
+    assert.equal(
+        canShedAutumnLeaves({ id: 'tree', kind: 'tree' }, 0.08),
+        false,
+    );
+    assert.equal(
+        canShedAutumnLeaves({ id: 'maple', kind: 'maple' }, 0.08),
+        true,
+    );
+    assert.equal(canShedAutumnLeaves({ id: 'bush', kind: 'bush' }, 0.08), true);
 });
 
 test('the round tree is bare only once its leaves are gone and regrows in spring', () => {

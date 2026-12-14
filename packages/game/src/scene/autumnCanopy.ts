@@ -68,6 +68,18 @@ export function getAutumnTreeCanopyStage(retention: number, blockId: string) {
     return getAutumnCanopyStage(retention, blockId);
 }
 
+export type AutumnSourceKind = 'tree' | 'bush' | 'maple';
+
+export function canShedAutumnLeaves(
+    { id, kind = 'tree' }: { id: string; kind?: AutumnSourceKind },
+    retention: number,
+) {
+    // Bushes and seasonal maples keep their sparse canopy through winter.
+    return (
+        kind !== 'tree' || getAutumnTreeCanopyStage(retention, id) !== 'bare'
+    );
+}
+
 /**
  * The round tree's crown colour progress. A bare winter tree keeps no
  * leaves to turn green in spring, so the crown that regrows from 25 March is

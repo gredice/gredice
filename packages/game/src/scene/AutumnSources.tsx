@@ -10,8 +10,9 @@ import {
 } from 'react';
 import type { Group } from 'three';
 import { LeafStepCoverageProvider } from '../audio/LeafStepCoverageProvider';
+import type { AutumnSourceKind } from './autumnCanopy';
 
-type AutumnSource = { id: string; object: Group; kind?: 'tree' | 'bush' };
+type AutumnSource = { id: string; object: Group; kind?: AutumnSourceKind };
 const emptySources: AutumnSource[] = [];
 const AutumnSourcesContext = createContext({
     sources: emptySources,
@@ -55,7 +56,7 @@ export function useRegisterAutumnSource(
     id: string,
     ref: RefObject<Group | null>,
     enabled: boolean,
-    kind: 'tree' | 'bush' = 'tree',
+    kind: AutumnSourceKind = 'tree',
 ) {
     const { register } = useContext(AutumnSourcesContext);
     useLayoutEffect(() => {
