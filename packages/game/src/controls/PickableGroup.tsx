@@ -14,10 +14,22 @@ import {
     useRef,
     useState,
 } from 'react';
-import { Plane, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
+import {
+    Box3,
+    type Group,
+    Plane,
+    Raycaster,
+    SRGBColorSpace,
+    Vector2,
+    Vector3,
+    type Vector3Tuple,
+} from 'three';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useSnowContacts } from '../audio/SnowContactsProvider';
-import type { BlockMovePointer } from '../blockOptions/blockEditingState';
+import type {
+    BlockMovePointer,
+    BlockOptionsVisualAnchor,
+} from '../blockOptions/blockEditingState';
 import {
     type ActiveDragPreviewTarget,
     activeDragPreviewTargetMatches,
@@ -104,6 +116,18 @@ const keyboardMovePointerId = -1;
 /** Names the group of the block the options pop-up is about (browser specs). */
 const editingOutlineObjectName = 'BlockOptions:EditingOutline:entity';
 
+export type MovingEntityInteraction = {
+    actor: Group | null;
+    pressed: boolean;
+    bounceAnchor: Vector3 | null;
+};
+
+type MovingPickupAnchor = {
+    position: Vector3;
+    offsetFromHome: Vector3;
+    topY: number;
+};
+
 type PickableGroupProps = PropsWithChildren<
     Pick<EntityInstanceProps, 'stack' | 'block'> & {
         /**
@@ -114,6 +138,7 @@ type PickableGroupProps = PropsWithChildren<
          */
         blockProxy?: boolean;
         interactionTargetKey?: string;
+        movingEntityInteraction?: MovingEntityInteraction;
         noControl?: boolean;
         renderPickupOutline?: boolean;
     }
@@ -133,6 +158,7 @@ type PointerSession = {
     pickupClientX: number | null;
     pickupClientY: number | null;
     pickupAnchorOffset: PickupAnchorOffset;
+    movingAnchor?: MovingPickupAnchor;
     hasDraggedAfterPickup: boolean;
     activated: boolean;
     cancelled: boolean;
@@ -191,6 +217,46 @@ function activeDragPreviewAffectsTarget(
         Boolean(findActiveDragPreviewTargetOffset(preview?.targets, target))
     );
 }
+
+export function getMovingPickupAnchor(
+    actor: Group | null | undefined,
+    home: Vector3,
+): MovingPickupAnchor | undefined {
+    if (!actor?.visible || actor.scale.x <= 0) return;
+    const offsetFromHome = actor.position.clone().sub(home);
+    if (offsetFromHome.lengthSq() < 1e-8) return;
+
+    actor.updateWorldMatrix(true, true);
+    return {
+        position: actor.getWorldPosition(new Vector3()),
+        offsetFromHome,
+        topY: new Box3().setFromObject(actor).max.y,
+    };
+}
+
+function getPickupVisualAnchor(
+    anchor: MovingPickupAnchor | undefined,
+    lift = 0,
+): BlockOptionsVisualAnchor | undefined {
+    if (!anchor) return;
+    const { x, y, z } = anchor.position;
+    return { x, y: y + lift, z, topY: anchor.topY + lift };
+}
+
+export function getPickupSpringPose(
+    x: number,
+    y: number,
+    z: number,
+    anchor?: MovingPickupAnchor,
+): { internalPosition: Vector3Tuple; visualOffset: Vector3Tuple } {
+    const offset = anchor?.offsetFromHome;
+    return {
+        internalPosition: [x, y, z],
+        visualOffset: offset ? [-offset.x, -offset.y, -offset.z] : [0, 0, 0],
+    };
+}
+
+const pickupRestPose = { ...getPickupSpringPose(0, 0, 0), scale: 1 };
 
 const placementPreviewEpsilon = 0.0001;
 
@@ -261,13 +327,14 @@ function PickableGroupContent({
     blockProxy = false,
     children,
     interactionTargetKey,
+    movingEntityInteraction,
     stack,
     block,
     noControl,
     renderPickupOutline = true,
 }: PickableGroupProps) {
     const [dragSprings, dragSpringsApi] = useSpring(() => ({
-        from: { internalPosition: [0, 0, 0], scale: 1 },
+        from: pickupRestPose,
         config: {
             mass: 0.1,
             tension: 200,
@@ -406,7 +473,7 @@ function PickableGroupContent({
             previousStackPosition.current.z !== stack.position.z;
 
         if (hasStackPositionChanged || (closeup && wasPreviewTarget.current)) {
-            dragSpringsApi.set({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.set(pickupRestPose);
             setIsBlocked(false);
             setIsOverRecycler(false);
         }
@@ -429,11 +496,11 @@ function PickableGroupContent({
                 (Math.abs(activeDragPreview.relative.x) <= 0.0001 &&
                     Math.abs(activeDragPreview.relative.z) <= 0.0001);
             dragSpringsApi.start({
-                internalPosition: [
+                ...getPickupSpringPose(
                     activeDragPreview.relative.x,
                     activePreviewTargetOffset.hoverHeight + pickupLift,
                     activeDragPreview.relative.z,
-                ],
+                ),
             });
             return;
         }
@@ -441,7 +508,7 @@ function PickableGroupContent({
         if (!activeDragPreview && wasPreviewTarget.current) {
             wasPreviewTarget.current = false;
             if (shouldResetTargetOnPreviewEnd.current) {
-                dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+                dragSpringsApi.start(pickupRestPose);
             }
             shouldResetTargetOnPreviewEnd.current = false;
         }
@@ -475,6 +542,8 @@ function PickableGroupContent({
             }
 
             pointerSession.current = null;
+            if (movingEntityInteraction)
+                movingEntityInteraction.pressed = false;
             if (session.hintTimer) {
                 window.clearTimeout(session.hintTimer);
             }
@@ -487,7 +556,7 @@ function PickableGroupContent({
             setPickupOutlineVisible(false);
             // The hint lifts the block before activation. A retained group
             // will no longer get pointerup to put it back.
-            dragSpringsApi.set({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.set(pickupRestPose);
             if (!session.activated) {
                 return;
             }
@@ -504,7 +573,13 @@ function PickableGroupContent({
             gameState?.clearPickupSelectionTargets();
             gameState?.setItemsHudDropTargetActive(false);
         };
-    }, [closeup, gameStateStore, dragSpringsApi, stopDragAutopan]);
+    }, [
+        closeup,
+        gameStateStore,
+        dragSpringsApi,
+        movingEntityInteraction,
+        stopDragAutopan,
+    ]);
 
     // Pomakni in the options pop-up hands its pointer to this group, which
     // starts the pickup synchronously inside the button's pointerdown (D18).
@@ -805,15 +880,22 @@ function PickableGroupContent({
         clearSessionTimers(session);
         stopDragAutopan(session);
         pointerSession.current = null;
+        if (movingEntityInteraction) movingEntityInteraction.pressed = false;
         cleanupPointerSessionListeners();
         setPickupOutlineVisible(false);
         setItemsHudDropTargetActive(false);
         if (resetSpring) {
-            dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.start(pickupRestPose);
         }
     }
 
     function refreshPlacementPreviewFromSession(session: PointerSession) {
+        if (
+            session.movingAnchor &&
+            !session.hasDraggedAfterPickup &&
+            !session.awaitingPointer
+        )
+            return;
         const preview = resolvePlacementPreview(
             session.lastClientX,
             session.lastClientY,
@@ -828,7 +910,7 @@ function PickableGroupContent({
         }
 
         session.latestPreview = preview;
-        applyActivePreview(preview);
+        applyActivePreview(preview, session.movingAnchor);
     }
     refreshPlacementPreviewFromSessionRef.current =
         refreshPlacementPreviewFromSession;
@@ -914,7 +996,10 @@ function PickableGroupContent({
         session.dragAutopanFrame = window.requestAnimationFrame(tick);
     }
 
-    function applyActivePreview(preview: ResolvedPlacementPreview) {
+    function applyActivePreview(
+        preview: ResolvedPlacementPreview,
+        movingAnchor?: MovingPickupAnchor,
+    ) {
         setIsOverRecycler((current) =>
             current === preview.nextIsOverRecycler
                 ? current
@@ -935,13 +1020,52 @@ function PickableGroupContent({
             isOverRecycler: preview.nextIsOverRecycler,
         });
         dragSpringsApi.start({
-            internalPosition: [
+            ...getPickupSpringPose(
                 preview.relative.x,
                 preview.previewHoverHeight + pickupLift,
                 preview.relative.z,
-            ],
-            scale: 1.02,
+                movingAnchor,
+            ),
+            scale: pointerSession.current?.movingAnchor ? 1 : 1.02,
         });
+        if (movingAnchor) {
+            const state = gameStateStore?.getState();
+            const carry = state?.blockEditing;
+            if (
+                state &&
+                carry?.mode === 'carry' &&
+                carry.blockId === block.id
+            ) {
+                const y =
+                    currentStackHeight +
+                    preview.previewHoverHeight +
+                    pickupLift;
+                state.setBlockEditingCarry({
+                    pointerType: carry.pointerType,
+                    visualAnchor: {
+                        x: stack.position.x + preview.relative.x,
+                        y,
+                        z: stack.position.z + preview.relative.z,
+                        topY: y + movingAnchor.topY - movingAnchor.position.y,
+                    },
+                });
+            }
+        }
+    }
+
+    function readMovingAnchor(): MovingPickupAnchor | undefined {
+        if (!movingEntityInteraction) return;
+        return getMovingPickupAnchor(
+            movingEntityInteraction.actor,
+            stack.position.clone().setY(currentStackHeight),
+        );
+    }
+
+    function playInteractionBounce(kind: 'pickup' | 'tap') {
+        if (movingEntityInteraction)
+            movingEntityInteraction.bounceAnchor =
+                movingEntityInteraction.actor?.position.clone() ?? null;
+        bounceBlock(block.id, kind);
     }
 
     function activatePickup() {
@@ -963,31 +1087,29 @@ function PickableGroupContent({
         session.pickupClientX = session.lastClientX;
         session.pickupClientY = session.lastClientY;
         session.hasDraggedAfterPickup = false;
-        session.latestPreview = preview;
+        session.latestPreview = session.movingAnchor ? null : preview;
         setIsDragging(false);
         setPickupOutlineVisible(true);
         setPickupBlock(block);
         setPickupSelectionTargets([activePreviewTarget]);
         useHoveredBlockStore.getState().setHoveredBlock(null);
+        const origin =
+            session.movingAnchor?.position ??
+            stack.position.clone().setY(currentStackHeight);
         disturbAnimals({
             sourceBlockId: block.id,
             sourceBlockName: block.name,
-            position: {
-                x: stack.position.x,
-                y: currentStackHeight ?? 0,
-                z: stack.position.z,
-            },
+            position: { x: origin.x, y: origin.y, z: origin.z },
             radius: animalPickupDisturbanceRadius,
         });
         pickupSound.play();
-        snowContacts?.block(block.name, stack.position);
-        triggerPickHaptic(isLocalHudPreview);
-        spawn(
-            resolveBlockParticleType(block.name),
-            stack.position.clone().setY(currentStackHeight),
-            4,
+        snowContacts?.block(
+            block.name,
+            session.movingAnchor?.position ?? stack.position,
         );
-        bounceBlock(block.id, 'pickup');
+        triggerPickHaptic(isLocalHudPreview);
+        spawn(resolveBlockParticleType(block.name), origin, 4);
+        playInteractionBounce('pickup');
         applyActivePreview(preview);
     }
 
@@ -995,8 +1117,10 @@ function PickableGroupContent({
         preview: ResolvedPlacementPreview | null,
         {
             hudDropRequested,
+            movingAnchor,
         }: {
             hudDropRequested: boolean;
+            movingAnchor?: MovingPickupAnchor;
         },
     ) {
         const garden = getCurrentGarden();
@@ -1014,14 +1138,15 @@ function PickableGroupContent({
         if (blockIdsToDelete.length > 0) {
             resetPickupVisualState();
             dragSpringsApi.start({
-                internalPosition: preview
-                    ? [
+                ...(preview
+                    ? getPickupSpringPose(
                           preview.relative.x,
                           preview.previewHoverHeight + 0.2,
                           preview.relative.z,
-                      ]
-                    : [0, pickupLift, 0],
-                scale: 0.1,
+                          movingAnchor,
+                      )
+                    : getPickupSpringPose(0, pickupLift, 0)),
+                scale: movingAnchor ? 1 : 0.1,
             });
             dropSound.play();
             snowContacts?.block(block.name, stack.position);
@@ -1031,10 +1156,7 @@ function PickableGroupContent({
                     blockIds: blockIdsToDelete,
                 });
             } finally {
-                dragSpringsApi.start({
-                    internalPosition: [0, 0, 0],
-                    scale: 1,
-                });
+                dragSpringsApi.start(pickupRestPose);
             }
             return;
         }
@@ -1043,10 +1165,15 @@ function PickableGroupContent({
             clearPickupInteractionState();
             const activePreviewReset = createActivePreviewResetQueue();
             dragSpringsApi.start({
-                internalPosition: preview
-                    ? [preview.relative.x, -1.5, preview.relative.z]
-                    : [0, -1.5, 0],
-                scale: 0.1,
+                ...(preview
+                    ? getPickupSpringPose(
+                          preview.relative.x,
+                          -1.5,
+                          preview.relative.z,
+                          movingAnchor,
+                      )
+                    : getPickupSpringPose(0, -1.5, 0)),
+                scale: movingAnchor ? 1 : 0.1,
             });
             triggerPlaceHaptic(isLocalHudPreview);
             await recycleBlock({
@@ -1061,13 +1188,13 @@ function PickableGroupContent({
 
         if (hudDropRequested) {
             resetPickupVisualState();
-            dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.start(pickupRestPose);
             return;
         }
 
         if (!preview || preview.nextIsBlocked) {
             resetPickupVisualState();
-            dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.start(pickupRestPose);
             return;
         }
 
@@ -1081,7 +1208,7 @@ function PickableGroupContent({
             !preview.nextIsOverRecycler
         ) {
             resetPickupVisualState();
-            dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.start(pickupRestPose);
             return;
         }
 
@@ -1094,12 +1221,13 @@ function PickableGroupContent({
             clearPickupInteractionState();
             const activePreviewReset = createActivePreviewResetQueue();
             dragSpringsApi.start({
-                internalPosition: [
+                ...getPickupSpringPose(
                     relative.x,
                     preview.previewHoverHeight + 0.2,
                     relative.z,
-                ],
-                scale: 0.1,
+                    movingAnchor,
+                ),
+                scale: movingAnchor ? 1 : 0.1,
             });
             dropSound.play();
             snowContacts?.block(
@@ -1135,8 +1263,13 @@ function PickableGroupContent({
             clearPickupInteractionState();
             const activePreviewReset = createActivePreviewResetQueue();
             dragSpringsApi.start({
-                internalPosition: [relative.x, -1.5, relative.z],
-                scale: 0.1,
+                ...getPickupSpringPose(
+                    relative.x,
+                    -1.5,
+                    relative.z,
+                    movingAnchor,
+                ),
+                scale: movingAnchor ? 1 : 0.1,
             });
             triggerPlaceHaptic(isLocalHudPreview);
             await recycleBlock({
@@ -1156,18 +1289,19 @@ function PickableGroupContent({
         const [primaryMoveRequest, ...additionalBlockMoves] = moveRequests;
         if (!primaryMoveRequest) {
             resetPickupVisualState();
-            dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.start(pickupRestPose);
             return;
         }
 
         clearPickupInteractionState();
         const activePreviewReset = createActivePreviewResetQueue();
         dragSpringsApi.start({
-            internalPosition: [
+            ...getPickupSpringPose(
                 relative.x,
                 preview.previewHoverHeight,
                 relative.z,
-            ],
+                movingAnchor,
+            ),
             scale: 1,
         });
         dropSound.play();
@@ -1253,11 +1387,10 @@ function PickableGroupContent({
         if (!session.activated) {
             cleanupPointerSessionListeners();
             pointerSession.current = null;
+            if (movingEntityInteraction)
+                movingEntityInteraction.pressed = false;
             if (session.hintVisible) {
-                dragSpringsApi.start({
-                    internalPosition: [0, 0, 0],
-                    scale: 1,
-                });
+                dragSpringsApi.start(pickupRestPose);
             }
             setPickupOutlineVisible(false);
             return;
@@ -1297,14 +1430,16 @@ function PickableGroupContent({
 
         cleanupPointerSessionListeners();
         pointerSession.current = null;
+        if (movingEntityInteraction) movingEntityInteraction.pressed = false;
         if (intent === 'options' || intent === 'settle') {
             resetPickupVisualState();
-            dragSpringsApi.start({ internalPosition: [0, 0, 0], scale: 1 });
+            dragSpringsApi.start(pickupRestPose);
             if (intent === 'options') {
                 gameState?.openBlockOptions({
                     blockId: block.id,
                     blockName: block.name,
                     pointerType: session.pointerType,
+                    visualAnchor: getPickupVisualAnchor(session.movingAnchor),
                 });
             }
             return;
@@ -1316,7 +1451,10 @@ function PickableGroupContent({
                 session.lastClientY,
                 session.pickupAnchorOffset,
             ) ?? session.latestPreview;
-        void finishPickup(preview, { hudDropRequested });
+        void finishPickup(preview, {
+            hudDropRequested,
+            movingAnchor: session.movingAnchor,
+        });
         if (session.origin === 'menu') {
             gameState?.closeBlockEditing();
         }
@@ -1382,10 +1520,14 @@ function PickableGroupContent({
         event.stopPropagation();
 
         const nativeEvent = event.nativeEvent;
+        const movingAnchor = readMovingAnchor();
+        const anchor = movingAnchor?.position ?? stack.position;
         const pickupAnchorOffset = {
-            x: event.point.x - stack.position.x,
-            y: event.point.y - (currentStackHeight ?? 0),
-            z: event.point.z - stack.position.z,
+            x: event.point.x - anchor.x,
+            y:
+                event.point.y -
+                (movingAnchor?.position.y ?? currentStackHeight ?? 0),
+            z: event.point.z - anchor.z,
         };
         const session: PointerSession = {
             origin: 'hold',
@@ -1399,6 +1541,7 @@ function PickableGroupContent({
             pickupClientX: null,
             pickupClientY: null,
             pickupAnchorOffset,
+            movingAnchor,
             hasDraggedAfterPickup: false,
             activated: false,
             cancelled: false,
@@ -1411,6 +1554,7 @@ function PickableGroupContent({
             latestPreview: null,
         };
         pointerSession.current = session;
+        if (movingEntityInteraction) movingEntityInteraction.pressed = true;
 
         session.hintTimer = window.setTimeout(() => {
             const activeSession = pointerSession.current;
@@ -1425,8 +1569,8 @@ function PickableGroupContent({
             activeSession.hintVisible = true;
             setPickupOutlineVisible(true);
             dragSpringsApi.start({
-                internalPosition: [0, pickupHintLift, 0],
-                scale: 1.01,
+                ...getPickupSpringPose(0, pickupHintLift, 0),
+                scale: session.movingAnchor ? 1 : 1.01,
             });
         }, pickupHintDelayMs);
 
@@ -1473,13 +1617,16 @@ function PickableGroupContent({
         }
 
         const rect = domElement.getBoundingClientRect();
-        const planeHeight = (currentStackHeight ?? 0) + pickupLift;
+        const movingAnchor = readMovingAnchor();
+        const anchor = movingAnchor?.position ?? stack.position;
+        const planeHeight =
+            (movingAnchor?.position.y ?? currentStackHeight ?? 0) + pickupLift;
         const pickupAnchorOffset = computeMenuMoveAnchorOffset({
             camera,
             planeHeight,
             pointer,
             rect,
-            stackPosition: stack.position,
+            stackPosition: anchor,
         });
         // A keyboard move starts at the block's own screen point, so the
         // refresh after activation keeps it on its cell (§2.6 D3).
@@ -1488,7 +1635,7 @@ function PickableGroupContent({
             planeHeight,
             pointer,
             rect,
-            stackPosition: stack.position,
+            stackPosition: anchor,
         });
         const session: PointerSession = {
             origin: 'menu',
@@ -1502,6 +1649,7 @@ function PickableGroupContent({
             pickupClientX: null,
             pickupClientY: null,
             pickupAnchorOffset,
+            movingAnchor,
             hasDraggedAfterPickup: false,
             activated: false,
             cancelled: false,
@@ -1514,6 +1662,7 @@ function PickableGroupContent({
             latestPreview: null,
         };
         pointerSession.current = session;
+        if (movingEntityInteraction) movingEntityInteraction.pressed = true;
         addPointerSessionListeners();
         activatePickup();
         if (!session.activated || pointerSession.current !== session) {
@@ -1575,9 +1724,13 @@ function PickableGroupContent({
             cleanupSessionListeners?.();
             uninstallCarry();
         };
-        gameStateStore
-            ?.getState()
-            .setBlockEditingCarry({ pointerType: session.pointerType });
+        gameStateStore?.getState().setBlockEditingCarry({
+            pointerType: session.pointerType,
+            visualAnchor: getPickupVisualAnchor(
+                session.movingAnchor,
+                pickupLift,
+            ),
+        });
     }
 
     function adoptCarryPointer(session: PointerSession, event: PointerEvent) {
@@ -1628,7 +1781,7 @@ function PickableGroupContent({
         }
         // Terrain stays put so the floor keeps reading as one surface.
         if (!block.name.startsWith('Block_')) {
-            bounceBlock(block.id, 'tap');
+            playInteractionBounce('tap');
         }
     }
 
@@ -1690,8 +1843,14 @@ function PickableGroupContent({
         number,
         number,
     ];
+    const visualOffset = dragSprings.visualOffset as unknown as [
+        number,
+        number,
+        number,
+    ];
     const blockedIndicator = showBlockedIndicator ? (
         <animated.group
+            name={`Interaction:PickupBlocked:${block.id}`}
             scale={blockedScaleSprings.scale}
             position={indicatorPosition}
         >
@@ -1705,7 +1864,10 @@ function PickableGroupContent({
     ) : null;
     const recycleIndicator = isOverRecycler ? (
         <Suspense>
-            <animated.group position={recyclePosition}>
+            <animated.group
+                name={`Interaction:PickupRecycler:${block.id}`}
+                position={recyclePosition}
+            >
                 <RecycleIndicator />
             </animated.group>
         </Suspense>
@@ -1738,7 +1900,13 @@ function PickableGroupContent({
             onClick={closeup ? undefined : handleClick}
         >
             {blockedIndicator}
-            {pickupOutlineContent}
+            {movingEntityInteraction ? (
+                <animated.group position={visualOffset}>
+                    {pickupOutlineContent}
+                </animated.group>
+            ) : (
+                pickupOutlineContent
+            )}
             {recycleIndicator}
         </animated.group>
     );

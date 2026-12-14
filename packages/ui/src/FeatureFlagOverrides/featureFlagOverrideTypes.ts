@@ -1,7 +1,7 @@
 export type FeatureFlagOverrideRow = {
     key: string;
     description?: string;
-    effectiveLabel: string;
+    defaultValue: string;
     selectedValue: string;
     options: { value: string; label: string }[];
 };

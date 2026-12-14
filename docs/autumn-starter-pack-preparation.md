@@ -401,6 +401,21 @@ the winter models were rebuilt. Only winter entries and new winter presets
 changed. All 75 images were byte-identical to the archive. Only Git provenance
 changed in the six capture records. Review and publication status are unchanged.
 
+The [winter corrections comparison](autumn-starter-pack-review-2026/winter-corrections-input-check-2026-12-14.json)
+verified the block editing state, entity factory, walkway heights, seasonal
+roles, asset manifest and generated model registry after the winter
+corrections round. Each change applies only to winter models or roaming winter
+animals. All 75 images were byte-identical to the archive. Only Git provenance
+changed in the six capture records. Review and publication status are unchanged.
+
+The [winter open-items comparison](autumn-starter-pack-review-2026/winter-open-items-input-check-2026-12-14.json)
+verified the asset manifest, generated model registry, snow overlay, snow
+presets and picker after the winter open-items round. The snow changes are
+opt-in for snow terrain tiles and the winter sled track, and the picker change
+applies only to winter items. All 75 images were byte-identical to the
+archive. Only Git provenance changed in the six capture records. Review and
+publication status are unchanged.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

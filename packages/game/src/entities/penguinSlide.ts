@@ -4,6 +4,7 @@ import { type Group, MathUtils } from 'three';
 import type { Stack } from '../types/Stack';
 import { getStackHeight } from '../utils/stackHeightCore';
 import { createAnimalBlockedCells } from './animals/animalMovementTerrain';
+import { penguinDiveFeetShift } from './winterRig';
 
 export type PenguinRun = { turn: number; length: number; snowStart: boolean };
 
@@ -22,8 +23,7 @@ export function penguinRun(
         !data ||
         !support ||
         penguin?.name !== 'WinterPenguin' ||
-        penguin.id === lifted ||
-        support.id === lifted
+        home.blocks.some((block) => block.id === lifted)
     )
         return;
     const snowStart =
@@ -33,7 +33,12 @@ export function penguinRun(
     const ice = new Set<string>();
     for (const stack of stacks) {
         const top = stack.blocks.at(-1);
-        if (!top || top.id === lifted || !isWinterIce(top.name)) continue;
+        if (
+            !top ||
+            !isWinterIce(top.name) ||
+            stack.blocks.some((block) => block.id === lifted)
+        )
+            continue;
         if (Math.abs(getStackHeight(data, stack) - height) < 0.001)
             ice.add(`${stack.position.x}:${stack.position.z}`);
     }
@@ -77,14 +82,17 @@ export function slidePenguin(actor: Group, run: PenguinRun, age: number) {
     const pitch = dive * 1.22;
     const sway = 0.15 * Math.sin(10 * age) * (1 - dive);
     // Rotate about the body centre, lifting just enough for the front of the
-    // webbed feet (two points of their outline) and the beak tip to clear the
-    // surface. Both ends are upright before turning. The points are (forward,
-    // height) on the model: assets/scripts/party_animals/winterpenguin.py.
+    // webbed feet (two points of their outline, which the rig trails back as
+    // it dives) and the breast to clear the surface; the rig lifts the head
+    // clear of it. Both ends are upright before turning. The points are
+    // (forward, height) on the model:
+    // assets/scripts/party_animals/winterpenguin.py.
     const z = distance - (outbound ? 1 : -1) * 0.31 * Math.sin(pitch);
+    const feet = penguinDiveFeetShift * dive;
     const y = Math.max(
-        0.124 * Math.sin(pitch),
-        0.139 * Math.sin(pitch) - 0.015 * Math.cos(pitch),
-        0.305 * Math.sin(pitch) - 0.42 * Math.cos(pitch),
+        (0.124 - feet) * Math.sin(pitch),
+        (0.139 - feet) * Math.sin(pitch) - 0.015 * Math.cos(pitch),
+        0.143 * Math.sin(pitch) - 0.151 * Math.cos(pitch),
         0,
     );
     actor.rotation.set(
@@ -98,4 +106,5 @@ export function slidePenguin(actor: Group, run: PenguinRun, age: number) {
         y + 0.09 * Math.abs(sway),
         Math.cos(yaw) * z,
     );
+    return { dive, moving: t < duration };
 }

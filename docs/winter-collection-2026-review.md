@@ -18,6 +18,30 @@ Six causes in the generator and runtime explain most of the per-model defects. B
 | Animals built outside the animal kit | All eight come from two templates in `assets/scripts/party_animals/winter.py`, not `party-animals.py` and its checks | Fixed: each animal has its own `FROM_SCRATCH` module (`party_animals/winterfox.py` and so on) built through `party-animals.py`, with kit eyes and glint nodes, blush, flat markings and per-species feet. The runner checks pass in all 76 poses. |
 | Stale sun shadow (bug) | `createWinterRig` turns shadow casting on for every mesh (`packages/game/src/entities/winterRig.ts:29`); the shadow map refreshes only on events, so a walking fox or stoat leaves its shadow on the home tile | Fixed: winter animals use `configureActorMeshShadows`, like the other animals, and cast only the grounding shadow that follows them. |
 
+## Corrections round
+
+Branch `fix/winter-model-corrections` (after #6279) re-judged every finding against the rebuilt models, dropped the ones the source fixes had cleared and corrected the rest. It also fixed all nine runtime bugs below.
+
+- **Restyles done**: wheelbarrow (tapered tray, wheel visible from every side, fir boughs and cones), stepping stones (two stone slabs with an ice rim), ice swan (carved S-neck and raised wings on a plinth), snow borders (a packed bank that rounds off where a run ends; each GLB carries four end variants and the game draws one), magic ice (one teal-to-violet aurora band inlaid in the ice that glows at night, two new seasonal roles), wheat (blades in a dish with a tricolour ribbon and an apple), gate (fence-timber posts, wreath and bells).
+- **Fixes done**: every remaining prop finding, including the dark line on lake ice (smooth-shaded top slab; now one flat-shaded body with a rounded rime shore), the sled ramp's shear, the cliff's per-side lip and icicles, and a decorated fir.
+- **Animals**: the stoat is rebuilt as a small, long, low critter under budget; the reindeer has its own stocky build with a neck ruff; the roe deer lost its spots; the fox has a two-tone snout and separate cheeks; the woodpecker is pied; the owl has bars and a gold iris crescent; the robin has a pale belly; the penguin's belly slide lifts its head. Hooves, beaks and antlers keep the coat material: a glossier finish looked the same at garden size and would split the rig's joint meshes.
+- **Catalogue**: every label now matches its model; heights follow the models, and for animals the drawn size.
+- **Terrain**: the sled tracks and snow steps join the island rim, and the lake garden's stairs lead to a landing.
+
+## Open-items round
+
+- **Hollow tree**: the rim was a separate ring standing off the trunk over a shallow dip, so one cover angle saw bark through it. Trunk, rim and a deep dark hollow are now one welded skin, with bark furrows and tapered roots.
+- **Sleeping fox**: the white brush tip is its own joint (`WinterFox_TailTip`). Asleep, the fox lays its brush along its flank, tucks the tip under its chin and tips its face up. Two rotations show the whole sleeping face; the other two show the snout, nose and one closed eye, where before they showed only the back of the head.
+- **Snow seams**: individually drawn snow tiles drew coincident walls at each shared edge, which showed as dotted lines in every light. Buried walls are now dropped, as the batched snow path already did. The sled track's snow was lower than the plain tiles' (0.09 × 0.8 against 0.15); track and plain tiles now share one snow cap.
+- **Stoat**: its gait and prints are derived from the rebuilt model: a low paired bound of 0.25 units per cycle at 1.5 units/s, with small paired prints where its soles land.
+- **Picker**: winter items show the isometric covers, like every other item.
+
+Still open after this round:
+
+- In close-ups, a faint edge remains where batched and individually drawn snow tiles meet. On low quality, light snowfall can cover the sled track a little before the batched snow tiles, because they use different coverage thresholds.
+- From rotation 1 (front and right side), the sleeping fox shows mostly its back; a full face from there would need it to face the sky, which stops reading as sleep.
+- The stoat's module check flags LEG GAP in three bound poses: in flight its body rises 0.018 above the leg pivots, so the legs sink only 0.00 to 0.01 into it, under the check's 0.02. No gap shows at garden size. A wider leg top makes it worse (it pokes out of the flat belly); the fix is deeper leg pivots in `winterstoat.py` with the gait re-measured, or a smaller flight rise.
+
 ## Verdicts
 
 | Verdict | Count | Models |
@@ -74,9 +98,11 @@ Six causes in the generator and runtime explain most of the per-model defects. B
 
 ## Runtime bugs
 
+All nine are fixed in the corrections round: each species has one scale everywhere, a flown-off bird no longer takes the pointer, an animal away from home lifts and opens its menu where it is drawn, resting animals breathe, foxes reserve separate routes, the warm stoat coat goes through model LOD, the penguin rejects ice whose base is being lifted, and woodpecker feet follow the sampled bark.
+
 | Bug | Where (at review) | Severity after second check |
 | --- | --- | --- |
-| Stale sun shadow left on the home tile by walking animals | `winterRig.ts:29` | Blocker (fixed in this branch) |
+| Stale sun shadow left on the home tile by walking animals | `winterRig.ts:29` | Blocker (fixed in #6279) |
 | One species drawn at two sizes: the fox at 0.68 when circling and 1.0 otherwise; robin 0.66, owl 0.55 and woodpecker 0.54 when perched and 1.0 at home | `winterWildlife.ts:242`, `winterFlight.ts:128` | Major |
 | A placed bird that has flown off is hidden at home but still takes the pointer | `WinterAnimal.tsx:126-134` | Major |
 | Picking up or tapping an animal away from home uses the home tile as the anchor, so it snaps back or drifts | `EntityFactory.tsx:85`, `PickableGroup.tsx:1385` | Major |
@@ -90,7 +116,7 @@ A claim that the woodpecker's beak sinks 0.14 into the trunk was refuted: the fi
 
 ## Catalogue text
 
-Several labels promise something the model lacks: the stepping stones say stone slabs, the hollow tree a wide branch, the berry shrub and robin orange, the fir "Okićena" with only a star, the gate a wreath where the model has a garland. The in-game picker shows the top-down images for winter items and the isometric covers for everything else (`getPickerImageUrl` in `packages/game/src/hud/ItemsHud.tsx`).
+Several labels promise something the model lacks: the stepping stones say stone slabs, the hollow tree a wide branch, the berry shrub and robin orange, the fir "Okićena" with only a star, the gate a wreath where the model has a garland. After the corrections round every label matches its model (the hollow tree's branch is now described as short). The in-game picker now shows the isometric covers for winter items, as it does for everything else; the top-down images only served while the covers were not yet on the public site.
 
 ## How the review was done
 
@@ -110,9 +136,6 @@ The renders and audit lived in a temporary folder and are not kept. To re-create
 
 ## Continue
 
-1. The covers and picker images are regenerated. Look at each model again and drop the findings the source fixes cleared.
-2. Judge the eight rebuilt animals. Known leftovers: the fox's cheek decals still join the muzzle; the owl's chest flecks read as three large dots; hooves, beaks and antlers share the coat material; the stoat is 118 triangles over its budget.
-3. Find the thin dark line along the front edge of lake ice, which appeared with the new finishes.
-4. Fix the runtime bugs: one size per species, the hidden bird's pointer hits and the pickup anchor.
-5. Work through the props by verdict, restyles first. Magic ice got only its colour fix; its night glow, turquoise and aurora are still open.
-6. Correct the catalogue text and decide whether winter pickers should use the isometric covers.
+1. Work through "Still open after this round" in [Open-items round](#open-items-round).
+2. Review the silhouettes and contact shadows on a physical phone; every capture so far is software-rendered.
+3. Keep the collection in the sandbox until visual and release review.

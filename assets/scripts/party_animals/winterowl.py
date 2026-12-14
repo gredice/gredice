@@ -4,11 +4,14 @@ Posed in code (`entities/winterRig.ts`, `winterFlight.ts`): it sits in the
 hollow tree, turns its head to watch a lantern and flies across the garden
 at dusk. The rig and the checks are in `winter.py`.
 
-A wide brown egg body and a big head with two round, flattened ear tufts.
-The pale facial disc and the belly are decals (`kit.decal`), the belly
-flecks are three flat spots on it (`kit.spot`), and the eyes are golden
-irises with a raised ink pupil (`kit.eye` with `pupil`). Wing panels and
-a short tail (`kit.wing_panel`), a horn beak (`kit.beak`) and horn feet.
+A wide brown egg body and a big head whose two short, blunt ear tufts
+square off its top corners. The pale facial disc and the belly are decals
+(`kit.decal`), the belly barring is two brown chevrons on it (flat
+`winter.stripe` pads, each stroke 0.03 game units thick at SCALE), and the
+eyes are golden irises with a small ink pupil raised to the top of the
+iris, so the gold shows as a crescent below it (`kit.eye` with `pupil`).
+Wing panels and a short tail (`kit.wing_panel`), a horn beak (`kit.beak`)
+and horn feet.
 """
 
 import math
@@ -31,10 +34,14 @@ H, W = 0.428, 0.227
 BODY_C = Vector((0.0, 0.037, 0.547 * H))
 HEAD_C = Vector((0.0, -0.04, H))
 HEAD_PIVOT = (0.0, -0.04, H - 0.056)
-EYE = (0.102, -0.042 - 1.079 * W, H + 0.018)
-EYE_H, EYE_W, GLINT = 0.154, 0.122, 0.046
-# belly flecks: directions from the body's middle, 0.06 game units across at SCALE
-FLECKS = ((0.5, -1.0, 0.0), (-0.5, -1.0, 0.0), (0.0, -1.0, -0.24))
+EYE = (0.104, -0.042 - 1.079 * W, H + 0.024)
+EYE_H, EYE_W, GLINT = 0.17, 0.136, 0.046
+# The pupil: height and width as fractions of the eye, and how far it is
+# raised; it leaves a gold crescent 0.03 game units deep below it at SCALE.
+PUPIL = ("ink", 0.62, 0.66, 0.15)
+# belly barring: (height of the chevron's point, half length of each stroke)
+BARS = ((BODY_C.z - 0.034, 0.058), (BODY_C.z - 0.122, 0.044))
+BAR_HALF_WIDTH, BAR_SLOPE = 0.03, 0.18
 BELLY_LIFT = 0.014
 
 
@@ -57,9 +64,13 @@ def build(kit, party_style):
     torso = kit.Surface(body)
     kit.decal(body, "cream", torso, BODY_C, (0.0, -1.0, 0.1), 0.78, squash=(1.08, 1.06), rings=2, segments=18,
               lift=BELLY_LIFT)
-    for direction in FLECKS:
-        kit.spot(body, COAT, torso, BODY_C, direction, 0.24, squash=(1.0, 0.92), lift=BELLY_LIFT + 0.013,
-                 segments=10)
+    belly = kit.Surface(body)
+    front = Vector((0.0, -1.0, 0.12))
+    for z, half in BARS:
+        for _, sx in winter.SIDES:  # two strokes that meet in a point
+            along = Vector((sx, 0.0, BAR_SLOPE)).normalized()
+            winter.stripe(kit, body, COAT, belly, Vector((0.0, BODY_C.y - W, z)) + along * (half - 0.012), front,
+                          along, half, BAR_HALF_WIDTH, segments=8, square=0.5)
 
     head = rig.joint("Head", HEAD_PIVOT)
     head.extend(head_core(kit))
@@ -69,13 +80,13 @@ def build(kit, party_style):
     kit.beak(head, "horn", (0.0, -0.04 - 0.78 * W, H - 0.066), (0.0, -0.04 - W - 0.058, H - 0.09), 0.062, 0.03,
              curl=0.012, squash=0.8)
     face = kit.Surface(head)
-    winter.eyes(rig, face, HEAD_C, EYE, EYE_H, EYE_W, GLINT, role="iris", pupil=("ink", 0.74, 0.72, 0.03),
-                glint_raise=0.12, glint_side=0.07, on_top=True)
+    winter.eyes(rig, face, HEAD_C, EYE, EYE_H, EYE_W, GLINT, role="iris", pupil=PUPIL,
+                glint_raise=0.24, glint_side=0.05, on_top=True)
     winter.blush(rig, head, face, HEAD_C, (0.19, -0.21, H - 0.075), 0.066, 0.082, on_top=True)
     for _, sx in winter.SIDES:
-        # ear tufts: short, round-tipped and flat, leaning out
-        kit.capsule(head, COAT, (sx * 0.135, -0.03, H + 0.11), 0.07, (sx * 0.208, -0.02, H + 0.211), 0.032,
-                    segments=10, arc=2, y_hint=(0.0, 1.0, 0.0), section=(1.0, 0.6))
+        # ear tufts: short, blunt and flat, they square off the head's top corners
+        kit.capsule(head, COAT, (sx * 0.12, -0.03, H + 0.1), 0.09, (sx * 0.2, -0.02, H + 0.15), 0.052,
+                    segments=10, arc=3, y_hint=(0.0, 1.0, 0.0), section=(1.0, 0.6))
 
     for suffix, sx in winter.SIDES:
         rig.joint("LegF" + suffix, (sx * 0.49 * W, -0.025, 0.066))

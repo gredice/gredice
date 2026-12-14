@@ -1,16 +1,25 @@
 """WinterFox: an orange fox with a white-tipped brush.
 
 Posed in code (`entities/winterRig.ts`): it walks, sniffs, twitches its
-ears and curls up with its nose beside the brush. The rig and the checks
-are in `winter.py`. The fox is drawn at 1.0 on a walk route and at 0.68 on
+ears and curls up with its chin on the brush. The rig and the checks are
+in `winter.py`. The fox is drawn at 1.0 on a walk route and at 0.68 on
 its short circuit (`poseWinterAnimal`), so the floors are checked at 0.68.
 
-One loaf body and one big head; a white bib, cheeks, muzzle and tail tip in
-the white fur role; flat cone ears (`kit.cone_ear`) with a pink lining that
-follows their outline; legs on dark mitten paws; and one brush
-(`kit.sliced_tail`) that sweeps round to the fox's left, its white tip
-starting on a shared ring. The curl turns the tail about its root until
-the tip lies by the nose, so the tail keeps that path.
+One loaf body and one big head with a fox's mask: a snout that tapers to a
+small nose, orange along its top and white below (`snout`: one egg, the
+colours meeting on a grid line), and a white cheek either side of it
+(`kit.decal`) that reaches up to the eye and carries the blush. The bib
+and the tail tip are the same white fur role. Flat cone ears
+(`kit.cone_ear`) with a pink lining that follows their outline; legs on
+dark mitten paws; and one brush (`kit.sliced_tail`) that sweeps round to
+the fox's left. Its white tip is a joint of its own (`TailTip`, a child of
+`Tail`) that starts on a ring shared with the orange brush, where the
+brush ends in a ball. The curl lays the brush along the flank and bends
+the tip in at that ring until it lies under the chin, while the head
+turns back to it and tips the face up; the mask then shows from all four
+sides of the game camera, so the tail keeps that path and that joint.
+`winterWildlife.unit.ts` holds the chin, the nose (`NOSE`) and the end of
+the tip in the head's and the tip's frames: change them there with these.
 """
 
 from mathutils import Vector
@@ -32,7 +41,9 @@ BODY_C = Vector((0.0, 0.043, H))
 HEAD_C = Vector((0.0, -0.174, Z))
 HEAD_PIVOT = (0.0, -0.123, Z - 0.066)
 LEG_X, LEG_FRONT, LEG_BACK = 0.095, -0.104, 0.19
-EYE = (0.106, -0.311, Z + 0.046)
+EYE = (0.106, -0.311, Z + 0.05)
+SNOUT_C = Vector((0.0, -0.3, Z - 0.068))
+NOSE = Vector((0.0, -0.41, Z - 0.05))
 EYE_H, EYE_W, GLINT = 0.112, 0.086, 0.04
 TAIL = ((0.0, 0.227, H), (0.2, 0.312, H + 0.084), (0.35, 0.245, H + 0.224))
 
@@ -48,6 +59,19 @@ def head_core(kit):
     part = kit.Part()
     winter.egg(kit, part, "orange", HEAD_C, (0.209, 0.158, 0.18), ex=0.87, ez=0.89, res=6)
     return part
+
+
+def snout(kit, part):
+    """The snout: one egg tapering to the nose, orange above its middle
+    grid line and white below it, so the colours meet on a clean line."""
+    first = len(part.faces)
+    winter.egg(kit, part, "orange", SNOUT_C, (0.096, 0.118, 0.066), ez=(0.85, 0.8), taper={"y": ("x", 0.34)},
+               res=4)
+    white = part.slot("white")
+    for k in range(first, len(part.faces)):
+        face, _ = part.faces[k]
+        if sum(part.verts[i].z for i in face) / len(face) < SNOUT_C.z:
+            part.faces[k] = (face, white)
 
 
 def brush(t):
@@ -77,14 +101,15 @@ def build(kit, party_style):
     head = rig.joint("Head", HEAD_PIVOT)
     head.extend(head_core(kit))
     skull = kit.Surface(head)
-    for _, sx in winter.SIDES:  # white cheeks, inside the head's outline
-        kit.decal(head, "white", skull, HEAD_C, (sx * 0.62, -1.0, -0.62), 0.42, squash=(0.7, 1.15),
-                  harmonics=((2, 0.08, 0.0),), rings=3, segments=14, lift=0.014)
-    winter.egg(kit, head, "white", (0.0, -0.304, Z - 0.062), (0.108, 0.089, 0.066), ez=0.85, res=4)
-    winter.egg(kit, head, "ink", (0.0, -0.385, Z - 0.029), (0.041, 0.032, 0.031), ez=0.82, res=3)
-    # the eyes lie on the skull, above the cheeks and the muzzle
+    for _, sx in winter.SIDES:  # white cheeks beside the snout, inside the head's outline
+        kit.decal(head, "white", skull, HEAD_C, (sx * 0.86, -1.0, -0.4), 0.5, squash=(0.82, 1.0),
+                  harmonics=((2, 0.1, 0.6 * sx),), rings=3, segments=14, lift=0.014)
+    cheeks = kit.Surface(head)
+    snout(kit, head)
+    winter.egg(kit, head, "ink", NOSE, (0.028, 0.025, 0.024), ez=0.82, res=3)
+    # the eyes lie on the skull, above the cheeks and the snout
     winter.eyes(rig, skull, HEAD_C, EYE, EYE_H, EYE_W, GLINT)
-    winter.blush(rig, head, kit.Surface(head), HEAD_C, (0.172, -0.26, Z - 0.03), 0.05, 0.066)
+    winter.blush(rig, head, cheeks, HEAD_C, (0.158, -0.276, Z - 0.04), 0.05, 0.066, on_top=True)
 
     for suffix, sx in winter.SIDES:
         for name, y in (("LegF", LEG_FRONT), ("LegB", LEG_BACK)):
@@ -96,7 +121,8 @@ def build(kit, party_style):
                      (0.0, -1.0, 0.3), flatten=0.5, inner=(0.62, 0.68), segments=16)
 
     tail = rig.joint("Tail", TAIL[0])
-    kit.sliced_tail(TAIL, brush, [(tail, "orange"), (tail, "white")], lead_in=(0.0, 0.11, H), samples=4,
+    tip = rig.joint("TailTip", TAIL[1], "Tail")
+    kit.sliced_tail(TAIL, brush, [(tail, "orange"), (tip, "white")], lead_in=(0.0, 0.11, H), samples=4,
                     segments=12, collar="ring")
     rig.finish()
 

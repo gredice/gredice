@@ -91,7 +91,7 @@ export function SeasonalMaple({
         stage,
     );
     const sourceRef = useRef<Group>(null);
-    useRegisterAutumnSource(block.id, sourceRef, !disabled);
+    useRegisterAutumnSource(block.id, sourceRef, !disabled, 'maple');
     const height = useStackHeight(stack, block);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     return (

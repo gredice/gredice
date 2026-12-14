@@ -240,7 +240,7 @@ const staticContactShadowProfiles: Readonly<
     WinterSnowdrops: [round(0.33, 0.25)],
     WinterSnowFort: [box(0.37, 0.21)],
     WinterSnowHare: [round(0.21)],
-    WinterWheat: pot(0.22),
+    WinterWheat: pot(0.2),
     WinterWheelbarrow: [box(0.82, 0.3, { strength: 0.85 })],
     WoodenBench: [box(0.5, 0.15, { strength: 0.8 })],
     WoodenHandLantern: [round(0.16)],
@@ -473,7 +473,7 @@ const contactShadowReceiverSnowByName: Readonly<
     WinterCliff: receiverSnow(snowPresets.snow, 0.003),
     WinterSledTrack: winterTrackSnow,
     WinterSledTrackCurve: winterTrackSnow,
-    WinterSteppingStones: receiverSnow(snowPresets.winterIce, 0.003),
+    WinterSteppingStones: receiverSnow(snowPresets.winterSatin, 0.003),
 };
 
 /** The snow a blob lying on `name` has to rise above. */

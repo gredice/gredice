@@ -20,6 +20,13 @@ const wwwRequire = createRequire(
     path.join(repoRoot, 'apps', 'www', 'package.json'),
 );
 
+// A page can declare its physical size, `data-print-size="220mm 110mm"`, to
+// also get a vector PDF at that size. Elements marked
+// `data-print-layer="<name>"` are separate print passes: one more PDF each.
+const cssPixelsPerMillimetre = 96 / 25.4;
+// Page.pdf accepts a scale between 0.1 and 2.
+const pdfScaleRange = { min: 0.1, max: 2 };
+
 function printAssetNames() {
     return readdirSync(printRoot, { withFileTypes: true })
         .filter(
@@ -161,11 +168,111 @@ async function inspectPrintPage() {
             `content overflows the page: ${page.scrollWidth}×${page.scrollHeight} px in a ${page.clientWidth}×${page.clientHeight} px page`,
         );
     }
+    const layers = [
+        ...new Set(
+            [...page.querySelectorAll('[data-print-layer]')].map((element) =>
+                element.getAttribute('data-print-layer'),
+            ),
+        ),
+    ];
     return {
         width: page.offsetWidth,
         height: page.offsetHeight,
+        // A PDF page starts at the document origin, so the print page has to.
+        atDocumentOrigin:
+            pageBox.left + window.scrollX === 0 &&
+            pageBox.top + window.scrollY === 0,
+        size: page.getAttribute('data-print-size'),
+        layers,
         problems,
     };
+}
+
+// Checks what the PDFs need and returns how to write them, or null when the
+// page asks for no PDF. Adds to inspection.problems instead of throwing, so
+// every problem of an asset is reported together.
+function planPdfs(inspection) {
+    const { size, layers, problems } = inspection;
+    if (size === null) {
+        if (layers.length > 0) {
+            problems.push(
+                'data-print-layer needs data-print-size on the page: layers are written as PDFs',
+            );
+        }
+        return null;
+    }
+    const match = /^(\d+(?:\.\d+)?)mm (\d+(?:\.\d+)?)mm$/.exec(size);
+    if (!match) {
+        problems.push(
+            `data-print-size must look like "220mm 110mm", found "${size}"`,
+        );
+        return null;
+    }
+    const width = Number(match[1]);
+    const height = Number(match[2]);
+    const scale = (width * cssPixelsPerMillimetre) / inspection.width;
+    if (scale < pdfScaleRange.min || scale > pdfScaleRange.max) {
+        problems.push(
+            `a ${inspection.width} px wide page cannot be scaled to ${width} mm: use between ${Math.ceil((width * cssPixelsPerMillimetre) / pdfScaleRange.max)} and ${Math.floor((width * cssPixelsPerMillimetre) / pdfScaleRange.min)} px`,
+        );
+    }
+    // Half a pixel of height over the whole page is the most the proportions
+    // may differ before the PDF page would crop or pad the artwork.
+    if (
+        Math.abs(inspection.width * (height / width) - inspection.height) > 0.5
+    ) {
+        problems.push(
+            `the page is ${inspection.width}×${inspection.height} px but data-print-size is ${width}×${height} mm: the proportions differ`,
+        );
+    }
+    if (!inspection.atDocumentOrigin) {
+        problems.push(
+            'the page must start at the top-left corner of the document for a PDF: remove margins and elements before it',
+        );
+    }
+    for (const layer of layers) {
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(layer)) {
+            problems.push(
+                `data-print-layer "${layer}" must be lowercase letters, digits and hyphens: it becomes part of a file name`,
+            );
+        }
+    }
+    return { width, height, scale, layers };
+}
+
+// Runs in the page. Shows one layer and hides the others; null shows all.
+function showPrintLayer(visibleLayer) {
+    for (const element of document.querySelectorAll('[data-print-layer]')) {
+        const hidden =
+            visibleLayer !== null &&
+            element.getAttribute('data-print-layer') !== visibleLayer;
+        element.style.visibility = hidden ? 'hidden' : '';
+    }
+}
+
+async function writePdfs(page, directory, name, plan) {
+    // Print the page as it looks on screen, not with print-media styles.
+    await page.emulateMedia({ media: 'screen' });
+    const outputs = [];
+    // The whole page first, then each layer on its own.
+    for (const layer of [null, ...plan.layers]) {
+        await page.evaluate(showPrintLayer, layer);
+        const output = path.join(
+            directory,
+            layer === null ? `${name}.pdf` : `${name}-${layer}.pdf`,
+        );
+        await page.pdf({
+            path: output,
+            width: `${plan.width}mm`,
+            height: `${plan.height}mm`,
+            scale: plan.scale,
+            printBackground: true,
+            pageRanges: '1',
+        });
+        outputs.push(output);
+    }
+    await page.evaluate(showPrintLayer, null);
+    return outputs;
 }
 
 async function render(requestedName) {
@@ -197,6 +304,8 @@ async function render(requestedName) {
                 });
                 inspection = await page.evaluate(inspectPrintPage);
             }
+            const pdfPlan =
+                inspection.problems.length === 0 ? planPdfs(inspection) : null;
             if (inspection.problems.length > 0) {
                 failed = true;
                 console.error(`${name}: not rendered`);
@@ -211,6 +320,18 @@ async function render(requestedName) {
                 console.info(
                     `${path.relative(repoRoot, output)}: ${inspection.width}×${inspection.height} px`,
                 );
+                if (pdfPlan) {
+                    for (const pdf of await writePdfs(
+                        page,
+                        directory,
+                        name,
+                        pdfPlan,
+                    )) {
+                        console.info(
+                            `${path.relative(repoRoot, pdf)}: ${pdfPlan.width}×${pdfPlan.height} mm`,
+                        );
+                    }
+                }
             }
             await context.close();
         }

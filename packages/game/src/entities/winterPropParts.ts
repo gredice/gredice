@@ -1,6 +1,6 @@
 import type { winterCollectionNames } from '@gredice/js/winterCollection';
 import type { GLTFResult } from '../models/GameAssets';
-import { snowPresets } from '../snow/snowPresets';
+import { canopyDomeSlopeRange, snowPresets } from '../snow/snowPresets';
 
 const finishes = [
     { suffix: 'Model', roughness: 0.55, snow: snowPresets.winterSatin },
@@ -8,6 +8,16 @@ const finishes = [
     { suffix: 'Wet', roughness: 0.15, snow: snowPresets.winterIce },
     { suffix: 'Matte', roughness: 0.8, snow: snowPresets.giftBox },
 ] as const;
+
+const firCanopySnow = {
+    ...snowPresets.pine,
+    maxThickness: 0.045,
+    coverageMultiplier: 1,
+    slopeRange: canopyDomeSlopeRange,
+};
+
+// The baubles, star and pot share the fir's gloss mesh.
+const bareFirOrnaments = { coverageMultiplier: 0 };
 
 type SurfaceNodeName = Extract<
     keyof GLTFResult['nodes'],
@@ -32,9 +42,14 @@ export function getWinterPropParts(
             {
                 node,
                 roughness,
-                snow: name.startsWith('WinterSledTrack')
-                    ? snowPresets.winterTrack
-                    : snow,
+                snow:
+                    name === 'WinterFir'
+                        ? suffix === 'Model'
+                            ? firCanopySnow
+                            : bareFirOrnaments
+                        : name.startsWith('WinterSledTrack')
+                          ? snowPresets.winterTrack
+                          : snow,
             },
         ];
     });

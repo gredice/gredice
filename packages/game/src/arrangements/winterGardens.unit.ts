@@ -31,7 +31,7 @@ test('the starter gardens show every winter piece and return fresh stacks and po
         const stacks = createWinterGarden(id);
         const second = createWinterGarden(id);
         assert.deepEqual(stacks, second);
-        assert.equal(stacks.length, id === 'lake' ? 19 : 25);
+        assert.equal(stacks.length, id === 'lake' ? 20 : 25);
         assert.notEqual(stacks[0].position, second[0].position);
         assert.notEqual(stacks[0].blocks[0], second[0].blocks[0]);
         for (const stack of stacks)
@@ -83,6 +83,29 @@ test('the lake supports a playable crossing, a full penguin slide and a robin vi
         robin.id,
     );
     assert.equal(perches[0]?.blockId, holly.id);
+});
+
+test('the lake steps connect the ice to the raised shore in both directions', () => {
+    const world = createGardenAvatarCollisionWorld({
+        blockData,
+        stacks: createWinterGarden('lake'),
+    });
+    const ice = { x: -1, y: 0.4, z: -1 };
+    const shore = { x: -3, y: 0.8, z: -1 };
+    for (const [from, to] of [
+        [ice, shore],
+        [shore, ice],
+    ]) {
+        const walk = resolveGardenAvatarHorizontalMovement({
+            position: from,
+            deltaX: to.x - from.x,
+            deltaZ: 0,
+            world,
+        });
+        assert.equal(walk.collided, false);
+        assert.ok(Math.abs(walk.position.x - to.x) < 1e-6);
+        assert.equal(walk.position.y, to.y);
+    }
 });
 
 for (const { id } of winterGardens) {

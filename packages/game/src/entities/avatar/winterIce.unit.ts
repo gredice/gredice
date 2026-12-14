@@ -216,17 +216,17 @@ test('three frosted path sections use the walkway top rather than the ice slide 
         swimDepth: 0,
     });
     for (const surface of animals) {
-        assert.ok(Math.abs(surface.y - 0.486) < 1e-5);
+        assert.ok(Math.abs(surface.y - 0.48) < 1e-5);
         assert.equal(isGardenAvatarOnIce(world, surface, surface.y), false);
     }
     const walk = resolveGardenAvatarHorizontalMovement({
-        position: { ...start, y: 0.486 },
+        position: { ...start, y: 0.48 },
         deltaX: 2,
         deltaZ: 0,
         world,
     });
     assert.ok(!walk.collided);
-    assert.ok(Math.abs(walk.position.y - 0.486) < 1e-5);
+    assert.ok(Math.abs(walk.position.y - 0.48) < 1e-5);
     assert.ok(
         canStackBlockOnBlock({
             belowBlockName: 'WinterSteppingStones',

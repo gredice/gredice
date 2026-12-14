@@ -220,6 +220,10 @@ describe('terrain rim placements', () => {
             'Block_Stone_Stairs_Corner',
             'Block_Stone_Stairs_Half',
             'Block_Swamp_Ground_Angle',
+            'WinterSledTrack',
+            'WinterSledTrack_Angle',
+            'WinterSledTrackCurve',
+            'WinterSnowSteps',
         ]) {
             assert.ok(name in terrainRimBlockShapes, name);
             assert.ok(
@@ -228,6 +232,44 @@ describe('terrain rim placements', () => {
                 name,
             );
         }
+    });
+
+    it('continues the snow rim through a track run and down its ramp', () => {
+        const placements = resolveTerrainRimPlacements(blocks, [
+            stack(0, 0, 'Block_Snow', 'WinterSledTrack_Angle'),
+            stack(1, 0, 'Block_Snow', 'WinterSledTrack'),
+            stack(2, 0, 'Block_Snow', 'WinterSledTrackCurve'),
+        ]).filter(({ blockIndex }) => blockIndex === 1);
+        const outside = placements.filter(({ turn }) => turn === 1);
+        assert.deepEqual(
+            outside.map(({ kind, stack }) => [kind, stack.position.x]),
+            [
+                ['strip', 0],
+                ['edge', 1],
+                ['corner', 2],
+                ['edge', 2],
+            ],
+        );
+        assert.deepEqual(stripEnds(outside[0]), [0.4, 0.8]);
+        assert.equal(
+            placements.some(
+                ({ kind, stack, turn }) =>
+                    kind === 'edge' &&
+                    ((stack.position.x === 1 && (turn === 0 || turn === 2)) ||
+                        (stack.position.x === 2 && turn === 2)),
+            ),
+            false,
+        );
+    });
+
+    it('rims each level of the winter stair body', () => {
+        const side = resolveTerrainRimPlacements(blocks, [
+            stack(0, 0, 'WinterSnowSteps'),
+        ]).filter(({ kind, turn }) => kind === 'strip' && turn === 1);
+        assert.deepEqual(side.map(stripEnds), [
+            [0.2, 0.2],
+            [0.4, 0.4],
+        ]);
     });
 
     it('follows a lone ramp down its sides in every rotation', () => {

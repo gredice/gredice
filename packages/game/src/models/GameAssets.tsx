@@ -2746,9 +2746,10 @@ export type GLTFResult = GLTF & {
         WinterBerryShrub_Model: THREE.Mesh;
         WinterCliff_Cap: THREE.Mesh;
         WinterCliff_Edges: THREE.Mesh;
+        WinterCliff_Lip: THREE.Mesh;
         WinterCliff_Model: THREE.Mesh;
-        WinterCliff_Wet: THREE.Mesh;
         WinterCocoaTable_Gloss: THREE.Mesh;
+        WinterCocoaTable_Matte: THREE.Mesh;
         WinterCocoaTable_Model: THREE.Mesh;
         WinterColdFrame_Glass: THREE.Mesh;
         WinterColdFrame_Matte: THREE.Mesh;
@@ -2768,6 +2769,7 @@ export type GLTFResult = GLTF & {
         WinterFox_LegFL: THREE.Mesh;
         WinterFox_LegFR: THREE.Mesh;
         WinterFox_Tail: THREE.Mesh;
+        WinterFox_TailTip: THREE.Mesh;
         WinterFrituleStall_Matte: THREE.Mesh;
         WinterFrituleStall_Model: THREE.Mesh;
         WinterGate_Leaf: THREE.Mesh;
@@ -2776,6 +2778,7 @@ export type GLTFResult = GLTF & {
         WinterHollowTree_Model: THREE.Mesh;
         WinterHollyPot_Gloss: THREE.Mesh;
         WinterHollyPot_Model: THREE.Mesh;
+        WinterIceBricks_Matte: THREE.Mesh;
         WinterIceBricks_Wet: THREE.Mesh;
         WinterIceLantern_Glow: THREE.Mesh;
         WinterIceLantern_Matte: THREE.Mesh;
@@ -2870,7 +2873,13 @@ export type GLTFResult = GLTF & {
         WinterSledTrackCurve_Matte: THREE.Mesh;
         WinterSnowballs_Gloss: THREE.Mesh;
         WinterSnowballs_Matte: THREE.Mesh;
+        WinterSnowBorder_EndA: THREE.Mesh;
+        WinterSnowBorder_EndB: THREE.Mesh;
+        WinterSnowBorder_Ends: THREE.Mesh;
         WinterSnowBorder_Matte: THREE.Mesh;
+        WinterSnowBorderCurve_EndA: THREE.Mesh;
+        WinterSnowBorderCurve_EndB: THREE.Mesh;
+        WinterSnowBorderCurve_Ends: THREE.Mesh;
         WinterSnowBorderCurve_Matte: THREE.Mesh;
         WinterSnowdrops_Matte: THREE.Mesh;
         WinterSnowdrops_Model: THREE.Mesh;
@@ -2878,7 +2887,7 @@ export type GLTFResult = GLTF & {
         WinterSnowHare_Matte: THREE.Mesh;
         WinterSnowSteps_Matte: THREE.Mesh;
         WinterSnowSteps_Wet: THREE.Mesh;
-        WinterSteppingStones_Matte: THREE.Mesh;
+        WinterSteppingStones_Model: THREE.Mesh;
         WinterSteppingStones_Wet: THREE.Mesh;
         WinterStoat_Body: THREE.Mesh;
         WinterStoat_Head: THREE.Mesh;
@@ -2893,6 +2902,7 @@ export type GLTFResult = GLTF & {
         WinterStoat_LegFL: THREE.Mesh;
         WinterStoat_LegFR: THREE.Mesh;
         WinterStoat_Tail: THREE.Mesh;
+        WinterWheat_Gloss: THREE.Mesh;
         WinterWheat_Matte: THREE.Mesh;
         WinterWheat_Model: THREE.Mesh;
         WinterWheelbarrow_Gloss: THREE.Mesh;

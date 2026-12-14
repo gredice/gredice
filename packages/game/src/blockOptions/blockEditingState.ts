@@ -22,6 +22,26 @@ export const blockPlaceBatchMutationKey = [
 /** A garden cell in world axes (`z` is the garden's depth axis). */
 export type BlockEditingCell = ActiveDragPreviewStackPosition;
 
+/** Drawn footing and top of a roaming actor, in scene coordinates. */
+export type BlockOptionsVisualAnchor = {
+    x: number;
+    y: number;
+    z: number;
+    topY: number;
+};
+
+type BlockOptionsMenuInput = {
+    blockId: string;
+    blockName: string;
+    pointerType: string;
+    visualAnchor?: BlockOptionsVisualAnchor;
+};
+
+type BlockOptionsCarryInput = {
+    pointerType: string;
+    visualAnchor?: BlockOptionsVisualAnchor;
+};
+
 /**
  * What the player is doing with one placed block. The block is identified by
  * `blockId` only: the live block, stack and index are looked up in the garden
@@ -32,15 +52,12 @@ export type BlockEditingCell = ActiveDragPreviewStackPosition;
  * carry can be told apart from an update of the current one.
  */
 export type BlockEditingState =
-    | {
+    | (BlockOptionsMenuInput & {
           mode: 'menu';
-          blockId: string;
-          blockName: string;
-          pointerType: string;
           /** `performance.now()` when the pop-up opened (ghost-click guard). */
           openedAt: number;
           sequence: number;
-      }
+      })
     | {
           /** Pomakni was pressed; the pop-up stays mounted but hidden. */
           mode: 'moving';
@@ -48,14 +65,13 @@ export type BlockEditingState =
           blockName: string;
           sequence: number;
       }
-    | {
+    | (BlockOptionsCarryInput & {
           /** The block is lifted and waits for a tap on its destination. */
           mode: 'carry';
           blockId: string;
           blockName: string;
-          pointerType: string;
           sequence: number;
-      }
+      })
     | {
           mode: 'confirm-remove';
           blockId: string;
@@ -134,11 +150,7 @@ export type BlockExpandStartInput = {
 export type BlockEditingSlice = {
     blockEditing: BlockEditingState | null;
     /** Opens the pop-up for a block, from no editing or another pop-up. */
-    openBlockOptions: (input: {
-        blockId: string;
-        blockName: string;
-        pointerType: string;
-    }) => void;
+    openBlockOptions: (input: BlockOptionsMenuInput) => void;
     /** Pop-up → Expand, with the corner on the source cell. */
     startBlockExpand: (input: BlockExpandStartInput) => void;
     /** Clamps to `maxSide`; no-op when unchanged or pending. */
@@ -172,7 +184,7 @@ export type BlockEditingSlice = {
         pointer: BlockMovePointer | null,
     ) => 'claimed' | 'unclaimed';
     /** Moving → carry; null ends a move or carry. */
-    setBlockEditingCarry: (input: { pointerType: string } | null) => void;
+    setBlockEditingCarry: (input: BlockOptionsCarryInput | null) => void;
     closeBlockEditing: () => void;
     /** Follows a block whose id changed (optimistic id → saved id). */
     remapBlockEditingBlockIds: (
@@ -197,7 +209,7 @@ function isPositiveFinite(value: number) {
 
 export function openBlockEditingMenu(
     current: BlockEditingState | null,
-    input: { blockId: string; blockName: string; pointerType: string },
+    input: BlockOptionsMenuInput,
     entry: { openedAt: number; sequence: number },
 ): BlockEditingState | null {
     if (current && current.mode !== 'menu') {
@@ -209,6 +221,7 @@ export function openBlockEditingMenu(
         blockId: input.blockId,
         blockName: input.blockName,
         pointerType: input.pointerType,
+        ...(input.visualAnchor && { visualAnchor: input.visualAnchor }),
         openedAt: entry.openedAt,
         sequence: entry.sequence,
     };
@@ -320,7 +333,7 @@ export function beginBlockEditingMove(
 
 export function setBlockEditingCarryMode(
     current: BlockEditingState | null,
-    input: { pointerType: string } | null,
+    input: BlockOptionsCarryInput | null,
     sequence: number,
 ): BlockEditingState | null {
     if (input === null) {
@@ -335,15 +348,20 @@ export function setBlockEditingCarryMode(
             blockId: current.blockId,
             blockName: current.blockName,
             pointerType: input.pointerType,
+            ...(input.visualAnchor && { visualAnchor: input.visualAnchor }),
             sequence,
         };
     }
 
     if (
         current?.mode === 'carry' &&
-        current.pointerType !== input.pointerType
+        (current.pointerType !== input.pointerType || input.visualAnchor)
     ) {
-        return { ...current, pointerType: input.pointerType };
+        return {
+            ...current,
+            pointerType: input.pointerType,
+            ...(input.visualAnchor && { visualAnchor: input.visualAnchor }),
+        };
     }
 
     return current;

@@ -243,6 +243,20 @@ export const seasonalRoles = {
         roughness: 0.5,
         season: 'winter',
     },
+    /** The turquoise side of the band inlaid in magic ice; its glow at night. */
+    auroraTeal: {
+        screen: '#3ad6c4',
+        albedo: '#2c8277',
+        roughness: 0.15,
+        season: 'winter',
+    },
+    /** The violet side of the band inlaid in magic ice; its glow at night. */
+    auroraViolet: {
+        screen: '#9c63ec',
+        albedo: '#614092',
+        roughness: 0.15,
+        season: 'winter',
+    },
     /** Fresh spring leaves and buds. */
     springGreen: {
         screen: '#8ee04e',

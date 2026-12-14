@@ -66,6 +66,17 @@ export function overlaySlopeRangeForScale(
  */
 export const treeBranchUpRange = [0.35, 0.65] as const;
 
+const snowTerrain = {
+    maxThickness: 0.15,
+    slopeExponent: 3,
+    noiseScale: 0.2,
+};
+const snowTile = {
+    ...snowTerrain,
+    noiseAmplitude: 0,
+    terrainOverlay: true,
+};
+
 export const snowPresets = {
     grassFlat: {
         maxThickness: 0.1,
@@ -119,11 +130,7 @@ export const snowPresets = {
         noiseScale: 0.2,
         coverageMultiplier: 0.8,
     },
-    snow: {
-        maxThickness: 0.15,
-        slopeExponent: 3,
-        noiseScale: 0.2,
-    },
+    snow: snowTerrain,
     snowAngle: {
         maxThickness: 0.15,
         slopeExponent: 1.2,
@@ -166,12 +173,8 @@ export const snowPresets = {
         noiseScale: 1.5,
         coverageMultiplier: 1.2,
     },
-    winterTrack: {
-        maxThickness: 0.09,
-        slopeExponent: 3,
-        noiseScale: 0.2,
-        coverageMultiplier: 0.8,
-    },
+    snowTile,
+    winterTrack: snowTile,
     treeCanopyInner: {
         maxThickness: 0.5,
         slopeExponent: 0.1,

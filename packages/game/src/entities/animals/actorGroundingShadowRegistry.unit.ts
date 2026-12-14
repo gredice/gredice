@@ -35,6 +35,49 @@ describe('actor grounding-shadow projection', () => {
         assert.equal(resolved.z, groundedState.z);
     });
 
+    it('updates projection when a model shrinks or fades in place', () => {
+        const registry = new ActorGroundingShadowRegistry(1);
+        registry.register({
+            id: 'visitor',
+            primaryCasterCount: 0,
+            species: 'goat',
+        });
+        const profile = actorGroundingShadowProfiles.goat;
+        assert.equal(registry.update('visitor', groundedState), true);
+        assert.equal(
+            registry.update('visitor', { ...groundedState, modelScale: 0.5 }),
+            true,
+        );
+        assert.equal(
+            registry.update('visitor', {
+                ...groundedState,
+                modelScale: 0.5,
+                opacityScale: 0.25,
+            }),
+            true,
+        );
+        const state = registry.getEntries()[0].state;
+        const shadow = resolveActorGroundingShadow({
+            snowCoverage: 0,
+            species: 'goat',
+            state,
+        });
+        assert.equal(shadow.halfLength, profile.baseHalfLength * 0.5);
+        assert.equal(shadow.halfWidth, profile.baseHalfWidth * 0.5);
+        assert.equal(shadow.opacity, profile.baseOpacity * 0.25);
+        assert.equal(
+            resolveActorGroundingShadow({
+                snowCoverage: 0,
+                species: 'goat',
+                state: {
+                    ...state,
+                    actorY: state.receiverY + profile.cutoffHeight * 0.6,
+                },
+            }).visible,
+            false,
+        );
+    });
+
     it('uses species-scaled footprints for ladybug, chicken, cow, goat, piglet, rabbit, and squirrel', () => {
         const ladybug = resolveActorGroundingShadow({
             snowCoverage: 0,
@@ -108,6 +151,19 @@ describe('actor grounding-shadow projection', () => {
             actorGroundingShadowProfiles.squirrel.baseHalfLength,
         );
         assert.ok(squirrel.halfLength < piglet.halfLength);
+        const stoat = resolveActorGroundingShadow({
+            snowCoverage: 0,
+            species: 'stoat',
+            state: groundedState,
+        });
+        const cat = resolveActorGroundingShadow({
+            snowCoverage: 0,
+            species: 'cat',
+            state: groundedState,
+        });
+        // The stoat is long and narrow: about as long as the cat, half as wide.
+        assert.ok(stoat.halfWidth < cat.halfWidth * 0.6);
+        assert.ok(stoat.halfLength > stoat.halfWidth * 2);
     });
 
     it('uses a horse-scale grounding footprint', () => {

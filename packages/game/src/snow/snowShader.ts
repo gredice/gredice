@@ -68,6 +68,10 @@ export const snowOverlayVertexShader = `
 #include <fog_pars_vertex>
 
 attribute float aSnowLayer;
+#ifdef SNOW_TERRAIN_OVERLAY
+    attribute vec3 aSnowTerrainTint;
+    varying vec3 vSnowTerrainTint;
+#endif
 #ifdef SNOW_BAKED_TILE_SPACE
     attribute vec3 snowTilePosition;
     attribute float snowTileDistanceFromTop;
@@ -214,7 +218,17 @@ void main() {
     }
     vec3 displacementDir = normalize(mix(normalDir, up, sideFactor));
 
-    transformed += displacementDir * displacementAmount;
+    #ifdef SNOW_TERRAIN_OVERLAY
+        // Match the flat integrated ground cap. The track still shades
+        // along its grooves, but the snow must keep their geometry joined.
+        transformed += up * vertexLayer * (
+            uMaxThickness * snowAmount +
+            0.003 * smoothstep(0.001, 0.04, snowAmount)
+        );
+        vSnowTerrainTint = aSnowTerrainTint;
+    #else
+        transformed += displacementDir * displacementAmount;
+    #endif
 
     vSnowShape = snowShape;
     vSnowWorldXZ = worldPos.xz;
@@ -243,6 +257,10 @@ export const snowOverlayFragmentShader = `
 #include <common>
 #include <fog_pars_fragment>
 #include <lights_pars_begin>
+
+#ifdef SNOW_TERRAIN_OVERLAY
+    varying vec3 vSnowTerrainTint;
+#endif
 
 uniform vec3 uSnowColor;
 uniform float uNoiseInfluence;
@@ -351,6 +369,9 @@ void main() {
     );
 
     vec3 baseSnow = mix(uSnowColor * 0.85, uSnowColor, strength);
+    #ifdef SNOW_TERRAIN_OVERLAY
+        baseSnow *= vSnowTerrainTint;
+    #endif
     // Never darker than the light floor, like the integrated snow.
     gl_FragColor = vec4(
         max(

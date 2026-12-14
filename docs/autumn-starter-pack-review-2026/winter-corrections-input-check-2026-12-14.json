@@ -1,0 +1,75 @@
+{
+  "recordedAt": "2026-12-14T20:39:15.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the winter corrections round. The pinned files change only for winter: the registry and asset manifest change winter entries, the seasonal roles gain two winter aurora roles, the walkway table changes the winter stepping stones, and the block editing state and entity factory add paths that only roaming winter animals use. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-model-review-input-check-2026-12-14.json"
+    },
+    "candidate": {
+      "commit": "0378284f02f2692d03242a6d7965c398e7969194",
+      "tree": "25d156e27dde3f32e594c35b8951044fdf61da6a",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter model check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/blockOptions/blockEditingState.ts",
+      "previousSha256": "a49ff2ffdc626f7cb1365d19cab6764b655a82f6f4d964372f828892eac34402",
+      "currentSha256": "388fd73f5502400170981ab017779c51660d75cc8b10b1de484a9e98a28d32e2",
+      "note": "Adds an optional visual anchor to the menu and carry state so a roaming winter animal opens its menu where it is drawn. Existing fields and behaviour are unchanged."
+    },
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1",
+      "currentSha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979",
+      "note": "Winter entries only: new versions and finish meshes for the corrected winter models."
+    },
+    {
+      "path": "packages/game/src/entities/EntityFactory.tsx",
+      "previousSha256": "258c9fb7fdca897bf4047a0377e61badf23af8d4236ab458d198e0f5d6febfa7",
+      "currentSha256": "0f628ed3acbe5ae11e26a21a9c212f5f1c32a6f5153d7e84bd1a3225687da677",
+      "note": "Reads the drop animation with the same block lookup the queued wrapper used. Only winter species get the moving-animal interaction and its provider; every other entity renders as before."
+    },
+    {
+      "path": "packages/game/src/entities/walkwayPlacement.ts",
+      "previousSha256": "6209595994b1504158afc8cae714cd9652cc627f9c3c79e922a36d9658f6e507",
+      "currentSha256": "40bf1631168080bab192b0754b68be33521442e54aa94067e32c4070c4906ecd",
+      "note": "Only the WinterSteppingStones visual height changed, from 0.086 to 0.08."
+    },
+    {
+      "path": "packages/game/src/scene/seasonalRoles.ts",
+      "previousSha256": "957351e44bfbdfa1555b61e8eaeead535cfe048a8e9330a5d4dbd3735ffb84e5",
+      "currentSha256": "90f449f6ada074f841db8eb880c83ac8b34fbe38227361b007c5cabad63da72f",
+      "note": "Adds the winter auroraTeal and auroraViolet roles. Existing roles are unchanged."
+    },
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "ea9cea4f343b45f8c11a071b076fa3ae3c94e30880cbd42eda99395ebc95b6c1",
+      "currentSha256": "c068bf2e97c3c7b10a8c08add3d4e37e416d557d078b3d0581d1125aa014c1f6",
+      "note": "Winter entries only. No autumn or shared asset entry changed."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "38c5ceb97e3b725f6f86c919f60a6c1444f2d4c21111b585d7c7fd9bfe5a8782",
+      "currentSha256": "0cfdea25797e68ca027b4091d78b6fdf70be16c825390f6fbd03d8a66c1534b8",
+      "note": "Only the source hashes of the five game files above changed in each arrangement."
+    }
+  ]
+}

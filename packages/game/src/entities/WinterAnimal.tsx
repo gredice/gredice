@@ -1,7 +1,18 @@
 import { isWinterIce } from '@gredice/js/winterCollection';
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+} from 'react';
 import { type Group, MathUtils, Vector3 } from 'three';
+import type { MovingEntityInteraction } from '../controls/PickableGroup';
 import { useBlockData } from '../hooks/useBlockData';
+import { idleBreathingSeed } from '../scene/idleBreathing';
+import { loadGameGLTF } from '../scene/resources/gameGLTFResources';
 import {
     sceneFrameRates,
     useSceneFixedTimeSeconds,
@@ -10,11 +21,18 @@ import {
     useSceneTimeInvalidation,
 } from '../scene/SceneTime';
 import { useWeatherReducedMotion } from '../scene/weather/useWeatherReducedMotion';
-import { useSnowFootsteps } from '../snow/SnowFootprints';
+import {
+    useSnowFootsteps,
+    useStoatSnowFootsteps,
+} from '../snow/SnowFootprints';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
-import { useGameState, useGameStateStore } from '../useGameState';
+import {
+    getBlockPlacementDropAnimationForBlockId,
+    useGameState,
+    useGameStateStore,
+} from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
+import { resolveGameAssetModelUrl, useGameGLTF } from '../utils/useGameGLTF';
 import { useActorGroundingShadow } from './animals/ActorGroundingShadows';
 import { isFreshGardenAvatarPresence } from './animals/animalAvatarFollowing';
 import { useFaunaRenderFrame } from './animals/FaunaRuntimeProvider';
@@ -22,7 +40,12 @@ import { isBirdNight } from './birds/birdBehavior';
 import { EntityPreviewContext } from './helpers/EntityPreviewContext';
 import { type PenguinRun, penguinRun, slidePenguin } from './penguinSlide';
 import { RetainedEntitySceneContext } from './retainedEntitySceneContext';
-import { createWinterFlight, owlGaze } from './winterFlight';
+import {
+    createWinterFlight,
+    measureWoodpeckerContacts,
+    owlGaze,
+    type WoodpeckerContacts,
+} from './winterFlight';
 import { createWinterRig, type WinterMotion } from './winterRig';
 import {
     isWinterDawn,
@@ -33,16 +56,21 @@ import {
 import {
     poseWinterAnimal,
     type WinterSpecies,
+    type WoodpeckerTrunk,
+    winterAnimalModelScales,
     winterFlightObstacles,
     winterPerches,
 } from './winterWildlife';
 
 const origin = new Vector3();
 const up = new Vector3(0, 1, 0);
+export const WinterAnimalInteractionContext = createContext<
+    MovingEntityInteraction | undefined
+>(undefined);
 const shadowSpecies = {
     WinterPenguin: 'chicken',
     WinterFox: 'cat',
-    WinterStoat: 'cat',
+    WinterStoat: 'stoat',
     WinterRoeDeer: 'goat',
     WinterReindeer: 'goat',
     WinterRobin: 'bird',
@@ -52,6 +80,7 @@ const shadowSpecies = {
 
 export function WinterAnimalMesh({
     id,
+    blockId,
     species,
     home = origin,
     rotation = 0,
@@ -61,8 +90,10 @@ export function WinterAnimalMesh({
     walk,
     run,
     flight,
+    climbTrunks,
 }: {
     id: string;
+    blockId?: string;
     species: WinterSpecies;
     home?: Vector3;
     rotation?: number;
@@ -72,6 +103,7 @@ export function WinterAnimalMesh({
     walk?: WinterWalk;
     run?: PenguinRun;
     flight?: ReturnType<typeof createWinterFlight>;
+    climbTrunks?: WoodpeckerTrunk[];
 }) {
     const { scene } = useGameGLTF(species);
     const season = useGameState((state) => state.seasonState.season);
@@ -81,7 +113,7 @@ export function WinterAnimalMesh({
         () => createWinterRig(scene, species, coat, visitor),
         [scene, species, coat, visitor],
     );
-    useEffect(() => rig.dispose, [rig]);
+    const interaction = useContext(WinterAnimalInteractionContext);
     const preview = useContext(EntityPreviewContext);
     const local = useGameState(
         (state) => state.localSandboxStorageKey !== null,
@@ -91,14 +123,49 @@ export function WinterAnimalMesh({
     const reduced = useWeatherReducedMotion();
     const visible = useSceneRuntimeVisible();
     const fixed = useSceneFixedTimeSeconds();
-    const active = local && !preview && !lifted;
+    const active = local && !preview;
     const animate = active && visible && !reduced && fixed === undefined;
+    const barkContacts = useRef<WoodpeckerContacts>({});
+    useEffect(() => {
+        if (!animate || !climbTrunks?.length) return;
+        const { appBaseUrl } = store.getState();
+        let current = true;
+        for (const trunk of climbTrunks) {
+            const url = resolveGameAssetModelUrl(appBaseUrl, trunk);
+            // Share the supporting prop's GLTF so its next export needs no
+            // manually maintained contact curve.
+            void loadGameGLTF(url)
+                .then(({ scene: bark }) => {
+                    if (current)
+                        barkContacts.current[trunk] = measureWoodpeckerContacts(
+                            scene,
+                            bark,
+                            trunk,
+                        );
+                })
+                .catch(() => undefined);
+        }
+        return () => {
+            current = false;
+        };
+    }, [animate, climbTrunks, scene, store]);
     const group = useRef<Group>(null);
+    const setGroup = useCallback(
+        (actor: Group | null) => {
+            group.current = actor;
+            if (interaction) interaction.actor = actor;
+        },
+        [interaction],
+    );
     const readTime = useSceneFrameElapsedTimeReader();
     const launch = useRef<number | null>(null);
+    const previousFrame = useRef<number | null>(null);
     const nextReport = useRef(0);
     const gaze = useRef(0);
+    const modelScale = winterAnimalModelScales[species];
+    const breathSeed = idleBreathingSeed(home.x, home.z);
     const paws = useSnowFootsteps('paw');
+    const stoatPaws = useStoatSnowFootsteps();
     const updateShadow = useActorGroundingShadow({
         id: `${id}:${preview}`,
         primaryCasterCount: rig.primaryCasterCount,
@@ -110,34 +177,91 @@ export function WinterAnimalMesh({
         animate,
         sceneFrameRates.ambient,
     );
+    const visitSuspended = Boolean(lifted && flight);
     useLayoutEffect(() => {
         // A replaced route always starts at its first safe point.
-        launch.current = (walk || run || flight) && animate ? readTime() : null;
+        launch.current =
+            !visitSuspended && (walk || run || flight) && animate
+                ? readTime()
+                : null;
+        previousFrame.current = null;
         nextReport.current = 0;
-        if (!active) return;
-        return () => world.removeActor(id);
-    }, [world, id, active, walk, run, flight, animate, readTime]);
+        if (!active || visitSuspended) return;
+        return flight?.release ?? (() => world.removeActor(id));
+    }, [
+        world,
+        id,
+        active,
+        walk,
+        run,
+        flight,
+        visitSuspended,
+        animate,
+        readTime,
+    ]);
     useFaunaRenderFrame((_, delta) => {
         const actor = group.current;
         if (!actor || !visible) return;
         const now = readTime();
+        const lastFrame = previousFrame.current;
+        previousFrame.current = now;
+        const state = store.getState();
+        const bounce =
+            interaction && blockId
+                ? getBlockPlacementDropAnimationForBlockId(
+                      state.blockPlacementDropAnimations,
+                      blockId,
+                  )
+                : null;
+        if (
+            interaction &&
+            (interaction.pressed ||
+                lifted ||
+                bounce?.kind === 'pickup' ||
+                bounce?.kind === 'tap' ||
+                (state.blockEditing?.mode === 'menu' &&
+                    state.blockEditing.blockId === blockId))
+        ) {
+            // Hold the pose through the lift, menu or bounce, and keep the
+            // patrol clock from advancing underneath an active interaction.
+            if (launch.current !== null && lastFrame !== null)
+                launch.current += Math.max(0, now - lastFrame);
+            if (lifted) {
+                world.removePresence(id);
+                nextReport.current = 0;
+                updateShadow?.({
+                    actorY: actor.position.y,
+                    receiverY: home.y,
+                    visible: false,
+                    x: actor.position.x,
+                    z: actor.position.z,
+                    yaw: actor.rotation.y,
+                });
+            }
+            return;
+        }
         launch.current ??= now;
         const age = Math.max(0, now - launch.current);
         actor.visible = true;
         actor.position.copy(home);
         actor.rotation.set(0, heading, 0, 'YXZ');
-        actor.scale.setScalar(1);
         let motion: WinterMotion = {};
         let onPerch = false;
         if (flight && active && (animate || visitor)) {
-            const sample = flight(actor, age, !animate, now);
+            const sample = flight(
+                actor,
+                age,
+                !animate,
+                now,
+                barkContacts.current,
+            );
             if (sample === 'away') {
                 actor.visible = false;
             } else if (sample) {
                 onPerch = true;
                 motion = sample;
                 if (species === 'WinterOwl' && motion.gaze === undefined) {
-                    const avatar = store.getState().gardenAvatarPresence;
+                    const avatar = state.gardenAvatarPresence;
                     const target = isFreshGardenAvatarPresence(avatar, now)
                         ? owlGaze(
                               actor.position,
@@ -162,17 +286,14 @@ export function WinterAnimalMesh({
                 const end =
                     0.85 + walk.duration + walk.pause + walk.returnDuration;
                 const since = age % (end + 1.6);
-                actor.scale.setScalar(
+                motion.appearance =
                     MathUtils.smoothstep(since, 0, 0.64) *
-                        (1 - MathUtils.smoothstep(since, end, end + 0.65)),
-                );
-                actor.visible = actor.scale.x > 0;
+                    (1 - MathUtils.smoothstep(since, end, end + 0.65));
             }
         } else if (run && animate) {
-            slidePenguin(actor, run, age);
+            motion = slidePenguin(actor, run, age);
             actor.position.applyAxisAngle(up, heading).add(home);
             actor.rotation.y += heading;
-            motion.dive = actor.rotation.x / 1.22;
         } else if (animate) {
             poseWinterAnimal(actor, species, age, ice);
             actor.position.applyAxisAngle(up, heading).add(home);
@@ -185,15 +306,22 @@ export function WinterAnimalMesh({
                     moving: age % 6 < 3.8,
                     rest: Math.max(0, 1 - Math.abs((age % 6) - 4.9)),
                 };
-            }
+            } else if (species === 'WinterPenguin') motion.moving = ice;
+            else if (species === 'WinterRobin')
+                motion.moving = actor.position.y > home.y;
         }
-        if (animate) rig.pose(age, motion);
+        const appearance = motion.appearance ?? 1;
+        actor.scale.setScalar(modelScale * appearance);
+        actor.visible &&= appearance > 0;
+        if (animate) rig.pose(age, motion, breathSeed);
         else rig.reset();
         const { x, y, z } = actor.position;
         const yaw = actor.rotation.y;
-        const offset = 0.31 * Math.sin(actor.rotation.x);
+        const offset = 0.31 * modelScale * Math.sin(actor.rotation.x);
         updateShadow?.({
             actorY: y,
+            modelScale: actor.scale.x,
+            opacityScale: appearance,
             receiverY: home.y,
             visible: actor.visible && !onPerch && !lifted && !preview,
             x: x + Math.sin(yaw) * offset,
@@ -215,19 +343,22 @@ export function WinterAnimalMesh({
                 updatedAt: now,
             });
             nextReport.current = now + 0.2;
-        } else if (active && !actor.visible && world.hasActor(id)) {
-            world.removeActor(id);
+        } else if (active && !actor.visible && nextReport.current !== 0) {
+            world.removePresence(id);
             nextReport.current = 0;
         }
         if (animate && species === 'WinterFox')
             paws({ x, y: home.y, z, time: now, grounded: !!motion.moving });
+        if (animate && species === 'WinterStoat')
+            stoatPaws(walk, motion.stoat, now);
     });
     return (
         <group
             name={id}
-            ref={group}
+            ref={setGroup}
             position={home}
             rotation-y={heading}
+            scale={modelScale}
             visible={!visitor}
         >
             <primitive object={rig.scene} dispose={null} />
@@ -244,11 +375,20 @@ export function WinterAnimal({
     const stacks = useContext(RetainedEntitySceneContext);
     const height = useStackHeight(stack, block);
     const { data } = useBlockData();
-    const lifted = useGameState((state) => state.pickupBlock?.id);
+    const isLifted = useGameState(
+        (state) => state.pickupBlock?.id === block.id,
+    );
+    const lifted = useGameState((state) =>
+        state.pickupBlock?.id === block.id ? undefined : state.pickupBlock?.id,
+    );
     const world = useGameState((state) => state.faunaWorld);
     const night = useGameState((state) => isBirdNight(state.timeOfDay));
     const dawn = useGameState((state) => isWinterDawn(state.timeOfDay));
     const id = `${species}:${block.id}`;
+    const home = useMemo(
+        () => stack.position.clone().setY(height),
+        [stack.position, height],
+    );
     const run = useMemo(
         () =>
             species === 'WinterPenguin'
@@ -263,7 +403,7 @@ export function WinterAnimal({
                 : undefined,
         [species, stacks, data, stack, rotation, lifted, dawn],
     );
-    const flight = useMemo(() => {
+    const availablePerches = useMemo(() => {
         if (
             !data ||
             (species !== 'WinterRobin' &&
@@ -271,32 +411,51 @@ export function WinterAnimal({
                 species !== 'WinterWoodpecker')
         )
             return;
-        const perches = winterPerches(
-            stacks,
-            data,
-            night,
-            species,
-            lifted,
-            block.id,
-        );
+        return winterPerches(stacks, data, night, species, undefined, block.id);
+    }, [data, species, stacks, night, block.id]);
+    // Keep a bird's visit running when a different animal is lifted. Only
+    // a lift in a column with a usable perch can invalidate this visit.
+    const liftedColumnTop =
+        lifted && availablePerches?.length
+            ? stacks
+                  .find(({ blocks }) => blocks.some(({ id }) => id === lifted))
+                  ?.blocks.at(-1)?.id
+            : undefined;
+    const liftedPerch = availablePerches?.find(
+        (perch) => perch.blockId === liftedColumnTop,
+    );
+    const flight = useMemo(() => {
+        if (!data || !availablePerches) return;
+        const perches = liftedPerch
+            ? availablePerches.filter((perch) => perch !== liftedPerch)
+            : availablePerches;
         if (perches.length)
-            return createWinterFlight(
-                perches,
-                winterFlightObstacles(stacks, data, block.id),
-                world,
-                id,
-            );
-    }, [data, species, stacks, night, lifted, world, id, block.id]);
+            return {
+                sample: createWinterFlight(
+                    perches,
+                    winterFlightObstacles(stacks, data, block.id),
+                    world,
+                    id,
+                ),
+                trunks: Array.from(
+                    new Set(
+                        perches.flatMap(({ trunk }) => (trunk ? [trunk] : [])),
+                    ),
+                ),
+            };
+    }, [data, stacks, availablePerches, liftedPerch, world, id, block.id]);
     return (
         <WinterAnimalMesh
             id={id}
-            home={stack.position.clone().setY(height)}
+            blockId={block.id}
+            home={home}
             species={species}
             rotation={rotation}
             walk={walk}
-            flight={flight}
+            flight={flight?.sample}
+            climbTrunks={flight?.trunks}
             run={run}
-            lifted={block.id === lifted}
+            lifted={isLifted}
             ice={isWinterIce(stack.blocks.at(-2)?.name)}
         />
     );
