@@ -27,6 +27,7 @@ import type { GLTFResult } from '../src/models/GameAssets';
 import { readChunkCompilerMetrics } from '../src/scene/compiler/chunkCompilerMetrics';
 import { useStaticRenderPacketRegistry } from '../src/scene/compiler/StaticRenderPacketBatch';
 import { readStaticRenderPacketMetrics } from '../src/scene/compiler/staticRenderPackets';
+import { getModelLodGeometries } from '../src/scene/modelLodGeometries';
 import {
     useSceneFrameElapsedTimeReader,
     useSceneFrameReceiptSubscription,
@@ -458,6 +459,13 @@ export function GardenPaletteInteractionProbe({
     useLayoutEffect(() => {
         const witness = {
             snapshot,
+            waitForModelLevels: async () => {
+                await Promise.all(
+                    sources.map(({ geometry }) =>
+                        getModelLodGeometries(geometry),
+                    ),
+                );
+            },
             capture: () => ({
                 readback: structuredClone(snapshot()),
                 png: gl.domElement.toDataURL('image/png'),
@@ -532,7 +540,9 @@ function readInteractionSnapshot({
     const authoredMeshes: Mesh[] = [];
     const weatherMeshes: Mesh[] = [];
     const lights: Light[] = [];
+    let lodFading = false;
     scene.traverse((object) => {
+        if (object.name.endsWith(':lod-fade')) lodFading = true;
         if (object instanceof Light) lights.push(object);
         if (!(object instanceof Mesh)) return;
         if (object.visible) weatherMeshes.push(object);
@@ -555,6 +565,7 @@ function readInteractionSnapshot({
     return {
         batch,
         phase,
+        lodFading,
         stockContributions,
         hoveredBlockId:
             useHoveredBlockStore.getState().hoveredBlock?.id ?? null,
@@ -657,6 +668,7 @@ declare global {
     interface Window {
         gardenPaletteInteractionWitness?: {
             snapshot: () => ReturnType<typeof readInteractionSnapshot>;
+            waitForModelLevels: () => Promise<void>;
             capture: () => {
                 readback: ReturnType<typeof readInteractionSnapshot>;
                 png: string;

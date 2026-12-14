@@ -336,6 +336,8 @@ export type BlockOptionsProbeApi = BlockOptionsProbeSnapshot & {
     readPlacement: (blockId: string) => {
         uuid: string;
         interactiveGroups: number;
+        height: number;
+        scale: number;
     } | null;
     /**
      * Opens the options pop-up on a placed block, as a hold-release does.

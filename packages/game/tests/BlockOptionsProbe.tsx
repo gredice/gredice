@@ -379,7 +379,12 @@ export function BlockOptionsProbe({
                 placed.traverse((part) => {
                     if (interaction.includes(part)) interactiveGroups++;
                 });
-                return { uuid: placed.uuid, interactiveGroups };
+                return {
+                    uuid: placed.uuid,
+                    interactiveGroups,
+                    height: placed.getWorldPosition(new Vector3()).y,
+                    scale: placed.getWorldScale(new Vector3()).x,
+                };
             },
             startBlockExpand: (blockId) => {
                 const editing = store.getState().blockEditing;

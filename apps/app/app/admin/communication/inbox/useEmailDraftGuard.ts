@@ -1,11 +1,20 @@
 'use client';
 
 import { useEffect } from 'react';
+import { KnownPages } from '../../../../src/KnownPages';
+
+export function isEmailPath(path: string) {
+    return (
+        path === KnownPages.CommunicationInbox ||
+        path === KnownPages.CommunicationEmails ||
+        path.startsWith(`${KnownPages.CommunicationEmails}/`)
+    );
+}
 
 const warning =
     'Email nije poslan. Želite li napustiti stranicu i odbaciti poruku i priloge?';
 
-export function useEmailDraftGuard(hasDraft: boolean) {
+export function useEmailDraftGuard(hasDraft: boolean, keepWithinMail = false) {
     useEffect(() => {
         if (!hasDraft) return;
 
@@ -33,6 +42,7 @@ export function useEmailDraftGuard(hasDraft: boolean) {
                 link.hasAttribute('download') ||
                 (link.target && link.target !== '_self') ||
                 link.origin !== location.origin ||
+                (keepWithinMail && isEmailPath(link.pathname)) ||
                 (link.pathname === location.pathname &&
                     link.search === location.search)
             )
@@ -67,6 +77,12 @@ export function useEmailDraftGuard(hasDraft: boolean) {
                 typeof event.destination === 'object' &&
                 'sameDocument' in event.destination &&
                 event.destination.sameDocument &&
+                !(
+                    keepWithinMail &&
+                    'url' in event.destination &&
+                    typeof event.destination.url === 'string' &&
+                    isEmailPath(new URL(event.destination.url).pathname)
+                ) &&
                 !window.confirm(warning)
             )
                 event.preventDefault();
@@ -80,5 +96,5 @@ export function useEmailDraftGuard(hasDraft: boolean) {
             document.removeEventListener('click', onLink, true);
             navigation?.removeEventListener('navigate', onHistory);
         };
-    }, [hasDraft]);
+    }, [hasDraft, keepWithinMail]);
 }

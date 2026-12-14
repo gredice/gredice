@@ -1,7 +1,7 @@
 import type { EmailStatus } from '@gredice/storage';
 import { Chip } from '@gredice/ui/Chip';
 
-function getStatusMetadata(status: EmailStatus) {
+export function getStatusMetadata(status: EmailStatus) {
     switch (status) {
         case 'queued':
             return { label: 'Na čekanju', color: 'neutral' as const };

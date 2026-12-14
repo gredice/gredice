@@ -236,6 +236,69 @@ describe('resolveBlockInteractionLayerTarget', () => {
 });
 
 describe('hasCloserNonLayerIntersection', () => {
+    it('lets a pickup above shoreline water receive the tap without losing the water edit target', () => {
+        const layerObject = new Object3D();
+        const pickup = new Object3D();
+        const ray = new Ray(
+            new Vector3(1.1, 3, 1.1),
+            new Vector3(-1, -2, -1).normalize(),
+        );
+
+        for (const [name, support, aboveWater] of [
+            ['Block_Water', 'Block_Grass_Angle', true],
+            ['Block_Swamp_Water', 'Block_Grass_Corner', true],
+            ['Block_Water', 'Block_Grass', false],
+            ['Block_Grass', 'Block_Grass_Angle', false],
+        ] as const) {
+            const block = { id: 'top', name, rotation: 0 };
+            const target = createTarget({
+                key: 'top',
+                block,
+                blockIndex: 1,
+                stack: {
+                    position: new Vector3(),
+                    blocks: [{ id: 'base', name: support, rotation: 0 }, block],
+                },
+                stackHeight: 0.8,
+                hitbox: { width: 1, height: 0.4, depth: 1 },
+            });
+            const resolved = resolveBlockInteractionLayerTarget([target], ray);
+            assert.ok(resolved);
+            assert.equal(resolved.target, target);
+            const layer = {
+                object: layerObject,
+                distance: ray.origin.distanceTo(resolved.hitPoint),
+            };
+            const isInFront = (height?: number) =>
+                hasCloserNonLayerIntersection({
+                    intersections:
+                        height === undefined
+                            ? [layer]
+                            : [
+                                  layer,
+                                  {
+                                      object: pickup,
+                                      distance:
+                                          (height - ray.origin.y) /
+                                          ray.direction.y,
+                                  },
+                              ],
+                    layerObject,
+                    ray,
+                    resolvedHitPoint: resolved.hitPoint,
+                    resolvedTarget: resolved.target,
+                });
+
+            // The edit box goes up to 1.2 even where water fills a slope
+            // below 0.8. A reward in that gap is in front of the surface.
+            assert.equal(isInFront(0.9), aboveWater);
+            assert.equal(isInFront(0.75), aboveWater);
+            assert.equal(isInFront(0.73), false);
+            assert.equal(isInFront(0.6), false);
+            assert.equal(isInFront(), false);
+        }
+    });
+
     it('detects a foreground object closer than the resolved layer target', () => {
         const layerObject = new Object3D();
         const foregroundObject = new Object3D();

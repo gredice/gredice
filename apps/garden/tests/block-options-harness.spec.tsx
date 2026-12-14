@@ -49,44 +49,63 @@ async function readHudObstacleCount(page: Page) {
     return (await readBlockOptionsProbe(page))?.hudObstacles.length ?? 0;
 }
 
-test('entering a bed keeps a snowman mounted and disables its block controls', async ({
-    mount,
-    page,
-}) => {
-    const errors = collectPageErrors(page);
-    const backend = await installBlockOptionsBackend(page);
-    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
-    await mount(<BlockOptionsFixture />);
-    const { raisedBed: bed, snowman } = blockOptionsFixtureBlockIds;
-    await waitForBlockOptionsFixture(page, { blockId: snowman });
-    const placement = () =>
-        page.evaluate(
-            (id) => window.__blockOptionsProbe?.readPlacement(id),
-            snowman,
+for (const stage of ['hint', 'pickup']) {
+    test(`entering a bed during the snowman ${stage} resets the retained block and its controls`, async ({
+        mount,
+        page,
+    }) => {
+        const errors = collectPageErrors(page);
+        const backend = await installBlockOptionsBackend(page);
+        await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+        if (stage === 'hint') await page.clock.install();
+        await mount(<BlockOptionsFixture />);
+        const { raisedBed: bed, snowman } = blockOptionsFixtureBlockIds;
+        await waitForBlockOptionsFixture(page, { blockId: snowman });
+        const placement = () =>
+            page.evaluate(
+                (id) => window.__blockOptionsProbe?.readPlacement(id),
+                snowman,
+            );
+        if (stage === 'hint') {
+            await page.clock.pauseAt(
+                await page.evaluate(() => Date.now() + 1_000),
+            );
+        }
+        const before = await placement();
+        if (!before) throw new Error('Expected the placed snowman');
+        expect(before.interactiveGroups).toBeGreaterThan(0);
+        const point = await getBlockScreenPosition(page, snowman);
+        const pickup = () =>
+            page.evaluate(() => window.__blockOptionsProbe?.pickupBlockId);
+        await page.mouse.move(point.x, point.y, { steps: 4 });
+        await page.mouse.down();
+        if (stage === 'hint') {
+            // After the 120 ms lift, before pickup activation at 320 ms.
+            await page.clock.runFor(240);
+            expect(await pickup()).toBeNull();
+            const hint = await placement();
+            expect(hint?.height).toBeGreaterThan(before.height);
+            expect(hint?.scale).toBeGreaterThan(before.scale);
+        } else {
+            await expect.poll(pickup).toBe(snowman);
+        }
+        await page.evaluate(
+            (id) => window.__blockOptionsProbe?.setBedView(id),
+            bed,
         );
-    const before = await placement();
-    expect(before?.interactiveGroups).toBeGreaterThan(0);
-    const point = await getBlockScreenPosition(page, snowman);
-    const pickup = () =>
-        page.evaluate(() => window.__blockOptionsProbe?.pickupBlockId);
-    await page.mouse.move(point.x, point.y, { steps: 4 });
-    await page.mouse.down();
-    await expect.poll(pickup).toBe(snowman);
-    await page.evaluate(
-        (id) => window.__blockOptionsProbe?.setBedView(id),
-        bed,
-    );
-    await expect
-        .poll(placement)
-        .toEqual({ uuid: before?.uuid, interactiveGroups: 0 });
-    await expect.poll(pickup).toBeNull();
-    await page.mouse.up();
-    await page.evaluate(() => window.__blockOptionsProbe?.setBedView(null));
-    await expect.poll(placement).toEqual(before);
-    expect(await readEditingMode(page)).toBeNull();
-    expect(backend.writes).toEqual([]);
-    expect(errors).toEqual([]);
-});
+        if (stage === 'hint') await page.clock.resume();
+        await expect
+            .poll(placement)
+            .toEqual({ ...before, interactiveGroups: 0 });
+        await expect.poll(pickup).toBeNull();
+        await page.mouse.up();
+        await page.evaluate(() => window.__blockOptionsProbe?.setBedView(null));
+        await expect.poll(placement).toEqual(before);
+        expect(await readEditingMode(page)).toBeNull();
+        expect(backend.writes).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+}
 
 test('mounts the garden and opens the options pop-up state through the probe', async ({
     mount,
