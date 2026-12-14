@@ -39,6 +39,7 @@ import {
 } from '../animals/FaunaRuntimeProvider';
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { getGrassFlowerDensity } from '../groundDecorations/groundDecorationConfig';
+import { useMeadowEnabled } from '../groundDecorations/terrainFeatures';
 import {
     computePollinatorHabitatCenter,
     createPollinatorInteractionFlowerTargets,
@@ -1250,7 +1251,7 @@ export function Bees({
     weatherDisabled?: boolean;
 }) {
     const { data: blockData } = useBlockData();
-    const { enableGardenMeadowFlag: meadow = false } = useGameFlags();
+    const meadow = useMeadowEnabled();
     const grassFlowerDensity = useGameState((state) =>
         getGrassFlowerDensity(state.seasonState),
     );

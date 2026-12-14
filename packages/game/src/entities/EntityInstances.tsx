@@ -386,6 +386,7 @@ export function EntityInstances({
     useEffect(() => {
         const metadata = {
             groundDecorationDensity: qualityProfile.groundDecorationDensity,
+            groundDecorationsEnabled: shouldRenderGroundDecorations,
             instancedSnowOverlayCount,
             snowOverlayMinCoverage: qualityProfile.snowOverlayMinCoverage,
         };

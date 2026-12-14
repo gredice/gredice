@@ -77,12 +77,23 @@ export function resolveGameProfileFlags(
     gardenAvatar?: string,
     debugTelemetry = true,
     meadow?: string,
+    terrain: {
+        swamp?: string;
+        sand?: string;
+        soil?: string;
+        stone?: string;
+    } = {},
 ) {
     const weatherSurfaceMode = resolveGameProfileWeatherSurface(weatherSurface);
 
     return {
         enableDebugHudFlag: debugTelemetry,
         enableGardenMeadowFlag: meadow === '1',
+        enableGardenSwampDetailsFlag: terrain.swamp === '1',
+        enableGardenSandDetailsFlag: terrain.sand === '1',
+        enableGardenSoilDetailsFlag: terrain.soil === '1',
+        enableGardenStoneDetailsFlag: terrain.stone === '1',
+
         enableGardenAvatarFlag: resolveGameProfileGardenAvatar(gardenAvatar),
         enableIntegratedWeatherSurfacesFlag:
             weatherSurfaceMode === 'integrated',

@@ -145,6 +145,7 @@ function resolveMockGardenProfile(
     if (
         value === 'dense' ||
         value === 'dense-autumn' ||
+        value === 'terrain' ||
         value === faunaHeavyMockGardenProfile ||
         value === 'high-target' ||
         value === operationVisualRewardDebugProfile ||
@@ -408,6 +409,12 @@ export default async function GameProfilePage({
         firstValue(params.avatar),
         mockGardenProfile !== 'fauna-heavy',
         firstValue(params.meadow),
+        {
+            swamp: firstValue(params.swamp),
+            sand: firstValue(params.sand),
+            soil: firstValue(params.soil),
+            stone: firstValue(params.stone),
+        },
     );
     const staticSceneCacheMode = rendererPreviewActive
         ? 'legacy'

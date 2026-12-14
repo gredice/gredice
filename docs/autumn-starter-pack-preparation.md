@@ -389,6 +389,12 @@ verified the asset manifest and generated model registry after the sunflower
 was simplified. All 75 images were byte-identical. Only Git provenance
 changed in the six capture records. Review and publication status are unchanged.
 
+The [terrain comparison](autumn-starter-pack-review-2026/terrain-input-check-2026-12-14.json)
+checked the game state and scene timing changes for the debug HUD. All 72
+scene images and three public previews matched the archive byte for byte.
+Only Git provenance changed in the six capture records. Review and
+publication status are unchanged.
+
 The [winter model comparison](autumn-starter-pack-review-2026/winter-model-review-input-check-2026-12-14.json)
 verified the asset manifest, generated model registry and snow presets after
 the winter models were rebuilt. Only winter entries and new winter presets

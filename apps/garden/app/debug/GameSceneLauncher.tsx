@@ -79,6 +79,11 @@ const qualities = [
 const profiles = [
     { value: 'default', label: 'Mali', description: 'Mali probni vrt' },
     {
+        value: 'terrain',
+        label: 'Teren',
+        description: 'Močvara, pijesak, zemlja i kamen uz livadu',
+    },
+    {
         value: 'dense',
         label: 'Gusti',
         description: 'Gusti vrt veličine 25 × 25',
@@ -133,6 +138,30 @@ const switches = [
             'Gusta trava uz uključene detalje na srednjoj ili visokoj kvaliteti',
         icon: Sprout,
     },
+    {
+        key: 'swamp',
+        label: 'Močvara',
+        description: 'Rogoz, mahovina i lopoči',
+        icon: Layers,
+    },
+    {
+        key: 'sand',
+        label: 'Pijesak',
+        description: 'Valovi, školjke i suhe travke',
+        icon: Layers,
+    },
+    {
+        key: 'soil',
+        label: 'Zemlja',
+        description: 'Grumeni i pukotine u tlu',
+        icon: Layers,
+    },
+    {
+        key: 'stone',
+        label: 'Kamen',
+        description: 'Mahovina i kamenčići',
+        icon: Layers,
+    },
 ] as const;
 
 const defaults = {
@@ -142,6 +171,10 @@ const defaults = {
     controls: false,
     avatar: false,
     meadow: false,
+    swamp: false,
+    sand: false,
+    soil: false,
+    stone: false,
 };
 
 export function GameSceneLauncher() {

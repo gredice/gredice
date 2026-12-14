@@ -1,20 +1,28 @@
 {
     "generation": {
-        "mode": "Codex CLI built-in image generation (codex exec), one request for all illustrations",
+        "mode": "Codex CLI built-in image generation (codex exec -m gpt-6.3-astra -c model_reasoning_effort=xhigh), one request for both illustrations",
         "styleReferences": [
-            "apps/www/public/assets/shopping-basket/shopping-basket.webp"
+            "packages/ui/src/GameIcons/assets/harvest-crate.webp",
+            "packages/ui/src/GameIcons/assets/first-fruits.webp"
         ],
-        "style": "STYLE (must match the attached style-reference.png exactly): chunky stylized low-poly 3D game-asset render, three-quarter isometric view from above, bold saturated flat-shaded facets with crisp bevels, soft simple lighting, no outlines, no text, no labels, no ground shadow, single object group centered with generous empty margin. Background: fully transparent (alpha). If transparency is impossible, use a perfectly flat pure white #FFFFFF background with no shadow or gradient.",
-        "export": "Run `pnpm print:prepare-image <generated.png> <target.png>`: clears the colour of fully transparent pixels and trims the transparent margins. The committed images were prepared with an earlier rule that also cleared pixels below alpha 24, so they are trimmed a few pixels tighter than a fresh run."
+        "compositionReferences": [
+            "assets/print/green-tomatoes-leaflet/images/hero-bag.png at 945a8fbca (low-poly)",
+            "assets/print/green-tomatoes-leaflet/images/tomato-stages.png at 945a8fbca (low-poly)"
+        ],
+        "style": "Use case: style-transfer. Match the Gredice garden's current sunny toy diorama in the style references exactly, and drop the faceted low-poly look of the composition references entirely. Model every form as a chunky rounded three-dimensional mass with large smooth rolled bevels and broad readable surfaces, smooth shading, no flat facets, no polygon edges, no sharp corners. Matte painted finishes, with a soft satin gloss on fruit only. Restrained warm highlight from the upper left, cooler lavender-blue bounce on shaded sides and undersides, soft contact shading where parts touch. Clean saturated colours that never go grey or olive: ripe red #f23b2c, crop leaf green #5fc93a with lighter #a4e352, unripe tomatoes in a fresh yellow-leaning green like first-fruits, warm kraft paper tan around #e0a765, banana yellow #ffd31c. Tomatoes are plump and round, slightly wider than tall, with a small chunky five-point green calyx and a short stem exactly like the tomatoes in the style references. Slightly elevated three-quarter view. No outlines, no text, no labels, no logos, no floor, no backdrop, no shadow outside the objects, no checkerboard. Genuine transparent alpha background. If transparency is impossible, use a perfectly flat pure white #FFFFFF background with no shadow or gradient.",
+        "export": "Run `pnpm print:prepare-image <generated.png> <target.png>`: clears the colour of fully transparent pixels and trims the transparent margins."
     },
     "illustrations": {
         "hero-bag": {
             "asset": "assets/print/green-tomatoes-leaflet/images/hero-bag.png",
-            "prompt": "hero-bag.png (portrait, about 1024x1536): an open brown kraft paper bag standing upright, top edge folded open, filled with several unripe GREEN tomatoes clearly visible in the opening, plus exactly one bright RED ripe tomato and one ripe YELLOW banana tucked among them. Two green tomatoes rest on the surface beside the bag."
+            "prompt": "hero-bag.png (portrait, about 1024x1536): restyle the previous hero-bag and keep its composition. One open brown kraft paper bag standing upright, its top edge rolled open, drawn as a soft chunky toy bag with a few broad rounded folds and a folded rim, not crumpled. Several unripe green tomatoes fill the opening, with exactly one bright red ripe tomato and exactly one ripe yellow banana tucked among them, the banana leaning out of the top right. Two green tomatoes rest beside the bag at its lower right. Single object group centred with a small empty margin."
         },
         "tomato-stages": {
             "asset": "assets/print/green-tomatoes-leaflet/images/tomato-stages.png",
-            "prompt": "tomato-stages.png (landscape, about 1536x1024): five tomatoes in one evenly spaced horizontal row, same size and same angle, each with a small green calyx, showing ripening left to right: fully green, green-yellow, orange, orange-red, deep ripe red. Wide gaps between them so they can be cropped apart."
+            "prompt": "tomato-stages.png (landscape, about 1536x1024): restyle the previous tomato-stages and keep its composition. Five tomatoes in one evenly spaced horizontal row, identical size, shape and angle, each with the same small chunky green calyx, ripening from left to right: fully green (like the green tomato in first-fruits), yellow-green, orange (like the orange tomato in first-fruits), orange-red, deep ripe red (like the tomato in harvest-crate). Wide even gaps between them so they can be cropped apart, all five vertically centred on one line."
         }
+    },
+    "sharedArtwork": {
+        "idea": "packages/ui/src/GameIcons/assets/idea.webp, used as is in the Zašto? medallion"
     }
 }

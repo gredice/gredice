@@ -6,7 +6,6 @@ import {
     createActiveDragPreviewTarget,
     getActiveDragPreviewTargetPositionOffset,
 } from '../../dragPreviewIdentity';
-import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
@@ -25,6 +24,8 @@ import {
     swampGroundDecorationTint,
 } from './groundDecorationConfig';
 import { Meadow } from './Meadow';
+import { TerrainDetails } from './TerrainDetails';
+import { useTerrainFeatures } from './terrainFeatures';
 
 const blockSurfaceYOffset = 0.2;
 type GroundBlockDecorationsProps = {
@@ -99,7 +100,9 @@ export function GroundBlockDecorations({
     stacks,
     weather,
 }: GroundBlockDecorationsProps) {
-    const { enableGardenMeadowFlag: meadow = false } = useGameFlags();
+    const settings = useTerrainFeatures();
+    const { meadow, sand, swamp, stone, soil } = settings;
+    const terrainEnabled = sand || swamp || stone || soil;
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
     const flowerDensity = useGameState((state) =>
@@ -112,6 +115,11 @@ export function GroundBlockDecorations({
 
         return getGroundDecorationBlocks(stacks).flatMap(
             ({ block, blockIndex, stack, surface }) => {
+                if (
+                    (surface === 'sand' && sand) ||
+                    (surface === 'swamp' && swamp)
+                )
+                    return [];
                 const placements = getBlockSurfaceDecorations({
                     block,
                     density,
@@ -136,7 +144,7 @@ export function GroundBlockDecorations({
                 ];
             },
         );
-    }, [density, flowerDensity, garden?.id, stacks, meadow]);
+    }, [density, flowerDensity, garden?.id, stacks, meadow, sand, swamp]);
     const decoratedBlockPreviewKeys = useMemo(
         () =>
             new Set(
@@ -247,12 +255,27 @@ export function GroundBlockDecorations({
         });
     }, [decorationInstances.length, density]);
 
-    if (!stacks || density <= 0 || !decorationBlocks.length) {
+    if (
+        !stacks ||
+        density <= 0 ||
+        (!terrainEnabled && !decorationBlocks.length)
+    ) {
         return null;
     }
 
     return (
         <>
+            {terrainEnabled && blockData && (
+                <TerrainDetails
+                    stacks={stacks}
+                    blockData={blockData}
+                    gardenId={garden?.id ?? 0}
+                    density={density}
+                    detailScale={detailScale}
+                    snowThreshold={snowThreshold}
+                    settings={settings}
+                />
+            )}
             {meadow && (
                 <Meadow
                     stacks={stacks}

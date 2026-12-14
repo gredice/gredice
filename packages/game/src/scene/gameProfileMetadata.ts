@@ -439,6 +439,15 @@ export type GameProfileMetadata = {
     groundDecorationChunkCount?: number;
     groundDecorationCount?: number;
     groundDecorationDensity?: number;
+    groundDecorationsEnabled?: boolean;
+    terrainDetails?: {
+        calls: number;
+        triangles: number;
+        swamp: number;
+        sand: number;
+        soil: number;
+        stone: number;
+    };
     groundDecorationVisibleCount?: number;
     meadowEnabled?: boolean;
     meadowVisibleChunks?: number;

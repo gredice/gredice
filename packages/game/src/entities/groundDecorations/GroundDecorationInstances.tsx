@@ -725,8 +725,11 @@ function GroundDecorationInstancedBatch({
         [batch.key, recordProfileBatch],
     );
 
+    // Replace the mesh and its matrix buffer together when a terrain switch
+    // changes atlas capacity, so the new UVs never use the previous positions.
     return (
         <instancedMesh
+            key={batch.instances.length}
             ref={attachMesh}
             name={`GroundDecorations:page:${batch.atlasPageIndex}:instances:${batch.instances.length}`}
             args={[geometry, material, batch.instances.length]}
