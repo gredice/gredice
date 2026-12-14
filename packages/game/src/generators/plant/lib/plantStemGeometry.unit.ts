@@ -88,3 +88,70 @@ describe('plant stem geometry', () => {
         disposePlantStemGeometryShell(second);
     });
 });
+
+describe('chunky plant stem geometry', () => {
+    it('adds a round cap above the unit segment and keeps both attachment rings', () => {
+        for (const detail of ['full', 'compact'] as const) {
+            const chunky = createPlantStemGeometryShell(detail, 'chunky');
+            const flat = createPlantStemGeometryShell(detail);
+            const positions = chunky.getAttribute('position');
+            const normals = chunky.getAttribute('normal');
+            const index = chunky.index;
+            assert.ok(index);
+            assert.notEqual(index, flat.index);
+            assert.ok(
+                index.count > (flat.index?.count ?? 0),
+                `${detail} chunky stems should be rounder than flat ones`,
+            );
+            assert.ok(
+                Array.from(index.array).every((i) => i < positions.count),
+            );
+
+            const rings = new Set<number>();
+            let apexCount = 0;
+            for (let i = 0; i < positions.count; i++) {
+                const x = positions.getX(i);
+                const y = positions.getY(i);
+                const z = positions.getZ(i);
+                rings.add(Number(y.toFixed(6)));
+                if (y <= 1) {
+                    assert.ok(Math.abs(Math.hypot(x, z) - 1) < 1e-6);
+                    assert.equal(normals.getY(i), 0);
+                } else {
+                    // Cap vertices lie on a unit hemisphere above y = 1, and
+                    // their normals point straight out of it.
+                    assert.ok(Math.abs(Math.hypot(x, y - 1, z) - 1) < 1e-6);
+                    assert.ok(Math.abs(normals.getX(i) - x) < 1e-6);
+                    assert.ok(Math.abs(normals.getY(i) - (y - 1)) < 1e-6);
+                    assert.ok(Math.abs(normals.getZ(i) - z) < 1e-6);
+                }
+                if (y === 2) {
+                    apexCount += 1;
+                }
+            }
+            assert.ok(rings.has(0) && rings.has(1) && rings.has(2));
+            assert.equal(apexCount, 1);
+
+            disposePlantStemGeometryShell(chunky, detail, 'chunky');
+            disposePlantStemGeometryShell(flat, detail);
+        }
+    });
+
+    it('shares one chunky topology per detail', () => {
+        const first = createPlantStemGeometryShell('full', 'chunky');
+        const second = createPlantStemGeometryShell('full', 'chunky');
+        assert.equal(first.index, second.index);
+        assert.equal(
+            first.getAttribute('position'),
+            second.getAttribute('position'),
+        );
+        disposePlantStemGeometryShell(first, 'full', 'chunky');
+        // Disposing one shell leaves the shared topology to the others.
+        assert.equal(first.index, second.index);
+        assert.ok(second.index?.count);
+        const third = createPlantStemGeometryShell('full', 'chunky');
+        assert.equal(third.index, second.index);
+        disposePlantStemGeometryShell(second, 'full', 'chunky');
+        disposePlantStemGeometryShell(third, 'full', 'chunky');
+    });
+});

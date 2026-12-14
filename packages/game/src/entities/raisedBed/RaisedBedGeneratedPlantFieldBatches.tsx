@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { useHoveredBlockStore } from '../../controls/useHoveredBlockStore';
 import { useGameSceneDetails } from '../../GameSceneDetailContext';
 import type { GeneratedPlantTaskPriority } from '../../generators/plant/hooks/generatedPlantTaskScheduler';
+import { usePlantStyle } from '../../generators/plant/hooks/usePlantStyle';
 import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
 import {
     calculateInGamePlantGeneration,
@@ -805,6 +806,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
     const { data: operations } = operationsQuery;
     const isMock = useGameState((state) => state.isMock);
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
+    const plantStyle = usePlantStyle();
     const isSandbox = Boolean(currentGarden?.isSandbox);
     const isLocalSandbox = useGameState(
         (state) => state.localSandboxStorageKey !== null,
@@ -1014,6 +1016,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 const plantDefinition = getInGamePlantDefinition(
                     resolvedPlantPreset,
                     supported,
+                    plantStyle,
                 );
                 const visualStage = resolveRaisedBedPlantVisualStage({
                     generation: plantGeneration,
@@ -1152,6 +1155,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
                 const plantDefinition = getInGamePlantDefinition(
                     resolvedPlantPreset,
                     false,
+                    plantStyle,
                 );
                 const visualStage = resolveAdvancedSowingPlantVisualStage({
                     lifecycleStatus: planting.lifecycleStatus,
@@ -1201,6 +1205,7 @@ export function RaisedBedGeneratedPlantFieldBatches({
         isSandbox,
         mockGardenProfile,
         operations,
+        plantStyle,
         renderDetails,
         sortData,
     ]);

@@ -1,17 +1,30 @@
 import * as THREE from 'three';
+import type { PlantStyle } from './plant-definition-types';
 import {
     createPlantGeometryShell,
     disposePlantGeometryShell,
 } from './plantInstanceBuffers';
 import type { PlantGeometryDetail } from './plantPartRendering';
 
-function createStemTopologyTemplate(radialSegments: number) {
+/**
+ * A unit stem segment: rings at y 0 and 1, and with `capRings` a round end
+ * cap above y 1. Cap vertices sit at y = 1 + sin(latitude) with the ring
+ * shrunk by cos(latitude); the stem shader turns that height into one
+ * segment radius, so the cap stays a hemisphere however long the segment.
+ */
+function createStemTopologyTemplate(radialSegments: number, capRings = 0) {
     const vertices: number[] = [];
     const normals: number[] = [];
     const indices: number[] = [];
+    const ringSize = radialSegments + 1;
 
-    for (let ringIndex = 0; ringIndex <= 1; ringIndex += 1) {
-        const y = ringIndex;
+    for (let ringIndex = 0; ringIndex <= 1 + capRings; ringIndex += 1) {
+        const latitude =
+            ringIndex <= 1
+                ? 0
+                : ((ringIndex - 1) / (capRings + 1)) * (Math.PI / 2);
+        const ringRadius = Math.cos(latitude);
+        const y = ringIndex <= 1 ? ringIndex : 1 + Math.sin(latitude);
 
         for (
             let radialIndex = 0;
@@ -22,20 +35,43 @@ function createStemTopologyTemplate(radialSegments: number) {
             const x = Math.cos(angle);
             const z = Math.sin(angle);
 
-            vertices.push(x, y, z);
-            normals.push(x, 0, z);
+            vertices.push(x * ringRadius, y, z * ringRadius);
+            normals.push(x * ringRadius, Math.sin(latitude), z * ringRadius);
         }
     }
 
-    const ringSize = radialSegments + 1;
-    for (let radialIndex = 0; radialIndex < radialSegments; radialIndex += 1) {
-        const a = radialIndex;
-        const b = ringSize + radialIndex;
-        const c = radialIndex + 1;
-        const d = ringSize + radialIndex + 1;
+    for (let ringIndex = 0; ringIndex < 1 + capRings; ringIndex += 1) {
+        for (
+            let radialIndex = 0;
+            radialIndex < radialSegments;
+            radialIndex += 1
+        ) {
+            const a = ringIndex * ringSize + radialIndex;
+            const b = a + ringSize;
+            const c = a + 1;
+            const d = b + 1;
 
-        indices.push(a, b, c);
-        indices.push(c, b, d);
+            indices.push(a, b, c);
+            indices.push(c, b, d);
+        }
+    }
+
+    if (capRings > 0) {
+        const apex = vertices.length / 3;
+        const lastRing = (1 + capRings) * ringSize;
+        vertices.push(0, 2, 0);
+        normals.push(0, 1, 0);
+        for (
+            let radialIndex = 0;
+            radialIndex < radialSegments;
+            radialIndex += 1
+        ) {
+            indices.push(
+                lastRing + radialIndex,
+                apex,
+                lastRing + radialIndex + 1,
+            );
+        }
     }
 
     const geometry = new THREE.BufferGeometry();
@@ -59,15 +95,44 @@ const stemTopologyTemplates = {
     compact: createStemTopologyTemplate(4),
 };
 
+/**
+ * Chunky stems (prototype): rounder sections and a round cap on every
+ * segment, so joints and tips read as soft clay instead of cut tubes.
+ */
+const chunkyStemTopologyTemplates: Partial<
+    Record<PlantGeometryDetail, THREE.BufferGeometry>
+> = {};
+
+function getStemTopologyTemplate(
+    detail: PlantGeometryDetail,
+    style: PlantStyle,
+) {
+    if (style !== 'chunky') {
+        return stemTopologyTemplates[detail];
+    }
+    const cached = chunkyStemTopologyTemplates[detail];
+    if (cached) {
+        return cached;
+    }
+    const template =
+        detail === 'compact'
+            ? createStemTopologyTemplate(6, 1)
+            : createStemTopologyTemplate(8, 2);
+    chunkyStemTopologyTemplates[detail] = template;
+    return template;
+}
+
 export function createPlantStemGeometryShell(
     detail: PlantGeometryDetail = 'full',
+    style: PlantStyle = 'default',
 ) {
-    return createPlantGeometryShell(stemTopologyTemplates[detail]);
+    return createPlantGeometryShell(getStemTopologyTemplate(detail, style));
 }
 
 export function disposePlantStemGeometryShell(
     geometry: THREE.BufferGeometry,
     detail: PlantGeometryDetail = 'full',
+    style: PlantStyle = 'default',
 ) {
-    disposePlantGeometryShell(geometry, stemTopologyTemplates[detail]);
+    disposePlantGeometryShell(geometry, getStemTopologyTemplate(detail, style));
 }
