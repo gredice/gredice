@@ -1,5 +1,6 @@
 import { Box3, type BufferGeometry, MathUtils, Vector3 } from 'three';
 import { SeededRNG } from '../generators/plant/lib/rng';
+import type { LeafyStage } from './autumnCanopy';
 import type { LeafKind } from './foliageLod';
 
 type Branch = {
@@ -27,6 +28,7 @@ export function growRoundCrown(
     scale: Vector3,
     small: boolean,
     broadLength: number,
+    stage: LeafyStage,
 ) {
     const position = source.getAttribute('position');
     const bounds = new Box3();
@@ -46,15 +48,19 @@ export function growRoundCrown(
     const size = (small ? 0.82 : 1) * 1.2;
     const area =
         (radius.x * radius.y + radius.y * radius.z + radius.x * radius.z) / 3;
-    // Keep the density independent of the number of source triangles.
+    // The seasonal meshes already position the remaining leaves on the
+    // branches. Open gaps within that smaller envelope as the tree thins.
+    const sparse = stage === 'sparse';
+    const density = sparse ? 0.64 : stage === 'thinning' ? 0.82 : 1;
+    const leafLength = Math.min(broadLength * size, Math.sqrt(area) * 0.84);
     const groups = Math.ceil(
-        (600 * area * (0.54 + 0.46 * detail)) / (size * size),
+        (600 * area * density * (0.54 + 0.46 * detail)) / (size * size),
     );
     const offset = rng.nextFloat() * Math.PI * 2;
 
     const down = new Vector3();
-    const innerLength = 7.9 * Math.sqrt(area / groups);
-    // The full crowns are coloured by height. Sort once and walk downward
+    const innerLength = 7.9 * Math.sqrt(area / groups) * density;
+    // The crowns are coloured by height. Sort once and walk downward
     // with the groups, including when the maple switches to its overview.
     const byHeight = Array.from({ length: position.count }, (_, i) => i).sort(
         (a, b) => position.getY(b) - position.getY(a),
@@ -75,7 +81,7 @@ export function growRoundCrown(
             .normalize()
             .applyAxisAngle(out, angle);
         const length =
-            broadLength * size * (1 - 0.2 * taper) * rng.nextRange(0.92, 1.17);
+            leafLength * (1 - 0.2 * taper) * rng.nextRange(0.92, 1.17);
         const rise = rng.nextRange(0.06, 0.38);
         const tint = rng.nextRange(0.72, 1.42);
         const light = (0.69 + rise * 1.24) * rng.nextRange(0.89, 1.16);
@@ -88,6 +94,36 @@ export function growRoundCrown(
         )
             row++;
         const i = byHeight[row];
+        if (sparse) {
+            // Stagger the last leaves around a common root. Each blade
+            // keeps its fold and tip even at the lowest level of detail.
+            anchor.copy(centre).lerp(point, rng.nextRange(0.48, 0.78));
+            const spread = rng.nextRange(0.82, 1.16);
+            for (let j = -1; j <= 1; j++) {
+                addLeaf(
+                    i,
+                    angle + j * spread,
+                    length * rng.nextRange(0.84, 1.13),
+                    light * rng.nextRange(0.92, 1.16),
+                    tint,
+                    0.44,
+                    rise + 0.12,
+                    'blade',
+                );
+            }
+            anchor.addScaledVector(down, 0.34 * length);
+            addLeaf(
+                i,
+                angle + Math.PI + rng.nextRange(-0.45, 0.45),
+                length * 1.18,
+                light * 0.82,
+                tint,
+                0.48,
+                rise,
+                'blade',
+            );
+            continue;
+        }
         // A shaded, folded leaf spans the back of each bunch. Widen it
         // slightly when there are fewer bunches on Medium.
         anchor
@@ -125,7 +161,7 @@ export function growRoundCrown(
             'reverseFan',
         );
         anchor.copy(point).addScaledVector(down, -0.65 * length);
-        const tips = taper > 0.62 || detail < 1 ? 1 : 2;
+        const tips = taper > 0.62 || detail < 1 || stage === 'thinning' ? 1 : 2;
         for (let j = 0; j < tips; j++) {
             const turn = (j - (tips - 1) / 2) * 0.97;
             addLeaf(

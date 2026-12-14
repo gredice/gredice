@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useFoliagePreview } from '../hooks/useFoliagePreview';
-import { getAutumnCanopyStage } from '../scene/autumnCanopy';
+import { getAutumnCanopyStage, type LeafyStage } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { bushTextureColor } from '../scene/bushFoliage';
 import { useIdleBreathingUniforms } from '../scene/IdleBreathingMotion';
@@ -29,7 +29,7 @@ export function BushCanopyBatch({
 }: {
     instances: EntityBlockInstance[];
     palette: string;
-    stage: ReturnType<typeof getAutumnCanopyStage>;
+    stage: LeafyStage;
     renderSnow: boolean;
     snowOverlayMinCoverage: number;
 }) {
@@ -109,7 +109,8 @@ export function BushCanopyBatch({
         colored,
         'bush',
         palette,
-        stage === 'full' && selected.length > 0,
+        stage,
+        selected.length > 0,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Bush_1_2.geometry,

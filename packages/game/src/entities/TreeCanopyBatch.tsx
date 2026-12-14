@@ -5,8 +5,8 @@ import { useAutumnState } from '../hooks/useAutumnState';
 import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import {
-    type getAutumnCanopyStage,
     getAutumnTreeCanopyStage,
+    type LeafyStage,
     resolveTreeFoliageColorProgress,
 } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
@@ -34,7 +34,7 @@ export function TreeCanopyBatch({
 }: {
     instances: EntityBlockInstance[];
     palette: string;
-    stage: ReturnType<typeof getAutumnCanopyStage>;
+    stage: LeafyStage;
     renderSnow: boolean;
     snowOverlayMinCoverage: number;
 }) {
@@ -116,7 +116,8 @@ export function TreeCanopyBatch({
         colored,
         'tree',
         palette,
-        stage === 'full' && selected.length > 0,
+        stage,
+        selected.length > 0,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Tree_1_3.geometry,

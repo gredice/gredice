@@ -73,7 +73,7 @@ export function Tree({
         colored,
         'tree',
         palette,
-        canopyStage === 'full',
+        canopyStage,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Tree_1_3.geometry,

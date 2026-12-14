@@ -64,7 +64,7 @@ export function Bush({
         colored,
         'bush',
         palette,
-        canopyStage === 'full',
+        canopyStage,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Bush_1_2.geometry,

@@ -2,6 +2,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three';
 import { treeEntityScale } from '../entities/treeEntityScale';
 import type { GameFeatureFlags } from '../GameFlagsContext';
 import { SeededRNG } from '../generators/plant/lib/rng';
+import type { LeafyStage } from './autumnCanopy';
 import { growPineBoughs, growRoundCrown } from './foliageClusters';
 import {
     broadLeafPoints,
@@ -52,6 +53,7 @@ export function createFoliagePreview(
     style: FoliageStyle,
     seed: string,
     detail: number,
+    stage: LeafyStage = 'full',
 ) {
     const rng = new SeededRNG(crown + seed);
     const scale = scales[crown];
@@ -187,7 +189,14 @@ export function createFoliagePreview(
     if (clustered) {
         const branch = { rng, detail, anchor, out, addLeaf };
         if (!pine) {
-            growRoundCrown(branch, source, scale, small, styles.layers.length);
+            growRoundCrown(
+                branch,
+                source,
+                scale,
+                small,
+                styles.layers.length,
+                stage,
+            );
             return finish();
         }
         // Pine.glb combines trunk and foliage. Retain just the wood,

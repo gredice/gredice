@@ -212,6 +212,62 @@ test('clusters fill a rounded canopy from all sides using leaves alone at every 
     }
 });
 
+test('thinning and sparse crowns shed leaves at every zoom and keep the last coloured blades', async () => {
+    // Keep the envelope fixed so reductions come from shedding leaves,
+    // independent of the smaller meshes used by each seasonal asset.
+    const shape = new SphereGeometry(0.34, 16, 10).translate(0, 1.4, 0);
+    const source = createAutumnFoliageGeometry(
+        shape,
+        shape,
+        new Color('#35752d'),
+        1,
+        'autumn:amber',
+    );
+    for (const detail of [0.65, 1]) {
+        const previous = [Infinity, Infinity, Infinity];
+        for (const stage of ['full', 'thinning', 'sparse'] as const) {
+            const crown = createFoliagePreview(
+                source,
+                'maple',
+                'clusters',
+                'autumn:amber',
+                detail,
+                stage,
+            );
+            const { position, color } = crown.attributes;
+            let nearer = Infinity;
+            for (const [tier, level] of (
+                await getModelLodGeometries(crown)
+            ).entries()) {
+                const index = level.index;
+                assert.ok(index);
+                assert.equal(level.attributes.color, color);
+                assert.ok(
+                    index.count > 0 &&
+                        index.count < nearer &&
+                        index.count < previous[tier],
+                );
+                previous[tier] = index.count;
+                nearer = index.count;
+                if (stage !== 'sparse') continue;
+                // Every remaining blade is a folded fan. No smooth core.
+                const used = new Set(index.array);
+                assert.equal(position.count % 9, 0);
+                for (let root = 0; root < position.count; root += 9) {
+                    for (const vertex of [root, root + 4, root + 8]) {
+                        assert.ok(used.has(vertex));
+                        assert.ok(position.getY(vertex) > 0.8);
+                        assert.ok(color.getX(vertex) > color.getY(vertex));
+                    }
+                }
+            }
+            crown.dispose();
+        }
+    }
+    source.dispose();
+    shape.dispose();
+});
+
 test('pines keep their shape when reordered and share one batch per shape', () => {
     const instances = ['prop:1:-2', 'prop:-3:1', 'prop:-1:2'].map((id) => ({
         block: { id },

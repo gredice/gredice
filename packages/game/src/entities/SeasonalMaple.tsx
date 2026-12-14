@@ -88,7 +88,7 @@ export function SeasonalMaple({
         colored,
         'maple',
         seed,
-        stage === 'full',
+        stage,
     );
     const sourceRef = useRef<Group>(null);
     useRegisterAutumnSource(block.id, sourceRef, !disabled);

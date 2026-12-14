@@ -1,17 +1,20 @@
 import { expect, type Page, test } from '@playwright/test';
 import { webglLaunchOptions } from '../playwright/webgl';
 
+type FoliageMesh = {
+    geometry: {
+        hasAttribute(name: string): boolean;
+        attributes: { position: { count: number } };
+    };
+    castShadow: boolean;
+    receiveShadow: boolean;
+};
+
 type FoliageScene = {
-    getObjectByName(name: string):
-        | {
-              geometry: {
-                  hasAttribute(name: string): boolean;
-                  attributes: { position: { count: number } };
-              };
-              castShadow: boolean;
-              receiveShadow: boolean;
-          }
-        | undefined;
+    getObjectByName(name: string): FoliageMesh | undefined;
+    traverseVisible(
+        visit: (node: Partial<FoliageMesh> & { name: string }) => void,
+    ): void;
 };
 
 declare global {
@@ -114,6 +117,64 @@ test('the foliage picker changes geometry on the same canvas and restores the cu
     expect(await camera()).toEqual(original);
     expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
 });
+
+for (const [date, stage] of [
+    ['2026-11-09', 'Thinning'],
+    ['2026-11-27', 'Sparse'],
+]) {
+    test(`${stage} autumn crowns switch from plain meshes to leaves, including batched trees and bushes`, async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+        await page.goto(
+            `/debug/profile/game?mode=details&profile=foliage&quality=high&zoom=125&controls=1&date=${date}`,
+            { waitUntil: 'domcontentloaded' },
+        );
+        const picker = page.getByRole('group', { name: 'Foliage preview' });
+        const crowns = [
+            'Tree:canopy:',
+            'Bush:canopy:',
+            'SeasonalMaple_Canopy',
+            `AutumnShrub_${stage}Gold`,
+            `AutumnShrub_${stage}Russet`,
+        ];
+        const vertices = () =>
+            page.evaluate((names) => {
+                const counts = names.map(() => 0);
+                for (const scene of window.__foliageScenes) {
+                    scene.traverseVisible((node) => {
+                        if (
+                            !node.geometry ||
+                            !node.castShadow ||
+                            !node.receiveShadow
+                        )
+                            return;
+                        const index = names.findIndex((key) =>
+                            node.name.includes(key),
+                        );
+                        if (index >= 0)
+                            counts[index] = Math.max(
+                                counts[index],
+                                node.geometry.attributes.position.count,
+                            );
+                    });
+                }
+                return counts;
+            }, crowns);
+        await expect
+            .poll(async () => Math.min(...(await vertices())), {
+                timeout: 25_000,
+            })
+            .toBeGreaterThan(0);
+        const baseline = await vertices();
+        await picker.getByRole('button', { name: 'D · Clusters' }).click();
+        await expect
+            .poll(async () => (await vertices()).map((n, i) => n > baseline[i]))
+            .toEqual(crowns.map(() => true));
+        await picker.getByRole('button', { name: 'Current' }).click();
+        await expect.poll(vertices).toEqual(baseline);
+    });
+}
 
 test('expanded HUD compares foliage, leaves and sunflower heads independently on the same canvas', async ({
     page,

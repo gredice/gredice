@@ -6,6 +6,7 @@ import {
     useFoliageDetails,
 } from '../FoliageDetails';
 import { useGameFlags } from '../GameFlagsContext';
+import type { CanopyStage } from '../scene/autumnCanopy';
 import { type Crown, createFoliagePreview } from '../scene/foliagePreview';
 import { useModelDetailScale } from '../scene/modelLod/ModelLodProvider';
 
@@ -28,21 +29,23 @@ export function useFoliagePreview(
     source: BufferGeometry,
     crown: Crown,
     seed: string,
-    full = true,
+    stage: CanopyStage = 'full',
+    enabled = true,
 ) {
     const { foliagePreview, detail } = useFoliagePreviewSettings();
     const geometry = useMemo(
         () =>
-            full && foliagePreview && detail
+            enabled && stage !== 'bare' && foliagePreview && detail
                 ? createFoliagePreview(
                       source,
                       crown,
                       foliagePreview,
                       seed,
                       detail,
+                      stage,
                   )
                 : null,
-        [source, crown, foliagePreview, seed, full, detail],
+        [source, crown, foliagePreview, seed, stage, enabled, detail],
     );
     useEffect(() => () => geometry?.dispose(), [geometry]);
     return {

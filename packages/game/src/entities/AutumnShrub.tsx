@@ -3,6 +3,7 @@ import type { Mesh } from 'three';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
+import type { CanopyStage } from '../scene/autumnCanopy';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
@@ -12,12 +13,12 @@ import { getAutumnShrubAppearance } from './autumnShrubAppearance';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
-function useShrubLobe(node: Mesh, full: boolean) {
+function useShrubLobe(node: Mesh, stage: CanopyStage) {
     const { geometry } = useFoliagePreview(
         node.geometry,
         'shrub',
         node.name,
-        full,
+        stage,
     );
     return useMemo(() => {
         if (geometry === node.geometry) return node;
@@ -48,22 +49,23 @@ export function AutumnShrub({
     });
     const height = useStackHeight(stack, block);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
-    const goldLobe = useShrubLobe(nodes.AutumnShrub_FullGold, stage === 'full');
-    const russetLobe = useShrubLobe(
-        nodes.AutumnShrub_FullRusset,
-        stage === 'full',
+    const goldLobe = useShrubLobe(
+        stage === 'thinning'
+            ? nodes.AutumnShrub_ThinningGold
+            : stage === 'sparse'
+              ? nodes.AutumnShrub_SparseGold
+              : nodes.AutumnShrub_FullGold,
+        stage,
     );
-    const foliage =
-        stage === 'full'
-            ? [goldLobe, russetLobe]
-            : stage === 'thinning'
-              ? [
-                    nodes.AutumnShrub_ThinningGold,
-                    nodes.AutumnShrub_ThinningRusset,
-                ]
-              : stage === 'sparse'
-                ? [nodes.AutumnShrub_SparseGold, nodes.AutumnShrub_SparseRusset]
-                : [];
+    const russetLobe = useShrubLobe(
+        stage === 'thinning'
+            ? nodes.AutumnShrub_ThinningRusset
+            : stage === 'sparse'
+              ? nodes.AutumnShrub_SparseRusset
+              : nodes.AutumnShrub_FullRusset,
+        stage,
+    );
+    const foliage = stage === 'bare' ? [] : [goldLobe, russetLobe];
     const snow = disabled
         ? false
         : { maxThickness: 0.025, coverageMultiplier: 0.45 };
