@@ -1,4 +1,8 @@
 import {
+    isEdgeOrCornerTerrainBlockName,
+    isWaterBlockName,
+} from '@gredice/js/gardenBlocks';
+import {
     Box3,
     InstancedMesh,
     type Intersection,
@@ -11,6 +15,7 @@ import {
     Vector3,
 } from 'three';
 import { isTerrainCornerStairBlockName } from '../entities/terrainStairs';
+import { shapedTerrainWaterTopInset } from '../entities/waterBlockHeight';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
 
@@ -267,13 +272,36 @@ export function hasCloserNonLayerIntersection({
     layerObject,
     ray,
     resolvedHitPoint,
+    resolvedTarget,
 }: {
     intersections: readonly BlockInteractionEventIntersection[];
     layerObject: Object3D;
     ray: Ray;
     resolvedHitPoint: Vector3;
+    resolvedTarget?: BlockInteractionLayerTarget;
 }) {
-    const resolvedDistance = ray.origin.distanceTo(resolvedHitPoint);
+    if (intersections.length === 1 && intersections[0].object === layerObject) {
+        return false;
+    }
+
+    let resolvedDistance = ray.origin.distanceTo(resolvedHitPoint);
+    if (
+        resolvedTarget &&
+        ray.direction.y < 0 &&
+        isWaterBlockName(resolvedTarget.block.name) &&
+        isEdgeOrCornerTerrainBlockName(
+            resolvedTarget.stack.blocks[resolvedTarget.blockIndex - 1]?.name ??
+                '',
+        )
+    ) {
+        // The edit box extends above a filled slope. Only the rendered
+        // water surface can hide a foreground object such as a pickup.
+        const top = resolvedTarget.stackHeight - shapedTerrainWaterTopInset;
+        resolvedDistance = Math.max(
+            resolvedDistance,
+            (top - ray.origin.y) / ray.direction.y,
+        );
+    }
 
     return intersections.some(
         (intersection) =>
