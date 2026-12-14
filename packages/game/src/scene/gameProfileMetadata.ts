@@ -440,6 +440,10 @@ export type GameProfileMetadata = {
     groundDecorationCount?: number;
     groundDecorationDensity?: number;
     groundDecorationVisibleCount?: number;
+    meadowEnabled?: boolean;
+    meadowVisibleChunks?: number;
+    meadowVisibleClumps?: number;
+    meadowTriangles?: number;
     hoverOutlineActiveTargetCount?: number;
     hoverOutlineAllocatedHeight?: number;
     hoverOutlineAllocatedPixelCount?: number;

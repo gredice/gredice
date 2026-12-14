@@ -8,6 +8,12 @@ test('scene launcher encodes only non-default settings and resets the URL', asyn
     const reset = page.getByRole('button', { name: 'Vrati zadano' });
     await expect(scene).toHaveAttribute('href', '/debug/profile/game');
     await expect(reset).toBeDisabled();
+    const meadow = page.getByRole('switch', { name: /Livada/ });
+    await expect(meadow).not.toBeChecked();
+    await meadow.click();
+    await expect(scene).toHaveAttribute('href', '/debug/profile/game?meadow=1');
+    await reset.click();
+    await expect(meadow).not.toBeChecked();
 
     await page.getByRole('radio', { name: 'Kiša' }).press('Space');
     await page.keyboard.press('ArrowRight');
@@ -18,7 +24,7 @@ test('scene launcher encodes only non-default settings and resets the URL', asyn
     }
     await expect(scene).toHaveAttribute(
         'href',
-        '/debug/profile/game?mode=snow&quality=high&profile=fauna-heavy&details=0&hud=1&debugHud=1&controls=1&avatar=1',
+        '/debug/profile/game?mode=snow&quality=high&profile=fauna-heavy&details=0&hud=1&debugHud=1&controls=1&avatar=1&meadow=1',
     );
 
     await reset.click();

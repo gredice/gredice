@@ -177,11 +177,13 @@ export function createButterflyHabitats({
     garden,
     groundDecorationDensity,
     grassFlowerDensity,
+    meadow,
 }: {
     blockData: BlockData[] | null | undefined;
     garden: PollinatorGarden | null | undefined;
     groundDecorationDensity: number;
     grassFlowerDensity?: number;
+    meadow?: boolean;
 }) {
     if (!garden) {
         return [];
@@ -209,6 +211,7 @@ export function createButterflyHabitats({
         garden,
         groundDecorationDensity,
         grassFlowerDensity,
+        meadow,
     }).filter((target) => {
         const hostStack = target.blockIds
             ?.map((blockId) => targetStackByBlockId.get(blockId))
@@ -1202,6 +1205,7 @@ export function Butterflies({
     weatherDisabled?: boolean;
 }) {
     const { data: blockData } = useBlockData();
+    const { enableGardenMeadowFlag: meadow } = useGameFlags();
     const grassFlowerDensity = useGameState((state) =>
         getGrassFlowerDensity(state.seasonState),
     );
@@ -1225,8 +1229,15 @@ export function Butterflies({
                 garden,
                 groundDecorationDensity,
                 grassFlowerDensity,
+                meadow,
             }),
-        [blockData, garden, groundDecorationDensity, grassFlowerDensity],
+        [
+            blockData,
+            garden,
+            groundDecorationDensity,
+            grassFlowerDensity,
+            meadow,
+        ],
     );
     const habitatIds = useMemo(
         () => new Set(habitats.map((habitat) => habitat.id)),

@@ -170,6 +170,24 @@ Restore **Zadana vrijednost** and reload to end the override early.
 The [renderer checks](./docs/game-scene-performance.md#native-webgpu-testing)
 also cover the flag without changing the environment default.
 
+#### Comparing grass on a device
+
+The Garden flag `enableGardenMeadow` defaults to **Off**. As an administrator,
+change it in `/debug/flags`, save and reload the 3D garden or `/debug/sandbox`.
+Restore **Zadana vrijednost** after testing. Low quality skips ground decorations.
+
+For a repeatable comparison, use **Livada** in the `/debug` scene launcher
+or open these two paths on the same device. The profiler uses its own
+`meadow=1` opt-in independent of the flag and browser overrides.
+
+- `/debug/profile/game?mode=details&profile=dense&quality=high&date=2026-06-15&zoom=100&controls=1&debugHud=1&legend=0&meadow=0`
+- `/debug/profile/game?mode=details&profile=dense&quality=high&date=2026-06-15&zoom=100&controls=1&debugHud=1&legend=0&meadow=1`
+
+Let the scene settle, then repeat the same pan, rotation and zoom. Compare
+frame times and draw calls in the Debug HUD. The Meadow row counts the
+clumps and triangles submitted for visible chunks, including the parts
+outside the viewport. Repeat at `quality=medium` to test the lighter mesh.
+
 #### Garden flags managed in Vercel
 
 Before shipping a Garden flag that uses `vercelAdapter`, register its exact key

@@ -6,6 +6,7 @@ import {
     createActiveDragPreviewTarget,
     getActiveDragPreviewTargetPositionOffset,
 } from '../../dragPreviewIdentity';
+import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
@@ -23,10 +24,13 @@ import {
     getGrassFlowerDensity,
     swampGroundDecorationTint,
 } from './groundDecorationConfig';
+import { Meadow } from './Meadow';
 
 const blockSurfaceYOffset = 0.2;
 type GroundBlockDecorationsProps = {
     density: number;
+    detailScale?: number;
+    snowThreshold?: number;
     farmId?: number | null;
     stacks: Stack[] | undefined;
     weather?: GroundDecorationWeather;
@@ -89,10 +93,13 @@ function useStableDecorationInstances(instances: GroundDecorationInstance[]) {
 
 export function GroundBlockDecorations({
     density,
+    detailScale = 1,
+    snowThreshold = 0,
     farmId,
     stacks,
     weather,
 }: GroundBlockDecorationsProps) {
+    const { enableGardenMeadowFlag: meadow = false } = useGameFlags();
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
     const flowerDensity = useGameState((state) =>
@@ -109,6 +116,7 @@ export function GroundBlockDecorations({
                     block,
                     density,
                     flowerDensity,
+                    meadow,
                     gardenId: garden?.id,
                     surface,
                 });
@@ -128,7 +136,7 @@ export function GroundBlockDecorations({
                 ];
             },
         );
-    }, [density, flowerDensity, garden?.id, stacks]);
+    }, [density, flowerDensity, garden?.id, stacks, meadow]);
     const decoratedBlockPreviewKeys = useMemo(
         () =>
             new Set(
@@ -162,10 +170,6 @@ export function GroundBlockDecorations({
             ? preview
             : null;
     });
-    const decorationCount = decorationBlocks.reduce(
-        (sum, block) => sum + block.placements.length,
-        0,
-    );
     const computedDecorationInstances = useMemo(() => {
         const instances: GroundDecorationInstance[] = [];
 
@@ -194,6 +198,12 @@ export function GroundBlockDecorations({
             const offsetZ = dragPreviewOffset?.z ?? 0;
 
             for (const placement of placements) {
+                if (
+                    meadow &&
+                    surface === 'grass' &&
+                    placement.kind === 'sprite'
+                )
+                    continue;
                 const [localX, localY, localZ] = placement.position;
                 const rotatedX = localX * cos + localZ * sin;
                 const rotatedZ = -localX * sin + localZ * cos;
@@ -225,27 +235,42 @@ export function GroundBlockDecorations({
         }
 
         return instances;
-    }, [activeDragPreview, blockData, decorationBlocks]);
+    }, [activeDragPreview, blockData, decorationBlocks, meadow]);
     const decorationInstances = useStableDecorationInstances(
         computedDecorationInstances,
     );
 
     useEffect(() => {
         updateGameProfileMetadata({
-            groundDecorationCount: decorationCount,
+            groundDecorationCount: decorationInstances.length,
             groundDecorationDensity: density,
         });
-    }, [decorationCount, density]);
+    }, [decorationInstances.length, density]);
 
     if (!stacks || density <= 0 || !decorationBlocks.length) {
         return null;
     }
 
     return (
-        <GroundDecorationInstances
-            farmId={farmId}
-            instances={decorationInstances}
-            weather={weather}
-        />
+        <>
+            {meadow && (
+                <Meadow
+                    stacks={stacks}
+                    blockData={blockData}
+                    gardenId={garden?.id}
+                    density={density}
+                    detailScale={detailScale}
+                    snowThreshold={snowThreshold}
+                    drag={activeDragPreview}
+                />
+            )}
+            {decorationInstances.length > 0 && (
+                <GroundDecorationInstances
+                    farmId={farmId}
+                    instances={decorationInstances}
+                    weather={weather}
+                />
+            )}
+        </>
     );
 }
