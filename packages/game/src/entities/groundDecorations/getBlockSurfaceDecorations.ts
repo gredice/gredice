@@ -162,6 +162,7 @@ function getFlowerPlacements({
     decorationIndex,
     decorationOptions,
     flowerDensity,
+    meadow,
     rng,
     x,
     z,
@@ -170,6 +171,7 @@ function getFlowerPlacements({
     decorationIndex: number;
     decorationOptions: (typeof groundDecorationOptions)[GroundDecorationSurface];
     flowerDensity: number;
+    meadow: boolean;
     rng: SeededRNG;
     x: number;
     z: number;
@@ -230,10 +232,10 @@ function getFlowerPlacements({
                     block,
                     decorationOptions,
                     flowerX,
-                    flowerZ,
+                    meadow ? -flowerZ : flowerZ,
                 ) +
                     decorationIndex * 0.002 +
-                    0.01 +
+                    (meadow ? 0.1 : 0.01) +
                     index * 0.001,
                 flowerZ,
             ],
@@ -253,6 +255,7 @@ export function getBlockSurfaceDecorations(options: {
     block: Block;
     density?: number;
     flowerDensity?: number;
+    meadow?: boolean;
     gardenId: number | string | null | undefined;
     surface: GroundDecorationSurface;
 }) {
@@ -319,6 +322,9 @@ export function getBlockSurfaceDecorations(options: {
                 decorationIndex: index,
                 decorationOptions,
                 flowerDensity,
+                // Raise the bloom over the blades, following the +X/-Z corner
+                // meshes. Preserve seeds and indices for the pollinator targets.
+                meadow: Boolean(options.meadow && surface === 'grass'),
                 rng: flowerRng,
                 x,
                 z,

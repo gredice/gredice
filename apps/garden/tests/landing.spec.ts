@@ -677,6 +677,48 @@ test('loads the signed-in garden by fetching blocks during account bootstrap', a
     expect(catalogRequests).toBe(1);
 });
 
+test('a signed-in garden switches from sprites to Meadow with the browser override', async ({
+    page,
+    baseURL,
+}) => {
+    test.setTimeout(60_000);
+    const failures = collectRuntimeFailures(page);
+    await mockGardenApi(page, true, { withBlockData: true, withGarden: true });
+    await page.addInitScript(() => {
+        localStorage.setItem('game-quality-setting', 'high');
+    });
+    for (const enabled of [false, true]) {
+        await page.context().addCookies([
+            {
+                name: 'gredice-garden-flag-overrides',
+                url: new URL('/', baseURL).href,
+                value: await encryptOverrides(
+                    { enableGardenMeadow: enabled },
+                    process.env.FLAGS_SECRET ?? gardenTestFlagsSecret,
+                    '1h',
+                ),
+            },
+        ]);
+        await page.goto('/');
+        await expect(
+            page.locator('canvas[data-garden-initial-reveal="ready"]'),
+        ).toBeVisible({ timeout: 20_000 });
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(() => {
+                        const profile = window.__grediceGameProfile;
+                        if (profile?.meadowVisibleClumps) return 'meadow';
+                        if (profile?.groundDecorationCount) return 'sprites';
+                        return 'waiting';
+                    }),
+                { timeout: 15_000 },
+            )
+            .toBe(enabled ? 'meadow' : 'sprites');
+    }
+    await expectNoImmediateRuntimeFailures(page, failures);
+});
+
 test.describe('Garden WebGPU flag', () => {
     const native = process.env.GREDICE_TEST_NATIVE_WEBGPU === '1';
     for (const device of [

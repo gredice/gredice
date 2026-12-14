@@ -127,11 +127,13 @@ describe('resolveGameProfileFlags', () => {
         assert.deepEqual(resolveGameProfileFlags(undefined), {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: false,
+            enableGardenMeadowFlag: false,
             enableIntegratedWeatherSurfacesFlag: true,
         });
         assert.deepEqual(resolveGameProfileFlags('integrated'), {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: false,
+            enableGardenMeadowFlag: false,
             enableIntegratedWeatherSurfacesFlag: true,
         });
     });
@@ -140,6 +142,7 @@ describe('resolveGameProfileFlags', () => {
         assert.deepEqual(resolveGameProfileFlags('legacy'), {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: false,
+            enableGardenMeadowFlag: false,
             enableIntegratedWeatherSurfacesFlag: false,
         });
     });
@@ -148,6 +151,7 @@ describe('resolveGameProfileFlags', () => {
         assert.deepEqual(resolveGameProfileFlags(undefined, '1'), {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: true,
+            enableGardenMeadowFlag: false,
             enableIntegratedWeatherSurfacesFlag: true,
         });
     });
@@ -156,6 +160,7 @@ describe('resolveGameProfileFlags', () => {
         assert.deepEqual(resolveGameProfileFlags(undefined, undefined, false), {
             enableDebugHudFlag: false,
             enableGardenAvatarFlag: false,
+            enableGardenMeadowFlag: false,
             enableIntegratedWeatherSurfacesFlag: true,
         });
     });
@@ -213,4 +218,14 @@ describe('resolveGameProfileWeatherSurface', () => {
             'integrated',
         );
     });
+});
+
+it('meadow profiling requires an explicit opt-in', () => {
+    for (const value of [undefined, '0', 'true', '1']) {
+        assert.equal(
+            resolveGameProfileFlags(undefined, undefined, true, value)
+                .enableGardenMeadowFlag,
+            value === '1',
+        );
+    }
 });

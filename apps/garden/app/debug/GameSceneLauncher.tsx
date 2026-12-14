@@ -23,6 +23,7 @@ import {
     LayoutGrid,
     Play,
     Reset,
+    Sprout,
 } from '@gredice/ui/icons';
 import { showNotification } from '@gredice/ui/notifications';
 import { Switch } from '@gredice/ui/Switch';
@@ -125,6 +126,13 @@ const switches = [
         description: 'Šetnja vrtom u ulozi vrtlara',
         icon: Footprints,
     },
+    {
+        key: 'meadow',
+        label: 'Livada',
+        description:
+            'Gusta trava uz uključene detalje na srednjoj ili visokoj kvaliteti',
+        icon: Sprout,
+    },
 ] as const;
 
 const defaults = {
@@ -133,6 +141,7 @@ const defaults = {
     debugHud: false,
     controls: false,
     avatar: false,
+    meadow: false,
 };
 
 export function GameSceneLauncher() {

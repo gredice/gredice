@@ -232,11 +232,13 @@ function createCactusTargets(
 function createGroundFlowerTargets({
     blockData,
     density,
+    meadow,
     flowerDensity,
     garden,
 }: {
     blockData: BlockData[] | null | undefined;
     density: number;
+    meadow?: boolean;
     flowerDensity: number;
     garden: PollinatorGarden;
 }) {
@@ -257,6 +259,7 @@ function createGroundFlowerTargets({
             const placements = getBlockSurfaceDecorations({
                 block,
                 density,
+                meadow,
                 flowerDensity,
                 gardenId,
                 surface,
@@ -310,11 +313,13 @@ export function createPollinatorPrimaryFlowerTargets(
 export function createPollinatorInteractionFlowerTargets({
     blockData,
     garden,
+    meadow,
     groundDecorationDensity,
     grassFlowerDensity = 1,
 }: {
     blockData: BlockData[] | null | undefined;
     garden: PollinatorGarden;
+    meadow?: boolean;
     groundDecorationDensity: number;
     grassFlowerDensity?: number;
 }) {
@@ -324,6 +329,7 @@ export function createPollinatorInteractionFlowerTargets({
         ...createGroundFlowerTargets({
             blockData,
             density: groundDecorationDensity,
+            meadow,
             flowerDensity: grassFlowerDensity,
             garden,
         }),
@@ -333,11 +339,13 @@ export function createPollinatorInteractionFlowerTargets({
 export function createAllPollinatorFlowerTargets({
     blockData,
     garden,
+    meadow,
     groundDecorationDensity,
     grassFlowerDensity,
 }: {
     blockData: BlockData[] | null | undefined;
     garden: PollinatorGarden;
+    meadow?: boolean;
     groundDecorationDensity: number;
     grassFlowerDensity?: number;
 }) {
@@ -346,6 +354,7 @@ export function createAllPollinatorFlowerTargets({
         ...createPollinatorInteractionFlowerTargets({
             blockData,
             garden,
+            meadow,
             groundDecorationDensity,
             grassFlowerDensity,
         }),

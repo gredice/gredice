@@ -13,6 +13,7 @@ import {
     computePollinatorHabitatCenter,
     type PollinatorGarden,
 } from '../../entities/pollinators/flowerTargets';
+import { useGameFlags } from '../../GameFlagsContext';
 import { SeededRNG } from '../../generators/plant/lib/rng';
 import { ParticleType, useParticles } from '../../particles/ParticleSystem';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from '../SceneTime';
@@ -28,6 +29,7 @@ export function denseProfileHabitats(
     garden: PollinatorGarden,
     blockData: BlockData[],
     groundDecorationDensity: number,
+    meadow = false,
 ) {
     const residents = createBirdHabitats(garden.stacks, blockData);
     const grounds =
@@ -64,6 +66,7 @@ export function denseProfileHabitats(
         blockData,
         garden,
         groundDecorationDensity,
+        meadow,
     })
         .flatMap(({ targets }) => targets)
         .toSorted((a, b) => a.position.lengthSq() - b.position.lengthSq())
@@ -108,9 +111,16 @@ export default function DenseProfileActivity({
     blockData: BlockData[];
     groundDecorationDensity: number;
 }) {
+    const { enableGardenMeadowFlag: meadow } = useGameFlags();
     const { birds, butterfly, obstacles } = useMemo(
-        () => denseProfileHabitats(garden, blockData, groundDecorationDensity),
-        [garden, blockData, groundDecorationDensity],
+        () =>
+            denseProfileHabitats(
+                garden,
+                blockData,
+                groundDecorationDensity,
+                meadow,
+            ),
+        [garden, blockData, groundDecorationDensity, meadow],
     );
     const [visitorDeparted, setVisitorDeparted] = useState(false);
     const { spawn } = useParticles();

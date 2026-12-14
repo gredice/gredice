@@ -104,6 +104,15 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
 - Where lawn meets a path, the grass forms a low raised bank (about 0.03
   high) that rolls onto the path along an edge that wanders instead of
   following the grid.
+- The default lawn uses scattered tuft sprites. The optional
+  [Meadow experiment](./WORKSPACE.md#comparing-grass-on-a-device) replaces
+  grass tufts with a continuous field of short, tapered blades. These thin
+  open faces are a bevel and minimum-width exception specific to the field.
+  Keep darker roots, yellow-green tips and broad variations across tile
+  boundaries. Shorten the grass at banks, beds and exposed edges. Let prop
+  shadows fall across the blades, bend the tips together in gusts and
+  shorten them as snow settles. Wildflowers keep their seeded locations
+  with the blooms and pollinator targets raised together above the grass.
 - Ground textures are projected in world space so they line up across blocks.
 - Rim lips and grass banks are a few pixels across, so they work the
   ground's tonal patches out at their vertices and blend them in between,

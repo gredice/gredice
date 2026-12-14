@@ -10,6 +10,7 @@ import {
     enableDebugCloseupFlag,
     enableDebugHudFlag,
     enableGardenAvatarFlag,
+    enableGardenMeadowFlag,
     enableGardenWebGpuFlag,
     enableSuncokretDebugFlag,
 } from '../../flags';
@@ -24,6 +25,7 @@ const overrides = createFeatureFlagOverrides('garden', {
     enableDebugCloseupFlag,
     enableDebugHudFlag,
     enableGardenAvatarFlag,
+    enableGardenMeadowFlag,
     enableGardenWebGpuFlag,
     enableSuncokretDebugFlag,
 });
