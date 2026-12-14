@@ -37,7 +37,7 @@ The gardens start on the winter solstice. The woodland opens at dawn, the lake a
 
 ## Model costs and previews
 
-Open a model name for its cover. The same basename identifies the editable Blender file in `assets/game-assets`, the exported GLB in `apps/garden/public/assets/models` and the picker views in `apps/garden/public/assets/blocks/top-down`.
+Open a model name for its cover. The same basename identifies the editable Blender file in `assets/game-assets`, the exported GLB in `apps/garden/public/assets/models` and the top-down camera views in `apps/garden/public/assets/blocks/top-down`. The in-game picker shows the isometric covers, as it does for every other item.
 
 The 43 lazy GLBs total **2,838,296 bytes** and **108,123 triangles** across 179 meshes. The largest model by triangle count is the fritule stall at 5,156. Each prop has one mesh per finish it uses (`_Model` satin, `_Gloss`, `_Wet`, `_Matte`), so a prop draws once per finish. The snow borders carry four end variants and draw one (502 triangles), picked by their neighbours. The counts are from the Blender 5.3 exports of 14 December 2026, after the corrections round. The counts below are per file. Runtime instances, hidden pieces, repeated cliff edges, shared materials and shadow passes change the actual frame cost. Magical ice shares its glow material and adds no point lights. The four Advent candles share one light.
 

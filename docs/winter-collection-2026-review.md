@@ -34,7 +34,6 @@ Still open after this round:
 - The fox's curl hides its face from the two back rotations (the tail is rigid).
 - A faint seam where a sled track meets the snow next to it in snowfall, and dotted lines at tile joins between plain snow tiles (older than this work).
 - The stoat's walk timing and print spacing were tuned for the old model.
-- Decide whether winter pickers should use the isometric covers.
 
 ## Verdicts
 
@@ -110,7 +109,7 @@ A claim that the woodpecker's beak sinks 0.14 into the trunk was refuted: the fi
 
 ## Catalogue text
 
-Several labels promise something the model lacks: the stepping stones say stone slabs, the hollow tree a wide branch, the berry shrub and robin orange, the fir "Okićena" with only a star, the gate a wreath where the model has a garland. After the corrections round every label matches its model (the hollow tree's branch is now described as short). The in-game picker shows the top-down images for winter items and the isometric covers for everything else (`getPickerImageUrl` in `packages/game/src/hud/ItemsHud.tsx`).
+Several labels promise something the model lacks: the stepping stones say stone slabs, the hollow tree a wide branch, the berry shrub and robin orange, the fir "Okićena" with only a star, the gate a wreath where the model has a garland. After the corrections round every label matches its model (the hollow tree's branch is now described as short). The in-game picker now shows the isometric covers for winter items, as it does for everything else; the top-down images only served while the covers were not yet on the public site.
 
 ## How the review was done
 
