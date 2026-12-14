@@ -3,11 +3,11 @@ import {
     autumnGrassWind,
     getAutumnGrass,
 } from '@gredice/js/autumnGrasses';
+import { usePlantModel } from '../hooks/usePlantModel';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { WindWeatheredEntityPart } from './helpers/WindWeatheredEntityPart';
@@ -19,7 +19,7 @@ export function AutumnGrass({
     weatherDisabled,
 }: EntityInstanceProps) {
     const modelName = getAutumnGrass(block.name)?.name ?? 'AutumnGrassTuft';
-    const { nodes } = useGameGLTF(modelName);
+    const { nodes } = usePlantModel(modelName);
     const node =
         modelName === 'AutumnGrassTuft'
             ? nodes.AutumnGrassTuft_Foliage

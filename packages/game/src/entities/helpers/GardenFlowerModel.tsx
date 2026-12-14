@@ -1,7 +1,7 @@
 import { DoubleSide, type Material, MeshStandardMaterial } from 'three';
+import { usePlantModel } from '../../hooks/usePlantModel';
 import type { GLTFResult } from '../../models/GameAssets';
 import { seasonalRoles } from '../../scene/seasonalRoles';
-import { useGameGLTF } from '../../utils/useGameGLTF';
 
 type GardenFlowerModelProps = {
     bloomOnly?: boolean;
@@ -110,7 +110,7 @@ export function GardenFlowerModel({
     scale = 1,
     stemColor,
 }: GardenFlowerModelProps) {
-    const { nodes } = useGameGLTF('GardenFlower');
+    const { nodes } = usePlantModel('GardenFlower', !bloomOnly);
     const bloomYOffset = bloomOnly ? -bloomAnchorY : 0;
     const stemNode = nodes[gardenFlowerNodes.stem];
     const leavesNode = nodes[gardenFlowerNodes.leaves];

@@ -1,11 +1,11 @@
 import type { GameAssetName } from '../data/models';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { animated } from '../scene/sceneSpring';
 import type { SnowMaterialOptions } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
@@ -40,7 +40,7 @@ export function StaticProp({
     rotation,
     weatherDisabled,
 }: EntityInstanceProps & { model: StaticPropModel<StaticPropParts> }) {
-    const { materials, nodes } = useGameGLTF(model.asset);
+    const { materials, nodes } = usePlantModel(model.asset);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const height = useStackHeight(stack, block);
     const disableWeather = useGameState(

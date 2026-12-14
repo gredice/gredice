@@ -781,8 +781,35 @@ function foliageMockGarden(): CurrentGarden {
         ['1:1', 'AutumnShrub'],
         ['-2:-4', 'Tulip'],
         ['-4:2', 'Bush'],
+        ['2:1', 'PalmTree'],
+        ['2:0', 'Rose'],
+        ['3:0', 'Sunflower'],
+        ['3:-1', 'Tulip'],
+        ['2:-2', 'AutumnAsterPotMauve'],
+        ['3:-2', 'AutumnAsterPotCream'],
+        ['1:2', 'AutumnGrassTuft'],
+        ['2:2', 'AutumnSeedHeads'],
+        ['-1:3', 'WinterFir'],
+        ['0:3', 'WinterHollyPot'],
+        ['1:3', 'WinterSnowdrops'],
+        ['2:3', 'WinterWheat'],
+        ['-4:-3', 'Raised_Bed'],
     ]);
-    return createLandscapeGarden(99992, 'Foliage comparison', rows, props);
+    const garden = createLandscapeGarden(
+        99992,
+        'Foliage comparison',
+        rows,
+        props,
+    );
+    garden.raisedBeds.push(
+        createProfileRaisedBed(
+            1,
+            'prop:-4:-3',
+            0,
+            resolveMockGardenProfileReferenceDate('plant-heavy'),
+        ),
+    );
+    return garden;
 }
 
 function createLandscapeGarden(

@@ -3,7 +3,12 @@ import { treeEntityScale } from '../entities/treeEntityScale';
 import type { GameFeatureFlags } from '../GameFlagsContext';
 import { SeededRNG } from '../generators/plant/lib/rng';
 import { growPineBoughs, growRoundCrown } from './foliageClusters';
-import { type LeafKind, leafRimSize, registerFoliageLod } from './foliageLod';
+import {
+    broadLeafPoints,
+    type LeafKind,
+    leafRimSize,
+    registerFoliageLod,
+} from './foliageLod';
 import { inheritModelLodRadius } from './modelLod/modelLod';
 
 export type FoliageStyle = NonNullable<GameFeatureFlags['foliagePreview']>;
@@ -144,14 +149,7 @@ export function createFoliagePreview(
         // the exposed broad leaves an extra bend on either side.
         point(0, 0, -0.09, 0.48);
         if (broad) {
-            point(0.19, -0.64, 0.05, 0.82);
-            point(0.45, -0.91, 0.105, 0.98);
-            point(0.73, -0.68, 0.125, 1.07);
-            point(1.08, 0.08, 0.115, 1.32);
-            point(0.73, 0.63, 0.125, 0.94);
-            point(0.45, 0.86, 0.105, 0.83);
-            point(0.19, 0.63, 0.05, 0.72);
-            point(0.46, 0, 0.225, 1.27);
+            broadLeafPoints(point);
         } else if (blade) {
             point(0.33, -0.85, 0.07, 0.91);
             point(0.65, -0.76, 0.115, 1.07);

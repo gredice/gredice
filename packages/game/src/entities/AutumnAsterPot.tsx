@@ -1,8 +1,8 @@
 import { getAutumnAsterPot } from '@gredice/js/autumnAsterPots';
+import { usePlantModel } from '../hooks/usePlantModel';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
@@ -15,7 +15,7 @@ export function AutumnAsterPot({
     rotation,
 }: EntityInstanceProps) {
     const config = getAutumnAsterPot(block.name);
-    const { nodes } = useGameGLTF('AutumnAsterPot');
+    const { nodes } = usePlantModel('AutumnAsterPot');
     const height = useStackHeight(stack, block);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     if (!config) return null;

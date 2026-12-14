@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { Vector3 } from 'three';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 
 type LemonadeStandNode = GLTFResult['nodes'][keyof GLTFResult['nodes']];
@@ -106,7 +106,7 @@ function LemonadeStandPart({
 }
 
 export function LemonadeStand({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes } = useGameGLTF('LemonadeStand');
+    const { nodes } = usePlantModel('LemonadeStand');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     const nodeEntries = useMemo(

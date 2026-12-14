@@ -4,6 +4,7 @@ import { registerProceduralModelLod } from './modelLod/modelLod';
 export type LeafKind =
     | 'support'
     | 'fan'
+    | 'blade'
     | 'reverseFan'
     | 'accent'
     | 'tip'
@@ -11,7 +12,22 @@ export type LeafKind =
     | 'needle';
 
 export function leafRimSize(kind: LeafKind) {
-    return kind === 'fan' || kind === 'reverseFan' ? 8 : 6;
+    return kind === 'fan' || kind === 'reverseFan' || kind === 'blade' ? 8 : 6;
+}
+
+// The first vertex (root) belongs to the branch or stem. The rest of
+// the rim, raised fold and highlight are common to all broad leaves.
+export function broadLeafPoints(
+    point: (along: number, side: number, lift: number, light: number) => void,
+) {
+    point(0.19, -0.64, 0.05, 0.82);
+    point(0.45, -0.91, 0.105, 0.98);
+    point(0.73, -0.68, 0.125, 1.07);
+    point(1.08, 0.08, 0.115, 1.32);
+    point(0.73, 0.63, 0.125, 0.94);
+    point(0.45, 0.86, 0.105, 0.83);
+    point(0.19, 0.63, 0.05, 0.72);
+    point(0.46, 0, 0.225, 1.27);
 }
 
 // Keep the lit fold and tip of each blade. A flat outline drops the
@@ -25,6 +41,7 @@ const middle = {
     tip: folded,
     fan,
     reverseFan: fan,
+    blade: [8, 0, 2, 8, 2, 3, 8, 3, 4, 8, 4, 5, 8, 5, 6, 8, 6, 0],
     accent: [6, 0, 1, 6, 1, 3, 6, 3, 5],
     bough: [0, 1, 5, 1, 2, 5, 2, 4, 5, 2, 3, 4],
     // Each needle follows its bough. Share its right shoulder (vertex
@@ -36,6 +53,7 @@ const far = {
     // Keep the main blades connected from root to tip. Drop the
     // overlapping leaf pointing back up the crown instead.
     reverseFan: [],
+    blade: fan,
     accent: [6, 1, 3, 6, 3, 5],
     needle: [6, 1, 3, 6, 3, -2],
     bough: [0, 1, 5, 1, 2, 5, 2, 3, 5],
@@ -48,24 +66,24 @@ export function registerFoliageLod(
 ) {
     const source = geometry.index;
     if (!source || !leaves.length) return;
-    // The trunk precedes the leaves in Pine.glb's replacement mesh.
+    // Retained parts (wood, stems and pots) precede the leaf vertices.
     let firstVertex = geometry.attributes.position.count;
-    let woodCount = source.count;
+    let retainedCount = source.count;
     for (const kind of leaves) {
         const rim = leafRimSize(kind);
         firstVertex -= rim + 1;
-        woodCount -= rim * 3;
+        retainedCount -= rim * 3;
     }
-    const wood = source.array.subarray(0, woodCount);
+    const retained = source.array.subarray(0, retainedCount);
     function reduce(pattern: Record<LeafKind, number[]>) {
-        let length = woodCount;
+        let length = retainedCount;
         for (const kind of leaves) length += pattern[kind].length;
         const index =
             geometry.attributes.position.count <= 65535
                 ? new Uint16Array(length)
                 : new Uint32Array(length);
-        index.set(wood);
-        let cursor = woodCount;
+        index.set(retained);
+        let cursor = retainedCount;
         let vertex = firstVertex;
         for (const kind of leaves) {
             for (const offset of pattern[kind])

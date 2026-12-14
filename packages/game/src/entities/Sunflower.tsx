@@ -1,7 +1,9 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
+import { sunflowerScale } from '../scene/plantFoliage';
 import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
@@ -32,8 +34,6 @@ const headParts = [
     'Sunflower_Center',
     'Sunflower_Seeds',
 ] satisfies SunflowerNodeName[];
-
-const sunflowerScale = 0.656;
 
 // The plant meshes share the base origin. All head meshes share the
 // authored pivot, so the same local geometry also fits a standalone reward.
@@ -100,7 +100,7 @@ export function SunflowerHeadModel({
 }
 
 export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes } = useGameGLTF('Sunflower');
+    const { nodes } = usePlantModel('Sunflower');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     const timeOfDay = useGameState((state) => state.timeOfDay);

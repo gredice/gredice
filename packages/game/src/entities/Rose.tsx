@@ -1,9 +1,9 @@
+import { usePlantModel } from '../hooks/usePlantModel';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 
 const roseNodeNames = [
@@ -15,7 +15,7 @@ const roseNodeNames = [
 ] as const;
 
 export function Rose({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes } = useGameGLTF('Rose');
+    const { nodes } = usePlantModel('Rose');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const height = useStackHeight(stack, block);
 

@@ -71,6 +71,7 @@ type PlantPartOptions = {
     roughness: number;
     side?: Side;
     foliage?: boolean;
+    vertexColors?: boolean;
     produce?: boolean;
     stem?: ReturnType<typeof createStemSurfaceUniforms>;
     uniforms: ReturnType<typeof usePlantSway>;
@@ -81,6 +82,7 @@ function createPlantPart({
     roughness,
     side,
     foliage,
+    vertexColors,
     produce,
     stem,
     uniforms: u,
@@ -94,6 +96,7 @@ function createPlantPart({
     const material = foliage
         ? new MeshPhysicalNodeMaterial({
               ...parameters,
+              vertexColors: vertexColors ?? false,
               specularIntensity: PLANT_LEAF_SPECULAR_INTENSITY,
           })
         : new MeshStandardNodeMaterial(parameters);
@@ -178,6 +181,7 @@ export function NativePlantPartMaterial({
     roughness,
     stem,
     foliage,
+    vertexColors,
     uniforms,
 }: PlantPartOptions) {
     const material = useMemo(
@@ -189,9 +193,19 @@ export function NativePlantPartMaterial({
                 roughness,
                 stem,
                 foliage,
+                vertexColors,
                 uniforms,
             }),
-        [color, side, produce, roughness, stem, foliage, uniforms],
+        [
+            color,
+            side,
+            produce,
+            roughness,
+            stem,
+            foliage,
+            vertexColors,
+            uniforms,
+        ],
     );
     useLayoutEffect(() => () => material.dispose(), [material]);
     return <primitive attach="material" object={material} />;

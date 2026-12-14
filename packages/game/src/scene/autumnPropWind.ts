@@ -12,7 +12,12 @@ import {
 import { ConvertNode, NodeMaterial } from 'three/webgpu';
 import { SeededRNG } from '../generators/plant/lib/rng';
 import type { GameQualityProfileTier } from './gameQuality';
-import { inheritModelLodRadius } from './modelLod/modelLod';
+import {
+    getModelLodRadius,
+    getProceduralModelLod,
+    inheritModelLodRadius,
+    registerProceduralModelLod,
+} from './modelLod/modelLod';
 import { resolveWindClass, resolveWindSway } from './weather/windClass';
 
 export type AutumnPropWindRole =
@@ -96,7 +101,12 @@ export function getAutumnPropWindGeometry(source: BufferGeometry) {
     let geometry = windGeometries.get(source);
     if (!geometry) {
         geometry = padAutumnPropWindCullingBounds(source.clone());
-        inheritModelLodRadius(geometry, source);
+        // Padding keeps the original vertex order, including folded blades.
+        const reduce = getProceduralModelLod(source);
+        const radius = getModelLodRadius(source);
+        if (reduce && radius)
+            registerProceduralModelLod(geometry, radius, reduce);
+        else inheritModelLodRadius(geometry, source);
         windGeometries.set(source, geometry);
         const padded = geometry;
         const dispose = () => {

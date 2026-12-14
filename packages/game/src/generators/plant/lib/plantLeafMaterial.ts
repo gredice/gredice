@@ -10,6 +10,9 @@ export const leafColorVertexShader = /* glsl */ `
         `
         void main() {
             vLeafInstanceColor = leafInstanceColor;
+            #ifdef USE_COLOR
+                vLeafInstanceColor *= color;
+            #endif
         `,
     )}
 `;

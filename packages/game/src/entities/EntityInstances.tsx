@@ -3,6 +3,7 @@ import { type Material, MeshStandardMaterial } from 'three';
 import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { GameAssetName } from '../data/models';
 import { usePineModel, usePineVariantsEnabled } from '../hooks/usePineModel';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
 import { isSmallTerrainEdit } from '../scene/compiler/smallTerrainEdit';
@@ -22,7 +23,6 @@ import {
 } from '../snow/useLocalSnowCover';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import {
     AdditionalEntityInstances,
     additionalInstancedBlockNames,
@@ -332,7 +332,7 @@ function LoadedEntityInstancesAssetBlock({
     material,
     ...props
 }: EntityInstancesAssetBlockProps) {
-    const gltf = useGameGLTF(assetName);
+    const gltf = usePlantModel(assetName);
     const patchedMaterial = useGroundPatchMaterial(material(gltf), groundPatch);
 
     return (

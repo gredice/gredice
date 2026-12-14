@@ -1,10 +1,11 @@
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
+import { palmTreeScale } from '../scene/plantFoliage';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 
 type PalmTreeNodeName = Extract<
@@ -12,8 +13,6 @@ type PalmTreeNodeName = Extract<
     `PalmTree_${string}`
 >;
 type PalmTreeNode = GLTFResult['nodes'][PalmTreeNodeName];
-
-const palmTreeScale = 0.355;
 
 const palmTreeNodeNames = [
     'PalmTree_FrondBackTop',
@@ -77,7 +76,7 @@ function PalmTreePart({ node, snow }: { node: PalmTreeNode; snow: boolean }) {
 }
 
 export function PalmTree({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes } = useGameGLTF('PalmTree');
+    const { nodes } = usePlantModel('PalmTree');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     const position = stack.position.clone().setY(currentStackHeight + 0.015);
