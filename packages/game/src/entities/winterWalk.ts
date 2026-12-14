@@ -65,16 +65,24 @@ export function planWinterWalk(
     const owner = home?.blocks.at(-1);
     if (home && (!owner || owner.name !== species || owner.id === lifted))
         return;
+    const coordinateFoxes = !home || species === 'WinterFox';
+    const foxIds = coordinateFoxes
+        ? stacks.flatMap((stack) => {
+              const fox = stack.blocks.at(-1);
+              return fox?.name === 'WinterFox' ? [fox.id] : [];
+          })
+        : [];
     const blocked = new Set(
         createAnimalBlockedCells(stacks, {
             blockData: data,
-            ignoredBlockIds: owner ? [owner.id] : [],
+            ignoredBlockIds: owner ? [...foxIds, owner.id] : foxIds,
             blockWater: true,
         }).map(({ x, z }) => key(x, z)),
     );
     const ground = new Map<string, Vector3>();
     const targets: Target[] = [];
     const occupied = new Set<string>();
+    const foxes: { id: string; start: Vector3; rotation: number }[] = [];
     const patrols: {
         species: WinterSpecies;
         start: Vector3;
@@ -85,15 +93,24 @@ export function planWinterWalk(
         const { x, z } = stack.position;
         const top = stack.blocks.at(-1);
         if (!top || stack.blocks.some((block) => block.id === lifted)) continue;
-        occupied.add(key(x, z));
+        const cellKey = key(x, z);
+        occupied.add(cellKey);
+        const support = stack.blocks.at(-2);
+        if (coordinateFoxes && top.name === 'WinterFox') {
+            if (support && flat(support.name) && !blocked.has(cellKey))
+                foxes.push({
+                    id: top.id,
+                    start: new Vector3(x, getStackHeight(data, stack, top), z),
+                    rotation: top.rotation,
+                });
+            // Each fox owns its home even when it has left on its patrol.
+            continue;
+        }
         if (!home) {
             // Visitors must leave travel lanes free for placed animals.
-            if (isWinterIce(top.name)) ice.push(key(x, z));
-            const support = stack.blocks.at(-2);
+            if (isWinterIce(top.name)) ice.push(cellKey);
             if (
-                (top.name === 'WinterFox' ||
-                    top.name === 'WinterStoat' ||
-                    top.name === 'WinterReindeer') &&
+                (top.name === 'WinterStoat' || top.name === 'WinterReindeer') &&
                 support &&
                 flat(support.name)
             ) {
@@ -104,11 +121,11 @@ export function planWinterWalk(
                 });
             }
         }
-        const cell = top.id === owner?.id ? stack.blocks.at(-2) : top;
+        const cell = top.id === owner?.id ? support : top;
         if (!cell) continue;
-        if (flat(cell.name) && !blocked.has(key(x, z))) {
+        if (flat(cell.name) && !blocked.has(cellKey)) {
             ground.set(
-                key(x, z),
+                cellKey,
                 new Vector3(
                     x,
                     getStackHeight(
@@ -143,6 +160,20 @@ export function planWinterWalk(
             });
     }
     const terrain = { ground, targets, occupied };
+    // Reserve whole routes in the same order for every actor. This keeps
+    // opposite patrols apart regardless of their individual launch times.
+    foxes.sort((a, b) => a.id.localeCompare(b.id));
+    for (const fox of foxes) {
+        const route = findWinterWalk(
+            'WinterFox',
+            terrain,
+            fox.start,
+            fox.rotation,
+        );
+        if (owner?.id === fox.id) return route;
+        for (const point of route?.points ?? [])
+            ground.delete(key(point.x, point.z));
+    }
     if (home) {
         const start = ground.get(key(home.position.x, home.position.z));
         if (!start) return;

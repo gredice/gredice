@@ -17,10 +17,13 @@ export type ActorGroundingShadowSpecies =
     | 'rabbit'
     | 'sheep'
     | 'slug'
-    | 'squirrel';
+    | 'squirrel'
+    | 'stoat';
 
 export type ActorGroundingShadowState = {
     actorY: number;
+    modelScale?: number;
+    opacityScale?: number;
     receiverY: number;
     visible: boolean;
     x: number;
@@ -238,6 +241,15 @@ export const actorGroundingShadowProfiles = {
         cutoffHeight: 0.462,
         maxFootprintScale: 1.55,
     },
+    // The winter stoat: a long, low body 0.17 wide, 0.61 long with its tail
+    // and 0.22 tall. The footprint covers the body, not the thin tail.
+    stoat: {
+        baseHalfLength: 0.24,
+        baseHalfWidth: 0.1,
+        baseOpacity: 0.3,
+        cutoffHeight: 0.4,
+        maxFootprintScale: 1.55,
+    },
 } satisfies Record<ActorGroundingShadowSpecies, GroundingShadowProfile>;
 
 const hiddenActorGroundingShadowState: ActorGroundingShadowState = {
@@ -269,6 +281,8 @@ function isSameState(
 ) {
     return (
         Object.is(left.actorY, right.actorY) &&
+        Object.is(left.modelScale, right.modelScale) &&
+        Object.is(left.opacityScale, right.opacityScale) &&
         Object.is(left.receiverY, right.receiverY) &&
         left.visible === right.visible &&
         Object.is(left.x, right.x) &&
@@ -305,8 +319,12 @@ export function resolveGroundingShadow({
     const finiteTransform = hasFiniteTransform(state);
     const actorY = finiteTransform ? state.actorY : 0;
     const receiverY = finiteTransform ? state.receiverY : 0;
+    const scale = state.modelScale ?? 1;
+    const modelScale = Number.isFinite(scale) ? Math.max(0, scale) : 0;
+    const opacityScale = clampUnit(state.opacityScale ?? 1);
     const height = Math.max(0, actorY - receiverY);
-    const heightRatio = clampUnit(height / profile.cutoffHeight);
+    const cutoffHeight = profile.cutoffHeight * modelScale;
+    const heightRatio = cutoffHeight > 0 ? clampUnit(height / cutoffHeight) : 1;
     const remainingOpacity = 1 - heightRatio;
     const footprintScale = 1 + (profile.maxFootprintScale - 1) * heightRatio;
     const finiteSnowCoverage = Number.isFinite(snowCoverage)
@@ -315,14 +333,18 @@ export function resolveGroundingShadow({
     const visible =
         state.visible &&
         finiteTransform &&
-        height < profile.cutoffHeight &&
+        height < cutoffHeight &&
+        opacityScale > 0 &&
         remainingOpacity > 0;
 
     return {
-        halfLength: profile.baseHalfLength * footprintScale,
-        halfWidth: profile.baseHalfWidth * footprintScale,
+        halfLength: profile.baseHalfLength * footprintScale * modelScale,
+        halfWidth: profile.baseHalfWidth * footprintScale * modelScale,
         opacity: visible
-            ? profile.baseOpacity * remainingOpacity * remainingOpacity
+            ? profile.baseOpacity *
+              opacityScale *
+              remainingOpacity *
+              remainingOpacity
             : 0,
         visible,
         x: finiteTransform ? state.x : 0,
