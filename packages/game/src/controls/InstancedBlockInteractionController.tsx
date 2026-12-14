@@ -82,6 +82,7 @@ import {
     getInstancedInteractionMountProfileMetadata,
     getPickupPointerMoveCancelDistance,
     type InstancedInteractionFirstTap,
+    pickupHoldDelayMs,
     resolveInstancedInteractionTargetReconciliation,
     resolveInstancedRotationTap,
 } from './instancedBlockInteractionCore';
@@ -107,7 +108,6 @@ import { useHoveredBlockStore } from './useHoveredBlockStore';
 
 const groundPlane = new Plane(new Vector3(0, 1, 0), 0);
 const pickupHintDelayMs = 120;
-const pickupHoldDelayMs = 320;
 const pickupHintLift = 0.04;
 const pickupLift = 0.1;
 const suppressClickAfterDragMs = 450;

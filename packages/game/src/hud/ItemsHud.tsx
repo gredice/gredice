@@ -58,6 +58,7 @@ import {
     blockOptionsDropZoneClassName,
 } from '../blockOptions/BlockOptionsArt';
 import { getBlockOptionsArtTone } from '../blockOptions/blockOptionsArtwork';
+import { getPickupPointerMoveCancelDistance } from '../controls/instancedBlockInteractionCore';
 import { isUserPlaceableEntityName } from '../entities/ladybugs/environmentAnimalPolicy';
 import { arrowSignNames } from '../entities/signageConfig';
 import { useBlockData } from '../hooks/useBlockData';
@@ -80,7 +81,7 @@ import {
 import { useGameState, useGameStateStore } from '../useGameState';
 import { AutumnArrangementPreview } from './AutumnArrangementPreview';
 import { getAutumnItemCollections } from './autumnItemCollections';
-import { createHudDragSession } from './hudDragSession';
+import { createHudDragSession, prepareHudTouchDrag } from './hudDragSession';
 import {
     getHudEntityPriceText,
     type HudEntityPlacementState,
@@ -555,20 +556,13 @@ const sandboxHiddenEntityNames = new Set(['GardenBox']);
 const sandboxPickerImageSrcByLabel = new Map([
     ['Alat', getBlockImageUrl('WateringCan')],
 ]);
-const mouseHudDragStartDistance = 6;
-const touchHudDragStartDistance = 12;
 const hudDragClickSuppressionDuration = 300;
-
-function hudDragStartDistance(pointerType: string) {
-    return pointerType === 'touch'
-        ? touchHudDragStartDistance
-        : mouseHudDragStartDistance;
-}
 
 type HudDragOptions = {
     onHudDragEnd?: (sessionId: symbol) => void;
     onHudDragStart?: (sessionId: symbol) => void;
     pickerCloseSignal?: AbortSignal;
+    pickerScrollRef?: RefObject<HTMLDivElement | null>;
 };
 
 type HudDragSession = {
@@ -581,6 +575,7 @@ type HudDragSession = {
     pointerType: string;
     startClientX: number;
     startClientY: number;
+    touch: ReturnType<typeof prepareHudTouchDrag> | null;
 };
 
 type HudDragClickSuppression = {
@@ -605,6 +600,7 @@ function useHudEntityDragPlacement({
     onHudDragEnd,
     onHudDragStart,
     pickerCloseSignal,
+    pickerScrollRef,
     variant,
 }: HudDragOptions & {
     blockName: string;
@@ -641,7 +637,18 @@ function useHudEntityDragPlacement({
                 return;
             }
 
+            // Register before touchstart so the first move after a hold can
+            // stop native scrolling, even before crossing the drag threshold.
+            const handleTouchMove = (event: TouchEvent) => {
+                if (sessionRef.current?.touch?.ready && event.cancelable) {
+                    event.preventDefault();
+                }
+            };
+            element.addEventListener('touchmove', handleTouchMove, {
+                passive: false,
+            });
             return () => {
+                element.removeEventListener('touchmove', handleTouchMove);
                 if (sessionRef.current?.element === element) {
                     cancelSession();
                 }
@@ -669,7 +676,16 @@ function useHudEntityDragPlacement({
                     event.clientX - session.startClientX,
                     event.clientY - session.startClientY,
                 );
-                if (distance <= hudDragStartDistance(session.pointerType)) {
+                if (
+                    distance <=
+                    getPickupPointerMoveCancelDistance(session.pointerType)
+                ) {
+                    return;
+                }
+                // Moving before the hold finishes gives the whole swipe to
+                // the grid, even if the finger pauses or changes direction.
+                if (session.touch && !session.touch.ready) {
+                    cancelSession();
                     return;
                 }
 
@@ -687,7 +703,7 @@ function useHudEntityDragPlacement({
 
             event.preventDefault();
         },
-        [blockName, onHudDragStart, variant],
+        [blockName, cancelSession, onHudDragStart, variant],
     );
 
     const handlePointerUp = useCallback(
@@ -770,21 +786,16 @@ function useHudEntityDragPlacement({
                 pointerType: event.pointerType,
                 startClientX: event.clientX,
                 startClientY: event.clientY,
+                touch:
+                    event.pointerType === 'touch'
+                        ? prepareHudTouchDrag(
+                              element,
+                              pickerScrollRef?.current,
+                              signal,
+                          )
+                        : null,
             };
             sessionRef.current = session;
-            if (session.pointerType === 'touch') {
-                // A native fling can swallow the first tap after the drop.
-                // Cancel native scrolling once this gesture becomes a drag.
-                element.addEventListener(
-                    'touchmove',
-                    (touchEvent) => {
-                        if (session.activated && touchEvent.cancelable) {
-                            touchEvent.preventDefault();
-                        }
-                    },
-                    { passive: false, signal },
-                );
-            }
             window.addEventListener('pointermove', handlePointerMove, {
                 passive: false,
                 signal,
@@ -812,6 +823,7 @@ function useHudEntityDragPlacement({
             handlePointerUp,
             onHudDragEnd,
             pickerCloseSignal,
+            pickerScrollRef,
             store,
         ],
     );
@@ -853,7 +865,10 @@ function useHudEntityDragPlacement({
 
     return {
         className: enabled
-            ? 'cursor-grab touch-none select-none active:cursor-grabbing'
+            ? cx(
+                  'cursor-grab select-none active:cursor-grabbing',
+                  pickerScrollRef ? 'touch-pan-y' : 'touch-none',
+              )
             : '',
         onClickCapture: handleClickCapture,
         onDragStart: handleNativeDragStart,
@@ -1456,6 +1471,7 @@ export function EntityItem({
     onPlacementRequested,
     onTapPlacement,
     pickerCloseSignal,
+    pickerScrollRef,
 }: EntityItemProps) {
     const [open, setOpen] = useState(false);
     const [horseVariant, setHorseVariant] =
@@ -1471,6 +1487,7 @@ export function EntityItem({
         onHudDragEnd,
         onHudDragStart,
         pickerCloseSignal,
+        pickerScrollRef,
         variant: horseVariant ?? undefined,
     });
     const pressPointerTypeRef = useRef<string | null>(null);
@@ -2319,6 +2336,7 @@ function PickerItem({
                                         : undefined
                                 }
                                 pickerCloseSignal={pickerCloseController.signal}
+                                pickerScrollRef={scrollRef}
                             />
                         );
                     }

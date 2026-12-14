@@ -25,6 +25,7 @@ import { woodlandArrangements } from '@gredice/js/woodlandArrangements';
 import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
+import { createBlockOptionsTouch } from './blockOptionsTestSupport';
 import {
     ActiveItemsHudDropTargetStory,
     CloseupBottomHudStory,
@@ -1685,6 +1686,113 @@ test('a stone socket click opens details after drag click suppression expires', 
     await expect(stone).toHaveAttribute('aria-expanded', 'true');
 });
 
+// Native touch input lets Chromium decide whether to scroll or cancel the
+// pointer. Dispatching pointer events alone cannot exercise that decision.
+async function touchSocket(
+    page: Page,
+    socket: Locator,
+    gesture: (move: (offsetY: number) => Promise<void>) => Promise<void>,
+) {
+    await expect(socket).toBeInViewport({ ratio: 1 });
+    const box = await socket.boundingBox();
+    if (!box) throw new Error('Missing socket bounds');
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    const touch = await createBlockOptionsTouch(page);
+    try {
+        await touch.start({ x, y });
+        await gesture((offsetY) => touch.move({ x, y: y + offsetY }));
+        await touch.end();
+    } finally {
+        await touch.detach();
+    }
+}
+
+test.describe('touch item grid', () => {
+    test.use({ hasTouch: true });
+
+    for (const [layout, viewport] of [
+        ['sheet', { width: 360, height: 640 }],
+        ['flyout', { width: 844, height: 520 }],
+    ] as const) {
+        test(`swiping an affordable decoration scrolls the ${layout} without picking it up`, async ({
+            mount,
+            page,
+        }) => {
+            await page.setViewportSize(viewport);
+            await mount(<ItemsHudDragStateStory accountSunflowers={500} />);
+            await page.getByRole('button', { name: 'Dekoracija' }).tap();
+            const picker = page.locator(
+                `[data-items-picker-layout="${layout}"]`,
+            );
+            const grid = picker.locator('[data-items-picker-scroll]');
+            const rake = grid.locator('[data-items-hud-entity="LeafRake"]');
+            const drag = page.getByTestId('hud-placement-drag-state');
+
+            await touchSocket(page, rake, async (move) => {
+                await move(-24);
+                await move(-90);
+                await expect
+                    .poll(() => grid.evaluate((el) => el.scrollTop))
+                    .toBeGreaterThan(0);
+                await expect(drag).toHaveText('idle');
+            });
+
+            await expect(picker).toBeVisible();
+            await expect(drag).toHaveText('idle');
+            await expect(rake).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+                page.locator('[data-pending-placement-hint]'),
+            ).toHaveCount(0);
+        });
+    }
+
+    test('tapping a decoration in a scrollable grid still starts tap placement', async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width: 360, height: 640 });
+        await mount(<ItemsHudDragStateStory accountSunflowers={500} />);
+        await page.getByRole('button', { name: 'Dekoracija' }).tap();
+        await page.locator('[data-items-hud-entity="LeafRake"]').tap();
+        await expect(
+            page.locator('[data-pending-placement-hint]'),
+        ).toBeVisible();
+        await expect(page.getByTestId('hud-placement-drag-state')).toHaveText(
+            'idle',
+        );
+    });
+
+    test('holding a decoration before moving drags it out of the scrollable grid', async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width: 360, height: 640 });
+        await mount(<ItemsHudDragStateStory accountSunflowers={500} />);
+        await page.getByRole('button', { name: 'Dekoracija' }).tap();
+        const grid = page.locator('[data-items-picker-scroll]');
+        const rake = grid.locator('[data-items-hud-entity="LeafRake"]');
+        const drag = page.getByTestId('hud-placement-drag-state');
+
+        await grid.evaluate((el) => el.scrollTo({ top: 50 }));
+        await touchSocket(page, rake, async (move) => {
+            await expect(rake).toHaveAttribute('data-active', 'true');
+            await expect(drag).toHaveText('idle');
+            await move(-6);
+            await move(-24);
+            await move(-150);
+            await expect(drag).toHaveText('LeafRake:drag');
+            await expect(grid).toBeHidden();
+        });
+
+        await expect(drag).toHaveText('LeafRake:drop');
+        await expect(grid).toBeVisible();
+        await expect(rake).not.toHaveAttribute('data-active', 'true');
+        await expect(rake).toHaveAttribute('aria-expanded', 'false');
+        expect(await grid.evaluate((el) => el.scrollTop)).toBe(50);
+    });
+});
+
 test.describe('phone item socket', () => {
     test.use({ hasTouch: true, viewport: MOBILE_VIEWPORT });
 
@@ -1724,35 +1832,12 @@ test.describe('phone item socket', () => {
         const sheet = page.locator('[data-items-picker-layout="sheet"]');
         const stone = sheet.locator('[data-items-hud-entity="Block_Stone"]');
         const dragState = page.getByTestId('hud-placement-drag-state');
-        await expect(stone).toBeVisible();
-        const box = await stone.boundingBox();
-        if (!box) throw new Error('Missing stone socket bounds');
-
-        const x = Math.round(box.x + box.width / 2);
-        const y = Math.round(box.y + box.height / 2);
-        const touch = await page.context().newCDPSession(page);
-        try {
-            await touch.send('Input.dispatchTouchEvent', {
-                type: 'touchStart',
-                touchPoints: [{ x, y }],
-            });
-            await touch.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [{ x, y: y - 24 }],
-            });
-            await touch.send('Input.dispatchTouchEvent', {
-                type: 'touchMove',
-                touchPoints: [{ x, y: 125 }],
-            });
+        await touchSocket(page, stone, async (move) => {
+            await move(-24);
+            await move(-180);
             await expect(dragState).toHaveText('Block_Stone:drag');
             await expect(sheet).toBeHidden();
-            await touch.send('Input.dispatchTouchEvent', {
-                type: 'touchEnd',
-                touchPoints: [],
-            });
-        } finally {
-            await touch.detach();
-        }
+        });
 
         await expect(dragState).toHaveText('Block_Stone:drop');
         await expect(stone).toBeVisible();
