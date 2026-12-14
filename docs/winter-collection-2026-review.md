@@ -1,0 +1,117 @@
+# Winter collection review
+
+[Collection tracker](https://github.com/gredice/gredice/issues/6199) · [Collection notes](./winter-collection-2026.md) · [Findings by model](./winter-collection-2026-review-findings.md) · 14 December 2026
+
+A review of the 43 winter models (35 props and terrain pieces, 8 animals) against [GAME_ART.md](../GAME_ART.md), at commit `e208b18bd`. Nothing is broken badly enough to crash or vanish, and most props read correctly in the garden, but no model was ready to ship untouched. The animals are the weakest part.
+
+## Fix status
+
+Six causes in the generator and runtime explain most of the per-model defects. This branch fixes them and the shadow bug. The per-model corrections in [Findings by model](./winter-collection-2026-review-findings.md) remain open; re-judge each model after these fixes, since many of its listed defects come from the causes below.
+
+| Cause | Where (at review) | Status |
+| --- | --- | --- |
+| Orange renders salmon pink | `screen_to_albedo` (`assets/scripts/party_style.py:83`) cannot reach `carrot_orange` `#ff8a1c` at gain 3.2 and clips it to `#fd8a88` | In progress |
+| One satin finish for everything | `Model.save()` writes one material at roughness 0.55 (`assets/scripts/generate-winter.py:177`) | In progress |
+| Colour alias table | `ALIASES` (`generate-winter.py:62`) paints sawn timber with bark, snow and paint with ground frost, "black" with ink violet and "pink" with blossom pink | In progress |
+| Cylinder and ball helpers | `Model.rod()` bevels without a round profile and uses 10 sides; `Model.ball()` uses an 80-triangle icosphere below radius 0.195 (`generate-winter.py:108-144`) | In progress |
+| Lying snow almost off | `winterSnow` is 0.018 thick at 0.35 coverage (`packages/game/src/entities/WinterCollection.tsx:19`) | In progress |
+| Animals built outside the animal kit | All eight come from two templates in `assets/scripts/party_animals/winter.py`, not `party-animals.py` and its checks | In progress |
+| Stale sun shadow (bug) | `createWinterRig` turns shadow casting on for every mesh (`packages/game/src/entities/winterRig.ts:29`); the shadow map refreshes only on events, so a walking fox or stoat leaves its shadow on the home tile | In progress |
+
+## Verdicts
+
+| Verdict | Count | Models |
+| --- | ---: | --- |
+| Rebuild | 1 | Stoat |
+| Restyle | 11 | Fox, Reindeer, Woodpecker, Wheelbarrow, Stepping stones, Ice swan, Snow border (straight and curve), Wheat, Gate, Magic ice |
+| Fix | 23 | Snow hare, Snowballs, Snowdrops, Cold frame, Berry shrub, Ice lantern, Advent wreath, Fritule stall, Licitar stand, Cocoa table, Mandarins, Lake ice, Sled track (straight, curve and ramp), Snow steps, Ice bricks, Cliff, Hollow tree, Roe deer, Robin, Owl, Penguin |
+| Small fixes only | 8 | Sled, Snow fort, Skis, Skates, Holly pot, Fir, Log reindeer, Postbox |
+
+"Restyle" keeps the idea but needs a real pass on shape, colour or proportions. "Rebuild" starts the model again.
+
+## Animals
+
+| Animal | Verdict | Reads as | Main corrections |
+| --- | --- | --- | --- |
+| Stoat | Rebuild | Pale-blue teddy bear or white mouse | Head bigger than the body, fox length, teddy ears, coat in the snow colour, long half-dark tail. Redo as a low, long body at small-critter size with a short black-tipped tail. |
+| Woodpecker | Restyle | A second penguin in a red beret | None of the pied pattern. Slate back, white shoulder and cheek patches, red nape and under-tail, flat wing bars instead of three raised balls, a thicker horn-coloured beak. |
+| Fox | Restyle | A fox | Tail of two kinked cones with a sawtooth colour seam; cone ears with stuck-on magenta lobes; a three-lobed cream "moustache" instead of a snout; the curl hides the face. |
+| Reindeer | Restyle | A Christmas reindeer | The roe deer mesh in darker brown with antlers, collar and bell. Its own stockier build at about 1.25 to 1.3 times, a pale neck ruff, antlers clear of the ears. |
+| Roe deer | Fix | A spotted fawn | The near ear collapses into a round bear ear (axis at the camera's elevation); six raised bead spots an adult roe does not have; head wider than the body with a puppy muzzle; rust hooves. |
+| Robin | Fix | Probably a robin, but pink | The orange bug first. Then a short dark beak, small feet instead of flippers, a pale belly, a short cocked tail. |
+| Owl | Fix | An owl | Cone tufts read as horns; eye discs stand off the head and show from behind; salmon beak and red feet; four raised chest ovals. |
+| Penguin | Fix | A penguin | Ink-violet body (use the slate fur role); a small white front half hidden by the scarf end; the belly slide presses the face into the ice. |
+
+## Props and terrain
+
+- Restyle:
+  - **Wheelbarrow**: the fir cuttings read as agave, and the wheel hides behind the tray in two rotations.
+  - **Stepping stones**: three blue lenses read as puddles; there is no stone, although the label says "Kamene ploče".
+  - **Ice swan**: a blue bath duck facing sideways, with the head sunk on the chest.
+  - **Snow border, straight and curve**: a half-round tube with flat ends reads as a pipe and an elbow, with a dark seam at every join.
+  - **Wheat**: a green drum with three ribbon bands reads as a layer cake.
+  - **Gate**: an 11-ball caterpillar garland, cone bells, and bark-coloured posts next to an orange fence.
+  - **Magic ice**: stacked discs repeated on every tile, no visible night shimmer, and an ink-violet side that reads as a hole in the shore.
+- Fix:
+  - **Snow hare**: coral nose, magenta ear linings.
+  - **Snowballs**: angular; the top ball floats.
+  - **Snowdrops**: a lifted snow plate, and every flower faces front.
+  - **Cold frame**: seedlings merge into caterpillars; the glass reads as smoke.
+  - **Berry shrub**: pink top berries.
+  - **Ice lantern**: flat jamb caps; a closed tub from behind.
+  - **Advent wreath**: faceted candles, buried berries, weak night glow.
+  - **Fritule stall**: fritule read as fruit.
+  - **Licitar stand**: the icing reads as a fried egg.
+  - **Cocoa table**: a 16-sided stepped top.
+  - **Mandarins**: pink fruit.
+  - **Lake ice**: an enamel-blue body.
+  - **Sled track**: breaks the island rim and has open edges; the ramp is a shear with 12 zero-area triangles.
+  - **Snow steps**: steel-blue risers.
+  - **Ice bricks**: no frost edges.
+  - **Cliff**: gaps at tile joins and a thin cap; reviewers split between restyle and keep.
+  - **Hollow tree**: the hollow reads as a porthole; the perch is a stub.
+- Small fixes only: Sled, Snow fort, Skis, Skates, Holly pot, Fir, Log reindeer, Postbox.
+
+## Runtime bugs
+
+| Bug | Where (at review) | Severity after second check |
+| --- | --- | --- |
+| Stale sun shadow left on the home tile by walking animals | `winterRig.ts:29` | Blocker (fixed in this branch) |
+| One species drawn at two sizes: the fox at 0.68 when circling and 1.0 otherwise; robin 0.66, owl 0.55 and woodpecker 0.54 when perched and 1.0 at home | `winterWildlife.ts:242`, `winterFlight.ts:128` | Major |
+| A placed bird that has flown off is hidden at home but still takes the pointer | `WinterAnimal.tsx:126-134` | Major |
+| Picking up or tapping an animal away from home uses the home tile as the anchor, so it snaps back or drifts | `EntityFactory.tsx:85`, `PickableGroup.tsx:1385` | Major |
+| None of the eight breathe at rest | `winterRig.ts:67` | Minor |
+| Two placed foxes on one strip walk through each other | `winterWalk.ts:145` | Minor |
+| The warm-season stoat coat clones geometry that skips model LOD | `winterWildlife.ts:204` | Minor |
+| The penguin planner accepts raised ice whose base is being lifted | `penguinSlide.ts:34` | Minor |
+| Woodpecker feet hover about 0.04 off the bark while climbing | `winterFlight.ts:211-225` | Minor |
+
+A claim that the woodpecker's beak sinks 0.14 into the trunk was refuted: the first probe used the wrong rotation order.
+
+## Catalogue text
+
+Several labels promise something the model lacks: the stepping stones say stone slabs, the hollow tree a wide branch, the berry shrub and robin orange, the fir "Okićena" with only a star, the gate a wreath where the model has a garland. The in-game picker shows the top-down images for winter items and the isometric covers for everything else (`getPickerImageUrl` in `packages/game/src/hud/ItemsHud.tsx`).
+
+## How the review was done
+
+- Every model was reviewed from its four catalogue covers, Blender colour and clay sheets lit like the game's midday, and captures from the game renderer at zoom 100, 200 and 75, by day, at night and in snowfall. The animals were also reviewed from face sheets, close-ups, a line-up beside the existing animals, and animated frames.
+- A numeric audit of every GLB measured triangles, roles, thin parts, glints, floating parts, coplanar overlaps and mesh defects.
+- The seven sandbox gardens were captured with the existing suite (`apps/garden/playwright.winter-gardens.config.ts`, 46 passed).
+- The runtime code of the animals and the generator pipeline had separate reviews, with numeric pose probes and the winter unit tests (all passed).
+- Every blocker and major finding was re-checked by a second reviewer: 91 confirmed, 29 corrected or downgraded, 1 refuted. About 200 minor findings come from a single review.
+
+Not checked:
+
+- The captures are software-rendered; there was no GPU or physical phone run.
+- The stale shadow was seen in the test fixture and traced in code, not reproduced in the full game.
+- Triangle-cap overruns (robin, stoat, woodpecker, roe deer, reindeer) assume size classes the guide does not name for winter species.
+
+The renders and audit lived in a temporary folder and are not kept. To re-create a view, open the model in `/debug/winter/models` or render its `.blend` from the game camera.
+
+## Continue
+
+1. After the source fixes land, regenerate the covers and picker images and look at each "fix" model again; drop the findings the fixes cleared.
+2. Rebuild the stoat; restyle the fox, reindeer and woodpecker on the animal kit.
+3. Fix the runtime bugs: one size per species, the hidden bird's pointer hits and the pickup anchor.
+4. Work through the props by verdict, restyles first.
+5. Correct the catalogue text and decide whether winter pickers should use the isometric covers.

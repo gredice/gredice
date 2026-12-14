@@ -105,6 +105,8 @@ The full export ran in an isolated copy to avoid rewriting unrelated assets. All
 
 ## Remaining review
 
+The [model review](winter-collection-2026-review.md) of 14 December 2026 gives a verdict and corrections for every model.
+
 - Review the silhouettes and contact shadows on a physical phone, especially the owl on a fence and the penguin turning at an edge. Browser viewport checks do not measure device frame time.
 - Try touch movement, braking and edits in a busy player-built garden. Confirm the desired visitor density and whether penguins should follow bends.
 - Keep the collection in the sandbox until visual and release review. No shop entries or Advent rewards are created by this workflow.
