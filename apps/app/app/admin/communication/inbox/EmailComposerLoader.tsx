@@ -1,9 +1,9 @@
 import { getEmailMessages } from '@gredice/storage';
 import { auth } from '../../../../lib/auth/auth';
-import { EmailSendForm } from './EmailSendForm';
+import { EmailComposer } from './EmailComposer';
 import { isEmailAddress } from './emailForm';
 
-export async function EmailsList() {
+export async function EmailComposerLoader({ compose }: { compose: boolean }) {
     const { user } = await auth(['admin']);
     const messages = await getEmailMessages({
         view: 'manual',
@@ -20,7 +20,8 @@ export async function EmailsList() {
         }
     }
     return (
-        <EmailSendForm
+        <EmailComposer
+            initiallyOpen={compose}
             from={user.userName}
             recentRecipients={Array.from(recent).slice(0, 10)}
         />

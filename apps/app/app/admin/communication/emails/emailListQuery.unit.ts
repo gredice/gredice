@@ -128,3 +128,16 @@ test('searches are scoped to one admin, bounded, and expire independently', () =
     assert.deepEqual(readSearches(cookie, 'another-admin'), []);
     assert.deepEqual(readSearches('broken', 'admin'), []);
 });
+
+test('combined mail views are canonical and reject incompatible delivery filters', () => {
+    const query = emailListQuery({
+        view: 'attachments,manual,unknown,manual,issues',
+        status: 'sent',
+    });
+    assert.equal(query.view, 'manual,issues,attachments');
+    assert.equal(query.status, '');
+    assert.equal(
+        emailListQuery({ view: query.view, status: 'failed' }).status,
+        'failed',
+    );
+});

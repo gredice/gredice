@@ -107,3 +107,15 @@ export function validateAttachments(files: File[]): string | undefined {
             return 'Ukupna veličina priloga ne smije premašiti 4 MB.';
     }
 }
+
+// Quotes are plain text from the log, never source HTML or recipient headers.
+export function composeMessage(body: string, sender: string, original: string) {
+    const quote = original
+        .replace(/[\\`*_{}[\]()#+.!<>~|-]/g, '\\$&')
+        .split(/\r?\n/)
+        .map((line) => `> ${line}`)
+        .join('\n');
+    return [body, sender && `Tim Gredice  \n${sender}`, original && quote]
+        .filter(Boolean)
+        .join('\n\n');
+}

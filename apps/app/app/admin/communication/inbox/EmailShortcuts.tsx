@@ -11,7 +11,6 @@ const snippets = [
         label: 'Provjera dostave',
         text: 'Molimo vas da nam potvrdite adresu za dostavu i broj telefona za kontakt.',
     },
-    { label: 'Potpis', text: 'Lijep pozdrav,\n\nTim Gredice' },
 ];
 
 export function EmailShortcuts({
@@ -28,7 +27,7 @@ export function EmailShortcuts({
     return (
         <aside
             aria-label="Prečaci za pisanje"
-            className="min-w-0 space-y-6 bg-muted/35 px-4 py-5 @xl/mail:grid @xl/mail:grid-cols-2 @xl/mail:gap-4 @xl/mail:space-y-0 @3xl/mail:block @3xl/mail:space-y-6 @3xl/mail:border-l"
+            className="min-w-0 space-y-3 p-3"
         >
             <section className="min-w-0">
                 <h2 className="mb-2 flex items-center gap-2 px-2 text-sm font-semibold">
@@ -55,7 +54,7 @@ export function EmailShortcuts({
                 ))}
             </section>
             {recipients.length > 0 && (
-                <section className="min-w-0 border-t pt-5 @xl/mail:border-0 @xl/mail:pt-0 @3xl/mail:border-t @3xl/mail:pt-5">
+                <section className="min-w-0 border-t pt-3">
                     <h2 className="mb-2 flex items-center gap-2 px-2 text-sm font-semibold">
                         <History className="size-4 text-muted-foreground" />
                         Nedavni primatelji

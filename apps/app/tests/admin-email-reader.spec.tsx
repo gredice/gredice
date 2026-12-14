@@ -41,16 +41,14 @@ test('message preview isolates static HTML, reveals recipients and can switch to
     await expect(reader.getByRole('heading', { level: 2 })).toHaveText(
         email.subject,
     );
-    await expect(reader.getByText('Poslano')).toBeVisible();
-    await expect(reader.getByTitle(email.sentAt.toISOString())).toBeVisible();
+    const headers = reader.locator('summary');
+    await expect(headers.getByTitle(email.sentAt.toISOString())).toBeVisible();
+    await expect(headers).toContainText('Ana');
+    await expect(reader.getByText('toni@example.com')).toBeHidden();
+    await headers.click();
+    await expect(reader.getByText('Poslano', { exact: true })).toBeVisible();
     await expect(reader).toContainText('Ana <ana@example.com>');
-    await expect(
-        reader.getByText('ivo@example.com', { exact: true }),
-    ).toBeHidden();
-    await reader.getByText('Još 1').click();
-    await expect(
-        reader.getByText('ivo@example.com', { exact: true }),
-    ).toBeVisible();
+    await expect(reader.getByText(/ivo@example.com/)).toBeVisible();
     await expect(reader).toContainText('petra@example.com');
     await expect(reader).toContainText('toni@example.com');
     const attachments = reader.getByRole('list', { name: 'Prilozi' });
@@ -71,10 +69,10 @@ test('message preview isolates static HTML, reveals recipients and can switch to
     await expect(
         preview.locator('a[href], img, form, button, script'),
     ).toHaveCount(0);
-    await reader.getByRole('tab', { name: 'Običan tekst' }).click();
+    await reader.getByRole('checkbox', { name: 'Običan tekst' }).click();
     await expect(
-        reader.getByRole('tabpanel', { name: 'Običan tekst' }),
-    ).toHaveText(email.textBody);
+        reader.getByText('Dostava u petak.', { exact: false }),
+    ).toBeVisible();
     await expect(frame).toBeHidden();
 });
 
@@ -100,9 +98,11 @@ test('long addresses and files wrap, and text-only and empty deliveries have cle
     const reader = await mount(
         <EmailReader email={{ ...textOnly, status: 'failed' }} />,
     );
-    await expect(reader.getByText('Neuspješno')).toBeVisible();
     await expect(
-        reader.getByTitle(email.createdAt.toISOString()),
+        reader.locator('summary').getByText('Neuspješno'),
+    ).toBeVisible();
+    await expect(
+        reader.locator('summary').getByTitle(email.createdAt.toISOString()),
     ).toBeVisible();
     await expect(reader).toContainText(email.textBody);
     await expect(reader.getByRole('tablist')).toHaveCount(0);

@@ -27,10 +27,10 @@ export function EmailRecipients({
     }
     const label = recipientLabels[name];
     return (
-        <div className="flex items-start gap-2 border-b py-2 focus-within:border-ring">
+        <div className="flex items-start gap-1 py-0.5">
             <label
                 htmlFor={name}
-                className="w-12 shrink-0 py-2 text-sm text-muted-foreground"
+                className="shrink-0 py-1.5 text-sm text-muted-foreground"
             >
                 {label}
             </label>
@@ -40,7 +40,7 @@ export function EmailRecipients({
                         // biome-ignore lint/suspicious/noArrayIndexKey: Duplicate addresses must be independently removable.
                         key={address + index}
                         className={cx(
-                            'flex max-w-full items-center gap-1 rounded-lg bg-muted pl-2.5 text-sm',
+                            'flex max-w-full items-center gap-1 rounded-md pl-1 text-sm text-blue-600 dark:text-blue-400',
                             !isEmailAddress(address) &&
                                 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
                         )}
@@ -76,7 +76,7 @@ export function EmailRecipients({
                     aria-required={name === 'to'}
                     placeholder={addresses.length ? '' : 'Email adresa'}
                     className={cx(
-                        'h-9 min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground',
+                        'h-8 min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground',
                         input || !addresses.length
                             ? 'basis-28'
                             : 'basis-3 focus:basis-28',

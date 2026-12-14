@@ -186,6 +186,16 @@ test('email list filters before stable pagination and excludes Slack notificatio
     ]);
     assert.deepEqual(await ids({ view: 'manual', status: 'failed' }), []);
     assert.deepEqual(await ids({ view: 'attachments' }), [bounced.id]);
+    assert.deepEqual(await ids({ view: ['issues', 'attachments'] }), [
+        bounced.id,
+    ]);
+    assert.deepEqual(await ids({ view: ['manual', 'attachments'] }), []);
+    assert.deepEqual(await ids({ view: 'issues', beforeId: bounced.id }), [
+        failed.id,
+    ]);
+    assert.deepEqual(await ids({ beforeId: failed.id }), [manual.id]);
+    assert.deepEqual(await ids({ id: manual.id, status: 'failed' }), []);
+    assert.deepEqual(await ids({ beforeId: manual.id }), []);
     assert.equal(
         await getEmailMessageIdByProviderId('slack-search-id'),
         undefined,

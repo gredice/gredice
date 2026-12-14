@@ -1,12 +1,25 @@
 'use client';
 
-import { Avatar } from '@gredice/ui/Avatar';
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
-import { Delete, Edit, Eye, Paperclip, Send } from '@gredice/ui/icons';
+import {
+    Clear,
+    Edit,
+    Eye,
+    FileText,
+    FontType,
+    FullWidth,
+    Minimize,
+    MoreHorizontal,
+    Paperclip,
+    Remove,
+    Send,
+    Signature,
+} from '@gredice/ui/icons';
+import { Popper } from '@gredice/ui/Popper';
 import { cx } from '@gredice/ui/utils';
 import type { MDXEditorMethods } from '@mdxeditor/editor';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useEmailDraft } from '../EmailDraftProvider';
 import { EmailPreviewFrame } from '../emails/EmailPreviewFrame';
 import { submitEmailForm } from './actions';
@@ -16,6 +29,8 @@ import { EmailEditor } from './EmailEditor';
 import { EmailFeedback } from './EmailFeedback';
 import { EmailShortcuts } from './EmailShortcuts';
 import {
+    composeMessage,
+    MAX_SUBJECT_LENGTH,
     parseRecipients,
     validateAttachments,
     validateEmailForm,
@@ -31,6 +46,12 @@ export function EmailSendForm({
 }) {
     const {
         draft,
+        mode,
+        setMode,
+        signature,
+        setSignature,
+        quote,
+        setQuote,
         revision,
         fileError,
         setFileError,
@@ -49,6 +70,21 @@ export function EmailSendForm({
     const editorRef = useRef<MDXEditorMethods>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const formRef = useRef<HTMLFormElement>(null);
+    const [formatting, setFormatting] = useState(false);
+    const [shortcuts, setShortcuts] = useState(false);
+    const expanded = mode === 'expanded';
+    const outgoing = composeMessage(
+        draft.message,
+        signature ? from : '',
+        quote,
+    );
+    const visible = mode === 'expanded' || mode === 'compact';
+    useEffect(() => {
+        if (visible)
+            formRef.current
+                ?.querySelector<HTMLInputElement>('[name=subject]')
+                ?.focus();
+    }, [visible]);
     const busy = sending || previewing;
     const locked = busy || Boolean(preview);
     const selected = new Set(
@@ -71,7 +107,10 @@ export function EmailSendForm({
     async function send(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (busy) return;
-        const problem = validateEmailForm(draft);
+        const problem = validateEmailForm({
+            ...draft,
+            message: draft.message.trim() || quote ? outgoing : '',
+        });
         setError(problem);
         if (problem) {
             setPreview(undefined);
@@ -98,7 +137,7 @@ export function EmailSendForm({
             return;
         const data = new FormData();
         for (const field of ['to', 'cc', 'bcc', 'subject', 'message'] as const)
-            data.set(field, draft[field]);
+            data.set(field, field === 'message' ? outgoing : draft[field]);
         setSending(true);
         setResult(undefined);
         try {
@@ -129,7 +168,7 @@ export function EmailSendForm({
         setPreviewing(true);
         setError(undefined);
         try {
-            const html = await previewEmail(draft.message, draft.subject);
+            const html = await previewEmail(outgoing, draft.subject);
             if (!html) throw new Error();
             setPreview(html);
         } catch {
@@ -150,112 +189,316 @@ export function EmailSendForm({
         if (!problem) update({ attachments: next });
     }
 
+    const controls = (
+        <div
+            className={cx(
+                'flex shrink-0 items-center gap-0.5 text-muted-foreground',
+                !expanded && 'absolute top-2 right-2 z-10',
+            )}
+        >
+            <IconButton
+                title={hasDraft ? 'Odbaci skicu' : 'Zatvori'}
+                type="button"
+                size="sm"
+                className={cx(
+                    'size-7 rounded-md border',
+                    !expanded && 'order-last ml-1',
+                )}
+                disabled={busy}
+                onClick={() => {
+                    if (
+                        hasDraft &&
+                        !window.confirm('Odbaciti skicu i sve priloge?')
+                    )
+                        return;
+                    reset();
+                    setMode('closed');
+                }}
+            >
+                <Clear className="size-3.5" />
+            </IconButton>
+            <IconButton
+                title={expanded ? 'Sažmi prozor' : 'Proširi na cijelu stranicu'}
+                type="button"
+                size="sm"
+                className="size-7 rounded-md border"
+                onClick={() => setMode(expanded ? 'compact' : 'expanded')}
+            >
+                {expanded ? (
+                    <Minimize className="size-3.5" />
+                ) : (
+                    <FullWidth className="size-3.5" />
+                )}
+            </IconButton>
+            <IconButton
+                title="Minimiziraj"
+                type="button"
+                size="sm"
+                className="size-7 rounded-md border"
+                onClick={() => setMode('minimized')}
+            >
+                <Remove className="size-3.5" />
+            </IconButton>
+        </div>
+    );
     return (
-        <div className="@container/mail min-w-0">
-            <div className="grid min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm @3xl/mail:grid-cols-[minmax(0,1fr)_16rem] @5xl/mail:grid-cols-[minmax(0,1fr)_19rem]">
-                <form
-                    ref={formRef}
-                    aria-label="Novi email"
-                    className={cx(
-                        'relative flex min-w-0 flex-col px-3 py-4 sm:px-5 sm:py-5',
-                        dragging && 'ring-2 ring-inset ring-ring',
-                    )}
-                    method="post"
-                    onSubmit={send}
-                    onKeyDownCapture={(event) => {
-                        if (
-                            event.key !== 'Enter' ||
-                            event.nativeEvent.isComposing ||
-                            (event.target instanceof Element &&
-                                event.target.closest('[role=dialog]'))
-                        )
-                            return;
-                        if (event.repeat && (event.metaKey || event.ctrlKey)) {
-                            event.preventDefault();
-                            return;
-                        }
-                        if (
-                            (event.ctrlKey || event.metaKey) &&
-                            !event.altKey &&
-                            !event.shiftKey
-                        ) {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            formRef.current?.requestSubmit();
-                        } else if (
-                            event.target instanceof HTMLInputElement &&
-                            event.target.type === 'text'
-                        ) {
-                            event.preventDefault();
-                            if (event.target.name === 'subject')
-                                editorRef.current?.focus();
-                        }
-                    }}
-                    onDragOver={(event) => {
-                        if (event.dataTransfer.types.includes('Files')) {
-                            event.preventDefault();
-                            if (!locked) setDragging(true);
-                        }
-                    }}
-                    onDragLeave={(event) => {
-                        if (
-                            !(
-                                event.relatedTarget instanceof Node &&
-                                event.currentTarget.contains(
-                                    event.relatedTarget,
-                                )
-                            )
-                        )
-                            setDragging(false);
-                    }}
-                    onDropCapture={(event) => {
-                        if (!event.dataTransfer.types.includes('Files')) return;
+        <div
+            role="dialog"
+            aria-label="Novi email"
+            className={cx(
+                '@container/mail absolute z-20 rounded-xl border bg-card text-card-foreground',
+                expanded
+                    ? 'inset-0'
+                    : 'right-2 bottom-2 h-[min(26rem,calc(100%-1rem))] w-[min(34rem,calc(100%-1rem))] @4xl/workspace:w-[clamp(24rem,41%,34rem)] shadow-xl',
+                mode === 'minimized' && 'hidden',
+            )}
+        >
+            <form
+                ref={formRef}
+                aria-label="Novi email"
+                className={cx(
+                    'flex h-full min-w-0 flex-col rounded-xl',
+                    dragging && 'ring-2 ring-inset ring-ring',
+                )}
+                method="post"
+                onSubmit={send}
+                onKeyDownCapture={(event) => {
+                    if (
+                        event.nativeEvent.isComposing ||
+                        (event.target instanceof Element &&
+                            event.target.closest('[role=dialog]') !==
+                                formRef.current?.parentElement)
+                    )
+                        return;
+                    if (
+                        event.key === 'Escape' &&
+                        !busy &&
+                        !event.defaultPrevented &&
+                        !shortcuts
+                    ) {
+                        event.preventDefault();
+                        setMode(hasDraft ? 'minimized' : 'closed');
+                        return;
+                    }
+                    if (event.key !== 'Enter') return;
+                    if (event.repeat && (event.metaKey || event.ctrlKey)) {
+                        event.preventDefault();
+                        return;
+                    }
+                    if (
+                        (event.ctrlKey || event.metaKey) &&
+                        !event.altKey &&
+                        !event.shiftKey
+                    ) {
                         event.preventDefault();
                         event.stopPropagation();
+                        formRef.current?.requestSubmit();
+                    } else if (
+                        event.target instanceof HTMLInputElement &&
+                        event.target.type === 'text'
+                    ) {
+                        event.preventDefault();
+                        if (event.target.name === 'subject') {
+                            if (!draft.to)
+                                formRef.current
+                                    ?.querySelector<HTMLInputElement>(
+                                        '[name=to]',
+                                    )
+                                    ?.focus();
+                            else editorRef.current?.focus();
+                        }
+                    }
+                }}
+                onDragOver={(event) => {
+                    if (event.dataTransfer.types.includes('Files')) {
+                        event.preventDefault();
+                        if (!locked) setDragging(true);
+                    }
+                }}
+                onDragLeave={(event) => {
+                    if (
+                        !(
+                            event.relatedTarget instanceof Node &&
+                            event.currentTarget.contains(event.relatedTarget)
+                        )
+                    )
                         setDragging(false);
-                        attach(event.dataTransfer.files);
-                    }}
-                >
-                    {dragging && (
-                        <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-lg border-2 border-dashed bg-card/95 font-medium">
-                            Ispustite priloge ovdje
-                        </div>
+                }}
+                onDropCapture={(event) => {
+                    if (!event.dataTransfer.types.includes('Files')) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setDragging(false);
+                    attach(event.dataTransfer.files);
+                }}
+            >
+                {dragging && (
+                    <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-lg border-2 border-dashed bg-card/95 font-medium">
+                        Ispustite priloge ovdje
+                    </div>
+                )}
+
+                <div
+                    className={cx(
+                        'flex shrink-0 items-center gap-0.5 px-2 py-2 text-muted-foreground',
+                        expanded
+                            ? 'flex-wrap justify-between'
+                            : 'order-last border-t',
                     )}
-                    <div className="flex min-w-0 items-center gap-3 border-b pb-4">
-                        <Avatar
-                            aria-hidden
-                            className="border-none bg-emerald-100 font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
-                        >
-                            {from.slice(0, 1).toUpperCase()}
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                            <h1 className="font-semibold">
-                                {preview ? 'Pregled poruke' : 'Novi email'}
-                            </h1>
-                            <div
-                                className="truncate text-sm text-muted-foreground"
-                                title={from}
-                            >
-                                Od {from}
-                            </div>
-                        </div>
-                        <Button
+                >
+                    {controls}
+                    <div className="ml-auto flex min-w-0 items-center gap-0.5">
+                        <IconButton
                             type="button"
                             size="sm"
-                            variant="outlined"
-                            disabled={busy || !draft.message.trim()}
-                            loading={previewing}
-                            onClick={togglePreview}
-                            startDecorator={
-                                preview ? (
-                                    <Edit className="size-4" />
-                                ) : (
-                                    <Eye className="size-4" />
-                                )
+                            title="Oblikovanje"
+                            aria-pressed={formatting}
+                            disabled={locked}
+                            className={cx(formatting && 'bg-muted')}
+                            onClick={() => setFormatting(!formatting)}
+                        >
+                            <FontType className="size-4" />
+                        </IconButton>
+                        <Popper
+                            side={expanded ? 'bottom' : 'top'}
+                            align="start"
+                            open={shortcuts}
+                            onOpenChange={setShortcuts}
+                            className="ph-no-capture ph-mask max-h-[min(24rem,65dvh)] max-w-[90vw] overflow-y-auto"
+                            trigger={
+                                <IconButton
+                                    type="button"
+                                    size="sm"
+                                    title="Prečaci za pisanje"
+                                    disabled={locked}
+                                >
+                                    <FileText className="size-4" />
+                                </IconButton>
                             }
                         >
-                            {preview ? 'Uredi' : 'Pregled'}
-                        </Button>
+                            <EmailShortcuts
+                                recipients={recentRecipients
+                                    .filter(
+                                        (address) =>
+                                            !selected.has(
+                                                address.toLowerCase(),
+                                            ),
+                                    )
+                                    .slice(0, 5)}
+                                disabled={locked}
+                                onAdd={(address) => {
+                                    setShortcuts(false);
+                                    update({
+                                        to: [
+                                            ...parseRecipients(draft.to),
+                                            address,
+                                            '',
+                                        ].join(','),
+                                    });
+                                    document.getElementById('to')?.focus();
+                                }}
+                                onInsert={(text) => {
+                                    setShortcuts(false);
+                                    const message = [
+                                        draft.message.trimEnd(),
+                                        text,
+                                    ]
+                                        .filter(Boolean)
+                                        .join('\n\n');
+                                    editorRef.current?.setMarkdown(message);
+                                    update({ message });
+                                    editorRef.current?.focus(undefined, {
+                                        defaultSelection: 'rootEnd',
+                                    });
+                                }}
+                            />
+                        </Popper>
+                        <IconButton
+                            title="Dodaj prilog (do 4 MB)"
+                            type="button"
+                            size="sm"
+                            disabled={locked}
+                            onClick={() => fileInput.current?.click()}
+                        >
+                            <Paperclip className="size-4" />
+                        </IconButton>
+                        <IconButton
+                            title="Potpis"
+                            type="button"
+                            size="sm"
+                            aria-pressed={signature}
+                            disabled={locked}
+                            onClick={() => setSignature(!signature)}
+                            className={cx(
+                                signature &&
+                                    'text-emerald-700 dark:text-emerald-400',
+                            )}
+                        >
+                            <Signature className="size-4" />
+                        </IconButton>
+                        <IconButton
+                            title={preview ? 'Uredi' : 'Pregled'}
+                            type="button"
+                            size="sm"
+                            disabled={busy || (!draft.message.trim() && !quote)}
+                            loading={previewing}
+                            onClick={togglePreview}
+                        >
+                            {preview ? (
+                                <Edit className="size-4" />
+                            ) : (
+                                <Eye className="size-4" />
+                            )}
+                        </IconButton>
+                        <span
+                            className="ml-1 min-w-0 truncate border-l pl-2 text-right text-xs"
+                            title={from}
+                        >
+                            {from}
+                            <span className="block text-[10px] uppercase">
+                                Tim Gredice
+                            </span>
+                        </span>
+                        <IconButton
+                            type="submit"
+                            size="sm"
+                            aria-label="Pošalji"
+                            disabled={busy || Boolean(fileError)}
+                            loading={sending}
+                            title="Pošalji (Ctrl/⌘ + Enter)"
+                            aria-keyshortcuts="Control+Enter Meta+Enter"
+                        >
+                            <Send className="size-4" />
+                        </IconButton>
+                    </div>
+                </div>
+                <div
+                    className={cx(
+                        'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2',
+                        expanded ? 'pt-4 @2xl/mail:px-16' : 'pt-2',
+                    )}
+                >
+                    <div className={cx(!expanded && 'pr-24')}>
+                        <input
+                            type="text"
+                            name="subject"
+                            aria-label="Naslov"
+                            className={cx(
+                                'block h-8 w-full truncate bg-transparent font-semibold outline-hidden placeholder:text-muted-foreground focus-visible:underline focus-visible:decoration-ring/50 focus-visible:underline-offset-4',
+                                expanded
+                                    ? 'text-2xl tracking-tight'
+                                    : 'text-sm',
+                            )}
+                            placeholder="Naslov poruke"
+                            disabled={locked}
+                            maxLength={MAX_SUBJECT_LENGTH}
+                            aria-required
+                            aria-invalid={error?.field === 'subject'}
+                            value={draft.subject}
+                            onChange={(event) =>
+                                update({ subject: event.target.value })
+                            }
+                        />
                     </div>
                     <EmailAddressFields
                         key={revision}
@@ -263,8 +506,13 @@ export function EmailSendForm({
                         onChange={update}
                         invalidField={error?.field}
                     />
-                    <div className="min-w-0 flex-1 py-3">
-                        <div hidden={Boolean(preview)}>
+                    <div className="min-w-0 pt-3">
+                        <div
+                            hidden={Boolean(preview)}
+                            className={cx(
+                                !formatting && '[&_[role=toolbar]]:hidden!',
+                            )}
+                        >
                             <EmailEditor
                                 key={revision}
                                 editorRef={editorRef}
@@ -272,11 +520,47 @@ export function EmailSendForm({
                                 message={draft.message}
                                 onChange={(message) => update({ message })}
                             />
+                            {signature && (
+                                <div className="mt-2 text-sm leading-5">
+                                    Tim Gredice
+                                    <br />
+                                    <span className="text-blue-600 [overflow-wrap:anywhere] dark:text-blue-400">
+                                        {from}
+                                    </span>
+                                </div>
+                            )}
+                            {quote && (
+                                <details className="mt-3 text-xs text-muted-foreground">
+                                    <summary
+                                        title="Izvorna poruka uključena u slanje"
+                                        aria-label="Izvorna poruka uključena u slanje"
+                                        className="w-fit cursor-pointer list-none rounded-lg bg-muted px-1"
+                                    >
+                                        <MoreHorizontal className="size-4" />
+                                    </summary>
+                                    <Button
+                                        size="sm"
+                                        variant="plain"
+                                        type="button"
+                                        disabled={locked}
+                                        onClick={() => setQuote('')}
+                                    >
+                                        Ukloni izvornu poruku
+                                    </Button>
+                                    <blockquote className="whitespace-pre-wrap border-l-2 pl-3 [overflow-wrap:anywhere]">
+                                        {quote}
+                                    </blockquote>
+                                </details>
+                            )}
                         </div>
                         {preview && (
                             <EmailPreviewFrame
                                 documentHtml={preview}
-                                className="h-[clamp(16rem,39dvh,36rem)]"
+                                className={
+                                    expanded
+                                        ? 'h-[55dvh] border-0'
+                                        : 'h-56 border-0'
+                                }
                             />
                         )}
                     </div>
@@ -303,77 +587,11 @@ export function EmailSendForm({
                             }}
                         />
                     </fieldset>
+                </div>
+                <div className="max-h-[30%] overflow-auto px-4">
                     <EmailFeedback error={error?.error} />
-                    <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-                        <Button
-                            type="submit"
-                            disabled={busy || Boolean(fileError)}
-                            loading={sending}
-                            title="Pošalji (Ctrl/⌘ + Enter)"
-                            aria-keyshortcuts="Control+Enter Meta+Enter"
-                            startDecorator={<Send className="size-4" />}
-                        >
-                            Pošalji
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="plain"
-                            className="px-2"
-                            disabled={locked}
-                            title="Dodaj prilog (do 4 MB)"
-                            onClick={() => fileInput.current?.click()}
-                            startDecorator={<Paperclip className="size-4" />}
-                        >
-                            Priloži
-                        </Button>
-                        <IconButton
-                            title="Odbaci skicu"
-                            type="button"
-                            color="danger"
-                            className="ml-auto"
-                            disabled={!hasDraft || busy}
-                            onClick={() => {
-                                if (
-                                    window.confirm(
-                                        'Odbaciti skicu i sve priloge?',
-                                    )
-                                )
-                                    reset();
-                            }}
-                        >
-                            <Delete className="size-4" />
-                        </IconButton>
-                    </div>
-                </form>
-                <EmailShortcuts
-                    recipients={recentRecipients
-                        .filter(
-                            (address) => !selected.has(address.toLowerCase()),
-                        )
-                        .slice(0, 5)}
-                    disabled={locked}
-                    onAdd={(address) => {
-                        update({
-                            to: [
-                                ...parseRecipients(draft.to),
-                                address,
-                                '',
-                            ].join(','),
-                        });
-                        document.getElementById('to')?.focus();
-                    }}
-                    onInsert={(text) => {
-                        const message = [draft.message.trimEnd(), text]
-                            .filter(Boolean)
-                            .join('\n\n');
-                        editorRef.current?.setMarkdown(message);
-                        update({ message });
-                        editorRef.current?.focus(undefined, {
-                            defaultSelection: 'rootEnd',
-                        });
-                    }}
-                />
-            </div>
+                </div>
+            </form>
         </div>
     );
 }
