@@ -10,6 +10,11 @@ import {
     useMemo,
     useRef,
 } from 'react';
+import {
+    foliageDetail,
+    foliageFeatures,
+    useFoliageDetails,
+} from '../../FoliageDetails';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useOptionalGameState } from '../../useGameState';
 import { useSceneFrame } from '../SceneFrameProvider';
@@ -83,6 +88,18 @@ export function ModelLodProvider({
         },
         [],
     );
+    // A live swap at the same camera and LOD still replaces shadow casters.
+    const { settings } = useFoliageDetails();
+    const foliageKey = foliageFeatures
+        .map((key) => (settings[key] ? foliageDetail(detailScale) : 0))
+        .join('/');
+    const lastFoliage = useRef(foliageKey);
+    useLayoutEffect(() => {
+        if (lastFoliage.current === foliageKey) return;
+        lastFoliage.current = foliageKey;
+        scheduler.invalidate();
+        scheduler.commitShadowCaster();
+    }, [foliageKey, scheduler]);
     // biome-ignore lint/correctness/useExhaustiveDependencies: quality and inspector changes invalidate the whole queue.
     useLayoutEffect(() => {
         scheduler.invalidate();

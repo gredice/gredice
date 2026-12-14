@@ -1,6 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
+import { usePlantDetail } from '../hooks/useFoliagePreview';
 import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { sunflowerScale } from '../scene/plantFoliage';
@@ -10,6 +11,7 @@ import {
     useSceneTimeInvalidation,
 } from '../scene/SceneTime';
 import { animated } from '../scene/sceneSpring';
+import { getSunflowerHead } from '../scene/sunflowerHead';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
@@ -60,6 +62,21 @@ function SunflowerParts({
     );
 }
 
+function SunflowerHead({ nodes }: { nodes: GLTFResult['nodes'] }) {
+    const detail = usePlantDetail('sunflower');
+    if (!detail) return <SunflowerParts nodes={nodes} parts={headParts} />;
+    const head = getSunflowerHead(nodes.Sunflower_Center.geometry);
+    return (
+        <mesh
+            name="Sunflower_Head"
+            castShadow
+            receiveShadow
+            geometry={head.geometry}
+            material={head.material}
+        />
+    );
+}
+
 function getHeadRotation(timeOfDay: number) {
     const daylight = Math.max(0, Math.sin(((timeOfDay - 0.2) / 0.6) * Math.PI));
     const dayProgress = Math.min(1, Math.max(0, (timeOfDay - 0.2) / 0.6));
@@ -94,7 +111,7 @@ export function SunflowerHeadModel({
             rotation={rotation}
             scale={scale}
         >
-            <SunflowerParts nodes={nodes} parts={headParts} />
+            <SunflowerHead nodes={nodes} />
         </group>
     );
 }
@@ -145,7 +162,7 @@ export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
         >
             <SunflowerParts nodes={nodes} parts={plantParts} />
             <group ref={headRef} position={nodes.Sunflower_Center.position}>
-                <SunflowerParts nodes={nodes} parts={headParts} />
+                <SunflowerHead nodes={nodes} />
             </group>
         </animated.group>
     );

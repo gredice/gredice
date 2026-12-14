@@ -801,6 +801,11 @@ function foliageMockGarden(): CurrentGarden {
         rows,
         props,
     );
+    // Show both the seed disk and the green back from the starting camera.
+    const front = garden.stacks
+        .find(({ position }) => position.x === -3 && position.z === -1)
+        ?.blocks.find((block) => block.name === 'Sunflower');
+    if (front) front.rotation = 2;
     garden.raisedBeds.push(
         createProfileRaisedBed(
             1,

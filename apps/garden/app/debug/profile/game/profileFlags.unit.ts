@@ -129,11 +129,14 @@ describe('resolveGameProfileFlags', () => {
         enableGardenSoilDetailsFlag: false,
         enableGardenStoneDetailsFlag: false,
     };
-    it('opts into each terrain surface independently using only 1', () => {
+    it('opts into each garden detail independently using only 1', () => {
         for (const [key, flag] of [
             ['swamp', 'enableGardenSwampDetailsFlag'],
             ['sand', 'enableGardenSandDetailsFlag'],
             ['soil', 'enableGardenSoilDetailsFlag'],
+            ['trees', 'enableGardenTreeDetailsFlag'],
+            ['plants', 'enableGardenPlantDetailsFlag'],
+            ['sunflower', 'enableGardenSunflowerDetailsFlag'],
             ['stone', 'enableGardenStoneDetailsFlag'],
         ]) {
             for (const value of ['0', '1', 'true']) {

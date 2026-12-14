@@ -4,7 +4,7 @@ import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import CSM from 'three-custom-shader-material';
-import { useFoliagePreviewSettings } from '../../../hooks/useFoliagePreview';
+import { usePlantDetail } from '../../../hooks/useFoliagePreview';
 import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
@@ -76,8 +76,8 @@ export function Leaves({
         speed: 1.45,
     });
     const fallbackColor = useMemo(() => new THREE.Color('#ffffff'), []);
-    const { foliagePreview, detail } = useFoliagePreviewSettings();
-    const folded = foliagePreview === 'clusters' && detail > 0;
+    const detail = usePlantDetail('plants');
+    const folded = detail > 0;
     const sourceGeometry = getPlantLeafGeometry(type, geometryDetail, folded);
     const geometry = useMemo(
         () => createPlantGeometryShell(sourceGeometry),

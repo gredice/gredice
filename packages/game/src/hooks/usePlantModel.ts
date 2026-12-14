@@ -3,7 +3,7 @@ import { DoubleSide, Mesh } from 'three';
 import type { GameAssetName } from '../data/models';
 import { createPlantFoliage, plantLeafParts } from '../scene/plantFoliage';
 import { useGameGLTF } from '../utils/useGameGLTF';
-import { useFoliagePreviewSettings } from './useFoliagePreview';
+import { usePlantDetail } from './useFoliagePreview';
 
 const variants = new WeakMap<Mesh, Map<number, Mesh>>();
 
@@ -36,11 +36,8 @@ function leafPart(node: Mesh, detail: number) {
 
 export function usePlantModel(asset: GameAssetName, enabled = true) {
     const model = useGameGLTF(asset);
-    const { foliagePreview, detail } = useFoliagePreviewSettings();
-    const prefix =
-        enabled && foliagePreview === 'clusters' && detail
-            ? plantLeafParts[asset]
-            : undefined;
+    const detail = usePlantDetail('plants');
+    const prefix = enabled && detail ? plantLeafParts[asset] : undefined;
     return useMemo(() => {
         if (!prefix) return model;
         const nodes = { ...model.nodes };

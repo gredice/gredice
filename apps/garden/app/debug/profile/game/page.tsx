@@ -414,6 +414,9 @@ export default async function GameProfilePage({
             swamp: firstValue(params.swamp),
             sand: firstValue(params.sand),
             soil: firstValue(params.soil),
+            trees: firstValue(params.trees),
+            plants: firstValue(params.plants),
+            sunflower: firstValue(params.sunflower),
             stone: firstValue(params.stone),
         },
     );

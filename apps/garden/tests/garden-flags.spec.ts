@@ -20,6 +20,9 @@ const gardenFlagKeys = [
     'enableGardenSandDetails',
     'enableGardenSoilDetails',
     'enableGardenStoneDetails',
+    'enableGardenTreeDetails',
+    'enableGardenPlantDetails',
+    'enableGardenSunflowerDetails',
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,6 +68,9 @@ test('flag discovery merges all code-defined and managed Vercel metadata', () =>
         'enableGardenSandDetailsFlag',
         'enableGardenSoilDetailsFlag',
         'enableGardenStoneDetailsFlag',
+        'enableGardenTreeDetailsFlag',
+        'enableGardenPlantDetailsFlag',
+        'enableGardenSunflowerDetailsFlag',
     ]) {
         const managedFlagDeclaration = flagsSource.match(
             new RegExp(
@@ -101,6 +107,9 @@ test('the Garden override page requires an administrator session', async ({
     expect(html).not.toContain('name="enableGardenSandDetails"');
     expect(html).not.toContain('name="enableGardenSoilDetails"');
     expect(html).not.toContain('name="enableGardenStoneDetails"');
+    expect(html).not.toContain('name="enableGardenTreeDetails"');
+    expect(html).not.toContain('name="enableGardenPlantDetails"');
+    expect(html).not.toContain('name="enableGardenSunflowerDetails"');
 });
 
 test('authenticated discovery endpoint exposes every Garden flag', async ({

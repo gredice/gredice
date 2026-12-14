@@ -13,6 +13,9 @@ export interface GameFeatureFlags {
     enableGardenSandDetailsFlag?: boolean;
     enableGardenSoilDetailsFlag?: boolean;
     enableGardenStoneDetailsFlag?: boolean;
+    enableGardenTreeDetailsFlag?: boolean;
+    enableGardenPlantDetailsFlag?: boolean;
+    enableGardenSunflowerDetailsFlag?: boolean;
     enableGardenWebGpuFlag?: boolean;
     enableDebugHudFlag?: boolean;
     enableRaisedBedWateringFlag?: boolean;

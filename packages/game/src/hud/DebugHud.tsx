@@ -55,6 +55,13 @@ import {
     terrainFeatures,
     useTerrainFeatures,
 } from '../entities/groundDecorations/terrainFeatures';
+import {
+    type FoliageFeature,
+    type FoliageSettings,
+    foliageDetail,
+    foliageFeatures,
+    useFoliageDetails,
+} from '../FoliageDetails';
 import { useGameFlags } from '../GameFlagsContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
@@ -303,60 +310,76 @@ function useProfileHudSnapshot() {
     return snapshot;
 }
 
-const terrainLabels = {
+type DetailFeature = TerrainFeature | FoliageFeature;
+type DetailSettings = TerrainSettings & FoliageSettings;
+const detailFeatures = [...terrainFeatures, ...foliageFeatures];
+function isFoliage(feature: DetailFeature): feature is FoliageFeature {
+    return foliageFeatures.some((key) => key === feature);
+}
+const detailLabels = {
     meadow: 'Meadow grass',
     swamp: 'Swamp',
     sand: 'Sand',
     soil: 'Soil',
     stone: 'Stone & gravel',
-} satisfies Record<TerrainFeature, string>;
+    trees: 'Trees & shrubs',
+    plants: 'Plant leaves',
+    sunflower: 'Sunflower head',
+} satisfies Record<DetailFeature, string>;
 
-function terrainSampleKey(scene: string, settings: TerrainSettings) {
+function detailSampleKey(scene: string, settings: DetailSettings) {
     return (
         scene +
         '/' +
-        terrainFeatures.map((key) => Number(settings[key])).join('')
+        detailFeatures.map((key) => Number(settings[key])).join('')
     );
 }
 
-function TerrainControls({
+function DetailControls({
     settings,
     profile,
     sceneFps,
     previous,
     onChange,
 }: {
-    settings: TerrainSettings;
+    settings: DetailSettings;
     profile: GameProfileMetadata | undefined;
     sceneFps?: number;
-    previous?: { feature: TerrainFeature; fps?: number };
-    onChange: (feature: TerrainFeature, enabled: boolean) => void;
+    previous?: { feature: DetailFeature; fps?: number };
+    onChange: (feature: DetailFeature, enabled: boolean) => void;
 }) {
     const id = useId();
-    const available = profile?.groundDecorationsEnabled;
+    const surfacesAvailable = profile?.groundDecorationsEnabled;
+    const foliageAvailable = foliageDetail(profile?.modelDetailScale ?? 0) > 0;
+    const available = surfacesAvailable || foliageAvailable;
     return (
         <div className="space-y-1.5 rounded-md border border-border/50 bg-card/60 px-2 py-1.5">
             <div className="flex items-center gap-1.5 text-xs font-medium">
                 <Sprout className="size-3.5 text-muted-foreground" />
-                Terrain details
+                Terrain & plants
             </div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-                {terrainFeatures.map((feature) => (
+                {detailFeatures.map((feature) => (
                     <label
                         key={feature}
                         htmlFor={id + feature}
                         className={cx(
                             'flex items-center justify-between gap-1',
-                            feature === 'meadow' && 'col-span-2',
+                            (feature === 'meadow' || feature === 'sunflower') &&
+                                'col-span-2',
                         )}
                     >
-                        {terrainLabels[feature]}
+                        {detailLabels[feature]}
                         <Switch
                             id={id + feature}
-                            aria-label={terrainLabels[feature]}
+                            aria-label={detailLabels[feature]}
                             size="sm"
                             checked={settings[feature]}
-                            disabled={!available}
+                            disabled={
+                                isFoliage(feature)
+                                    ? !foliageAvailable
+                                    : !surfacesAvailable
+                            }
                             onCheckedChange={(enabled) =>
                                 onChange(feature, enabled)
                             }
@@ -364,6 +387,11 @@ function TerrainControls({
                     </label>
                 ))}
             </div>
+            {!foliageAvailable && (
+                <div className="text-[11px] text-muted-foreground">
+                    Use Medium or High to compare plants.
+                </div>
+            )}
             {available ? (
                 <>
                     <div
@@ -387,7 +415,7 @@ function TerrainControls({
                             className="rounded bg-muted/50 px-1.5 py-1 text-muted-foreground"
                         >
                             {previous
-                                ? terrainLabels[previous.feature] +
+                                ? detailLabels[previous.feature] +
                                   (settings[previous.feature] ? ' off' : ' on')
                                 : 'Last'}
                             <div className="mt-0.5 font-mono text-xs tabular-nums">
@@ -398,7 +426,7 @@ function TerrainControls({
                             </div>
                         </section>
                     </div>
-                    {profile.terrainDetails && (
+                    {profile?.terrainDetails && (
                         <div className="text-[11px] text-muted-foreground tabular-nums">
                             Surface details ·{' '}
                             {formatCount(profile.terrainDetails.calls)} calls ·{' '}
@@ -504,28 +532,34 @@ export function DebugHud({
     const gameCamera = useGameState((s) => s.gameCamera);
     const profileSnapshot = useProfileHudSnapshot();
     const terrain = useTerrainFeatures();
+    const foliage = useFoliageDetails();
+    const details = { ...terrain, ...foliage.settings };
     const qualityTier = profileSnapshot?.qualityTier ?? 'n/a';
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
     const comparisonKey = `${garden?.id}/${qualityTier}/${gameQualitySetting}/${profileSnapshot?.groundDecorationsEnabled}`;
-    const sampleKey = terrainSampleKey(comparisonKey, terrain);
+    const sampleKey = detailSampleKey(comparisonKey, details);
     const frameStats = useFrameStats(sampleKey);
     const flags = useGameFlags();
     const setOverride = useGameState((s) => s.setTerrainDebugOverride);
     const [previous, setPrevious] = useState<{
         key: string;
-        feature: TerrainFeature;
+        feature: DetailFeature;
         fps?: number;
     }>();
-    function toggleTerrain(feature: TerrainFeature, enabled: boolean) {
+    function toggleDetail(feature: DetailFeature, enabled: boolean) {
         setPrevious({
-            key: terrainSampleKey(comparisonKey, {
-                ...terrain,
+            key: detailSampleKey(comparisonKey, {
+                ...details,
                 [feature]: enabled,
             }),
             feature,
             fps: frameStats?.sceneFps,
         });
+        if (isFoliage(feature)) {
+            foliage.toggle?.(feature, enabled);
+            return;
+        }
         setOverride(
             feature,
             enabled === terrainDefaults(flags)[feature] ? undefined : enabled,
@@ -1012,8 +1046,8 @@ export function DebugHud({
                     <Stack spacing={2}>
                         <DebugPanelSection title="Performance" icon={Graph}>
                             {showTerrainControls && (
-                                <TerrainControls
-                                    settings={terrain}
+                                <DetailControls
+                                    settings={details}
                                     previous={
                                         previous?.key === sampleKey
                                             ? previous
@@ -1021,7 +1055,7 @@ export function DebugHud({
                                     }
                                     sceneFps={frameStats?.sceneFps}
                                     profile={profileSnapshot}
-                                    onChange={toggleTerrain}
+                                    onChange={toggleDetail}
                                 />
                             )}
                             <Stack spacing={1}>

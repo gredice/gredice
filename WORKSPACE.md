@@ -170,7 +170,7 @@ Restore **Zadana vrijednost** and reload to end the override early.
 The [renderer checks](./docs/game-scene-performance.md#native-webgpu-testing)
 also cover the flag without changing the environment default.
 
-#### Comparing 3D terrain on a device
+#### Comparing 3D terrain and plants on a device
 
 The Garden flag `enableGardenMeadow` defaults to **Off**. As an administrator,
 change it in `/debug/flags`, save and reload the 3D garden or `/debug/sandbox`.
@@ -195,6 +195,17 @@ gravel and stone beside a meadow. Omit a parameter to start that layer off.
 | Sand | `enableGardenSandDetails` | `sand=1` |
 | Soil | `enableGardenSoilDetails` | `soil=1` |
 | Stone & gravel | `enableGardenStoneDetails` | `stone=1` |
+| Trees & shrubs | `enableGardenTreeDetails` | `trees=1` |
+| Plant leaves | `enableGardenPlantDetails` | `plants=1` |
+| Sunflower head | `enableGardenSunflowerDetails` | `sunflower=1` |
+
+For a fixed garden with flowers, trees and a planted bed, open
+`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=125&controls=1&cameraProfile=1&debugHud=1&legend=0&trees=1&plants=1&sunflower=1`.
+Use Medium or High to compare models. Low and constrained quality keep the
+originals. The sunflower head switch also changes the collectible. Plant
+leaves affect decorative plants and 3D crops. Distant crop cards stay the same.
+With the art picker visible, **D · Clusters** opts into all three by default.
+An explicit `0` or `1` in the URL overrides the preset for that layer.
 
 Let the scene settle for a few seconds. Switch one layer and compare live
 scene FPS with the last one-second sample just before the switch. The second

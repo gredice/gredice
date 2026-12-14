@@ -1,10 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { webglLaunchOptions } from '../playwright/webgl';
 
 type FoliageScene = {
     getObjectByName(name: string):
         | {
-              geometry: { hasAttribute(name: string): boolean };
+              geometry: {
+                  hasAttribute(name: string): boolean;
+                  attributes: { position: { count: number } };
+              };
               castShadow: boolean;
               receiveShadow: boolean;
           }
@@ -22,10 +25,7 @@ test.use({
     viewport: { width: 390, height: 844 },
 });
 
-test('the foliage picker changes geometry on the same canvas and restores the current look', async ({
-    page,
-}) => {
-    test.setTimeout(60_000);
+test.beforeEach(async ({ page }) => {
     // Observe the actual placed plant, independent of the trees' triangle
     // counts and any other props still arriving in the comparison garden.
     await page.addInitScript(() => {
@@ -37,15 +37,24 @@ test('the foliage picker changes geometry on the same canvas and restores the cu
         });
         Reflect.set(window, '__THREE_DEVTOOLS__', hook);
     });
-    const foldedSunflower = () =>
-        page.evaluate(() => {
-            for (const scene of window.__foliageScenes) {
-                const leaf = scene.getObjectByName('Sunflower_Leaves');
-                if (leaf?.castShadow && leaf.receiveShadow)
-                    return leaf.geometry.hasAttribute('color');
-            }
-            return null;
-        });
+});
+
+function foldedLeaves(page: Page) {
+    return page.evaluate(() => {
+        for (const scene of window.__foliageScenes) {
+            const leaf = scene.getObjectByName('Sunflower_Leaves');
+            if (leaf?.castShadow && leaf.receiveShadow)
+                return leaf.geometry.hasAttribute('color');
+        }
+        return null;
+    });
+}
+
+test('the foliage picker changes geometry on the same canvas and restores the current look', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    const foldedSunflower = () => foldedLeaves(page);
     await page.goto(
         '/debug/profile/game?mode=details&profile=foliage&quality=medium&zoom=110&controls=1&cameraProfile=1&date=2026-06-15&meadow=1&foliage=layers',
         { waitUntil: 'domcontentloaded' },
@@ -69,10 +78,16 @@ test('the foliage picker changes geometry on the same canvas and restores the cu
         .elementHandle();
     const camera = () =>
         page.evaluate(() => window.__grediceGameProfile?.gameCameraSnapshot);
-    const triangles = () =>
-        page.evaluate(
-            () => window.__grediceGameProfile?.rendererTriangles ?? 0,
-        );
+    // Compare the actual canopy buffer. Total frame triangles fluctuate as
+    // unrelated props stream in, change LOD and complete their fades.
+    const canopyVertices = () =>
+        page.evaluate(() => {
+            for (const scene of window.__foliageScenes) {
+                const mesh = scene.getObjectByName('SeasonalMaple_Canopy');
+                if (mesh) return mesh.geometry.attributes.position.count;
+            }
+            return 0;
+        });
     await expect.poll(camera).toBeDefined();
     await expect.poll(foldedSunflower).toBe(false);
     const original = await camera();
@@ -88,13 +103,100 @@ test('the foliage picker changes geometry on the same canvas and restores the cu
     await option('Current').click();
     await expect(option('Current')).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(foldedSunflower).toBe(false);
-    await expect.poll(triangles).toBeGreaterThan(0);
-    const current = await triangles();
+    await expect.poll(canopyVertices).toBeGreaterThan(0);
+    const current = await canopyVertices();
     await option('C · Lush').click();
-    await expect.poll(triangles, { timeout: 10_000 }).toBeGreaterThan(current);
-    const lush = await triangles();
+    await expect
+        .poll(canopyVertices, { timeout: 10_000 })
+        .toBeGreaterThan(current);
     await option('Current').click();
-    await expect.poll(triangles, { timeout: 10_000 }).toBeLessThan(lush);
+    await expect.poll(canopyVertices, { timeout: 10_000 }).toBe(current);
     expect(await camera()).toEqual(original);
     expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
+});
+
+test('expanded HUD compares foliage, leaves and sunflower heads independently on the same canvas', async ({
+    page,
+}) => {
+    test.setTimeout(75_000);
+    await page.setViewportSize({ width: 840, height: 720 });
+    await page.route('**/directories/entities/**', (route) =>
+        route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
+    await page.route('**/api/data/weather/now**', (route) =>
+        route.fulfill({
+            json: {
+                rainy: 0,
+                cloudy: 0,
+                windSpeed: 0,
+                windDirection: 'N',
+                snowy: 0,
+                snowAccumulation: 0,
+                temperature: 23,
+            },
+        }),
+    );
+    await page.goto(
+        '/debug/profile/game?mode=details&profile=foliage&quality=high&zoom=125&controls=1&cameraProfile=1&date=2026-06-15&legend=0&debugHud=1&trees=0&plants=1&sunflower=0',
+        { waitUntil: 'domcontentloaded' },
+    );
+    const expand = page.getByTitle('Expand', { exact: true }).first();
+    const canvas = await page
+        .locator('canvas[data-garden-scene-lifecycle="interaction-ready"]')
+        .elementHandle({ timeout: 30000 });
+    const camera = () =>
+        page.evaluate(() => window.__grediceGameProfile?.gameCameraSnapshot);
+    const head = () =>
+        page.evaluate(() => {
+            for (const scene of window.__foliageScenes) {
+                const bloom = scene.getObjectByName('Sunflower_Head');
+                if (
+                    bloom?.castShadow &&
+                    bloom.receiveShadow &&
+                    bloom.geometry.hasAttribute('uv')
+                )
+                    return 'detailed';
+                if (scene.getObjectByName('Sunflower_Seeds')) return 'original';
+            }
+            return null;
+        });
+    await expect.poll(head).toBe('original');
+    await expect.poll(() => foldedLeaves(page)).toBe(true);
+    const initial = await camera();
+    await expect(page.getByRole('switch')).toHaveCount(0);
+    await expand.click();
+    const toggle = (name: string) =>
+        page.getByRole('switch', { name, exact: true });
+    const trees = toggle('Trees & shrubs');
+    const leaves = toggle('Plant leaves');
+    const flower = toggle('Sunflower head');
+    await expect(leaves).toBeChecked();
+    await expect(trees).not.toBeChecked();
+    await expect(flower).not.toBeChecked();
+    await expect(flower).toBeEnabled({ timeout: 10000 });
+    await flower.click();
+    await expect.poll(head).toBe('detailed');
+    await expect(
+        page.getByRole('region', { name: 'Last scene FPS' }),
+    ).toContainText('Sunflower head off');
+    await leaves.click();
+    await expect.poll(() => foldedLeaves(page)).toBe(false);
+    await trees.click();
+    await expect(trees).toBeChecked();
+    await expect.poll(head).toBe('detailed');
+    await page.getByTitle('Collapse', { exact: true }).first().click();
+    await expect(page.getByRole('switch')).toHaveCount(0);
+    await expand.click();
+    await expect(flower).toBeChecked();
+    await flower.click();
+    await expect.poll(head).toBe('original');
+    await expect(leaves).not.toBeChecked();
+    await expect(trees).toBeChecked();
+    expect(await camera()).toEqual(initial);
+    expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expand.click({ timeout: 25000 });
+    await expect(leaves).toBeChecked();
+    await expect(trees).not.toBeChecked();
+    await expect(flower).not.toBeChecked();
 });
