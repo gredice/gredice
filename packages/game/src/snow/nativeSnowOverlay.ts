@@ -82,8 +82,13 @@ fn grediceSnowShape(world: vec3f, normal: vec3f, objectMatrix: mat4x4f,
 
 const snowPosition = wgslFn(`
 fn grediceSnowLift(p: vec3f, normal: vec3f, instance: mat4x4f, matrix: mat4x4f,
-    shape: vec4f, thickness: f32, amount: f32, layer: f32, settle: vec2f) -> vec3f {
+    shape: vec4f, thickness: f32, amount: f32, layer: f32, settle: vec2f,
+    terrainThickness: f32) -> vec3f {
     let up = normalize(vec3f(matrix[0].y, matrix[1].y, matrix[2].y));
+    if (terrainThickness > 0.0) {
+        let depth = terrainThickness * amount + 0.003 * smoothstep(0.001, 0.04, amount);
+        return (instance * vec4f(p + up * depth * layer, 1.0)).xyz;
+    }
     let dir = normalize(mix(normalize(normal), up, shape.w));
     let sideLift = clamp(thickness - shape.z, 0.0, thickness);
     var lift = mix(thickness, sideLift, shape.w) * clamp(layer, 0.0, 1.0);
@@ -122,6 +127,7 @@ export function createNativeSnowOverlay(
     local: LocalSnowCoverUniforms,
     instanced: boolean,
     bakedTileSpace: boolean,
+    terrainOverlay: boolean,
 ) {
     const material = new MeshLambertNodeMaterial({
         depthTest: true,
@@ -186,6 +192,9 @@ export function createNativeSnowOverlay(
             amount,
             layer: attribute('aSnowLayer', 'float'),
             settle: uniform(u.uSnowSettle.value),
+            terrainThickness: terrainOverlay
+                ? uniform(u.uMaxThickness.value)
+                : 0,
         }),
         'vec3',
     );
@@ -202,8 +211,11 @@ export function createNativeSnowOverlay(
         'vec4',
     );
     material.colorNode = color;
+    const tintedSnow = terrainOverlay
+        ? color.rgb.mul(varying(attribute('aSnowTerrainTint', 'vec3')))
+        : color.rgb;
     material.outputNode = vec4(
-        nativeGardenSnowLight(normalWorldGeometry, color.rgb),
+        nativeGardenSnowLight(normalWorldGeometry, tintedSnow),
         output.a,
     );
     return Object.assign(material, { uniforms: u });

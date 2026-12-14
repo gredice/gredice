@@ -1,12 +1,14 @@
 import type { BlockData } from '@gredice/client';
 import { isWinterIce } from '@gredice/js/winterCollection';
 import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { snowTerrainSide } from '../snow/snowTerrainSides';
 import type { GardenStack } from '../types/Stack';
 import {
     createTerrainColumnLookup,
     mod4,
     rotateQuarter,
     sideOffsets,
+    terrainBlockSideHeights,
     terrainNeighbourSideHeights,
 } from './terrainRim/terrainShapes';
 
@@ -23,6 +25,75 @@ const lookups = new WeakMap<
     }
 >();
 
+function getTerrainColumns(
+    stacks: readonly GardenStack[],
+    data: BlockData[] | null | undefined,
+) {
+    let lookup = lookups.get(stacks);
+    if (!lookup || lookup.data !== data) {
+        lookup = { data, columns: createTerrainColumnLookup(data, stacks) };
+        lookups.set(stacks, lookup);
+    }
+    return lookup.columns;
+}
+
+export function getSnowTileHiddenSides(
+    stacks: readonly GardenStack[],
+    data: BlockData[] | null | undefined,
+    position: Pick<GardenStack['position'], 'x' | 'z'>,
+    base: number,
+) {
+    const columns = getTerrainColumns(stacks, data);
+    const top = base + winterTileHeight;
+    return sideOffsets.reduce((mask, offset, side) => {
+        const neighbour = columns.columnAt(
+            position.x + offset.x,
+            position.z + offset.z,
+        );
+        const buried = neighbour?.some(
+            (tile) =>
+                tile.base <= base + epsilon &&
+                Math.min(...terrainBlockSideHeights(tile, side + 2)) >=
+                    top - epsilon,
+        );
+        return buried ? mask | (1 << side) : mask;
+    }, 0);
+}
+
+const snowTileGeometries = new WeakMap<
+    BufferGeometry,
+    Map<number, BufferGeometry>
+>();
+
+export function hideSnowTileSides(source: BufferGeometry, hiddenSides: number) {
+    const index = source.getIndex();
+    if (!hiddenSides || !index) return source;
+    let variants = snowTileGeometries.get(source);
+    if (!variants) {
+        variants = new Map();
+        snowTileGeometries.set(source, variants);
+    }
+    const cached = variants.get(hiddenSides);
+    if (cached) return cached;
+
+    // At a shared edge, MSAA can sample the coincident walls instead of the
+    // top. Drop only the buried walls and keep the original outer silhouette.
+    const position = source.getAttribute('position');
+    const indices = [];
+    for (let i = 0; i < index.count; i += 3) {
+        const a = index.getX(i);
+        const b = index.getX(i + 1);
+        const c = index.getX(i + 2);
+        if (!(snowTerrainSide(position, a, b, c) & hiddenSides))
+            indices.push(a, b, c);
+    }
+    const geometry = source.clone();
+    geometry.setIndex(indices);
+    variants.set(hiddenSides, geometry);
+    source.addEventListener('dispose', () => geometry.dispose());
+    return geometry;
+}
+
 export function getWinterTerrainLayout(
     stacks: readonly GardenStack[],
     data: BlockData[] | null | undefined,
@@ -30,18 +101,14 @@ export function getWinterTerrainLayout(
     base: number,
     rotation: number,
 ) {
-    let lookup = lookups.get(stacks);
-    if (!lookup || lookup.data !== data) {
-        lookup = { data, columns: createTerrainColumnLookup(data, stacks) };
-        lookups.set(stacks, lookup);
-    }
+    const columns = getTerrainColumns(stacks, data);
     const { x, z } = position;
     const top = base + winterTileHeight;
     let shore = 0;
     const clearance = sideOffsets.map((_, localSide) => {
         const side = mod4(localSide + rotation);
         const offset = sideOffsets[side];
-        const neighbour = lookup.columns.columnAt(x + offset.x, z + offset.z);
+        const neighbour = columns.columnAt(x + offset.x, z + offset.z);
         const adjacent = neighbour?.at(-1);
         if (
             !adjacent ||

@@ -1,11 +1,14 @@
 import {
     type BufferAttribute,
     BufferGeometry,
+    Color,
     Float32BufferAttribute,
     Uint16BufferAttribute,
     Uint32BufferAttribute,
     Vector3,
 } from 'three';
+import { seasonalRoles } from '../scene/seasonalRoles';
+import { snowTerrainSide } from './snowTerrainSides';
 
 type EdgeInfo = {
     start: number;
@@ -13,13 +16,17 @@ type EdgeInfo = {
     count: number;
 };
 
-const cache = new WeakMap<BufferGeometry, BufferGeometry>();
+const cache = new WeakMap<
+    BufferGeometry,
+    Map<number | undefined, BufferGeometry>
+>();
 const sources = new WeakMap<BufferGeometry, BufferGeometry>();
 
 export function getSnowOverlaySource(geometry: BufferGeometry) {
     return sources.get(geometry);
 }
 const upVector = new Vector3(0, 1, 0);
+const terrainSnowAlbedo = new Color(seasonalRoles.snow.albedo);
 const scratchA = new Vector3();
 const scratchB = new Vector3();
 const scratchEdge = new Vector3();
@@ -41,8 +48,14 @@ function getAttributeClone<T extends BufferAttribute>(
 
 export function createSnowOverlayGeometry(
     source: BufferGeometry,
+    hiddenTerrainSides?: number,
 ): BufferGeometry {
-    const cached = cache.get(source);
+    let variants = cache.get(source);
+    if (!variants) {
+        variants = new Map();
+        cache.set(source, variants);
+    }
+    const cached = variants.get(hiddenTerrainSides);
     if (cached) {
         return cached;
     }
@@ -75,14 +88,32 @@ export function createSnowOverlayGeometry(
     const positions: number[] = Array.from(positionAttr.array);
     const normals: number[] = Array.from(normalAttr.array);
     const snowLayers: number[] = new Array(vertexCount).fill(1);
+    const terrainTint =
+        hiddenTerrainSides === undefined
+            ? undefined
+            : new Array<number>(vertexCount * 3).fill(1);
+    const paint = terrainTint && workingGeometry.getAttribute('color');
+    if (terrainTint && paint) {
+        // Keep the track's painted grooves visible through lying snow.
+        // Neutral snow keeps the same tint as the unpainted tile beside it.
+        for (let i = 0; i < vertexCount; i++) {
+            terrainTint[i * 3] =
+                1 + (paint.getX(i) / terrainSnowAlbedo.r - 1) * 0.35;
+            terrainTint[i * 3 + 1] =
+                1 + (paint.getY(i) / terrainSnowAlbedo.g - 1) * 0.35;
+            terrainTint[i * 3 + 2] =
+                1 + (paint.getZ(i) / terrainSnowAlbedo.b - 1) * 0.35;
+        }
+    }
     const uvs: number[] | undefined = uvAttr
         ? Array.from(uvAttr.array)
         : undefined;
 
     const indexAttr = workingGeometry.getIndex();
-    const indices: number[] = indexAttr
+    const sourceIndices: number[] = indexAttr
         ? Array.from(indexAttr.array as ArrayLike<number>)
         : Array.from({ length: vertexCount }, (_, index) => index);
+    const indices = hiddenTerrainSides === undefined ? sourceIndices : [];
 
     const edges = new Map<string, EdgeInfo>();
     const registerEdge = (start: number, end: number) => {
@@ -95,10 +126,23 @@ export function createSnowOverlayGeometry(
         }
     };
 
-    for (let i = 0; i < indices.length; i += 3) {
-        const a = indices[i];
-        const b = indices[i + 1];
-        const c = indices[i + 2];
+    for (let i = 0; i < sourceIndices.length; i += 3) {
+        const a = sourceIndices[i];
+        const b = sourceIndices[i + 1];
+        const c = sourceIndices[i + 2];
+        // Terrain's cover is a cap with a skirt on exposed tile edges.
+        // Its walls and the hard normals within a track are not snow edges.
+        if (hiddenTerrainSides !== undefined) {
+            if (
+                Math.min(
+                    normalAttr.getY(a),
+                    normalAttr.getY(b),
+                    normalAttr.getY(c),
+                ) <= 0.5
+            )
+                continue;
+            indices.push(a, b, c);
+        }
         registerEdge(a, b);
         registerEdge(b, c);
         registerEdge(c, a);
@@ -111,6 +155,7 @@ export function createSnowOverlayGeometry(
         positions.push(position.x, position.y, position.z);
         normals.push(normal.x, normal.y, normal.z);
         snowLayers.push(layer);
+        terrainTint?.push(1, 1, 1);
         if (uvs) {
             uvs.push(0, 0);
         }
@@ -123,6 +168,10 @@ export function createSnowOverlayGeometry(
         }
 
         const { start, end } = edge;
+        if (hiddenTerrainSides !== undefined) {
+            const side = snowTerrainSide(positionAttr, start, end);
+            if (!side || side & hiddenTerrainSides) return;
+        }
         const vertexA = scratchA.fromBufferAttribute(positionAttr, start);
         const vertexB = scratchB.fromBufferAttribute(positionAttr, end);
 
@@ -147,8 +196,12 @@ export function createSnowOverlayGeometry(
         const baseB = pushVertex(vertexB, scratchOut, 0);
         const baseA = pushVertex(vertexA, scratchOut, 0);
 
-        indices.push(topA, topB, baseB);
-        indices.push(topA, baseB, baseA);
+        if (hiddenTerrainSides === undefined) {
+            indices.push(topA, topB, baseB, topA, baseB, baseA);
+        } else {
+            // Only the outside of a terrain skirt should be seen.
+            indices.push(topA, baseB, topB, topA, baseA, baseB);
+        }
     });
 
     const result = new BufferGeometry();
@@ -161,6 +214,12 @@ export function createSnowOverlayGeometry(
     if (uvs) {
         result.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
     }
+    if (terrainTint) {
+        result.setAttribute(
+            'aSnowTerrainTint',
+            new Float32BufferAttribute(terrainTint, 3),
+        );
+    }
 
     const IndexAttributeCtor =
         positions.length / 3 > 65535
@@ -170,7 +229,7 @@ export function createSnowOverlayGeometry(
     result.computeBoundingBox();
     result.computeBoundingSphere();
 
-    cache.set(source, result);
+    variants.set(hiddenTerrainSides, result);
     sources.set(result, source);
     // All consumers share this overlay. Keep it cached for a source that is
     // uploaded again after dispose (for example during React effect replay).
