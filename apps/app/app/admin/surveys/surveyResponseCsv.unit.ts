@@ -626,3 +626,19 @@ test('export handler returns a private 404 for missing surveys', async () => {
         'private, no-store, max-age=0',
     );
 });
+
+test('minimal CSV leaves out identity, context, comments and contact data', () => {
+    const columns = createSurveyResponseCsvColumns(
+        [version('version-1', 1)],
+        [scoreQuestion(), contactQuestion(), commentQuestion()],
+        true,
+    );
+    assert.deepEqual(
+        columns.map((c) => c.header),
+        [
+            'version_number',
+            'source',
+            'v1 | id:question-score | key:score | Ocjena',
+        ],
+    );
+});

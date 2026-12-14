@@ -2094,7 +2094,7 @@ function SurveyQuestionnaireShowcase() {
                         key: 'recommendation',
                         title: 'Koliko bi preporučio Gredice?',
                         description: null,
-                        required: true,
+                        required: false,
                         sortOrder: 1,
                         type: 'opinion_scale',
                         settings: {
@@ -2107,12 +2107,34 @@ function SurveyQuestionnaireShowcase() {
                         },
                     },
                     {
+                        id: 'reasons',
+                        key: 'reasons',
+                        title: 'Što je utjecalo na tvoju ocjenu?',
+                        description: 'Možeš odabrati više odgovora.',
+                        required: false,
+                        sortOrder: 2,
+                        type: 'long_text',
+                        settings: {
+                            type: 'long_text',
+                            format: 'multiple_choice',
+                            options: [
+                                'Dostava',
+                                'Kvaliteta povrća',
+                                'Komunikacija',
+                            ],
+                            showWhen: {
+                                questionKey: 'recommendation',
+                                atMost: 6,
+                            },
+                        },
+                    },
+                    {
                         id: 'comment',
                         key: 'comment',
                         title: 'Što možemo poboljšati?',
                         description: null,
                         required: false,
-                        sortOrder: 2,
+                        sortOrder: 3,
                         type: 'long_text',
                         settings: {
                             type: 'long_text',
@@ -2126,7 +2148,7 @@ function SurveyQuestionnaireShowcase() {
                         title: 'Kontakt',
                         description: 'Ostavi podatke ako želiš odgovor.',
                         required: false,
-                        sortOrder: 3,
+                        sortOrder: 4,
                         type: 'contact_info',
                         settings: {
                             type: 'contact_info',

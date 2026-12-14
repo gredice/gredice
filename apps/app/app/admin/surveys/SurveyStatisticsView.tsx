@@ -129,6 +129,15 @@ export function SurveyStatisticsView({
                     <div className="grid gap-4 xl:grid-cols-2">
                         {analytics.questions.map((question) => (
                             <SurveyQuestionStatisticsCard
+                                surveyId={analytics.survey.id}
+                                query={{
+                                    ...query,
+                                    from:
+                                        period === 'all-time'
+                                            ? null
+                                            : pickerFrom,
+                                    to: period === 'all-time' ? null : pickerTo,
+                                }}
                                 key={question.questionId}
                                 question={question}
                             />

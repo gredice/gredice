@@ -1,22 +1,6 @@
-export type SurveyQuestionSettings =
-    | {
-          max: number;
-          maxLabel?: string | null;
-          min: number;
-          minLabel?: string | null;
-          step?: number;
-          type: 'opinion_scale';
-      }
-    | {
-          maxLength?: number;
-          placeholder?: string | null;
-          type: 'long_text';
-      }
-    | {
-          fields: Array<'first_name' | 'last_name' | 'phone' | 'email'>;
-          phoneDefaultCountry?: string | null;
-          type: 'contact_info';
-      };
+import type { SurveyQuestionSettings } from '@gredice/js/surveys';
+
+export type { SurveyQuestionSettings } from '@gredice/js/surveys';
 
 export type SurveyQuestionnaireQuestion = {
     description: string | null;
@@ -39,6 +23,7 @@ export type SurveyContactValue = {
 export type SurveyAnswerValue =
     | number
     | string
+    | string[]
     | SurveyContactValue
     | undefined;
 

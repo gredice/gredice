@@ -6,15 +6,21 @@ import {
     accountUsers,
     archiveSurvey,
     buildNumericAggregates,
+    claimSurveyDelivery,
+    closeSurveyAssignments,
     createSurveyAssignments,
     createSurveyDefinition,
     createSurveyDraftVersion,
     createSurveySend,
     DELIVERY_SATISFACTION_SURVEY_KEY,
     duplicateSurveyDefinition,
+    ensureDeliverySatisfactionSurveyPublished,
+    finishSurveyDelivery,
     getPublishedSurveyVersionByKey,
+    getSurveyAnalyticsAdmin,
     getSurveyAssignmentRuntime,
     getSurveyById,
+    getSurveyDispatchWork,
     getSurveyQuestions,
     getSurveyResponseAdmin,
     getSurveyResponseExportBatchAdmin,
@@ -28,10 +34,16 @@ import {
     previewSurveyAudience,
     publishSurveyVersion,
     seedDeliverySatisfactionSurveyDefinition,
+    setSurveyPaused,
+    setSurveyResponseFollowUp,
+    startSurveyAssignment,
     storage,
     submitSurveyResponse,
     surveyAssignments,
+    surveyDeliveryCounts,
+    surveyDestinations,
     surveyResponses,
+    surveySendDeliveries,
     surveySends,
     surveyVersions,
     updateSurveyDraftVersion,
@@ -277,6 +289,8 @@ test('survey assignments are duplicate-safe by version target and context key', 
     )[0];
     assert.ok(newest);
     assert.equal(newest.sendId, send.send.id);
+    assert.equal(newest.title, 'Test survey');
+    assert.equal(newest.purpose, 'Repository test survey');
     const older = await listAssignedSurveysForUser({
         accountId,
         userId,
@@ -1591,4 +1605,418 @@ test('numeric aggregate helper counts skipped answers as unanswered', () => {
             scoreMetadata: { internalScore: true },
         },
     ]);
+});
+
+test('an empty delivery is rejected and concurrent zero ratings save once', async () => {
+    createTestDb();
+    const user = await createTestUser();
+    const survey = await seedDeliverySatisfactionSurveyDefinition({
+        publish: true,
+    });
+    const { assignments } = await createSurveyAssignments({
+        surveyId: survey.id,
+        recipients: [{ accountId: user.accountId }],
+        contextKey: randomUUID(),
+    });
+    const args = { ...user, assignmentId: assignments[0].assignment.id };
+    const blank = await submitSurveyResponse({
+        ...args,
+        answers: [{ questionKey: 'improvement_text', value: '  ' }],
+    });
+    assert.ok(!blank.ok && blank.status === 'invalid');
+    assert.equal(
+        (await getSurveyAssignmentRuntime(args))?.assignment.startedAt,
+        null,
+    );
+    const submit = () =>
+        submitSurveyResponse({
+            ...args,
+            answers: [{ questionKey: 'vegetable_quality', value: 0 }],
+        });
+    const results = await Promise.all([submit(), submit()]);
+    assert.equal(results.filter((r) => r.ok).length, 1);
+    assert.ok(results.some((r) => !r.ok && r.status === 'already_submitted'));
+    assert.equal((await startSurveyAssignment(args))?.status, 'submitted');
+    const analytics = await getSurveyAnalyticsAdmin({
+        surveyId: survey.id,
+        accountId: user.accountId,
+        trendInterval: 'day',
+    });
+    assert.deepEqual(analytics?.engagement, [
+        {
+            versionId: survey.activeVersionId,
+            eligible: 1,
+            contacted: 0,
+            firstAnswers: 1,
+            meaningful: 1,
+            completedAfterFirstAnswer: 1,
+        },
+    ]);
+    await setSurveyPaused(survey.id, true);
+    assert.equal(await ensureDeliverySatisfactionSurveyPublished(), null);
+    await setSurveyPaused(survey.id, false);
+    assert.equal(
+        (await ensureDeliverySatisfactionSurveyPublished())?.version.id,
+        survey.activeVersionId,
+    );
+});
+
+test('open, start and submission agree on canceled and expired assignments', async () => {
+    createTestDb();
+    const user = await createTestUser();
+    const { surveyId } = await createPublishedSurvey();
+    for (const status of ['expired', 'canceled']) {
+        const { assignments } = await createSurveyAssignments({
+            surveyId,
+            contextKey: randomUUID(),
+            recipients: [user],
+        });
+        const args = { ...user, assignmentId: assignments[0].assignment.id };
+        assert.equal((await startSurveyAssignment(args))?.status, 'started');
+        if (status === 'expired')
+            await storage()
+                .update(surveyAssignments)
+                .set({ expiresAt: new Date(0) })
+                .where(eq(surveyAssignments.id, args.assignmentId));
+        else await closeSurveyAssignments(surveyId);
+        assert.equal(
+            (await listAssignedSurveysForUser({ ...user, page: { limit: 5 } }))
+                .length,
+            0,
+        );
+        assert.equal((await startSurveyAssignment(args))?.status, status);
+        const result = await submitSurveyResponse({
+            ...args,
+            answers: [{ questionKey: 'score', value: 2 }],
+        });
+        assert.ok(!result.ok && result.status === 'expired');
+    }
+});
+
+test('failed channels retry once, pending handoffs block repeats, and reminders only reach open assignments', async () => {
+    createTestDb();
+    const user = await createTestUser();
+    const other = await createTestUser();
+    await storage()
+        .insert(accountUsers)
+        .values({ accountId: user.accountId, userId: other.userId });
+    const { surveyId } = await createPublishedSurvey();
+    const shared = { accountId: user.accountId };
+    const params = {
+        surveyId,
+        requestId: randomUUID(),
+        name: 'Invitation',
+        contextKey: randomUUID(),
+        audience: { type: 'explicit' as const, recipients: [shared] },
+        channelPolicy: { inApp: true, email: true },
+    };
+    await assert.rejects(
+        createSurveySend({
+            ...params,
+            channelPolicy: { inApp: false, email: false },
+        }),
+        /kanal/,
+    );
+    await assert.rejects(
+        createSurveySend({
+            ...params,
+            audience: { type: 'users', userIds: [] },
+        }),
+    );
+    await assert.rejects(
+        createSurveySend({
+            ...params,
+            scheduledAt: new Date(Date.now() + 3600000),
+        }),
+    );
+    await assert.rejects(
+        createSurveySend({ ...params, expectedRecipients: [other] }),
+    );
+    assert.equal(
+        (await getSurveyWorkspaceAdminDetails(surveyId))?.sendCount,
+        0,
+    );
+    const sent = await createSurveySend(params);
+    await assert.rejects(createSurveySend(params), /već pokrenuto/);
+    const [destination] = await surveyDestinations(sent.preview.recipients);
+    assert.equal(destination.emails.length, 2);
+    assert.equal(sent.createdCount, 1);
+    const assignmentId = sent.assignments[0].assignment.id;
+    const notice = { assignmentId, channel: 'in_app' as const };
+    const claim = await claimSurveyDelivery(notice);
+    assert.ok(claim);
+    assert.equal(await claimSurveyDelivery({ ...notice, mode: 'cron' }), null);
+    await finishSurveyDelivery(claim.delivery.id, 'failed');
+    assert.equal(
+        (await getSurveyWorkspaceAdminDetails(surveyId))?.sends[0].status,
+        'failed',
+    );
+    assert.equal(
+        (await getSurveyDispatchWork(surveyId, params.requestId, 'retry'))
+            .length,
+        1,
+    );
+    const retry = () => claimSurveyDelivery({ ...notice, mode: 'retry' });
+    const retries = await Promise.all([retry(), retry()]);
+    assert.equal(retries.filter(Boolean).length, 1);
+    const actual = retries.find((r) => r !== null);
+    assert.ok(actual);
+    await finishSurveyDelivery(actual.delivery.id, 'sent');
+    assert.equal(await retry(), null);
+    const email = await claimSurveyDelivery({
+        assignmentId,
+        channel: 'email',
+        email: destination.emails[0],
+    });
+    assert.ok(email);
+    assert.equal(
+        await claimSurveyDelivery({
+            assignmentId,
+            channel: 'email',
+            email: 'missing@example.com',
+        }),
+        null,
+    );
+    await finishSurveyDelivery(email.delivery.id, 'sent');
+    const [counts] = await surveyDeliveryCounts([params.requestId]);
+    assert.equal(counts.emails, 1);
+    assert.equal(counts.notifications, 1);
+    assert.equal(counts.failed, 0);
+    assert.equal(counts.retryable, 0);
+    const reminders = () =>
+        getSurveyDispatchWork(surveyId, params.requestId, 'reminder');
+    assert.equal((await reminders()).length, 0);
+    await storage()
+        .update(surveySendDeliveries)
+        .set({ updatedAt: new Date(Date.now() - 90000000) })
+        .where(eq(surveySendDeliveries.assignmentId, assignmentId));
+    assert.equal((await reminders()).length, 1);
+    assert.equal(
+        (await surveyDeliveryCounts([params.requestId]))[0].reminders,
+        1,
+    );
+    const reminder = await claimSurveyDelivery({ ...notice, mode: 'reminder' });
+    assert.ok(reminder);
+    await finishSurveyDelivery(reminder.delivery.id, 'sent');
+    assert.equal((await reminders()).length, 0);
+    assert.equal(
+        await claimSurveyDelivery({ ...notice, mode: 'reminder' }),
+        null,
+    );
+    await closeSurveyAssignments(surveyId);
+    assert.equal(
+        await claimSurveyDelivery({
+            assignmentId,
+            channel: 'email',
+            email: destination.emails[1],
+        }),
+        null,
+    );
+});
+
+test('triage and export share the same comment, score, send and admin-only follow-up filters', async () => {
+    createTestDb();
+    const user = await createTestUser();
+    const { surveyId, versionId } = await createPublishedSurvey();
+    const { send, assignments } = await createSurveySend({
+        surveyId,
+        name: 'Triage',
+        contextKey: randomUUID(),
+        audience: { type: 'explicit', recipients: [user] },
+        channelPolicy: { inApp: true, email: false },
+    });
+    const result = await submitSurveyResponse({
+        ...user,
+        assignmentId: assignments[0].assignment.id,
+        metadata: { adminFollowUp: 'done' },
+        answers: [
+            { questionKey: 'score', value: 0 },
+            { questionKey: 'comment', value: 'Example' },
+        ],
+    });
+    assert.ok(result.ok);
+    const [score, comment] = await getSurveyQuestions(versionId);
+    const filters = {
+        surveyId,
+        sendId: send.id,
+        hasComment: true,
+        score: 0,
+        questionId: score.id,
+    };
+    assert.equal(
+        (await getSurveyResponsePageAdmin({ ...filters, followUp: 'none' }))
+            ?.totalCount,
+        1,
+    );
+    assert.equal(
+        (
+            await getSurveyResponsePageAdmin({
+                ...filters,
+                questionId: comment.id,
+            })
+        )?.totalCount,
+        0,
+    );
+    assert.equal(
+        (await getSurveyResponsePageAdmin({ ...filters, sendId: randomUUID() }))
+            ?.totalCount,
+        0,
+    );
+    assert.equal(
+        await setSurveyResponseFollowUp(
+            randomUUID(),
+            result.responseId,
+            'open',
+        ),
+        false,
+    );
+    assert.equal(
+        await setSurveyResponseFollowUp(surveyId, result.responseId, 'open'),
+        true,
+    );
+    const csv = await prepareSurveyResponseExportAdmin({
+        ...filters,
+        followUp: 'open',
+        maxScore: 0,
+        maximumResponseCount: 5,
+    });
+    assert.ok(csv?.status === 'ready');
+    assert.deepEqual(csv.responseIds, [result.responseId]);
+});
+
+test('branching validates selected options and never stores a hidden address', async () => {
+    createTestDb();
+    const user = await createTestUser();
+    const { versionId, surveyId } = await createSurveyDefinition({
+        key: randomUUID(),
+        title: 'Gift',
+        questions: [
+            {
+                key: 'name',
+                title: 'Name',
+                type: 'contact_info',
+                required: true,
+                settings: {
+                    type: 'contact_info',
+                    fields: ['first_name', 'last_name'],
+                    requireAll: true,
+                },
+            },
+            {
+                key: 'method',
+                title: 'Method',
+                type: 'long_text',
+                required: true,
+                settings: {
+                    type: 'long_text',
+                    format: 'single_choice',
+                    options: ['Delivery', 'Pickup'],
+                },
+            },
+            {
+                key: 'zip',
+                title: 'Postal code',
+                type: 'long_text',
+                required: true,
+                settings: {
+                    type: 'long_text',
+                    format: 'postal_code',
+                    showWhen: { questionKey: 'method', equals: 'Delivery' },
+                },
+            },
+            {
+                key: 'choices',
+                title: 'Options',
+                type: 'long_text',
+                settings: {
+                    type: 'long_text',
+                    format: 'multiple_choice',
+                    options: ['A', 'B'],
+                },
+            },
+        ],
+    });
+    await publishSurveyVersion({ versionId, surveyId });
+    const submit = async (
+        method: string,
+        zip: string,
+        choices: string[],
+        lastName = 'Example',
+    ) => {
+        const { assignments } = await createSurveyAssignments({
+            surveyId,
+            contextKey: randomUUID(),
+            recipients: [user],
+        });
+        return submitSurveyResponse({
+            ...user,
+            assignmentId: assignments[0].assignment.id,
+            answers: [
+                { questionKey: 'name', value: { firstName: 'Test', lastName } },
+                { questionKey: 'method', value: method },
+                { questionKey: 'zip', value: zip },
+                { questionKey: 'choices', value: choices },
+            ],
+        });
+    };
+    assert.equal((await submit('Delivery', 'xyz', [])).ok, false);
+    assert.equal((await submit('Delivery', '10000', [], '')).ok, false);
+    assert.equal((await submit('Other', '10000', [])).ok, false);
+    assert.equal((await submit('Pickup', '', ['C'])).ok, false);
+    assert.equal((await submit('Delivery', '10000', ['A', 'B'])).ok, true);
+    const result = await submit('Pickup', 'hidden', []);
+    assert.ok(result.ok);
+    const detail = await getSurveyResponseAdmin({
+        surveyId,
+        responseId: result.responseId,
+    });
+    const postal = detail?.answers.find((a) => a.question.key === 'zip');
+    assert.equal(postal?.answer.skipped, true);
+    assert.equal(postal?.answer.textValue, null);
+});
+
+test('an interrupted dispatch resumes only unclaimed destinations and rejects a stale confirmation atomically', async () => {
+    createTestDb();
+    const user = await createTestUser();
+    const { surveyId } = await createPublishedSurvey();
+    const params = {
+        surveyId,
+        requestId: randomUUID(),
+        name: 'Interrupted',
+        contextKey: randomUUID(),
+        audience: { type: 'explicit' as const, recipients: [user] },
+        channelPolicy: { inApp: true, email: true },
+    };
+    const destinations = await surveyDestinations([user]);
+    await assert.rejects(
+        createSurveySend({ ...params, expectedDestinations: [] }),
+        /Publika/,
+    );
+    assert.equal(
+        (await getSurveyWorkspaceAdminDetails(surveyId))?.sendCount,
+        0,
+    );
+    const send = await createSurveySend({
+        ...params,
+        expectedDestinations: destinations,
+    });
+    const work = () => getSurveyDispatchWork(surveyId, send.send.id, 'retry');
+    assert.equal((await work()).length, 2);
+    const assignmentId = send.assignments[0].assignment.id;
+    const pending = await claimSurveyDelivery({
+        assignmentId,
+        channel: 'in_app',
+    });
+    assert.ok(pending);
+    const rows = await work();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].channel, 'email');
+    const resumed = await claimSurveyDelivery({ ...rows[0], mode: 'retry' });
+    assert.ok(resumed);
+    await finishSurveyDelivery(resumed.delivery.id, 'sent');
+    assert.equal((await work()).length, 0);
+    const [counts] = await surveyDeliveryCounts([send.send.id]);
+    assert.equal(counts.queued, 1);
+    assert.equal(counts.ready, 0);
+    assert.equal(counts.emails, 1);
 });

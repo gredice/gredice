@@ -1,3 +1,7 @@
+import type { SurveyQuestionSettings } from '@gredice/js/surveys';
+
+export type { SurveyQuestionSettings } from '@gredice/js/surveys';
+
 import { sql } from 'drizzle-orm';
 import {
     boolean,
@@ -62,26 +66,6 @@ export const surveySendDeliveryStatusEnum = pgEnum(
     'survey_send_delivery_status',
     ['queued', 'sent', 'failed', 'skipped'],
 );
-
-export type SurveyQuestionSettings =
-    | {
-          type: 'opinion_scale';
-          min: number;
-          max: number;
-          step?: number;
-          minLabel?: string | null;
-          maxLabel?: string | null;
-      }
-    | {
-          type: 'long_text';
-          maxLength?: number;
-          placeholder?: string | null;
-      }
-    | {
-          type: 'contact_info';
-          fields: Array<'first_name' | 'last_name' | 'phone' | 'email'>;
-          phoneDefaultCountry?: string | null;
-      };
 
 export type SurveyQuestionScoreMetadata = {
     internalScore?: boolean;

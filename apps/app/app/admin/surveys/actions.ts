@@ -1,52 +1,55 @@
 'use server';
 
-import { sendEmail } from '@gredice/email/acs';
+import { createHash, randomUUID } from 'node:crypto';
 import {
+    isEmailProviderSubmissionUncertainError,
+    sendEmail,
+} from '@gredice/email/acs';
+import { isSurveyTextFormat, type SurveyCondition } from '@gredice/js/surveys';
+import {
+    adventGiftSurveyRecipients,
     archiveSurvey,
-    createNotification,
+    claimSurveyDelivery,
+    closeSurveyAssignments,
     createNotificationWithStatus,
     createSurveyDefinition,
     createSurveyDraftVersion,
     createSurveySend,
+    DELIVERY_SATISFACTION_SURVEY_KEY,
+    deliverySatisfactionSurveyTemplate,
     duplicateSurveyDefinition,
-    getAccountUsers,
-    getAdventPhysicalGifts,
+    finishSurveyDelivery,
     getSurveyById,
-    getSurveyByKey,
+    getSurveyDispatchWork,
     getSurveyVersion,
-    getUser,
     previewSurveyAudience,
     publishSurveyVersion,
-    recordSurveySendDelivery,
-    type SurveyAudiencePreview,
     type SurveyQuestionInput,
     type SurveyQuestionSettings,
     type SurveySendAudience,
+    searchSurveyMembers,
     seedDeliverySatisfactionSurveyDefinition,
+    setSurveyPaused,
+    setSurveyResponseFollowUp,
+    surveyDestinations,
     updateSurveyDraftVersion,
 } from '@gredice/storage';
 import {
-    advent2026CalendarId,
     advent2026EndsAt,
     advent2026SurveyContextKey,
     advent2026SurveyKey,
 } from '@gredice/storage/adventPhysicalGiftSurveyContract';
 import MarkdownEmailTemplate from '@gredice/transactional/emails/markdown';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { auth } from '../../../lib/auth/auth';
 import { KnownPages } from '../../../src/KnownPages';
+import { advent2026Survey } from '../occasions/advent2026Survey';
 
 type ContactQuestionSettings = Extract<
     SurveyQuestionSettings,
     { type: 'contact_info' }
 >;
-
-const defaultContactFields = [
-    'first_name',
-    'last_name',
-    'phone',
-    'email',
-] satisfies ContactQuestionSettings['fields'];
 
 export type SurveyActionState = {
     success?: boolean;
@@ -56,7 +59,17 @@ export type SurveyActionState = {
 };
 
 export type SurveyPreviewActionState = SurveyActionState & {
-    preview?: SurveyAudiencePreview;
+    preview?: {
+        id: string;
+        fingerprint: string;
+        targetCount: number;
+        accountCount: number;
+        userCount: number;
+        emailCount: number;
+        notificationCount: number;
+        duplicateCount: number;
+        sample: string[];
+    };
 };
 
 function revalidateSurveyWorkspace(surveyId?: string | null) {
@@ -124,9 +137,26 @@ function parseQuestionSettings(
     value: unknown,
 ): SurveyQuestionSettings {
     const settings = isRecord(value) ? value : {};
+    const condition = settings.showWhen;
+    let showWhen: SurveyCondition | undefined;
+    if (isRecord(condition) && typeof condition.questionKey === 'string') {
+        if (typeof condition.equals === 'string')
+            showWhen = {
+                questionKey: condition.questionKey,
+                equals: condition.equals,
+            };
+        else if (typeof condition.atMost === 'number')
+            showWhen = {
+                questionKey: condition.questionKey,
+                atMost: condition.atMost,
+            };
+    }
+    if (condition !== undefined && !showWhen)
+        throw new Error('Provjeri uvjet pitanja.');
     if (type === 'opinion_scale') {
         return {
             type: 'opinion_scale',
+            showWhen,
             min: numberValue(settings.min, 0),
             max: numberValue(settings.max, 10),
             ...(hasOwn(settings, 'step')
@@ -159,10 +189,14 @@ function parseQuestionSettings(
                           field === 'phone' ||
                           field === 'email',
                   )
-            : defaultContactFields;
+            : [];
+        if (!fields.length)
+            throw new Error('Odaberi barem jedno kontaktno polje.');
         return {
             type: 'contact_info',
-            fields: fields.length > 0 ? fields : ['email'],
+            showWhen,
+            requireAll: settings.requireAll === true,
+            fields,
             ...(hasOwn(settings, 'phoneDefaultCountry')
                 ? {
                       phoneDefaultCountry: optionalStringValue(
@@ -174,6 +208,13 @@ function parseQuestionSettings(
     }
     return {
         type: 'long_text',
+        showWhen,
+        format: isSurveyTextFormat(settings.format)
+            ? settings.format
+            : undefined,
+        options: Array.isArray(settings.options)
+            ? settings.options.map(stringValue)
+            : undefined,
         ...(hasOwn(settings, 'maxLength')
             ? { maxLength: numberValue(settings.maxLength, 2000) }
             : {}),
@@ -411,6 +452,33 @@ export async function seedDeliverySatisfactionSurveyAction(formData: FormData) {
     revalidateSurveyWorkspace();
 }
 
+export async function createSurveyTemplateDraftAction(surveyId: string) {
+    await auth(['admin']);
+    const survey = await getSurveyById(surveyId);
+    const template =
+        survey?.key === advent2026SurveyKey
+            ? advent2026Survey
+            : survey?.key === DELIVERY_SATISFACTION_SURVEY_KEY
+              ? deliverySatisfactionSurveyTemplate
+              : null;
+    if (!template || survey?.status === 'archived')
+        throw new Error('Predložak nije dostupan.');
+    const { versionId } = await createSurveyDraftVersion(surveyId, template);
+    revalidateSurveyWorkspace(surveyId);
+    redirect(KnownPages.SurveyDesignEdit(surveyId, versionId));
+}
+
+export async function changeSurveyInvitationStateAction(
+    surveyId: string,
+    action: 'pause' | 'resume' | 'close',
+) {
+    await auth(['admin']);
+    if (action === 'close') await closeSurveyAssignments(surveyId);
+    else if (action === 'pause' || action === 'resume')
+        await setSurveyPaused(surveyId, action === 'pause');
+    revalidateSurveyWorkspace(surveyId);
+}
+
 export async function publishSurveyVersionAction(formData: FormData) {
     await auth(['admin']);
     const surveyId = textField(formData, 'surveyId');
@@ -454,18 +522,20 @@ async function buildAudience(formData: FormData): Promise<SurveySendAudience> {
         if (textField(formData, 'surveyKey') !== advent2026SurveyKey) {
             throw new Error('Odaberi anketu za adventski poklon.');
         }
-        const gifts = await getAdventPhysicalGifts(advent2026CalendarId);
         return {
             type: 'explicit',
-            recipients: gifts
-                .filter((gift) => !gift.fulfilledAt)
-                .map(({ accountId }) => ({ accountId })),
+            recipients: await adventGiftSurveyRecipients(),
         };
     }
 
     const accountIds = splitIds(textField(formData, 'accountIds'));
     const userIds = splitIds(textField(formData, 'userIds'));
 
+    if (targetType === 'shared')
+        return {
+            type: 'explicit',
+            recipients: accountIds.map((accountId) => ({ accountId })),
+        };
     if (targetType === 'accounts') {
         return { type: 'accounts', accountIds };
     }
@@ -481,10 +551,15 @@ async function buildAudience(formData: FormData): Promise<SurveySendAudience> {
     for (const line of textField(formData, 'explicitRecipients').split(
         /\n+/u,
     )) {
-        const [accountId, userId] = line
+        const parts = line
             .split(/[,\s]+/u)
             .map((item) => item.trim())
             .filter(Boolean);
+        if (parts.length !== 2)
+            throw new Error(
+                `Redak ${recipients.length + 1} treba sadržavati ID računa i korisnika.`,
+            );
+        const [accountId, userId] = parts;
         if (accountId) {
             recipients.push({ accountId, userId: userId ?? null });
         }
@@ -492,28 +567,139 @@ async function buildAudience(formData: FormData): Promise<SurveySendAudience> {
     return { type: 'explicit', recipients };
 }
 
-export async function previewSurveyAudienceAction(
-    _prevState: SurveyPreviewActionState,
-    formData: FormData,
-): Promise<SurveyPreviewActionState> {
-    try {
-        await auth(['admin']);
-        const preview = await previewSurveyAudience(
-            await buildAudience(formData),
+export async function searchSurveyAudienceAction(query: string) {
+    await auth(['admin']);
+    return searchSurveyMembers(query.slice(0, 120));
+}
+
+async function resolvePlan(data: FormData, userId: string, id: string) {
+    const survey = await getSurveyById(textField(data, 'surveyId'));
+    if (
+        survey?.status !== 'published' ||
+        !survey.activeVersionId ||
+        survey.activeVersionId !== textField(data, 'versionId')
+    )
+        throw new Error('Provjeri objavljenu verziju ankete.');
+    if (survey.metadata.paused === true)
+        throw new Error('Provjeri status ankete. Slanje je pauzirano.');
+    const advent = survey.key === advent2026SurveyKey;
+    if (advent !== (textField(data, 'targetType') === 'advent-2026'))
+        throw new Error('Provjeri ciljanje ankete.');
+    const channelPolicy = {
+        inApp: advent || boolField(data, 'inApp'),
+        email: !advent && boolField(data, 'email'),
+    };
+    if (!channelPolicy.inApp && !channelPolicy.email)
+        throw new Error('Odaberi barem jedan kanal.');
+    const audience = await buildAudience(data);
+    const preview = await previewSurveyAudience(audience);
+    const supplied =
+        audience.type === 'explicit'
+            ? audience.recipients.length
+            : audience.type === 'accounts'
+              ? audience.accountIds.length
+              : audience.userIds.length;
+    const matched =
+        audience.type === 'explicit'
+            ? preview.targetCount
+            : audience.type === 'accounts'
+              ? preview.accountCount
+              : preview.userCount;
+    const missing =
+        audience.type === 'accounts'
+            ? audience.accountIds.filter(
+                  (id) => !preview.recipients.some((r) => r.accountId === id),
+              )
+            : audience.type === 'users'
+              ? audience.userIds.filter(
+                    (id) => !preview.recipients.some((r) => r.userId === id),
+                )
+              : audience.recipients.flatMap((row, i) =>
+                    preview.recipients.some(
+                        (r) =>
+                            r.accountId === row.accountId &&
+                            (r.userId ?? null) === (row.userId ?? null),
+                    )
+                        ? []
+                        : [String(i + 1)],
+                );
+    if (missing.length || preview.unmatchedRecipientCount)
+        throw new Error(
+            'Nepoznati redci ili primatelji · ' +
+                missing.slice(0, 10).join(', '),
         );
-        return {
-            success: true,
-            message: `${preview.targetCount} primatelja, ${preview.accountCount} računa, ${preview.userCount} korisnika.`,
-            preview,
-        };
+    if (!matched) throw new Error('Nema primatelja za odabranu publiku.');
+    const destinations = await surveyDestinations(preview.recipients);
+    if (
+        destinations.some(
+            (d) =>
+                !d.members.length || (!channelPolicy.inApp && !d.emails.length),
+        )
+    )
+        throw new Error('Neki primatelji nemaju dostupan kanal.');
+    const name = textField(data, 'name') || survey.title;
+    const fingerprint = createHash('sha256')
+        .update(
+            JSON.stringify([
+                id,
+                userId,
+                survey.id,
+                survey.activeVersionId,
+                name,
+                channelPolicy,
+                destinations,
+            ]),
+        )
+        .digest('hex');
+    const summary = {
+        id,
+        fingerprint,
+        accountCount: preview.accountCount,
+        targetCount: preview.targetCount,
+        userCount: new Set(destinations.flatMap((d) => d.members)).size,
+        emailCount: channelPolicy.email
+            ? destinations.reduce((n, d) => n + d.emails.length, 0)
+            : 0,
+        notificationCount: channelPolicy.inApp ? destinations.length : 0,
+        duplicateCount: supplied - matched,
+        sample: destinations
+            .slice(0, 3)
+            .map((d) => d.accountId + (d.userId ? ` / ${d.userId}` : '')),
+    };
+    return {
+        survey,
+        advent,
+        channelPolicy,
+        destinations,
+        summary,
+        name,
+        audience,
+        recipients: preview.recipients,
+    };
+}
+
+function actionFailure(error: unknown): SurveyActionState {
+    return {
+        success: false,
+        message:
+            error instanceof Error &&
+            /^(Provjeri|Odaberi|Neki |Nepoznati|Nema |Publika|Slanje je već|Anketu možeš|Redak )/.test(
+                error.message,
+            )
+                ? error.message
+                : 'Radnja nije potvrđena. Provjeri povijest slanja prije ponovnog pokušaja.',
+    };
+}
+
+export async function previewSurveyAudienceAction(
+    data: FormData,
+): Promise<SurveyPreviewActionState> {
+    const { userId } = await auth(['admin']);
+    try {
+        const { summary } = await resolvePlan(data, userId, randomUUID());
+        return { success: true, preview: summary };
     } catch (error) {
-        return {
-            success: false,
-            message:
-                error instanceof Error
-                    ? error.message
-                    : 'Publiku nije moguće pregledati.',
-        };
+        return actionFailure(error);
     }
 }
 
@@ -560,229 +746,175 @@ async function sendSurveyEmail({
     });
 }
 
-async function sendAssignmentNotifications({
-    assignment,
-    adventGift,
-    emailEnabled,
-    inAppEnabled,
-    surveyTitle,
-}: {
-    assignment: {
-        id: string;
-        accountId: string | null;
-        userId: string | null;
-    };
-    adventGift: boolean;
-    emailEnabled: boolean;
-    inAppEnabled: boolean;
-    surveyTitle: string;
-}) {
-    if (!assignment.accountId) {
-        return { emails: 0, notifications: 0, failures: 1 };
-    }
+export async function followUpSurveyAction(
+    surveyId: string,
+    responseId: string,
+    data: FormData,
+) {
+    await auth(['admin']);
+    const state = data.get('state');
+    if (state !== 'open' && state !== 'done' && state !== 'none')
+        throw new Error('Nepoznato stanje.');
+    if (!(await setSurveyResponseFollowUp(surveyId, responseId, state)))
+        throw new Error('Odgovor više nije dostupan.');
+    revalidatePath(KnownPages.SurveyResponses(surveyId));
+}
 
-    let emails = 0;
-    let notifications = 0;
-    let failures = 0;
-    const url = gardenSurveyUrl(assignment.id);
-
-    if (inAppEnabled) {
-        try {
-            const notification: Parameters<typeof createNotification>[0] = {
-                accountId: assignment.accountId,
-                userId: assignment.userId,
-                header: `📋 ${surveyTitle}`,
-                content: adventGift
-                    ? 'Ispuni anketu da dogovorimo uručenje tvojeg adventskog poklona.'
-                    : 'Ispuni kratku anketu i pomozi nam poboljšati Gredice.',
-                linkUrl: url,
-                actionUrl: url,
-                actionLabel: 'Ispuni anketu',
-                category: 'survey',
-                type: 'survey_assignment',
-                timestamp: new Date(),
-                metadata: {
-                    surveyAssignmentId: assignment.id,
-                },
-            };
-            const delivery = adventGift
-                ? await createNotificationWithStatus(notification, {
-                      idempotencyKey: `advent-2026-survey:${assignment.id}`,
-                      routeDelivery: false,
-                  })
-                : {
-                      notificationId: await createNotification(notification),
-                      created: true,
-                  };
-            if (delivery.created) {
-                await recordSurveySendDelivery({
-                    assignmentId: assignment.id,
-                    channel: 'in_app',
-                    notificationId: delivery.notificationId,
-                    status: 'sent',
-                });
-                notifications += 1;
-            }
-        } catch (error) {
-            await recordSurveySendDelivery({
+type DispatchTask = {
+    assignmentId: string;
+    channel: 'email' | 'in_app';
+    email?: string | null;
+    mode: 'initial' | 'retry' | 'reminder';
+};
+async function dispatch(task: DispatchTask) {
+    const claim = await claimSurveyDelivery(task);
+    if (!claim) return 'skipped';
+    const { delivery, assignment, survey, reminder } = claim;
+    const advent = survey.key === advent2026SurveyKey;
+    let notificationId: string | null = null;
+    try {
+        if (task.channel === 'email' && task.email) {
+            await sendSurveyEmail({
                 assignmentId: assignment.id,
-                channel: 'in_app',
-                status: 'failed',
-                errorMessage:
-                    error instanceof Error
-                        ? error.message
-                        : 'Notification failed',
+                email: task.email,
+                surveyTitle: survey.title,
             });
-            failures += 1;
+        } else if (assignment.accountId) {
+            const url = gardenSurveyUrl(assignment.id);
+            const result = await createNotificationWithStatus(
+                {
+                    accountId: assignment.accountId,
+                    userId: assignment.userId,
+                    header: (reminder ? 'Podsjetnik · ' : '📋 ') + survey.title,
+                    content: advent
+                        ? 'Ispuni anketu da dogovorimo uručenje tvojeg adventskog poklona.'
+                        : 'Ispuni kratku anketu i pomozi nam poboljšati Gredice.',
+                    linkUrl: url,
+                    actionUrl: url,
+                    actionLabel: 'Ispuni anketu',
+                    category: 'survey',
+                    type: 'survey_assignment',
+                    timestamp: new Date(),
+                    metadata: { surveyAssignmentId: assignment.id },
+                },
+                {
+                    idempotencyKey:
+                        (reminder
+                            ? 'survey-reminder:'
+                            : advent
+                              ? 'advent-2026-survey:'
+                              : 'survey-invite:') + assignment.id,
+                    ...(advent ? { routeDelivery: false } : {}),
+                },
+            );
+            notificationId = result.notificationId;
         }
+    } catch (error) {
+        if (isEmailProviderSubmissionUncertainError(error)) return 'uncertain';
+        await finishSurveyDelivery(delivery.id, 'failed');
+        return 'failed';
     }
+    await finishSurveyDelivery(delivery.id, 'sent', notificationId);
+    return 'sent';
+}
 
-    if (emailEnabled) {
-        const recipients = assignment.userId
-            ? [await getUser(assignment.userId)]
-            : (await getAccountUsers(assignment.accountId)).map(
-                  (accountUser) => accountUser.user,
-              );
-
-        for (const recipient of recipients) {
-            const email = recipient?.userName?.trim();
-            if (!email) continue;
-            try {
-                await sendSurveyEmail({
-                    assignmentId: assignment.id,
-                    email,
-                    surveyTitle,
-                });
-                await recordSurveySendDelivery({
-                    assignmentId: assignment.id,
-                    channel: 'email',
-                    email,
-                    status: 'sent',
-                });
-                emails += 1;
-            } catch (error) {
-                await recordSurveySendDelivery({
-                    assignmentId: assignment.id,
-                    channel: 'email',
-                    email,
-                    status: 'failed',
-                    errorMessage:
-                        error instanceof Error ? error.message : 'Email failed',
-                });
-                failures += 1;
-            }
-        }
-    }
-
-    return { emails, notifications, failures };
+async function runDispatch(surveyId: string, tasks: DispatchTask[]) {
+    const counts = { sent: 0, skipped: 0, failed: 0, uncertain: 0 };
+    for (const task of tasks) counts[await dispatch(task)]++;
+    revalidateSurveyWorkspace(surveyId);
+    return {
+        success: !counts.failed && !counts.uncertain,
+        surveyId,
+        message: `Poslano ${counts.sent} · preskočeno ${counts.skipped} · neuspjelo ${counts.failed} · nepotvrđeno ${counts.uncertain}.`,
+    };
 }
 
 export async function sendSurveyAction(
-    _prevState: SurveyActionState,
-    formData: FormData,
+    data: FormData,
 ): Promise<SurveyActionState> {
+    const { accountId, userId } = await auth(['admin']);
     try {
-        const { accountId, userId } = await auth(['admin']);
-        const surveyId = textField(formData, 'surveyId');
-        const surveyKey = textField(formData, 'surveyKey') || undefined;
-        const versionId = textField(formData, 'versionId') || undefined;
-        const ownerSurveyId = versionId
-            ? (await getSurveyVersion(versionId))?.surveyId
-            : surveyId;
-        const survey = ownerSurveyId
-            ? await getSurveyById(ownerSurveyId)
-            : surveyKey
-              ? await getSurveyByKey(surveyKey)
-              : null;
-        const isAdventGiftSurvey =
-            survey?.key === advent2026SurveyKey ||
-            surveyKey === advent2026SurveyKey ||
-            textField(formData, 'targetType') === 'advent-2026';
-        if (isAdventGiftSurvey) {
-            if (
-                survey?.key !== advent2026SurveyKey ||
-                textField(formData, 'targetType') !== 'advent-2026' ||
-                versionId !== survey.activeVersionId
-            ) {
-                throw new Error(
-                    'Odaberi objavljenu anketu i račune koji su ostvarili adventski poklon.',
-                );
-            }
-            if (Date.now() < advent2026EndsAt) {
-                throw new Error(
-                    'Anketu možeš poslati nakon završetka adventskog kalendara.',
-                );
-            }
-        }
-        const surveyTitle = survey?.title ?? 'Gredice anketa';
-        const inApp = isAdventGiftSurvey || boolField(formData, 'inApp');
-        const email = !isAdventGiftSurvey && boolField(formData, 'email');
-        const audience = await buildAudience(formData);
+        const id = textField(data, 'requestId');
+        const plan = await resolvePlan(data, userId, id);
         if (
-            isAdventGiftSurvey &&
-            audience.type === 'explicit' &&
-            !audience.recipients.length
-        ) {
+            !/^[a-f0-9-]{36}$/.test(id) ||
+            plan.summary.fingerprint !== textField(data, 'fingerprint')
+        )
+            throw new Error('Publika se promijenila. Ponovi pregled.');
+        if (plan.advent && Date.now() < advent2026EndsAt)
             throw new Error(
-                'Nema računa koji čekaju isporuku adventskog poklona.',
+                'Anketu možeš poslati nakon završetka adventskog kalendara.',
             );
-        }
         const send = await createSurveySend({
-            surveyId: survey?.id || surveyId || undefined,
-            surveyKey,
-            versionId,
-            name: textField(formData, 'name') || surveyTitle,
-            audience,
-            channelPolicy: { inApp, email },
-            contextKey: isAdventGiftSurvey
+            surveyId: plan.survey.id,
+            versionId: plan.survey.activeVersionId ?? undefined,
+            requestId: id,
+            expectedDestinations: plan.destinations,
+            name: plan.name,
+            audience: plan.audience,
+            expectedRecipients: plan.recipients,
+            channelPolicy: plan.channelPolicy,
+            contextKey: plan.advent
                 ? advent2026SurveyContextKey
-                : textField(formData, 'contextKey') ||
-                  `manual:${surveyId || surveyKey || versionId}:${Date.now()}`,
+                : `manual:${id}`,
             context: {
-                sourceWorkflow: isAdventGiftSurvey
+                sourceWorkflow: plan.advent
                     ? advent2026SurveyKey
                     : 'admin_manual_send',
             },
             createdByUserId: userId,
             createdFromAccountId: accountId,
         });
-
-        let emails = 0;
-        let notifications = 0;
-        let failures = 0;
-        for (const item of send.assignments) {
-            if (
-                item.duplicate &&
-                (!isAdventGiftSurvey ||
-                    !['pending', 'started'].includes(item.assignment.status))
-            ) {
-                continue;
-            }
-            const result = await sendAssignmentNotifications({
-                assignment: item.assignment,
-                adventGift: isAdventGiftSurvey,
-                emailEnabled: email,
-                inAppEnabled: inApp,
-                surveyTitle,
-            });
-            emails += result.emails;
-            notifications += result.notifications;
-            failures += result.failures;
+        const tasks: DispatchTask[] = [];
+        for (const { assignment, duplicate } of send.assignments) {
+            if (duplicate) continue;
+            const destination = plan.destinations.find(
+                (d) =>
+                    d.accountId === assignment.accountId &&
+                    d.userId === assignment.userId,
+            );
+            if (!destination) continue;
+            if (plan.channelPolicy.inApp)
+                tasks.push({
+                    assignmentId: assignment.id,
+                    channel: 'in_app',
+                    mode: 'initial',
+                });
+            if (plan.channelPolicy.email)
+                for (const email of destination.emails)
+                    tasks.push({
+                        assignmentId: assignment.id,
+                        channel: 'email',
+                        email,
+                        mode: 'initial',
+                    });
         }
-
-        revalidateSurveyWorkspace(send.send.surveyId);
-        return {
-            success: true,
-            message: `${send.createdCount} dodijeljeno, ${send.skippedDuplicateCount} preskočeno kao duplikat, ${notifications} obavijesti, ${emails} emailova, ${failures} grešaka.`,
-            surveyId: send.send.surveyId,
-        };
+        return await runDispatch(plan.survey.id, tasks);
     } catch (error) {
-        return {
-            success: false,
-            message:
-                error instanceof Error
-                    ? error.message
-                    : 'Slanje ankete nije uspjelo.',
-        };
+        return actionFailure(error);
+    }
+}
+
+export async function repeatSurveyDeliveryAction(
+    surveyId: string,
+    sendId: string,
+    mode: 'retry' | 'reminder',
+): Promise<SurveyActionState> {
+    await auth(['admin']);
+    if (mode !== 'retry' && mode !== 'reminder')
+        return { success: false, message: 'Nepoznata radnja.' };
+    try {
+        const work = await getSurveyDispatchWork(surveyId, sendId, mode);
+        if (!work.length)
+            return {
+                success: false,
+                message: 'Nema otvorenih dodjela za ovu radnju.',
+            };
+        return await runDispatch(
+            surveyId,
+            work.map((row) => ({ ...row, mode })),
+        );
+    } catch (error) {
+        return actionFailure(error);
     }
 }

@@ -76,11 +76,61 @@ export function SurveyFunnelCard({
                 <Typography level="body3" className="text-muted-foreground">
                     Doseg se računa od {denominator.toLocaleString('hr-HR')}{' '}
                     dodjela. Istek je učinkovito stanje na{' '}
-                    {snapshotFormatter.format(analytics.asOf)}.
+                    {snapshotFormatter.format(analytics.asOf)}. Početak se
+                    bilježi pri prvom odgovoru. U starijim anketama bilježio se
+                    već pri otvaranju.
                 </Typography>
             </CardHeader>
             <CardContent>
                 <Stack spacing={4}>
+                    {analytics.engagement.length > 0 && (
+                        <div className="space-y-2">
+                            <Typography semiBold>
+                                Odgovori s barem jednim unosom
+                            </Typography>
+                            {analytics.engagement.map((row) => (
+                                <div
+                                    key={row.versionId}
+                                    className="rounded-lg bg-muted p-3 text-sm"
+                                >
+                                    <strong>
+                                        v
+                                        {
+                                            analytics.versions.find(
+                                                (v) => v.id === row.versionId,
+                                            )?.versionNumber
+                                        }{' '}
+                                        · {row.meaningful} od {row.eligible}{' '}
+                                        dodjela (
+                                        {formatSurveyAnalyticsRate(
+                                            row.meaningful / row.eligible,
+                                        )}
+                                        )
+                                    </strong>
+                                    <p>
+                                        Potvrđen prijenos poziva za{' '}
+                                        {row.contacted} dodjela · nakon prvog
+                                        unosa predano{' '}
+                                        {row.completedAfterFirstAnswer} od{' '}
+                                        {row.firstAnswers} (
+                                        {formatSurveyAnalyticsRate(
+                                            row.firstAnswers
+                                                ? row.completedAfterFirstAnswer /
+                                                      row.firstAnswers
+                                                : null,
+                                        )}
+                                        )
+                                    </p>
+                                </div>
+                            ))}
+                            <p className="text-xs text-muted-foreground">
+                                Prema datumu dodjele, bez otkazanih pozivnica.
+                                Uspjeh slanja znači da je poziv predan kanalu.
+                                Stari automatski počeci izostavljeni su iz stope
+                                nakon prvog unosa.
+                            </p>
+                        </div>
+                    )}
                     {!analytics.funnel.reconciles ? (
                         <Alert color="warning" startDecorator={<Warning />}>
                             Stanja dodjela ne zbrajaju se na ukupan broj

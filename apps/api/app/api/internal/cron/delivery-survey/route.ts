@@ -1,15 +1,19 @@
+import { isEmailProviderSubmissionUncertainError } from '@gredice/email/acs';
 import { formatDeliveryCount } from '@gredice/js/i18n';
 import {
-    createNotification,
+    claimSurveyDelivery,
+    createNotificationWithStatus,
     createSurveySend,
     DELIVERY_SATISFACTION_SURVEY_KEY,
     DELIVERY_SATISFACTION_TYPEFORM_URL,
     type DeliverySurveyCandidate,
     ensureDeliverySatisfactionSurveyPublished,
+    findDeliverySatisfactionAssignment,
+    finishSurveyDelivery,
     getDeliverySurveyCandidates,
+    getSurveyByKey,
     isTargetHourInTimeZone,
     markDeliverySurveySent,
-    recordSurveySendDelivery,
 } from '@gredice/storage';
 import type { NextRequest } from 'next/server';
 import { sendDeliverySurvey } from '../../../../../lib/email/transactional';
@@ -76,8 +80,21 @@ export async function GET(request: NextRequest) {
     const since = getLookbackDate(LOOKBACK_DAYS);
     const candidates = await getDeliverySurveyCandidates({ since });
     const typeformFallback = shouldUseTypeformFallback();
-    if (!typeformFallback) {
-        await ensureDeliverySatisfactionSurveyPublished();
+    const fallbackDefinition = typeformFallback
+        ? await getSurveyByKey(DELIVERY_SATISFACTION_SURVEY_KEY)
+        : null;
+    const paused = typeformFallback
+        ? fallbackDefinition &&
+          (fallbackDefinition.status !== 'published' ||
+              fallbackDefinition.metadata.paused === true)
+        : !(await ensureDeliverySatisfactionSurveyPublished());
+    if (paused) {
+        return Response.json({
+            paused: true,
+            emailsSent: 0,
+            notificationsCreated: 0,
+            surveyAssignmentsCreated: 0,
+        });
     }
 
     let emailsSent = 0;
@@ -155,33 +172,40 @@ export async function GET(request: NextRequest) {
 
         if (!typeformFallback) {
             try {
-                const send = await createSurveySend({
-                    surveyKey: DELIVERY_SATISFACTION_SURVEY_KEY,
-                    name: `Dostavna anketa ${formattedMonth}`,
-                    audience: {
-                        type: 'explicit',
-                        recipients: [{ accountId: group.accountId }],
-                    },
-                    channelPolicy: {
-                        inApp: true,
-                        email: true,
-                    },
-                    contextKey: `delivery:${group.accountId}:${group.monthKey}`,
-                    context: {
-                        deliveryCount: requestIds.length,
-                        deliveryRequestIds: requestIds,
-                        fulfillmentPeriod: fulfillmentPeriod(candidatesInGroup),
-                        monthKey: group.monthKey,
-                        operationIds,
-                        sourceWorkflow: 'delivery_survey_cron',
-                    },
-                    metadata: {
-                        generatedBy: 'delivery-survey-cron',
-                    },
+                const existing = await findDeliverySatisfactionAssignment({
+                    accountId: group.accountId,
+                    monthKey: group.monthKey,
                 });
-                surveyAssignmentsCreated += send.createdCount;
-                surveyAssignmentsSkipped += send.skippedDuplicateCount;
-                const assignment = send.assignments[0]?.assignment;
+                const send = existing
+                    ? null
+                    : await createSurveySend({
+                          surveyKey: DELIVERY_SATISFACTION_SURVEY_KEY,
+                          name: `Dostavna anketa ${formattedMonth}`,
+                          audience: {
+                              type: 'explicit',
+                              recipients: [{ accountId: group.accountId }],
+                          },
+                          channelPolicy: {
+                              inApp: true,
+                              email: true,
+                          },
+                          contextKey: `delivery:${group.accountId}:${group.monthKey}`,
+                          context: {
+                              deliveryCount: requestIds.length,
+                              deliveryRequestIds: requestIds,
+                              fulfillmentPeriod:
+                                  fulfillmentPeriod(candidatesInGroup),
+                              monthKey: group.monthKey,
+                              operationIds,
+                              sourceWorkflow: 'delivery_survey_cron',
+                          },
+                          metadata: {
+                              generatedBy: 'delivery-survey-cron',
+                          },
+                      });
+                surveyAssignmentsCreated += send?.createdCount ?? 0;
+                surveyAssignmentsSkipped += send?.skippedDuplicateCount ?? 1;
+                const assignment = existing ?? send?.assignments[0]?.assignment;
                 if (!assignment) {
                     console.error(
                         'Delivery survey assignment was not created',
@@ -227,6 +251,15 @@ export async function GET(request: NextRequest) {
         const sentEmails: string[] = [];
 
         for (const [normalizedEmail, email] of uniqueEmails) {
+            const claim = assignmentId
+                ? await claimSurveyDelivery({
+                      assignmentId,
+                      channel: 'email',
+                      email,
+                      mode: 'cron',
+                  })
+                : null;
+            if (assignmentId && !claim) continue;
             try {
                 await sendDeliverySurvey(email, {
                     email,
@@ -234,79 +267,67 @@ export async function GET(request: NextRequest) {
                     deliveryPeriod: formattedMonth,
                     deliveryCount: requestIds.length,
                 });
-                await recordSurveySendDelivery({
-                    assignmentId,
-                    channel: 'email',
-                    email,
-                    status: 'sent',
-                    metadata: {
-                        normalizedEmail,
-                    },
-                });
                 sentEmails.push(normalizedEmail);
                 emailsSent += 1;
             } catch (error) {
-                await recordSurveySendDelivery({
-                    assignmentId,
-                    channel: 'email',
-                    email,
-                    status: 'failed',
-                    errorMessage:
-                        error instanceof Error ? error.message : 'Email failed',
-                    metadata: {
-                        normalizedEmail,
-                    },
-                });
+                if (claim && !isEmailProviderSubmissionUncertainError(error))
+                    await finishSurveyDelivery(claim.delivery.id, 'failed');
                 console.error('Failed to send delivery survey email', {
-                    requestIds,
-                    email,
-                    error,
+                    assignmentId,
                 });
+                continue;
             }
+            if (claim) await finishSurveyDelivery(claim.delivery.id, 'sent');
         }
 
         let notificationSuccess = false;
 
-        try {
-            const notificationId = await createNotification({
-                accountId: group.accountId,
-                header: `📣 Kako su ti se svidjele dostave u ${formattedMonth}?`,
-                content: `U ${formattedMonth} imali smo ${deliveryCountText}. Podijeli svoje dojmove i ispuni kratku anketu 📋⭐️⭐️⭐️⭐️⭐️`,
-                linkUrl: surveyUrl,
-                actionUrl: surveyUrl,
-                actionLabel: 'Ispuni anketu',
-                category: 'survey',
-                type: 'delivery_satisfaction_survey',
-                timestamp: new Date(),
-                metadata: {
-                    surveyAssignmentId: assignmentId,
-                    deliveryRequestIds: requestIds,
-                    monthKey: group.monthKey,
-                },
-            });
-            await recordSurveySendDelivery({
-                assignmentId,
-                channel: 'in_app',
-                notificationId,
-                status: 'sent',
-            });
-            notificationSuccess = true;
-            notificationsCreated += 1;
-        } catch (error) {
-            await recordSurveySendDelivery({
-                assignmentId,
-                channel: 'in_app',
-                status: 'failed',
-                errorMessage:
-                    error instanceof Error
-                        ? error.message
-                        : 'Notification failed',
-            });
-            console.error('Failed to create delivery survey notification', {
-                requestIds,
-                error,
-            });
+        const notice = assignmentId
+            ? await claimSurveyDelivery({
+                  assignmentId,
+                  channel: 'in_app',
+                  mode: 'cron',
+              })
+            : null;
+        let notificationId: string | null = null;
+        if (!assignmentId || notice) {
+            try {
+                const notification = await createNotificationWithStatus(
+                    {
+                        accountId: group.accountId,
+                        header: `📣 Kako su ti se svidjele dostave u ${formattedMonth}?`,
+                        content: `U ${formattedMonth} imali smo ${deliveryCountText}. Podijeli svoje dojmove i ispuni kratku anketu 📋⭐️⭐️⭐️⭐️⭐️`,
+                        linkUrl: surveyUrl,
+                        actionUrl: surveyUrl,
+                        actionLabel: 'Ispuni anketu',
+                        category: 'survey',
+                        type: 'delivery_satisfaction_survey',
+                        timestamp: new Date(),
+                        metadata: {
+                            surveyAssignmentId: assignmentId,
+                            deliveryRequestIds: requestIds,
+                            monthKey: group.monthKey,
+                        },
+                    },
+                    { idempotencyKey: `delivery-survey:${monthGroupKey}` },
+                );
+                notificationId = notification.notificationId;
+                notificationSuccess = true;
+                notificationsCreated += 1;
+            } catch {
+                if (notice)
+                    await finishSurveyDelivery(notice.delivery.id, 'failed');
+                console.error('Failed to create delivery survey notification', {
+                    assignmentId,
+                });
+            }
         }
+        if (notice && notificationSuccess)
+            await finishSurveyDelivery(
+                notice.delivery.id,
+                'sent',
+                notificationId,
+            );
 
         if (notificationSuccess || sentEmails.length > 0) {
             const sentEmailsList = [...sentEmails];

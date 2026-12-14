@@ -1,5 +1,9 @@
 'use client';
 
+import { clientAuthenticated } from '@gredice/client';
+import { formatDeliveryCount } from '@gredice/js/i18n';
+import { visibleSurveyQuestions } from '@gredice/js/surveys';
+import { Button } from '@gredice/ui/Button';
 import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
 import {
@@ -11,10 +15,12 @@ import {
     SurveyStateCard,
 } from '@gredice/ui/SurveyQuestionnaire';
 import { Typography } from '@gredice/ui/Typography';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type SurveyRuntime = {
     assignment: {
+        shared?: boolean;
+        context?: { monthKey?: string; deliveryCount?: number };
         expiresAt: string | null;
         id: string;
         status: 'pending' | 'started' | 'submitted' | 'expired' | 'canceled';
@@ -44,15 +50,25 @@ async function readJson<T>(response: Response) {
     return (await response.json()) as T;
 }
 
-function isLegacyDeliveryContactQuestion(
-    surveyKey: string,
-    question: SurveyQuestionnaireQuestion,
-) {
-    return (
-        surveyKey === 'delivery_satisfaction' &&
-        question.type === 'contact_info' &&
-        question.key === 'contact_info'
-    );
+function assignmentLabel({ assignment }: SurveyRuntime) {
+    const { monthKey, deliveryCount } = assignment.context ?? {};
+    const month =
+        monthKey && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)
+            ? new Date(`${monthKey}-01T12:00:00Z`).toLocaleDateString('hr-HR', {
+                  year: 'numeric',
+                  month: 'long',
+              })
+            : null;
+    return [
+        month || 'Gredice anketa',
+        deliveryCount ? formatDeliveryCount(deliveryCount) : null,
+        assignment.shared ? 'Jedan odgovor po računu' : null,
+        assignment.expiresAt
+            ? `Do ${new Date(assignment.expiresAt).toLocaleString('hr-HR')}`
+            : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 export function SurveyResponseClient({
@@ -64,6 +80,8 @@ export function SurveyResponseClient({
     const [answers, setAnswers] = useState<SurveyAnswerState>({});
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [error, setError] = useState<string | null>(null);
+    const started = useRef(false);
+    const [wrongAccount, setWrongAccount] = useState(false);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
@@ -80,25 +98,25 @@ export function SurveyResponseClient({
                     credentials: 'include',
                 });
                 if (!response.ok) {
-                    throw new Error('Anketa nije dostupna.');
+                    if (!canceled) setWrongAccount(response.status === 404);
+                    if (!canceled)
+                        setError(
+                            response.status === 404
+                                ? 'Provjeri poveznicu i je li odabran račun na koji je poslana anketa.'
+                                : response.status === 401
+                                  ? 'Prijavi se ponovno kako bi otvorio anketu.'
+                                  : 'Učitavanje nije uspjelo. Provjeri vezu i pokušaj ponovno.',
+                        );
+                    return;
                 }
                 const nextRuntime = await readJson<SurveyRuntime>(response);
                 if (canceled) return;
                 setRuntime(nextRuntime);
-                if (nextRuntime.assignment.status === 'pending') {
-                    await fetch(`${assignmentUrl(assignmentId)}/start`, {
-                        credentials: 'include',
-                        method: 'POST',
-                    });
-                }
-            } catch (loadError) {
-                if (!canceled) {
+            } catch {
+                if (!canceled)
                     setError(
-                        loadError instanceof Error
-                            ? loadError.message
-                            : 'Anketu nije moguće učitati.',
+                        'Učitavanje nije uspjelo. Provjeri vezu i pokušaj ponovno.',
                     );
-                }
             } finally {
                 if (!canceled) {
                     setLoading(false);
@@ -113,31 +131,50 @@ export function SurveyResponseClient({
         };
     }, [assignmentId]);
 
-    const questions = useMemo(() => {
-        if (!runtime) return [];
-        return runtime.questions
-            .filter(
-                (question) =>
-                    !isLegacyDeliveryContactQuestion(
-                        runtime.survey.key,
-                        question,
-                    ),
-            )
-            .slice()
-            .sort((left, right) => left.sortOrder - right.sortOrder);
-    }, [runtime]);
-
     function setAnswer(questionId: string, value: SurveyAnswerValue) {
-        setAnswers((current) => ({ ...current, [questionId]: value }));
+        if (!runtime || submitting) return;
+        if (!started.current && runtime.assignment.status === 'pending') {
+            started.current = true;
+            void fetch(`${assignmentUrl(assignmentId)}/start`, {
+                credentials: 'include',
+                method: 'POST',
+            })
+                .then((response) => {
+                    if (!response.ok) started.current = false;
+                })
+                .catch(() => {
+                    started.current = false;
+                });
+        }
+        setError(null);
+        const updated = { ...answers, [questionId]: value };
+        const visible = visibleSurveyQuestions(
+            runtime.questions,
+            runtime.survey.key,
+            updated,
+        );
+        setAnswers(
+            Object.fromEntries(visible.map((q) => [q.id, updated[q.id]])),
+        );
         setFieldErrors((current) => {
             const next = { ...current };
-            delete next[questionId];
+            for (const q of runtime.questions) {
+                if (q.id === questionId || !visible.includes(q)) {
+                    delete next[q.id];
+                    delete next[q.key];
+                }
+            }
             return next;
         });
     }
 
     async function handleSubmit() {
-        if (!runtime) return;
+        if (!runtime || submitting) return;
+        const questions = visibleSurveyQuestions(
+            runtime.questions,
+            runtime.survey.key,
+            answers,
+        );
         setSubmitting(true);
         setError(null);
         setFieldErrors({});
@@ -169,18 +206,38 @@ export function SurveyResponseClient({
                 fieldErrors?: Record<string, string>;
                 message?: string;
                 ok?: boolean;
+                status?: string;
             }>(response);
             if (!response.ok || result.ok === false) {
+                if (
+                    result.status === 'already_submitted' ||
+                    result.status === 'expired'
+                ) {
+                    setRuntime({
+                        ...runtime,
+                        assignment: {
+                            ...runtime.assignment,
+                            status:
+                                result.status === 'expired'
+                                    ? 'expired'
+                                    : 'submitted',
+                        },
+                    });
+                    return;
+                }
                 setFieldErrors(result.fieldErrors ?? {});
-                throw new Error(result.message ?? 'Provjeri odgovore.');
+                setError(
+                    result.status === 'invalid'
+                        ? (result.message ?? 'Provjeri odgovore.')
+                        : response.status === 401
+                          ? 'Prijava je istekla. Prijavi se ponovno.'
+                          : 'Odgovor nije poslan. Pokušaj ponovno.',
+                );
+                return;
             }
             setSubmitted(true);
-        } catch (submitError) {
-            setError(
-                submitError instanceof Error
-                    ? submitError.message
-                    : 'Odgovor nije moguće poslati.',
-            );
+        } catch {
+            setError('Slanje nije potvrđeno. Provjeri vezu i pokušaj ponovno.');
         } finally {
             setSubmitting(false);
         }
@@ -199,12 +256,39 @@ export function SurveyResponseClient({
 
     if (error && !runtime) {
         return (
-            <SurveyStateCard
-                backHref="/"
-                backLabel="Natrag u vrt"
-                title="Anketa nije dostupna"
-                description="Provjeri poveznicu ili otvori anketu iz obavijesti u svom Gredice računu."
-            />
+            <div className="mx-auto max-w-lg space-y-3">
+                <SurveyStateCard
+                    backHref="/"
+                    backLabel="Natrag u vrt"
+                    title="Anketa nije dostupna"
+                    description={error}
+                />
+                <Button fullWidth onClick={() => window.location.reload()}>
+                    Pokušaj ponovno
+                </Button>
+                {wrongAccount && (
+                    <Button
+                        fullWidth
+                        variant="outlined"
+                        disabled={submitting}
+                        onClick={async () => {
+                            setSubmitting(true);
+                            try {
+                                const logout =
+                                    await clientAuthenticated().api.auth.logout.$post();
+                                if (logout.ok) {
+                                    window.location.reload();
+                                    return;
+                                }
+                            } catch {}
+                            setSubmitting(false);
+                            setError('Odjava nije uspjela. Pokušaj ponovno.');
+                        }}
+                    >
+                        Odjavi se i prijavi drugim računom
+                    </Button>
+                )}
+            </div>
         );
     }
 
@@ -221,10 +305,16 @@ export function SurveyResponseClient({
             <SurveyStateCard
                 backHref="/"
                 backLabel="Natrag u vrt"
-                title={runtime.version.thankYouTitle ?? 'Hvala ti!'}
+                title={
+                    !submitted
+                        ? 'Anketa je već ispunjena'
+                        : (runtime.version.thankYouTitle ?? 'Hvala ti!')
+                }
                 description={
-                    runtime.version.thankYouDescription ??
-                    'Tvoj odgovor je spremljen.'
+                    !submitted
+                        ? 'Odgovor je već spremljen za ovaj račun.'
+                        : (runtime.version.thankYouDescription ??
+                          'Tvoj odgovor je spremljen.')
                 }
             />
         );
@@ -247,6 +337,7 @@ export function SurveyResponseClient({
     return (
         <SurveyQuestionnaire
             answers={answers}
+            contextLabel={assignmentLabel(runtime)}
             error={error}
             fieldErrors={fieldErrors}
             introDescription={runtime.version.introDescription}

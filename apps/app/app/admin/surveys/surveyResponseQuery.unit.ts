@@ -154,3 +154,30 @@ test('response pagination covers empty, first, middle, last, and single pages', 
         nextPage: null,
     });
 });
+
+test('round-trips score zero and follow-up filters through response and CSV links', () => {
+    const query = parseSurveyResponseQuery({
+        hasComment: '1',
+        score: '0',
+        questionId: 'score',
+        maxScore: '6',
+        followUp: 'open',
+        sendId: 'send',
+    });
+    assert.deepEqual(
+        parseSurveyResponseQuery(
+            Object.fromEntries(serializeSurveyResponseQuery(query)),
+        ),
+        query,
+    );
+    const filters = toSurveyResponseFilters(query);
+    assert.equal(filters.score, 0);
+    assert.equal(filters.maxScore, 6);
+    assert.equal(filters.hasComment, true);
+    assert.equal(filters.followUp, 'open');
+    assert.equal(filters.sendId, 'send');
+    assert.equal(
+        parseSurveyResponseQuery({ maxScore: '-1' }).maxScore,
+        undefined,
+    );
+});

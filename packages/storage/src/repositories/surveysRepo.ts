@@ -1,3 +1,4 @@
+import { isChoiceFormat, surveyQuestionVisible } from '@gredice/js/surveys';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import {
@@ -20,7 +21,6 @@ import {
     advent2026SurveyKey,
 } from '../adventPhysicalGiftSurveyContract';
 import {
-    accounts,
     accountUsers,
     type SelectSurvey,
     type SelectSurveyAnswer,
@@ -54,6 +54,7 @@ import {
     getAdventPhysicalGifts,
     hasPendingAdventPhysicalGift,
 } from './adventPhysicalGiftsRepo';
+import { surveyDeliveryCounts, surveyDestinations } from './surveyDeliveryRepo';
 
 export const DELIVERY_SATISFACTION_SURVEY_KEY = 'delivery_satisfaction';
 export const DELIVERY_SATISFACTION_TYPEFORM_ID = 'X727vyBk';
@@ -184,6 +185,12 @@ export type SurveyNumericAggregate = {
 export type SurveyResponseSource = SelectSurveyResponse['source'];
 
 export type SurveyResponseFilters = {
+    sendId?: string;
+    hasComment?: boolean;
+    maxScore?: number;
+    score?: number;
+    questionId?: string;
+    followUp?: 'open' | 'done' | 'none';
     versionId?: string | null;
     submittedFrom?: Date | null;
     submittedTo?: Date | null;
@@ -375,6 +382,18 @@ function validateQuestionSettings(
         if (settings.type !== 'long_text') {
             throw new Error('Long text settings are required');
         }
+        if (isChoiceFormat(settings.format)) {
+            const options = settings.options ?? [];
+            if (
+                options.length < 2 ||
+                options.length > 50 ||
+                new Set(options).size !== options.length ||
+                options.some(
+                    (o) => !o.trim() || o !== o.trim() || o.length > 200,
+                )
+            )
+                throw new Error('Unesi od 2 do 50 različitih mogućnosti.');
+        }
         if (
             settings.maxLength !== undefined &&
             (!Number.isInteger(settings.maxLength) || settings.maxLength < 1)
@@ -387,7 +406,10 @@ function validateQuestionSettings(
         if (settings.type !== 'contact_info') {
             throw new Error('Contact info settings are required');
         }
-        if (settings.fields.length === 0) {
+        if (
+            settings.fields.length === 0 ||
+            new Set(settings.fields).size !== settings.fields.length
+        ) {
             throw new Error(
                 'Contact info questions require at least one field',
             );
@@ -395,17 +417,38 @@ function validateQuestionSettings(
     }
 }
 
-function validateQuestions(questions: SurveyQuestionInput[]) {
+export function validateSurveyQuestions(questions: SurveyQuestionInput[]) {
     if (questions.length === 0) {
         throw new Error('Survey requires at least one question');
     }
 
+    if (questions.length > 50)
+        throw new Error('Anketa može imati najviše 50 pitanja.');
     const keys = new Set<string>();
+    const earlier = new Map<string, SurveyQuestionSettings>();
     return questions.map((question, index) => {
         const key = normalizeText(question.key, 'question key');
         if (keys.has(key)) {
             throw new Error(`Duplicate question key: ${key}`);
         }
+        const condition = question.settings.showWhen;
+        if (condition) {
+            const parent = earlier.get(condition.questionKey);
+            const valid =
+                'equals' in condition
+                    ? parent?.type === 'long_text' &&
+                      parent.format === 'single_choice' &&
+                      parent.options?.includes(condition.equals)
+                    : parent?.type === 'opinion_scale' &&
+                      Number.isInteger(condition.atMost) &&
+                      condition.atMost >= parent.min &&
+                      condition.atMost <= parent.max;
+            if (!valid)
+                throw new Error(
+                    `Provjeri uvjet prikaza za pitanje ${index + 1}. Odaberi ranije pitanje i postojeći odgovor.`,
+                );
+        }
+        earlier.set(key, question.settings);
         keys.add(key);
         validateQuestionSettings(question.type, question.settings);
         return {
@@ -421,7 +464,7 @@ function validateQuestions(questions: SurveyQuestionInput[]) {
 }
 
 export async function createSurveyDefinition(input: SurveyDefinitionInput) {
-    const normalizedQuestions = validateQuestions(input.questions);
+    const normalizedQuestions = validateSurveyQuestions(input.questions);
     const surveyId = randomUUID();
     const versionId = randomUUID();
     const now = new Date();
@@ -503,7 +546,7 @@ export async function createSurveyDraftVersion(
     surveyId: string,
     input: SurveyVersionDefinitionInput,
 ) {
-    const normalizedQuestions = validateQuestions(input.questions);
+    const normalizedQuestions = validateSurveyQuestions(input.questions);
     const versionId = randomUUID();
     const now = new Date();
 
@@ -574,7 +617,7 @@ export async function updateSurveyDraftVersion({
     surveyId: string;
     versionId: string;
 }) {
-    const normalizedQuestions = validateQuestions(definition.questions);
+    const normalizedQuestions = validateSurveyQuestions(definition.questions);
     const now = new Date();
 
     return await storage().transaction(async (tx) => {
@@ -870,6 +913,35 @@ export async function publishSurveyVersion({
     });
 }
 
+export async function setSurveyPaused(surveyId: string, paused: boolean) {
+    await storage()
+        .update(surveys)
+        .set({
+            updatedAt: new Date(),
+            metadata: sql`jsonb_set(${surveys.metadata},'{paused}',to_jsonb(${paused}::boolean))`,
+        })
+        .where(and(eq(surveys.id, surveyId), eq(surveys.status, 'published')));
+}
+
+export async function closeSurveyAssignments(surveyId: string) {
+    const survey = await getSurveyById(surveyId);
+    if (!survey || survey.key === advent2026SurveyKey)
+        throw new Error('Ovu anketu nije moguće zatvoriti ručno.');
+    await storage()
+        .update(surveyAssignments)
+        .set({
+            status: 'canceled',
+            canceledAt: new Date(),
+            updatedAt: new Date(),
+        })
+        .where(
+            and(
+                eq(surveyAssignments.surveyId, surveyId),
+                inArray(surveyAssignments.status, ['pending', 'started']),
+            ),
+        );
+}
+
 export async function archiveSurvey(surveyId: string) {
     const now = new Date();
     await storage().transaction(async (tx) => {
@@ -977,7 +1049,13 @@ async function membershipRowsForAudience(audience: SurveySendAudience) {
             })
             .from(accountUsers)
             .where(inArray(accountUsers.accountId, normalized.accountIds));
-        return { rows, explicitCount: 0, unmatchedCount: 0 };
+        return {
+            rows,
+            explicitCount: 0,
+            unmatchedCount:
+                normalized.accountIds.length -
+                new Set(rows.map((r) => r.accountId)).size,
+        };
     }
 
     if (normalized.type === 'users') {
@@ -1001,7 +1079,13 @@ async function membershipRowsForAudience(audience: SurveySendAudience) {
                       )
                     : inArray(accountUsers.userId, normalized.userIds),
             );
-        return { rows, explicitCount: 0, unmatchedCount: 0 };
+        return {
+            rows,
+            explicitCount: 0,
+            unmatchedCount:
+                normalized.userIds.length -
+                new Set(rows.map((r) => r.userId)).size,
+        };
     }
 
     const recipients = normalized.recipients;
@@ -1039,11 +1123,33 @@ async function membershipRowsForAudience(audience: SurveySendAudience) {
     const matchedUserRows = userRecipients.filter((recipient) =>
         membershipKeys.has(recipientMembershipKey(recipient)),
     );
-    const unmatchedCount = userRecipients.length - matchedUserRows.length;
+    const validAccounts = accountOnlyRecipients.length
+        ? new Set(
+              (
+                  await storage()
+                      .select({ id: accountUsers.accountId })
+                      .from(accountUsers)
+                      .where(
+                          inArray(
+                              accountUsers.accountId,
+                              accountOnlyRecipients.map((r) => r.accountId),
+                          ),
+                      )
+              ).map((row) => row.id),
+          )
+        : new Set<string>();
+    const validShared = accountOnlyRecipients.filter((r) =>
+        validAccounts.has(r.accountId),
+    );
+    const unmatchedCount =
+        userRecipients.length -
+        matchedUserRows.length +
+        accountOnlyRecipients.length -
+        validShared.length;
 
     return {
         rows: [
-            ...accountOnlyRecipients.map((recipient) => ({
+            ...validShared.map((recipient) => ({
                 accountId: recipient.accountId,
                 userId: '',
             })),
@@ -1111,8 +1217,13 @@ async function resolvePublishedSurveyVersion({
             throw new Error('Published survey version not found');
         }
         const survey = await getSurveyById(version.surveyId);
-        if (!survey) {
-            throw new Error('Survey not found');
+        if (
+            survey?.status !== 'published' ||
+            survey.activeVersionId !== version.id ||
+            (surveyId && surveyId !== survey.id) ||
+            (surveyKey && surveyKey !== survey.key)
+        ) {
+            throw new Error('Published survey not found');
         }
         return { survey, version };
     }
@@ -1168,6 +1279,38 @@ export async function createSurveyAssignments({
         surveyKey,
         versionId,
     });
+    return insertAssignments({
+        survey,
+        version,
+        recipients,
+        context,
+        contextKey,
+        sendId,
+        expiresAt,
+    });
+}
+
+async function insertAssignments({
+    survey,
+    version,
+    recipients,
+    context,
+    contextKey,
+    sendId,
+    expiresAt,
+    tx,
+}: {
+    survey: SelectSurvey;
+    version: SelectSurveyVersion;
+    recipients: SurveyRecipient[];
+    context: SurveyAssignmentContext;
+    contextKey: string;
+    sendId?: string | null;
+    expiresAt?: Date | null;
+    tx?: AccountDeletionFenceTransaction;
+}): Promise<SurveyAssignmentResult> {
+    if (survey.metadata.paused === true)
+        throw new Error('Slanje ankete je pauzirano.');
     const isAdventGiftSurvey = survey.key === advent2026SurveyKey;
     if (isAdventGiftSurvey) {
         assertAdventGiftSurveyCanSend(contextKey);
@@ -1176,6 +1319,11 @@ export async function createSurveyAssignments({
     const assignments: SurveyAssignmentSummary[] = [];
     const now = new Date();
 
+    // Acquire account locks in the same order across concurrent Advent campaigns.
+    if (isAdventGiftSurvey)
+        normalizedRecipients.sort((a, b) =>
+            a.accountId.localeCompare(b.accountId),
+        );
     for (const recipient of normalizedRecipients) {
         const insertRow = {
             id: randomUUID(),
@@ -1238,8 +1386,9 @@ export async function createSurveyAssignments({
                           ? { assignment: existing, duplicate: true }
                           : create(db);
                   },
+                  tx,
               )
-            : await create(storage());
+            : await create(tx ?? storage());
         if (assignment) assignments.push(assignment);
     }
 
@@ -1251,7 +1400,33 @@ export async function createSurveyAssignments({
     };
 }
 
+export async function adventGiftSurveyRecipients(onlyNew = true) {
+    const gifts = await getAdventPhysicalGifts(advent2026CalendarId);
+    const assigned = onlyNew
+        ? await storage()
+              .select({ accountId: surveyAssignments.accountId })
+              .from(surveyAssignments)
+              .innerJoin(surveys, eq(surveys.id, surveyAssignments.surveyId))
+              .where(
+                  and(
+                      eq(surveys.key, advent2026SurveyKey),
+                      eq(
+                          surveyAssignments.contextKey,
+                          advent2026SurveyContextKey,
+                      ),
+                  ),
+              )
+        : [];
+    const existing = new Set(assigned.map((item) => item.accountId));
+    return gifts
+        .filter((gift) => !gift.fulfilledAt && !existing.has(gift.accountId))
+        .map(({ accountId }) => ({ accountId }));
+}
+
 export async function createSurveySend({
+    requestId,
+    expectedDestinations,
+    expectedRecipients,
     audience,
     channelPolicy,
     context = {},
@@ -1266,6 +1441,9 @@ export async function createSurveySend({
     surveyKey,
     versionId,
 }: {
+    requestId?: string;
+    expectedDestinations?: Awaited<ReturnType<typeof surveyDestinations>>;
+    expectedRecipients?: SurveyRecipient[];
     audience: SurveySendAudience;
     channelPolicy: SurveySendChannelPolicy;
     context?: SurveyAssignmentContext;
@@ -1294,116 +1472,155 @@ export async function createSurveySend({
             );
         }
     }
+    if (survey.metadata.paused === true)
+        throw new Error('Slanje ankete je pauzirano.');
     const normalizedAudience: SurveySendAudience = isAdventGiftSurvey
         ? {
               type: 'explicit',
-              recipients: (await getAdventPhysicalGifts(advent2026CalendarId))
-                  .filter((gift) => !gift.fulfilledAt)
-                  .map(({ accountId }) => ({ accountId })),
+              recipients: await adventGiftSurveyRecipients(
+                  Boolean(expectedDestinations),
+              ),
           }
         : normalizeAudience(audience);
     const preview = await previewSurveyAudience(normalizedAudience);
-    const sendId = randomUUID();
+    if (!channelPolicy.inApp && !channelPolicy.email)
+        throw new Error('Odaberi barem jedan kanal.');
+    if (!preview.targetCount || preview.unmatchedRecipientCount)
+        throw new Error(
+            'Provjeri primatelje. Svi moraju pripadati odabranim računima.',
+        );
+    if (
+        expectedRecipients &&
+        JSON.stringify(preview.recipients.map(targetKey).sort()) !==
+            JSON.stringify(expectedRecipients.map(targetKey).sort())
+    )
+        throw new Error('Publika se promijenila. Ponovi pregled.');
+    const sendId = requestId ?? randomUUID();
     const now = new Date();
-    const effectiveScheduledAt = isAdventGiftSurvey ? null : scheduledAt;
-    const isScheduled = Boolean(
-        effectiveScheduledAt && effectiveScheduledAt > now,
-    );
+    if (!isAdventGiftSurvey && scheduledAt && scheduledAt > now)
+        throw new Error('Zakazano slanje još nije dostupno.');
+    if (!isAdventGiftSurvey && expiresAt && expiresAt <= now)
+        throw new Error('Rok ankete mora biti u budućnosti.');
 
-    const [send] = await storage()
-        .insert(surveySends)
-        .values({
-            id: sendId,
-            surveyId: survey.id,
-            versionId: version.id,
-            status: isScheduled ? 'scheduled' : 'sent',
-            name: normalizeText(name, 'send name'),
-            audience: normalizedAudience,
-            channelPolicy,
-            contextKey: normalizeText(contextKey, 'contextKey'),
-            metadata,
-            targetCount: preview.targetCount,
-            createdByUserId: createdByUserId ?? null,
-            createdFromAccountId: createdFromAccountId ?? null,
-            scheduledAt: effectiveScheduledAt ?? null,
-            sentAt: isScheduled ? null : now,
-            createdAt: now,
-            updatedAt: now,
-        })
-        .returning();
+    return storage().transaction(async (tx) => {
+        const [current] = await tx
+            .select()
+            .from(surveys)
+            .where(eq(surveys.id, survey.id))
+            .for('update');
+        if (
+            current?.status !== 'published' ||
+            current.activeVersionId !== version.id ||
+            current.metadata.paused === true
+        )
+            throw new Error('Provjeri objavljenu verziju ankete.');
+        if (
+            expectedDestinations &&
+            JSON.stringify(await surveyDestinations(preview.recipients, tx)) !==
+                JSON.stringify(expectedDestinations)
+        )
+            throw new Error('Publika se promijenila. Ponovi pregled.');
+        const [send] = await tx
+            .insert(surveySends)
+            .values({
+                id: sendId,
+                surveyId: survey.id,
+                versionId: version.id,
+                status: 'draft',
+                name: normalizeText(name, 'send name'),
+                audience: normalizedAudience,
+                channelPolicy,
+                contextKey: normalizeText(contextKey, 'contextKey'),
+                metadata,
+                targetCount: preview.targetCount,
+                createdByUserId: createdByUserId ?? null,
+                createdFromAccountId: createdFromAccountId ?? null,
+                scheduledAt: null,
+                sentAt: null,
+                createdAt: now,
+                updatedAt: now,
+            })
+            .onConflictDoNothing()
+            .returning();
+        if (!send)
+            throw new Error(
+                'Slanje je već pokrenuto. Provjeri povijest slanja.',
+            );
 
-    const assignmentResult = await createSurveyAssignments({
-        context,
-        contextKey,
-        expiresAt,
-        recipients: preview.recipients,
-        sendId,
-        versionId: version.id,
+        const assignmentResult = await insertAssignments({
+            tx,
+            survey,
+            version,
+            context,
+            contextKey,
+            expiresAt,
+            recipients: preview.recipients,
+            sendId,
+        });
+        if (
+            expectedDestinations &&
+            (assignmentResult.createdCount !== preview.targetCount ||
+                assignmentResult.skippedDuplicateCount)
+        )
+            throw new Error('Publika se promijenila. Ponovi pregled.');
+        if (!assignmentResult.assignments.length)
+            throw new Error('Nema primatelja za odabranu publiku.');
+        if (expectedDestinations) {
+            const byTarget = new Map(
+                expectedDestinations.map((d) => [targetKey(d), d]),
+            );
+            const tasks: (typeof surveySendDeliveries.$inferInsert)[] = [];
+            for (const {
+                assignment,
+                duplicate,
+            } of assignmentResult.assignments) {
+                if (duplicate) continue;
+                const destination = byTarget.get(assignment.targetKey);
+                if (!destination) throw new Error('Provjeri primatelje.');
+                const base = {
+                    sendId,
+                    assignmentId: assignment.id,
+                    accountId: assignment.accountId,
+                    userId: assignment.userId,
+                    status: 'queued' as const,
+                    metadata: { ready: true },
+                };
+                if (channelPolicy.inApp)
+                    tasks.push({
+                        ...base,
+                        id: randomUUID(),
+                        channel: 'in_app',
+                    });
+                if (channelPolicy.email)
+                    for (const email of destination.emails)
+                        tasks.push({
+                            ...base,
+                            id: randomUUID(),
+                            channel: 'email',
+                            email,
+                        });
+            }
+            for (let i = 0; i < tasks.length; i += 500)
+                await tx
+                    .insert(surveySendDeliveries)
+                    .values(tasks.slice(i, i + 500));
+        }
+        const [updatedSend] = await tx
+            .update(surveySends)
+            .set({
+                assignedCount: assignmentResult.createdCount,
+                skippedDuplicateCount: assignmentResult.skippedDuplicateCount,
+                updatedAt: new Date(),
+            })
+            .where(eq(surveySends.id, sendId))
+            .returning();
+
+        return {
+            ...assignmentResult,
+            send: updatedSend ?? send,
+            preview,
+        };
     });
-
-    await storage()
-        .update(surveySends)
-        .set({
-            assignedCount: assignmentResult.createdCount,
-            skippedDuplicateCount: assignmentResult.skippedDuplicateCount,
-            updatedAt: new Date(),
-        })
-        .where(eq(surveySends.id, sendId));
-
-    const updatedSend = await storage().query.surveySends.findFirst({
-        where: eq(surveySends.id, sendId),
-    });
-
-    return {
-        ...assignmentResult,
-        send: updatedSend ?? send,
-        preview,
-    };
-}
-
-export async function recordSurveySendDelivery({
-    assignmentId,
-    channel,
-    email,
-    errorMessage,
-    metadata = {},
-    notificationId,
-    status,
-}: {
-    assignmentId?: string | null;
-    channel: SurveySendDeliveryChannel;
-    email?: string | null;
-    errorMessage?: string | null;
-    metadata?: Record<string, unknown>;
-    notificationId?: string | null;
-    status: SurveySendDeliveryStatus;
-}) {
-    if (!assignmentId) {
-        return null;
-    }
-    const assignment = await storage().query.surveyAssignments.findFirst({
-        where: eq(surveyAssignments.id, assignmentId),
-    });
-    if (!assignment?.sendId) {
-        return null;
-    }
-    const [delivery] = await storage()
-        .insert(surveySendDeliveries)
-        .values({
-            id: randomUUID(),
-            sendId: assignment.sendId,
-            assignmentId,
-            accountId: assignment.accountId,
-            userId: assignment.userId,
-            channel,
-            status,
-            email: email ?? null,
-            notificationId: notificationId ?? null,
-            errorMessage: errorMessage ?? null,
-            metadata,
-        })
-        .returning();
-    return delivery;
 }
 
 function assignmentIsExpired(assignment: SelectSurveyAssignment, now: Date) {
@@ -1451,21 +1668,36 @@ export async function getSurveyAssignmentRuntime({
 
     const now = new Date();
     if (
-        assignment.status === 'pending' &&
+        ['pending', 'started'].includes(assignment.status) &&
         assignmentIsExpired(assignment, now)
     ) {
         await storage()
             .update(surveyAssignments)
             .set({ status: 'expired', updatedAt: now })
-            .where(eq(surveyAssignments.id, assignment.id));
+            .where(
+                and(
+                    eq(surveyAssignments.id, assignment.id),
+                    inArray(surveyAssignments.status, ['pending', 'started']),
+                ),
+            );
         assignment.status = 'expired';
     }
 
-    if (markOpened && !assignment.openedAt) {
+    if (
+        markOpened &&
+        !assignment.openedAt &&
+        ['pending', 'started'].includes(assignment.status)
+    ) {
         await storage()
             .update(surveyAssignments)
             .set({ openedAt: now, updatedAt: now })
-            .where(eq(surveyAssignments.id, assignment.id));
+            .where(
+                and(
+                    eq(surveyAssignments.id, assignment.id),
+                    isNull(surveyAssignments.openedAt),
+                    inArray(surveyAssignments.status, ['pending', 'started']),
+                ),
+            );
         assignment.openedAt = now;
     }
 
@@ -1502,6 +1734,14 @@ export async function listAssignedSurveysForUser({
 }) {
     return storage().query.surveyAssignments.findMany({
         extras: {
+            purpose: sql<
+                string | null
+            >`(select left(v.description,140) from survey_versions v where v.id=${surveyAssignments.versionId})`.as(
+                'survey_purpose',
+            ),
+            title: sql<string>`(select v.title from survey_versions v where v.id = ${surveyAssignments.versionId})`.as(
+                'survey_title',
+            ),
             sortAt: sql<string>`to_char(${surveyAssignments.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
                 'sort_at',
             ),
@@ -1509,6 +1749,10 @@ export async function listAssignedSurveysForUser({
         where: and(
             eq(surveyAssignments.accountId, accountId),
             sql`${surveyAssignments.status} in ('pending', 'started')`,
+            or(
+                isNull(surveyAssignments.expiresAt),
+                sql`${surveyAssignments.expiresAt} > ${new Date()}`,
+            ),
             or(
                 isNull(surveyAssignments.userId),
                 eq(surveyAssignments.userId, userId),
@@ -1549,11 +1793,26 @@ export async function startSurveyAssignment({
         .set({
             status: 'started',
             startedAt: now,
+            context: sql`jsonb_set(${surveyAssignments.context},'{startTrigger}','"answer"'::jsonb)`,
             updatedAt: now,
         })
-        .where(eq(surveyAssignments.id, assignmentId))
+        .where(
+            and(
+                eq(surveyAssignments.id, assignmentId),
+                eq(surveyAssignments.status, 'pending'),
+                or(
+                    isNull(surveyAssignments.expiresAt),
+                    sql`${surveyAssignments.expiresAt} > ${now}`,
+                ),
+            ),
+        )
         .returning();
-    return updated;
+    return (
+        updated ??
+        (await getSurveyAssignmentRuntime({ accountId, assignmentId, userId }))
+            ?.assignment ??
+        null
+    );
 }
 
 function answerKey(answer: SurveyAnswerInput) {
@@ -1620,8 +1879,8 @@ function validateAnswerForQuestion(
         const numeric =
             typeof value === 'number'
                 ? value
-                : typeof value === 'string'
-                  ? Number.parseInt(value, 10)
+                : typeof value === 'string' && /^\d+$/.test(value)
+                  ? Number(value)
                   : Number.NaN;
         if (
             !Number.isInteger(numeric) ||
@@ -1637,13 +1896,44 @@ function validateAnswerForQuestion(
     }
 
     if (question.type === 'long_text') {
+        const settings = question.settings;
+        if (settings.type !== 'long_text')
+            return { error: 'Pitanje nema valjane postavke.' };
+        if (settings.format === 'multiple_choice') {
+            if (
+                !Array.isArray(value) ||
+                value.some(
+                    (item) =>
+                        typeof item !== 'string' ||
+                        !settings.options?.includes(item),
+                ) ||
+                new Set(value).size !== value.length
+            )
+                return { error: 'Odaberi ponuđene mogućnosti.' };
+            if (!value.length)
+                return question.required
+                    ? { error: 'Odaberi barem jednu mogućnost.' }
+                    : { skipped: true };
+            return { textValue: JSON.stringify(value) };
+        }
         if (typeof value !== 'string') {
             return { error: 'Odgovor mora biti tekst.' };
         }
         const textValue = value.trim();
-        const settings = question.settings;
         if (
-            settings.type === 'long_text' &&
+            textValue &&
+            settings.format === 'single_choice' &&
+            !settings.options?.includes(textValue)
+        )
+            return { error: 'Odaberi ponuđenu mogućnost.' };
+        if (
+            textValue &&
+            settings.format === 'postal_code' &&
+            !/^\d{5}$/.test(textValue)
+        )
+            return { error: 'Unesi pet znamenki poštanskog broja.' };
+        if (
+            settings.format !== 'single_choice' &&
             settings.maxLength &&
             textValue.length > settings.maxLength
         ) {
@@ -1661,6 +1951,28 @@ function validateAnswerForQuestion(
         return { error: 'Kontakt podaci nisu valjani.' };
     }
     const contactValue = normalizeContactAnswer(value);
+    if (question.settings.type !== 'contact_info')
+        return { error: 'Kontakt podaci nisu valjani.' };
+    const keys = question.settings.fields.map((field) =>
+        field === 'first_name'
+            ? 'firstName'
+            : field === 'last_name'
+              ? 'lastName'
+              : field,
+    );
+    if (Object.keys(contactValue).some((key) => !keys.some((k) => k === key)))
+        return { error: 'Unesi samo tražene kontakt podatke.' };
+    if (
+        question.settings.requireAll &&
+        (question.required || contactHasValue(contactValue)) &&
+        keys.some((key) => !contactValue[key])
+    )
+        return { error: 'Ispuni sva kontaktna polja.' };
+    if (
+        contactValue.email &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactValue.email)
+    )
+        return { error: 'Unesi valjanu adresu e-pošte.' };
     if (!contactHasValue(contactValue)) {
         if (question.required) {
             return { error: 'Unesi barem jedan kontakt podatak.' };
@@ -1717,6 +2029,7 @@ export async function submitSurveyResponse({
     }
     if (
         runtime.assignment.status === 'expired' ||
+        runtime.assignment.status === 'canceled' ||
         assignmentIsExpired(runtime.assignment, new Date())
     ) {
         return {
@@ -1729,7 +2042,8 @@ export async function submitSurveyResponse({
     const answersByKey = new Map(
         answers.map((answer) => [answerKey(answer), answer]),
     );
-    const fieldErrors: Record<string, string> = {};
+    const fieldErrors: Record<string, string> = Object.create(null);
+    const visibleAnswers = new Map<string, unknown>();
     const answerRows: Array<
         Pick<
             typeof surveyAnswers.$inferInsert,
@@ -1748,7 +2062,20 @@ export async function submitSurveyResponse({
     for (const question of runtime.questions) {
         const answer =
             answersByKey.get(question.id) ?? answersByKey.get(question.key);
-        const result = validateAnswerForQuestion(question, answer);
+        const visible =
+            surveyQuestionVisible(question.settings.showWhen, visibleAnswers) &&
+            !(
+                runtime.survey.key === DELIVERY_SATISFACTION_SURVEY_KEY &&
+                question.type === 'contact_info' &&
+                question.key === 'contact_info'
+            );
+        const result: ValidatedSurveyAnswer = visible
+            ? validateAnswerForQuestion(question, answer)
+            : { skipped: true };
+        if ('numericValue' in result)
+            visibleAnswers.set(question.key, result.numericValue);
+        if ('textValue' in result)
+            visibleAnswers.set(question.key, result.textValue);
         if ('error' in result) {
             fieldErrors[question.key] = result.error;
             continue;
@@ -1774,9 +2101,36 @@ export async function submitSurveyResponse({
         };
     }
 
-    const now = new Date();
+    if (
+        runtime.survey.key === DELIVERY_SATISFACTION_SURVEY_KEY &&
+        !visibleAnswers.size
+    ) {
+        return {
+            ok: false,
+            status: 'invalid',
+            message: 'Odaberi barem jednu ocjenu ili napiši komentar.',
+        };
+    }
     const { assignment, survey, version } = runtime;
     async function saveResponse(tx: AccountDeletionFenceTransaction) {
+        const [current] = await tx
+            .select()
+            .from(surveyAssignments)
+            .where(eq(surveyAssignments.id, assignment.id))
+            .for('update');
+        const now = new Date();
+        if (current?.status === 'submitted') return 'already_submitted';
+        if (
+            !current ||
+            !['pending', 'started'].includes(current.status) ||
+            assignmentIsExpired(current, now) ||
+            !assignmentBelongsToCurrentUser({
+                accountId,
+                userId,
+                assignment: current,
+            })
+        )
+            return 'expired';
         await tx.insert(surveyResponses).values({
             id: responseId,
             assignmentId: assignment.id,
@@ -1786,8 +2140,12 @@ export async function submitSurveyResponse({
             userId,
             source: 'in_app',
             status: 'submitted',
-            metadata,
-            startedAt: assignment.startedAt,
+            metadata: Object.fromEntries(
+                Object.entries(metadata).filter(
+                    ([key]) => key !== 'adminFollowUp',
+                ),
+            ),
+            startedAt: current.startedAt ?? now,
             submittedAt: now,
             createdAt: now,
         });
@@ -1802,45 +2160,53 @@ export async function submitSurveyResponse({
             .update(surveyAssignments)
             .set({
                 status: 'submitted',
+                startedAt: current.startedAt ?? now,
+                context: current.startedAt
+                    ? current.context
+                    : { ...current.context, startTrigger: 'answer' },
                 submittedAt: now,
                 updatedAt: now,
             })
             .where(eq(surveyAssignments.id, assignment.id));
+        return 'saved';
     }
-    if (survey.key === advent2026SurveyKey) {
-        const status = await withAccountDeletionFenceTransaction(
-            accountId,
-            async (tx) => {
-                if (
-                    !(await hasPendingAdventPhysicalGift(
-                        accountId,
-                        tx,
-                        advent2026CalendarId,
-                    ))
-                ) {
-                    return 'expired';
-                }
-                const existing = await tx.query.surveyResponses.findFirst({
-                    columns: { id: true },
-                    where: eq(surveyResponses.assignmentId, assignmentId),
-                });
-                if (existing) return 'already_submitted';
-                await saveResponse(tx);
-                return 'saved';
-            },
-        );
-        if (status !== 'saved') {
-            return {
-                ok: false,
-                status,
-                message:
-                    status === 'expired'
-                        ? 'Ova anketa više nije aktivna.'
-                        : 'Anketa je već poslana.',
-            };
-        }
-    } else {
-        await storage().transaction(saveResponse);
+    const status =
+        survey.key === advent2026SurveyKey
+            ? await withAccountDeletionFenceTransaction(
+                  accountId,
+                  async (tx) => {
+                      if (
+                          !(await hasPendingAdventPhysicalGift(
+                              accountId,
+                              tx,
+                              advent2026CalendarId,
+                          ))
+                      ) {
+                          return 'expired';
+                      }
+                      const existing = await tx.query.surveyResponses.findFirst(
+                          {
+                              columns: { id: true },
+                              where: eq(
+                                  surveyResponses.assignmentId,
+                                  assignmentId,
+                              ),
+                          },
+                      );
+                      if (existing) return 'already_submitted';
+                      return saveResponse(tx);
+                  },
+              )
+            : await storage().transaction(saveResponse);
+    if (status !== 'saved') {
+        return {
+            ok: false,
+            status,
+            message:
+                status === 'expired'
+                    ? 'Ova anketa više nije aktivna.'
+                    : 'Anketa je već poslana.',
+        };
     }
 
     return {
@@ -1878,6 +2244,29 @@ function escapeSurveyContextSearch(value: string) {
         .replaceAll('_', '\\_');
 }
 
+export async function setSurveyResponseFollowUp(
+    surveyId: string,
+    responseId: string,
+    state: 'open' | 'done' | 'none',
+) {
+    const [row] = await storage()
+        .update(surveyResponses)
+        .set({
+            metadata:
+                state === 'none'
+                    ? sql`${surveyResponses.metadata} - 'adminFollowUp'`
+                    : sql`jsonb_set(${surveyResponses.metadata},'{adminFollowUp}',to_jsonb(${state}::text))`,
+        })
+        .where(
+            and(
+                eq(surveyResponses.surveyId, surveyId),
+                eq(surveyResponses.id, responseId),
+            ),
+        )
+        .returning({ id: surveyResponses.id });
+    return Boolean(row);
+}
+
 function surveyResponseWhere({
     filters,
     surveyId,
@@ -1899,6 +2288,24 @@ function surveyResponseWhere({
     return and(
         eq(surveyResponses.surveyId, surveyId),
         inArray(surveyResponses.versionId, versionIds),
+        filters.sendId
+            ? eq(surveyAssignments.sendId, filters.sendId)
+            : undefined,
+        filters.followUp
+            ? sql`coalesce(${surveyResponses.metadata}->>'adminFollowUp','none')=${filters.followUp}`
+            : undefined,
+        filters.hasComment
+            ? sql`exists(select 1 from ${surveyAnswers} a inner join ${surveyQuestions} q on q.id=a.question_id
+        where a.response_id=${surveyResponses.id} and not a.skipped and a.type='long_text'
+         and q.settings->>'format' is null and trim(a.text_value)<>'' and q.key<>'fulfillment')`
+            : undefined,
+        filters.score !== undefined || filters.maxScore !== undefined
+            ? sql`exists(select 1 from ${surveyAnswers} a where a.response_id=${surveyResponses.id}
+        and not a.skipped and a.numeric_value is not null
+        ${filters.questionId ? sql`and a.question_id=${filters.questionId}` : sql``}
+        ${filters.score !== undefined ? sql`and a.numeric_value=${filters.score}` : sql``}
+        ${filters.maxScore !== undefined ? sql`and a.numeric_value<=${filters.maxScore}` : sql``})`
+            : undefined,
         filters.submittedFrom
             ? gte(surveyResponses.submittedAt, filters.submittedFrom)
             : undefined,
@@ -2693,25 +3100,36 @@ export function buildNumericAggregates<
     );
 }
 
-export async function getSurveyWorkspaceAdminDetails(surveyId: string) {
+export async function getSurveyWorkspaceAdminDetails(
+    surveyId: string,
+    sendPage = 1,
+) {
     const survey = await getSurveyById(surveyId);
     if (!survey) return null;
-    const [versions, sends, assignments] = await Promise.all([
+    const [versions, sends, assignments, [total]] = await Promise.all([
         storage().query.surveyVersions.findMany({
             where: eq(surveyVersions.surveyId, surveyId),
             orderBy: desc(surveyVersions.versionNumber),
         }),
         storage().query.surveySends.findMany({
             where: eq(surveySends.surveyId, surveyId),
-            orderBy: desc(surveySends.createdAt),
+            orderBy: [desc(surveySends.createdAt), desc(surveySends.id)],
             limit: 50,
+            offset: (sendPage - 1) * 50,
         }),
         storage().query.surveyAssignments.findMany({
             where: eq(surveyAssignments.surveyId, surveyId),
             orderBy: desc(surveyAssignments.createdAt),
             limit: 50,
         }),
+        storage()
+            .select({ value: count() })
+            .from(surveySends)
+            .where(eq(surveySends.surveyId, surveyId)),
     ]);
+    const deliveryCounts = await surveyDeliveryCounts(
+        sends.map((send) => send.id),
+    );
     const questionGroups = await Promise.all(
         versions.map(async (version) => ({
             version,
@@ -2722,6 +3140,9 @@ export async function getSurveyWorkspaceAdminDetails(surveyId: string) {
         survey,
         versions,
         questionGroups,
+        sendCount: total.value,
+        sendPage,
+        deliveryCounts,
         sends,
         assignments,
     };
@@ -2740,6 +3161,85 @@ export async function getSurveyAdminDetails(surveyId: string) {
     };
 }
 
+export const deliverySatisfactionSurveyTemplate = {
+    key: DELIVERY_SATISFACTION_SURVEY_KEY,
+    title: 'Zadovoljstvo dostavom',
+    description:
+        'Kratka anketa o kvaliteti povrća, dostavi i komunikaciji Gredice tima.',
+    category: 'delivery',
+    introTitle: 'Kako su prošle dostave?',
+    introDescription:
+        'Tvoj odgovor vidi tim Gredica i povezan je s tvojim računom.',
+    thankYouTitle: 'Hvala ti na odgovoru!',
+    thankYouDescription:
+        'Tvoj odgovor pomaže da sljedeća dostava bude još bolja.',
+    metadata: {
+        source: 'typeform_replacement',
+        typeformId: DELIVERY_SATISFACTION_TYPEFORM_ID,
+        typeformUrl: DELIVERY_SATISFACTION_TYPEFORM_URL,
+    },
+    questions: [
+        {
+            key: 'vegetable_quality',
+            title: 'Kako ti se čini kvaliteta povrća?',
+            type: 'opinion_scale',
+            required: false,
+            settings: {
+                type: 'opinion_scale',
+                min: 0,
+                max: 10,
+                step: 1,
+            },
+            scoreMetadata: {
+                internalScore: true,
+                publicScore: false,
+            },
+        },
+        {
+            key: 'delivery_speed_quality',
+            title: 'Kako ocjenjuješ brzinu dostave?',
+            type: 'opinion_scale',
+            required: false,
+            settings: {
+                type: 'opinion_scale',
+                min: 0,
+                max: 10,
+                step: 1,
+            },
+            scoreMetadata: {
+                internalScore: true,
+                publicScore: false,
+            },
+        },
+        {
+            key: 'team_communication',
+            title: 'Kako ti se čini komunikacija s našim timom?',
+            type: 'opinion_scale',
+            required: false,
+            settings: {
+                type: 'opinion_scale',
+                min: 0,
+                max: 10,
+                step: 1,
+            },
+            scoreMetadata: {
+                internalScore: true,
+                publicScore: false,
+            },
+        },
+        {
+            key: 'improvement_text',
+            title: 'Što možemo bolje?',
+            type: 'long_text',
+            required: false,
+            settings: {
+                type: 'long_text',
+                maxLength: 2000,
+            },
+        },
+    ],
+} satisfies SurveyDefinitionInput;
+
 export async function seedDeliverySatisfactionSurveyDefinition({
     createdByUserId,
     publish = false,
@@ -2748,103 +3248,11 @@ export async function seedDeliverySatisfactionSurveyDefinition({
     publish?: boolean;
 } = {}) {
     const existing = await getSurveyByKey(DELIVERY_SATISFACTION_SURVEY_KEY);
-    if (existing) {
-        if (publish && existing.activeVersionId) {
-            const activeVersion = await getSurveyVersion(
-                existing.activeVersionId,
-            );
-            if (activeVersion?.status === 'draft') {
-                await publishSurveyVersion({
-                    surveyId: existing.id,
-                    versionId: activeVersion.id,
-                });
-            }
-        }
-        return existing;
-    }
+    if (existing) return existing;
 
     const { surveyId, versionId } = await createSurveyDefinition({
-        key: DELIVERY_SATISFACTION_SURVEY_KEY,
-        title: 'Zadovoljstvo dostavom',
-        description:
-            'Kratka anketa o kvaliteti povrća, dostavi i komunikaciji Gredice tima.',
-        category: 'delivery',
-        introTitle: 'Anketa zadovoljstva',
-        introDescription:
-            'Anketa je o zadovoljstvu dostavom povrća iz digitalnog vrta. Odgovori su povezani s dostavnim razdobljem kako bismo mogli bolje razumjeti povratnu informaciju.',
-        thankYouTitle: 'Hvala ti na odgovoru!',
-        thankYouDescription:
-            'Tvoj odgovor pomaže da sljedeća dostava bude još bolja.',
+        ...deliverySatisfactionSurveyTemplate,
         createdByUserId,
-        metadata: {
-            source: 'typeform_replacement',
-            typeformId: DELIVERY_SATISFACTION_TYPEFORM_ID,
-            typeformUrl: DELIVERY_SATISFACTION_TYPEFORM_URL,
-        },
-        questions: [
-            {
-                key: 'vegetable_quality',
-                title: 'Kako ti se čini kvaliteta povrća?',
-                description:
-                    'Ocijeni kvalitetu povrća/biljaka koje je stiglo u tvoje ruke.',
-                type: 'opinion_scale',
-                required: false,
-                settings: {
-                    type: 'opinion_scale',
-                    min: 0,
-                    max: 10,
-                    step: 1,
-                },
-                scoreMetadata: {
-                    internalScore: true,
-                    publicScore: false,
-                },
-            },
-            {
-                key: 'delivery_speed_quality',
-                title: 'Ocijena za brzinu i kvalitetu dostave?',
-                type: 'opinion_scale',
-                required: false,
-                settings: {
-                    type: 'opinion_scale',
-                    min: 0,
-                    max: 10,
-                    step: 1,
-                },
-                scoreMetadata: {
-                    internalScore: true,
-                    publicScore: false,
-                },
-            },
-            {
-                key: 'team_communication',
-                title: 'Kako ti se čini komunikacija s našim timom?',
-                type: 'opinion_scale',
-                required: false,
-                settings: {
-                    type: 'opinion_scale',
-                    min: 0,
-                    max: 10,
-                    step: 1,
-                },
-                scoreMetadata: {
-                    internalScore: true,
-                    publicScore: false,
-                },
-            },
-            {
-                key: 'improvement_text',
-                title: 'Što možemo bolje?',
-                description:
-                    'Možeš nam dati par savjeta i ideja da iduća dostava bude još bolja!',
-                type: 'long_text',
-                required: false,
-                settings: {
-                    type: 'long_text',
-                    maxLength: 2000,
-                },
-            },
-        ],
     });
 
     if (publish) {
@@ -2862,32 +3270,16 @@ export async function ensureDeliverySatisfactionSurveyPublished() {
     const seeded = await seedDeliverySatisfactionSurveyDefinition({
         publish: true,
     });
-    if (seeded.activeVersionId && seeded.status === 'published') {
+    if (seeded.status !== 'published' || seeded.metadata.paused === true)
+        return null;
+    if (seeded.activeVersionId) {
         const version = await getSurveyVersion(seeded.activeVersionId);
         if (version?.status === 'published') {
             return { survey: seeded, version };
         }
     }
 
-    const draftVersion = await storage().query.surveyVersions.findFirst({
-        where: eq(surveyVersions.surveyId, seeded.id),
-        orderBy: desc(surveyVersions.versionNumber),
-    });
-    if (!draftVersion) {
-        throw new Error('Delivery satisfaction survey has no version');
-    }
-    await publishSurveyVersion({
-        surveyId: seeded.id,
-        versionId: draftVersion.id,
-    });
-    const published = await getSurveyById(seeded.id);
-    const version = published?.activeVersionId
-        ? await getSurveyVersion(published.activeVersionId)
-        : null;
-    if (!published || !version) {
-        throw new Error('Delivery satisfaction survey could not be published');
-    }
-    return { survey: published, version };
+    return null;
 }
 
 export async function findDeliverySatisfactionAssignment({
@@ -2903,7 +3295,7 @@ export async function findDeliverySatisfactionAssignment({
     if (!published) return null;
     return await storage().query.surveyAssignments.findFirst({
         where: and(
-            eq(surveyAssignments.versionId, published.version.id),
+            eq(surveyAssignments.surveyId, published.survey.id),
             eq(surveyAssignments.targetKey, targetKey({ accountId })),
             eq(
                 surveyAssignments.contextKey,
@@ -2917,24 +3309,3 @@ export type SurveyUserRecord = Pick<
     typeof users.$inferSelect,
     'displayName' | 'id' | 'userName'
 >;
-
-export async function listSurveyTargetUsers() {
-    const rows = await storage()
-        .select({
-            id: users.id,
-            userName: users.userName,
-            displayName: users.displayName,
-            accountId: accountUsers.accountId,
-        })
-        .from(accountUsers)
-        .innerJoin(accounts, eq(accountUsers.accountId, accounts.id))
-        .innerJoin(users, eq(accountUsers.userId, users.id))
-        .orderBy(asc(accountUsers.createdAt));
-
-    return rows.map((row) => ({
-        id: row.id,
-        userName: row.userName,
-        displayName: row.displayName,
-        accountId: row.accountId,
-    }));
-}

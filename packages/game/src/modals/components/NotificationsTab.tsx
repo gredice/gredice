@@ -53,6 +53,7 @@ import {
     gameSettingsLabelClassName,
     gameSettingsRuleClassName,
 } from '../../shared-ui/game-pieces/gameSettingsClassNames';
+import { SurveyInbox } from './SurveyInbox';
 import { WhatsNewNotificationToggle } from './WhatsNewNotificationToggle';
 
 type ApiClient = ReturnType<typeof clientAuthenticated>;
@@ -763,6 +764,7 @@ export function NotificationsTab({
                             </GameCandyButton>
                         </div>
                         <GameSettingsCard className="max-h-[calc(100dvh-18rem)] overflow-y-auto p-0 md:max-h-[calc(100dvh-24rem)]">
+                            <SurveyInbox />
                             <NotificationList
                                 read={notificationsFilter === 'all'}
                             />

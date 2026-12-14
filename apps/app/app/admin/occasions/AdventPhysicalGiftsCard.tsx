@@ -1,4 +1,7 @@
-import type { getAdventPhysicalGifts } from '@gredice/storage';
+import type {
+    getAdventGiftSurveyReplies,
+    getAdventPhysicalGifts,
+} from '@gredice/storage';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Chip } from '@gredice/ui/Chip';
@@ -19,9 +22,12 @@ const dateFormat = new Intl.DateTimeFormat('hr-HR', {
 
 export function AdventPhysicalGiftsCard({
     gifts,
+    replies,
 }: {
+    replies: Awaited<ReturnType<typeof getAdventGiftSurveyReplies>>;
     gifts: Awaited<ReturnType<typeof getAdventPhysicalGifts>>;
 }) {
+    const byAccount = new Map(replies.map((r) => [r.accountId, r]));
     return (
         <Card>
             <Stack spacing={4}>
@@ -39,51 +45,72 @@ export function AdventPhysicalGiftsCard({
                     </Typography>
                 ) : (
                     <ul className="divide-y border-t">
-                        {gifts.map(({ accountId, earnedAt, fulfilledAt }) => (
-                            <li
-                                key={accountId}
-                                className="flex flex-wrap items-center justify-between gap-3 py-3"
-                            >
-                                <Stack spacing={1}>
-                                    <Link
-                                        href={KnownPages.Account(accountId)}
-                                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                                    >
-                                        {accountId}
-                                    </Link>
-                                    <Typography level="body2">
-                                        Ostvareno {dateFormat.format(earnedAt)}
-                                    </Typography>
-                                </Stack>
-                                {fulfilledAt ? (
-                                    <Chip size="sm" color="success">
-                                        Isporučeno{' '}
-                                        {dateFormat.format(fulfilledAt)}
-                                    </Chip>
-                                ) : (
-                                    <ModalConfirm
-                                        title="Potvrda isporuke"
-                                        header="Je li adventski poklon isporučen?"
-                                        confirmLabel="Označi isporučeno"
-                                        onConfirm={markAdvent2026GiftFulfilled.bind(
-                                            null,
-                                            accountId,
-                                        )}
-                                        trigger={
-                                            <Button
-                                                size="sm"
-                                                variant="outlined"
-                                            >
-                                                Evidentiraj isporuku
-                                            </Button>
-                                        }
-                                    >
-                                        Potvrdi samo ako je račun već primio
-                                        fizički poklon.
-                                    </ModalConfirm>
-                                )}
-                            </li>
-                        ))}
+                        {gifts.map(({ accountId, earnedAt, fulfilledAt }) => {
+                            const reply = byAccount.get(accountId);
+                            return (
+                                <li
+                                    key={accountId}
+                                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                                >
+                                    <Stack spacing={1}>
+                                        <Link
+                                            href={KnownPages.Account(accountId)}
+                                            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                                        >
+                                            {accountId}
+                                        </Link>
+                                        <Typography level="body2">
+                                            Ostvareno{' '}
+                                            {dateFormat.format(earnedAt)}
+                                        </Typography>
+                                        {!fulfilledAt &&
+                                            (reply ? (
+                                                <Link
+                                                    className="text-sm underline"
+                                                    href={KnownPages.SurveyResponse(
+                                                        reply.surveyId,
+                                                        reply.responseId,
+                                                    )}
+                                                >
+                                                    {reply.method ??
+                                                        'Pregledaj odgovor'}
+                                                </Link>
+                                            ) : (
+                                                <span className="text-sm text-muted-foreground">
+                                                    Čeka odgovor
+                                                </span>
+                                            ))}
+                                    </Stack>
+                                    {fulfilledAt ? (
+                                        <Chip size="sm" color="success">
+                                            Isporučeno{' '}
+                                            {dateFormat.format(fulfilledAt)}
+                                        </Chip>
+                                    ) : (
+                                        <ModalConfirm
+                                            title="Potvrda isporuke"
+                                            header="Je li adventski poklon isporučen?"
+                                            confirmLabel="Označi isporučeno"
+                                            onConfirm={markAdvent2026GiftFulfilled.bind(
+                                                null,
+                                                accountId,
+                                            )}
+                                            trigger={
+                                                <Button
+                                                    size="sm"
+                                                    variant="outlined"
+                                                >
+                                                    Evidentiraj isporuku
+                                                </Button>
+                                            }
+                                        >
+                                            Potvrdi samo ako je račun već primio
+                                            fizički poklon.
+                                        </ModalConfirm>
+                                    )}
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
             </Stack>

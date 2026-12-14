@@ -65,6 +65,8 @@ export const config: PlaywrightTestConfig = {
                             (source === './actions' ||
                                 source === './preview') &&
                             [
+                                '/SurveyDefinitionForm.tsx',
+                                '/SurveySendPanel.tsx',
                                 '/DeliveryGroupReviewModal.tsx',
                                 '/NotificationComposerClient.tsx',
                                 '/EmailSendForm.tsx',

@@ -1,17 +1,25 @@
 'use client';
 
+import {
+    isChoiceFormat,
+    isSurveyTextFormat,
+    surveyFormatLabels,
+} from '@gredice/js/surveys';
 import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
 import { Input } from '@gredice/ui/Input';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { useActionState, useMemo, useState } from 'react';
+import { KnownPages } from '../../../src/KnownPages';
 import {
     createSurveyDefinitionAction,
     createSurveyDraftVersionAction,
     type SurveyActionState,
     updateSurveyDraftVersionAction,
 } from './actions';
+import { SurveyConditionEditor } from './SurveyConditionEditor';
+import { SurveyDraftPreview } from './SurveyDraftPreview';
 import { SurveyTextAreaField } from './SurveyTextAreaField';
 import {
     createSurveyQuestionFormState,
@@ -81,7 +89,9 @@ export function SurveyDefinitionForm({
     surveyId?: string;
     versionId?: string;
 }) {
-    const values = initialValues ?? emptySurveyDefinitionFormValues();
+    const [values, setValues] = useState(
+        () => initialValues ?? emptySurveyDefinitionFormValues(),
+    );
     const [questions, setQuestions] = useState<SurveyQuestionFormState[]>(() =>
         values.questions.map((question) => ({ ...question })),
     );
@@ -174,10 +184,14 @@ export function SurveyDefinitionForm({
             ) : null}
             <input name="questionsJson" type="hidden" value={questionsJson} />
 
+            <SurveyDraftPreview values={{ ...values, questions }} />
             <div className="grid gap-3 md:grid-cols-2">
                 {mode === 'create-survey' ? (
                     <Input
-                        defaultValue={values.key}
+                        value={values.key}
+                        onChange={(event) =>
+                            setValues({ ...values, key: event.target.value })
+                        }
                         fullWidth
                         label="Ključ ankete"
                         name="key"
@@ -186,7 +200,10 @@ export function SurveyDefinitionForm({
                     />
                 ) : null}
                 <Input
-                    defaultValue={values.title}
+                    value={values.title}
+                    onChange={(event) =>
+                        setValues({ ...values, title: event.target.value })
+                    }
                     fullWidth
                     label="Naziv"
                     name="title"
@@ -194,21 +211,36 @@ export function SurveyDefinitionForm({
                 />
                 {mode === 'create-survey' ? (
                     <Input
-                        defaultValue={values.category}
+                        value={values.category}
+                        onChange={(event) =>
+                            setValues({
+                                ...values,
+                                category: event.target.value,
+                            })
+                        }
                         fullWidth
                         label="Kategorija"
                         name="category"
                     />
                 ) : null}
                 <Input
-                    defaultValue={values.introTitle}
+                    value={values.introTitle}
+                    onChange={(event) =>
+                        setValues({ ...values, introTitle: event.target.value })
+                    }
                     fullWidth
                     label="Naslov uvoda"
                     name="introTitle"
                     placeholder="Anketa zadovoljstva"
                 />
                 <Input
-                    defaultValue={values.thankYouTitle}
+                    value={values.thankYouTitle}
+                    onChange={(event) =>
+                        setValues({
+                            ...values,
+                            thankYouTitle: event.target.value,
+                        })
+                    }
                     fullWidth
                     label="Naslov zahvale"
                     name="thankYouTitle"
@@ -217,17 +249,26 @@ export function SurveyDefinitionForm({
             </div>
 
             <SurveyTextAreaField
-                defaultValue={values.description}
+                value={values.description}
+                onChange={(value) =>
+                    setValues({ ...values, description: value })
+                }
                 label="Opis"
                 name="description"
             />
             <SurveyTextAreaField
-                defaultValue={values.introDescription}
+                value={values.introDescription}
+                onChange={(value) =>
+                    setValues({ ...values, introDescription: value })
+                }
                 label="Uvodni tekst"
                 name="introDescription"
             />
             <SurveyTextAreaField
-                defaultValue={values.thankYouDescription}
+                value={values.thankYouDescription}
+                onChange={(value) =>
+                    setValues({ ...values, thankYouDescription: value })
+                }
                 label="Tekst zahvale"
                 name="thankYouDescription"
             />
@@ -320,31 +361,49 @@ export function SurveyDefinitionForm({
                         </div>
 
                         <div className="grid gap-3 md:grid-cols-2">
-                            <Input
-                                fullWidth
-                                label="Ključ pitanja"
-                                value={question.key}
-                                onChange={(event) =>
-                                    updateQuestion(index, {
-                                        key: event.target.value,
-                                    })
-                                }
-                            />
+                            <details>
+                                <summary className="cursor-pointer text-sm">
+                                    Napredno · ključ pitanja
+                                </summary>
+                                <Input
+                                    fullWidth
+                                    label="Ključ pitanja"
+                                    value={question.key}
+                                    onChange={(event) =>
+                                        updateQuestion(index, {
+                                            key: event.target.value,
+                                        })
+                                    }
+                                />
+                            </details>
                             <label className="space-y-1">
                                 <span className="block text-sm font-medium text-foreground">
                                     Tip
                                 </span>
                                 <select
                                     className="h-10 w-full rounded-md border bg-field px-3 text-sm outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30"
-                                    value={question.type}
-                                    onChange={(event) =>
+                                    value={
+                                        question.type === 'long_text'
+                                            ? (question.format ?? 'long_text')
+                                            : question.type
+                                    }
+                                    onChange={(event) => {
+                                        const format = event.target.value;
+                                        const textFormat = isSurveyTextFormat(
+                                            format,
+                                        )
+                                            ? format
+                                            : undefined;
                                         changeQuestionType(
                                             index,
-                                            questionTypeFromValue(
-                                                event.target.value,
-                                            ),
-                                        )
-                                    }
+                                            textFormat
+                                                ? 'long_text'
+                                                : questionTypeFromValue(format),
+                                        );
+                                        updateQuestion(index, {
+                                            format: textFormat,
+                                        });
+                                    }}
                                 >
                                     <option value="opinion_scale">
                                         Brojčana skala
@@ -352,6 +411,13 @@ export function SurveyDefinitionForm({
                                     <option value="long_text">
                                         Dugi tekst
                                     </option>
+                                    {Object.entries(surveyFormatLabels).map(
+                                        ([format, label]) => (
+                                            <option key={format} value={format}>
+                                                {label}
+                                            </option>
+                                        ),
+                                    )}
                                     <option value="contact_info">
                                         Kontakt podaci
                                     </option>
@@ -390,55 +456,61 @@ export function SurveyDefinitionForm({
                                 }
                             />
                             {question.type === 'opinion_scale' ? (
-                                <>
-                                    <Checkbox
-                                        checked={
-                                            question.scoreMetadata
-                                                ?.internalScore ?? false
-                                        }
-                                        label="Interni skor"
-                                        onCheckedChange={(checked) =>
-                                            updateQuestion(index, {
-                                                scoreMetadata: {
-                                                    ...question.scoreMetadata,
-                                                    internalScore:
-                                                        checked === true,
-                                                },
-                                            })
-                                        }
-                                    />
-                                    <Checkbox
-                                        checked={
-                                            question.scoreMetadata
-                                                ?.publicScore ?? false
-                                        }
-                                        label="Javni skor"
-                                        onCheckedChange={(checked) =>
-                                            updateQuestion(index, {
-                                                scoreMetadata: {
-                                                    ...question.scoreMetadata,
-                                                    publicScore:
-                                                        checked === true,
-                                                },
-                                            })
-                                        }
-                                    />
-                                    <Checkbox
-                                        checked={
-                                            question.scoreMetadata?.npsLike ??
-                                            false
-                                        }
-                                        label="NPS način"
-                                        onCheckedChange={(checked) =>
-                                            updateQuestion(index, {
-                                                scoreMetadata: {
-                                                    ...question.scoreMetadata,
-                                                    npsLike: checked === true,
-                                                },
-                                            })
-                                        }
-                                    />
-                                </>
+                                <details>
+                                    <summary className="cursor-pointer text-sm">
+                                        Napredno · bodovanje
+                                    </summary>
+                                    <div className="flex flex-wrap gap-2 py-2">
+                                        <Checkbox
+                                            checked={
+                                                question.scoreMetadata
+                                                    ?.internalScore ?? false
+                                            }
+                                            label="Interni skor"
+                                            onCheckedChange={(checked) =>
+                                                updateQuestion(index, {
+                                                    scoreMetadata: {
+                                                        ...question.scoreMetadata,
+                                                        internalScore:
+                                                            checked === true,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                        <Checkbox
+                                            checked={
+                                                question.scoreMetadata
+                                                    ?.publicScore ?? false
+                                            }
+                                            label="Javni skor"
+                                            onCheckedChange={(checked) =>
+                                                updateQuestion(index, {
+                                                    scoreMetadata: {
+                                                        ...question.scoreMetadata,
+                                                        publicScore:
+                                                            checked === true,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                        <Checkbox
+                                            checked={
+                                                question.scoreMetadata
+                                                    ?.npsLike ?? false
+                                            }
+                                            label="NPS način"
+                                            onCheckedChange={(checked) =>
+                                                updateQuestion(index, {
+                                                    scoreMetadata: {
+                                                        ...question.scoreMetadata,
+                                                        npsLike:
+                                                            checked === true,
+                                                    },
+                                                })
+                                            }
+                                        />
+                                    </div>
+                                </details>
                             ) : null}
                         </div>
 
@@ -510,7 +582,39 @@ export function SurveyDefinitionForm({
                             </div>
                         ) : null}
 
-                        {question.type === 'long_text' ? (
+                        <SurveyConditionEditor
+                            previous={questions.slice(0, index)}
+                            condition={question.showWhen}
+                            onChange={(showWhen) =>
+                                updateQuestion(index, { showWhen })
+                            }
+                        />
+                        {question.type === 'long_text' &&
+                            isChoiceFormat(question.format) && (
+                                <div className="mt-3">
+                                    <label className="text-sm">
+                                        Mogućnosti (svaka u svoj redak)
+                                        <textarea
+                                            className="mt-1 w-full rounded-md border bg-field p-2"
+                                            rows={4}
+                                            value={
+                                                question.options?.join('\n') ??
+                                                ''
+                                            }
+                                            onChange={(e) =>
+                                                updateQuestion(index, {
+                                                    options:
+                                                        e.target.value.split(
+                                                            '\n',
+                                                        ),
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                </div>
+                            )}
+                        {question.type === 'long_text' &&
+                        !isChoiceFormat(question.format) ? (
                             <div className="mt-3 grid gap-3 sm:grid-cols-2">
                                 <Input
                                     fullWidth
@@ -543,6 +647,23 @@ export function SurveyDefinitionForm({
 
                         {question.type === 'contact_info' ? (
                             <div className="mt-3 space-y-3">
+                                {!question.contactFields.length && (
+                                    <p
+                                        role="alert"
+                                        className="text-sm text-destructive"
+                                    >
+                                        Odaberi barem jedno kontaktno polje.
+                                    </p>
+                                )}
+                                <Checkbox
+                                    label="Traži sva odabrana polja"
+                                    checked={question.requireAll ?? false}
+                                    onCheckedChange={(v) =>
+                                        updateQuestion(index, {
+                                            requireAll: v === true,
+                                        })
+                                    }
+                                />
                                 <div className="flex flex-wrap gap-4">
                                     {(
                                         [
@@ -606,7 +727,28 @@ export function SurveyDefinitionForm({
                 </Typography>
             ) : null}
 
-            <Button type="submit" disabled={pending}>
+            {state.success && state.surveyId && state.versionId && (
+                <Button
+                    href={KnownPages.SurveyDesignEdit(
+                        state.surveyId,
+                        state.versionId,
+                    )}
+                    variant="outlined"
+                >
+                    Otvori spremljeni nacrt
+                </Button>
+            )}
+            <Button
+                type="submit"
+                disabled={
+                    pending ||
+                    questions.some(
+                        (q) =>
+                            q.type === 'contact_info' &&
+                            !q.contactFields.length,
+                    )
+                }
+            >
                 {pending
                     ? 'Spremanje...'
                     : mode === 'create-survey'

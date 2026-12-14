@@ -78,3 +78,46 @@ export async function previewEmail(message: string) {
     paragraph.textContent = message;
     return paragraph.outerHTML;
 }
+
+export async function createSurveyDefinitionAction() {
+    return { success: false, message: 'Nacrt nije spremljen.' };
+}
+export const createSurveyDraftVersionAction = createSurveyDefinitionAction;
+export const updateSurveyDraftVersionAction = createSurveyDefinitionAction;
+
+export async function searchSurveyAudienceAction() {
+    return [
+        {
+            accountId: 'racun-1',
+            userId: 'korisnik-1',
+            displayName: 'Ana Primjer',
+        },
+    ];
+}
+
+export async function previewSurveyAudienceAction(data: FormData) {
+    return {
+        success: true,
+        preview: {
+            targetCount: 1,
+            userCount: 2,
+            accountCount: 1,
+            duplicateCount: 0,
+            notificationCount: data.has('inApp') ? 1 : 0,
+            emailCount: data.has('email') ? 2 : 0,
+            sample: ['racun-1'],
+            id: 'preview-id',
+            fingerprint: 'preview',
+        },
+    };
+}
+
+export async function sendSurveyAction(data: FormData) {
+    const confirmed =
+        data.get('requestId') === 'preview-id' &&
+        data.get('fingerprint') === 'preview';
+    return {
+        success: confirmed,
+        message: confirmed ? 'Potvrđeno slanje.' : 'Nedostaje potvrda.',
+    };
+}
