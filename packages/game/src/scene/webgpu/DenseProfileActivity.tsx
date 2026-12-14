@@ -9,7 +9,7 @@ import {
     createButterflyHabitats,
 } from '../../entities/butterflies/Butterflies';
 import { createButterflySpawnDescriptor } from '../../entities/butterflies/butterflyBehavior';
-import { useMeadowEnabled } from '../../entities/groundDecorations/useMeadowEnabled';
+import { useMeadowEnabled } from '../../entities/groundDecorations/terrainFeatures';
 import {
     computePollinatorHabitatCenter,
     type PollinatorGarden,

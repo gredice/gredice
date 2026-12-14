@@ -1172,7 +1172,7 @@ test('in-place bounces keep the entity mounted while a drop remounts it', () => 
     }
 });
 
-test('grass comparison stays in the current runtime and resets to the supplied flag', () => {
+test('terrain comparison stays in the current runtime and resets to the supplied flag', () => {
     const options = {
         appBaseUrl: '',
         isMock: true,
@@ -1181,11 +1181,14 @@ test('grass comparison stays in the current runtime and resets to the supplied f
     const a = createGameState(options);
     const b = createGameState(options);
     try {
-        assert.equal(a.getState().meadowDebugOverride, undefined);
+        assert.equal(a.getState().terrainDebugOverrides.meadow, undefined);
+        a.getState().setTerrainDebugOverride('stone', true);
         for (const enabled of [true, false, undefined]) {
-            a.getState().setMeadowDebugOverride(enabled);
-            assert.equal(a.getState().meadowDebugOverride, enabled);
-            assert.equal(b.getState().meadowDebugOverride, undefined);
+            a.getState().setTerrainDebugOverride('meadow', enabled);
+            assert.equal(a.getState().terrainDebugOverrides.meadow, enabled);
+            assert.equal(b.getState().terrainDebugOverrides.meadow, undefined);
+            assert.equal(a.getState().terrainDebugOverrides.stone, true);
+            assert.equal(b.getState().terrainDebugOverrides.stone, undefined);
         }
     } finally {
         a.getState().audio.dispose();

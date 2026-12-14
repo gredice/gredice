@@ -123,17 +123,49 @@ describe('resolveGameProfileGardenAvatar', () => {
 });
 
 describe('resolveGameProfileFlags', () => {
+    const terrainOff = {
+        enableGardenSwampDetailsFlag: false,
+        enableGardenSandDetailsFlag: false,
+        enableGardenSoilDetailsFlag: false,
+        enableGardenStoneDetailsFlag: false,
+    };
+    it('opts into each terrain surface independently using only 1', () => {
+        for (const [key, flag] of [
+            ['swamp', 'enableGardenSwampDetailsFlag'],
+            ['sand', 'enableGardenSandDetailsFlag'],
+            ['soil', 'enableGardenSoilDetailsFlag'],
+            ['stone', 'enableGardenStoneDetailsFlag'],
+        ]) {
+            for (const value of ['0', '1', 'true']) {
+                assert.deepEqual(
+                    resolveGameProfileFlags(
+                        undefined,
+                        undefined,
+                        true,
+                        undefined,
+                        { [key]: value },
+                    ),
+                    {
+                        ...resolveGameProfileFlags(undefined),
+                        [flag]: value === '1',
+                    },
+                );
+            }
+        }
+    });
     it('defaults production-profile weather surfaces to the integrated path', () => {
         assert.deepEqual(resolveGameProfileFlags(undefined), {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: false,
             enableGardenMeadowFlag: false,
+            ...terrainOff,
             enableIntegratedWeatherSurfacesFlag: true,
         });
         assert.deepEqual(resolveGameProfileFlags('integrated'), {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: false,
             enableGardenMeadowFlag: false,
+            ...terrainOff,
             enableIntegratedWeatherSurfacesFlag: true,
         });
     });
@@ -143,6 +175,7 @@ describe('resolveGameProfileFlags', () => {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: false,
             enableGardenMeadowFlag: false,
+            ...terrainOff,
             enableIntegratedWeatherSurfacesFlag: false,
         });
     });
@@ -152,6 +185,7 @@ describe('resolveGameProfileFlags', () => {
             enableDebugHudFlag: true,
             enableGardenAvatarFlag: true,
             enableGardenMeadowFlag: false,
+            ...terrainOff,
             enableIntegratedWeatherSurfacesFlag: true,
         });
     });
@@ -161,6 +195,7 @@ describe('resolveGameProfileFlags', () => {
             enableDebugHudFlag: false,
             enableGardenAvatarFlag: false,
             enableGardenMeadowFlag: false,
+            ...terrainOff,
             enableIntegratedWeatherSurfacesFlag: true,
         });
     });

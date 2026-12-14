@@ -26,6 +26,7 @@ import {
     defaultGardenAvatarCameraZoom,
     scaleGardenAvatarCameraZoom,
 } from './entities/avatar/gardenAvatarCameraZoom';
+import type { TerrainFeature } from './entities/groundDecorations/terrainFeatures';
 import type { PackLayoutPreviewSelection } from './packLayouts/packLayoutPreviewState';
 import { type AutumnState, getAutumnState } from './scene/autumnState';
 import {
@@ -75,6 +76,7 @@ export type MockGardenProfile =
     | 'default'
     | 'dense'
     | 'dense-autumn'
+    | 'terrain'
     | 'fauna-heavy'
     | 'high-target'
     | 'operation-rewards'
@@ -650,8 +652,11 @@ export type GameState = {
     setGardenAvatarCollisionDebugVisible: (visible: boolean) => void;
     entityRenderModeDebugVisible: boolean;
     setEntityRenderModeDebugVisible: (visible: boolean) => void;
-    meadowDebugOverride: boolean | undefined;
-    setMeadowDebugOverride: (enabled: boolean | undefined) => void;
+    terrainDebugOverrides: Partial<Record<TerrainFeature, boolean>>;
+    setTerrainDebugOverride: (
+        feature: TerrainFeature,
+        enabled: boolean | undefined,
+    ) => void;
     modelLodDebugVisible: boolean;
     setModelLodDebugVisible: (visible: boolean) => void;
     wireframeDebugVisible: boolean;
@@ -1421,9 +1426,14 @@ export function createGameState({
         entityRenderModeDebugVisible: false,
         setEntityRenderModeDebugVisible: (entityRenderModeDebugVisible) =>
             set({ entityRenderModeDebugVisible }),
-        meadowDebugOverride: undefined,
-        setMeadowDebugOverride: (meadowDebugOverride) =>
-            set({ meadowDebugOverride }),
+        terrainDebugOverrides: {},
+        setTerrainDebugOverride: (feature, enabled) =>
+            set(({ terrainDebugOverrides }) => ({
+                terrainDebugOverrides: {
+                    ...terrainDebugOverrides,
+                    [feature]: enabled,
+                },
+            })),
         modelLodDebugVisible: false,
         setModelLodDebugVisible: (modelLodDebugVisible) =>
             set({ modelLodDebugVisible }),

@@ -7,6 +7,10 @@ export interface GameFeatureFlags {
     enableAdventCalendarRedesignFlag?: boolean;
     enableGardenAvatarFlag?: boolean;
     enableGardenMeadowFlag?: boolean;
+    enableGardenSwampDetailsFlag?: boolean;
+    enableGardenSandDetailsFlag?: boolean;
+    enableGardenSoilDetailsFlag?: boolean;
+    enableGardenStoneDetailsFlag?: boolean;
     enableGardenWebGpuFlag?: boolean;
     enableDebugHudFlag?: boolean;
     enableRaisedBedWateringFlag?: boolean;

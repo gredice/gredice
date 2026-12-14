@@ -716,6 +716,72 @@ function addOperationRewardDebugRaisedBed({
     });
 }
 
+// Separate fixture so the dense performance baseline stays comparable.
+// The two banks meet at the centre, with a path running behind them.
+function terrainMockGarden(): CurrentGarden {
+    const rows = [
+        'ggggggggggg',
+        'ggggggggggg',
+        'ggdddgkkpgg',
+        'gdddggkkpgg',
+        'gtttttqqpgg',
+        'ggmmggsssgg',
+        'gmmmmsssssg',
+        'gwwwmssbbsg',
+        'gwwwwwbbbbg',
+        'ggwwwgbbbgg',
+        'ggggggggggg',
+    ];
+    const ground: Record<string, string> = {
+        g: 'Block_Grass',
+        d: 'Block_Dry_Ground',
+        t: 'Block_Ground',
+        k: 'Block_Stone',
+        p: 'Block_Polished_Stone',
+        q: 'Block_Gravel',
+        m: 'Block_Swamp_Ground',
+        w: 'Block_Swamp_Water',
+        s: 'Block_Sand',
+        b: 'Block_Water',
+    };
+    const props = new Map([
+        ['-4:-3', 'Tree'],
+        ['-4:-2', 'Bush'],
+        ['-3:-4', 'Sunflower'],
+        ['3:-4', 'Tree'],
+        ['4:-3', 'Bush'],
+        ['0:-2', 'Sunflower'],
+        ['4:0', 'StoneMedium'],
+        ['-5:1', 'Bush'],
+        ['0:4', 'Bush'],
+    ]);
+    const stacks = rows.flatMap((row, i) =>
+        Array.from(row, (symbol, j) => {
+            const x = j - 5,
+                z = i - 5,
+                key = `${x}:${z}`;
+            const blocks = [
+                { id: `terrain:${key}`, name: ground[symbol], rotation: 0 },
+            ];
+            const prop = props.get(key);
+            if (prop)
+                blocks.push({ id: `prop:${key}`, name: prop, rotation: 0 });
+            return { position: createGardenPosition(x, 0, z), blocks };
+        }),
+    );
+    return {
+        id: 99991,
+        name: 'Profile terrain garden',
+        isSandbox: false,
+        isPublic: false,
+        backgroundPalette: defaultGameBackgroundPaletteKey,
+        homeCamera: null,
+        stacks,
+        location: { lat: 45.739, lon: 16.572 },
+        raisedBeds: [],
+    };
+}
+
 function denseMockGarden(
     winterMode: WinterMode,
     profile: Extract<
@@ -975,6 +1041,7 @@ export function createMockGarden(
         return operationRewardDebugMockGarden(winterMode);
     }
 
+    if (profile === 'terrain') return terrainMockGarden();
     if (profile === faunaHeavyMockGardenProfile) {
         return faunaHeavyMockGarden();
     }

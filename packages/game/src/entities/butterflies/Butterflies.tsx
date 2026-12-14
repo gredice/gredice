@@ -39,7 +39,7 @@ import {
 import { useFaunaActorCulling } from '../animals/useFaunaActorCulling';
 import { getBeeHabitatGroups } from '../bees/beeBehavior';
 import { getGrassFlowerDensity } from '../groundDecorations/groundDecorationConfig';
-import { useMeadowEnabled } from '../groundDecorations/useMeadowEnabled';
+import { useMeadowEnabled } from '../groundDecorations/terrainFeatures';
 import {
     computePollinatorHabitatCenter,
     createAllPollinatorFlowerTargets,

@@ -102,3 +102,44 @@ export const enableGardenMeadowFlag = flag<boolean>({
     defaultValue: false,
     options: booleanFlagOptions,
 });
+
+export const enableGardenSwampDetailsFlag = flag<boolean>({
+    key: 'enableGardenSwampDetails',
+    description: 'Rogoz, mahovina i lopoči uz močvarnu obalu u 3D vrtu.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
+export const enableGardenSandDetailsFlag = flag<boolean>({
+    key: 'enableGardenSandDetails',
+    description: 'Valovi u pijesku, suhe travke i školjke u 3D vrtu.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
+export const enableGardenSoilDetailsFlag = flag<boolean>({
+    key: 'enableGardenSoilDetails',
+    description: 'Grumeni zemlje uz staze i pukotine na suhom tlu u 3D vrtu.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
+export const enableGardenStoneDetailsFlag = flag<boolean>({
+    key: 'enableGardenStoneDetails',
+    description:
+        'Mahovina u spojevima kamena i kamenčići uz rub šljunka u 3D vrtu.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});

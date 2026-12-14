@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Vector3 } from 'three';
+import { getLocalSandboxBlockData } from '../../localSandboxBlockData';
+import type { Stack } from '../../types/Stack';
+import { terrainTopY } from '../terrainRim/terrainShapes';
+import { detailShapes } from './terrainDetailShapes';
+import { sameDetailTiles, terrainDetailChunks } from './terrainDetailTiles';
+import { createMarkGeometry } from './terrainMarks';
+
+const blocks = getLocalSandboxBlockData();
+const all = { meadow: true, swamp: true, sand: true, soil: true, stone: true };
+function stack(x: number, z: number, ...names: string[]): Stack {
+    return {
+        position: new Vector3(x, 0, z),
+        blocks: names.map((name, i) => ({
+            name,
+            id: `${x}:${z}:${i}`,
+            rotation: 0,
+        })),
+    };
+}
+function tiles(stacks: Stack[], settings = all) {
+    return [
+        ...terrainDetailChunks(
+            stacks,
+            blocks,
+            settings,
+            [],
+            new Set(),
+        ).values(),
+    ].flat();
+}
+
+test('each switch adds only its own exposed surfaces, with clean stairs, paving, snow and ice', () => {
+    const columns = [
+        'Block_Swamp_Ground',
+        'Block_Swamp_Water',
+        'Block_Water',
+        'Block_Sand',
+        'Block_Ground',
+        'Block_Dry_Ground',
+        'Block_Stone',
+        'Block_Gravel',
+        'Block_Stone_Stairs',
+        'Block_Polished_Stone',
+        'Block_Snow',
+        'Block_Ice',
+        'Block_Grass',
+    ].map((name, x) => stack(x, 0, name));
+    const baseline = tiles(columns);
+    assert.deepEqual(
+        baseline.map((t) => t.surface),
+        [
+            'swampDirt',
+            'swampWater',
+            'sand',
+            'dirt',
+            'dryDirt',
+            'stone',
+            'gravel',
+        ],
+    );
+    for (const key of ['swamp', 'sand', 'soil', 'stone', 'meadow'] as const) {
+        assert.deepEqual(
+            tiles(columns, { ...all, [key]: false }),
+            baseline.filter((t) => t.feature !== key),
+        );
+    }
+});
+
+test('excludes props, both raised bed tiles, covered earth, local snow and lifted blocks', () => {
+    const stacks = [
+        stack(0, 0, 'Block_Stone', 'Bush'),
+        stack(1, 0, 'Block_Sand', 'Raised_Bed'),
+        stack(1, 1, 'Block_Sand'),
+        stack(2, 0, 'Block_Ground', 'MulchCoconut'),
+        stack(3, 0, 'Block_Ground', 'Block_Water'),
+        stack(4, 0, 'Block_Gravel'),
+        stack(5, 0, 'Block_Dry_Ground'),
+    ];
+    const chunks = terrainDetailChunks(
+        stacks,
+        blocks,
+        all,
+        [{ x: 4, z: 0, halfDepth: 0.5, halfWidth: 0.5 }],
+        new Set(['5:0:0']),
+    );
+    assert.equal(chunks.size, 0);
+    assert.deepEqual(
+        tiles(stacks).map((t) => t.x),
+        [4, 5],
+    );
+    assert.equal(
+        terrainDetailChunks([stacks[6]], blocks, all, [], new Set(['5:0:0']))
+            .size,
+        0,
+    );
+});
+
+test('a waterline crosses chunk boundaries, respects elevation and survives unrelated switches', () => {
+    const sand = stack(7, 0, 'Block_Sand');
+    const water = stack(8, 0, 'Block_Swamp_Water');
+    const coast = tiles([sand, water]);
+    assert.equal(coast[0].shore, 1);
+    assert.deepEqual(
+        tiles([sand, water], { ...all, swamp: false }),
+        coast.slice(0, 1),
+    );
+    assert.equal(
+        tiles([sand, stack(8, 0, 'Block_Ground', 'Block_Water')])[0].shore,
+        0,
+    );
+    const [pond] = tiles([stack(0, 0, 'Block_Ground', 'Block_Swamp_Water')]);
+    assert.ok(Math.abs(terrainTopY(pond.top, 0, 0) - 0.74) < 1e-5);
+    assert.ok(sameDetailTiles(coast, tiles([sand, water])));
+    assert.ok(
+        !sameDetailTiles(
+            coast,
+            tiles([sand, stack(8, 0, 'Block_Ground', 'Block_Swamp_Water')]),
+        ),
+    );
+});
+
+test('marks use two conforming triangles per tile even on rotated corners and stacked ramps', () => {
+    const stacks = [
+        stack(0, 0, 'Block_Ground', 'Block_Sand_Angle'),
+        stack(1, 0, 'Block_Dry_Ground_Reverse_Corner'),
+        stack(2, 0, 'Block_Ground_Corner'),
+    ];
+    for (const rotation of [0, 1, 2, 3]) {
+        for (const s of stacks) for (const b of s.blocks) b.rotation = rotation;
+        const batch = tiles(stacks);
+        const geo = createMarkGeometry(batch);
+        assert.ok(geo);
+        assert.equal(geo.index?.count, 18);
+        const position = geo.getAttribute('position');
+        for (const [i, tile] of batch.entries()) {
+            for (let v = i * 4; v < i * 4 + 4; v++) {
+                const y = terrainTopY(
+                    tile.top,
+                    position.getX(v) - tile.x,
+                    position.getZ(v) - tile.z,
+                );
+                assert.ok(Math.abs(position.getY(v) - y - 0.002) < 1e-5);
+                assert.ok(geo.getAttribute('normal').getY(v) > 0);
+            }
+        }
+        geo.dispose();
+    }
+    assert.equal(
+        createMarkGeometry(tiles([stack(0, 0, 'Block_Gravel')])),
+        null,
+    );
+});
+
+test('layout is stable across reorders, medium scales down and instances remain bounded', () => {
+    const stacks = Array.from({ length: 64 }, (_, i) =>
+        stack(
+            i % 8,
+            Math.floor(i / 8),
+            [
+                'Block_Swamp_Ground',
+                'Block_Swamp_Water',
+                'Block_Ground',
+                'Block_Stone',
+                'Block_Sand',
+                'Block_Gravel',
+            ][i % 6],
+        ),
+    );
+    const garden = tiles(stacks);
+    const reverse = tiles([...stacks].reverse()).reverse();
+    let high = 0,
+        medium = 0;
+    for (const [i, t] of garden.entries()) {
+        const parts = detailShapes(t, 99991, 1);
+        assert.deepEqual(parts, detailShapes(reverse[i], 99991, 1));
+        assert.ok(parts.length <= 32);
+        for (const p of parts) {
+            assert.ok(Math.abs(p.x - t.x) < 0.5 && Math.abs(p.z - t.z) < 0.5);
+            assert.ok(p.y >= 0.3 && p.y < 1);
+        }
+        high += parts.length;
+        medium += detailShapes(t, 99991, 0.5).length;
+    }
+    assert.ok(medium > 0 && medium < high);
+});

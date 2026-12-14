@@ -48,7 +48,13 @@ import {
     useState,
 } from 'react';
 import { Vector3 } from 'three';
-import { useMeadowEnabled } from '../entities/groundDecorations/useMeadowEnabled';
+import {
+    type TerrainFeature,
+    type TerrainSettings,
+    terrainDefaults,
+    terrainFeatures,
+    useTerrainFeatures,
+} from '../entities/groundDecorations/terrainFeatures';
 import { useGameFlags } from '../GameFlagsContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
@@ -297,99 +303,115 @@ function useProfileHudSnapshot() {
     return snapshot;
 }
 
-function GrassControl({
-    compact = false,
-    enabled,
+const terrainLabels = {
+    meadow: 'Meadow grass',
+    swamp: 'Swamp',
+    sand: 'Sand',
+    soil: 'Soil',
+    stone: 'Stone & gravel',
+} satisfies Record<TerrainFeature, string>;
+
+function terrainSampleKey(scene: string, settings: TerrainSettings) {
+    return (
+        scene +
+        '/' +
+        terrainFeatures.map((key) => Number(settings[key])).join('')
+    );
+}
+
+function TerrainControls({
+    settings,
     profile,
     sceneFps,
-    previousFps,
-    onCheckedChange,
+    previous,
+    onChange,
 }: {
-    compact?: boolean;
-    enabled: boolean;
+    settings: TerrainSettings;
     profile: GameProfileMetadata | undefined;
-    sceneFps: number | undefined;
-    previousFps: number | undefined;
-    onCheckedChange: (enabled: boolean) => void;
+    sceneFps?: number;
+    previous?: { feature: TerrainFeature; fps?: number };
+    onChange: (feature: TerrainFeature, enabled: boolean) => void;
 }) {
-    const available = profile?.groundDecorationsEnabled;
     const id = useId();
-    const toggle = (
-        <label
-            htmlFor={id}
-            className={
-                compact
-                    ? 'inline-flex items-center gap-1'
-                    : 'flex items-center justify-between gap-2'
-            }
-            onPointerDown={(event) => event.stopPropagation()}
-        >
-            {compact ? (
-                'Meadow'
-            ) : (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                    <Sprout className="size-3.5 text-muted-foreground" />
-                    Meadow grass
-                </span>
-            )}
-            <Switch
-                id={id}
-                aria-label="Meadow grass"
-                size="sm"
-                checked={enabled}
-                disabled={!available}
-                onCheckedChange={onCheckedChange}
-            />
-        </label>
-    );
-    if (compact) return toggle;
+    const available = profile?.groundDecorationsEnabled;
     return (
         <div className="space-y-1.5 rounded-md border border-border/50 bg-card/60 px-2 py-1.5">
-            {toggle}
+            <div className="flex items-center gap-1.5 text-xs font-medium">
+                <Sprout className="size-3.5 text-muted-foreground" />
+                Terrain details
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                {terrainFeatures.map((feature) => (
+                    <label
+                        key={feature}
+                        htmlFor={id + feature}
+                        className={cx(
+                            'flex items-center justify-between gap-1',
+                            feature === 'meadow' && 'col-span-2',
+                        )}
+                    >
+                        {terrainLabels[feature]}
+                        <Switch
+                            id={id + feature}
+                            aria-label={terrainLabels[feature]}
+                            size="sm"
+                            checked={settings[feature]}
+                            disabled={!available}
+                            onCheckedChange={(enabled) =>
+                                onChange(feature, enabled)
+                            }
+                        />
+                    </label>
+                ))}
+            </div>
             {available ? (
-                <div
-                    className="grid grid-cols-2 gap-2 text-[11px] leading-tight"
-                    title="Scene FPS over one second. Last shows the reading before switching."
-                >
-                    {['Original', 'Meadow'].map((name) => {
-                        const live = enabled === (name === 'Meadow');
-                        const value = live ? sceneFps : previousFps;
-                        return (
-                            <section
-                                key={name}
-                                aria-label={`${name} scene FPS`}
-                                className={cx(
-                                    'rounded px-1.5 py-1',
-                                    live
-                                        ? 'bg-brand/10'
-                                        : 'bg-muted/50 text-muted-foreground',
-                                )}
-                            >
-                                <div className="flex items-center justify-between">
-                                    <span>{name}</span>
-                                    <span className="text-[10px]">
-                                        {live
-                                            ? 'Live'
-                                            : value !== undefined
-                                              ? 'Last'
-                                              : ''}
-                                    </span>
-                                </div>
-                                <div className="mt-0.5 font-mono text-xs tabular-nums">
-                                    {value === undefined
-                                        ? '—'
-                                        : formatMetric(value)}{' '}
-                                    FPS
-                                </div>
-                            </section>
-                        );
-                    })}
-                </div>
+                <>
+                    <div
+                        className="grid grid-cols-2 gap-2 text-[11px] leading-tight"
+                        title="Scene frames per second over one second. Last shows the sample before the most recent switch."
+                    >
+                        <section
+                            aria-label="Live scene FPS"
+                            className="rounded bg-brand/10 px-1.5 py-1"
+                        >
+                            Live
+                            <div className="mt-0.5 font-mono text-xs tabular-nums">
+                                {sceneFps === undefined
+                                    ? '—'
+                                    : formatMetric(sceneFps)}{' '}
+                                FPS
+                            </div>
+                        </section>
+                        <section
+                            aria-label="Last scene FPS"
+                            className="rounded bg-muted/50 px-1.5 py-1 text-muted-foreground"
+                        >
+                            {previous
+                                ? terrainLabels[previous.feature] +
+                                  (settings[previous.feature] ? ' off' : ' on')
+                                : 'Last'}
+                            <div className="mt-0.5 font-mono text-xs tabular-nums">
+                                {previous?.fps === undefined
+                                    ? '—'
+                                    : formatMetric(previous.fps)}{' '}
+                                FPS
+                            </div>
+                        </section>
+                    </div>
+                    {profile.terrainDetails && (
+                        <div className="text-[11px] text-muted-foreground tabular-nums">
+                            Surface details ·{' '}
+                            {formatCount(profile.terrainDetails.calls)} calls ·{' '}
+                            {formatCount(profile.terrainDetails.triangles)}{' '}
+                            triangles
+                        </div>
+                    )}
+                </>
             ) : (
                 <div className="text-[11px] text-muted-foreground">
                     {profile?.groundDecorationDensity === 0
                         ? 'Ground decorations are off at this quality.'
-                        : 'Grass needs scene details and a closer view.'}
+                        : 'Enable scene details and zoom in to compare surfaces.'}
                 </div>
             )}
         </div>
@@ -414,9 +436,9 @@ interface PanelPosition {
 }
 
 export function DebugHud({
-    showGrassControl = false,
+    showTerrainControls = false,
 }: {
-    showGrassControl?: boolean;
+    showTerrainControls?: boolean;
 }) {
     const isLocalHudPreview = useIsLocalHudPreview();
     const profileStorageKey = useGameState((state) =>
@@ -481,30 +503,34 @@ export function DebugHud({
     const setGameQualitySetting = useGameState((s) => s.setGameQualitySetting);
     const gameCamera = useGameState((s) => s.gameCamera);
     const profileSnapshot = useProfileHudSnapshot();
-    const meadow = useMeadowEnabled();
+    const terrain = useTerrainFeatures();
     const qualityTier = profileSnapshot?.qualityTier ?? 'n/a';
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
-    const comparisonKey = `${garden?.id}/${qualityTier}/${gameQualitySetting}`;
-    const frameStats = useFrameStats(`${comparisonKey}/${meadow}`);
-    const { enableGardenMeadowFlag = false } = useGameFlags();
-    const setOverride = useGameState((s) => s.setMeadowDebugOverride);
-    const [lastGrassSample, setLastGrassSample] = useState<FrameStats>();
-    const grassControl = {
-        enabled: meadow,
-        profile: profileSnapshot,
-        sceneFps: frameStats?.sceneFps,
-        previousFps:
-            lastGrassSample?.key === `${comparisonKey}/${!meadow}`
-                ? lastGrassSample.sceneFps
-                : undefined,
-        onCheckedChange(checked: boolean) {
-            setLastGrassSample(frameStats);
-            setOverride(
-                checked === enableGardenMeadowFlag ? undefined : checked,
-            );
-        },
-    };
+    const comparisonKey = `${garden?.id}/${qualityTier}/${gameQualitySetting}/${profileSnapshot?.groundDecorationsEnabled}`;
+    const sampleKey = terrainSampleKey(comparisonKey, terrain);
+    const frameStats = useFrameStats(sampleKey);
+    const flags = useGameFlags();
+    const setOverride = useGameState((s) => s.setTerrainDebugOverride);
+    const [previous, setPrevious] = useState<{
+        key: string;
+        feature: TerrainFeature;
+        fps?: number;
+    }>();
+    function toggleTerrain(feature: TerrainFeature, enabled: boolean) {
+        setPrevious({
+            key: terrainSampleKey(comparisonKey, {
+                ...terrain,
+                [feature]: enabled,
+            }),
+            feature,
+            fps: frameStats?.sceneFps,
+        });
+        setOverride(
+            feature,
+            enabled === terrainDefaults(flags)[feature] ? undefined : enabled,
+        );
+    }
     const { data: weather } = useWeatherNow(true, garden?.farmId);
     const specialEntityDebugEntries = useMemo(
         () =>
@@ -961,15 +987,10 @@ export function DebugHud({
                     defaultCollapsed
                     collapsedSummary={
                         <span className="inline-flex items-center gap-1">
-                            {showGrassControl &&
-                            profileSnapshot?.groundDecorationsEnabled ? (
-                                <GrassControl compact {...grassControl} />
-                            ) : (
-                                <Graph className="size-3 shrink-0" />
-                            )}
+                            <Graph className="size-3 shrink-0" />
                             <span className="inline-block w-[5ch] text-right tabular-nums">
                                 {formatMetric(
-                                    showGrassControl
+                                    showTerrainControls
                                         ? frameStats?.sceneFps
                                         : frameStats?.fps,
                                 )}
@@ -990,8 +1011,18 @@ export function DebugHud({
                 >
                     <Stack spacing={2}>
                         <DebugPanelSection title="Performance" icon={Graph}>
-                            {showGrassControl && (
-                                <GrassControl {...grassControl} />
+                            {showTerrainControls && (
+                                <TerrainControls
+                                    settings={terrain}
+                                    previous={
+                                        previous?.key === sampleKey
+                                            ? previous
+                                            : undefined
+                                    }
+                                    sceneFps={frameStats?.sceneFps}
+                                    profile={profileSnapshot}
+                                    onChange={toggleTerrain}
+                                />
                             )}
                             <Stack spacing={1}>
                                 <InfoRow
@@ -1125,13 +1156,14 @@ export function DebugHud({
                                             : 'n/a'
                                     }
                                 />
-                                {meadow && profileSnapshot?.meadowEnabled && (
-                                    <InfoRow
-                                        icon={Fence}
-                                        label="Meadow"
-                                        value={`${profileSnapshot.meadowVisibleClumps ?? 0} clumps · ${profileSnapshot.meadowVisibleChunks ?? 0} chunks · ${profileSnapshot.meadowTriangles ?? 0} triangles`}
-                                    />
-                                )}
+                                {terrain.meadow &&
+                                    profileSnapshot?.meadowEnabled && (
+                                        <InfoRow
+                                            icon={Fence}
+                                            label="Meadow"
+                                            value={`${profileSnapshot.meadowVisibleClumps ?? 0} clumps · ${profileSnapshot.meadowVisibleChunks ?? 0} chunks · ${profileSnapshot.meadowTriangles ?? 0} triangles`}
+                                        />
+                                    )}
                             </Stack>
                             <Row spacing={1}>
                                 {QUALITY_OPTIONS.map((option) => (

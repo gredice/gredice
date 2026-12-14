@@ -4,6 +4,7 @@ import { winterTerrainNames } from '@gredice/js/winterCollection';
 import type { Block } from '../../types/Block';
 import type { GardenStack } from '../../types/Stack';
 import { getStackBlockHeight } from '../../utils/stackHeightCore';
+import { getSlopedGroundNormalizedHeight } from '../groundSurfaceHeight';
 import type { GroundPatchSurface } from '../helpers/groundPatchMaterial';
 
 /**
@@ -360,6 +361,19 @@ export function resolveTerrainColumn(
         base += height;
     }
     return column;
+}
+
+export function terrainTopY(top: TerrainColumnBlock, x: number, z: number) {
+    if (top.shape === 'flat') return top.base + top.height;
+    // The corner GLBs rise towards +X/-Z. Height sampling uses positive
+    // coordinates for both uphill axes, so reflect local Z after rotation.
+    const [localX, localZ] = rotateQuarter([x, z], -top.rotation);
+    return (
+        top.base +
+        top.height *
+            (getSlopedGroundNormalizedHeight(top.block.name, localX, -localZ) ??
+                1)
+    );
 }
 
 /** World heights of a block's top along world side `side`. */
