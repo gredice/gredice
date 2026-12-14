@@ -39,7 +39,7 @@ The gardens start on the winter solstice. The woodland opens at dawn, the lake a
 
 Open a model name for its cover. The same basename identifies the editable Blender file in `assets/game-assets`, the exported GLB in `apps/garden/public/assets/models` and the top-down camera views in `apps/garden/public/assets/blocks/top-down`. The in-game picker shows the isometric covers, as it does for every other item.
 
-The 43 lazy GLBs total **2,838,296 bytes** and **108,123 triangles** across 179 meshes. The largest model by triangle count is the fritule stall at 5,156. Each prop has one mesh per finish it uses (`_Model` satin, `_Gloss`, `_Wet`, `_Matte`), so a prop draws once per finish. The snow borders carry four end variants and draw one (502 triangles), picked by their neighbours. The counts are from the Blender 5.3 exports of 14 December 2026, after the corrections round. The counts below are per file. Runtime instances, hidden pieces, repeated cliff edges, shared materials and shadow passes change the actual frame cost. Magical ice shares its glow material and adds no point lights. The four Advent candles share one light.
+The 43 lazy GLBs total **2,839,400 bytes** and **108,101 triangles** across 180 meshes. The largest model by triangle count is the fritule stall at 5,156. Each prop has one mesh per finish it uses (`_Model` satin, `_Gloss`, `_Wet`, `_Matte`), so a prop draws once per finish. The snow borders carry four end variants and draw one (502 triangles), picked by their neighbours. The counts are from the Blender 5.3 exports of 14 December 2026, after the open-items round. The counts below are per file. Runtime instances, hidden pieces, repeated cliff edges, shared materials and shadow passes change the actual frame cost. Magical ice shares its glow material and adds no point lights. The four Advent candles share one light.
 
 | Issue | Item | Preview | Triangles | Meshes | Materials | GLB KiB |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
@@ -77,8 +77,8 @@ The 43 lazy GLBs total **2,838,296 bytes** and **108,123 triangles** across 179 
 | [#6230](https://github.com/gredice/gredice/issues/6230) | Ledene opeke | [WinterIceBricks](../apps/www/public/assets/blocks/WinterIceBricks.webp) | 1188 | 2 | 2 | 30.6 |
 | [#6231](https://github.com/gredice/gredice/issues/6231) | Snježna litica | [WinterCliff](../apps/www/public/assets/blocks/WinterCliff.webp) | 332 | 4 | 2 | 13.7 |
 | [#6232](https://github.com/gredice/gredice/issues/6232) | Čarobni led | [WinterMagicIce](../apps/www/public/assets/blocks/WinterMagicIce.webp) | 562 | 3 | 2 | 20.3 |
-| [#6233](https://github.com/gredice/gredice/issues/6233) | Stablo s dupljom | [WinterHollowTree](../apps/www/public/assets/blocks/WinterHollowTree.webp) | 3152 | 2 | 2 | 77.2 |
-| [#6234](https://github.com/gredice/gredice/issues/6234) | Lisica | [WinterFox](../apps/www/public/assets/blocks/WinterFox.webp) | 3698 | 13 | 2 | 96.9 |
+| [#6233](https://github.com/gredice/gredice/issues/6233) | Stablo s dupljom | [WinterHollowTree](../apps/www/public/assets/blocks/WinterHollowTree.webp) | 3130 | 2 | 2 | 77.4 |
+| [#6234](https://github.com/gredice/gredice/issues/6234) | Lisica | [WinterFox](../apps/www/public/assets/blocks/WinterFox.webp) | 3698 | 14 | 2 | 97.8 |
 | [#6235](https://github.com/gredice/gredice/issues/6235) | Crvendać | [WinterRobin](../apps/www/public/assets/blocks/WinterRobin.webp) | 1916 | 11 | 2 | 54.5 |
 | [#6236](https://github.com/gredice/gredice/issues/6236) | Šumska sova | [WinterOwl](../apps/www/public/assets/blocks/WinterOwl.webp) | 2878 | 11 | 2 | 78.0 |
 | [#6238](https://github.com/gredice/gredice/issues/6238) | Srna | [WinterRoeDeer](../apps/www/public/assets/blocks/WinterRoeDeer.webp) | 2938 | 13 | 2 | 79.1 |
