@@ -307,8 +307,12 @@ These layouts were agreed in the 2026-11-29 review.
     stack. Both previews show a blocked spot if the item would overlap a
     block extending from a neighbouring cell.
   - A mouse click or the keyboard still opens the item's details card.
-- A touch drag cancels native scrolling once it starts, so a fling cannot
-  swallow the next tap.
+- In a scrollable item grid, swipe on any item to browse. Hold an item for
+  320 ms until its socket lights up, then drag it into the garden. The
+  hold alone never buys it. This works in the phone sheet and the wider
+  flyout. When the items fit, touch dragging starts without a hold.
+  Once ready to drag, the socket prevents native scrolling so a fling
+  cannot swallow the next tap.
 - While a raised bed is open on a phone:
   - The bed's title bar, with its name and "Završi uređivanje", takes the
     top row beside the sunflower balance and stops short of it. The profile

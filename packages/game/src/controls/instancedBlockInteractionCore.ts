@@ -1,3 +1,4 @@
+export const pickupHoldDelayMs = 320;
 const mouseMoveCancelDistance = 6;
 const touchMoveCancelDistance = 12;
 
