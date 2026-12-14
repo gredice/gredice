@@ -127,7 +127,7 @@ import { ModelLodGroup } from './scene/modelLod/ModelLodGroup';
 import { GardenSceneResourceController } from './scene/resources/GardenSceneResourceController';
 import { preloadGardenStarterTerrain } from './scene/resources/preloadGardenStarterTerrain';
 import { useGardenSceneManifests } from './scene/resources/useGardenSceneManifests';
-import { Scene } from './scene/Scene';
+import { Scene, type SceneProps } from './scene/Scene';
 import { SceneBlockDataProvider } from './scene/SceneBlockDataProvider';
 import { StaticOpaqueSceneCacheOcclusionFixture } from './scene/StaticOpaqueSceneCacheOcclusionFixture';
 import type { WeatherDebugOptions } from './scene/weather/weatherDebug';
@@ -351,7 +351,42 @@ function useAdaptiveHighInteractionActivity(enabled: boolean) {
     return enabled && (placementActive || cameraActive);
 }
 
-export function GameScene({
+// Camera motion and placement both change the cache and quality policy.
+// Keep the scene children stable while that activity starts and stops.
+const MemoScene = memo(Scene);
+
+function SceneWithActivity(
+    props: Omit<SceneProps, 'adaptiveHighInteractionActive'>,
+) {
+    const active = useAdaptiveHighInteractionActivity(
+        Boolean(props.adaptiveHighEnabled || props.staticOpaqueCacheEnabled),
+    );
+    return <MemoScene {...props} adaptiveHighInteractionActive={active} />;
+}
+
+// A bed link changes the URL and view in separate updates. Only data changes
+// need to rebuild the scene. The camera and HUD subscribe to the view directly.
+export function GameScene(props: GameSceneInnerProps) {
+    const { data, isLoading, isError } = useCurrentGarden();
+    useFocusPlacedBlock(data?.stacks);
+    useRaisedBedCloseup(data);
+    const [, setWoodenSignParam] = useWoodenSignParam();
+    return (
+        <GameSceneContent
+            {...props}
+            gardenData={data}
+            gardenLoading={isLoading}
+            gardenError={isError}
+            setWoodenSignParam={setWoodenSignParam}
+        />
+    );
+}
+
+const GameSceneContent = memo(function GameSceneContent({
+    gardenData,
+    gardenLoading,
+    gardenError,
+    setWoodenSignParam,
     cameraPosition = defaultGameCameraPosition,
     zoom = 'normal',
     cameraZoom,
@@ -385,14 +420,12 @@ export function GameScene({
     profileOpaqueRenderer,
     profileFaunaEffects,
     ...rest
-}: GameSceneInnerProps) {
-    const {
-        data: gardenData,
-        isLoading: gardenLoading,
-        isError: gardenError,
-    } = useCurrentGarden();
-    useFocusPlacedBlock(gardenData?.stacks);
-    useRaisedBedCloseup(gardenData);
+}: GameSceneInnerProps & {
+    gardenData: CurrentGarden | null | undefined;
+    gardenLoading: boolean;
+    gardenError: boolean;
+    setWoodenSignParam: ReturnType<typeof useWoodenSignParam>[1];
+}) {
     const weatherVisualizationDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -410,7 +443,6 @@ export function GameScene({
     const setOpenGardenBoxBlockId = useGameState(
         (state) => state.setOpenGardenBoxBlockId,
     );
-    const [, setWoodenSignParam] = useWoodenSignParam();
     const mockGardenProfile = useGameState((state) => state.mockGardenProfile);
     const gameQualitySetting = useGameState(
         (state) => state.gameQualitySetting,
@@ -549,9 +581,6 @@ export function GameScene({
     ]);
     const staticOpaqueCacheEnabled = Boolean(
         staticOpaqueSceneCache && !gardenAvatarActive,
-    );
-    const adaptiveHighInteractionActive = useAdaptiveHighInteractionActivity(
-        adaptiveHighEnabled || staticOpaqueCacheEnabled,
     );
     const [adaptiveHighProfile, setAdaptiveHighProfile] =
         useState<AdaptiveHighQualityLevelProfile>(adaptiveHighQualityLevels.L0);
@@ -799,7 +828,7 @@ export function GameScene({
             inert={!initialSceneReady || rest.inert}
         >
             <GameSceneDetailContext.Provider value={sceneDetails}>
-                <Scene
+                <SceneWithActivity
                     adaptiveAmbientEnabled={
                         autoQuality &&
                         qualityProfile.tier === 'medium' &&
@@ -812,9 +841,6 @@ export function GameScene({
                         !weatherDebug?.reducedMotion
                     }
                     adaptiveHighEnabled={adaptiveHighEnabled}
-                    adaptiveHighInteractionActive={
-                        adaptiveHighInteractionActive
-                    }
                     adaptiveHighProfileControlEnabled={Boolean(
                         enableGameProfileController && adaptiveHighEnabled,
                     )}
@@ -1260,7 +1286,7 @@ export function GameScene({
                             />
                         </BlockInteractionRegistryProvider>
                     </ParticleSystemProvider>
-                </Scene>
+                </SceneWithActivity>
             </GameSceneDetailContext.Provider>
             {!hideHud && openedDetailedInspectionForCurrentGarden ? (
                 <DetailedRaisedBedInspectionModal
@@ -1325,4 +1351,4 @@ export function GameScene({
             </SceneBlockDataProvider>
         </GardenStartupShaderPrewarmContext.Provider>
     );
-}
+});
