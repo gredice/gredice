@@ -1133,10 +1133,10 @@ def restyle_garden_flower():
 
 
 # ---------------------------------------------------------------- sunflower
-SUNFLOWER_HEAD = Vector((0.0, -0.02, 1.33))
+SUNFLOWER_HEAD_HEIGHT = 1.33
+SUNFLOWER_HEAD = Vector((0.0, -0.02, SUNFLOWER_HEAD_HEIGHT))
 # The head faces -Y: head space +Z maps to world -Y.
 SUNFLOWER_TO_WORLD = Matrix.Translation(SUNFLOWER_HEAD) @ Matrix.Rotation(math.radians(90), 4, "X")
-SUNFLOWER_RINGS = [(0.04, 6), (0.075, 9), (0.11, 12), (0.145, 15)]
 SUNFLOWER_DISC = [
     (0.0, 0.03),
     (0.17, 0.03),
@@ -1146,26 +1146,112 @@ SUNFLOWER_DISC = [
     (0.07, 0.152),
     (0.0, 0.156),
 ]
-# Leaf name: (centre, length axis, width axis, half length, half width).
-SUNFLOWER_LEAVES = {
-    "Sunflower_Leaf_Lower_L": ((-0.231, -0.019, 0.579), (-0.74, -0.016, 0.672), (-0.672, 0.002, -0.741), 0.25, 0.1),
-    "Sunflower_Leaf_Lower_R": ((0.241, 0.0, 0.582), (0.958, -0.006, 0.286), (-0.286, 0.013, 0.958), 0.22, 0.095),
-    "Sunflower_Leaf_Mid_L": ((-0.195, -0.027, 0.808), (-0.779, 0.012, 0.627), (0.627, 0.002, 0.779), 0.21, 0.09),
-    "Sunflower_Leaf_Mid_R": ((0.194, -0.025, 0.903), (0.812, -0.002, 0.584), (0.584, 0.006, -0.812), 0.2, 0.088),
-    "Sunflower_Leaf_Upper_L": ((-0.146, -0.025, 1.079), (-0.642, 0.022, 0.766), (-0.763, 0.076, -0.642), 0.19, 0.08),
-    "Sunflower_Leaf_Upper_R": ((0.15, -0.022, 1.175), (0.747, 0.014, 0.665), (0.659, 0.121, -0.743), 0.17, 0.075),
-}
+# One mesh per colour, each leaf defined by its centre, axes and half sizes.
+SUNFLOWER_LEAVES = (
+    ("Sunflower_Leaves", (
+        ((-0.231, -0.019, 0.579), (-0.74, -0.016, 0.672), (-0.672, 0.002, -0.741), 0.25, 0.1),
+        ((-0.195, -0.027, 0.808), (-0.779, 0.012, 0.627), (0.627, 0.002, 0.779), 0.21, 0.09),
+        ((-0.146, -0.025, 1.079), (-0.642, 0.022, 0.766), (-0.763, 0.076, -0.642), 0.19, 0.08),
+    )),
+    ("Sunflower_Leaves_Dark", (
+        ((0.241, 0.0, 0.582), (0.958, -0.006, 0.286), (-0.286, 0.013, 0.958), 0.22, 0.095),
+        ((0.194, -0.025, 0.903), (0.812, -0.002, 0.584), (0.584, 0.006, -0.812), 0.2, 0.088),
+        ((0.15, -0.022, 1.175), (0.747, 0.014, 0.665), (0.659, 0.121, -0.743), 0.17, 0.075),
+    )),
+)
 
 
-def disc_height(radius):
-    for (r0, z0), (r1, z1) in zip(SUNFLOWER_DISC[::-1], SUNFLOWER_DISC[-2::-1]):
-        if r0 <= radius <= r1:
-            return lerp(z0, z1, (radius - r0) / max(1e-6, r1 - r0))
-    return SUNFLOWER_DISC[1][1]
+def sunflower_points(profile, head=True):
+    """Read an authored shape in world space before grouping by material."""
+    if head:
+        profile.transform(SUNFLOWER_TO_WORLD)
+    points = [v.co.copy() for v in profile.verts]
+    profile.free()
+    return points
 
 
-def to_head(bm, verts):
-    bmesh.ops.transform(bm, matrix=SUNFLOWER_TO_WORLD, verts=verts)
+def sunflower_ring(bm, points, angles):
+    """Sample a closed Catmull-Rom curve so the reduced rings keep their curvature."""
+    ring = []
+    for angle in angles:
+        at = angle * len(points) / 360
+        i = int(at)
+        t = at - i
+        a, b, c, d = (points[k % len(points)] for k in range(i - 1, i + 3))
+        offset = c - a + (2 * a - 5 * b + 4 * c - d + (-a + 3 * b - 3 * c + d) * t) * t
+        ring.append(bm.verts.new(b + offset * (t * 0.5)))
+    return ring
+
+
+def add_sunflower_blade(bm, centre, axes, radii, leaf=False):
+    """Keep the original cupped silhouette with ten points per ring."""
+    detail = bmesh.new()
+    sides = 16 if leaf else 12
+    add_flat_ellipsoid(detail, centre, axes, radii, segments=sides, cup=0.03)
+    points = sunflower_points(detail, head=not leaf)
+    if leaf:
+        # Pull the base into the stem, leaving the outer part of the leaf untouched.
+        anchor = min(points, key=lambda p: p.xy.length)
+        reach = 0.22 - anchor.xy.length
+        shift = Vector((-anchor.x, -anchor.y, 0.0))
+        points = [p + shift * max(0, min(1, (0.22 - p.xy.length) / reach)) * 0.74 for p in points]
+    top, bottom = (bm.verts.new(p) for p in points[:2])
+    angles = (0, 32, 68, 112, 148, 180, 212, 248, 292, 328)
+    rings = [sunflower_ring(bm, points[i:i + sides], angles) for i in range(2, len(points), sides)]
+    for i in range(len(angles)):
+        j = (i + 1) % len(angles)
+        bm.faces.new((top, rings[0][i], rings[0][j]))
+        for upper, lower in zip(rings, rings[1:]):
+            bm.faces.new((upper[i], lower[i], lower[j], upper[j]))
+        bm.faces.new((rings[-1][i], bottom, rings[-1][j]))
+
+
+def add_sunflower_disc(bm, profile):
+    detail = bmesh.new()
+    revolve(detail, profile, 18)
+    points = sunflower_points(detail)
+    back = bm.verts.new(points[0])
+    angles = range(0, 360, 30)
+    rings = [
+        sunflower_ring(bm, points[i:i + 18], angles)
+        for i in range(1, len(points) - 1, 18)
+    ]
+    front = bm.verts.new(points[-1])
+    for i in range(len(angles)):
+        j = (i + 1) % len(angles)
+        bm.faces.new((back, rings[0][j], rings[0][i]))
+        for low, high in zip(rings, rings[1:]):
+            bm.faces.new((low[i], low[j], high[j], high[i]))
+        bm.faces.new((rings[-1][i], rings[-1][j], front))
+
+
+def sunflower_seeds(centre):
+    """One shallow seed in the middle and six around it, all on the disc."""
+
+    def surface(x, z):
+        origin = Vector((x, -1.0, z)) - centre.location
+        hit, point, normal, _ = centre.ray_cast(origin, (0, 1, 0))
+        if not hit or normal.y >= 0:
+            raise ValueError("Sunflower seed is outside the centre disc")
+        return point.y
+
+    bm = bmesh.new()
+    for index in range(7):
+        angle = index * math.tau / 6 + math.pi / 12
+        dx, dz = math.cos(angle), math.sin(angle)
+        radius = 0.097 if index else 0
+        x, z = radius * dx, SUNFLOWER_HEAD_HEIGHT + radius * dz
+        peak = bm.verts.new((x, surface(x, z) - 0.022, z))
+        rim = []
+        for side in range(8):
+            theta = side * math.tau / 8
+            u = math.cos(theta) * (0.041 if index else 0.037)
+            v = math.sin(theta) * (0.033 if index else 0.037)
+            px, pz = x + u * dx - v * dz, z + u * dz + v * dx
+            rim.append(bm.verts.new((px, surface(px, pz) + 0.0027, pz)))
+        for i in range(8):
+            bm.faces.new((peak, rim[i], rim[(i + 1) % 8]))
+    write_world(bpy.data.objects["Sunflower_Seeds"], bm)
 
 
 def restyle_sunflower():
@@ -1188,42 +1274,28 @@ def restyle_sunflower():
     )
     write_world(bpy.data.objects["Sunflower_Stem"], bm)
 
-    for name, (centre, length_axis, width_axis, half_length, half_width) in SUNFLOWER_LEAVES.items():
-        length_axis = Vector(length_axis).normalized()
-        width_axis = Vector(width_axis).normalized()
-        thin = length_axis.cross(width_axis).normalized()
-        # Leaves sit out from the stem so their base meets it.
-        centre = Vector(centre) + length_axis * 0.02
+    for name, leaves in SUNFLOWER_LEAVES:
         bm = bmesh.new()
-        add_flat_ellipsoid(bm, centre, (length_axis, width_axis, thin), (half_length, half_width, 0.024), cup=0.03)
+        for centre, length_axis, width_axis, half_length, half_width in leaves:
+            along = Vector(length_axis).normalized()
+            across = Vector(width_axis).normalized()
+            thin = along.cross(across).normalized()
+            add_sunflower_blade(
+                bm, Vector(centre) + along * 0.02, (along, across, thin),
+                (half_length, half_width, 0.024), leaf=True,
+            )
         write_world(bpy.data.objects[name], bm)
 
-    # Head back: a green dome behind the petals.
     bm = bmesh.new()
-    revolve(bm, [(0.0, -0.075), (0.1, -0.065), (0.17, -0.035), (0.198, 0.0), (0.19, 0.035), (0.0, 0.035)], 18)
-    to_head(bm, list(bm.verts))
-    write_world(bpy.data.objects["Sunflower_Head_Back"], bm)
-
-    bm = bmesh.new()
-    revolve(bm, SUNFLOWER_DISC, 18)
-    to_head(bm, list(bm.verts))
-    write_world(bpy.data.objects["Sunflower_Center"], bm)
-
-    # Seeds: rounded studs in rings on the disc.
-    for ring_index, (radius, count) in enumerate(SUNFLOWER_RINGS):
-        for index in range(count):
-            angle = index / count * math.tau + ring_index * 0.35
-            height = disc_height(radius)
-            slope = (disc_height(radius + 0.01) - disc_height(radius - 0.01)) / 0.02
-            normal = Vector((-math.cos(angle) * slope, -math.sin(angle) * slope, 1.0))
-            base = Vector((math.cos(angle) * radius, math.sin(angle) * radius, height))
-            bm = bmesh.new()
-            add_stud(bm, base, normal, 0.022, 0.018, sides=5)
-            to_head(bm, list(bm.verts))
-            write_world(bpy.data.objects[f"Sunflower_Center_Dot_{ring_index}_{index:02d}"], bm)
+    add_sunflower_disc(bm, SUNFLOWER_DISC)
+    centre = bpy.data.objects["Sunflower_Center"]
+    write_world(centre, bm)
+    bpy.context.view_layer.update()
+    sunflower_seeds(centre)
 
     # Petals: 14 chunky spoons around the disc, alternate ones a step
     # forward so the ring reads as two layers.
+    petals = (bmesh.new(), bmesh.new())
     for index in range(14):
         angle = math.pi / 2 - index / 14 * math.tau
         out = Vector((math.cos(angle), math.sin(angle), 0.0))
@@ -1235,18 +1307,17 @@ def restyle_sunflower():
             up = -up
         length = 0.17 if front else 0.155
         centre = along * (0.16 + length) + Vector((0.0, 0.0, 0.07 if front else 0.05))
-        bm = bmesh.new()
-        add_flat_ellipsoid(bm, centre, (along, across, up), (length, 0.1, 0.028), segments=12, cup=0.03)
-        to_head(bm, list(bm.verts))
-        write_world(bpy.data.objects[f"Sunflower_Petal_{index:02d}"], bm)
+        add_sunflower_blade(petals[index % 2], centre, (along, across, up), (length, 0.1, 0.028))
+    write_world(bpy.data.objects["Sunflower_Petals"], petals[0])
+    write_world(bpy.data.objects["Sunflower_Petals_Shadow"], petals[1])
 
-    # Sepals: green points that peek out between the petals at the back.
+    # The green back and seven short sepals share a material and pivot.
+    calyx = bmesh.new()
     for index in range(7):
         angle = math.pi / 2 - (index + 0.5) / 7 * math.tau
         out = Vector((math.cos(angle), math.sin(angle), 0.0))
         along = (out + Vector((0.0, 0.0, -0.1))).normalized()
         across = Vector((-out.y, out.x, 0.0))
-        up = along.cross(across).normalized()
         bm = bmesh.new()
         add_tube(
             bm,
@@ -1256,8 +1327,19 @@ def restyle_sunflower():
             sides=6,
             width_axis=across,
         )
-        to_head(bm, list(bm.verts))
-        write_world(bpy.data.objects[f"Sunflower_Sepal_{index:02d}"], bm)
+        # Keep two rings and the tip. The base is hidden inside the green dome.
+        points = sunflower_points(bm)
+        base = [calyx.verts.new(p) for p in points[:6]]
+        middle = [calyx.verts.new(p) for p in points[6:12]]
+        tip = calyx.verts.new(points[-1])
+        for i in range(6):
+            j = (i + 1) % 6
+            calyx.faces.new((base[i], base[j], middle[j], middle[i]))
+            calyx.faces.new((middle[i], middle[j], tip))
+    add_sunflower_disc(
+        calyx, [(0.0, -0.075), (0.1, -0.065), (0.17, -0.035), (0.198, 0.0), (0.19, 0.035), (0.0, 0.035)]
+    )
+    write_world(bpy.data.objects["Sunflower_Calyx"], calyx)
 
 
 # -------------------------------------------------------------- stake, seed

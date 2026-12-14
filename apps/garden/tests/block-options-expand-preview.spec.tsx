@@ -94,6 +94,8 @@ async function projectWorld(page: Page, x: number, y: number, z: number) {
 }
 
 async function centerOf(locator: Locator): Promise<Point> {
+    // Drei mounts the handle offscreen until its first camera projection.
+    await expect(locator).toBeInViewport();
     const box = await locator.boundingBox();
     if (!box) {
         throw new Error('Expected a visible element.');
