@@ -42,6 +42,7 @@ import {
 } from './meadowGeometry';
 import { createMeadowMaterial } from './meadowMaterial';
 import { type MeadowTile, meadowChunks, sameMeadowTiles } from './meadowTiles';
+import { batchTerrainChunks } from './terrainBatch';
 
 function windy() {
     return getPlantWind().windClass > windClassThresholds.rainSlant;
@@ -57,9 +58,15 @@ function createPatch(
     tiles: MeadowTile[],
     gardenId: number,
     material: ReturnType<typeof createMeadowMaterial>['material'],
+    batchTiles: boolean,
 ): Patch {
-    const geometry = createMeadowGeometry(tiles, gardenId);
+    const geometry = createMeadowGeometry(
+        tiles,
+        gardenId,
+        batchTiles && !tiles[0].lifted,
+    );
     const mesh = new Mesh(geometry.geometry, material);
+    mesh.matrixAutoUpdate = tiles[0].lifted;
     mesh.name = 'GardenMeadow';
     mesh.receiveShadow = true;
     mesh.raycast = () => {};
@@ -69,6 +76,7 @@ function createPatch(
 }
 
 export function Meadow({
+    batchTiles,
     stacks,
     blockData,
     gardenId,
@@ -77,6 +85,7 @@ export function Meadow({
     snowThreshold,
     drag,
 }: {
+    batchTiles: boolean;
     stacks: GardenStack[];
     blockData: BlockData[] | null | undefined;
     gardenId: number | undefined;
@@ -108,10 +117,10 @@ export function Meadow({
     });
     const season = useGameState((state) => state.seasonState.season);
     const targets = drag?.targets;
-    const chunks = useMemo(
-        () => meadowChunks(stacks, blockData, targets),
-        [blockData, stacks, targets],
-    );
+    const chunks = useMemo(() => {
+        const patches = meadowChunks(stacks, blockData, targets);
+        return batchTiles ? batchTerrainChunks(patches) : patches;
+    }, [blockData, stacks, targets, batchTiles]);
     const field = useMemo(
         () => ({
             gardenId: gardenId ?? 0,
@@ -205,7 +214,12 @@ export function Meadow({
             if (growth > 0 && field.pending.size) {
                 const start = performance.now();
                 for (const [key, tiles] of field.pending) {
-                    const patch = createPatch(tiles, field.gardenId, material);
+                    const patch = createPatch(
+                        tiles,
+                        field.gardenId,
+                        material,
+                        batchTiles,
+                    );
                     field.patches.set(key, patch);
                     field.pending.delete(key);
                     group.current.add(patch.mesh);
@@ -217,7 +231,7 @@ export function Meadow({
                 clumps = 0,
                 triangles = 0;
             for (const patch of field.patches.values()) {
-                const { mesh, geometry, counts, bounds, tiles } = patch;
+                const { mesh, geometry, bounds, tiles } = patch;
                 const tile = tiles[0];
                 if (tile.lifted) {
                     const offset = getActiveDragPreviewTargetPositionOffset(
@@ -258,7 +272,7 @@ export function Meadow({
                     !patch.localSnow(registry?.localSnowCover, mesh.position)
                 )
                     continue;
-                const count = counts[level];
+                const count = patch.visibleCount(frame, level);
                 if (count === 0) continue;
                 geometry.instanceCount = count;
                 geometry.setDrawRange(
