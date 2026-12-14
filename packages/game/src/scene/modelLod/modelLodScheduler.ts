@@ -32,9 +32,19 @@ export class ModelLodScheduler {
     private settleAt = 0;
     private sampleAt = 0;
     private nextActors = 0;
-    private lastInstanceChange = -Infinity;
+    private lastPropChange = -Infinity;
 
-    constructor(private readonly now = () => performance.now()) {}
+    constructor(
+        private readonly now = () => performance.now(),
+        private readonly onCasterChange?: () => void,
+    ) {}
+
+    // Direct draws bypass the prop packet compiler. Let their completed
+    // swaps share its settling window and the same bounded shadow refresh.
+    commitShadowCaster = () => {
+        this.lastPropChange = this.now();
+        this.onCasterChange?.();
+    };
 
     subscribe = (job: Job) => {
         this.jobs.add(job);
@@ -65,7 +75,7 @@ export class ModelLodScheduler {
 
     /** Include late packet commits, but never let repeated fades starve shadows. */
     batchingProps(now: number, waitingSince: number) {
-        return now - this.lastInstanceChange < 70 && now - waitingSince < 450;
+        return now - this.lastPropChange < 70 && now - waitingSince < 450;
     }
 
     /** Return the delay before more work. Zero needs another frame. */
@@ -129,7 +139,7 @@ export class ModelLodScheduler {
         const matrices = new Set<Object3D>();
         const advancing = { advancing: true, admit: () => false };
         for (const job of this.fading) {
-            if (job.kind === 'instances') this.lastInstanceChange = now;
+            if (job.kind === 'instances') this.lastPropChange = now;
             if (!job.update(camera, delta, matrices, advancing)) {
                 this.fading.delete(job);
                 this.pending.add(job);
@@ -146,7 +156,7 @@ export class ModelLodScheduler {
             advancing: false,
             admit: () => {
                 if (instances > 0) {
-                    this.lastInstanceChange = now;
+                    this.lastPropChange = now;
                     instances--;
                     return true;
                 }

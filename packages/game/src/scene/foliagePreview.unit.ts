@@ -5,6 +5,7 @@ import {
     Color,
     Float32BufferAttribute,
     Mesh,
+    MeshBasicMaterial,
     Raycaster,
     SphereGeometry,
     Vector3,
@@ -70,12 +71,62 @@ test('each fuller option adds detail and Medium reduces the leaf budget', () => 
     }
 });
 
-async function checkFoliageLevels(source: BufferGeometry) {
+// Sharing a colour buffer is not sufficient. A cheaper index can hide all
+// the bright folds. Sample the first visible surface from around the plant.
+function visibleLeafColour(geometry: BufferGeometry, pine: boolean) {
+    const mesh = new Mesh(geometry, new MeshBasicMaterial());
+    if (pine) mesh.scale.set(0.09, 1, 0.09);
+    mesh.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.far = 1;
+    const colour = geometry.getAttribute('color');
+    const total = new Vector3();
+    const vertex = new Vector3();
+    const samples = 512;
+    let hits = 0;
+    for (let i = 0; i < samples; i++) {
+        const y = 1 - (2 * i + 1) / samples;
+        const r = pine ? 1 : Math.sqrt(1 - y * y);
+        const angle = i * Math.PI * (3 - Math.sqrt(5));
+        const point = new Vector3(
+            r * Math.cos(angle),
+            pine ? 0 : y,
+            r * Math.sin(angle),
+        );
+        const direction = point.clone().negate();
+        // Sweep across all four pine skirts, above the exposed wood.
+        if (pine) point.y = 0.3 + 0.77 * y;
+        ray.set(point, direction);
+        const [hit] = ray.intersectObject(mesh);
+        if (!hit) continue;
+        assert.ok(hit.face && hit.barycoord);
+        const { a, b, c } = hit.face;
+        const weights = hit.barycoord;
+        total.addScaledVector(vertex.fromBufferAttribute(colour, a), weights.x);
+        total.addScaledVector(vertex.fromBufferAttribute(colour, b), weights.y);
+        total.addScaledVector(vertex.fromBufferAttribute(colour, c), weights.z);
+        hits++;
+    }
+    mesh.material.dispose();
+    assert.ok(hits / samples > 0.98);
+    return total.divideScalar(hits);
+}
+
+async function checkFoliageLevels(source: BufferGeometry, pine = false) {
     const pending = getModelLodGeometries(source);
     assert.equal(getModelLodGeometries(source), pending);
     const levels = await pending;
     assert.equal(levels[0], source);
+    const reference = visibleLeafColour(source, pine);
     const counts = levels.map((level, tier) => {
+        if (tier > 0) {
+            const ratio = visibleLeafColour(level, pine).divide(reference);
+            for (const channel of ratio.toArray())
+                assert.ok(
+                    Math.abs(1 - channel) < 0.07,
+                    `LOD ${tier} colour ratio ${channel}`,
+                );
+        }
         assert.equal(getRenderedModelLodLevel(level), tier);
         for (const [name, attribute] of Object.entries(source.attributes))
             assert.equal(level.getAttribute(name), attribute);
@@ -122,8 +173,6 @@ test('clustered plants share the same zoom thresholds despite different asset sc
 
 test('clusters fill a rounded canopy from all sides using leaves alone at every zoom', async () => {
     const source = new SphereGeometry(0.42, 24, 16);
-    const ray = new Raycaster();
-    const samples = 240;
     let previous = 0;
     for (const detail of [0.65, 1]) {
         const canopy = createFoliagePreview(
@@ -155,24 +204,6 @@ test('clusters fill a rounded canopy from all sides using leaves alone at every 
         assert.ok(vertices > previous);
         previous = vertices;
         const levels = await checkFoliageLevels(canopy);
-        for (const level of levels) {
-            const mesh = new Mesh(level);
-            let hits = 0;
-            // A golden-angle sweep catches gaps around the top and the underside.
-            for (let i = 0; i < samples; i++) {
-                const y = 1 - (2 * i + 1) / samples;
-                const r = Math.sqrt(1 - y * y);
-                const angle = i * Math.PI * (3 - Math.sqrt(5));
-                const point = new Vector3(
-                    r * Math.cos(angle),
-                    y,
-                    r * Math.sin(angle),
-                );
-                ray.set(point, point.clone().negate());
-                if (ray.intersectObject(mesh).length) hits++;
-            }
-            assert.ok(hits / samples > 0.98);
-        }
         let disposed = 0;
         for (const level of levels.slice(1))
             level.addEventListener('dispose', () => disposed++);
@@ -266,7 +297,7 @@ test('both pine shapes retain their wood and grow a pointed tip above four tiers
             assert.equal(tips.size, 4);
             const apex = Math.max(...tips);
             assert.ok(apex > 1.08);
-            for (const level of await checkFoliageLevels(pine)) {
+            for (const level of await checkFoliageLevels(pine, true)) {
                 assert.deepEqual(
                     Array.from(level.index?.array.slice(0, 3) ?? []),
                     [0, 1, 2],

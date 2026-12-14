@@ -122,6 +122,7 @@ export function growRoundCrown(
             tint,
             0.41,
             rise * 0.76,
+            'reverseFan',
         );
         anchor.copy(point).addScaledVector(down, -0.65 * length);
         const tips = taper > 0.62 || detail < 1 ? 1 : 2;
@@ -232,7 +233,7 @@ export function growPineBoughs(
                     tint,
                     tip ? 0.19 : 0.325 * spread,
                     tip ? -0.135 : 0,
-                    tip ? 'tip' : 'support',
+                    tip ? 'tip' : 'bough',
                 );
                 if (band < bands - 1 && (detail >= 1 || j % 2 === 0)) {
                     const side = j % 2 ? 1 : -1;
@@ -244,7 +245,7 @@ export function growPineBoughs(
                         tint,
                         0.18,
                         rng.nextRange(0.06, 0.13),
-                        'accent',
+                        'needle',
                     );
                 }
             }

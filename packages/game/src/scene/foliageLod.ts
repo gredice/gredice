@@ -1,23 +1,45 @@
 import type { BufferGeometry, Vector3 } from 'three';
 import { registerProceduralModelLod } from './modelLod/modelLod';
 
-export type LeafKind = 'support' | 'fan' | 'accent' | 'tip';
+export type LeafKind =
+    | 'support'
+    | 'fan'
+    | 'reverseFan'
+    | 'accent'
+    | 'tip'
+    | 'bough'
+    | 'needle';
 
 export function leafRimSize(kind: LeafKind) {
-    return kind === 'fan' ? 8 : 6;
+    return kind === 'fan' || kind === 'reverseFan' ? 8 : 6;
 }
 
-// Keep the outer contour where leaves carry the canopy, including the
-// pine apex. Broad leaves keep a fold in the middle tier and flatten at distance.
-const outline = [0, 1, 5, 1, 2, 5, 2, 4, 5, 2, 3, 4];
-const tip = [6, 0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0];
+// Keep the lit fold and tip of each blade. A flat outline drops the
+// brightest vertices and makes a whole crown darken as the camera recedes.
+// The folded inner leaves of a round crown and the pine apex stay intact
+// so their silhouettes and shadows stay closed from every angle.
+const folded = [6, 0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0];
+const fan = [8, 0, 2, 8, 2, 4, 8, 4, 6, 8, 6, 0];
 const middle = {
-    support: outline,
-    fan: [8, 1, 2, 8, 2, 4, 8, 4, 6, 8, 6, 7, 8, 7, 1],
-    accent: [0, 1, 5, 1, 3, 5],
-    tip,
+    support: folded,
+    tip: folded,
+    fan,
+    reverseFan: fan,
+    accent: [6, 0, 1, 6, 1, 3, 6, 3, 5],
+    bough: [0, 1, 5, 1, 2, 5, 2, 4, 5, 2, 3, 4],
+    // Each needle follows its bough. Share its right shoulder (vertex
+    // five of the preceding seven) to keep the highlighted spray wide.
+    needle: [6, 1, 3, 6, 3, -2, 6, -2, 1],
 };
-const far = { support: outline, fan: [0, 2, 6, 2, 4, 6], accent: [], tip };
+const far = {
+    ...middle,
+    // Keep the main blades connected from root to tip. Drop the
+    // overlapping leaf pointing back up the crown instead.
+    reverseFan: [],
+    accent: [6, 1, 3, 6, 3, 5],
+    needle: [6, 1, 3, 6, 3, -2],
+    bough: [0, 1, 5, 1, 2, 5, 2, 3, 5],
+};
 
 export function registerFoliageLod(
     geometry: BufferGeometry,

@@ -116,7 +116,7 @@ export function createFoliagePreview(
         const first = positions.length / 3;
         const rim = clustered ? leafRimSize(kind) : 6;
         const broad = rim === 8;
-        const blade = broad || kind === 'accent';
+        const blade = broad || kind === 'accent' || kind === 'needle';
         const shoulder = fans ? 0.8 : 0.64;
         function point(t: number, side: number, lift: number, light: number) {
             temp.copy(anchor)
@@ -152,7 +152,7 @@ export function createFoliagePreview(
             point(0.45, 0.86, 0.105, 0.83);
             point(0.19, 0.63, 0.05, 0.72);
             point(0.46, 0, 0.225, 1.27);
-        } else if (kind === 'accent') {
+        } else if (blade) {
             point(0.33, -0.85, 0.07, 0.91);
             point(0.65, -0.76, 0.115, 1.07);
             point(1.1, 0, 0.145, 1.3);
