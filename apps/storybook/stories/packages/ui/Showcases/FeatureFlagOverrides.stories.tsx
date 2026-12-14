@@ -32,7 +32,7 @@ const gardenRows = [
     },
 ].map((row) => ({
     ...row,
-    effectiveLabel: row.key === 'enableDebugHud' ? 'On' : 'Off',
+    defaultValue: String(row.key === 'enableDebugCloseup'),
     selectedValue: row.key === 'enableDebugHud' ? 'true' : '',
     options: booleanFlagOptions.map(({ value, label }) => ({
         value: String(value),
@@ -70,12 +70,43 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+export const ResetOverride: Story = {
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const hud = canvas.getByRole('switch', { name: 'enableDebugHud' });
+        const closeup = canvas.getByRole('switch', {
+            name: 'enableDebugCloseup',
+        });
+        await expect(hud).toBeChecked();
+        await userEvent.click(closeup);
+        await expect(closeup).not.toBeChecked();
+        await userEvent.click(
+            canvas.getByRole('button', {
+                name: 'Vrati enableDebugHud na zadano',
+            }),
+        );
+        await expect(hud).not.toBeChecked();
+        const data = new FormData(hud.closest('form') ?? undefined);
+        await expect(data.getAll('enableDebugHud')).toEqual(['']);
+        await expect(data.getAll('enableDebugCloseup')).toEqual(['false']);
+        await userEvent.click(
+            canvas.getByRole('button', {
+                name: 'Vrati enableDebugCloseup na zadano',
+            }),
+        );
+        await expect(closeup).toBeChecked();
+        await expect(
+            canvas.queryByRole('button', { name: /Vrati enable/ }),
+        ).toBeNull();
+    },
+};
+
 export const MultipleValues: Story = {
     args: {
         rows: [
             {
                 key: 'farmOperationCompletionSyncMode',
-                effectiveLabel: 'Enabled',
+                defaultValue: '"enabled"',
                 selectedValue: '',
                 options: [
                     { label: 'Off', value: '"off"' },
@@ -92,12 +123,11 @@ export const Empty: Story = { args: { rows: [] } };
 export const FilteredWithChanges: Story = {
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        await userEvent.selectOptions(
-            canvas.getByLabelText('enableGardenWebGpu'),
-            'true',
+        await userEvent.click(
+            canvas.getByRole('switch', { name: 'enableGardenWebGpu' }),
         );
         await userEvent.type(canvas.getByRole('searchbox'), 'debug');
-        await expect(canvas.getAllByRole('combobox')).toHaveLength(3);
+        await expect(canvas.getAllByRole('switch')).toHaveLength(3);
         await expect(canvas.getByRole('status')).toHaveTextContent(
             'Nespremljene promjene · 1',
         );
@@ -118,14 +148,11 @@ export const SaveError: Story = {
     },
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        await userEvent.selectOptions(
-            canvas.getByLabelText('enableGardenWebGpu'),
-            'true',
+        await userEvent.click(
+            canvas.getByRole('switch', { name: 'enableGardenWebGpu' }),
         );
         await userEvent.click(canvas.getByRole('button', { name: 'Spremi' }));
         await expect(await canvas.findByRole('alert')).toBeVisible();
-        await expect(canvas.getByLabelText('enableGardenWebGpu')).toHaveValue(
-            'true',
-        );
+        await expect(canvas.getByLabelText('enableGardenWebGpu')).toBeChecked();
     },
 };
