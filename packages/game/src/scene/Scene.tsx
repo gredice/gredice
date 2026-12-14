@@ -426,8 +426,10 @@ export function Scene({
             : sceneFrameRates.ambient);
     const runtimeFrameLoop = useMemo(
         () =>
-            profileStats ? createRuntimeFrameLoopProfileTelemetry() : undefined,
-        [profileStats],
+            profileStats || debugStats
+                ? createRuntimeFrameLoopProfileTelemetry()
+                : undefined,
+        [profileStats, debugStats],
     );
     const wireframeDebugVisible = useOptionalGameState(
         (state) => state.wireframeDebugVisible,

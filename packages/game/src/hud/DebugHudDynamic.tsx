@@ -10,5 +10,5 @@ const DebugHud = dynamic(
 );
 
 export function DebugHudDynamic() {
-    return <DebugHud />;
+    return <DebugHud showGrassControl />;
 }

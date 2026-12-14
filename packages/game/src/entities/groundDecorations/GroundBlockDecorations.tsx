@@ -6,7 +6,6 @@ import {
     createActiveDragPreviewTarget,
     getActiveDragPreviewTargetPositionOffset,
 } from '../../dragPreviewIdentity';
-import { useGameFlags } from '../../GameFlagsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
@@ -25,6 +24,7 @@ import {
     swampGroundDecorationTint,
 } from './groundDecorationConfig';
 import { Meadow } from './Meadow';
+import { useMeadowEnabled } from './useMeadowEnabled';
 
 const blockSurfaceYOffset = 0.2;
 type GroundBlockDecorationsProps = {
@@ -99,7 +99,7 @@ export function GroundBlockDecorations({
     stacks,
     weather,
 }: GroundBlockDecorationsProps) {
-    const { enableGardenMeadowFlag: meadow = false } = useGameFlags();
+    const meadow = useMeadowEnabled();
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
     const flowerDensity = useGameState((state) =>

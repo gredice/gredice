@@ -1171,3 +1171,24 @@ test('in-place bounces keep the entity mounted while a drop remounts it', () => 
         store.getState().audio.dispose();
     }
 });
+
+test('grass comparison stays in the current runtime and resets to the supplied flag', () => {
+    const options = {
+        appBaseUrl: '',
+        isMock: true,
+        freezeTime: new Date('2026-06-15T12:00:00Z'),
+    };
+    const a = createGameState(options);
+    const b = createGameState(options);
+    try {
+        assert.equal(a.getState().meadowDebugOverride, undefined);
+        for (const enabled of [true, false, undefined]) {
+            a.getState().setMeadowDebugOverride(enabled);
+            assert.equal(a.getState().meadowDebugOverride, enabled);
+            assert.equal(b.getState().meadowDebugOverride, undefined);
+        }
+    } finally {
+        a.getState().audio.dispose();
+        b.getState().audio.dispose();
+    }
+});

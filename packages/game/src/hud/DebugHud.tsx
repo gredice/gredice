@@ -21,6 +21,7 @@ import {
     Reset,
     Settings,
     Snowflake,
+    Sprout,
     Sun,
     SunMoon,
     Thermometer,
@@ -38,8 +39,17 @@ import type {
     ReactNode,
     PointerEvent as ReactPointerEvent,
 } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { Vector3 } from 'three';
+import { useMeadowEnabled } from '../entities/groundDecorations/useMeadowEnabled';
+import { useGameFlags } from '../GameFlagsContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useLiveTime } from '../hooks/useLiveTime';
@@ -145,11 +155,11 @@ function InfoRow({
 }) {
     return (
         <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
-            <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+            <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
                 <Icon className="size-3 shrink-0" />
                 <span className="truncate">{label}</span>
             </span>
-            <span className="shrink-0 text-right font-mono tabular-nums">
+            <span className="min-w-0 text-right font-mono tabular-nums [overflow-wrap:anywhere]">
                 {value}
             </span>
         </div>
@@ -179,8 +189,10 @@ function WeatherSliderLabel({
 }
 
 type FrameStats = {
+    key: string;
     fps: number;
     p95FrameMs: number;
+    sceneFps?: number;
 };
 
 type ProfileHudSnapshot = GameProfileMetadata & {
@@ -189,16 +201,16 @@ type ProfileHudSnapshot = GameProfileMetadata & {
     reportedDpr?: number;
 };
 
-function useFrameStats() {
-    const [stats, setStats] = useState<FrameStats>({
-        fps: 0,
-        p95FrameMs: 0,
-    });
+function useFrameStats(key: string) {
+    const [stats, setStats] = useState<FrameStats>();
 
     useEffect(() => {
         const intervals: number[] = [];
         let animationFrame = 0;
         let lastFrame = performance.now();
+        let startedAt = lastFrame;
+        let previousLoop = readGameProfileMetadata()?.runtimeFrameLoop;
+        let previousCount = previousLoop?.r3fFrameCallbackCount;
 
         const sample = (now: number) => {
             intervals.push(now - lastFrame);
@@ -210,8 +222,25 @@ function useFrameStats() {
         };
 
         const interval = window.setInterval(() => {
-            if (!intervals.length) {
-                setStats({ fps: 0, p95FrameMs: 0 });
+            // The browser can tick much faster than the demand-driven scene.
+            // Count submitted frames without requesting any extra rendering.
+            const now = performance.now();
+            const loop = readGameProfileMetadata()?.runtimeFrameLoop;
+            const count = loop?.r3fFrameCallbackCount;
+            const sceneFps =
+                loop === previousLoop &&
+                count !== undefined &&
+                previousCount !== undefined &&
+                count >= previousCount &&
+                now > startedAt
+                    ? ((count - previousCount) * 1000) / (now - startedAt)
+                    : undefined;
+            startedAt = now;
+            previousLoop = loop;
+            previousCount = count;
+            if (!intervals.length || document.hidden) {
+                setStats(undefined);
+                intervals.length = 0;
                 return;
             }
 
@@ -228,6 +257,8 @@ function useFrameStats() {
                 ] ?? 0;
 
             setStats({
+                key,
+                sceneFps,
                 fps: averageFrameMs > 0 ? 1000 / averageFrameMs : 0,
                 p95FrameMs,
             });
@@ -239,9 +270,9 @@ function useFrameStats() {
             window.cancelAnimationFrame(animationFrame);
             window.clearInterval(interval);
         };
-    }, []);
+    }, [key]);
 
-    return stats;
+    return stats?.key === key ? stats : undefined;
 }
 
 function useProfileHudSnapshot() {
@@ -266,6 +297,105 @@ function useProfileHudSnapshot() {
     return snapshot;
 }
 
+function GrassControl({
+    compact = false,
+    enabled,
+    profile,
+    sceneFps,
+    previousFps,
+    onCheckedChange,
+}: {
+    compact?: boolean;
+    enabled: boolean;
+    profile: GameProfileMetadata | undefined;
+    sceneFps: number | undefined;
+    previousFps: number | undefined;
+    onCheckedChange: (enabled: boolean) => void;
+}) {
+    const available = profile?.groundDecorationsEnabled;
+    const id = useId();
+    const toggle = (
+        <label
+            htmlFor={id}
+            className={
+                compact
+                    ? 'inline-flex items-center gap-1'
+                    : 'flex items-center justify-between gap-2'
+            }
+            onPointerDown={(event) => event.stopPropagation()}
+        >
+            {compact ? (
+                'Meadow'
+            ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                    <Sprout className="size-3.5 text-muted-foreground" />
+                    Meadow grass
+                </span>
+            )}
+            <Switch
+                id={id}
+                aria-label="Meadow grass"
+                size="sm"
+                checked={enabled}
+                disabled={!available}
+                onCheckedChange={onCheckedChange}
+            />
+        </label>
+    );
+    if (compact) return toggle;
+    return (
+        <div className="space-y-1.5 rounded-md border border-border/50 bg-card/60 px-2 py-1.5">
+            {toggle}
+            {available ? (
+                <div
+                    className="grid grid-cols-2 gap-2 text-[11px] leading-tight"
+                    title="Scene FPS over one second. Last shows the reading before switching."
+                >
+                    {['Original', 'Meadow'].map((name) => {
+                        const live = enabled === (name === 'Meadow');
+                        const value = live ? sceneFps : previousFps;
+                        return (
+                            <section
+                                key={name}
+                                aria-label={`${name} scene FPS`}
+                                className={cx(
+                                    'rounded px-1.5 py-1',
+                                    live
+                                        ? 'bg-brand/10'
+                                        : 'bg-muted/50 text-muted-foreground',
+                                )}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <span>{name}</span>
+                                    <span className="text-[10px]">
+                                        {live
+                                            ? 'Live'
+                                            : value !== undefined
+                                              ? 'Last'
+                                              : ''}
+                                    </span>
+                                </div>
+                                <div className="mt-0.5 font-mono text-xs tabular-nums">
+                                    {value === undefined
+                                        ? '—'
+                                        : formatMetric(value)}{' '}
+                                    FPS
+                                </div>
+                            </section>
+                        );
+                    })}
+                </div>
+            ) : (
+                <div className="text-[11px] text-muted-foreground">
+                    {profile?.groundDecorationDensity === 0
+                        ? 'Ground decorations are off at this quality.'
+                        : 'Grass needs scene details and a closer view.'}
+                </div>
+            )}
+        </div>
+    );
+}
+
 const SNOW_ACCUMULATION_PRESETS = [
     { label: '0', value: 0 },
     { label: '5', value: 5 },
@@ -283,7 +413,11 @@ interface PanelPosition {
     y: number;
 }
 
-export function DebugHud() {
+export function DebugHud({
+    showGrassControl = false,
+}: {
+    showGrassControl?: boolean;
+}) {
     const isLocalHudPreview = useIsLocalHudPreview();
     const profileStorageKey = useGameState((state) =>
         isLocalHudPreview ? state.localSandboxStorageKey : null,
@@ -346,11 +480,31 @@ export function DebugHud() {
     const gameQualitySetting = useGameState((s) => s.gameQualitySetting);
     const setGameQualitySetting = useGameState((s) => s.setGameQualitySetting);
     const gameCamera = useGameState((s) => s.gameCamera);
-    const frameStats = useFrameStats();
     const profileSnapshot = useProfileHudSnapshot();
-
+    const meadow = useMeadowEnabled();
+    const qualityTier = profileSnapshot?.qualityTier ?? 'n/a';
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
+    const comparisonKey = `${garden?.id}/${qualityTier}/${gameQualitySetting}`;
+    const frameStats = useFrameStats(`${comparisonKey}/${meadow}`);
+    const { enableGardenMeadowFlag = false } = useGameFlags();
+    const setOverride = useGameState((s) => s.setMeadowDebugOverride);
+    const [lastGrassSample, setLastGrassSample] = useState<FrameStats>();
+    const grassControl = {
+        enabled: meadow,
+        profile: profileSnapshot,
+        sceneFps: frameStats?.sceneFps,
+        previousFps:
+            lastGrassSample?.key === `${comparisonKey}/${!meadow}`
+                ? lastGrassSample.sceneFps
+                : undefined,
+        onCheckedChange(checked: boolean) {
+            setLastGrassSample(frameStats);
+            setOverride(
+                checked === enableGardenMeadowFlag ? undefined : checked,
+            );
+        },
+    };
     const { data: weather } = useWeatherNow(true, garden?.farmId);
     const specialEntityDebugEntries = useMemo(
         () =>
@@ -759,7 +913,6 @@ export function DebugHud() {
         : { bottom: `${PANEL_MARGIN_PX}px`, right: `${PANEL_MARGIN_PX}px` };
 
     const isDaytime = timeOfDay >= 0.2 && timeOfDay <= 0.8;
-    const qualityTier = profileSnapshot?.qualityTier ?? 'n/a';
     const canvasSize =
         profileSnapshot?.canvasWidth && profileSnapshot.canvasHeight
             ? `${profileSnapshot.canvasWidth}×${profileSnapshot.canvasHeight}`
@@ -782,7 +935,7 @@ export function DebugHud() {
             <div
                 ref={panelWrapperRef}
                 className={cx(
-                    'pointer-events-auto',
+                    'pointer-events-auto max-w-[calc(100vw-2rem)]',
                     profileStorageKey &&
                         'flex flex-col items-end gap-2 sm:flex-row',
                 )}
@@ -808,12 +961,28 @@ export function DebugHud() {
                     defaultCollapsed
                     collapsedSummary={
                         <span className="inline-flex items-center gap-1">
-                            <Graph className="size-3 shrink-0" />
+                            {showGrassControl &&
+                            profileSnapshot?.groundDecorationsEnabled ? (
+                                <GrassControl compact {...grassControl} />
+                            ) : (
+                                <Graph className="size-3 shrink-0" />
+                            )}
                             <span className="inline-block w-[5ch] text-right tabular-nums">
-                                {formatMetric(frameStats.fps)}
+                                {formatMetric(
+                                    showGrassControl
+                                        ? frameStats?.sceneFps
+                                        : frameStats?.fps,
+                                )}
                             </span>
                             <span className="shrink-0">
-                                FPS · {qualityTier}
+                                FPS
+                                <span className="hidden min-[380px]:inline">
+                                    {' '}
+                                    ·{' '}
+                                    {qualityTier === 'auto-constrained'
+                                        ? 'auto'
+                                        : qualityTier}
+                                </span>
                             </span>
                         </span>
                     }
@@ -821,11 +990,14 @@ export function DebugHud() {
                 >
                     <Stack spacing={2}>
                         <DebugPanelSection title="Performance" icon={Graph}>
+                            {showGrassControl && (
+                                <GrassControl {...grassControl} />
+                            )}
                             <Stack spacing={1}>
                                 <InfoRow
                                     icon={Graph}
-                                    label="FPS"
-                                    value={`${formatMetric(frameStats.fps)} · p95 ${formatMetric(frameStats.p95FrameMs)} ms`}
+                                    label="Browser FPS"
+                                    value={`${formatMetric(frameStats?.fps)} · p95 ${formatMetric(frameStats?.p95FrameMs)} ms`}
                                 />
                                 <InfoRow
                                     icon={Desktop}
@@ -953,7 +1125,7 @@ export function DebugHud() {
                                             : 'n/a'
                                     }
                                 />
-                                {profileSnapshot?.meadowEnabled && (
+                                {meadow && profileSnapshot?.meadowEnabled && (
                                     <InfoRow
                                         icon={Fence}
                                         label="Meadow"

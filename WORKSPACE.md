@@ -183,6 +183,12 @@ or open these two paths on the same device. The profiler uses its own
 - `/debug/profile/game?mode=details&profile=dense&quality=high&date=2026-06-15&zoom=100&controls=1&debugHud=1&legend=0&meadow=0`
 - `/debug/profile/game?mode=details&profile=dense&quality=high&date=2026-06-15&zoom=100&controls=1&debugHud=1&legend=0&meadow=1`
 
+Use the **Meadow** switch on the collapsed Debug HUD for a live comparison.
+Expand **Performance** to compare the live scene FPS with the last one-second
+sample from the other grass setting. Browser FPS measures the browser's
+animation callbacks separately. The switch affects only this runtime.
+Reloading restores the URL or flag setting.
+
 Let the scene settle, then repeat the same pan, rotation and zoom. Compare
 frame times and draw calls in the Debug HUD. The Meadow row counts the
 clumps and triangles submitted for visible chunks, including the parts

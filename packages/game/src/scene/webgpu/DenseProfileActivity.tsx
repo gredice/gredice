@@ -9,11 +9,11 @@ import {
     createButterflyHabitats,
 } from '../../entities/butterflies/Butterflies';
 import { createButterflySpawnDescriptor } from '../../entities/butterflies/butterflyBehavior';
+import { useMeadowEnabled } from '../../entities/groundDecorations/useMeadowEnabled';
 import {
     computePollinatorHabitatCenter,
     type PollinatorGarden,
 } from '../../entities/pollinators/flowerTargets';
-import { useGameFlags } from '../../GameFlagsContext';
 import { SeededRNG } from '../../generators/plant/lib/rng';
 import { ParticleType, useParticles } from '../../particles/ParticleSystem';
 import { useSceneRenderRequest, useSceneTimeInvalidation } from '../SceneTime';
@@ -111,7 +111,7 @@ export default function DenseProfileActivity({
     blockData: BlockData[];
     groundDecorationDensity: number;
 }) {
-    const { enableGardenMeadowFlag: meadow } = useGameFlags();
+    const meadow = useMeadowEnabled();
     const { birds, butterfly, obstacles } = useMemo(
         () =>
             denseProfileHabitats(

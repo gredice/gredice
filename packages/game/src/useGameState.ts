@@ -650,6 +650,8 @@ export type GameState = {
     setGardenAvatarCollisionDebugVisible: (visible: boolean) => void;
     entityRenderModeDebugVisible: boolean;
     setEntityRenderModeDebugVisible: (visible: boolean) => void;
+    meadowDebugOverride: boolean | undefined;
+    setMeadowDebugOverride: (enabled: boolean | undefined) => void;
     modelLodDebugVisible: boolean;
     setModelLodDebugVisible: (visible: boolean) => void;
     wireframeDebugVisible: boolean;
@@ -1419,6 +1421,9 @@ export function createGameState({
         entityRenderModeDebugVisible: false,
         setEntityRenderModeDebugVisible: (entityRenderModeDebugVisible) =>
             set({ entityRenderModeDebugVisible }),
+        meadowDebugOverride: undefined,
+        setMeadowDebugOverride: (meadowDebugOverride) =>
+            set({ meadowDebugOverride }),
         modelLodDebugVisible: false,
         setModelLodDebugVisible: (modelLodDebugVisible) =>
             set({ modelLodDebugVisible }),
