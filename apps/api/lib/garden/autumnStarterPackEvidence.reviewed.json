@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979"
+                "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -790,11 +790,11 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
+                "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3"
+                "sha256": "04080ffd5ffd096ee4978b407a26b8264f5434b1b32813ecce5e6a25d06a6721"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979"
+                "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1778,11 +1778,11 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
+                "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3"
+                "sha256": "04080ffd5ffd096ee4978b407a26b8264f5434b1b32813ecce5e6a25d06a6721"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979"
+                "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2763,11 +2763,11 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
+                "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3"
+                "sha256": "04080ffd5ffd096ee4978b407a26b8264f5434b1b32813ecce5e6a25d06a6721"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
