@@ -3,50 +3,165 @@
 <head>
 <meta charset="utf-8">
 <title>Letak: od zelene do crvene rajčice</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap">
 <style>
+/*
+ * The game pieces from GAME_UI.md, at print size: about 2.2 times the
+ * on-screen measurements in packages/game/src/shared-ui/game-pieces. Tones,
+ * rims and inks are the ones in GamePieces.module.css; the cream rim is the
+ * garden's light --tertiary.
+ */
+:root {
+    --ground: #FEFAF5;
+    --ink: #2A1D0F;
+    --brand-green: #2E6F40;
+    --cream-rim: #E1CBB8;
+    --cream-rule: #EFE2D6;
+    --shadow: 0 22px 52px rgb(42 27 15 / 0.16);
+}
+
 body { margin: 0; }
+
+[data-tone="grass"] { --face: #7bd03a; --rim: #4c9a1d; --tint: #e5f7d2; --tone-ink: #163b06; }
+[data-tone="sunflower"] { --face: #ffd31c; --rim: #c98500; --tint: #fff1b8; --tone-ink: #4a3300; --tone: #ffb300; }
+[data-tone="carrot"] { --face: #ff8a1c; --rim: #c8620a; --tint: #ffe8d1; --tone-ink: #3f1d00; }
+[data-tone="ripe"] { --face: #d93224; --rim: #9d1f15; --tint: #ffe2dd; --tone-ink: #ffffff; }
+
+/* Words set as candy: the tone's face with its rim around and below. */
+.candy-word {
+    color: var(--face);
+    -webkit-text-stroke: 16px var(--rim);
+    paint-order: stroke fill;
+    text-shadow: 0 14px 0 var(--rim);
+}
+
+/* A candy pill: the face lightens toward the top, the rim is thicker below. */
+.candy {
+    border: 5px solid var(--rim);
+    border-bottom-width: 10px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--face) 70%, #ffffff) 0%, var(--face) 55%);
+    box-shadow: inset 0 5px 0 rgb(255 255 255 / 0.45);
+    color: var(--tone-ink);
+    font-weight: 800;
+}
+
+/* A cream game card with a chunky rim, thicker along the bottom. */
+.card {
+    box-sizing: border-box;
+    border: 7px solid var(--cream-rim);
+    border-bottom-width: 14px;
+    border-radius: 48px;
+    background: var(--ground);
+    box-shadow: var(--shadow);
+}
+
+/* A round token holding artwork, lit from the upper left. */
+.medallion {
+    box-sizing: border-box;
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 5px solid var(--tone);
+    border-radius: 9999px;
+    background: radial-gradient(circle at 32% 26%, #ffffff 0 14%, var(--tint) 50%, color-mix(in srgb, var(--tone) 38%, var(--tint)) 100%);
+    box-shadow: 0 7px 0 var(--rim), inset 0 -9px 13px rgb(0 0 0 / 0.08);
+}
+
+.medallion > img {
+    width: 80%;
+    height: 80%;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 4px rgb(15 23 42 / 0.3));
+}
+
+/* A numbered step: a candy token and its text, split by a card rule. */
+.step {
+    display: flex;
+    flex-direction: row;
+    gap: 24px;
+    align-items: center;
+    padding: 20px 0;
+}
+
+.step + .step { border-top: 4px solid var(--cream-rule); }
+
+.step-token {
+    box-sizing: border-box;
+    display: grid;
+    flex: 0 0 88px;
+    height: 88px;
+    place-items: center;
+    font-size: 50px;
+    line-height: 1;
+    font-weight: 900;
+}
+
+.step-text {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 40px;
+    line-height: 50px;
+    font-weight: 500;
+    text-wrap: balance;
+}
+
+.step-text strong { font-weight: 800; }
+
+/* A raised well an item stands in, like the slots of the item tray. */
+.socket {
+    box-sizing: border-box;
+    border: 5px solid color-mix(in srgb, var(--cream-rim) 70%, transparent);
+    border-radius: 40px;
+    background: radial-gradient(ellipse at 50% 30%, #ffffff 0, color-mix(in srgb, var(--cream-rim) 22%, var(--ground)) 72%);
+    box-shadow: inset 0 -7px 0 color-mix(in srgb, var(--cream-rim) 55%, transparent);
+}
 </style>
 </head>
 <body>
 <!-- 10×15 cm photo print at 300 dpi: 1200×1800 px, 84 px (7 mm) safe margin. -->
-<div data-print-page style="width: 1200px; height: 1800px; box-sizing: border-box; padding: 84px; background: #FEFAF5; color: #2A1D0F; font-family: 'Montserrat', 'Avenir Next', 'Segoe UI', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div data-print-page style="width: 1200px; height: 1800px; box-sizing: border-box; padding: 84px; background: var(--ground); color: var(--ink); font-family: 'Montserrat', 'Avenir Next', 'Segoe UI', sans-serif; display: flex; flex-direction: column; overflow: hidden">
 
-<p style="margin: 0; font-size: 38px; line-height: 44px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #2E6F40">Savjet iz vrta</p>
+<div style="display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 32px">
+<p class="candy" data-tone="grass" style="margin: 0; padding: 6px 32px 4px; font-size: 38px; line-height: 46px; letter-spacing: 0.1em; text-transform: uppercase">Savjet iz vrta</p>
+<img src="../../brand/gredice-logotype.svg" alt="Gredice" style="width: 260px; height: 70px; object-fit: contain; object-position: right center">
+</div>
 
-<h1 style="margin: 20px 0 0; font-size: 190px; line-height: 176px; font-weight: 900; letter-spacing: -0.03em"><span style="display: block">Od <span style="color: #2E6F40">zelene</span></span><span style="display: block">do <span style="color: #CF3420">crvene</span></span></h1>
+<h1 style="margin: 24px 0 0; font-size: 160px; line-height: 166px; font-weight: 900; letter-spacing: -0.02em"><span style="display: block">Od <span class="candy-word" data-tone="grass">zelene</span></span><span style="display: block">do <span class="candy-word" data-tone="ripe">crvene</span></span></h1>
 
-<p style="margin: 28px 0 0; font-size: 42px; line-height: 53px; font-weight: 500">Kako da zelene rajčice dozriju kod kuće.</p>
+<p style="margin: 24px 0 0; font-size: 42px; line-height: 53px; font-weight: 600">Kako da zelene rajčice dozriju kod kuće.</p>
 
-<div style="margin-top: 52px; height: 530px; display: flex; flex-direction: row; gap: 40px; align-items: stretch">
-<ol style="margin: 0; padding: 0; list-style: none; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 24px">
-<li style="display: flex; flex-direction: row; gap: 28px; align-items: center">
-<span style="flex: 0 0 84px; font-size: 124px; line-height: 110px; font-weight: 900; color: #2E6F40">1</span>
-<span style="flex: 1 1 0; min-width: 0; font-size: 40px; line-height: 51px; font-weight: 500; text-wrap: balance">Zelene rajčice stavi u <strong style="font-weight: 800">papirnatu vrećicu</strong>.</span>
+<!-- The bag stands in front of the card's right edge; the card's right padding keeps the text clear of it. -->
+<div style="margin-top: 36px; display: flex; flex-direction: row; align-items: flex-end">
+<ol class="card" style="margin: 0; padding: 4px 112px 4px 26px; list-style: none; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
+<li class="step">
+<span class="candy step-token" data-tone="grass" aria-hidden="true">1</span>
+<span class="step-text">Zelene rajčice stavi u&nbsp;<strong>papirnatu&nbsp;vrećicu</strong>.</span>
 </li>
-<li style="display: flex; flex-direction: row; gap: 28px; align-items: center">
-<span style="flex: 0 0 84px; font-size: 124px; line-height: 110px; font-weight: 900; color: #B85C0E">2</span>
-<span style="flex: 1 1 0; min-width: 0; font-size: 40px; line-height: 51px; font-weight: 500; text-wrap: balance">Dodaj jednu <strong style="font-weight: 800">zrelu rajčicu</strong> ili <strong style="font-weight: 800">zrelu bananu</strong>.</span>
+<li class="step">
+<span class="candy step-token" data-tone="carrot" aria-hidden="true">2</span>
+<span class="step-text">Dodaj jednu <strong>zrelu&nbsp;rajčicu</strong> ili <strong>zrelu&nbsp;bananu</strong>.</span>
 </li>
-<li style="display: flex; flex-direction: row; gap: 28px; align-items: center">
-<span style="flex: 0 0 84px; font-size: 124px; line-height: 110px; font-weight: 900; color: #CF3420">3</span>
-<span style="flex: 1 1 0; min-width: 0; font-size: 40px; line-height: 51px; font-weight: 500; text-wrap: balance">Zatvori vrećicu i pričekaj <strong style="font-weight: 800">nekoliko dana</strong>.</span>
+<li class="step">
+<span class="candy step-token" data-tone="ripe" aria-hidden="true">3</span>
+<span class="step-text">Zatvori vrećicu i&nbsp;pričekaj <strong>nekoliko&nbsp;dana</strong>.</span>
 </li>
 </ol>
-<img src="./images/hero-bag.png" alt="Papirnata vrećica sa zelenim rajčicama, jednom zrelom rajčicom i bananom" style="flex: 0 0 400px; align-self: flex-start; margin-top: -40px; width: 400px; height: 570px; object-fit: contain; object-position: center bottom">
+<img src="./images/hero-bag.png" alt="Papirnata vrećica sa zelenim rajčicama, jednom zrelom rajčicom i bananom" style="position: relative; flex: 0 0 330px; width: 330px; height: 495px; margin-left: -96px; object-fit: contain; object-position: center bottom">
 </div>
 
-<img src="./images/tomato-stages.png" alt="Pet rajčica u nizu, od zelene do zrele crvene" style="margin-top: 36px; width: 1032px; height: 170px; object-fit: contain; object-position: center">
-
-<p style="margin: 20px 0 0; font-size: 44px; line-height: 53px; font-weight: 800; text-wrap: balance">Nakon nekoliko dana dio rajčica pocrveni i dozrije.</p>
-
-<div style="margin-top: auto; display: flex; flex-direction: row; justify-content: space-between; align-items: flex-end; gap: 48px">
-<p style="margin: 0 0 6px; flex: 0 1 650px; box-sizing: border-box; padding: 18px 28px 20px; background: #EFD9B4; border-radius: 4px; transform: rotate(-1.5deg); font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 40px; line-height: 46px; color: #2A1D0F">Zašto? Zrelo voće ispušta etilen, prirodni plin koji potiče zrenje. Vrećica ga zadrži uz rajčice.</p>
-<div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 12px">
-<img src="../../brand/gredice-logotype.svg" alt="Gredice" style="width: 260px; height: 70px; object-fit: contain; object-position: right center">
-<span style="font-size: 38px; line-height: 44px; font-weight: 700; color: #2E6F40">www.gredice.com</span>
+<div class="socket" style="margin-top: 30px; padding: 14px 40px 20px">
+<img src="./images/tomato-stages.png" alt="Pet rajčica u nizu, od zelene do zrele crvene" style="display: block; width: 100%; height: 128px; object-fit: contain; object-position: center">
 </div>
+
+<p style="margin: 22px 0 0; font-size: 42px; line-height: 50px; font-weight: 800; text-wrap: balance">Nakon nekoliko dana dio rajčica pocrveni i dozrije.</p>
+
+<div data-tone="sunflower" style="margin-top: auto; box-sizing: border-box; display: flex; flex-direction: row; gap: 24px; align-items: center; padding: 16px 30px 16px 18px; border: 5px solid #ffd36e; border-bottom-width: 10px; border-radius: 40px; background: var(--tint); color: var(--tone-ink)">
+<span class="medallion" aria-hidden="true" style="width: 100px; height: 100px"><img src="../../../packages/ui/src/GameIcons/assets/idea.webp" alt=""></span>
+<p style="margin: 0; font-size: 38px; line-height: 44px; font-weight: 500; text-wrap: balance"><strong style="font-weight: 800">Zašto?</strong> Zrelo voće ispušta etilen, prirodni plin koji potiče zrenje. Vrećica ga zadrži uz rajčice.</p>
 </div>
+
+<p style="margin: 14px 0 0; align-self: flex-end; font-size: 38px; line-height: 44px; font-weight: 800; color: var(--brand-green)">www.gredice.com</p>
 
 </div>
 </body>
