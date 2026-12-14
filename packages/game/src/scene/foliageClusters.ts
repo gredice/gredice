@@ -147,15 +147,15 @@ export function growPineBoughs(
     i: number,
 ) {
     for (const [base, radius, height] of [
-        [-0.575, 0.435, 0.59],
-        [-0.17, 0.36, 0.56],
-        [0.22, 0.28, 0.535],
-        [0.575, 0.218, 0.54],
+        [-0.575, 0.377, 0.59],
+        [-0.17, 0.314, 0.56],
+        [0.22, 0.25, 0.535],
+        [0.575, 0.201, 0.54],
     ]) {
         const upper = base > 0.5;
         const bands = upper ? 5 : 4;
         const profile = (t: number) =>
-            radius * (1 - t) * (1 - t * (upper ? 0.21 : 0.5));
+            radius * (1 - t) * (1 - t * (upper ? 0.21 : 0.4));
         const phase = rng.nextRange(0, Math.PI * 2);
         for (let band = 0; band < bands; band++) {
             const progress = (band + 1) / bands;
