@@ -485,11 +485,13 @@ function PickableGroupContent({
             pointerSessionCleanup.current?.();
             pointerSessionCleanup.current = null;
             setPickupOutlineVisible(false);
+            // The hint lifts the block before activation. A retained group
+            // will no longer get pointerup to put it back.
+            dragSpringsApi.set({ internalPosition: [0, 0, 0], scale: 1 });
             if (!session.activated) {
                 return;
             }
 
-            dragSpringsApi.set({ internalPosition: [0, 0, 0], scale: 1 });
             setIsBlocked(false);
             setIsOverRecycler(false);
             // The drag cannot finish without this group, so let go of the
