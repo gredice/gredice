@@ -1,0 +1,57 @@
+{
+  "recordedAt": "2026-12-14T19:20:00.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the winter model rebuild. The pinned registry and snow presets changed only for winter: every changed line of the generated model registry is a winter entry, and the snow presets gain four winter presets without changing any existing one. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/terrain-input-check-2026-12-14.json"
+    },
+    "candidate": {
+      "commit": "475746d4a095683f339f62b56673f3129d43e3f8",
+      "tree": "d6af2fdfcd5d68de87536c0220d34b379dd401fe",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the terrain check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "c3153e181d5bcd5f16ae58a6237de2b03c3fae8e2adafc44caa213ba8fbcd58c",
+      "currentSha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1",
+      "note": "Winter entries only: new versions and finish meshes for the 43 winter models."
+    },
+    {
+      "path": "packages/game/src/snow/snowPresets.ts",
+      "previousSha256": "5d7904cfad6db898e3ef350b3e349be3de78065a9a232f3bf0eac16aa956f6d2",
+      "currentSha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3",
+      "note": "Adds winterSatin, winterGloss, winterIce and winterTrack. Existing presets unchanged."
+    },
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "56bba625b9815e3feda1befc5437dbc9d7a9acdbd601bcd41c1cae8ec3625e15",
+      "currentSha256": "ea9cea4f343b45f8c11a071b076fa3ae3c94e30880cbd42eda99395ebc95b6c1",
+      "note": "Winter entries only. No autumn or shared asset entry changed."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "ca0e20f2308491cfddb11379d36c49713aed253a961d09ee8dc0b301898e822f",
+      "currentSha256": "38c5ceb97e3b725f6f86c919f60a6c1444f2d4c21111b585d7c7fd9bfe5a8782",
+      "note": "Only the source hashes of the two files above changed in each arrangement."
+    }
+  ]
+}

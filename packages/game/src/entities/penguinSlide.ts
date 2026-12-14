@@ -76,14 +76,14 @@ export function slidePenguin(actor: Group, run: PenguinRun, age: number) {
     );
     const pitch = dive * 1.22;
     const sway = 0.15 * Math.sin(10 * age) * (1 - dive);
-    // Rotate about the body centre, lifting just enough for the toe, breast
-    // and beak to clear the surface. Both ends are upright before turning.
+    // Rotate about the body centre, lifting just enough for the front of the
+    // webbed feet (two points of their outline) and the beak tip to clear the
+    // surface. Both ends are upright before turning. The points are (forward,
+    // height) on the model: assets/scripts/party_animals/winterpenguin.py.
     const z = distance - (outbound ? 1 : -1) * 0.31 * Math.sin(pitch);
     const y = Math.max(
-        0.057 * Math.sin(pitch),
-        0.104 * Math.sin(pitch) - 0.006 * Math.cos(pitch),
-        0.137 * Math.sin(pitch) - 0.022 * Math.cos(pitch),
-        0.151 * Math.sin(pitch) - 0.039 * Math.cos(pitch),
+        0.124 * Math.sin(pitch),
+        0.139 * Math.sin(pitch) - 0.015 * Math.cos(pitch),
         0.305 * Math.sin(pitch) - 0.42 * Math.cos(pitch),
         0,
     );

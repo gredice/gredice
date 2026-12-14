@@ -12,12 +12,14 @@ def build(i, m):
         magic = i == 31
         box(
             "Glacier",
-            "ink_violet" if magic else "blue",
+            "ice_blue",
             (0, 0, 0.145),
             (1, 1, 0.29),
             0.042,
         )
-        box("Surface", "ice", (0, 0, 0.33), (1, 1, 0.14), 0)
+        # The square sheet meets the straight side of the lower bevel at .248.
+        # Starting it above that point exposes an undercut shadow on the bank.
+        box("Surface", "ice_blue", (0, 0, 0.324), (1, 1, 0.152), 0)
         for x, y, r in [
             (-0.29, -0.19, 0.072),
             (-0.18, -0.28, 0.036),
@@ -26,7 +28,7 @@ def build(i, m):
         ]:
             ball("Bubble", "rime", (x, y, 0.388), (r, r, 0.014))
         if magic:
-            for j, colour in enumerate(("aster_violet", "ghost_lilac", "rime_light")):
+            for j, colour in enumerate(("ice_blue", "rime", "rime_light")):
                 ball(
                     "Aurora",
                     colour,
@@ -47,7 +49,7 @@ def build(i, m):
         # The same cross-section follows a line or a quarter circle. Square
         # ends let the grooves meet, even at the crest and toe of a slope.
         turn = i == 42
-        box("Snowpack", "rime", (0, 0, 0.172), (1, 1, 0.344), 0)
+        box("Snowpack", "snow", (0, 0, 0.172), (1, 1, 0.344), 0)
         box("Bank", "snow", (0, 0, 0.362), (1, 1, 0.036), 0)
         section = [(-0.5, 0.4)]
         for x in (-0.2, 0.2):
@@ -69,7 +71,7 @@ def build(i, m):
 
         samples = [j / 16 for j in range(17)] if turn else [0, 0.0625, 0.9375, 1]
         for (x, z), (u, h) in pairwise(section):
-            colour = "snow" if z == h == 0.4 else "steel" if z == h else "ice"
+            colour = "snow" if z == h == 0.4 else "rime"
             rows = []
             for t in samples:
                 # A shallow recess in the middle, flush at the joints.
@@ -111,7 +113,7 @@ def build(i, m):
             x = -0.25 + j * 0.5
             box(
                 "Riser",
-                "steel",
+                "snow",
                 (x, 0, (height - 0.04) / 2),
                 (0.5, 1, height - 0.04),
                 0.025,
@@ -120,14 +122,14 @@ def build(i, m):
             # legible even when the camera looks straight down the stairs.
             box(
                 "Lip",
-                "ice",
+                "ice_blue",
                 (x - 0.211, 0, height - 0.042),
                 (0.078, 0.994, 0.074),
                 0.021,
             )
             box(
                 "Tread",
-                "rime_light" if j else "snow",
+                "snow",
                 (x + 0.039, 0, height - 0.035),
                 (0.422, 1, 0.07),
                 0.024,
@@ -137,11 +139,11 @@ def build(i, m):
             for col in range(2):
                 widths = (0.25, 0.5, 0.25) if (row + col) % 2 else (0.5, 0.5)
                 left = -0.5
-                for idx, width in enumerate(widths):
+                for width in widths:
                     center = (left + width / 2, -0.25 + col * 0.5, 0.1 + 0.2 * row)
                     box(
                         "Brick",
-                        "ice" if (col + idx + row) % 2 else "steel",
+                        "ice_blue",
                         center,
                         (width, 0.5, 0.2),
                         0.037,
@@ -149,7 +151,7 @@ def build(i, m):
                     left += width
     elif i == 30:
         box("Rock", "stone", (0, 0, 0.155), (0.84, 0.84, 0.31), 0.065)
-        box("Shelf", "ice", (0, 0, 0.281), (1, 1, 0.102), 0.047)
+        box("Shelf", "ice_blue", (0, 0, 0.281), (1, 1, 0.102), 0.047)
         box("Cap", "snow", (0, 0, 0.354), (1, 1, 0.092), 0)
         # One +X edge. The game places it below exposed sides only.
         for t, radius in ((-0.225, 0.153), (0.053, 0.184), (0.272, 0.12)):
@@ -158,7 +160,7 @@ def build(i, m):
             t = (k - 2) * 0.154
             rod(
                 "Icicle",
-                "ice" if k % 2 else "rime",
+                "ice_blue" if k % 2 else "rime",
                 (0.438, t, 0.29),
                 (0.438, t, 0.29 - length),
                 0.061,
@@ -194,13 +196,13 @@ def build(i, m):
                     )
                 row.append((x, y, z))
             rows.append(row)
-        loft(m, "Trunk", "darkwood", rows)
+        loft(m, "Trunk", "trunk", rows)
         for j in range(5):
             a = j * tau / 5
             stem(
                 m,
                 "Root",
-                "darkwood",
+                "trunk",
                 [
                     (0.146 * cos(a), 0.146 * sin(a), 0.36),
                     (0.259 * cos(a), 0.259 * sin(a), 0.142),
@@ -214,7 +216,7 @@ def build(i, m):
             stem(
                 m,
                 "Grain",
-                "bed_soil" if j % 2 else "acorn_cap",
+                "timber_deep" if j % 2 else "trunk",
                 [
                     (0.271 * cos(a), 0.271 * sin(a), 0.17),
                     (0.254 * cos(a + 0.112), 0.254 * sin(a + 0.112), 0.43),
@@ -225,13 +227,13 @@ def build(i, m):
                 6,
             )
         # Recessed back and rolled bark edge leave space for the owl to peek out.
-        ball("Hollow", "ink_violet", (0, -0.158, 0.851), (0.181, 0.059, 0.188))
-        m.ring("Bark", "acorn_cap", (0, -0.207, 0.85), 0.17, 0.053, (pi / 2, 0, 0))
+        ball("Hollow", "timber_deep", (0, -0.158, 0.851), (0.181, 0.059, 0.188))
+        m.ring("Bark", "trunk", (0, -0.207, 0.85), 0.17, 0.053, (pi / 2, 0, 0))
         m.ring("Grain", "end_grain", (0, -0.239, 0.85), 0.169, 0.024, (pi / 2, 0, 0))
         stem(
             m,
             "Perch",
-            "darkwood",
+            "trunk",
             [
                 (0.126, -0.08, 0.41),
                 (0.31, -0.207, 0.512),
@@ -256,4 +258,4 @@ def build(i, m):
             (0.152, 0.1, 1.231),
             (0.083, -0.164, 1.231),
         ):
-            ball("Drift", "white", (x, y, z), (0.096, 0.086, 0.073))
+            ball("Drift", "snow", (x, y, z), (0.096, 0.086, 0.073))

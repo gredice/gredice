@@ -4,6 +4,7 @@ import {
     winterCollectionNames,
 } from '@gredice/js/winterCollection';
 import { DoubleSide } from 'three';
+import type { GLTFResult } from '../models/GameAssets';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
@@ -11,28 +12,21 @@ import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
-import { StaticProp, type StaticPropModel } from './StaticProp';
+import { StaticProp } from './StaticProp';
 import { WinterAnimal } from './WinterAnimal';
 import { WinterTerrain } from './WinterTerrain';
+import { getWinterPropParts } from './winterPropParts';
 import { getWinterSpecies, type WinterSpecies } from './winterWildlife';
 
-const winterSnow = { maxThickness: 0.018, coverageMultiplier: 0.35 };
 type PropName = Exclude<(typeof winterCollectionNames)[number], WinterSpecies>;
 const models = winterCollectionNames
     .filter((name): name is PropName => !getWinterSpecies(name))
-    .map(
-        (name): StaticPropModel => ({
-            name,
-            asset: name,
-            disableSnowWithWeather: true,
-            parts: [
-                {
-                    node: `${name}_Model`,
-                    snow: winterSnow,
-                },
-            ],
-        }),
-    );
+    .map((name) => ({
+        name,
+        asset: name,
+        disableSnowWithWeather: true,
+        parts: (nodes: GLTFResult['nodes']) => getWinterPropParts(name, nodes),
+    }));
 
 function WinterColdFrame({
     stack,
@@ -52,11 +46,16 @@ function WinterColdFrame({
             position={stack.position.clone().setY(height)}
             rotation-y={turn?.to((_, y) => y)}
         >
-            <WeatheredEntityPart
-                node={nodes.WinterColdFrame_Model}
-                material={nodes.WinterColdFrame_Model.material}
-                snow={weatherDisabled || disabled ? false : winterSnow}
-            />
+            {getWinterPropParts('WinterColdFrame', nodes).map(
+                ({ node, snow }) => (
+                    <WeatheredEntityPart
+                        key={node}
+                        node={nodes[node]}
+                        material={nodes[node].material}
+                        snow={weatherDisabled || disabled ? false : snow}
+                    />
+                ),
+            )}
             <WeatheredEntityPart
                 node={nodes.WinterColdFrame_Glass}
                 castShadow={false}

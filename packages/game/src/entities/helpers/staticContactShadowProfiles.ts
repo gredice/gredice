@@ -430,10 +430,7 @@ function receiverSnow(
  * 0.22), `StoneWalkway`, `WoodenWalkway` and `MulchPatch`. A zero lift there
  * becomes 0.003.
  */
-const winterSurfaceSnow = receiverSnow(
-    { maxThickness: 0.018, coverageMultiplier: 0.35 },
-    0.003,
-);
+const winterTrackSnow = receiverSnow(snowPresets.winterTrack, 0.003);
 const contactShadowReceiverSnowByName: Readonly<
     Record<string, ContactShadowReceiverSnow>
 > = {
@@ -474,9 +471,9 @@ const contactShadowReceiverSnowByName: Readonly<
     WinterLakeIce: receiverSnow({ maxThickness: 0 }, 0),
     WinterMagicIce: receiverSnow({ maxThickness: 0 }, 0),
     WinterCliff: receiverSnow(snowPresets.snow, 0.003),
-    WinterSledTrack: winterSurfaceSnow,
-    WinterSledTrackCurve: winterSurfaceSnow,
-    WinterSteppingStones: winterSurfaceSnow,
+    WinterSledTrack: winterTrackSnow,
+    WinterSledTrackCurve: winterTrackSnow,
+    WinterSteppingStones: receiverSnow(snowPresets.winterIce, 0.003),
 };
 
 /** The snow a blob lying on `name` has to rise above. */

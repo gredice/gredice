@@ -101,7 +101,7 @@ export function WinterAnimalMesh({
     const paws = useSnowFootsteps('paw');
     const updateShadow = useActorGroundingShadow({
         id: `${id}:${preview}`,
-        primaryCasterCount: 1,
+        primaryCasterCount: rig.primaryCasterCount,
         species: shadowSpecies[species],
     });
     const heading = (rotation * Math.PI) / 2;

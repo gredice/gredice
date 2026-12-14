@@ -21,6 +21,7 @@ import {
     createSharedTerrainRimResources,
     useSharedTerrainRimResource,
 } from './terrainRim/terrainRimSharedResources';
+import { getWinterPropParts } from './winterPropParts';
 import {
     createWinterShoreGeometry,
     getWinterTerrainLayout,
@@ -112,6 +113,9 @@ export function WinterTerrain({
     const { nodes } = useGameGLTF(name);
     const scene = useContext(RetainedEntitySceneContext);
     const preview = useContext(EntityPreviewContext);
+    const disabled = useGameState(
+        (state) => state.weatherVisualizationDisabled,
+    );
     const { data } = useBlockData();
     const [turn] = useAnimatedEntityRotation(rotation);
     const height = getStackHeight(data, stack, block);
@@ -127,7 +131,6 @@ export function WinterTerrain({
         height,
         rotation,
     );
-    const base = nodes[`${name}_Model`];
     const bubbles =
         name === 'WinterCliff' ? undefined : nodes[`${name}_Glints`];
     return (
@@ -136,7 +139,18 @@ export function WinterTerrain({
             position={stack.position.clone().setY(height)}
             rotation-y={turn?.to((_, y) => y)}
         >
-            <WeatheredEntityPart node={base} material={base.material} />
+            {getWinterPropParts(name, nodes).map(({ node, snow }) => (
+                <WeatheredEntityPart
+                    key={node}
+                    node={nodes[node]}
+                    material={nodes[node].material}
+                    snow={
+                        name !== 'WinterCliff' || weatherDisabled || disabled
+                            ? false
+                            : snow
+                    }
+                />
+            ))}
             {name === 'WinterCliff' ? (
                 <SnowCliff
                     clearance={clearance}

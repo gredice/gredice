@@ -24,6 +24,7 @@ import {
     getWinterShimmer,
     winterCandleLights,
 } from './winterLighting';
+import { getWinterPropParts } from './winterPropParts';
 
 const auroraMaterials = createSharedTerrainRimResources<MeshStandardMaterial>(
     (material) => material.dispose(),
@@ -128,7 +129,6 @@ function WinterLamp({
     const name =
         block.name === 'WinterAdventWreath' ? block.name : 'WinterIceLantern';
     const { nodes } = useGameGLTF(name);
-    const base = nodes[`${name}_Model`];
     const glow = nodes[`${name}_Glow`];
     const height = useStackHeight(stack, block);
     const [turn] = useAnimatedEntityRotation(rotation);
@@ -142,15 +142,14 @@ function WinterLamp({
             position={stack.position.clone().setY(height)}
             rotation-y={turn?.to((_, y) => y)}
         >
-            <WeatheredEntityPart
-                node={base}
-                material={base.material}
-                snow={
-                    disabled || weatherDisabled
-                        ? false
-                        : { maxThickness: 0.012, coverageMultiplier: 0.3 }
-                }
-            />
+            {getWinterPropParts(name, nodes).map(({ node, snow }) => (
+                <WeatheredEntityPart
+                    key={node}
+                    node={nodes[node]}
+                    material={nodes[node].material}
+                    snow={disabled || weatherDisabled ? false : snow}
+                />
+            ))}
             <Candle node={glow} name={name} lightKey={lightKey} />
         </animated.group>
     );

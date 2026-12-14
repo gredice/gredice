@@ -2,7 +2,6 @@ import type { BlockData } from '@gredice/client';
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
 import { winterAnimalNames } from '@gredice/js/winterCollection';
 import { type BufferGeometry, Color, type Group, Vector3 } from 'three';
-import { seasonalRoles } from '../scene/seasonalRoles';
 import type { Season } from '../scene/seasonState';
 import type { Stack } from '../types/Stack';
 import { getStackHeight } from '../utils/stackHeightCore';
@@ -200,7 +199,17 @@ export function chooseWinterPerch(
     return undefined;
 }
 
-// The stoat alone moults. Eyes are separate joints and never recoloured.
+// The stoat's two coats as linear vertex colours: the animal white fur and
+// brown roles (GAME_ART.md, "Animals") as assets/scripts/party_style.py solves
+// them (`screen_to_albedo` of #f2ddbe and #c46c3a). The winter coat is what
+// assets/scripts/party_animals/winterstoat.py paints; the unit test checks
+// it against the exported model.
+const stoatWinterCoat = new Color(0.3356, 0.2743, 0.1969);
+const stoatWarmCoat = new Color(0.185, 0.0594, 0.0257);
+
+// The stoat alone moults: its white fur turns brown outside winter. The
+// muzzle and paws (the white fur shade), the nose and the tail tip keep their
+// colour. Eyes and glints are separate joints and never recoloured.
 export function winterAnimalGeometry(
     source: BufferGeometry,
     species: WinterSpecies,
@@ -209,8 +218,8 @@ export function winterAnimalGeometry(
     if (species !== 'WinterStoat' || season === 'winter') return source;
     const geometry = source.clone();
     const colors = geometry.getAttribute('color');
-    const fur = new Color(seasonalRoles.rimeLight.albedo);
-    const caramel = new Color(seasonalRoles.nutCaramel.albedo);
+    const fur = stoatWinterCoat;
+    const warm = stoatWarmCoat;
     const color = new Color();
     for (let i = 0; i < colors.count; i++) {
         color.fromBufferAttribute(colors, i);
@@ -219,7 +228,7 @@ export function winterAnimalGeometry(
             Math.abs(color.g - fur.g) < 0.01 &&
             Math.abs(color.b - fur.b) < 0.01
         ) {
-            colors.setXYZ(i, caramel.r, caramel.g, caramel.b);
+            colors.setXYZ(i, warm.r, warm.g, warm.b);
         }
     }
     return geometry;
