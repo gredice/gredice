@@ -67,6 +67,65 @@ test('the phone HUD measures the bed before mounting its interactive fields', as
     await expect(fields).toHaveCount(18);
 });
 
+test('a cached garden follows the bed link, returns and reopens on the same canvas', async ({
+    mount,
+    page,
+}) => {
+    test.setTimeout(120_000);
+    const phone = { height: 844, width: 390 };
+    await page.setViewportSize(phone);
+    await routeRaisedBedCloseupRequests(page);
+    await mount(
+        <RaisedBedCloseupSceneFixture startAtOverview staticOpaqueSceneCache />,
+    );
+    const camera = page.locator('[data-closeup-camera-zoom]');
+    await expect(camera).toHaveAttribute(
+        'data-closeup-camera-active',
+        'false',
+        {
+            timeout: 30_000,
+        },
+    );
+    const overviewZoom = Number(
+        await camera.getAttribute('data-closeup-camera-zoom'),
+    );
+    expect(overviewZoom).toBeGreaterThan(0);
+    const canvas = await page.locator('canvas').evaluateHandle((node) => node);
+    const fields = page.locator(
+        '[data-raised-bed-field-grid] [data-field-appearance]',
+    );
+    const open = page.getByTestId('focus-fixture-bed');
+    await open.dispatchEvent('click');
+    await expectBedUnderFields(page, phone);
+    await expect(camera).toHaveAttribute('data-closeup-camera-active', 'true');
+    await expect(fields).toHaveCount(18);
+
+    await page.getByRole('button', { name: 'Završi uređivanje' }).click();
+    await expect(camera).toHaveAttribute(
+        'data-closeup-camera-active',
+        'false',
+        {
+            timeout: 30_000,
+        },
+    );
+    await expect(fields).toHaveCount(0);
+    await expect
+        .poll(async () =>
+            Number(await camera.getAttribute('data-closeup-camera-zoom')),
+        )
+        .toBeCloseTo(overviewZoom, 1);
+
+    await open.dispatchEvent('click');
+    await expectBedUnderFields(page, phone);
+    await expect(camera).toHaveAttribute('data-closeup-camera-active', 'true');
+    await expect(fields).toHaveCount(18);
+    expect(
+        await canvas.evaluate(
+            (node) => node === document.querySelector('canvas'),
+        ),
+    ).toBe(true);
+});
+
 test('the close-up camera keeps the bed under its fields as the screen changes', async ({
     mount,
     page,

@@ -61,6 +61,7 @@ export type RaisedBedCloseupFixtureProps = {
     night?: boolean;
     startAtOverview?: boolean;
     renderDetails?: boolean;
+    staticOpaqueSceneCache?: boolean;
     startInBedDiary?: boolean;
     tutorialState?: TutorialChecklistState;
     /** The account's sunflower balance. */
@@ -120,6 +121,7 @@ function bedScreenOffset(position: Vector, target: Vector, zoom: number) {
  */
 function CloseupFrameProbe() {
     const frame = useRaisedBedCloseupFrame();
+    const active = useGameState((state) => state.closeupCameraActive);
     const settled = useGameState((state) => state.closeupCameraSettled);
     const camera = useCameraSnapshot((snapshot) => snapshot);
     const bedOffset = useMemo(
@@ -134,6 +136,7 @@ function CloseupFrameProbe() {
         <output
             data-closeup-bed-offset-x={bedOffset?.x}
             data-closeup-bed-offset-y={bedOffset?.y}
+            data-closeup-camera-active={active ? 'true' : 'false'}
             data-closeup-camera-settled={settled ? 'true' : 'false'}
             data-closeup-camera-zoom={camera?.zoom}
             data-closeup-frame-offset-x={frame?.offsetX}
@@ -363,7 +366,7 @@ export function RaisedBedCloseupSceneFixture(
                 noWeather
                 quality="low"
                 renderDetails={props.renderDetails ?? false}
-                staticOpaqueSceneCache={false}
+                staticOpaqueSceneCache={props.staticOpaqueSceneCache ?? false}
                 suppressOpeningHud
             />
             {props.startAtOverview && <OpenFixtureBed />}
