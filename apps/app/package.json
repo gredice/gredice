@@ -36,7 +36,7 @@
         "@opentelemetry/resources": "3.1.1",
         "@opentelemetry/sdk-logs": "3.1.1",
         "@posthog/next": "0.11.1",
-        "@retusha/embed": "file:vendor/retusha-embed-0.1.0.tgz",
+        "@retusha/embed": "file:vendor/retusha-embed-0.2.0.tgz",
         "@vercel/blob": "2.9.0",
         "@vercel/functions": "3.12.0",
         "@vvo/tzdb": "6.208.0",
