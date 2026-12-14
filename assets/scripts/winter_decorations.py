@@ -1,26 +1,180 @@
 """Snow play, winter gardening and ice path decorations. The front is -Y."""
 
 from itertools import pairwise
-from math import cos, pi, sin, tau
+from math import cos, pi, sin, sqrt, tau
 
 import bmesh
-from mathutils import Vector
+import party_style as style
+from mathutils import Euler, Matrix, Vector
 
 
-def loft(m, name, role, sections):
-    """Connect closed cross-sections with a shared skin and cap both ends."""
+def loft(m, name, role, sections, caps="shared", closed=False):
+    """Connect closed cross-sections with a shared skin and cap both ends.
+
+    `caps="split"` gives each cap its own vertices, so the skin's normals stay
+    square to a tile edge and two pieces join without a seam. `closed` joins
+    the last section to the first instead.
+    """
     rows = [[m.bm.verts.new(p) for p in section] for section in sections]
-    faces = [m.bm.faces.new(row) for row in (rows[0], rows[-1])]
-    for a, b in pairwise(rows):
+    faces = []
+    if not closed and caps:
+        for row in (rows[0], rows[-1]):
+            if caps == "split":
+                row = [m.bm.verts.new(v.co) for v in row]
+            faces.append(m.bm.faces.new(row))
+    for a, b in pairwise(rows + rows[:1] if closed else rows):
         for j in range(len(a)):
             faces.append(m.bm.faces.new((a[j - 1], a[j], b[j], b[j - 1])))
     bmesh.ops.recalc_face_normals(m.bm, faces=faces)
     m.part(name, role, faces)
 
 
-def stem(m, name, role, points, radii, sides=8):
+def smooth(points, steps=4):
+    """Round a polyline with a Catmull-Rom spline through its points.
+
+    A fourth coordinate, such as a radius, is interpolated with the rest.
+    """
+    p = [Vector(q) for q in points]
+    p = [2 * p[0] - p[1], *p, 2 * p[-1] - p[-2]]
+    out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1 : i + 3]
+        for k in range(steps):
+            t = k / steps
+            out.append(
+                0.5
+                * (
+                    2 * b
+                    + (c - a) * t
+                    + (2 * a - 5 * b + 4 * c - d) * t * t
+                    + (3 * b - a - 3 * c + d) * t**3
+                )
+            )
+    out.append(p[-2])
+    return out
+
+
+def lathe(m, name, role, profile, steps=24, center=(0, 0)):
+    """Turn a (radius, height) profile around a vertical axis."""
+    loft(
+        m,
+        name,
+        role,
+        [
+            [
+                (center[0] + r * cos(k * tau / steps), center[1] + r * sin(k * tau / steps), z)
+                for k in range(steps)
+            ]
+            for r, z in profile
+        ],
+    )
+
+
+def mound(m, name, role, center, radii, steps=20):
+    """A dome that rests on the ground, with no rim curling under it."""
+    loft(
+        m,
+        name,
+        role,
+        [
+            [
+                (
+                    center[0] + radii[0] * r * cos(k * tau / steps),
+                    center[1] + radii[1] * r * sin(k * tau / steps),
+                    center[2] + radii[2] * z,
+                )
+                for k in range(steps)
+            ]
+            for r, z in ((1, 0), (0.97, 0.22), (0.84, 0.56), (0.6, 0.83), (0.28, 0.97))
+        ],
+    )
+
+
+def ribbon(m, name, role, points, widths, thickness, side=(1, 0, 0), chamfer=0.02):
+    """Sweep a flat board with eased edges along a path, `side` across it."""
+    path = list(map(Vector, points))
+    side = Vector(side).normalized()
+    if isinstance(widths, (int, float)):
+        widths = [widths] * len(path)
+    sections = []
+    for j, (point, width) in enumerate(zip(path, widths)):
+        tangent = (path[min(len(path) - 1, j + 1)] - path[max(j - 1, 0)]).normalized()
+        normal = tangent.cross(side).normalized()
+        w, h = width / 2, thickness / 2
+        c = min(chamfer, w * 0.6, h * 0.6)
+        sections.append(
+            [
+                point + side * a + normal * b
+                for a, b in (
+                    (c - w, -h),
+                    (w - c, -h),
+                    (w, c - h),
+                    (w, h - c),
+                    (w - c, h),
+                    (c - w, h),
+                    (-w, h - c),
+                    (-w, c - h),
+                )
+            ]
+        )
+    loft(m, name, role, sections)
+
+
+def blade(m, name, role, points, widths, thickness, up=(0, 0, 1)):
+    """Sweep a lens-shaped leaf or wing; `widths` are (left, right) pairs."""
+    path = list(map(Vector, points))
+    up = Vector(up)
+    sections = []
+    for j, (point, (left, right)) in enumerate(zip(path, widths)):
+        tangent = (path[min(len(path) - 1, j + 1)] - path[max(j - 1, 0)]).normalized()
+        across = tangent.cross(up).normalized()
+        normal = across.cross(tangent)
+        h = thickness[j] if isinstance(thickness, (list, tuple)) else thickness
+        sections.append(
+            [
+                point + across * a + normal * b
+                for a, b in (
+                    (-left, 0),
+                    (-left * 0.6, h * 0.42),
+                    (0, h * 0.5),
+                    (right * 0.6, h * 0.42),
+                    (right, 0),
+                    (right * 0.6, -h * 0.42),
+                    (0, -h * 0.5),
+                    (-left * 0.6, -h * 0.42),
+                )
+            ]
+        )
+    loft(m, name, role, sections)
+
+
+def placed(m, build, matrix):
+    """Build a group of parts at the origin, then move it into place."""
+    before = set(m.bm.verts)
+    build()
+    for v in m.bm.verts:
+        if v not in before:
+            v.co = matrix @ v.co
+
+
+def stem(m, name, role, points, radii, sides=8, round_start=False, round_end=False):
     """Sweep a tapered stem, keeping its cross-section normal to the curve."""
     path = list(map(Vector, points))
+    radii = list(radii)
+    for at_end, wanted in ((False, round_start), (True, round_end)):
+        if not wanted:
+            continue
+        a, b = (path[-1], path[-2]) if at_end else (path[0], path[1])
+        r = radii[-1] if at_end else radii[0]
+        out = (a - b).normalized()
+        # Two shrinking rings close the cut end as a dome.
+        dome = [(a + out * r * d, r * k) for d, k in ((0.55, 0.84), (0.9, 0.44))]
+        if at_end:
+            path += [p for p, _ in dome]
+            radii += [k for _, k in dome]
+        else:
+            path = [p for p, _ in reversed(dome)] + path
+            radii = [k for _, k in reversed(dome)] + radii
     axis = Vector((0, 1, 0))
     sections = []
     for j, (point, radius) in enumerate(zip(path, radii)):
@@ -74,28 +228,32 @@ def build(i, m, curved=False):
     if i == 1:
         for s in sides:
             y = 0.2 * s
-            box("Runner", "holiday_red", (-0.06, y, 0.039), (0.73, 0.08, 0.078), 0.035)
-            for x in (-0.26, 0.14):
-                box("Brace", "timber_deep", (x, y, 0.15), (0.092, 0.087, 0.19))
-            curl = [
-                (0.27, 0.04),
-                (0.334, 0.054),
-                (0.38, 0.09),
-                (0.4, 0.15),
-                (0.39, 0.2),
-                (0.35, 0.235),
-                (0.28, 0.246),
+            # Runner and front curl are one tube that ends inside the slat.
+            path = [(-0.345, y, 0.05), (0.285, y, 0.05)] + [
+                (0.285 + 0.085 * sin(k * pi / 10), y, 0.135 - 0.085 * cos(k * pi / 10))
+                for k in range(1, 11)
             ]
-            stem(m, "Curl", "holiday_red", [(x, y, z) for x, z in curl], [0.04] * len(curl), 10)
+            stem(m, "Runner", "holiday_red", path + [(0.22, y, 0.22)], [0.05] * 13, 12, True)
             for x in (-0.26, 0.14):
-                bead("Bolt", "iron", (x, y * 1.21, 0.171), 0.022)
+                box("Brace", "timber_deep", (x, y, 0.15), (0.12, 0.11, 0.19))
+                bead("Bolt", "iron", (x, y * 1.275, 0.165), 0.022)
         for y in (-0.19, 0, 0.19):
             box("Slat", "timber_dark", (-0.05, y, 0.245), (0.712, 0.174, 0.083))
-        box("Blanket", "textile_rust", (-0.208, 0, 0.331), (0.298, 0.568, 0.107), 0.05)
-        box("Fold", "textile_rust", (-0.208, -0.278, 0.273), (0.298, 0.074, 0.174), 0.033)
-        for x in (-0.27, -0.16):
-            box("Stripe", "cream", (x, -0.313, 0.269), (0.037, 0.012, 0.124), 0.005)
-            box("Stripe", "cream", (x, 0, 0.381), (0.037, 0.51, 0.017), 0.008)
+        # One folded blanket lies across the back and turns down over the side.
+        drape = [
+            (-0.313, 0.168),
+            (-0.313, 0.262),
+            (-0.305, 0.298),
+            (-0.286, 0.317),
+            (-0.25, 0.3225),
+            (0, 0.3225),
+            (0.262, 0.3225),
+        ]
+        ribbon(m, "Blanket", "enamel_blue", [(-0.208, y, z) for y, z in drape], 0.3, 0.072, chamfer=0.028)
+        # Cloth is matte, whatever the finish of its colour role.
+        m.bands[m.obj.vertex_groups[-1].index] = "matte"
+        for x in (-0.275, -0.141):
+            ribbon(m, "Stripe", "cream", [(x, y, z) for y, z in drape], 0.04, 0.084, chamfer=0.008)
 
         # Face down the straight track with the runners centred on its grooves.
         for v in m.bm.verts:
@@ -158,29 +316,31 @@ def build(i, m, curved=False):
         )
 
     elif i == 3:
-        box("Keep", "snow", (0, 0.099, 0.197), (0.675, 0.294, 0.394), 0.032)
-        box("Lintel", "snow", (0, -0.116, 0.328), (0.514, 0.198, 0.132), 0.028)
+        box("Keep", "snow", (0, 0.099, 0.197), (0.675, 0.294, 0.394), 0.07)
+        box("Lintel", "snow", (0, -0.116, 0.328), (0.514, 0.198, 0.132), 0.04)
         for sign in sides:
             box(
                 "Pier",
                 "snow",
                 (0.157 * sign, -0.123, 0.145),
                 (0.131, 0.181, 0.29),
-                0.014,
+                0.04,
             )
         surround = (
-            [(-0.112, -0.211, 0.022)]
+            [(-0.112, -0.211, 0)]
             + [
                 (0.112 * cos(j * pi / 10), -0.211, 0.175 + 0.112 * sin(j * pi / 10))
                 for j in range(10, -1, -1)
             ]
-            + [(0.112, -0.211, 0.022)]
+            + [(0.112, -0.211, 0)]
         )
         stem(m, "Surround", "snow", surround, [0.034] * len(surround))
         for x in (-0.176, 0, 0.176):
             box("Battlement", "snow", (x, 0.14, 0.419), (0.122, 0.142, 0.106))
-        box("Door", "iron", (0, -0.072, 0.089), (0.198, 0.056, 0.178), 0.006)
-        ball("Arch", "iron", (0, -0.078, 0.175), (0.102, 0.022, 0.104))
+        # The dark doorway sits just behind the surround and fills it.
+        box("Door", "iron", (0, -0.166, 0.089), (0.198, 0.056, 0.178), 0.006)
+        ball("Arch", "iron", (0, -0.172, 0.175), (0.102, 0.022, 0.104))
+        mound(m, "Drift", "snow", (0.03, 0.25, 0), (0.24, 0.1, 0.16))
         for s in sides:
             x = 0.298 * s
             rod("Tower", "snow", (x, -0.077, 0), (x, -0.077, 0.502), 0.144, 0.12)
@@ -202,18 +362,26 @@ def build(i, m, curved=False):
     elif i == 4:
         for s in sides:
             x = 0.306 * s
-            box("Foot", "timber_deep", (x, 0, 0.05), (0.12, 0.52, 0.10))
-            box("Post", "timber_dark", (x, 0.12, 0.4), (0.11, 0.12, 0.72))
+            box("Foot", "timber_deep", (x, 0, 0.06), (0.12, 0.52, 0.12))
+            box("Post", "timber_dark", (x, 0.12, 0.4), (0.12, 0.12, 0.72))
             x = s * 0.121
             tilt = (-0.19, 0, 0)
-            box("Ski", "enamel_blue", (x, -0.11, 0.565), (0.176, 0.079, 1.13), 0.036, tilt)
-            box(
-                "Tip",
+            # One board leans on the rack and curls forward into a rounded tip.
+            ribbon(
+                m,
+                "Ski",
                 "enamel_blue",
-                (x, -0.043, 1.163),
-                (0.176, 0.087, 0.191),
-                0.042,
-                (0.41, 0, 0),
+                [
+                    (x, -0.217, 0.012),
+                    (x, -0.022, 1.02),
+                    (x, -0.014, 1.085),
+                    (x, -0.022, 1.14),
+                    (x, -0.046, 1.185),
+                    (x, -0.082, 1.215),
+                ],
+                [0.176, 0.176, 0.174, 0.164, 0.142, 0.1],
+                0.079,
+                chamfer=0.032,
             )
             for z in (0.894, 0.993):
                 box(
@@ -228,16 +396,24 @@ def build(i, m, curved=False):
             box("Clasp", "iron", (x, -0.222, 0.49), (0.097, 0.031, 0.067), 0.014, tilt)
             box("Heel", "holiday_red", (x, -0.209, 0.276), (0.128, 0.102, 0.069), 0.022, tilt)
             bead("Peg", "timber_deep", (0.305 * s, -0.059, 0.667), 0.035)
-        box("Crosspiece", "timber_light", (0, -0.001, 0.669), (0.786, 0.113, 0.145))
+        box("Crosspiece", "timber_light", (0, -0.001, 0.669), (0.786, 0.12, 0.145))
 
     elif i == 5:
-        for x, y, z in [
-            (-0.29, -0.14, 0.14),
-            (-0.012, -0.14, 0.14),
-            (-0.157, 0.103, 0.14),
-            (-0.152, -0.064, 0.371),
-        ]:
-            bead("Snowball", "snow", (x, y, z), 0.14)
+        # Hand-packed balls: round in outline and a little uneven. The top
+        # one is pressed into the three under it.
+        for j, (x, y, z, r) in enumerate(
+            [
+                (-0.29, -0.14, 0.14, 0.14),
+                (-0.012, -0.14, 0.145, 0.145),
+                (-0.157, 0.103, 0.135, 0.135),
+                (-0.152, -0.05, 0.345, 0.13),
+            ]
+        ):
+            m.part(
+                "Snowball",
+                "snow",
+                style.add_blob(m.bm, (x, y, z), (r,) * 3, 3, 0.022, 1.9 * j),
+            )
 
         def pail_row(y, r):
             return [
@@ -265,7 +441,6 @@ def build(i, m, curved=False):
             ],
         )
         ring("Lip", "holiday_red", (0.263, -0.136, 0.16), 0.141, 0.019, upright)
-        rod("Inside", "holiday_red", (0.263, 0.16, 0.133), (0.263, 0.17, 0.133), 0.097)
         for sign in sides:
             bead("Rivet", "iron", (0.263 + 0.145 * sign, -0.067, 0.132), 0.023)
         handle = [
@@ -279,98 +454,156 @@ def build(i, m, curved=False):
         stem(m, "Handle", "holiday_gold", handle, [0.018] * 15)
 
     elif i == 6:
-        rod("Pot", "terracotta", (0, 0, 0), (0, 0, 0.294), 0.185, 0.262)
-        ring("Lip", "terracotta", (0, 0, 0.287), 0.237, 0.049)
-        ring("Band", "cream", (0, 0, 0.181), 0.226, 0.018)
-        ball("Crown", "evergreen", (0, 0, 0.419), (0.281, 0.281, 0.18))
-        for j in range(7):
-            a = 2 * pi * j / 7
-            c, s = cos(a), sin(a)
-            frond(
+        # One turned pot with a rolled rim, instead of a cone through a ring.
+        lathe(
+            m,
+            "Pot",
+            "terracotta",
+            [
+                (0.168, 0),
+                (0.186, 0.014),
+                (0.243, 0.248),
+                (0.27, 0.262),
+                (0.277, 0.288),
+                (0.264, 0.314),
+                (0.236, 0.322),
+                (0.2, 0.3),
+            ],
+        )
+        ring("Band", "cream", (0, 0, 0.165), 0.224, 0.018)
+        ball("Crown", "evergreen", (0, 0, 0.42), (0.27, 0.27, 0.17))
+        # Six spined leaves lie over the dome, berries between them.
+        for j in range(6):
+            a = pi * j / 3
+            out = Vector((cos(a), sin(a), 0))
+            points, widths = [], []
+            for k in range(13):
+                u = k / 12
+                points.append(
+                    out * (0.07 + 0.31 * u) + Vector((0, 0, 0.598 - 0.03 * u - 0.19 * u * u))
+                )
+                w = 0.012 + 0.105 * sin(pi * u**0.9) ** 0.55 * (
+                    0.72 + 0.28 * abs(cos(3 * pi * u)) ** 0.7
+                )
+                widths.append((w, w))
+            blade(
                 m,
-                "evergreen" if j % 2 else "canopy_light",
-                (0.092 * c, 0.092 * s, 0.393),
-                a,
-                0.184 if j % 2 else 0.094,
-                0.335,
-                0.125,
-                [
-                    (0, 0.25),
-                    (0.35, 1),
-                    (0.48, 0.69),
-                    (0.64, 0.94),
-                    (0.74, 0.52),
-                    (1, 0.05),
-                ],
+                "Leaf",
+                "canopy_light" if j % 2 else "evergreen",
+                points,
+                widths,
+                0.06,
             )
             if j % 2 == 0:
-                for d, z in [(-0.06, 0.55), (0.06, 0.55), (0, 0.632)]:
-                    bead(
-                        "Berry",
-                        "apple_red",
-                        (0.179 * c - d * s, 0.179 * s + d * c, z),
-                        0.068,
-                    )
+                b = a + pi / 6
+                c, s = cos(b), sin(b)
+                for d, r, z in [(-0.062, 0.2, 0.555), (0.062, 0.2, 0.555), (0, 0.15, 0.622)]:
+                    bead("Berry", "apple_red", (r * c - d * s, r * s + d * c, z), 0.068)
 
     elif i == 7:
-        ball("Bank", "snow", (0, 0, 0.069), (0.413, 0.341, 0.069))
-        ball("Thaw", "bed_soil", (0, -0.023, 0.11), (0.293, 0.216, 0.047))
-        for x, y, h in [
-            (-0.178, -0.03, 0.38),
-            (0.143, 0.01, 0.424),
-            (-0.018, 0.117, 0.544),
+        # A ring of snow around a thawed patch of soil.
+        def patch(r, z):
+            return [
+                (
+                    0.405 * r * cos(a) * (1 + 0.05 * sin(3 * a + 0.7)),
+                    0.335 * r * sin(a) * (1 + 0.05 * sin(2 * a + 2)),
+                    z,
+                )
+                for a in (k * tau / 24 for k in range(24))
+            ]
+
+        loft(
+            m,
+            "Bank",
+            "snow",
+            [
+                patch(r, z)
+                for r, z in (
+                    (1, 0),
+                    (0.985, 0.022),
+                    (0.93, 0.055),
+                    (0.84, 0.078),
+                    (0.74, 0.082),
+                    (0.66, 0.066),
+                    (0.61, 0.04),
+                )
+            ],
+        )
+        loft(
+            m,
+            "Thaw",
+            "bed_soil",
+            [patch(r, z) for r, z in ((0.66, 0.03), (0.6, 0.052), (0.45, 0.064), (0.2, 0.068))],
+        )
+        # Each plant nods its own way, so every side shows a flower.
+        for x, y, h, heading in [
+            (-0.178, -0.03, 0.31, -0.95),
+            (0.143, 0.01, 0.35, 1.25),
+            (-0.018, 0.117, 0.47, 3.0),
         ]:
-            stem(
-                m,
-                "Stem",
-                "evergreen",
+            ahead = Vector((sin(heading), -cos(heading), 0))
+            across = Vector((cos(heading), sin(heading), 0))
+            foot = Vector((x, y, 0))
+
+            def at(forward, z, side=0):
+                return foot + ahead * forward + across * side + Vector((0, 0, z))
+
+            hook = smooth(
                 [
-                    (x, y, 0.117),
-                    (x, y, h - 0.051),
-                    (x, y - 0.012, h - 0.009),
-                    (x, y - 0.046, h + 0.009),
-                    (x, y - 0.082, h),
-                    (x, y - 0.094, h - 0.022),
+                    at(0, 0.045),
+                    at(0, h - 0.07),
+                    at(0.014, h - 0.014),
+                    at(0.05, h + 0.008),
+                    at(0.084, h - 0.002),
+                    at(0.094, h - 0.026),
                 ],
-                [0.019] * 6,
+                2,
             )
+            stem(m, "Stem", "crop_leaf", hook, [0.02] * len(hook))
             ball(
                 "Petal",
                 "cream",
-                (x, y - 0.131, h - 0.092),
+                at(0.131, h - 0.092),
                 (0.033, 0.036, 0.076),
-                (0.19, 0, 0),
+                (0.19, 0, heading),
             )
             for s in sides:
                 ball(
                     "Leaf",
-                    "evergreen",
-                    (x + s * 0.049, y, 0.222),
+                    "crop_leaf",
+                    at(0, 0.15, s * 0.049),
                     (0.033, 0.05, 0.122),
-                    rot=(0.11, s * 0.486, 0),
+                    rot=(0.11, s * 0.486, heading),
                 )
                 ball(
                     "Bell",
                     "cream",
-                    (x + s * 0.032, y - 0.094, h - 0.087),
+                    at(0.094, h - 0.087, s * 0.032),
                     (0.048, 0.054, 0.09),
-                    rot=(0, -0.27 * s, 0),
+                    rot=(0, -0.27 * s, heading),
                 )
-            bead("Cap", "crop_leaf", (x, y - 0.094, h - 0.019), 0.032)
+            bead("Cap", "crop_leaf_light", at(0.094, h - 0.019), 0.032)
 
     elif i == 8:
-        box("Frame", "timber_dark", (0, 0, 0.123), (0.828, 0.65, 0.246), 0.04)
-        box("Soil", "bed_soil", (0, 0, 0.245), (0.726, 0.536, 0.038))
-        box("Back", "timber_dark", (0, 0.284, 0.333), (0.823, 0.08, 0.257))
-        for x in (-0.217, 0, 0.217):
-            for y in (-0.114, 0.097):
+        # Three boards and the taller back wall stand around a sunken bed.
+        box("Frame", "timber_dark", (0, -0.285, 0.135), (0.828, 0.08, 0.27), 0.035)
+        for s in sides:
+            box("Frame", "timber_dark", (0.374 * s, 0, 0.135), (0.08, 0.65, 0.27), 0.035)
+        box("Soil", "bed_soil", (0, 0, 0.2), (0.7, 0.52, 0.06), 0.012)
+        box("Back", "timber_dark", (0, 0.284, 0.23), (0.823, 0.08, 0.463))
+        # Six seedlings stand apart, each a short stem and two leaves.
+        for column, x in enumerate((-0.225, 0, 0.225)):
+            for row, y in enumerate((-0.125, 0.085)):
+                turn = 0.6 + 1.1 * ((column + row) % 2)
+                stem(m, "Sprout", "crop_leaf", [(x, y, 0.22), (x, y, 0.3)], [0.018] * 2, 6)
                 for s in sides:
                     ball(
                         "Leaf",
                         "crop_leaf",
-                        (x + 0.046 * s, y, 0.308),
-                        (0.045, 0.047, 0.092),
-                        rot=(0, s * 0.884, 0),
+                        (x + 0.04 * s * cos(turn), y + 0.04 * s * sin(turn), 0.318),
+                        (0.03, 0.036, 0.06),
+                        rot=(0, s * 0.95, turn),
+                        detail=False,
                     )
         tilt = (-0.364, 0, 0)
         for s in sides:
@@ -392,7 +625,7 @@ def build(i, m, curved=False):
                 (0.371 * s, -0.14, 0.611),
                 0.018,
             )
-        box("Glazing", "ice_blue", (0, 0, 0.561), (0.709, 0.556, 0.017), 0.006, tilt)
+        box("Glazing", "rime_light", (0, 0, 0.561), (0.709, 0.556, 0.017), 0.006, tilt)
         box("Latch", "holiday_gold", (0, -0.311, 0.661), (0.176, 0.054, 0.044), 0.016, tilt)
         for side in sides:
             box(
@@ -404,48 +637,40 @@ def build(i, m, curved=False):
             bead("Rivet", "iron", (0.376 * side, -0.341, 0.164), 0.019)
 
     elif i == 9:
-        ball("Root", "snow", (0, 0, 0.06), (0.28, 0.214, 0.06))
+        mound(m, "Root", "snow", (0, 0, 0), (0.25, 0.23, 0.095))
+        # Bare stems bow outwards and fork into two drooping twigs.
         for j in range(5):
-            a = 2 * pi * j / 5
-            c, s = cos(a), sin(a)
-            h = (0.617, 0.706, 0.538, 0.488, 0.56)[j]
-            fork = (0.217 * c, 0.217 * s, h - 0.133)
-            stem(
-                m,
-                "Stem",
-                "trunk",
+            a = 2 * pi * j / 5 + 0.3
+            out = Vector((cos(a), sin(a), 0))
+            side = Vector((-sin(a), cos(a), 0))
+            up = Vector((0, 0, 1))
+            h = (0.6, 0.71, 0.52, 0.47, 0.57)[j]
+            reach = (0.2, 0.15, 0.23, 0.21, 0.18)[j]
+            fork = out * reach + up * h * 0.8
+            path = smooth(
                 [
-                    (0.04 * c, 0.04 * s, 0.025),
-                    (0.074 * c, 0.074 * s, h * 0.38),
-                    (0.132 * c, 0.132 * s, h * 0.65),
-                    fork,
+                    (*(out * 0.035 + up * 0.03), 0.043),
+                    (*(out * (0.04 + reach * 0.2) + up * h * 0.3), 0.038),
+                    (*(out * (0.03 + reach * 0.62) + up * h * 0.58), 0.032),
+                    (*fork, 0.027),
                 ],
-                [0.041, 0.036, 0.027, 0.023],
+                3,
             )
+            stem(m, "Stem", "trunk", [p.xyz for p in path], [p.w for p in path], 8)
             for sign in sides:
-                x, y = 0.323 * c - 0.087 * s * sign, 0.323 * s + 0.087 * c * sign
-                z = h + 0.056 * sign
-                stem(
-                    m,
-                    "Twig",
-                    "trunk",
-                    [
-                        fork,
-                        (x * 0.8, y * 0.8, z - 0.033),
-                        (x, y, z),
-                        (x * 1.2, y * 1.2, z - 0.021),
-                    ],
-                    [0.025, 0.022, 0.014, 0.006],
-                )
+                lift = h * (0.2 if sign > 0 else 0.1)
+                knee = fork + out * 0.05 + side * sign * 0.065 + up * lift * 0.7
+                tip = fork + out * 0.115 + side * sign * 0.105 + up * lift * 0.82
+                stem(m, "Twig", "trunk", smooth([fork, knee, tip], 2), [0.026, 0.024, 0.022, 0.02, 0.018], 6)
+                bead("Berry", "carrot_orange", tip, 0.058)
                 bead(
                     "Berry",
                     "carrot_orange",
-                    (x * 0.813, y * 0.813, z - 0.036),
-                    0.048,
-                    detail=False,
+                    knee + up * 0.045 - side * sign * 0.012,
+                    0.047,
                 )
-                bead("Berry", "carrot_orange", (x, y, z), 0.058)
-                bead("Berry", "carrot_orange", (x * 0.825, y * 0.825, z + 0.047), 0.044)
+            if j % 2 == 0:
+                bead("Berry", "carrot_orange", path[6].xyz + side * 0.068, 0.045)
 
     elif i == 10:
         # Match the harvest barrow's splay, axle, rear feet and six-degree pitch.
@@ -488,73 +713,129 @@ def build(i, m, curved=False):
             box("Foot", "timber_deep", (0.39, s * 0.31, 0.022), (0.18, 0.085, 0.044), 0.012)
         rod("Brace", "timber_deep", (0.25, -0.245, 0.40), (0.25, 0.245, 0.40), 0.032)
         first_tray_group = len(m.obj.vertex_groups)
-        box("Floor", "enamel_blue", (-0.03, 0, 0.03), (0.9, 0.56, 0.06))
+        # A short tray that narrows towards the wheel, so the wheel shows
+        # past it from the handle side too.
+        x0, x1, rise, splay = -0.30, 0.5, 0.25, 0.065
+
+        def half(x):
+            return 0.235 + 0.055 * (x - x0) / (x1 - x0)
+
+        ribbon(
+            m,
+            "Floor",
+            "enamel_blue",
+            [(x0, 0, 0.03), (x1, 0, 0.03)],
+            [2 * half(x0) + 0.06, 2 * half(x1) + 0.06],
+            0.06,
+            (0, 1, 0),
+        )
+        middle = (x0 + x1) / 2
         for s in sides:
-            box(
+            along = (x1 - x0, s * (half(x1) - half(x0)), 0)
+            ribbon(
+                m,
                 "Side",
                 "enamel_blue",
-                (-0.03, s * 0.306, 0.18),
-                (1, 0.067, 0.312),
-                0.022,
-                (-s * 0.24, 0, 0),
+                [
+                    (middle, s * half(middle), 0.02),
+                    (middle, s * (half(middle) + splay), rise),
+                ],
+                x1 - x0 + 0.05,
+                0.065,
+                along,
             )
-            box("Lip", "enamel_blue", (-0.03, s * 0.356, 0.315), (1.08, 0.065, 0.065), 0.016)
-            box(
-                "End", "enamel_blue", (-0.03 + s * 0.45, 0, 0.18), (0.062, 0.629, 0.303), 0.021
-            )
-        for j in range(5):
-            y = 0.104 * (j - 2)
             stem(
                 m,
-                "Cutting",
-                "trunk",
-                [(-0.068, y * 0.64, 0.049), (-0.116, y * 0.64, 0.236 + j % 2 * 0.063)],
-                [0.043, 0.021],
-                6,
-            )
-            frond(
-                m,
-                "evergreen" if j % 2 == 0 else "crop_leaf",
-                (-0.23, y * 0.49, 0.151 + j % 2 * 0.063),
-                y * 1.135,
-                0.361,
-                0.949 if j % 2 == 0 else 0.858,
-                0.168,
+                "Lip",
+                "enamel_blue",
                 [
-                    (0, 0.18),
-                    (0.21, 1),
-                    (0.27, 0.44),
-                    (0.49, 0.94),
-                    (0.55, 0.38),
-                    (0.74, 0.71),
-                    (0.8, 0.3),
-                    (1, 0.04),
+                    (x0 - 0.02, s * (half(x0) + splay + 0.004), rise),
+                    (x1 + 0.02, s * (half(x1) + splay + 0.004), rise),
                 ],
+                [0.038] * 2,
+                8,
+                True,
+                True,
             )
-        for j in range(2):
+        for x in (x0, x1):
+            ribbon(
+                m,
+                "End",
+                "enamel_blue",
+                [(x, 0, 0.02), (x, 0, rise)],
+                [2 * half(x) + 0.03, 2 * (half(x) + splay)],
+                0.062,
+                (0, 1, 0),
+            )
             stem(
                 m,
-                "Cone",
-                "trunk",
-                [
-                    (-0.27, -0.212 + j * 0.171, 0.055),
-                    (-0.27, -0.212 + j * 0.171, 0.231),
-                ],
-                [0.035, 0.059],
-                6,
+                "Lip",
+                "enamel_blue",
+                [(x, -half(x) - splay, rise), (x, half(x) + splay, rise)],
+                [0.038] * 2,
+                8,
             )
-            for k in range(3):
-                ball(
-                    "Cone",
-                    "trunk",
-                    (-0.27 + 0.021 * k, -0.212 + j * 0.171, 0.222 + 0.087 * k),
-                    (0.092 - 0.009 * k, 0.093 - 0.007 * k, 0.081),
-                    rot=(0, 0.41, 0),
-                    detail=False,
+        # Fir boughs lean on the handle end: short, flat tiers of needles.
+        for x, y, z, heading, length in (
+            (0.02, 0.1, 0.1, 0.56, 0.5),
+            (0.04, -0.11, 0.1, -0.54, 0.49),
+            (-0.03, -0.005, 0.15, 0.02, 0.6),
+        ):
+            pitch = 0.55
+            direction = Vector(
+                (cos(heading) * cos(pitch), sin(heading) * cos(pitch), sin(pitch))
+            )
+            origin = Vector((x, y, z))
+            stem(
+                m,
+                "Twig",
+                "trunk",
+                [origin - direction * 0.1, origin + direction * 0.08],
+                [0.032, 0.03],
+                8,
+                True,
+            )
+            tiers = [
+                (0, 0.3),
+                (0.05, 0.86),
+                (0.11, 1),
+                (0.3, 0.5),
+                (0.36, 0.8),
+                (0.42, 0.84),
+                (0.6, 0.4),
+                (0.66, 0.62),
+                (0.72, 0.64),
+                (0.9, 0.3),
+                (0.97, 0.17),
+                (1, 0.06),
+            ]
+            blade(
+                m,
+                "Bough",
+                "evergreen",
+                [
+                    origin + direction * length * t - Vector((0, 0, 0.05 * t * t))
+                    for t, _ in tiers
+                ],
+                [(0.15 * w, 0.15 * w) for _, w in tiers],
+                [0.075 - 0.04 * t for t, _ in tiers],
+            )
+        # Two cones on their sides, with raised scale rows.
+        for x, y, heading in ((-0.175, -0.1, 0.9), (-0.06, -0.14, -0.5)):
+            turn = (pi / 2 - 0.12, 0, heading)
+            center = Vector((x, y, 0.118))
+            ball("Cone", "conker", center, (0.064, 0.064, 0.102), rot=turn)
+            for d in (-0.03, 0.035):
+                ring(
+                    "Scale",
+                    "nut_caramel",
+                    center + Euler(turn).to_matrix() @ Vector((0, 0, d)),
+                    0.064 * sqrt(1 - (d / 0.102) ** 2) - 0.003,
+                    0.017,
+                    turn,
                 )
-        rod("Spool", "timber_dark", (-0.236, 0.161, 0.049), (-0.236, 0.161, 0.367), 0.089)
-        for z in (0.301, 0.364):
-            ring("Twine", "hay", (-0.236, 0.161, z), 0.106, 0.037)
+        rod("Spool", "timber_dark", (-0.185, 0.115, 0.05), (-0.185, 0.115, 0.3), 0.06)
+        ball("Twine", "hay", (-0.185, 0.115, 0.175), (0.112, 0.112, 0.088))
         for v in m.bm.verts:
             groups = v[m.deform].keys()
             if not any(group >= first_tray_group for group in groups):
@@ -567,42 +848,54 @@ def build(i, m, curved=False):
             )
 
     elif i == 11:
-        rod("Base", "ice_blue", (0, 0, 0), (0, 0, 0.107), 0.286, 0.261)
-        # Leave a viewing arch on the garden-facing side of the ice.
-        sections = []
-        for j in range(21):
-            a = -0.075 + j * 0.236
-            h = 0.485 + 0.018 * sin(3 * a)
-            sections.append(
-                [
-                    (r * cos(a), r * sin(a), z)
-                    for r, z in (
-                        (0.28, 0.067),
-                        (0.268, h - 0.042),
-                        (0.251, h),
-                        (0.195, h),
-                        (0.177, h - 0.034),
-                        (0.182, 0.067),
-                    )
-                ]
-            )
-        loft(m, "Ice", "ice_blue", sections)
-        for a in (-0.075, -0.521 * pi):
-            ball(
-                "Frost",
-                "rime",
-                (0.22 * cos(a), 0.22 * sin(a), 0.267),
-                (0.052, 0.05, 0.214),
-            )
-        ring("Lip", "rime_light", (0, 0, 0.473), 0.228, 0.032)
-        rod("Wax", "cream", (0, 0, 0.091), (0, 0, 0.272), 0.112)
-        ball(
-            "Glow",
-            "lamp_warm",
-            (0, 0, 0.355),
-            (0.078, 0.078, 0.123),
-            rot=(0, 0.193, 0),
-        )
+        rod("Base", "ice_blue", (0, 0, 0), (0, 0, 0.1), 0.286, 0.268)
+        # Four ice pillars leave a window on each diagonal, so the candle
+        # shows from every side the camera takes. Their jambs are rounded.
+        for q in range(4):
+            sections = []
+            for d, full in (
+                (-1, 0.3),
+                (-0.94, 0.72),
+                (-0.78, 1),
+                (-0.3, 1),
+                (0.3, 1),
+                (0.78, 1),
+                (0.94, 0.72),
+                (1, 0.3),
+            ):
+                a = q * pi / 2 + 0.31 * d
+                sections.append(
+                    [
+                        ((0.228 + r * full) * cos(a), (0.228 + r * full) * sin(a), z)
+                        for r, z in (
+                            (0.05, 0.07),
+                            (0.042, 0.375),
+                            (-0.044, 0.375),
+                            (-0.046, 0.07),
+                        )
+                    ]
+                )
+            loft(m, "Ice", "ice_blue", sections)
+        band = [
+            [
+                (r * cos(a), r * sin(a), z)
+                for r, z in (
+                    (0.262, 0.352),
+                    (0.276, 0.368),
+                    (0.266, 0.452),
+                    (0.247, 0.47),
+                    (0.2, 0.47),
+                    (0.181, 0.452),
+                    (0.181, 0.368),
+                    (0.196, 0.352),
+                )
+            ]
+            for a in (k * tau / 28 for k in range(28))
+        ]
+        loft(m, "Ice", "ice_blue", band, closed=True)
+        ring("Lip", "rime_light", (0, 0, 0.466), 0.222, 0.031)
+        rod("Wax", "cream", (0, 0, 0.09), (0, 0, 0.3), 0.1)
+        ball("Glow", "lamp_warm", (0, 0, 0.362), (0.052, 0.052, 0.088))
         for s in sides:
             ball(
                 "Sprig",
@@ -614,140 +907,201 @@ def build(i, m, curved=False):
         bead("Berry", "holiday_red", (0, -0.269, 0.107), 0.063)
 
     elif i == 12:
-        for j, y in enumerate((-1 / 3, 0, 1 / 3)):
-            x = 0.079 if j == 1 else -0.049
-            phase = 1.53 * j
+        # Two stone slabs a half tile apart, so a row of tiles keeps one
+        # stride. Each sits in a rim of ice.
+        for j, y in enumerate((-0.25, 0.25)):
+            x = 0.045 * (1 - 2 * j)
 
-            def slab(z, r, x=x, y=y, phase=phase):
+            def outline(grow, z, x=x, y=y, j=j):
                 points = []
-                for k in range(18):
-                    a = k * tau / 18
-                    swell = r * (1 + 0.075 * sin(3 * a + phase))
-                    points.append(
-                        (x + 0.305 * swell * cos(a), y + 0.102 * swell * sin(a), z)
-                    )
+                for k in range(28):
+                    a = k * tau / 28
+                    c, s = cos(a), sin(a)
+                    # A rounded rectangle with a slightly uneven edge; the
+                    # square roots gather the points at its corners.
+                    r = 1 + 0.035 * sin(2 * a + 1.7 * j) + 0.022 * sin(3 * a + 0.9 + 2.3 * j)
+                    px = 0.3 * r * abs(c) ** 0.5 * (1 if c > 0 else -1)
+                    py = 0.145 * r * abs(s) ** 0.5 * (1 if s > 0 else -1)
+                    k = 1 + grow / sqrt(px * px + py * py)
+                    points.append((x + px * k, y + py * k, z))
                 return points
 
             loft(
                 m,
-                "Rim",
-                "rime_light",
-                [slab(0, 0.92), slab(0.021, 1), slab(0.053, 1), slab(0.071, 0.928)],
+                "Ice",
+                "ice_blue",
+                [
+                    outline(0.036, 0),
+                    outline(0.04, 0.014),
+                    outline(0.032, 0.027),
+                    outline(0.016, 0.033),
+                    outline(-0.006, 0.034),
+                ],
             )
             loft(
                 m,
-                "Ice",
-                "ice_blue",
-                [slab(0.065, 0.835), slab(0.077, 0.82), slab(0.086, 0.755)],
-            )
-            ball(
-                "Glint",
-                "rime",
-                (x - 0.087, y + 0.013, 0.086),
-                (0.074, 0.014, 0.006),
-                (0, 0, 0.42),
+                "Slab",
+                "stone",
+                [
+                    outline(-0.004, 0.02),
+                    outline(0, 0.058),
+                    outline(-0.006, 0.071),
+                    outline(-0.018, 0.078),
+                    outline(-0.034, 0.08),
+                ],
             )
 
     elif i == 13:
-        rod("Stump", "trunk", (0, 0.072, 0), (0, 0.072, 0.437), 0.274, 0.218)
-        rod("Cut", "end_grain", (0, 0.072, 0.427), (0, 0.072, 0.458), 0.206)
+        lathe(
+            m,
+            "Stump",
+            "trunk",
+            [
+                (0.236, 0),
+                (0.224, 0.03),
+                (0.196, 0.1),
+                (0.182, 0.36),
+                (0.177, 0.43),
+                (0.164, 0.458),
+                (0.14, 0.47),
+            ],
+        )
+        lathe(m, "Cut", "end_grain", [(0.146, 0.46), (0.14, 0.474), (0.122, 0.478)])
+        ring("Grain", "end_grain", (0, 0, 0.474), 0.072, 0.015)
+
+        def skate():
+            # Heel at the origin, toe towards +X.
+            box("Boot", "cream", (0.14, 0, 0.065), (0.28, 0.165, 0.13), 0.055)
+            box("Ankle", "cream", (0.066, 0, 0.17), (0.148, 0.152, 0.2), 0.04)
+            box("Cuff", "cream", (0.066, 0, 0.268), (0.164, 0.168, 0.055), 0.022)
+            box("Blade", "steel", (0.14, 0, -0.079), (0.29, 0.042, 0.048), 0.018)
+            for x in (0.055, 0.225):
+                box("Heel", "iron", (x, 0, -0.032), (0.05, 0.054, 0.07), 0.012)
+            for z in (0.15, 0.213):
+                box("Lace", "holiday_red", (0.14, 0, z), (0.03, 0.118, 0.034), 0.012)
+
         for s in sides:
-            x, z = 0.149 * s, 0.247 + s * 0.036
-            box("Boot", "cream", (x, -0.208, z), (0.192, 0.317, 0.149), 0.067)
-            box("Ankle", "cream", (x, -0.157, z + 0.111), (0.177, 0.166, 0.204), 0.041)
-            box("Blade", "steel", (x, -0.234, z - 0.146), (0.046, 0.312, 0.05))
-            for d in sides:
-                box(
-                    "Heel",
-                    "iron",
-                    (x, -0.228 + d * 0.086, z - 0.101),
-                    (0.057, 0.045, 0.094),
-                )
-                box(
-                    "Lace",
-                    "holiday_red",
-                    (x, -0.244, z + 0.126 + d * 0.041),
-                    (0.127, 0.029, 0.034),
-                    0.012,
-                )
-            rod("Cord", "holiday_red", (x, -0.221, z + 0.19), (0, -0.077, 0.52), 0.018)
-            ring("Bow", "holiday_red", (0.064 * s, -0.077, 0.54), 0.056, 0.016, upright)
-            box("Cuff", "cream", (x, -0.157, z + 0.201), (0.195, 0.183, 0.059))
-        rod("Hook", "timber_deep", (0, -0.077, 0.436), (0, -0.077, 0.536), 0.032)
-        bead("Knot", "holiday_red", (0, -0.077, 0.52), 0.032)
-        ring("Grain", "end_grain", (0, 0.072, 0.46), 0.134, 0.012)
+            # Each skate hangs toe down against one side of the stump.
+            placed(
+                m,
+                skate,
+                Matrix.Translation((s * 0.272, 0.11, 0.193))
+                @ Euler((0, 0.4, -pi / 2)).to_matrix().to_4x4()
+                @ Matrix.Scale(0.92, 4),
+            )
+            cord = smooth(
+                [
+                    (s * 0.272, 0.01, 0.42),
+                    (s * 0.24, 0.006, 0.462),
+                    (s * 0.17, 0.003, 0.489),
+                    (s * 0.08, 0, 0.494),
+                    (0, 0, 0.5),
+                ],
+                2,
+            )
+            stem(m, "Cord", "holiday_red", cord, [0.017] * len(cord), 6)
+            ring("Bow", "holiday_red", (0.058 * s, 0, 0.535), 0.052, 0.016, upright)
+        bead("Knot", "holiday_red", (0, 0, 0.505), 0.034)
 
     elif i == 14:
-        ball("Body", "ice_blue", (-0.071, 0, 0.157), (0.305, 0.205, 0.157))
-        for s in sides:
-            ball(
-                "Wing",
-                "rime",
-                (-0.114, 0.144 * s, 0.238),
-                (0.282, 0.08, 0.125),
-                rot=(0, 0.388, 0),
-            )
-            for k in range(3):
-                ball(
-                    "Feather",
-                    "rime_light" if k % 2 else "rime",
-                    (-0.158, 0.198 * s, 0.186 + k * 0.045),
-                    (0.191, 0.041, 0.046),
-                    rot=(0, 0.199 + k * 0.187, 0),
-                )
-        neck = [
-            (0.128, 0.18),
-            (0.254, 0.237),
-            (0.311, 0.323),
-            (0.293, 0.413),
-            (0.205, 0.456),
-            (0.157, 0.521),
-            (0.183, 0.567),
-            (0.201, 0.605),
-            (0.247, 0.626),
-        ]
-        stem(
-            m,
-            "Neck",
-            "ice_blue",
-            [(x, 0, z) for x, z in neck],
-            [0.092, 0.081, 0.072, 0.066, 0.059, 0.055, 0.055, 0.062, 0.07],
-            12,
+        # A carved swan on a block of frosted ice, facing the front.
+        box("Plinth", "rime", (0, 0.03, 0.05), (0.44, 0.7, 0.1), 0.05)
+        ball("Body", "ice_blue", (0, 0.06, 0.228), (0.165, 0.25, 0.14))
+        ball("Tail", "ice_blue", (0, 0.305, 0.3), (0.075, 0.12, 0.05), rot=(0.6, 0, 0))
+        neck = smooth(
+            [
+                (0, -0.05, 0.22, 0.105),
+                (0, -0.2, 0.268, 0.094),
+                (0, -0.288, 0.36, 0.078),
+                (0, -0.272, 0.455, 0.064),
+                (0, -0.212, 0.526, 0.055),
+                (0, -0.186, 0.594, 0.05),
+                (0, -0.214, 0.645, 0.05),
+                (0, -0.268, 0.655, 0.054),
+            ],
+            3,
         )
-        ball("Head", "ice_blue", (0.249, 0, 0.631), (0.103, 0.091, 0.085))
-        rod("Beak", "holiday_gold", (0.323, 0, 0.632), (0.431, 0, 0.603), 0.043, 0.014)
+        stem(m, "Neck", "ice_blue", [p.xyz for p in neck], [p.w for p in neck], 12, False, True)
+        ball("Head", "ice_blue", (0, -0.283, 0.651), (0.066, 0.084, 0.061))
+        rod("Beak", "rime_light", (0, -0.33, 0.648), (0, -0.425, 0.622), 0.036, 0.013)
         for s in sides:
-            bead("Eye", "ink_violet", (0.287, 0.079 * s, 0.649), 0.021)
+            # One raised wing a side, its trailing edge cut into three feathers.
+            points, widths, thick = [], [], []
+            for j in range(19):
+                u = j / 18
+                points.append(
+                    (s * (0.135 + 0.125 * u), -0.1 + 0.4 * u, 0.27 + 0.31 * u**0.85)
+                )
+                swell = sin(pi * u**0.8) ** 0.6
+                feather = 0.66 + 0.34 * abs(sin(3 * pi * u)) ** 0.6
+                edge = (0.012 + 0.075 * swell, 0.012 + 0.125 * swell * feather)
+                widths.append(edge if s > 0 else edge[::-1])
+                thick.append(0.03 + 0.05 * swell)
+            blade(m, "Wing", "rime", points, widths, thick, (s * 0.95, 0.25, 0.3))
 
     elif i == 15:
-        rows = []
-        for j in range(21):
-            t = j / 20
-            angle = t * pi / 2 if curved else 0
-            x, y = (
-                (0.5 - 0.5 * sin(angle), 0.5 - 0.5 * cos(angle))
-                if curved
-                else (0.5 - t, 0)
-            )
-            r = 1 - 0.08 * sin(pi * 2 * t)
-            h = 0.19 + 0.044 * sin(t * pi) + 0.013 * sin(t * 4 * pi)
-            rows.append(
-                [
-                    (x + w * r * sin(angle), y + w * r * cos(angle), f * h)
-                    for w, f in (
-                        (-0.101, 0),
-                        (-0.13, 0.23),
-                        (-0.119, 0.56),
-                        (-0.078, 0.87),
-                        (0, 1),
-                        (0.078, 0.87),
-                        (0.119, 0.56),
-                        (0.13, 0.23),
-                        (0.101, 0),
-                    )
-                ]
-            )
-        loft(m, "Bend" if curved else "Bank", "snow", rows)
+        # A packed snowbank. Both ends share one even section and run square
+        # to the tile edge, so pieces and bends join without a seam. The game
+        # swaps in a variant that rounds down to the ground where a run stops.
+        length = pi / 4 if curved else 1
+        reach = 0.26 / length
+
+        def bank(group, open_start, open_end):
+            # A row right behind each end keeps its normals square to the edge.
+            marks = {j / 20 for j in range(21)} | {0.006, 0.994}
+            for is_open, at in ((open_start, lambda k: k), (open_end, lambda k: 1 - k)):
+                if is_open:
+                    # `at` turns a distance from this end into t, and back.
+                    marks = {t for t in marks if at(t) > reach * 0.25}
+                    marks |= {at(reach * k) for k in (0.012, 0.07, 0.2)}
+            rows = []
+            for t in sorted(marks):
+                angle = t * pi / 2 if curved else 0
+                x, y = (
+                    (0.5 - 0.5 * sin(angle), 0.5 - 0.5 * cos(angle))
+                    if curved
+                    else (0.5 - t, 0)
+                )
+                # The lumps fade out, and level off, at both ends.
+                lumps = sin(pi * t) ** 2
+                high = 0.165 + lumps * (
+                    0.012 + 0.04 * sin(3 * pi * t + 0.5) + 0.013 * sin(7 * pi * t)
+                )
+                wide = 0.19 + lumps * 0.018 * sin(4 * pi * t + 2)
+                lean = lumps * 0.03 * sin(2.4 * pi * t + 1)
+                for is_open, k in ((open_start, t / reach), (open_end, (1 - t) / reach)):
+                    if is_open and k < 1:
+                        nose = sqrt(1 - (1 - k) ** 2)
+                        high *= nose
+                        wide *= 0.25 + 0.75 * nose
+                rows.append(
+                    [
+                        (
+                            x + (wide * u + lean * f) * sin(angle),
+                            y + (wide * u + lean * f) * cos(angle),
+                            f * high,
+                        )
+                        for u, f in (
+                            (-1.14, 0),
+                            (-1, 0.07),
+                            (-0.88, 0.3),
+                            (-0.7, 0.62),
+                            (-0.42, 0.9),
+                            (0, 1),
+                            (0.42, 0.9),
+                            (0.7, 0.62),
+                            (0.88, 0.3),
+                            (1, 0.07),
+                            (1.14, 0),
+                        )
+                    ]
+                )
+            loft(m, group, "snow", rows, "split")
+
+        bank("Bank", False, False)
+        bank("EndA", True, False)
+        bank("EndB", False, True)
+        bank("Ends", True, True)
 
     else:
         raise ValueError(f"Unknown winter decoration {i}")

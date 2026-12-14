@@ -71,8 +71,21 @@ export function icicleScale(clearance: number) {
     return clearance < 0.15 ? 0 : Math.min(1, (clearance - 0.095) / 0.289);
 }
 
-// One surface per perimeter tile, shared across the fifteen exposed masks.
-// Adjacent strips share their diagonal so corners never double up.
+// A cut through the frosted bank that rims a pond, from the ice out to the
+// edge: distance from the tile centre and height above the ice. It rolls up
+// from the ice, crests just inside the edge and drops over the tile's side,
+// so an exposed pond edge is rounded and a bank against snow stays low.
+export const winterShoreProfile = [
+    [0.456, 0.0008],
+    [0.468, 0.008],
+    [0.482, 0.011],
+    [0.494, 0.007],
+    [0.5015, -0.003],
+    [0.5015, -0.035],
+] as const;
+
+// One strip per exposed side, shared across the fifteen exposed masks.
+// Adjacent strips meet along the tile's diagonal so corners never double up.
 export function createWinterShoreGeometry(mask: number) {
     const positions: number[] = [];
     const indices: number[] = [];
@@ -80,16 +93,23 @@ export function createWinterShoreGeometry(mask: number) {
     for (let side = 0; side < 4; side++) {
         if (!exposed(side)) continue;
         const start = positions.length / 3;
-        for (const [x, z] of [
-            [0.5, 0.5],
-            [0.5, -0.5],
-            [0.472, exposed(side + 1) ? -0.472 : -0.5],
-            [0.472, exposed(side - 1) ? 0.472 : 0.5],
-        ]) {
-            const [px, pz] = rotateQuarter([x, z], side);
-            positions.push(px, winterTileHeight + 0.001, pz);
+        for (const [reach, rise] of winterShoreProfile) {
+            for (const [end, next] of [
+                [1, side - 1],
+                [-1, side + 1],
+            ]) {
+                const [x, z] = rotateQuarter(
+                    [reach, end * (exposed(next) ? reach : 0.5)],
+                    side,
+                );
+                positions.push(x, winterTileHeight + rise, z);
+            }
         }
-        indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+        for (let row = 0; row < winterShoreProfile.length - 1; row++) {
+            const inner = start + row * 2;
+            const outer = inner + 2;
+            indices.push(outer, outer + 1, inner + 1, outer, inner + 1, inner);
+        }
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));

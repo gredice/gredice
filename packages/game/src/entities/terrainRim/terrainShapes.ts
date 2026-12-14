@@ -77,6 +77,10 @@ export const terrainRimBlockShapes = {
     Block_Stone_Stairs_Half: { surface: 'stone', shape: 'stairsCorner' },
     Block_Swamp_Ground: { surface: 'swampDirt', shape: 'flat' },
     Block_Swamp_Ground_Angle: { surface: 'swampDirt', shape: 'angle' },
+    WinterSledTrack: { surface: 'snow', shape: 'flat' },
+    WinterSledTrack_Angle: { surface: 'snow', shape: 'angle' },
+    WinterSledTrackCurve: { surface: 'snow', shape: 'flat' },
+    WinterSnowSteps: { surface: 'snow', shape: 'stairs' },
 } as const satisfies Record<
     string,
     { surface: TerrainRimSurface; shape: TerrainShape }
@@ -218,8 +222,6 @@ export function rotateQuarter(
 }
 
 export function terrainShapeOf(name: string): TerrainShape {
-    if (name === 'WinterSnowSteps') return 'stairs';
-    if (name === 'WinterSledTrack_Angle') return 'angle';
     return isTerrainRimBlockName(name)
         ? terrainRimBlockShapes[name].shape
         : 'flat';

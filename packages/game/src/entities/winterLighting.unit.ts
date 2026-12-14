@@ -56,12 +56,26 @@ test('winter candles retain a warm source even when other lights consume the bud
     }
 });
 
-test('the aurora is still at low quality, remains dim at night and extinguishes at noon', () => {
+test('the aurora glows at night, breathes and drifts slowly, holds still at low quality and goes out at noon', () => {
+    const glows = new Set<number>();
     for (const second of [0, 1, 3, 5, 120]) {
-        assert.equal(getWinterShimmer(0, second, false), 0);
-        assert.equal(getWinterShimmer(1, second, true), 0.25);
+        assert.equal(getWinterShimmer(0, second, false).glow, 0);
+        assert.deepEqual(getWinterShimmer(1, second, true), {
+            glow: 1.25,
+            drift: 0,
+        });
         const night = getWinterShimmer(1, second, false);
-        assert.ok(night >= 0.215 && night <= 0.285);
-        assert.equal(getWinterShimmer(0.5, second, false), night / 2);
+        glows.add(night.glow);
+        // Bright enough to read against the lit night ice, never blown out.
+        assert.ok(night.glow >= 0.9 && night.glow <= 1.6);
+        assert.ok(night.drift >= 0 && night.drift < 1);
+        assert.equal(getWinterShimmer(0.5, second, false).glow, night.glow / 2);
+        assert.equal(getWinterShimmer(0.5, second, false).drift, night.drift);
     }
+    assert.ok(Math.max(...glows) - Math.min(...glows) > 0.3);
+    // A patch takes several seconds to cross the band.
+    const step =
+        getWinterShimmer(1, 1, false).drift -
+        getWinterShimmer(1, 0, false).drift;
+    assert.ok(step > 0.03 && step < 0.12);
 });

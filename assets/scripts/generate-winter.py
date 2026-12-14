@@ -281,14 +281,34 @@ class Model:
         # Detach the moving gate and the surfaces lit by the night renderer.
         parts = {
             "WinterGate": {
-                "Leaf": {"Picket", "Rail", "Garland", "Berry", "Bell", "Clapper"}
+                "Leaf": {
+                    "Picket",
+                    "Rail",
+                    "Wreath",
+                    "Sprig",
+                    "Berry",
+                    "Bow",
+                    "Bell",
+                    "Clapper",
+                }
             },
             "WinterColdFrame": {"Glass": {"Glazing"}},
             "WinterIceLantern": {"Glow": {"Glow"}},
             "WinterAdventWreath": {"Glow": {"Flame"}},
             "WinterLakeIce": {"Glints": {"Bubble", "Glint"}},
             "WinterMagicIce": {"Glow": {"Aurora"}, "Glints": {"Bubble"}},
-            "WinterCliff": {"Edges": {"Icicle", "Drift"}, "Cap": {"Cap"}},
+            "WinterCliff": {
+                "Edges": {"Icicle", "Drift"},
+                "Cap": {"Cap"},
+                "Lip": {"Lip"},
+            },
+            # Where a snowbank run stops, the game draws one of these instead.
+            "WinterSnowBorder": {"EndA": {"EndA"}, "EndB": {"EndB"}, "Ends": {"Ends"}},
+            "WinterSnowBorderCurve": {
+                "EndA": {"EndA"},
+                "EndB": {"EndB"},
+                "Ends": {"Ends"},
+            },
         }
         special = parts.get(name, {})
         if special:
@@ -341,11 +361,7 @@ def build(i):
     elif 26 <= i <= 32 or name.startswith("WinterSledTrack"):
         import winter_blocks
 
-        winter_blocks.build(27 if name == "WinterSledTrack_Angle" else i, model)
-        if name == "WinterSledTrack_Angle":
-            for v in model.bm.verts:
-                x, y, z = v.co
-                v.co = (-y, x, z * (0.5 - y))
+        winter_blocks.build(i, model)
     else:
         import winter_market
 

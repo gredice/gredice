@@ -108,10 +108,12 @@ const layouts = {
         [-1, -2, 'WinterStoat'],
         [1, -2, 'WinterWheelbarrow'],
     ],
-    // The lake has a stepped shoreline. Keep the two front corners open
-    // and the stall behind the penguin's uninterrupted five-tile run.
+    // The lake has a stepped shoreline. Keep the stall behind the penguin's
+    // uninterrupted five-tile run.
     lake: [
-        [-2, -1, 'WinterSnowSteps'],
+        // Climb west from the ice onto the raised shore.
+        [-3, -1, 'Block_Snow', 'WinterCliff'],
+        [-2, -1, 'Block_Snow', ['WinterSnowSteps', 2]],
         [-1, -1, 'WinterMagicIce'],
         [0, -1, 'WinterLakeIce'],
         [1, -1, 'WinterLakeIce'],

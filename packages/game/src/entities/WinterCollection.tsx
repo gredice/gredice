@@ -11,11 +11,17 @@ import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useEntityNeighbors } from './helpers/useEntityNeighbors';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { StaticProp } from './StaticProp';
 import { WinterAnimal } from './WinterAnimal';
 import { WinterTerrain } from './WinterTerrain';
 import { getWinterPropParts } from './winterPropParts';
+import {
+    getWinterSnowBorderVariant,
+    isWinterSnowBorder,
+    type WinterSnowBorderName,
+} from './winterSnowBorder';
 import { getWinterSpecies, type WinterSpecies } from './winterWildlife';
 
 type PropName = Exclude<(typeof winterCollectionNames)[number], WinterSpecies>;
@@ -60,15 +66,69 @@ function WinterColdFrame({
                 node={nodes.WinterColdFrame_Glass}
                 castShadow={false}
             >
+                {/* A pale pane, opaque enough to show over soil and timber. */}
                 <meshStandardMaterial
                     vertexColors
                     transparent
-                    opacity={0.25}
+                    opacity={0.4}
                     depthWrite={false}
                     side={DoubleSide}
-                    roughness={0.2}
+                    roughness={0.15}
                 />
             </WeatheredEntityPart>
+        </animated.group>
+    );
+}
+
+function isStraightSnowBorder(name: string) {
+    return name === 'WinterSnowBorder';
+}
+
+function isCurvedSnowBorder(name: string) {
+    return name === 'WinterSnowBorderCurve';
+}
+
+// A run of snow borders is one bank: a piece joins its neighbours square at
+// the tile edge and rounds down to the ground where the run stops.
+function WinterSnowBorder({
+    name,
+    stack,
+    block,
+    rotation,
+    weatherDisabled,
+}: EntityInstanceProps & { name: WinterSnowBorderName }) {
+    const { nodes } = useGameGLTF(name);
+    const height = useStackHeight(stack, block);
+    const [turn] = useAnimatedEntityRotation(rotation);
+    const disabled = useGameState(
+        (state) => state.weatherVisualizationDisabled,
+    );
+    const variant = getWinterSnowBorderVariant(name, rotation, {
+        WinterSnowBorder: useEntityNeighbors(
+            stack,
+            block,
+            isStraightSnowBorder,
+        ),
+        WinterSnowBorderCurve: useEntityNeighbors(
+            stack,
+            block,
+            isCurvedSnowBorder,
+        ),
+    });
+    return (
+        <animated.group
+            name={`${name}:${block.id}`}
+            position={stack.position.clone().setY(height)}
+            rotation-y={turn?.to((_, y) => y)}
+        >
+            {getWinterPropParts(name, nodes).map(({ node, snow }) => (
+                <WeatheredEntityPart
+                    key={variant}
+                    node={nodes[`${name}_${variant}`]}
+                    material={nodes[node].material}
+                    snow={weatherDisabled || disabled ? false : snow}
+                />
+            ))}
         </animated.group>
     );
 }
@@ -78,6 +138,8 @@ export function WinterCollection(props: EntityInstanceProps) {
     if (name === 'WinterCliff' || name === 'WinterLakeIce')
         return <WinterTerrain {...props} name={name} />;
     if (name === 'WinterColdFrame') return <WinterColdFrame {...props} />;
+    if (isWinterSnowBorder(name))
+        return <WinterSnowBorder {...props} name={name} />;
     const species = getWinterSpecies(name);
     if (species) return <WinterAnimal {...props} species={species} />;
     const model = models.find((entry) => entry.name === name);

@@ -221,6 +221,8 @@ SEASONAL_ROLES = {
     "holiday_red": ("#dc2f4c", 0.35),
     "holiday_gold": ("#f2c040", 0.35),
     "lamp_warm": ("#f2cc66", 0.5),
+    "aurora_teal": ("#3ad6c4", 0.15),
+    "aurora_violet": ("#9c63ec", 0.15),
     # Spring.
     "spring_green": ("#8ee04e", 0.5),
     "blossom_pink": ("#f26aaf", 0.5),
