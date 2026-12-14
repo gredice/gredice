@@ -1,11 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveEntityNeighbors } from './helpers/useEntityNeighbors';
+import type { Block } from '../types/Block';
+import type { GardenStack } from '../types/Stack';
 import {
     getWinterSnowBorderVariant,
     isWinterSnowBorder,
+    resolveWinterSnowBorderNeighbors,
     type WinterSnowBorderName,
 } from './winterSnowBorder';
+
+const heights: Record<string, number> = {
+    Block_Snow: 0.4,
+    Block_Snow_Tall: 0.8,
+    WinterSteppingStones: 0.1,
+};
+
+// Sums the blocks below, the way the game places a stacked block.
+function footing(stack: GardenStack, block: Block) {
+    let height = 0;
+    for (const below of stack.blocks.slice(0, stack.blocks.indexOf(block))) {
+        height += heights[below.name] ?? 0.2;
+    }
+    return height;
+}
+
+function variantOf(stacks: GardenStack[], stack: GardenStack, block: Block) {
+    if (!isWinterSnowBorder(block.name)) return null;
+    return getWinterSnowBorderVariant(
+        block.name,
+        block.rotation,
+        resolveWinterSnowBorderNeighbors(stacks, stack, block, footing),
+    );
+}
 
 type Cell = [
     x: number,
@@ -23,24 +49,26 @@ function variants(cells: Cell[]) {
         ],
     }));
     return stacks.flatMap((stack) => {
-        const block = stack.blocks[1];
-        if (!isWinterSnowBorder(block.name)) return [];
-        return [
-            getWinterSnowBorderVariant(block.name, block.rotation, {
-                WinterSnowBorder: resolveEntityNeighbors(
-                    stacks,
-                    stack,
-                    block,
-                    (name) => name === 'WinterSnowBorder',
-                ),
-                WinterSnowBorderCurve: resolveEntityNeighbors(
-                    stacks,
-                    stack,
-                    block,
-                    (name) => name === 'WinterSnowBorderCurve',
-                ),
-            }),
-        ];
+        const variant = variantOf(stacks, stack, stack.blocks[1]);
+        return variant ? [variant] : [];
+    });
+}
+
+function column(x: number, names: string[]) {
+    return {
+        position: { x, y: 0, z: 0 },
+        blocks: names.map((name, index) => ({
+            id: `${x}:${index}`,
+            name,
+            rotation: 0,
+        })),
+    };
+}
+
+function lastVariants(stacks: GardenStack[]) {
+    return stacks.map((stack) => {
+        const block = stack.blocks.at(-1);
+        return block ? variantOf(stacks, stack, block) : null;
     });
 }
 
@@ -106,33 +134,33 @@ test('the snow garden bend joins both straights', () => {
 });
 
 test('snow borders on different levels do not join', () => {
-    const lower = {
-        position: { x: 0, y: 0, z: 0 },
-        blocks: [{ id: 'a', name: 'WinterSnowBorder', rotation: 0 }],
-    };
-    const upper = {
-        position: { x: 1, y: 0, z: 0 },
-        blocks: [
-            { id: 'ground', name: 'Block_Snow', rotation: 0 },
-            { id: 'b', name: 'WinterSnowBorder', rotation: 0 },
-        ],
-    };
-    const none = (name: string) => name === 'WinterSnowBorderCurve';
-    assert.equal(
-        getWinterSnowBorderVariant('WinterSnowBorder', 0, {
-            WinterSnowBorder: resolveEntityNeighbors(
-                [lower, upper],
-                lower,
-                lower.blocks[0],
-                (name) => name === 'WinterSnowBorder',
-            ),
-            WinterSnowBorderCurve: resolveEntityNeighbors(
-                [lower, upper],
-                lower,
-                lower.blocks[0],
-                none,
-            ),
-        }),
-        'Ends',
+    assert.deepEqual(
+        lastVariants([
+            column(0, ['WinterSnowBorder']),
+            column(1, ['Block_Snow', 'WinterSnowBorder']),
+        ]),
+        ['Ends', 'Ends'],
+    );
+    // The same place in both stacks, but stepping stones are lower than snow.
+    assert.deepEqual(
+        lastVariants([
+            column(0, ['Block_Snow', 'Block_Snow', 'WinterSnowBorder']),
+            column(1, [
+                'Block_Snow',
+                'WinterSteppingStones',
+                'WinterSnowBorder',
+            ]),
+        ]),
+        ['Ends', 'Ends'],
+    );
+});
+
+test('snow borders at the same height join whatever their place in the stack', () => {
+    assert.deepEqual(
+        lastVariants([
+            column(0, ['Block_Snow', 'Block_Snow', 'WinterSnowBorder']),
+            column(1, ['Block_Snow_Tall', 'WinterSnowBorder']),
+        ]),
+        ['EndB', 'EndA'],
     );
 });

@@ -3,15 +3,18 @@ import {
     getWinterPreview,
     winterCollectionNames,
 } from '@gredice/js/winterCollection';
+import { useContext } from 'react';
 import { DoubleSide } from 'three';
+import { useBlockData } from '../hooks/useBlockData';
+import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import type { GLTFResult } from '../models/GameAssets';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
-import { useStackHeight } from '../utils/getStackHeight';
+import { getStackHeight, useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
+import { EntityNeighborStacksContext } from './helpers/EntityNeighborStacksContext';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
-import { useEntityNeighbors } from './helpers/useEntityNeighbors';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { StaticProp } from './StaticProp';
 import { WinterAnimal } from './WinterAnimal';
@@ -20,6 +23,7 @@ import { getWinterPropParts } from './winterPropParts';
 import {
     getWinterSnowBorderVariant,
     isWinterSnowBorder,
+    resolveWinterSnowBorderNeighbors,
     type WinterSnowBorderName,
 } from './winterSnowBorder';
 import { getWinterSpecies, type WinterSpecies } from './winterWildlife';
@@ -80,14 +84,6 @@ function WinterColdFrame({
     );
 }
 
-function isStraightSnowBorder(name: string) {
-    return name === 'WinterSnowBorder';
-}
-
-function isCurvedSnowBorder(name: string) {
-    return name === 'WinterSnowBorderCurve';
-}
-
 // A run of snow borders is one bank: a piece joins its neighbours square at
 // the tile edge and rounds down to the ground where the run stops.
 function WinterSnowBorder({
@@ -103,18 +99,19 @@ function WinterSnowBorder({
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
-    const variant = getWinterSnowBorderVariant(name, rotation, {
-        WinterSnowBorder: useEntityNeighbors(
+    const { data: garden } = useCurrentGarden();
+    const neighborStacks = useContext(EntityNeighborStacksContext);
+    const { data: blockData } = useBlockData();
+    const variant = getWinterSnowBorderVariant(
+        name,
+        rotation,
+        resolveWinterSnowBorderNeighbors(
+            neighborStacks ?? garden?.stacks,
             stack,
             block,
-            isStraightSnowBorder,
+            (other, otherBlock) => getStackHeight(blockData, other, otherBlock),
         ),
-        WinterSnowBorderCurve: useEntityNeighbors(
-            stack,
-            block,
-            isCurvedSnowBorder,
-        ),
-    });
+    );
     return (
         <animated.group
             name={`${name}:${block.id}`}
