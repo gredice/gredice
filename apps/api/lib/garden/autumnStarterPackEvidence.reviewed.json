@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "c3153e181d5bcd5f16ae58a6237de2b03c3fae8e2adafc44caa213ba8fbcd58c"
+                "sha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -794,7 +794,7 @@
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "5d7904cfad6db898e3ef350b3e349be3de78065a9a232f3bf0eac16aa956f6d2"
+                "sha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "c3153e181d5bcd5f16ae58a6237de2b03c3fae8e2adafc44caa213ba8fbcd58c"
+                "sha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1782,7 +1782,7 @@
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "5d7904cfad6db898e3ef350b3e349be3de78065a9a232f3bf0eac16aa956f6d2"
+                "sha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "c3153e181d5bcd5f16ae58a6237de2b03c3fae8e2adafc44caa213ba8fbcd58c"
+                "sha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2767,7 +2767,7 @@
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "5d7904cfad6db898e3ef350b3e349be3de78065a9a232f3bf0eac16aa956f6d2"
+                "sha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
