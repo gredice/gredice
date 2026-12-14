@@ -55,6 +55,12 @@ function responseSearchParams(
     searchParams: URLSearchParams,
 ): SurveyResponseSearchParams {
     return {
+        sendId: searchParamValue(searchParams, 'sendId'),
+        hasComment: searchParamValue(searchParams, 'hasComment'),
+        maxScore: searchParamValue(searchParams, 'maxScore'),
+        score: searchParamValue(searchParams, 'score'),
+        questionId: searchParamValue(searchParams, 'questionId'),
+        followUp: searchParamValue(searchParams, 'followUp'),
         versionId: searchParamValue(searchParams, 'versionId'),
         from: searchParamValue(searchParams, 'from'),
         to: searchParamValue(searchParams, 'to'),
@@ -188,6 +194,7 @@ export function createSurveyResponseExportHandler(
         const columns = createSurveyResponseCsvColumns(
             preparation.versions,
             preparation.questions,
+            new URL(request.url).searchParams.get('minimal') === '1',
         );
         const maximumColumnCount =
             dependencies.maximumColumnCount ??

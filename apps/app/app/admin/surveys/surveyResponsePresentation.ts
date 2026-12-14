@@ -1,3 +1,4 @@
+import { displaySurveyText } from '@gredice/js/surveys';
 import type {
     SurveyResponseAnswerDetail,
     SurveyResponseSource,
@@ -16,10 +17,12 @@ export function surveyResponseSourceLabel(source: SurveyResponseSource) {
 
 export function surveyResponseAnswerValue({
     answer,
+    question,
 }: SurveyResponseAnswerDetail) {
     if (answer.skipped) return 'Preskočeno';
     if (answer.numericValue !== null) return answer.numericValue.toString();
-    if (answer.textValue) return answer.textValue;
+    if (answer.textValue)
+        return displaySurveyText(answer.textValue, question.settings);
     if (answer.contactValue) {
         const fields = [
             answer.contactValue.firstName,

@@ -41,6 +41,9 @@ test('falls back for external, malformed, duplicate, and unsupported returns', (
         '/outlet/%2f/example.com?ponuda=302',
         '/foo/../outlet?ponuda=302',
         '/outlet?ponuda=302#reservation',
+        '/ankete/abc',
+        '/ankete/23ac0c21-50d2-48ff-9c52-cf25db038392?next=/',
+        '/ankete/23ac0c21-50d2-48ff-9c52-cf25db038392/extra',
         '/api/users/current',
         '/prijava/google-prijava/povratak',
         '/outlet?unknown=1&ponuda=302',
@@ -73,6 +76,23 @@ test('keeps the selected offer but removes reservation intent after auth failure
 });
 
 for (const provider of ['google', 'facebook'] as const) {
+    test(`keeps an assignment through ${provider} sign-in`, () => {
+        const returnTo = '/ankete/23ac0c21-50d2-48ff-9c52-cf25db038392';
+        const start = new URL(
+            getGardenOAuthStartUrl({
+                apiOrigin: 'https://api.gredice.com',
+                gardenOrigin: 'https://vrt.gredice.com',
+                provider,
+                returnTo,
+            }),
+        );
+        const callback = new URL(start.searchParams.get('redirect') ?? '');
+        expect(
+            getSafeGardenAuthReturnPath(callback.searchParams.get('returnTo')),
+        ).toBe(returnTo);
+        expect(getGardenAuthFailureReturnPath(returnTo)).toBe(returnTo);
+    });
+
     test(`builds a provider-matched ${provider} OAuth callback`, () => {
         const authUrl = new URL(
             getGardenOAuthStartUrl({
@@ -145,6 +165,7 @@ test('accepts one bounded OAuth token pair and rejects ambiguous fragments', () 
 });
 
 for (const returnTo of [
+    '/ankete/23ac0c21-50d2-48ff-9c52-cf25db038392',
     '/outlet?ponuda=302&rezervacija=1',
     '/?sijanje=1&sorta=101',
     '/?radnja=501',

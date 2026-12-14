@@ -13,6 +13,7 @@ import {
     seedDeliverySatisfactionSurveyDefinition,
     startSurveyAssignment,
     submitSurveyResponse,
+    validateSurveyQuestions,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { authSecurity } from '../../../lib/docs/security';
@@ -42,8 +43,11 @@ const SurveyListPosition = z.object({
 
 const SurveyAssignmentResponse = {
     type: 'object',
-    required: ['id', 'surveyId', 'versionId', 'status', 'createdAt'],
+    required: ['id', 'surveyId', 'versionId', 'status', 'createdAt', 'title'],
     properties: {
+        title: { type: 'string' },
+        purpose: { type: 'string', nullable: true },
+        expiresAt: { type: 'string', format: 'date-time', nullable: true },
         id: { type: 'string' },
         surveyId: { type: 'string' },
         versionId: { type: 'string' },
@@ -63,10 +67,20 @@ const SurveyAdminResponse = {
     },
 };
 
+const showWhen = z
+    .union([
+        z.object({ questionKey: z.string().min(1), equals: z.string().min(1) }),
+        z.object({
+            questionKey: z.string().min(1),
+            atMost: z.number().int().min(0).max(10),
+        }),
+    ])
+    .optional();
 export const questionSettingsSchema = z
     .discriminatedUnion('type', [
         z.object({
             type: z.literal('opinion_scale'),
+            showWhen,
             min: z.number().int().min(0).max(10),
             max: z.number().int().min(0).max(10),
             step: z.number().int().positive().optional(),
@@ -75,11 +89,29 @@ export const questionSettingsSchema = z
         }),
         z.object({
             type: z.literal('long_text'),
+            showWhen,
+            format: z
+                .enum([
+                    'short_text',
+                    'single_choice',
+                    'multiple_choice',
+                    'street',
+                    'postal_code',
+                    'city',
+                ])
+                .optional(),
+            options: z
+                .array(z.string().trim().min(1).max(200))
+                .min(2)
+                .max(50)
+                .optional(),
             maxLength: z.number().int().positive().optional(),
             placeholder: z.string().trim().nullable().optional(),
         }),
         z.object({
             type: z.literal('contact_info'),
+            showWhen,
+            requireAll: z.boolean().optional(),
             fields: z
                 .array(z.enum(['first_name', 'last_name', 'phone', 'email']))
                 .min(1),
@@ -87,6 +119,18 @@ export const questionSettingsSchema = z
         }),
     ])
     .superRefine((settings, context) => {
+        if (
+            settings.type === 'long_text' &&
+            (settings.format === 'single_choice' ||
+                settings.format === 'multiple_choice') &&
+            (!settings.options ||
+                new Set(settings.options).size !== settings.options.length)
+        )
+            context.addIssue({
+                code: 'custom',
+                message: 'Odabir zahtijeva različite mogućnosti.',
+                path: ['options'],
+            });
         if (settings.type !== 'opinion_scale') return;
 
         const range = settings.max - settings.min;
@@ -138,7 +182,23 @@ const surveyDefinitionSchema = z.object({
     thankYouTitle: z.string().trim().max(300).nullable().optional(),
     thankYouDescription: z.string().trim().max(2000).nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
-    questions: z.array(questionSchema).min(1).max(50),
+    questions: z
+        .array(questionSchema)
+        .min(1)
+        .max(50)
+        .superRefine((questions, context) => {
+            try {
+                validateSurveyQuestions(questions);
+            } catch (error) {
+                context.addIssue({
+                    code: 'custom',
+                    message:
+                        error instanceof Error
+                            ? error.message
+                            : 'Invalid survey questions.',
+                });
+            }
+        }),
 });
 
 const surveyVersionDraftSchema = surveyDefinitionSchema.omit({
@@ -245,7 +305,25 @@ const app = {
             );
             return context.json({
                 items: page.items.map(
-                    ({ sortAt: _sortAt, ...assignment }) => assignment,
+                    ({
+                        id,
+                        title,
+                        purpose,
+                        surveyId,
+                        versionId,
+                        status,
+                        createdAt,
+                        expiresAt,
+                    }) => ({
+                        id,
+                        title,
+                        purpose,
+                        surveyId,
+                        versionId,
+                        status,
+                        createdAt,
+                        expiresAt,
+                    }),
                 ),
                 nextCursor: page.nextCursor,
             });
@@ -278,7 +356,57 @@ const app = {
                     404,
                 );
             }
-            return context.json(runtime, 200);
+            const { assignment, version, survey, questions, response } =
+                runtime;
+            return context.json(
+                {
+                    assignment: {
+                        id: assignment.id,
+                        status: assignment.status,
+                        expiresAt: assignment.expiresAt,
+                        shared: !assignment.userId,
+                        context: {
+                            monthKey: assignment.context.monthKey,
+                            deliveryCount:
+                                typeof assignment.context.deliveryCount ===
+                                'number'
+                                    ? assignment.context.deliveryCount
+                                    : undefined,
+                        },
+                    },
+                    version: {
+                        title: version.title,
+                        introTitle: version.introTitle,
+                        introDescription: version.introDescription,
+                        thankYouTitle: version.thankYouTitle,
+                        thankYouDescription: version.thankYouDescription,
+                    },
+                    survey: { key: survey.key, title: survey.title },
+                    questions: questions.map(
+                        ({
+                            id,
+                            key,
+                            title,
+                            description,
+                            required,
+                            type,
+                            sortOrder,
+                            settings,
+                        }) => ({
+                            id,
+                            key,
+                            title,
+                            description,
+                            required,
+                            type,
+                            sortOrder,
+                            settings,
+                        }),
+                    ),
+                    response: response ? { id: response.id } : null,
+                },
+                200,
+            );
         },
     ),
     postAssignmentsByAssignmentIdStart: route(
@@ -307,7 +435,15 @@ const app = {
                     404,
                 );
             }
-            return context.json({ assignment }, 200);
+            return context.json(
+                {
+                    assignment: {
+                        id: assignment.id,
+                        status: assignment.status,
+                    },
+                },
+                200,
+            );
         },
     ),
     postAssignmentsByAssignmentIdSubmit: route(
@@ -440,7 +576,7 @@ const app = {
         '/admin/sends',
         describeRoute({
             description:
-                'Create a survey send and duplicate-safe assignments for an admin-selected audience.',
+                'Create assignments only for an admin-selected audience. This endpoint does not deliver messages or schedule future dispatch.',
             security: authSecurity,
         }),
         authValidator(['admin']),
@@ -448,6 +584,21 @@ const app = {
         async (context) => {
             const payload = context.req.valid('json');
             const { accountId, userId } = context.get('authContext');
+            if (
+                (!payload.channelPolicy.inApp &&
+                    !payload.channelPolicy.email) ||
+                (payload.scheduledAt && payload.scheduledAt > new Date()) ||
+                (payload.expiresAt && payload.expiresAt <= new Date())
+            )
+                return context.json(
+                    {
+                        error: 'Select a channel and a valid immediate delivery window.',
+                    },
+                    400,
+                );
+            const audience = await previewSurveyAudience(payload.audience);
+            if (!audience.targetCount || audience.unmatchedRecipientCount)
+                return context.json({ error: 'Invalid audience' }, 400);
             const send = await createSurveySend({
                 ...payload,
                 createdByUserId: userId,

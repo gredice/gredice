@@ -3,7 +3,7 @@ import type { SurveyContactValue } from './types';
 function contactFieldLabel(field: string) {
     return (
         {
-            email: 'Email',
+            email: 'E-pošta',
             first_name: 'Ime',
             last_name: 'Prezime',
             phone: 'Telefon',
@@ -20,9 +20,13 @@ function contactFieldKey(field: string): keyof SurveyContactValue {
 
 export function SurveyContactFields({
     fields,
+    required,
+    errorId,
     onChange,
     value,
 }: {
+    errorId?: string;
+    required?: boolean;
     fields: Array<'first_name' | 'last_name' | 'phone' | 'email'>;
     onChange: (value: SurveyContactValue) => void;
     value: SurveyContactValue;
@@ -37,8 +41,26 @@ export function SurveyContactFields({
                             {contactFieldLabel(field)}
                         </span>
                         <input
-                            className="h-10 w-full rounded-md border bg-field px-3 text-sm outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30"
-                            type={field === 'email' ? 'email' : 'text'}
+                            className="h-11 w-full rounded-xl border bg-field px-3 text-base outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30"
+                            required={required}
+                            aria-invalid={Boolean(errorId)}
+                            aria-describedby={errorId}
+                            autoComplete={
+                                field === 'first_name'
+                                    ? 'given-name'
+                                    : field === 'last_name'
+                                      ? 'family-name'
+                                      : field === 'phone'
+                                        ? 'tel'
+                                        : 'email'
+                            }
+                            type={
+                                field === 'email'
+                                    ? 'email'
+                                    : field === 'phone'
+                                      ? 'tel'
+                                      : 'text'
+                            }
                             value={value[key] ?? ''}
                             onChange={(event) =>
                                 onChange({

@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
     AccountDeletionRequiresReviewError,
+    adventGiftSurveyRecipients,
     createEvent,
     createSurveyDefinition,
     createSurveySend,
     deleteAdventPhysicalGiftSurveyData,
     fenceAccountShoppingCartsForDeletion,
+    getAdventGiftSurveyReplies,
     getAdventPhysicalGifts,
     knownEvents,
     markAdventPhysicalGiftFulfilled,
@@ -94,7 +96,7 @@ test('Advent survey sends only after closing to earned accounts and removes fulf
         title: 'Advent gift',
         questions: [
             {
-                key: 'delivery',
+                key: 'fulfillment',
                 title: 'Delivery information',
                 type: 'long_text',
                 required: true,
@@ -132,11 +134,16 @@ test('Advent survey sends only after closing to earned accounts and removes fulf
         ),
     );
     t.mock.timers.setTime(firstSurveyInstant);
+    assert.deepEqual(await adventGiftSurveyRecipients(), [
+        { accountId: earnedAccountId },
+    ]);
     const first = await send();
+    assert.deepEqual(await adventGiftSurveyRecipients(), []);
     const assigned = first.assignments[0]?.assignment;
     assert.ok(assigned);
     assert.equal(first.createdCount, 1);
-    assert.equal(first.send.status, 'sent');
+    assert.equal(first.send.status, 'draft');
+    assert.equal(first.send.sentAt, null);
     assert.equal(first.send.scheduledAt, null);
     assert.equal(assigned.accountId, earnedAccountId);
     assert.equal(assigned.expiresAt, null);
@@ -149,10 +156,13 @@ test('Advent survey sends only after closing to earned accounts and removes fulf
         userId,
         assignmentId: assigned.id,
         answers: [
-            { questionKey: 'delivery', value: 'Example delivery address' },
+            { questionKey: 'fulfillment', value: 'Example delivery address' },
         ],
     });
     assert.equal(response.ok, true);
+    const [reply] = await getAdventGiftSurveyReplies();
+    assert.equal(reply.accountId, earnedAccountId);
+    assert.equal(reply.method, null);
     await markAdventPhysicalGiftFulfilled(
         earnedAccountId,
         advent2026CalendarId,

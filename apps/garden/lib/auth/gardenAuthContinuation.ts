@@ -15,6 +15,7 @@ export type GardenOAuthProvider = 'facebook' | 'google';
 export type GardenAuthReturnPath =
     | '/'
     | `/?${string}`
+    | `/ankete/${string}`
     | '/outlet'
     | `/outlet?${string}`;
 
@@ -127,6 +128,12 @@ export function getSafeGardenAuthReturnPath(
             ? gardenActionPath(action)
             : '/';
     }
+    const assignment =
+        /^\/ankete\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/iu.exec(
+            rawPathname,
+        );
+    if (assignment && !parsedUrl.search && queryIndex === -1)
+        return `/ankete/${assignment[1]}`;
     if (parsedUrl.pathname !== '/outlet') {
         return '/';
     }

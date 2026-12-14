@@ -1,5 +1,7 @@
 'use client';
 
+import { visibleSurveyQuestions } from '@gredice/js/surveys';
+import { useEffect, useRef } from 'react';
 import { Button } from '../Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../Card';
 import { Stack } from '../Stack';
@@ -32,6 +34,7 @@ function visibleIntroDescription(
 
 export function SurveyQuestionnaire({
     answers,
+    contextLabel,
     error,
     fieldErrors = {},
     introDescription,
@@ -46,6 +49,7 @@ export function SurveyQuestionnaire({
     title,
 }: {
     answers: SurveyAnswerState;
+    contextLabel?: string;
     error?: string | null;
     fieldErrors?: Record<string, string>;
     introDescription: string | null;
@@ -59,15 +63,24 @@ export function SurveyQuestionnaire({
     surveyKey: string;
     title: string;
 }) {
-    const visibleQuestions = questions
-        .filter(
-            (question) => !isLegacyDeliveryContactQuestion(surveyKey, question),
-        )
-        .slice()
-        .sort((left, right) => left.sortOrder - right.sortOrder);
+    const content = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (error) {
+            const target = content.current?.querySelector<HTMLElement>(
+                '[data-survey-error] input,[data-survey-error] textarea',
+            );
+            target?.focus();
+            target?.scrollIntoView({ block: 'center' });
+        }
+    }, [error]);
+    const visibleQuestions = visibleSurveyQuestions(
+        questions,
+        surveyKey,
+        answers,
+    );
     const description = visibleIntroDescription(
         introDescription,
-        visibleQuestions.length !== questions.length,
+        questions.some((q) => isLegacyDeliveryContactQuestion(surveyKey, q)),
     );
 
     return (
@@ -75,7 +88,7 @@ export function SurveyQuestionnaire({
             <CardHeader>
                 <Stack spacing={2}>
                     <Typography level="body3" className="text-muted-foreground">
-                        Gredice anketa
+                        {contextLabel || 'Gredice anketa'}
                     </Typography>
                     <CardTitle>{introTitle ?? title}</CardTitle>
                     {description ? (
@@ -84,41 +97,73 @@ export function SurveyQuestionnaire({
                         </Typography>
                     ) : null}
                 </Stack>
+                {visibleQuestions.some((q) => q.required) && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                        * Obavezno pitanje
+                    </p>
+                )}
+                {surveyKey === 'delivery_satisfaction' && (
+                    <p className="mt-2 text-sm">
+                        Dovoljna je jedna ocjena ili komentar.
+                    </p>
+                )}
             </CardHeader>
             <CardContent>
-                <Stack spacing={5}>
-                    {visibleQuestions.map((question, index) => (
-                        <SurveyQuestionField
-                            answer={answers[question.id]}
-                            error={
-                                fieldErrors[question.key] ??
-                                fieldErrors[question.id]
-                            }
-                            index={index}
-                            key={question.id}
-                            question={question}
-                            onAnswerChange={(value) =>
-                                onAnswerChange(question.id, value)
-                            }
-                        />
-                    ))}
+                <div ref={content}>
+                    <Stack spacing={6}>
+                        {visibleQuestions.map((question, index) => (
+                            <SurveyQuestionField
+                                answer={answers[question.id]}
+                                error={
+                                    fieldErrors[question.key] ??
+                                    fieldErrors[question.id]
+                                }
+                                index={index}
+                                key={question.id}
+                                question={question}
+                                onAnswerChange={(value) =>
+                                    onAnswerChange(question.id, value)
+                                }
+                            />
+                        ))}
 
-                    {error ? (
-                        <Typography className="text-red-700">
-                            {error}
-                        </Typography>
-                    ) : null}
+                        {surveyKey === 'delivery_satisfaction' &&
+                            visibleQuestions.some((q) => {
+                                const value = answers[q.id];
+                                return (
+                                    q.type === 'opinion_scale' &&
+                                    typeof value === 'number' &&
+                                    value <= 6
+                                );
+                            }) &&
+                            visibleQuestions.some(
+                                (q) =>
+                                    q.settings.type === 'long_text' &&
+                                    !q.settings.format &&
+                                    !answers[q.id],
+                            ) && (
+                                <p className="text-sm text-muted-foreground">
+                                    Ako želiš, u komentaru nam reci što nije
+                                    prošlo dobro i kako ti možemo pomoći.
+                                </p>
+                            )}
+                        {error ? (
+                            <p role="alert" className="text-destructive">
+                                {error}
+                            </p>
+                        ) : null}
 
-                    <Button
-                        type="button"
-                        disabled={submitDisabled || submitting}
-                        fullWidth
-                        loading={submitting}
-                        onClick={onSubmit}
-                    >
-                        {submitLabel}
-                    </Button>
-                </Stack>
+                        <Button
+                            type="button"
+                            disabled={submitDisabled || submitting}
+                            fullWidth
+                            loading={submitting}
+                            onClick={onSubmit}
+                        >
+                            {submitLabel}
+                        </Button>
+                    </Stack>
+                </div>
             </CardContent>
         </Card>
     );

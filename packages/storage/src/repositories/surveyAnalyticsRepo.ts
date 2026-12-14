@@ -20,6 +20,7 @@ import {
     surveyAssignments,
     surveyQuestions,
     surveyResponses,
+    surveySendDeliveries,
     surveys,
     surveyVersions,
 } from '../schema';
@@ -69,6 +70,14 @@ export type SurveyAnalyticsAdminResult = {
     asOf: Date;
     timeZone: typeof surveyAnalyticsTimeZone;
     trendInterval: SurveyAnalyticsTrendInterval;
+    engagement: Array<{
+        versionId: string;
+        eligible: number;
+        contacted: number;
+        firstAnswers: number;
+        meaningful: number;
+        completedAfterFirstAnswer: number;
+    }>;
     funnel: ReturnType<typeof buildSurveyAssignmentFunnel>;
     responses: SurveyAnalyticsResponseSummary;
     trend: SurveyAnalyticsTrendPoint[];
@@ -257,6 +266,7 @@ export async function getSurveyAnalyticsAdmin({
             asOf,
             timeZone: surveyAnalyticsTimeZone,
             trendInterval: filters.trendInterval,
+            engagement: [],
             funnel: buildSurveyAssignmentFunnel(zeroFunnelCounts),
             responses: zeroResponseSummary(),
             trend: [],
@@ -324,13 +334,37 @@ export async function getSurveyAnalyticsAdmin({
     const validCompletionDuration = sql`${effectiveStartedAt} is not null and ${surveyResponses.submittedAt} >= ${effectiveStartedAt}`;
     const trendBucket = trendBucketExpression(filters.trendInterval);
 
+    // Older clients called start on open. Only use explicitly marked answer events for the new rate.
+    const firstAnswer = sql`${surveyAssignments.context}->>'startTrigger'='answer'`;
+    const meaningful = sql`exists(select 1 from ${surveyResponses} r inner join ${surveyAnswers} a on a.response_id=r.id
+    where r.assignment_id=${surveyAssignments.id} and r.status='submitted' and not a.skipped and
+    (a.numeric_value is not null or trim(a.text_value)<>'' or (a.contact_value is not null and a.contact_value<>'{}'::jsonb)))`;
+
     const [
+        engagement,
         funnelRows,
         responseSummaryRows,
         trendRows,
         responseCountRows,
         answerRows,
     ] = await Promise.all([
+        storage()
+            .select({
+                versionId: surveyAssignments.versionId,
+                eligible: sql<number>`count(*)::int`,
+                contacted: sql<number>`count(*) filter(where exists(select 1 from ${surveySendDeliveries} d where d.assignment_id=${surveyAssignments.id} and d.status='sent' and coalesce(d.metadata->>'reminder','false')<>'true'))::int`,
+                firstAnswers: sql<number>`count(*) filter(where ${firstAnswer})::int`,
+                meaningful: sql<number>`count(*) filter(where ${meaningful})::int`,
+                completedAfterFirstAnswer: sql<number>`count(*) filter(where ${firstAnswer} and ${meaningful})::int`,
+            })
+            .from(surveyAssignments)
+            .where(
+                and(
+                    assignmentCohort,
+                    sql`${surveyAssignments.status}<>'canceled'`,
+                ),
+            )
+            .groupBy(surveyAssignments.versionId),
         storage()
             .select({
                 assigned: sql<number>`count(*)::int`,
@@ -508,6 +542,7 @@ export async function getSurveyAnalyticsAdmin({
         asOf,
         timeZone: surveyAnalyticsTimeZone,
         trendInterval: filters.trendInterval,
+        engagement,
         funnel: buildSurveyAssignmentFunnel(funnelCounts),
         responses,
         trend: fillSurveyAnalyticsTrend({

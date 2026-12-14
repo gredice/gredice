@@ -1,7 +1,6 @@
 import {
     getSurveyWorkspaceAdminDetails,
     listSurveysAdmin,
-    listSurveyTargetUsers,
 } from '@gredice/storage';
 import { notFound } from 'next/navigation';
 import { auth } from '../../../lib/auth/auth';
@@ -71,15 +70,16 @@ export async function SurveyAdminWorkspace({
     }
 
     if (view === 'sends') {
-        const [details, targetUsers] = await Promise.all([
-            getSurveyWorkspaceAdminDetails(surveyId),
-            listSurveyTargetUsers(),
-        ]);
+        const page = Number(firstSurveyQueryParam(params.page));
+        const details = await getSurveyWorkspaceAdminDetails(
+            surveyId,
+            Number.isSafeInteger(page) && page > 0 && page < 1000000 ? page : 1,
+        );
         if (!details) {
             notFound();
         }
 
-        return <SurveySendsView details={details} targetUsers={targetUsers} />;
+        return <SurveySendsView details={details} />;
     }
 
     if (view === 'statistics') {

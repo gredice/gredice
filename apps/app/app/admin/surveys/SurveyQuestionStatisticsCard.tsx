@@ -7,14 +7,24 @@ import { Progress } from '@gredice/ui/Progress';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import Link from 'next/link';
+import { KnownPages } from '../../../src/KnownPages';
 import {
     formatSurveyAnalyticsNumber,
     formatSurveyAnalyticsRate,
 } from './surveyAnalyticsPresentation';
+import {
+    type SurveyResponseQuery,
+    surveyResponseLink,
+} from './surveyResponseQuery';
 
 export function SurveyQuestionStatisticsCard({
     question,
+    surveyId,
+    query,
 }: {
+    surveyId: string;
+    query: SurveyResponseQuery;
     question: SurveyNumericQuestionStatistic;
 }) {
     return (
@@ -101,7 +111,24 @@ export function SurveyQuestionStatisticsCard({
                                     semiBold
                                     className="text-right tabular-nums"
                                 >
-                                    {point.value}
+                                    <Link
+                                        className="underline underline-offset-2"
+                                        aria-label={`Odgovori s ocjenom ${point.value} · ${question.title}`}
+                                        href={surveyResponseLink(
+                                            KnownPages.SurveyResponses(
+                                                surveyId,
+                                            ),
+                                            {
+                                                ...query,
+                                                page: 1,
+                                                versionId: question.versionId,
+                                                questionId: question.questionId,
+                                                score: point.value,
+                                            },
+                                        )}
+                                    >
+                                        {point.value}
+                                    </Link>
                                 </Typography>
                                 <Progress
                                     aria-label={`Ocjena ${

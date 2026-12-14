@@ -74,6 +74,7 @@ describe('survey analytics presentation', () => {
             asOf: new Date('2026-07-26T12:00:00.000Z'),
             timeZone: 'Europe/Zagreb',
             trendInterval: 'day',
+            engagement: [],
             funnel: {
                 assigned: 8,
                 unopened: 2,

@@ -1,3 +1,8 @@
+import {
+    isChoiceFormat,
+    type SurveyCondition,
+    type SurveyTextFormat,
+} from '@gredice/js/surveys';
 import type {
     SelectSurveyQuestion,
     SelectSurveyVersion,
@@ -25,6 +30,10 @@ export type SurveyQuestionFormState = {
     type: SurveyQuestionInput['type'];
     required: boolean;
     scoreMetadata?: SurveyQuestionScoreMetadata;
+    format?: SurveyTextFormat;
+    options?: string[];
+    showWhen?: SurveyCondition;
+    requireAll?: boolean;
     opinionMin: number;
     opinionMax: number;
     opinionStep?: number;
@@ -160,6 +169,7 @@ export function surveyQuestionToFormState(
         type: question.type,
         required: question.required ?? false,
         scoreMetadata: question.scoreMetadata,
+        showWhen: question.settings.showWhen,
         opinionMin: 0,
         opinionMax: 10,
         contactFields: [],
@@ -179,6 +189,8 @@ export function surveyQuestionToFormState(
     if (question.settings.type === 'long_text') {
         return {
             ...state,
+            format: question.settings.format,
+            options: question.settings.options,
             longTextMaxLength: question.settings.maxLength,
             longTextPlaceholder: question.settings.placeholder,
         };
@@ -186,6 +198,7 @@ export function surveyQuestionToFormState(
 
     return {
         ...state,
+        requireAll: question.settings.requireAll,
         contactFields: [...question.settings.fields],
         contactPhoneDefaultCountry: question.settings.phoneDefaultCountry,
     };
@@ -194,6 +207,7 @@ export function surveyQuestionToFormState(
 export function surveyQuestionFromFormState(
     question: SurveyQuestionFormState,
 ): SurveyQuestionInput {
+    const condition = question.showWhen ? { showWhen: question.showWhen } : {};
     const base = {
         key: question.key,
         title: question.title,
@@ -213,6 +227,7 @@ export function surveyQuestionFromFormState(
             type: question.type,
             settings: {
                 type: question.type,
+                ...condition,
                 min: question.opinionMin,
                 max: question.opinionMax,
                 ...(question.opinionStep === undefined
@@ -234,6 +249,15 @@ export function surveyQuestionFromFormState(
             type: question.type,
             settings: {
                 type: question.type,
+                ...condition,
+                ...(question.format ? { format: question.format } : {}),
+                ...(isChoiceFormat(question.format)
+                    ? {
+                          options: (question.options ?? [])
+                              .map((o) => o.trim())
+                              .filter(Boolean),
+                      }
+                    : {}),
                 ...(question.longTextMaxLength === undefined
                     ? {}
                     : { maxLength: question.longTextMaxLength }),
@@ -249,6 +273,10 @@ export function surveyQuestionFromFormState(
         type: question.type,
         settings: {
             type: question.type,
+            ...condition,
+            ...(question.requireAll !== undefined
+                ? { requireAll: question.requireAll }
+                : {}),
             fields: [...question.contactFields],
             ...(question.contactPhoneDefaultCountry === undefined
                 ? {}

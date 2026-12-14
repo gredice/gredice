@@ -1,9 +1,11 @@
 export function SurveyTextAreaField({
-    defaultValue = '',
+    value,
+    onChange,
     label,
     name,
 }: {
-    defaultValue?: string;
+    value: string;
+    onChange: (value: string) => void;
     label: string;
     name: string;
 }) {
@@ -14,7 +16,8 @@ export function SurveyTextAreaField({
             </span>
             <textarea
                 className="min-h-24 w-full rounded-md border bg-field px-3 py-2 text-sm outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30"
-                defaultValue={defaultValue}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
                 name={name}
             />
         </label>

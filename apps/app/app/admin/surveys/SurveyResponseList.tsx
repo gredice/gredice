@@ -7,6 +7,7 @@ import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
 import { KnownPages } from '../../../src/KnownPages';
+import { followUpSurveyAction } from './actions';
 import {
     surveyResponseAnswerValue,
     surveyResponseContextLabel,
@@ -52,7 +53,36 @@ export function SurveyResponseList({
                     ),
                     query,
                 );
-                const previewAnswers = item.answers.slice(0, 3);
+                const previewAnswers = item.answers
+                    .filter(
+                        ({ answer, question }) =>
+                            !answer.skipped &&
+                            (question.type === 'opinion_scale' ||
+                                (question.settings.type === 'long_text' &&
+                                    (question.settings.format ===
+                                        'single_choice' ||
+                                        question.settings.format ===
+                                            'multiple_choice' ||
+                                        (!question.settings.format &&
+                                            question.key !== 'fulfillment')))),
+                    )
+                    .sort(
+                        (a, b) =>
+                            Number(Boolean(b.answer.textValue)) -
+                            Number(Boolean(a.answer.textValue)),
+                    )
+                    .slice(0, 3);
+                const followUp = item.response.metadata.adminFollowUp;
+                const requestIds = item.assignment?.context.deliveryRequestIds;
+                const lowScores = item.answers.filter(
+                    ({ answer, question }) =>
+                        question.settings.type === 'opinion_scale' &&
+                        question.settings.min === 0 &&
+                        question.settings.max === 10 &&
+                        !answer.skipped &&
+                        answer.numericValue !== null &&
+                        answer.numericValue <= 6,
+                );
 
                 return (
                     <li
@@ -63,6 +93,19 @@ export function SurveyResponseList({
                             <Stack spacing={2} className="min-w-0">
                                 <div className="flex flex-wrap gap-2">
                                     <Chip>v{item.version.versionNumber}</Chip>
+                                    {lowScores.length > 0 && (
+                                        <Chip color="warning">
+                                            Niska ocjena ·{' '}
+                                            {Math.min(
+                                                ...lowScores.map(
+                                                    (item) =>
+                                                        item.answer
+                                                            .numericValue ?? 10,
+                                                ),
+                                            )}
+                                            /10
+                                        </Chip>
+                                    )}
                                     <Chip>
                                         {surveyResponseSourceLabel(
                                             item.response.source,
@@ -80,6 +123,33 @@ export function SurveyResponseList({
                                 >
                                     {context}
                                 </Typography>
+                                {Array.isArray(requestIds) && (
+                                    <div className="flex flex-wrap gap-2 text-sm">
+                                        {requestIds
+                                            .filter(
+                                                (id) =>
+                                                    typeof id === 'string' &&
+                                                    id.length > 0,
+                                            )
+                                            .map((id) => (
+                                                <Link
+                                                    className="underline"
+                                                    key={id}
+                                                    href={{
+                                                        pathname:
+                                                            KnownPages.DeliveryRequests,
+                                                        query: {
+                                                            from: 'all',
+                                                            status: 'all',
+                                                            q: id,
+                                                        },
+                                                    }}
+                                                >
+                                                    Dostava #{id.slice(0, 8)}
+                                                </Link>
+                                            ))}
+                                    </div>
+                                )}
                             </Stack>
 
                             <Stack spacing={2} className="min-w-0">
@@ -144,19 +214,64 @@ export function SurveyResponseList({
                                             level="body3"
                                             className="text-muted-foreground"
                                         >
-                                            +{item.answers.length - 3} odgovora
+                                            +
+                                            {item.answers.length -
+                                                previewAnswers.length}{' '}
+                                            odgovora
                                         </Typography>
                                     ) : null}
                                 </Stack>
                             </Stack>
 
-                            <Button
-                                href={detailHref}
-                                size="sm"
-                                variant="outlined"
-                            >
-                                Detalji
-                            </Button>
+                            <Stack spacing={2}>
+                                <Button
+                                    href={detailHref}
+                                    size="sm"
+                                    variant="outlined"
+                                >
+                                    Detalji
+                                </Button>
+                                <form
+                                    action={followUpSurveyAction.bind(
+                                        null,
+                                        results.survey.id,
+                                        item.response.id,
+                                    )}
+                                    className="flex flex-col gap-1"
+                                >
+                                    {followUp === 'open' ? (
+                                        <Chip color="warning">Za provjeru</Chip>
+                                    ) : followUp === 'done' ? (
+                                        <Chip color="success">Riješeno</Chip>
+                                    ) : null}
+                                    <Button
+                                        type="submit"
+                                        size="xs"
+                                        variant="plain"
+                                        name="state"
+                                        value={
+                                            followUp === 'open'
+                                                ? 'done'
+                                                : 'open'
+                                        }
+                                    >
+                                        {followUp === 'open'
+                                            ? 'Označi riješenim'
+                                            : 'Prati odgovor'}
+                                    </Button>
+                                    {Boolean(followUp) && (
+                                        <Button
+                                            type="submit"
+                                            size="xs"
+                                            variant="plain"
+                                            name="state"
+                                            value="none"
+                                        >
+                                            Ukloni oznaku
+                                        </Button>
+                                    )}
+                                </form>
+                            </Stack>
                         </div>
                     </li>
                 );
