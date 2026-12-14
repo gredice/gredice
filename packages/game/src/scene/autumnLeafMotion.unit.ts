@@ -1,12 +1,46 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getAutumnTreeCanopyStage } from './autumnCanopy';
 import {
     autumnLeafCaps,
+    canShedAutumnLeaves,
     createAutumnLeafDescriptor,
     resolveAutumnLeafCount,
     sampleAutumnLeaf,
     writeAutumnLeafSourceCounts,
 } from './autumnLeafMotion';
+import { getAutumnState } from './autumnState';
+import { getSeasonState } from './seasonState';
+
+test('only trees with a canopy shed leaves during the late autumn transition', () => {
+    const { leafRetention, fallingLeafIntensity } = getAutumnState(
+        getSeasonState(new Date(2026, 11, 2, 12)),
+    );
+    assert.ok(fallingLeafIntensity > 0);
+    const trees = Array.from({ length: 100 }, (_, index) => ({
+        id: `tree:${index}`,
+    }));
+    const shedding = trees.filter((tree) =>
+        canShedAutumnLeaves(tree, leafRetention),
+    );
+    assert.ok(shedding.length > 0 && shedding.length < trees.length);
+    assert.deepEqual(
+        shedding,
+        trees.filter(
+            ({ id }) =>
+                getAutumnTreeCanopyStage(leafRetention, id) === 'sparse',
+        ),
+    );
+    assert.equal(
+        canShedAutumnLeaves({ id: 'tree', kind: 'tree' }, 0.08),
+        false,
+    );
+    assert.equal(
+        canShedAutumnLeaves({ id: 'maple', kind: 'maple' }, 0.08),
+        true,
+    );
+    assert.equal(canShedAutumnLeaves({ id: 'bush', kind: 'bush' }, 0.08), true);
+});
 
 test('bush leaves fall from the half-tile canopy down to its base', () => {
     const leaf = createAutumnLeafDescriptor('bush:a', 0);

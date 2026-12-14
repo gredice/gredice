@@ -1,5 +1,18 @@
+import { getAutumnTreeCanopyStage } from './autumnCanopy';
 import { autumnSeed } from './autumnState';
 import type { GameQualityProfileTier } from './gameQuality';
+
+export type AutumnSourceKind = 'tree' | 'bush' | 'maple';
+
+export function canShedAutumnLeaves(
+    { id, kind = 'tree' }: { id: string; kind?: AutumnSourceKind },
+    retention: number,
+) {
+    // Bushes and seasonal maples keep their sparse canopy through winter.
+    return (
+        kind !== 'tree' || getAutumnTreeCanopyStage(retention, id) !== 'bare'
+    );
+}
 
 export const autumnLeafCaps = {
     low: 24,
