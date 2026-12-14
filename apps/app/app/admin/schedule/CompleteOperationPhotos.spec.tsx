@@ -4,6 +4,7 @@ import { buffer } from 'node:stream/consumers';
 import { ImageGallery } from '@gredice/ui/ImageGallery';
 import { expect, test } from '@playwright/experimental-ct-react';
 import sharp from 'sharp';
+import { retushaFixture } from '../../../tests/retushaFixture';
 import { CompleteOperationModal } from './CompleteOperationModal';
 
 test('edits original photos locally and attaches the approved files on confirmation', async ({
@@ -97,23 +98,28 @@ test('edits original photos locally and attaches the approved files on confirmat
         );
 
     const editFirst = page.getByRole('button', { name: 'Uredi sliku Gr1.png' });
+    const connect = await retushaFixture(page);
     await editFirst.click();
-    const editor = page.getByRole('dialog', { name: 'Uredi sliku Gr1.png' });
-    await editor.getByLabel('Predložak').selectOption({ label: 'Crno-bijelo' });
-    await editor.getByRole('button', { name: '1:1', exact: true }).click();
-    await editor
-        .getByRole('checkbox', { name: /Primijeni izgled na sve/ })
-        .check();
-    await editor
-        .getByRole('button', { name: 'Primijeni', exact: true })
-        .click();
-    await expect(editor).not.toBeVisible();
+    const editor = await connect();
+    expect(editor.active).toMatchObject({
+        id: '0',
+        name: 'Gr1.png',
+        size: original.length,
+    });
+    await editor.apply([
+        await sharp(original).resize(64, 64).grayscale().png().toBuffer(),
+        await sharp(original).grayscale().png().toBuffer(),
+    ]);
+    await expect(page.locator('iframe')).toHaveCount(0);
 
     // Reopen from the original. Cancel must retain the last applied crop and look.
     await editFirst.click();
-    await expect(editor.getByLabel('Predložak')).toHaveValue('builtin:bw');
-    await editor.getByRole('button', { name: 'Cijela slika' }).click();
-    await editor.getByRole('button', { name: 'Odustani' }).click();
+    const reopened = await connect();
+    expect(reopened.active).toMatchObject({
+        size: original.length,
+        adjustments: { saturation: -100 },
+    });
+    await reopened.cancel();
     expect(paths).toEqual([]);
     await page.getByRole('button', { name: 'Potvrdi', exact: true }).click();
     await expect
@@ -191,14 +197,14 @@ test('a photo the editor cannot decode can still be kept or removed', async ({
             mimeType: 'image/heic',
             buffer: Buffer.from('unreadable'),
         });
+    const connect = await retushaFixture(page);
     await page.getByRole('button', { name: 'Uredi sliku camera.heic' }).click();
+    await (await connect()).fail();
     const editor = page.getByRole('dialog', {
         name: 'Uredi sliku camera.heic',
     });
     await expect(editor.getByRole('alert')).toBeVisible();
-    await expect(
-        editor.getByRole('button', { name: 'Primijeni' }),
-    ).toBeDisabled();
+    await expect(editor.locator('iframe')).toHaveCount(0);
     await editor.getByRole('button', { name: 'Odustani' }).click();
     await expect(
         page.getByRole('button', { name: 'Potvrdi', exact: true }),
@@ -288,17 +294,15 @@ test.describe('phone camera', () => {
         const edit = page.getByRole('button', {
             name: 'Uredi sliku camera.jpg',
         });
-        const editor = page.getByRole('dialog', {
-            name: 'Uredi sliku camera.jpg',
-        });
+        const connect = await retushaFixture(page);
         await edit.click();
-        await editor
-            .getByLabel('Predložak')
-            .selectOption({ label: 'Prirodno' });
-        await editor.getByRole('button', { name: '1:1', exact: true }).click();
-        await editor
-            .getByRole('button', { name: 'Primijeni', exact: true })
-            .click();
+        await (await connect()).apply([
+            await sharp(original)
+                .resize(1200, 1200)
+                .grayscale()
+                .jpeg()
+                .toBuffer(),
+        ]);
         const thumbnail = page.locator('[data-image-upload-layout] img');
         await expect
             .poll(() =>
@@ -306,10 +310,9 @@ test.describe('phone camera', () => {
             )
             .toBe(1200);
         await edit.click();
-        await editor.getByRole('button', { name: 'Poništi izmjene' }).click();
-        await editor
-            .getByRole('button', { name: 'Primijeni', exact: true })
-            .click();
+        const reopened = await connect();
+        expect(reopened.active.size).toBe(original.length);
+        await reopened.apply([null]);
         await expect
             .poll(() =>
                 thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth),

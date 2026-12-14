@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import sharp from 'sharp';
 import { ImageUploadManagerGridStory } from './ImageUploadManagerGridStory';
+import { retushaFixture } from './retushaFixture';
 
 const PNG_BYTES = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -50,25 +51,18 @@ test('bounds individual and batch edits that expand beyond the upload limit', as
         maxFileBytes,
     );
     await mount(<ImageUploadManagerGridStory maxFileBytes={maxFileBytes} />);
-    await page
-        .locator('input[type=file]')
-        .setInputFiles(
-            ['Gr1.avif', 'Gr2.avif'].map((name) => ({
-                name,
-                mimeType: 'image/avif',
-                buffer: original,
-            })),
-        );
+    await page.locator('input[type=file]').setInputFiles(
+        ['Gr1.avif', 'Gr2.avif'].map((name) => ({
+            name,
+            mimeType: 'image/avif',
+            buffer: original,
+        })),
+    );
+    const connect = await retushaFixture(page);
     await page.getByRole('button', { name: 'Uredi sliku Gr1.avif' }).click();
-    const editor = page.getByRole('dialog', { name: 'Uredi sliku Gr1.avif' });
-    await editor.getByLabel('Predložak').selectOption({ label: 'Prirodno' });
-    await editor
-        .getByRole('checkbox', { name: /Primijeni izgled na sve/ })
-        .check();
-    await editor
-        .getByRole('button', { name: 'Primijeni', exact: true })
-        .click();
-    await expect(editor).not.toBeVisible();
+    const large = await sharp(original).png().toBuffer();
+    await (await connect()).apply([large, large]);
+    await expect(page.locator('iframe')).toHaveCount(0);
     for (const stem of ['Gr1', 'Gr2']) {
         await expect(
             page.getByRole('button', { name: `Uredi sliku ${stem}.webp` }),
@@ -98,4 +92,41 @@ test('bounds individual and batch edits that expand beyond the upload limit', as
         expect(size.width).toBeGreaterThan(0);
         expect(size.width).toBeLessThan(width);
     }
+});
+
+test('keeps one upload per source when Retusha returns a cutout', async ({
+    mount,
+    page,
+}) => {
+    const connect = await retushaFixture(page);
+    await mount(<ImageUploadManagerGridStory maxFileBytes={1024} />);
+    await page.locator('input[type="file"]').setInputFiles(
+        ['Gr1.png', 'Gr2.png'].map((name) => ({
+            name,
+            mimeType: 'image/png',
+            buffer: PNG_BYTES,
+        })),
+    );
+    await page.getByRole('button', { name: 'Uredi sliku Gr2.png' }).click();
+    const session = await connect();
+    expect(session.active.id).toBe('1');
+    await session.apply([null, null], PNG_BYTES);
+    await expect(
+        page.getByRole('radio', { name: 'Bez pozadine' }),
+    ).toBeChecked();
+    await page.getByRole('button', { name: 'Primijeni odabir' }).click();
+    const grid = page.locator('[data-image-upload-layout]');
+    await expect(grid.locator('img')).toHaveCount(2);
+    await expect(
+        grid.getByRole('button', { name: 'Uredi sliku Gr1.png' }),
+    ).toBeVisible();
+    await grid.getByRole('button', { name: 'Uredi sliku cutout.png' }).click();
+    const reopened = await connect();
+    expect(reopened.active.name).toBe('cutout.png');
+    await reopened.apply([null, null]);
+    await page.getByRole('radio', { name: 'S pozadinom' }).check();
+    await page.getByRole('button', { name: 'Primijeni odabir' }).click();
+    await expect(
+        grid.getByRole('button', { name: 'Uredi sliku Gr2.png' }),
+    ).toBeVisible();
 });
