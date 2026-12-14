@@ -51,6 +51,7 @@ export function SurveyInbox() {
                         .join(' · ')}
                 >
                     <GameCandyButton
+                        aria-label={`Otvori ${item.title}`}
                         tone="cream"
                         onClick={() =>
                             window.location.assign(
