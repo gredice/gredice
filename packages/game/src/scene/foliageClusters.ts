@@ -1,5 +1,5 @@
 import { Box3, type BufferGeometry, MathUtils, Vector3 } from 'three';
-import type { SeededRNG } from '../generators/plant/lib/rng';
+import { SeededRNG } from '../generators/plant/lib/rng';
 
 type Branch = {
     rng: SeededRNG;
@@ -140,24 +140,54 @@ export function growRoundCrown(
     }
 }
 
+export type PineSeed = 'evergreen' | 'slender';
+
+// The block ID picks a shared shape, independent of placement, quality
+// and draw order. Only the two shape seeds ever generate geometry.
+export function getPineSeed(blockId: string): PineSeed {
+    return new SeededRNG(blockId).nextFloat() < 0.5 ? 'evergreen' : 'slender';
+}
+
+export function groupPinesBySeed<T extends { block: { id: string } }>(
+    instances: T[] | undefined,
+    variants: boolean,
+) {
+    const groups = new Map<PineSeed, T[]>();
+    if (!instances?.length) return groups;
+    if (!variants) return groups.set('evergreen', instances);
+    for (const instance of instances) {
+        const seed = getPineSeed(instance.block.id);
+        const group = groups.get(seed);
+        if (group) group.push(instance);
+        else groups.set(seed, [instance]);
+    }
+    return groups;
+}
+
 // Four overlapping skirts of drooping sprays. Each starts in shade
 // beneath the skirt above and flares out into a bright scalloped hem.
 export function growPineBoughs(
     { rng, detail, anchor, out, addLeaf }: Branch,
     i: number,
+    seed: string,
 ) {
+    const slender = seed === 'slender';
     for (const [base, radius, height] of [
-        [-0.575, 0.377, 0.59],
-        [-0.17, 0.314, 0.56],
-        [0.22, 0.25, 0.535],
-        [0.575, 0.201, 0.54],
+        [-0.575, slender ? 0.377 : 0.435, 0.59],
+        [-0.17, slender ? 0.314 : 0.36, 0.56],
+        [0.22, slender ? 0.26 : 0.28, 0.535],
+        [0.575, 0.218, 0.54],
     ]) {
         const upper = base > 0.5;
         const bands = upper ? 5 : 4;
-        const profile = (t: number) =>
-            radius * (1 - t) * (1 - t * (upper ? 0.21 : 0.4));
+        // Fill the shoulders under each overhang with wider sprays. Both
+        // shapes keep the same taper and width on the exposed top tier.
+        const spread = upper ? 1 : slender ? 1.1 : 1.24;
+        const curve = upper ? -0.21 : slender ? 0 : 0.26;
+        const profile = (t: number) => radius * (1 - t) * (1 + t * curve);
         const phase = rng.nextRange(0, Math.PI * 2);
         for (let band = 0; band < bands; band++) {
+            const tip = upper && band === bands - 1;
             const progress = (band + 1) / bands;
             const width = profile(progress);
             const nextRadius = profile(band / bands);
@@ -167,7 +197,7 @@ export function growPineBoughs(
                 7,
                 Math.ceil(
                     (Math.PI * 2 * nextRadius) /
-                        (reach * (detail < 1 ? 0.55 : 0.46)),
+                        (reach * spread * (detail < 1 ? 0.55 : 0.46)),
                 ),
             );
             for (let j = 0; j < count; j++) {
@@ -187,10 +217,21 @@ export function growPineBoughs(
                     (upper ? 1 - 0.16 * progress : 1.26 - progress * 1.08) *
                     rng.nextRange(0.8, 1.22);
                 const tint = rng.nextRange(0.82, 1.27);
-                const length = reach * rng.nextRange(1.42, 1.59);
+                // Long, narrow leaves at the tip overlap the row below
+                // while folding closer to the axis at their shared apex.
+                const length =
+                    reach * rng.nextRange(1.42, 1.59) * (tip ? 1.15 : 1);
                 if (band === bands - 1)
                     anchor.addScaledVector(out, 0.09 * length);
-                addLeaf(i, 0, length, tone * 0.87, tint, 0.304, 0);
+                addLeaf(
+                    i,
+                    0,
+                    length,
+                    tone * 0.87,
+                    tint,
+                    tip ? 0.19 : 0.304 * spread,
+                    tip ? -0.135 : 0,
+                );
                 if (band < bands - 1 && (detail >= 1 || j % 2 === 0)) {
                     const side = j % 2 ? 1 : -1;
                     addLeaf(

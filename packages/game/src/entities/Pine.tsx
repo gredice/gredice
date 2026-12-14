@@ -1,4 +1,5 @@
-import { usePineModel } from '../hooks/usePineModel';
+import { usePineModel, usePineVariantsEnabled } from '../hooks/usePineModel';
+import { getPineSeed } from '../scene/foliageClusters';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
@@ -7,7 +8,10 @@ import { useStackHeight } from '../utils/getStackHeight';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 
 export function Pine({ stack, block, rotation }: EntityInstanceProps) {
-    const { geometry, material } = usePineModel();
+    const variants = usePineVariantsEnabled();
+    const { geometry, material } = usePineModel(
+        variants ? getPineSeed(block.id) : undefined,
+    );
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
 

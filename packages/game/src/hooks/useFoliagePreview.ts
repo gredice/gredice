@@ -4,15 +4,20 @@ import { useGameFlags } from '../GameFlagsContext';
 import { type Crown, createFoliagePreview } from '../scene/foliagePreview';
 import { useModelDetailScale } from '../scene/modelLod/ModelLodProvider';
 
+export function useFoliagePreviewSettings() {
+    const { foliagePreview } = useGameFlags();
+    const scale = useModelDetailScale();
+    const detail = scale > 1 ? 1 : scale >= 1 ? 0.65 : 0;
+    return { foliagePreview, detail };
+}
+
 export function useFoliagePreview(
     source: BufferGeometry,
     crown: Crown,
     seed: string,
     full = true,
 ) {
-    const { foliagePreview } = useGameFlags();
-    const scale = useModelDetailScale();
-    const detail = scale > 1 ? 1 : scale >= 1 ? 0.65 : 0;
+    const { foliagePreview, detail } = useFoliagePreviewSettings();
     const geometry = useMemo(
         () =>
             full && foliagePreview && detail

@@ -10,6 +10,7 @@ import {
     Vector3,
 } from 'three';
 import { createAutumnFoliageGeometry } from './autumnFoliageGeometry';
+import { getPineSeed, groupPinesBySeed } from './foliageClusters';
 import { createFoliagePreview } from './foliagePreview';
 
 test('raised leaves keep seasonal colours, normals, topology and repeatable placement', () => {
@@ -103,7 +104,47 @@ test('clusters fill a rounded canopy from all sides using leaves alone', () => {
     }
 });
 
-test('the pine retains its wood and grows a leafy tip above four tiers', () => {
+test('pines keep their shape when reordered and share one batch per shape', () => {
+    const instances = ['prop:1:-2', 'prop:-3:1', 'prop:-1:2'].map((id) => ({
+        block: { id },
+    }));
+    const groups = groupPinesBySeed(instances, true);
+    assert.equal(groups.size, 2);
+    assert.equal(Array.from(groups.values()).flat().length, instances.length);
+    const reversed = groupPinesBySeed([...instances].reverse(), true);
+    for (const instance of instances) {
+        const seed = getPineSeed(instance.block.id);
+        assert.ok(groups.get(seed)?.includes(instance));
+        assert.ok(reversed.get(seed)?.includes(instance));
+    }
+    const original = groupPinesBySeed(instances, false);
+    assert.equal(original.size, 1);
+    assert.equal(original.get('evergreen'), instances);
+    assert.equal(groupPinesBySeed([instances[0]], true).size, 1);
+    assert.equal(groupPinesBySeed(undefined, true).size, 0);
+});
+
+function assertPineTip(pine: BufferGeometry, apex: number) {
+    const mesh = new Mesh(pine);
+    mesh.scale.set(0.09, 1, 0.09);
+    mesh.updateMatrixWorld();
+    const ray = new Raycaster();
+    ray.far = 1;
+    // Sample the point and the seam where its leaves meet the next row.
+    for (const drop of [0.05, 0.11, 0.13, 0.15]) {
+        for (let i = 0; i < 24; i++) {
+            const angle = (i * Math.PI) / 12;
+            const x = Math.cos(angle);
+            const z = Math.sin(angle);
+            ray.set(new Vector3(x, apex - drop, z), new Vector3(-x, 0, -z));
+            const [hit] = ray.intersectObject(mesh);
+            assert.ok(hit, 'the tip is covered from every side');
+            if (drop === 0.05) assert.ok(1 - hit.distance < drop);
+        }
+    }
+}
+
+test('both pine shapes retain their wood and grow a pointed tip above four tiers', () => {
     const source = new BufferGeometry();
     source.setAttribute(
         'position',
@@ -125,29 +166,38 @@ test('the pine retains its wood and grows a leafy tip above four tiers', () => {
     source.setIndex([0, 1, 2, 3, 4, 5]);
     source.computeVertexNormals();
     for (const detail of [0.65, 1]) {
-        const pine = createFoliagePreview(
-            source,
-            'pine',
-            'clusters',
-            'test',
-            detail,
-        );
-        assert.deepEqual(
-            Array.from(pine.index?.array.slice(0, 3) ?? []),
-            [0, 1, 2],
-        );
-        const positions = pine.getAttribute('position');
-        const tips = new Set<number>();
-        for (let i = 3; i < positions.count; i += 7) {
-            assert.equal(
-                pine.getAttribute('uv').getX(i),
-                source.getAttribute('uv').getX(3),
+        const widths = [];
+        for (const seed of ['evergreen', 'slender']) {
+            const pine = createFoliagePreview(
+                source,
+                'pine',
+                'clusters',
+                seed,
+                detail,
             );
-            if (Math.hypot(positions.getX(i), positions.getZ(i)) < 0.0001)
-                tips.add(positions.getY(i));
+            assert.deepEqual(
+                Array.from(pine.index?.array.slice(0, 3) ?? []),
+                [0, 1, 2],
+            );
+            const positions = pine.getAttribute('position');
+            const tips = new Set<number>();
+            for (let i = 3; i < positions.count; i += 7) {
+                assert.equal(
+                    pine.getAttribute('uv').getX(i),
+                    source.getAttribute('uv').getX(3),
+                );
+                if (Math.hypot(positions.getX(i), positions.getZ(i)) < 0.0001)
+                    tips.add(positions.getY(i));
+            }
+            assert.equal(tips.size, 4);
+            const apex = Math.max(...tips);
+            assert.ok(apex > 1.08);
+            assertPineTip(pine, apex);
+            pine.computeBoundingBox();
+            assert.ok(pine.boundingBox);
+            widths.push(pine.boundingBox.getSize(new Vector3()).x);
         }
-        assert.equal(tips.size, 4);
-        assert.ok(Math.max(...tips) > 1.08);
+        assert.ok(widths[0] > widths[1]);
     }
 });
 

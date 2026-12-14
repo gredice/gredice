@@ -181,7 +181,7 @@ export function createFoliagePreview(
             const vertex = wood.get(source.index?.getX(i) ?? i);
             if (vertex !== undefined) indices.push(vertex);
         }
-        if (swatch >= 0) growPineBoughs(branch, swatch);
+        if (swatch >= 0) growPineBoughs(branch, swatch, seed);
         return finish();
     }
 

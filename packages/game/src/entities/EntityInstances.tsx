@@ -2,19 +2,24 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Material, MeshStandardMaterial } from 'three';
 import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { GameAssetName } from '../data/models';
-import { usePineModel } from '../hooks/usePineModel';
+import { usePineModel, usePineVariantsEnabled } from '../hooks/usePineModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
 import { isSmallTerrainEdit } from '../scene/compiler/smallTerrainEdit';
+import { groupPinesBySeed, type PineSeed } from '../scene/foliageClusters';
 import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import { updateGameProfileMetadata } from '../scene/gameProfileMetadata';
 import {
     type GameQualityProfile,
     resolveGameQualityProfile,
 } from '../scene/gameQuality';
+import { useIdleBreathingBlockMaterial } from '../scene/IdleBreathingMotion';
 import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
 import { snowPresets } from '../snow/snowPresets';
-import { useLocalSnowCoverPresent } from '../snow/useLocalSnowCover';
+import {
+    useLocalSnowCoverCapsAny,
+    useLocalSnowCoverPresent,
+} from '../snow/useLocalSnowCover';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
 import { useGameGLTF } from '../utils/useGameGLTF';
@@ -26,8 +31,10 @@ import {
 import { BushCanopyInstances } from './BushCanopyInstances';
 import { EntityBlockPresenceGate } from './EntityBlockPresenceGate';
 import {
+    type EntityBlockInstance,
     EntityInstancesBlock,
     type EntityInstancesBlockBaseProps,
+    EntityInstancesGeometry,
     useEntityBlockInstances,
 } from './EntityInstancesBlock';
 import {
@@ -264,22 +271,54 @@ type EntityInstancesAssetBlockProps = Omit<
     material: (gltf: GLTFResult) => Material | Material[];
 };
 
-function PineInstances(
-    props: Pick<
-        EntityInstancesBlockBaseProps,
-        'stacks' | 'renderSnow' | 'snowOverlayMinCoverage'
-    >,
-) {
-    const { geometry, material } = usePineModel();
+type PineSnowProps = Pick<
+    EntityInstancesBlockBaseProps,
+    'renderSnow' | 'snowOverlayMinCoverage'
+>;
+
+function PineInstances({
+    stacks,
+    ...snow
+}: PineSnowProps & { stacks: Stack[] | undefined }) {
+    const instances = useEntityBlockInstances({
+        name: 'Pine',
+        stacks,
+        yOffset: 1,
+    });
+    const variants = usePineVariantsEnabled();
+    const batches = useMemo(
+        () => groupPinesBySeed(instances, variants),
+        [instances, variants],
+    );
+    return Array.from(batches, ([seed, group]) => (
+        <PineBatch key={seed} seed={seed} instances={group} {...snow} />
+    ));
+}
+
+function PineBatch({
+    seed,
+    instances,
+    ...snow
+}: PineSnowProps & { seed: PineSeed; instances: EntityBlockInstance[] }) {
+    const { geometry, material } = usePineModel(seed);
+    const snowLoaded = useLocalSnowCoverCapsAny(instances);
+    const breathingMaterial = useIdleBreathingBlockMaterial(
+        'Pine',
+        geometry,
+        material,
+        !snowLoaded,
+    );
     return (
-        <EntityInstancesBlock
-            {...props}
-            name="Pine"
+        <EntityInstancesGeometry
+            {...snow}
+            instanceKey={seed === 'evergreen' ? 'Pine' : 'Pine:slender'}
+            instances={instances}
             batchStaticMaterial
-            yOffset={1}
+            castShadow
+            receiveShadow
             scale={[0.09, 1, 0.09]}
             geometry={geometry}
-            material={material}
+            material={breathingMaterial ?? material}
             snow={snowPresets.pine}
             snowLift={0.002}
         />
