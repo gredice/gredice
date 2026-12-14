@@ -1,17 +1,18 @@
 # Anchor prices and downloadable service price lists
 
-The reference for newly covered goods and services is 10 September 2026.
-[NN 101/2026-1212](https://narodne-novine.nn.hr/clanci/sluzbeni/2026_09_101_1212.html)
-applies from 1 October 2026 and retains 2 May 2025 for the previously covered
-retail categories, including food. The accompanying
-[government announcement](https://mingo.gov.hr/vijesti/vlada-rh-usvojila-11-paket-mjera-energetske-mjere-vrijedne-170-14-milijuna-eura-sidrena-cijena-prosiruje-se-na-sve-proizvode-i-usluge/10430)
-also describes machine-readable price lists and the 08:00 publication deadline.
+Two regulations took effect on 17 November 2026.
+[NN 132/2026-1583, art. 3](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2026_11_132_1583.html)
+defines the service base price. [NN 132/2026-1584, arts. 3–6](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2026_11_132_1584.html)
+covers the downloadable price list, including publication by 11:00 on the
+day of a change and access to an old list for 15 days after replacement.
 
 ## Scope and reference evidence
 
-The public Gredice catalog contains cultivation per planted plant, garden
-operations, delivery per kilometre and prepaid sunflower packages. These use
-the service reference date. This classification does not cover a future
+The export treats cultivation per planted plant, garden operations, delivery
+per kilometre and prepaid sunflower packages as standard [Gredice offers](https://www.gredice.com/cjenik).
+These are public rates offered directly by Gredice. A varying quantity or
+distance still has a comparable unit rate. The catalog excludes individual
+checkout adjustments. This classification does not cover a future
 separate retail offering of harvested food, which must explicitly use
 `foodAnchorDate` and include the required retail product metadata.
 
@@ -27,11 +28,20 @@ Legacy entities without `publishedAt` can establish publication through a
 dated unchanged entity state or a state-bearing revision. An undated current
 `published` state alone is insufficient.
 
-Directory price attributes are the regular price source; outlet reductions
-remain separate checkout discounts. Reference prices never use those
-discounts. Generic directory entries without a public name or numeric price
-are omitted from the export; a sort can use its own name without a parent link.
-The public delivery calculator has a separate fixed rate; its
+For the CSV, `getServiceBasePrices` uses the regular price on 10 September
+2026. For later launches it uses the price at the first recorded transition
+from draft to published, dated in Europe/Zagreb. A later save can reset
+`publishedAt`, so this timestamp alone cannot establish first offer.
+Missing evidence leaves the amount and date blank. The fixed-date
+`anchorPrice` in the JSON API and the UI is unchanged.
+
+The directory records regular prices and outlet reductions happen at
+checkout. For a discounted reference price, art. 3(4–5) calls for the
+previously applied retail price. If a promotion is ever written directly
+into directory prices, its history will need separate evidence of that
+previous price. The export skips entries without a public name or numeric
+price. A sort can use its own name without a parent link.
+The public delivery calculator has a separate fixed rate. Its
 €0.20/km baseline is recorded independently from the current rate, with the
 source Git commit beside the constant.
 
@@ -61,16 +71,19 @@ redemptions are also excluded. The public `GET /api/pricing` feed and
 - `/cjenik/preuzimanje`: links to versions from the last 30 days.
 - `/cjenik/preuzimanje/{id}`: immutable CSV download. Older links continue to work.
 - `/api/internal/cron/publish-price-list` on API: authenticated with the existing
-  `CRON_SECRET`, scheduled at 05:00 UTC daily (06:00/07:00 Zagreb, before 08:00).
+  `CRON_SECRET`, scheduled at 05:00 UTC daily (06:00/07:00 Zagreb).
 
 Published versions are immutable `pricing.catalog.published` events. A short
 transaction and advisory lock deduplicate equal same-day exports and reject
-an older observation arriving after a newer publisher. The filename includes
-the web sales channel, HQ address, outlet identifier, storage sequence and UTC
-timestamp. The CSV includes service identity, unit, current price, currency,
-special-sale fields, reference amount/date and availability. Equal reference
-amounts remain present in machine-readable data; missing evidence stays blank.
-Names are CSV-escaped and spreadsheet formulas are neutralized.
+an older observation arriving after a newer publisher. Version 1 retains its
+original CSV and UTC filename. Version 2 uses the [company OIB](https://www.gredice.com/legalno/tvrtka),
+existing web channel, address and outlet code, `USLUGE`, event ID and Zagreb
+publication time (`YYYYMMDD_HHmm`). The UTF-8 semicolon CSV starts with service
+name, retail price, special-sale flag and base price. Supplemental columns
+preserve the key, unit, currency, sale name, base date and availability.
+Equal base prices are included. Names are CSV-escaped and spreadsheet formulas
+are neutralized. The stable URL switches to the new format on the next
+successful publication.
 
 Admin directory saves/imports/publication/deletion use the existing public
 revalidation hook to publish changes to these catalog types, including HQ

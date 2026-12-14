@@ -1,4 +1,5 @@
-import type { AnchorPrice } from '@gredice/js/pricing';
+import { type AnchorPrice, serviceAnchorDate } from '@gredice/js/pricing';
+import { getTimeZoneDateKey } from './timezoneUtils';
 
 type Revision = {
     action: string;
@@ -23,16 +24,7 @@ export function anchorDateCutoff(date: string) {
     return new Date(new Date(`${date}T00:00:00+02:00`).getTime() + 86_400_000);
 }
 
-/** Revisions must be ordered by createdAt DESC, id DESC. Never infer a
- * historical price from a current value that has no dated evidence. */
-export function resolveEntityAnchorPrice({
-    date,
-    now,
-    entity,
-    value,
-    revisions,
-}: {
-    date: string;
+type PriceHistory = {
     now: Date;
     entity: {
         createdAt: Date;
@@ -44,7 +36,14 @@ export function resolveEntityAnchorPrice({
         | { value: string | null; createdAt: Date; updatedAt: Date }
         | undefined;
     revisions: ReadonlyArray<Revision>;
-}): AnchorPrice | null {
+};
+
+/** Revisions must be ordered by createdAt DESC, id DESC. Never infer a
+ * historical price from a current value that has no dated evidence. */
+export function resolveEntityAnchorPrice(
+    history: PriceHistory & { date: string },
+): AnchorPrice | null {
+    const { date, now, entity, revisions } = history;
     const cutoff = anchorDateCutoff(date);
     if (now < cutoff || entity.createdAt >= cutoff) return null;
 
@@ -72,6 +71,51 @@ export function resolveEntityAnchorPrice({
             : null;
     if (state !== 'published') return null;
 
+    return regularPriceBefore(history, cutoff, date);
+}
+
+/** NN 132/2026-1583, art. 3(1, 4–5). Directory prices are regular prices.
+ * Separate checkout discounts and the rolling minimum are never inputs. */
+export function resolveServiceBasePrice(history: PriceHistory) {
+    const reference = resolveEntityAnchorPrice({
+        ...history,
+        date: serviceAnchorDate,
+    });
+    if (reference) return reference;
+
+    // publishedAt can be overwritten on every save. An earlier published
+    // state rules out treating a later return to the catalog as a launch.
+    const first = history.revisions.findLast(
+        (revision) =>
+            revision.previousState === 'published' ||
+            revision.nextState === 'published',
+    );
+    if (
+        !first ||
+        first.action !== 'entity.state_changed' ||
+        first.previousState !== 'draft' ||
+        first.nextState !== 'published' ||
+        first.createdAt < anchorDateCutoff(serviceAnchorDate) ||
+        first.createdAt < history.entity.createdAt ||
+        first.createdAt > history.now ||
+        (history.value && history.value.createdAt > first.createdAt)
+    ) {
+        return null;
+    }
+
+    // Include the publication instant, without picking up later edits that day.
+    return regularPriceBefore(
+        history,
+        new Date(first.createdAt.getTime() + 1),
+        getTimeZoneDateKey(first.createdAt, 'Europe/Zagreb'),
+    );
+}
+
+function regularPriceBefore(
+    { revisions, value }: PriceHistory,
+    cutoff: Date,
+    date: string,
+): AnchorPrice | null {
     const priceRevisions = revisions.filter((revision) =>
         [
             'attribute.created',

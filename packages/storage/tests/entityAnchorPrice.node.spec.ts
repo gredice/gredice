@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveEntityAnchorPrice } from '../src/helpers/entityAnchorPrice';
+import {
+    resolveEntityAnchorPrice,
+    resolveServiceBasePrice,
+} from '../src/helpers/entityAnchorPrice';
 
 const date = '2026-09-10';
 const before = new Date('2026-09-01T10:00:00Z');
@@ -196,5 +199,95 @@ test('dated legacy published states do not require a publishedAt backfill', () =
             ],
         }),
         { price: 5, date },
+    );
+});
+
+test('the service base uses the regular September price even after later reductions', () => {
+    assert.deepEqual(
+        resolveServiceBasePrice({
+            ...input,
+            value: { ...input.value, value: '3', updatedAt: after },
+            revisions: [{ ...revision, nextValue: '3' }],
+        }),
+        { price: 5, date },
+    );
+});
+
+const launch = {
+    ...revision,
+    action: 'entity.state_changed',
+    previousValue: null,
+    nextValue: null,
+    previousState: 'draft',
+    nextState: 'published',
+    createdAt: new Date('2026-09-10T22:00:00Z'),
+};
+
+test('a later service uses its first published price in Zagreb, before same-day edits or republication', () => {
+    const history = {
+        ...input,
+        entity: { ...input.entity, publishedAt: after },
+        value: { ...input.value, value: '7', updatedAt: after },
+        revisions: [
+            { ...launch, createdAt: after },
+            {
+                ...launch,
+                previousState: 'published',
+                nextState: 'draft',
+                createdAt: new Date('2026-09-12'),
+            },
+            { ...revision, createdAt: new Date('2026-09-11T01:00:00Z') },
+            launch,
+        ],
+    };
+    assert.deepEqual(resolveServiceBasePrice(history), {
+        price: 5,
+        date: '2026-09-11',
+    });
+    assert.equal(resolveEntityAnchorPrice(history), null);
+});
+
+test('a recent publishedAt, a re-listing or a price added later cannot establish a first offer', () => {
+    const history = {
+        ...input,
+        entity: { ...input.entity, publishedAt: after },
+    };
+    assert.equal(resolveServiceBasePrice(history), null);
+    assert.equal(
+        resolveServiceBasePrice({
+            ...history,
+            revisions: [
+                launch,
+                {
+                    ...launch,
+                    previousState: 'published',
+                    nextState: 'draft',
+                    createdAt: before,
+                },
+            ],
+        }),
+        null,
+    );
+    assert.equal(
+        resolveServiceBasePrice({
+            ...history,
+            value: { ...input.value, createdAt: after, updatedAt: after },
+            revisions: [revision, launch],
+        }),
+        null,
+    );
+});
+
+test('a service created after September 10 can use an unchanged price recorded before launch', () => {
+    const createdAt = new Date('2026-11-01T14:00:00Z');
+    const publishedAt = new Date('2026-11-01T23:05:00Z');
+    assert.deepEqual(
+        resolveServiceBasePrice({
+            now: input.now,
+            entity: { createdAt, publishedAt, state: 'published' },
+            value: { value: '3.5', createdAt, updatedAt: createdAt },
+            revisions: [{ ...launch, createdAt: publishedAt }],
+        }),
+        { price: 3.5, date: '2026-11-02' },
     );
 });

@@ -106,7 +106,17 @@ test('publication supports parentless sorts, deduplicates prices and preserves o
     const again = await publishPublicPriceList();
     assert.equal(first.id, again.id);
     assert.equal(first.csv, again.csv);
-    assert.ok(first.filename.endsWith('.csv'));
+    assert.match(
+        first.filename,
+        new RegExp(
+            `^86171547809_web_Ulica-Julija-Knifera-3-Zagreb_GREDICE_USLUGE_${first.id}_\\d{8}_\\d{4}\\.csv$`,
+        ),
+    );
+    assert.ok(
+        first.csv.startsWith(
+            '\uFEFF"Naziv usluge";"Maloprodajna cijena";"Posebni oblik prodaje";"Bazna cijena";',
+        ),
+    );
     assert.ok(first.csv.includes('Uzgoj: Samostalna sorta za cjenik'));
     assert.deepEqual(await getPublishedPriceList(first.id), first);
     await storage()
@@ -155,6 +165,11 @@ test('archive lists 30 days and downloads can only read price-list events', asyn
     );
     assert.ok(!archive.some((entry) => entry.id === old.id));
     assert.ok(archive.some((entry) => entry.id === current.id));
-    assert.equal((await getPublishedPriceList(old.id))?.csv, 'old');
+    const legacy = await getPublishedPriceList(old.id);
+    assert.equal(legacy?.csv, 'old');
+    assert.equal(
+        legacy?.filename,
+        `web_Ulica-Julija-Knifera-3-Zagreb_GREDICE_${old.id}_20260101T000000000Z.csv`,
+    );
     assert.equal(await getPublishedPriceList(privateEvent.id), null);
 });

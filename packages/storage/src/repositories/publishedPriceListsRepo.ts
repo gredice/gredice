@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { storage } from '..';
 import { publicReadCached } from '../cache/publicReadCache';
 import { signalAutomationEventWrite } from '../dueWork';
-import { priceListCsv } from '../helpers/priceListCsv';
+import { priceListCsv, priceListFilename } from '../helpers/priceListCsv';
 import { events } from '../schema';
-import { getPublicPriceCatalog } from './publicPriceCatalogRepo';
+import { getPublicServicePriceList } from './publicPriceCatalogRepo';
 
 const type = 'pricing.catalog.published';
 const aggregateId = 'public-service-price-list';
+const version = 2;
 const snapshotSchema = z.object({
     csv: z.string(),
     day: z.string(),
@@ -22,13 +23,12 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit',
 });
 
-function toPriceList(row: { id: number; createdAt: Date; data: unknown }) {
+function toPriceList(row: typeof events.$inferSelect) {
     const snapshot = snapshotSchema.parse(row.data);
-    const stamp = row.createdAt.toISOString().replaceAll(/[-:.]/g, '');
     return {
         id: row.id,
         createdAt: row.createdAt,
-        filename: `web_Ulica-Julija-Knifera-3-Zagreb_GREDICE_${row.id}_${stamp}.csv`,
+        filename: priceListFilename(row),
         csv: snapshot.csv,
     };
 }
@@ -37,7 +37,7 @@ export async function publishPublicPriceList() {
     // Catalog readers use their own connections, so do not hold a transaction
     // while loading them. The observation timestamp rejects late stale writers.
     const observedAt = new Date();
-    const csv = priceListCsv(await getPublicPriceCatalog());
+    const csv = priceListCsv(await getPublicServicePriceList());
     return storage().transaction(async (tx) => {
         await tx.execute(
             sql`select pg_advisory_xact_lock(hashtext(${aggregateId}))`,
@@ -59,8 +59,13 @@ export async function publishPublicPriceList() {
             ) {
                 return toPriceList(latest);
             }
-            if (previous.csv === csv && previous.day === day)
+            if (
+                latest.version === version &&
+                previous.csv === csv &&
+                previous.day === day
+            ) {
                 return toPriceList(latest);
+            }
         }
         const [saved] = await signalAutomationEventWrite(
             tx
@@ -68,7 +73,7 @@ export async function publishPublicPriceList() {
                 .values({
                     type,
                     aggregateId,
-                    version: 1,
+                    version,
                     createdAt: now,
                     data: { csv, day, observedAt: observedAt.toISOString() },
                 })
