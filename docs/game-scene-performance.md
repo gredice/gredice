@@ -1257,6 +1257,13 @@ field projects the garden's cached spread onto the new axes. Neither resizing
 particles nor moving through a clear sky needs a React commit for each
 zoom step. The opt-in weather inspector still tracks every move.
 
+The camera handles wheel zoom on the canvas and stops the event before
+Fiber's parent listener can hit-test the scene. The cursor anchor comes
+from the ground plane. One wheel tick requests one frame. Ticks within
+50 ms of the previous zoom keep a single follow-up frame pending so the
+scheduler can maintain its interactive rate through a gesture. The
+follow-up expires after the last input without a timer or a new lease.
+
 A scene behind interactive UI can set `gpuFramePacing`. The driver then
 holds each frame until a WebGL 2 fence shows the GPU has finished the
 previous one, and the renderer loses its context only once the GPU has

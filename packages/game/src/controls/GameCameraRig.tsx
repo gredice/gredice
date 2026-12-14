@@ -50,6 +50,7 @@ const focusStopDistance = 0.01;
 export const defaultMinZoom = 50;
 const maxZoom = 500;
 const cameraDragThresholdPx = 4;
+const wheelBurstGapMs = 50;
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 
 const up = new Vector3(0, 1, 0);
@@ -1145,6 +1146,7 @@ export function GameCameraRig({
             }
         };
 
+        let lastWheelZoomAt = Number.NEGATIVE_INFINITY;
         const handleWheel = (event: WheelEvent) => {
             if (controlsDisabled) {
                 return;
@@ -1168,10 +1170,12 @@ export function GameCameraRig({
                 viewport: element.getBoundingClientRect(),
             });
             if (changed) {
-                // Keep one follow-up across the current frame's receipt.
-                // The next wheel event renews it without restarting the
-                // interactive cadence. Requests coalesce during a burst.
-                applyCamera(2);
+                // A single wheel tick needs one frame. During a burst keep
+                // one coalesced follow-up across the current frame's receipt
+                // so the interactive cadence doesn't restart on every tick.
+                const now = performance.now();
+                applyCamera(now - lastWheelZoomAt <= wheelBurstGapMs ? 2 : 1);
+                lastWheelZoomAt = now;
                 saveNormalCamera();
             }
         };
