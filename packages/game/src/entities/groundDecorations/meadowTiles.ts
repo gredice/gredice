@@ -6,14 +6,13 @@ import {
 import type { GardenStack } from '../../types/Stack';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
 import { chunkInstanceKey } from '../chunkedMeshGeometry';
-import { getSlopedGroundNormalizedHeight } from '../groundSurfaceHeight';
 import { isMulchBlockName } from '../raisedBed/mulchPatchGeometry';
 import {
     resolveTerrainColumn,
-    rotateQuarter,
     sideOffsets,
     type TerrainColumnBlock,
     terrainBlockSideHeights,
+    terrainTopY,
 } from '../terrainRim/terrainShapes';
 import { isWaterBlockName } from '../waterBlockNames';
 import { resolveGroundDecorationSurface } from './groundDecorationConfig';
@@ -28,16 +27,7 @@ export type MeadowTile = {
 };
 
 export function meadowHeight({ top }: MeadowTile, x: number, z: number) {
-    if (top.shape === 'flat') return top.base + top.height;
-    // The corner GLBs rise towards +X/-Z. Height sampling uses positive
-    // coordinates for both uphill axes, so reflect local Z after rotation.
-    const [localX, localZ] = rotateQuarter([x, z], -top.rotation);
-    return (
-        top.base +
-        top.height *
-            (getSlopedGroundNormalizedHeight(top.block.name, localX, -localZ) ??
-                1)
-    );
+    return terrainTopY(top, x, z);
 }
 
 function joined(a: MeadowTile, b: MeadowTile, side: number) {

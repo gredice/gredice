@@ -170,7 +170,7 @@ Restore **Zadana vrijednost** and reload to end the override early.
 The [renderer checks](./docs/game-scene-performance.md#native-webgpu-testing)
 also cover the flag without changing the environment default.
 
-#### Comparing grass on a device
+#### Comparing 3D terrain on a device
 
 The Garden flag `enableGardenMeadow` defaults to **Off**. As an administrator,
 change it in `/debug/flags`, save and reload the 3D garden or `/debug/sandbox`.
@@ -182,6 +182,27 @@ or open these two paths on the same device. The profiler uses its own
 
 - `/debug/profile/game?mode=details&profile=dense&quality=high&date=2026-06-15&zoom=100&controls=1&debugHud=1&legend=0&meadow=0`
 - `/debug/profile/game?mode=details&profile=dense&quality=high&date=2026-06-15&zoom=100&controls=1&debugHud=1&legend=0&meadow=1`
+
+For all five surfaces select **Teren** in the launcher or open
+`/debug/profile/game?mode=details&profile=terrain&quality=high&date=2026-06-15&zoom=106&controls=1&debugHud=1&legend=0&meadow=1&swamp=1&sand=1&soil=1&stone=1`.
+The fixed garden includes a pond, a sandy bank, a worn path, dry ground,
+gravel and stone beside a meadow. Omit a parameter to start that layer off.
+
+| Expanded Debug HUD → Performance | Garden flag (default off) | Profiler opt-in |
+| --- | --- | --- |
+| Meadow grass | `enableGardenMeadow` | `meadow=1` |
+| Swamp | `enableGardenSwampDetails` | `swamp=1` |
+| Sand | `enableGardenSandDetails` | `sand=1` |
+| Soil | `enableGardenSoilDetails` | `soil=1` |
+| Stone & gravel | `enableGardenStoneDetails` | `stone=1` |
+
+Let the scene settle for a few seconds. Switch one layer and compare live
+scene FPS with the last one-second sample just before the switch. The second
+column names the changed layer and its previous state. Browser FPS measures
+animation callbacks separately. Surface details counts draw calls and
+triangles for the four new layers together. Collapsing the HUD hides all
+switches and keeps the selected combination. Reloading restores the URL or
+flag settings. The switches only affect this runtime.
 
 Let the scene settle, then repeat the same pan, rotation and zoom. Compare
 frame times and draw calls in the Debug HUD. The Meadow row counts the
