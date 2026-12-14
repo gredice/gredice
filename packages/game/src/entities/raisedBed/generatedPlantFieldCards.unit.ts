@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
 import { getChunkyPlantDefinition } from '../../generators/plant/lib/chunkyPlantDefinition';
+import { getGeneratedPlantInstanceVariation } from '../../generators/plant/lib/generatedPlantTemplates';
 import { plantTypes } from '../../generators/plant/lib/plant-definitions';
 import { buildApproximatePlantLodSummary } from '../../generators/plant/lib/plantLodSummary';
 import {
