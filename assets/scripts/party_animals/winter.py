@@ -22,6 +22,10 @@ One vertex-coloured mesh per joint and two shared materials: the fur
 (`Material.Winter.Eyes`, 0.35). A face's colour key becomes its vertex
 colour: the albedo of the on-screen colour in `COLOURS`, or of a role in
 `party_style` (the holiday red and gold of collars, scarves and bells).
+Hooves, beaks, antlers and feet are in the fur material too: they are part
+of a joint's one mesh, and a second material there would split the node
+the rig poses. Built at the 0.55 of the kit's other horns and hooves they
+looked the same at garden size, and the fur beside them gained a sheen.
 """
 
 import math
@@ -317,16 +321,29 @@ def fan(kit, part, role, root, tip, normal, width, thickness, root_width=0.55, w
                           segments=segments)
 
 
-def stripe(kit, part, role, surface, at, normal, along, half_length, half_width, height=0.008, segments=12):
+def stripe(kit, part, role, surface, at, normal, along, half_length, half_width, height=0.008, segments=12,
+           square=0.0):
     """A flat bar or oval marking on a wing or body: a long `kit.pad` laid
-    on the face of `surface` that looks along `normal` at the point `at`."""
+    on the face of `surface` that looks along `normal` at the point `at`.
+    `square` (0 to 1) pushes the oval's corners out towards a bar with
+    square ends."""
     at, normal = Vector(at), Vector(normal).normalized()
+    power = 2.0 + 4.0 * square
+
+    def outline(angle):
+        return (abs(math.cos(angle)) ** power + abs(math.sin(angle)) ** power) ** (-1.0 / power)
+
     return kit.pad(part, role, surface, at - normal * 0.3, at + normal * 0.3, half_length, half_width, height,
                    u_hint=along, rim=0.008, segments=segments, rings=(0.0, 0.75, 1.0), lift=(1.0, 0.8, None),
-                   project="parallel")
+                   project="parallel", outline=outline if square else None)
 
 
 # ------------------------------------------------------------------ poses
+STOAT_STRIDE_DROP = -0.006  # the stoat's short legs lift its hips at full stride
+STOAT_TUCK = 0.03  # how far its body sinks onto its belly when it tucks in
+PENGUIN_DIVE_FEET = 0.045  # how far the penguin trails its feet back at full dive
+
+
 def yxz(x, y, z):
     """three.js Euler 'YXZ' angles as the 'XYZ' angles `kit.apply_pose`
     adds to a node at rest (the winter rig's rest rotations are zero)."""
@@ -355,8 +372,9 @@ def woodland_poses(prefix, kind):
     is "fox", "stoat", "roe" or "reindeer". Keep in step with winterRig.ts."""
     n = prefix
     deer = kind in ("roe", "reindeer")
-    reach = 0.36 if deer else 0.52
-    drop = {"stoat": 0.007, "fox": 0.012}.get(kind, 0.016)
+    stoat = kind == "stoat"
+    reach = 0.36 if deer else 0.4 if stoat else 0.52
+    drop = {"stoat": STOAT_STRIDE_DROP, "fox": 0.012, "roe": 0.012, "reindeer": 0.005}[kind]
 
     def legs(fl, fr, bl, br, body=0.0):
         return {n + "LegFL": (fl, 0, 0), n + "LegFR": (fr, 0, 0), n + "LegBL": (bl, 0, 0), n + "LegBR": (br, 0, 0),
@@ -368,9 +386,14 @@ def woodland_poses(prefix, kind):
 
     def step(sign):
         lifted = ("LegFL", "LegBR") if sign > 0 else ("LegFR", "LegBL")
-        return {n + leg: {"pos": (0.0, 0.04, 0.0)} for leg in lifted}
+        return {n + leg: {"pos": (0.0, 0.018 if stoat else 0.04, 0.0)} for leg in lifted}
 
-    fold = legs(1.1, 1.1, -1.08, -1.08, -0.05 if kind == "stoat" else -0.061)
+    fold = legs(1.1, 1.1, -1.08, -1.08, -0.061)
+    if stoat:
+        # stub legs cannot fold under it: they slide up into the body as it sinks
+        fold = {n + "Body": {"pos": (0.0, -STOAT_TUCK, 0.0)}}
+        for leg, turn in (("LegFL", 0.2), ("LegFR", 0.2), ("LegBL", -0.2), ("LegBR", -0.2)):
+            fold[n + leg] = {"pos": (0.0, 1.1 * STOAT_TUCK, 0.0), "rot": (turn, 0, 0)}
     poses = {
         "rest": {},
         "walk +": walk(1.0),
@@ -387,14 +410,16 @@ def woodland_poses(prefix, kind):
     if kind == "fox":
         poses["curl"] = _merge(fold, {
             n + "Head": {"pos": (0.0, -0.093, -0.032), "rot": yxz(0.19 + 0.043, 1.37, 0.14)},
-            n + "Tail": {"rot": yxz(0.0, -1.06, -0.44), "scale": (1.12, 1.0, 1.0)},
-            n + "EarL": (0, 0, -0.44 + 0.25), n + "EarR": (0, 0, 0.44 + 0.1),
+            n + "Tail": {"rot": yxz(0.0, -0.84, -0.6), "scale": (1.12, 1.0, 1.0)},
+            n + "EarL": (0, 0, -0.22 + 0.25), n + "EarR": (0, 0, 0.22 + 0.1),
         })
     elif kind == "stoat":
-        poses["run +"] = _merge(walk(1.0), {n + "Head": {"pos": (0.0, -0.035, 0.0), "rot": (0.13 + 0.043, 0.035, 0)}})
-        poses["look up"] = {n + "Head": {"pos": (0.0, 0.025, 0.0), "rot": (-0.17 - 0.043, 0.19, 0)}}
-        poses["tuck"] = _merge(fold, {n + "Head": {"pos": (0.0, -0.075, 0.0), "rot": (0.26 + 0.043, 0.19, 0)},
-                                      n + "Tail": (0, 0.11, -0.35)})
+        poses["run +"] = _merge(walk(1.0), {n + "Head": {"pos": (0.0, -0.012, 0.0), "rot": (0.13 + 0.043, 0.035, 0)}})
+        poses["look up"] = {n + "Head": {"pos": (0.0, 0.012, 0.0), "rot": (-0.17 - 0.043, 0.19, 0)}}
+        poses["half tuck"] = {node: {key: tuple(v * 0.5 for v in value) for key, value in spec.items()}
+                              for node, spec in fold.items()}
+        poses["tuck"] = _merge(fold, {n + "Head": {"pos": (0.0, -0.018, 0.0), "rot": (0.26 + 0.043, 0.19, 0)},
+                                      n + "Tail": (0, 0.11 + 0.8, 0)})
     elif kind == "roe":
         poses["alert"] = {n + "Head": (-0.19 - 0.043, 0.19, 0), n + "EarL": (0, 0, 0.49 + 0.25),
                           n + "EarR": (0, 0, -0.49 - 0.1)}
@@ -430,7 +455,9 @@ def bird_poses(prefix, kind):
                              n + "WingR": (0, 0, -0.44)}
         poses["waddle R"] = {n + "LegFR": {"pos": (0.0, 0.038, 0.0)}, n + "WingL": (0, 0, 0.12),
                              n + "WingR": (0, 0, -0.12)}
-        poses["dive"] = {n + "WingL": (0, 0, 1.22), n + "WingR": (0, 0, -1.22)}
+        poses["dive"] = {n + "WingL": (0, 0, 1.22), n + "WingR": (0, 0, -1.22), n + "Head": (-0.9, 0, 0),
+                         n + "LegFL": {"pos": (0.0, 0.0, -PENGUIN_DIVE_FEET)},
+                         n + "LegFR": {"pos": (0.0, 0.0, -PENGUIN_DIVE_FEET)}}
     else:
         poses["tilt +"] = {n + "Head": (0.043, 0.19, 0.21), n + "Tail": (0.17, 0, 0)}
         poses["tilt -"] = {n + "Head": (-0.043, -0.19, -0.21), n + "Tail": (-0.17, 0, 0)}

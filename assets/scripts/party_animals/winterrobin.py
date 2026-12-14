@@ -5,7 +5,8 @@ feeder, tilts its head, perches on gates and fences and flies between
 them. The rig and the checks are in `winter.py`.
 
 A tan egg body and a big head, the orange face and breast as two decals
-(`kit.decal`; the face is the robin's cheek mark, so it has no blush),
+(`kit.decal`; the face is the robin's cheek mark, so it has no blush)
+and the pale belly as a third under the breast,
 brown wing panels and a short cocked tail (`kit.wing_panel`), a short horn
 beak (`kit.beak`) and small horn feet.
 """
@@ -47,8 +48,12 @@ def build(kit, party_style):
     rig = winter.Rig(kit, party_style, "WinterRobin")
     body = rig.body
     body.extend(body_core(kit))
-    kit.decal(body, "orange", kit.Surface(body), BODY_C, (0.0, -1.0, 0.42), 0.8, squash=(1.0, 0.92), rings=2,
-              segments=16, lift=0.012)
+    torso = kit.Surface(body)
+    # the pale belly, then the breast over its top edge
+    kit.decal(body, "cream", torso, BODY_C, (0.0, -1.0, -0.75), 0.72, squash=(1.05, 0.9), rings=2, segments=12,
+              lift=0.01)
+    kit.decal(body, "orange", torso, BODY_C, (0.0, -1.0, 0.42), 0.8, squash=(1.0, 0.92), rings=2,
+              segments=16, lift=0.022)
 
     head = rig.joint("Head", HEAD_PIVOT)
     head.extend(head_core(kit))
