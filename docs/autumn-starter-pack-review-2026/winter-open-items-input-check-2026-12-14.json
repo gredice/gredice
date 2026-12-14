@@ -1,0 +1,69 @@
+{
+  "recordedAt": "2026-12-14T22:52:05.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the winter open-items round. The registry and asset manifest change winter entries only; the snow overlay and presets gain an opt-in mode and preset that only snow terrain tiles and the winter sled track use; the picker shows covers for winter items as it does for every other item. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-corrections-input-check-2026-12-14.json"
+    },
+    "candidate": {
+      "commit": "027b15644a072051a181218c2ee869744cca51e0",
+      "tree": "d064d91b4818fc083bf1f089514189277cfb4e5b",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter corrections check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979",
+      "currentSha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75",
+      "note": "Winter entries only: new versions for the hollow tree and fox, and the fox's new tail tip node."
+    },
+    {
+      "path": "packages/game/src/snow/SnowOverlay.tsx",
+      "previousSha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e",
+      "currentSha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590",
+      "note": "Adds an opt-in terrain overlay mode and hidden-side input for snow terrain tiles. Overlays that do not opt in build the same material and geometry as before."
+    },
+    {
+      "path": "packages/game/src/snow/snowPresets.ts",
+      "previousSha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3",
+      "currentSha256": "04080ffd5ffd096ee4978b407a26b8264f5434b1b32813ecce5e6a25d06a6721",
+      "note": "Adds a snowTile preset for snow terrain tiles and points winterTrack at it. The values of every other preset, including snow, are unchanged."
+    },
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "c068bf2e97c3c7b10a8c08add3d4e37e416d557d078b3d0581d1125aa014c1f6",
+      "currentSha256": "f06ccc5a16c65c72a98fcb28ef71381bfbf67a83f9cf1b6a84dd6b948aeed4dd",
+      "note": "Winter entries only: the hollow tree and fox. No autumn or shared asset entry changed."
+    },
+    {
+      "path": "packages/game/src/hud/ItemsHud.tsx",
+      "previousSha256": "a36b03e7cf9515afc58b2e81786c0f05b901d803ff5c68fcf8b786961a172ac3",
+      "currentSha256": "4ee2fb111d45938c4f672011338a29f741a7fc74942b850475a52aafe0659aac",
+      "note": "Winter picker items show the isometric covers like every other item; the winter-only image branch is removed. No other picker changed."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "0cfdea25797e68ca027b4091d78b6fdf70be16c825390f6fbd03d8a66c1534b8",
+      "currentSha256": "fcaf09fd0045fdda751ab80874e105eaaf51263b537b3d98b71daf75ffe53f9b",
+      "note": "Only the source hashes of the three game files above changed in each arrangement."
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Vector3 } from 'three';
+import { BoxGeometry, Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import { resolveTerrainRimPlacements } from './terrainRim/terrainRimPlacements';
 import {
     createWinterShoreGeometry,
+    getSnowTileHiddenSides,
     getWinterTerrainLayout,
+    hideSnowTileSides,
     icicleScale,
     winterShoreProfile,
     winterTileHeight,
@@ -28,6 +30,26 @@ const south = cell(0, 1, 'WinterLakeIce');
 const diagonal = cell(1, 1, 'WinterLakeIce');
 const at = (garden: ReturnType<typeof cell>[], tile = origin, rotation = 0) =>
     getWinterTerrainLayout(garden, data, tile.position, 0, rotation);
+
+test('flat snow erases buried walls and preserves walls next to lower or sloped ground', () => {
+    const tile = cell(0, 0, 'Block_Snow', 'Block_Snow');
+    const east = cell(1, 0, 'Block_Snow', 'Block_Snow');
+    const north = cell(0, -1, 'Block_Snow');
+    const west = cell(-1, 0, 'Block_Snow', 'WinterSledTrack_Angle');
+    const south = cell(0, 1, 'Block_Snow', 'WinterSledTrack_Angle');
+    const garden = [tile, east, north, west, south];
+    const hidden = getSnowTileHiddenSides(garden, data, tile.position, 0.4);
+    assert.equal(hidden, 0b0101);
+    // The full ramp crest hides the west wall; the slanted south side
+    // reveals part of its wall. The lower north tile reveals the upper wall.
+    const source = new BoxGeometry(1, 0.4, 1);
+    const exposed = hideSnowTileSides(source, hidden);
+    assert.equal(exposed.index?.count, 24);
+    assert.equal(hideSnowTileSides(source, hidden), exposed);
+    assert.equal(hideSnowTileSides(source, 0), source);
+    assert.equal(source.index?.count, 36);
+    source.dispose();
+});
 
 test('pond banks follow equal-height mixed ice, including bridge edits and holes', () => {
     assert.equal(at([origin, diagonal]).shore, 15);

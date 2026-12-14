@@ -21,7 +21,10 @@ import {
     useSceneTimeInvalidation,
 } from '../scene/SceneTime';
 import { useWeatherReducedMotion } from '../scene/weather/useWeatherReducedMotion';
-import { useSnowFootsteps } from '../snow/SnowFootprints';
+import {
+    useSnowFootsteps,
+    useStoatSnowFootsteps,
+} from '../snow/SnowFootprints';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import {
     getBlockPlacementDropAnimationForBlockId,
@@ -162,6 +165,7 @@ export function WinterAnimalMesh({
     const modelScale = winterAnimalModelScales[species];
     const breathSeed = idleBreathingSeed(home.x, home.z);
     const paws = useSnowFootsteps('paw');
+    const stoatPaws = useStoatSnowFootsteps();
     const updateShadow = useActorGroundingShadow({
         id: `${id}:${preview}`,
         primaryCasterCount: rig.primaryCasterCount,
@@ -345,6 +349,8 @@ export function WinterAnimalMesh({
         }
         if (animate && species === 'WinterFox')
             paws({ x, y: home.y, z, time: now, grounded: !!motion.moving });
+        if (animate && species === 'WinterStoat')
+            stoatPaws(walk, motion.stoat, now);
     });
     return (
         <group

@@ -5313,7 +5313,7 @@
             "name": "WinterHollowTree",
             "source": "WinterHollowTree.blend",
             "output": "WinterHollowTree.glb",
-            "version": "91a98118efda",
+            "version": "6fa71aa9556f",
             "preload": "lazy",
             "objects": [
                 "WinterHollowTree_Model",
@@ -5324,7 +5324,7 @@
             "name": "WinterFox",
             "source": "WinterFox.blend",
             "output": "WinterFox.glb",
-            "version": "6d46883c0bf6",
+            "version": "8974532265fd",
             "preload": "lazy",
             "objects": [
                 "WinterFox_EarL",
@@ -5338,6 +5338,7 @@
                 "WinterFox_LegBR",
                 "WinterFox_LegFL",
                 "WinterFox_LegFR",
+                "WinterFox_TailTip",
                 "WinterFox_Tail",
                 "WinterFox_Body"
             ]

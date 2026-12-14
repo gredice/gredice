@@ -6,6 +6,7 @@ import {
 } from '../scene/idleBreathing';
 import type { Season } from '../scene/seasonState';
 import { configureActorMeshShadows } from './animals/actorMeshShadows';
+import { type StoatMotion, type StoatPawPose, stoatBound } from './winterWalk';
 import {
     type WinterSpecies,
     winterAnimalGeometry,
@@ -27,7 +28,28 @@ export type WinterMotion = {
     gaze?: number;
     climb?: boolean;
     dive?: number;
+    stoat?: StoatMotion;
 };
+
+function poseStoatPaw(
+    leg: Mesh,
+    paw: StoatPawPose,
+    side: number,
+    bodyY: number,
+) {
+    const { legLength, soleForward } = stoatBound;
+    const sine = Math.sin(paw.yaw);
+    const cosine = Math.cos(paw.yaw);
+    const pitchSine = Math.sin(paw.pitch);
+    const pitchCosine = Math.cos(paw.pitch);
+    const soleZ = soleForward * pitchCosine - legLength * pitchSine;
+    leg.rotation.set(paw.pitch, paw.yaw, 0, 'YXZ');
+    leg.position.set(
+        paw.x + side * cosine - soleZ * sine,
+        paw.lift - bodyY + legLength * pitchCosine + soleForward * pitchSine,
+        paw.z - side * sine - soleZ * cosine,
+    );
+}
 
 // Clone the transform hierarchy only. All material and vertex data stay shared
 // except the stoat's warm coat. Rest transforms are in joint-local space.
@@ -94,12 +116,14 @@ export function createWinterRig(
     const earL = parts.get('EarL'),
         earR = parts.get('EarR');
     const tail = parts.get('Tail');
+    // The fox's white brush tip bends at the colour seam.
+    const tailTip = parts.get('TailTip');
     const rest = [...parts.values()].map((node) => ({
         node,
         position: node.position.clone(),
     }));
     function reset() {
-        bodyJoint.position.y = 0;
+        bodyJoint.position.set(0, 0, 0);
         if (glintL && glintR) glintL.visible = glintR.visible = true;
         for (const { node, position } of rest) {
             node.rotation.set(0, 0, 0);
@@ -118,6 +142,7 @@ export function createWinterRig(
             gaze,
             dive = 0,
             climb = false,
+            stoat: stoatMotion,
         }: WinterMotion,
         breathSeed = 0,
     ) {
@@ -148,79 +173,87 @@ export function createWinterRig(
         const sniff = Math.sin(3 * t) * 0.043;
         head.rotation.x = sniff;
         head.rotation.y = (moving ? 0.035 : 0.19) * Math.sin(1.7 * t);
+        if (stoat && backL && backR && earL && earR) {
+            const twitch = 0.25 * Math.max(0, Math.sin(t * 2.7)) ** 12;
+            earL.rotation.z = twitch;
+            earR.rotation.z = -0.1 * Math.sin(t * 2);
+            if (stoatMotion) {
+                const { bodyLift, front, hind } = stoatMotion;
+                bodyJoint.position.y = bodyLift;
+                poseStoatPaw(left, front, left.position.x, bodyLift);
+                poseStoatPaw(right, front, right.position.x, bodyLift);
+                poseStoatPaw(backL, hind, backL.position.x, bodyLift);
+                poseStoatPaw(backR, hind, backR.position.x, bodyLift);
+                head.rotation.x += 0.05 + 0.06 * swing;
+                if (tail) {
+                    tail.rotation.x = 0.12 * swing;
+                    tail.rotation.y = 0.045 * Math.sin(stride / 2);
+                }
+            } else {
+                // Slide the chest toward cover and settle without moving the soles.
+                bodyJoint.position.y = -0.024 * rest;
+                bodyJoint.position.z = 0.03 * rest;
+                for (const leg of [left, right, backL, backR]) {
+                    leg.position.y -= bodyJoint.position.y;
+                    leg.position.z -= bodyJoint.position.z;
+                }
+                head.rotation.x += -0.11 + 0.26 * rest;
+                head.position.y += 0.007 - 0.016 * rest;
+                if (tail) {
+                    tail.rotation.x = 0.18 * rest;
+                    tail.rotation.y = 0.11 * Math.sin(t * 2.2) + 0.42 * rest;
+                }
+            }
+            return;
+        }
         if (backL && backR && earL && earR) {
-            const reach =
-                deer || species === 'WinterReindeer'
-                    ? 0.36
-                    : stoat
-                      ? 0.4
-                      : 0.52;
+            const reach = deer || species === 'WinterReindeer' ? 0.36 : 0.52;
             const walk = reach * swing * (1 - bound);
-            const fold = stoat ? rest : sleep;
-            // The fox folds its legs under itself. The stoat's stub legs
-            // only splay a little, and slide up into its body below.
-            const foldFront = stoat ? 0.2 : 1.1;
-            const foldBack = stoat ? 0.2 : 1.08;
-            left.rotation.x = walk - 0.8 * bound + foldFront * fold;
-            right.rotation.x = -walk - 0.8 * bound + foldFront * fold;
-            backL.rotation.x = -walk + 0.78 * bound - foldBack * fold;
-            backR.rotation.x = walk + 0.78 * bound - foldBack * fold;
+            left.rotation.x = walk - 0.8 * bound + 1.1 * sleep;
+            right.rotation.x = -walk - 0.8 * bound + 1.1 * sleep;
+            backL.rotation.x = -walk + 0.78 * bound - 1.08 * sleep;
+            backR.rotation.x = walk + 0.78 * bound - 1.08 * sleep;
             // A swinging leg shortens vertically. Lower the hips with the
             // planted diagonal pair and tuck the feet before settling. A
             // wide foot's edge dips as it swings: the reindeer's broad
-            // hooves leave little to lower, and the stoat's paws are as
-            // long as its legs, so its hips rise instead.
-            const strideDrop = stoat
-                ? -0.006
-                : species === 'WinterReindeer'
-                  ? 0.005
-                  : 0.012;
+            // hooves leave little to lower.
+            const strideDrop = species === 'WinterReindeer' ? 0.005 : 0.012;
             bodyJoint.position.y -= strideDrop * swing ** 2 * (1 - bound);
-            if (stoat) {
-                // It sinks onto its belly with its paws still on the ground.
-                const tuck = 0.03 * fold;
-                bodyJoint.position.y -= tuck;
-                for (const leg of [left, right, backL, backR])
-                    leg.position.y += 1.1 * tuck;
-            } else {
-                bodyJoint.position.y -= 0.061 * fold ** 2;
-            }
-            const lift = moving ? (stoat ? 0.018 : 0.04) * Math.cos(stride) : 0;
+            bodyJoint.position.y -= 0.061 * sleep ** 2;
+            const lift = moving ? 0.04 * Math.cos(stride) : 0;
             left.position.y += Math.max(0, lift);
             backR.position.y += Math.max(0, lift);
             right.position.y += Math.max(0, -lift);
             backL.position.y += Math.max(0, -lift);
             const twitch = 0.25 * Math.max(0, Math.sin(t * 2.7)) ** 12;
-            const alert = deer ? 0.49 * rest : -0.22 * sleep;
+            const alert = deer ? 0.49 * rest : -0.08 * sleep;
             earL.rotation.z = alert + twitch;
             earR.rotation.z = -alert - 0.1 * Math.sin(t * 2);
             if (tail) tail.rotation.y = 0.11 * Math.sin(t * (moving ? 6 : 2.2));
             if (fox && tail) {
-                // Fold the paws, turn the cheek toward the white brush, then
-                // bring the tip forward around the haunches until it lies
-                // against the outside of the snout.
-                head.position.y -= 0.093 * sleep;
-                head.position.z -= 0.032 * sleep;
+                // Fold the paws and lay the brush low along the flank, its
+                // white tip bent in under the chin. The head turns back to
+                // it and tips the face up, cheek on the brush: the mask then
+                // shows from every side of the garden camera, and the brush
+                // stays below it.
+                head.position.x += 0.01 * sleep;
+                head.position.y -= 0.135 * sleep;
+                head.position.z -= 0.02 * sleep;
                 head.rotation.set(
-                    0.19 * sleep + sniff,
-                    1.37 * sleep + head.rotation.y * (1 - sleep),
-                    0.14 * sleep,
+                    -0.8 * sleep + sniff,
+                    1.45 * sleep + head.rotation.y * (1 - sleep),
+                    0.4 * sleep,
                     'YXZ',
                 );
                 tail.rotation.set(
                     0,
                     -0.84 * sleep + tail.rotation.y * (1 - sleep),
-                    -0.6 * sleep,
+                    -0.68 * sleep,
                     'YXZ',
                 );
-                tail.scale.x += 0.12 * sleep;
+                if (tailTip) tailTip.rotation.y = -0.72 * sleep;
             } else if (deer) {
                 head.rotation.x -= 0.19 * rest;
-            } else if (stoat) {
-                head.rotation.x += moving ? 0.13 : -0.17 + 0.43 * rest;
-                head.position.y += moving ? -0.012 : 0.012 - 0.03 * rest;
-                // Its short tail swings round beside its haunch.
-                if (tail) tail.rotation.y += 0.8 * rest;
             } else {
                 head.rotation.x += rest * (0.62 + 0.09 * Math.sin(t * 6));
                 head.rotation.y *= 1 - rest;

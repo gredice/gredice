@@ -27,7 +27,12 @@ import {
     type WoodpeckerContacts,
 } from './winterFlight';
 import { createWinterRig } from './winterRig';
-import { isWinterDawn, planWinterWalk, walkWinterAnimal } from './winterWalk';
+import {
+    isWinterDawn,
+    planWinterWalk,
+    stoatBound,
+    walkWinterAnimal,
+} from './winterWalk';
 import {
     chooseWinterPerch,
     getWinterSpecies,
@@ -389,7 +394,7 @@ test('the exported penguin stays inside both ends and skims the ice through its 
     }
 });
 
-test('a fox follows supported border cells, curls with its nose beside the brush and stops at a removed step', async () => {
+test('a fox follows supported border cells, curls with its chin on the brush and stops at a removed step', async () => {
     const home = stack(0, 0, 'Block_Snow', 'WinterFox');
     const trail = [
         home,
@@ -428,16 +433,20 @@ test('a fox follows supported border cells, curls with its nose beside the brush
             );
         if (motion.rest === 1) {
             assert.equal(motion.moving, false);
-            const nose = mesh(rig.scene, 'WinterFox_Head').localToWorld(
-                new Vector3(0, 0.016, 0.287),
-            );
-            const tip = mesh(rig.scene, 'WinterFox_Tail').localToWorld(
-                new Vector3(0.38, 0.23, -0.01),
+            // Asleep, the chin lies on the end of the brush and the nose
+            // points up, so the mask shows from every side.
+            const head = mesh(rig.scene, 'WinterFox_Head');
+            const chin = head.localToWorld(new Vector3(0, -0.06, 0.16));
+            const nose = head.localToWorld(new Vector3(0, 0.016, 0.287));
+            const tip = mesh(rig.scene, 'WinterFox_TailTip').localToWorld(
+                new Vector3(0.18, 0.17, 0.084),
             );
             assert.ok(
-                tip.distanceTo(nose) < 0.15,
-                `tip distance ${tip.distanceTo(nose)}`,
+                tip.distanceTo(chin) < 0.08,
+                `tip distance ${tip.distanceTo(chin)}`,
             );
+            const rise = nose.y - head.getWorldPosition(new Vector3()).y;
+            assert.ok(rise > 0.17, `nose rise ${rise}`);
             assert.equal(actor.position.x, 2);
             const bottom = new Box3().setFromObject(actor, true).min.y;
             assert.ok(Math.abs(bottom - 0.4) < 0.012, `bottom ${bottom}`);
@@ -569,6 +578,66 @@ test('a rotated log changes the stoat cover while blocked timber remains out of 
             ?.x,
         4,
     );
+});
+
+test('a stoat bound covers a quarter tile and the paired soles stay planted through a turn', async () => {
+    const home = stack(0, 0, 'Block_Snow', 'WinterStoat');
+    const garden = [
+        home,
+        stack(0, 1, 'Block_Snow'),
+        stack(0, 2, 'Block_Snow'),
+        stack(1, 2, 'Block_Snow'),
+        stack(2, 2, 'Block_Snow', 'WinterSnowBorder'),
+    ];
+    const walk = planWinterWalk('WinterStoat', garden, blocks, home, 0);
+    assert.ok(walk);
+    assert.equal(walk.points.length, 4);
+    const actor = new Group();
+    const rig = createWinterRig(
+        await loadRig('WinterStoat'),
+        'WinterStoat',
+        'winter',
+    );
+    actor.add(rig.scene);
+    const feet = ['LegFL', 'LegFR', 'LegBL', 'LegBR'].map((name) =>
+        mesh(rig.scene, `WinterStoat_${name}`),
+    );
+    const time = stoatBound.lead + 0.4;
+    const first = walkWinterAnimal(actor, walk, time);
+    const start = actor.position.clone();
+    const next = walkWinterAnimal(actor, walk, time + 1 / 6);
+    assert.ok(Math.abs(start.distanceTo(actor.position) - 0.25) < 1e-8);
+    assert.ok(Math.abs(next.stride - first.stride - 2 * Math.PI) < 1e-8);
+    const anchors = feet.map((): Vector3 | undefined => undefined);
+    const end =
+        stoatBound.lead + walk.duration + walk.pause + walk.returnDuration;
+    let plantedFrames = 0;
+    let plantedAtTurn = false;
+    for (let t = stoatBound.lead; t < end; t += 0.002) {
+        const motion = walkWinterAnimal(actor, walk, t);
+        rig.pose(t, motion);
+        const { stoat } = motion;
+        feet.forEach((foot, index) => {
+            const pair = index < 2 ? stoat?.front : stoat?.hind;
+            if (!stoat || !pair || pair.lift > 0 || stoat.distance === 0) {
+                anchors[index] = undefined;
+                return;
+            }
+            const sole = foot.localToWorld(
+                new Vector3(0, -stoatBound.legLength, stoatBound.soleForward),
+            );
+            const anchor = anchors[index];
+            assert.ok(Math.abs(sole.y - actor.position.y) < 1e-8);
+            if (anchor) {
+                assert.ok(sole.distanceTo(anchor) < 1e-8);
+                plantedFrames++;
+                if (!stoat.returning && Math.abs(stoat.distance - 2) < 0.15)
+                    plantedAtTurn = true;
+            }
+            anchors[index] = sole;
+        });
+    }
+    assert.ok(plantedAtTurn && plantedFrames > 100);
 });
 
 test('the dawn visitor approaches from pines and bounds back on the same supported cells', () => {

@@ -57,6 +57,8 @@ const fallbackBounds = {
 
 export type SnowMaterialOptions = {
     bakedTileSpace?: boolean;
+    /** A terrain tile's snow cap rises straight up to meet its neighbours. */
+    terrainOverlay?: boolean;
     instanced?: boolean;
     coverageMultiplier?: number;
     maxThickness?: number;
@@ -99,6 +101,7 @@ export type SnowOverlayProps = SnowMaterialOptions & {
     minCoverage?: number;
     renderOrder?: number;
     overrideSnow?: number;
+    hiddenTerrainSides?: number;
 };
 
 function resolveSnowOverlayActive(options: {
@@ -143,6 +146,7 @@ function resolveColorKey(
 
 export function useSnowMaterial({
     bakedTileSpace = false,
+    terrainOverlay = false,
     instanced = false,
     coverageMultiplier = 1,
     maxThickness = 0.18,
@@ -208,6 +212,7 @@ export function useSnowMaterial({
                 localSnowCoverUniforms,
                 instanced,
                 bakedTileSpace,
+                terrainOverlay,
             );
         const mat = new ShaderMaterial({
             transparent: true,
@@ -215,7 +220,10 @@ export function useSnowMaterial({
             depthWrite: true,
             depthTest: true,
             lights: true,
-            defines: bakedTileSpace ? { SNOW_BAKED_TILE_SPACE: 1 } : {},
+            defines: {
+                ...(bakedTileSpace ? { SNOW_BAKED_TILE_SPACE: 1 } : {}),
+                ...(terrainOverlay ? { SNOW_TERRAIN_OVERLAY: 1 } : {}),
+            },
             uniforms: UniformsUtils.merge([
                 UniformsLib.common,
                 UniformsLib.lights,
@@ -234,6 +242,7 @@ export function useSnowMaterial({
         return mat;
     }, [
         bakedTileSpace,
+        terrainOverlay,
         coverageMultiplier,
         instanced,
         localSnowCoverUniforms,
@@ -329,13 +338,18 @@ export function SnowOverlay({
 
 function SnowOverlayMesh({
     geometry,
+    hiddenTerrainSides = 0,
     renderOrder,
     overrideSnow,
     ...options
 }: SnowOverlayProps) {
     const overlayGeometry = useMemo(
-        () => createSnowOverlayGeometry(geometry),
-        [geometry],
+        () =>
+            createSnowOverlayGeometry(
+                geometry,
+                options.terrainOverlay ? hiddenTerrainSides : undefined,
+            ),
+        [geometry, hiddenTerrainSides, options.terrainOverlay],
     );
     useAutumnPropWindOverlayGeometry(overlayGeometry);
     const bounds = useMemo(() => {

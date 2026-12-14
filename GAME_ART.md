@@ -1381,7 +1381,9 @@ afterwards: each must give a byte-identical GLB.
   pivot. `<Name>_Body` is the root; `_Head`, the legs (`_LegFL`, `_LegFR`,
   and `_LegBL`, `_LegBR` on the four walkers), `_WingL`, `_WingR` and
   `_Tail` are its children; `_EarL`, `_EarR`, `_EyeL` and `_EyeR` are the
-  head's; each `_GlintL` or `_GlintR` is its eye's only child. A blink
+  head's; each `_GlintL` or `_GlintR` is its eye's only child. The fox
+  alone has `WinterFox_TailTip`, the white brush tip, as its tail's only
+  child, so the sleeping fox can tuck the tip under its chin. A blink
   squashes the eye nodes, the glints with them, and hides the glints while
   the eyes are shut. Each animal's module (`party_animals/winterfox.py` and
   so on) builds the whole rig in an empty file (`FROM_SCRATCH`);

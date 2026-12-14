@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "0cfdea25797e68ca027b4091d78b6fdf70be16c825390f6fbd03d8a66c1534b8"
+      "sha256": "fcaf09fd0045fdda751ab80874e105eaaf51263b537b3d98b71daf75ffe53f9b"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "c068bf2e97c3c7b10a8c08add3d4e37e416d557d078b3d0581d1125aa014c1f6"
+      "sha256": "f06ccc5a16c65c72a98fcb28ef71381bfbf67a83f9cf1b6a84dd6b948aeed4dd"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979"
+      "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -454,7 +454,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "a36b03e7cf9515afc58b2e81786c0f05b901d803ff5c68fcf8b786961a172ac3"
+      "sha256": "4ee2fb111d45938c4f672011338a29f741a7fc74942b850475a52aafe0659aac"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
@@ -514,11 +514,11 @@
     },
     {
       "path": "packages/game/src/snow/SnowOverlay.tsx",
-      "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
+      "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
     },
     {
       "path": "packages/game/src/snow/snowPresets.ts",
-      "sha256": "8364a05ace4565db7e417ca5d3c8ea7d319a5b5d3e9dd114692a0e17b92c0ea3"
+      "sha256": "04080ffd5ffd096ee4978b407a26b8264f5434b1b32813ecce5e6a25d06a6721"
     },
     {
       "path": "packages/game/src/spatial/useCameraFrame.ts",
