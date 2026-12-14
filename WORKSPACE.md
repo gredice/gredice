@@ -206,8 +206,13 @@ flag settings. The switches only affect this runtime.
 
 Let the scene settle, then repeat the same pan, rotation and zoom. Compare
 frame times and draw calls in the Debug HUD. The Meadow row counts the
-clumps and triangles submitted for visible chunks, including the parts
-outside the viewport. Repeat at `quality=medium` to test the lighter mesh.
+clumps and triangles submitted to the renderer. In the WebGL overview
+on High, when the shorter side is at most 640 CSS pixels, nearby chunks
+share a draw and the renderer skips grass and solid details on tiles
+entirely outside the view. Bounds include space for wind and tall plants.
+Zoom in and back out to check that the counts fall and recover. The
+original placements and blade density stay the same at each zoom.
+Repeat at `quality=medium` to test the lighter mesh with chunk culling.
 
 #### Garden flags managed in Vercel
 
