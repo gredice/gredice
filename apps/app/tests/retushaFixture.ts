@@ -11,9 +11,13 @@ export async function retushaFixture(page: Page) {
             body: '<!doctype html><body>Retusha</body>',
         }),
     );
-    const frame = page.locator('iframe[title="Retusha photo editor"]');
+    const frame = page.locator(
+        'iframe[title="Retusha – uređivač fotografija"]',
+    );
     return async () => {
         await expect(frame).toBeVisible();
+        await expect(frame).toHaveAttribute('lang', 'hr');
+        await expect(frame).toHaveAttribute('src', /[&#]locale=hr(?:&|$)/);
         await expect
             .poll(() => frame.boundingBox())
             .toEqual({

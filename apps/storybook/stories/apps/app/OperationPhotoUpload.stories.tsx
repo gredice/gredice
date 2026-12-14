@@ -57,7 +57,7 @@ export const EditingPhoto: Story = {
         const dialog = await within(
             canvasElement.ownerDocument.body,
         ).findByRole('dialog', { name: 'Uredi sliku gredica.jpg' });
-        await within(dialog).findByTitle('Retusha photo editor');
+        await within(dialog).findByTitle('Retusha – uređivač fotografija');
     },
 };
 
