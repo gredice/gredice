@@ -6,17 +6,17 @@ A review of the 43 winter models (35 props and terrain pieces, 8 animals) agains
 
 ## Fix status
 
-Six causes in the generator and runtime explain most of the per-model defects. This branch fixes them and the shadow bug. The per-model corrections in [Findings by model](./winter-collection-2026-review-findings.md) remain open; re-judge each model after these fixes, since many of its listed defects come from the causes below.
+Six causes in the generator and runtime explain most of the per-model defects. Branch `fix/winter-model-review` fixes them and the shadow bug, and rebuilds all 43 models with Blender 5.3. The per-model corrections in [Findings by model](./winter-collection-2026-review-findings.md) remain open; re-judge each model against the new covers, since many of its listed defects came from the causes below.
 
 | Cause | Where (at review) | Status |
 | --- | --- | --- |
-| Orange renders salmon pink | `screen_to_albedo` (`assets/scripts/party_style.py:83`) cannot reach `carrot_orange` `#ff8a1c` at gain 3.2 and clips it to `#fd8a88` | In progress |
-| One satin finish for everything | `Model.save()` writes one material at roughness 0.55 (`assets/scripts/generate-winter.py:177`) | In progress |
-| Colour alias table | `ALIASES` (`generate-winter.py:62`) paints sawn timber with bark, snow and paint with ground frost, "black" with ink violet and "pink" with blossom pink | In progress |
-| Cylinder and ball helpers | `Model.rod()` bevels without a round profile and uses 10 sides; `Model.ball()` uses an 80-triangle icosphere below radius 0.195 (`generate-winter.py:108-144`) | In progress |
-| Lying snow almost off | `winterSnow` is 0.018 thick at 0.35 coverage (`packages/game/src/entities/WinterCollection.tsx:19`) | In progress |
-| Animals built outside the animal kit | All eight come from two templates in `assets/scripts/party_animals/winter.py`, not `party-animals.py` and its checks | In progress |
-| Stale sun shadow (bug) | `createWinterRig` turns shadow casting on for every mesh (`packages/game/src/entities/winterRig.ts:29`); the shadow map refreshes only on events, so a walking fox or stoat leaves its shadow on the home tile | In progress |
+| Orange renders salmon pink | `screen_to_albedo` (`assets/scripts/party_style.py:83`) cannot reach `carrot_orange` `#ff8a1c` at gain 3.2 and clips it to `#fd8a88` | Fixed: a role out of reach keeps its hue and drops to the brightest reachable value (`reachable_screen`). Carrot orange shows `#ef821a`; water, petal yellow and its shade move too. All other roles are unchanged. |
+| One satin finish for everything | `Model.save()` writes one material at roughness 0.55 (`assets/scripts/generate-winter.py:177`) | Fixed: each part takes its role's finish, and a prop gets one mesh per finish (`_Model` satin, `_Gloss`, `_Wet`, `_Matte`). A finish under 6% of the surface joins the nearest one. `entities/winterPropParts.ts` gives each finish its snow. |
+| Colour alias table | `ALIASES` (`generate-winter.py:62`) paints sawn timber with bark, snow and paint with ground frost, "black" with ink violet and "pink" with blossom pink | Fixed: `ALIASES` is gone, every part names a role, and an unknown role stops the build. |
+| Cylinder and ball helpers | `Model.rod()` bevels without a round profile and uses 10 sides; `Model.ball()` uses an 80-triangle icosphere below radius 0.195 (`generate-winter.py:108-144`) | Fixed: `rod()` picks its sides from the silhouette at zoom 200 and bevels with a round profile; `ball()` uses a UV sphere sized to the part, with poles along narrow petals and flames. |
+| Lying snow almost off | `winterSnow` is 0.018 thick at 0.35 coverage (`packages/game/src/entities/WinterCollection.tsx:19`) | Fixed: snow follows the finish (`snowPresets.winterSatin`, `winterGloss`, `winterIce`, `winterTrack`; matte uses `giftBox`). The lantern, wreath, cliff and gate follow. |
+| Animals built outside the animal kit | All eight come from two templates in `assets/scripts/party_animals/winter.py`, not `party-animals.py` and its checks | Fixed: each animal has its own `FROM_SCRATCH` module (`party_animals/winterfox.py` and so on) built through `party-animals.py`, with kit eyes and glint nodes, blush, flat markings and per-species feet. The runner checks pass in all 76 poses. |
+| Stale sun shadow (bug) | `createWinterRig` turns shadow casting on for every mesh (`packages/game/src/entities/winterRig.ts:29`); the shadow map refreshes only on events, so a walking fox or stoat leaves its shadow on the home tile | Fixed: winter animals use `configureActorMeshShadows`, like the other animals, and cast only the grounding shadow that follows them. |
 
 ## Verdicts
 
@@ -104,14 +104,15 @@ Not checked:
 
 - The captures are software-rendered; there was no GPU or physical phone run.
 - The stale shadow was seen in the test fixture and traced in code, not reproduced in the full game.
-- Triangle-cap overruns (robin, stoat, woodpecker, roe deer, reindeer) assume size classes the guide does not name for winter species.
+- Triangle budgets assume size classes the guide does not name for winter species. After the rebuild, only the stoat is over its budget (2,118 of 2,000; cap 2,300).
 
 The renders and audit lived in a temporary folder and are not kept. To re-create a view, open the model in `/debug/winter/models` or render its `.blend` from the game camera.
 
 ## Continue
 
-1. After the source fixes land, regenerate the covers and picker images and look at each "fix" model again; drop the findings the fixes cleared.
-2. Rebuild the stoat; restyle the fox, reindeer and woodpecker on the animal kit.
-3. Fix the runtime bugs: one size per species, the hidden bird's pointer hits and the pickup anchor.
-4. Work through the props by verdict, restyles first.
-5. Correct the catalogue text and decide whether winter pickers should use the isometric covers.
+1. The covers and picker images are regenerated. Look at each model again and drop the findings the source fixes cleared.
+2. Judge the eight rebuilt animals. Known leftovers: the fox's cheek decals still join the muzzle; the owl's chest flecks read as three large dots; hooves, beaks and antlers share the coat material; the stoat is 118 triangles over its budget.
+3. Find the thin dark line along the front edge of lake ice, which appeared with the new finishes.
+4. Fix the runtime bugs: one size per species, the hidden bird's pointer hits and the pickup anchor.
+5. Work through the props by verdict, restyles first. Magic ice got only its colour fix; its night glow, turquoise and aurora are still open.
+6. Correct the catalogue text and decide whether winter pickers should use the isometric covers.
