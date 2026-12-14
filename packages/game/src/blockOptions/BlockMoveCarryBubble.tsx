@@ -14,6 +14,7 @@ import {
     blockOptionsBubblePopClassName,
 } from './BlockOptionsArt';
 import {
+    blockEditingAnchorOffsetY,
     findBlockEditingTarget,
     getBlockEditingAnchor,
 } from './blockEditingTarget';
@@ -56,13 +57,15 @@ export function BlockMoveCarryBubble() {
         () => (target ? getBlockEditingAnchor(blockData, target) : null),
         [blockData, target],
     );
-    const position = useMemo<[number, number, number] | null>(
-        () =>
-            anchor
-                ? [anchor[0] + relativeX, anchor[1], anchor[2] + relativeZ]
-                : null,
-        [anchor, relativeX, relativeZ],
-    );
+    const position = useMemo<[number, number, number] | null>(() => {
+        if (carry?.visualAnchor) {
+            const { x, topY, z } = carry.visualAnchor;
+            return [x, topY + blockEditingAnchorOffsetY, z];
+        }
+        return anchor
+            ? [anchor[0] + relativeX, anchor[1], anchor[2] + relativeZ]
+            : null;
+    }, [anchor, carry?.visualAnchor, relativeX, relativeZ]);
 
     useEffect(() => {
         if (position) {

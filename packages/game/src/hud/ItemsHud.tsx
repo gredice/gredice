@@ -6,7 +6,6 @@ import { autumnGrassNames } from '@gredice/js/autumnGrasses';
 import { autumnLeafPileNames } from '@gredice/js/autumnLeafPiles';
 import { autumnShrub } from '@gredice/js/autumnShrub';
 import { birdFeeder } from '@gredice/js/birdFeeder';
-import { getBlockImageUrl as getSharedBlockImageUrl } from '@gredice/js/blocks';
 import { chestnutRoastingCart } from '@gredice/js/chestnutRoastingCart';
 import {
     type HorseAppearanceVariant,
@@ -124,24 +123,12 @@ type HudItem = HudItemEntity | HudItemPicker | { type: 'separator' };
 const pickerThumbnailSize = 56;
 const entityThumbnailSize = 64;
 
-// Winter previews ship with the sandbox before they appear on the public site.
-function getPickerImageUrl(name: string) {
-    if (getWinterPreview(name)) {
-        return (
-            getSharedBlockImageUrl(name, {
-                baseUrl: '/assets/blocks/top-down',
-            }) ?? ''
-        );
-    }
-    return getBlockImageUrl(name);
-}
-
 function getHudImagePreloads(hudItems: HudItem[]) {
     return hudItems.flatMap<HudImagePreload>((item) => {
         if (item.type === 'entity') {
             return [
                 {
-                    src: getPickerImageUrl(item.name),
+                    src: getBlockImageUrl(item.name),
                     width: entityThumbnailSize,
                     height: entityThumbnailSize,
                 },
@@ -1042,7 +1029,7 @@ function getDecorationItemsWithSandboxExtras({
     const itemsWithWinter = addItemsToNestedPicker({
         hudItems: itemsWithGiftBoxes,
         label: 'Zima',
-        imageSrc: getPickerImageUrl('WinterSled'),
+        imageSrc: getBlockImageUrl('WinterSled'),
         extraItems: winterItems,
     });
 
@@ -1567,7 +1554,7 @@ export function EntityItem({
                             onPointerDown={handleSocketPointerDown}
                         >
                             <Image
-                                src={getPickerImageUrl(name)}
+                                src={getBlockImageUrl(name)}
                                 alt={displayLabel}
                                 className="size-[58px] md:size-[54px]"
                                 draggable={false}
@@ -1580,7 +1567,7 @@ export function EntityItem({
                     <Stack>
                         <Row spacing={isHorse ? 2 : 4} alignItems="start">
                             <Image
-                                src={getPickerImageUrl(name)}
+                                src={getBlockImageUrl(name)}
                                 alt={displayLabel}
                                 width={96}
                                 height={96}

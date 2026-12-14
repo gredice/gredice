@@ -2335,10 +2335,12 @@ test('winter previews appear once inside the local sandbox picker', async ({
             exact: true,
         });
         await expect(button).toHaveCount(1);
-        const src = await button.locator('img').getAttribute('src');
-        expect(decodeURIComponent(src ?? '')).toContain(
-            `/assets/blocks/top-down/${name}.webp`,
+        // The same isometric cover every other item shows.
+        const src = decodeURIComponent(
+            (await button.locator('img').getAttribute('src')) ?? '',
         );
+        expect(src).toContain(`/assets/blocks/${name}.webp`);
+        expect(src).not.toContain('/top-down/');
     }
 });
 

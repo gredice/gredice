@@ -240,7 +240,7 @@ const staticContactShadowProfiles: Readonly<
     WinterSnowdrops: [round(0.33, 0.25)],
     WinterSnowFort: [box(0.37, 0.21)],
     WinterSnowHare: [round(0.21)],
-    WinterWheat: pot(0.22),
+    WinterWheat: pot(0.2),
     WinterWheelbarrow: [box(0.82, 0.3, { strength: 0.85 })],
     WoodenBench: [box(0.5, 0.15, { strength: 0.8 })],
     WoodenHandLantern: [round(0.16)],
@@ -430,10 +430,7 @@ function receiverSnow(
  * 0.22), `StoneWalkway`, `WoodenWalkway` and `MulchPatch`. A zero lift there
  * becomes 0.003.
  */
-const winterSurfaceSnow = receiverSnow(
-    { maxThickness: 0.018, coverageMultiplier: 0.35 },
-    0.003,
-);
+const winterTrackSnow = receiverSnow(snowPresets.winterTrack, 0.003);
 const contactShadowReceiverSnowByName: Readonly<
     Record<string, ContactShadowReceiverSnow>
 > = {
@@ -474,9 +471,9 @@ const contactShadowReceiverSnowByName: Readonly<
     WinterLakeIce: receiverSnow({ maxThickness: 0 }, 0),
     WinterMagicIce: receiverSnow({ maxThickness: 0 }, 0),
     WinterCliff: receiverSnow(snowPresets.snow, 0.003),
-    WinterSledTrack: winterSurfaceSnow,
-    WinterSledTrackCurve: winterSurfaceSnow,
-    WinterSteppingStones: winterSurfaceSnow,
+    WinterSledTrack: winterTrackSnow,
+    WinterSledTrackCurve: winterTrackSnow,
+    WinterSteppingStones: receiverSnow(snowPresets.winterSatin, 0.003),
 };
 
 /** The snow a blob lying on `name` has to rise above. */

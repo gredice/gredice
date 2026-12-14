@@ -49,7 +49,7 @@ export const winterCollection = [
     preview(
         'WinterSled',
         'Drvene sanjke',
-        0.39,
+        0.37,
         'Drvene letvice, crveni klizači i složena plava deka.',
     ),
     preview(
@@ -67,25 +67,25 @@ export const winterCollection = [
     preview(
         'WinterSkis',
         'Skije na stalku',
-        1.26,
+        1.25,
         'Plave skije naslonjene na drveni stalak.',
     ),
     preview(
         'WinterSnowballs',
         'Hrpa gruda',
-        0.52,
+        0.48,
         'Snježne grude složene uz prevrnutu kanticu.',
     ),
     preview(
         'WinterHollyPot',
         'Božikovina u tegli',
-        0.7,
+        0.69,
         'Božikovina s crvenim bobicama u glinenoj tegli.',
     ),
     preview(
         'WinterSnowdrops',
         'Visibabe',
-        0.58,
+        0.5,
         'Bijele visibabe proviruju iz snijega.',
     ),
     preview(
@@ -97,21 +97,23 @@ export const winterCollection = [
     preview(
         'WinterBerryShrub',
         'Grm sa zimskim bobicama',
-        0.86,
+        0.76,
         'Gole grančice s narančastim bobicama.',
     ),
     preview(
         'WinterWheelbarrow',
         'Vrtna kolica s grančicama',
-        1.06,
+        0.9,
         'Kolica s grančicama jele, češerima i klupkom špage. Postavi ih na dva susjedna polja iste visine.',
     ),
     preview(
         'WinterIceLantern',
         'Ledeni fenjer',
-        0.51,
+        0.5,
         'Svijeća u ledenom fenjeru.',
     ),
+    // Walkways keep the 0.1 metadata height that walkwayPlacement.ts corrects
+    // against; the slabs themselves are 0.08 tall.
     preview(
         'WinterSteppingStones',
         'Ledena staza',
@@ -121,33 +123,33 @@ export const winterCollection = [
     preview(
         'WinterSkates',
         'Klizaljke na panju',
-        0.62,
+        0.61,
         'Bijele klizaljke s crvenim vezicama.',
     ),
     preview('WinterIceSwan', 'Ledeni labud', 0.72, 'Labud isklesan od leda.'),
     preview(
         'WinterSnowBorder',
         'Snježni rubnjak',
-        0.25,
+        0.2,
         'Nizak nanos snijega za rub gredice.',
     ),
     preview(
         'WinterSnowBorderCurve',
         'Snježni rubnjak u zavoju',
-        0.25,
+        0.2,
         'Zavoj od snijega uz puteljak ili gredicu.',
     ),
     preview(
         'WinterFir',
         'Okićena jela u tegli',
-        1.17,
-        'Mala jela sa zlatnom zvijezdom u plavoj tegli.',
+        1.16,
+        'Mala jela sa zlatnom zvijezdom i kuglicama u plavoj tegli.',
     ),
     preview(
         'WinterWheat',
         'Božićna pšenica',
-        0.72,
-        'Zelena pšenica povezana trobojnom vrpcom.',
+        0.59,
+        'Zelena pšenica povezana trobojnom vrpcom, s jabukom u sredini.',
     ),
     preview(
         'WinterAdventWreath',
@@ -158,7 +160,7 @@ export const winterCollection = [
     preview(
         'WinterGate',
         'Zimska vrtna vrata',
-        0.78,
+        0.66,
         'Drvena vrata s vijencem od grančica i zvončićima.',
     ),
     preview(
@@ -249,48 +251,48 @@ export const winterCollection = [
         'WinterHollowTree',
         'Stablo s dupljom',
         1.32,
-        'Stablo sa širokom granom i dupljom.',
+        'Stablo s kratkom granom i dupljom.',
     ),
     preview(
         'WinterFox',
         'Lisica',
-        0.68,
+        0.46,
         'Lisica ostavlja otiske šapa u snijegu i sklupča se uz rub vrta.',
     ),
     preview(
         'WinterRobin',
         'Crvendać',
-        0.4,
+        0.27,
         'Ptičica narančastih prsa rado slijeće na hranilicu i božikovinu.',
     ),
     preview(
         'WinterOwl',
         'Šumska sova',
-        0.68,
+        0.36,
         'U sumrak potraži sovu na grani stabla s dupljom.',
     ),
     preview(
         'WinterRoeDeer',
         'Srna',
-        0.89,
+        0.84,
         'Ostavi slobodan prolaz uz borove za jutarnji posjet srne.',
     ),
     preview(
         'WinterStoat',
         'Hermelin',
-        0.49,
+        0.22,
         'Hermelin zimi pobijeli, a vrh repa ostaje taman. Voli se skrivati uz nanose snijega i palo deblo.',
     ),
     preview(
         'WinterWoodpecker',
         'Veliki djetlić',
-        0.56,
+        0.29,
         'Djetlić crvene kape skakuće po deblu i kucka kljunom po kori.',
     ),
     preview(
         'WinterReindeer',
         'Sob',
-        1.08,
+        1.22,
         'Znatiželjni sob sa zvoncem na ogrlici njuška poklone.',
     ),
     preview(

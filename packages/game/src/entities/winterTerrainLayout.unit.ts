@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Vector3 } from 'three';
+import { BoxGeometry, Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import { resolveTerrainRimPlacements } from './terrainRim/terrainRimPlacements';
 import {
     createWinterShoreGeometry,
+    getSnowTileHiddenSides,
     getWinterTerrainLayout,
+    hideSnowTileSides,
     icicleScale,
+    winterShoreProfile,
+    winterTileHeight,
 } from './winterTerrainLayout';
 
 const data = getLocalSandboxBlockData();
@@ -26,6 +30,26 @@ const south = cell(0, 1, 'WinterLakeIce');
 const diagonal = cell(1, 1, 'WinterLakeIce');
 const at = (garden: ReturnType<typeof cell>[], tile = origin, rotation = 0) =>
     getWinterTerrainLayout(garden, data, tile.position, 0, rotation);
+
+test('flat snow erases buried walls and preserves walls next to lower or sloped ground', () => {
+    const tile = cell(0, 0, 'Block_Snow', 'Block_Snow');
+    const east = cell(1, 0, 'Block_Snow', 'Block_Snow');
+    const north = cell(0, -1, 'Block_Snow');
+    const west = cell(-1, 0, 'Block_Snow', 'WinterSledTrack_Angle');
+    const south = cell(0, 1, 'Block_Snow', 'WinterSledTrack_Angle');
+    const garden = [tile, east, north, west, south];
+    const hidden = getSnowTileHiddenSides(garden, data, tile.position, 0.4);
+    assert.equal(hidden, 0b0101);
+    // The full ramp crest hides the west wall; the slanted south side
+    // reveals part of its wall. The lower north tile reveals the upper wall.
+    const source = new BoxGeometry(1, 0.4, 1);
+    const exposed = hideSnowTileSides(source, hidden);
+    assert.equal(exposed.index?.count, 24);
+    assert.equal(hideSnowTileSides(source, hidden), exposed);
+    assert.equal(hideSnowTileSides(source, 0), source);
+    assert.equal(source.index?.count, 36);
+    source.dispose();
+});
 
 test('pond banks follow equal-height mixed ice, including bridge edits and holes', () => {
     assert.equal(at([origin, diagonal]).shore, 15);
@@ -48,17 +72,38 @@ test('pond banks follow equal-height mixed ice, including bridge edits and holes
     assert.equal(at([...island, origin], east).shore, 1);
 });
 
-test('each rotated shore has two upward-facing triangles per exposed edge', () => {
+test('each rotated shore rims its exposed edges with a low rounded bank', () => {
+    const strips = winterShoreProfile.length - 1;
     for (let turn = 0; turn < 4; turn++) {
         const { shore } = at([origin, east], origin, turn);
         assert.equal(shore & (1 << ((4 - turn) % 4)), 0);
         const geometry = createWinterShoreGeometry(shore);
-        assert.equal(geometry.index?.count, 18);
+        assert.equal(geometry.index?.count, 3 * strips * 6);
+        const positions = geometry.getAttribute('position');
         const normals = geometry.getAttribute('normal');
-        for (let i = 0; i < normals.count; i++)
-            assert.equal(normals.getY(i), 1);
+        let crest = 0;
+        for (let i = 0; i < positions.count; i++) {
+            crest = Math.max(crest, positions.getY(i) - winterTileHeight);
+            assert.ok(Math.abs(positions.getX(i)) <= 0.502);
+            assert.ok(Math.abs(positions.getZ(i)) <= 0.502);
+            // Faces up on the ice and out over the edge, never down.
+            assert.ok(normals.getY(i) > -1e-6);
+            if (positions.getY(i) > winterTileHeight)
+                assert.ok(normals.getY(i) > 0.5);
+        }
+        assert.ok(crest > 0.008 && crest < 0.015);
         geometry.dispose();
     }
+    // Two banks meet on the diagonal of an outside corner and end square
+    // against a neighbouring tile of ice.
+    const corner = createWinterShoreGeometry(0b0011).getAttribute('position');
+    const ends = new Set<string>();
+    for (let i = 0; i < corner.count; i++) {
+        const [x, z] = [corner.getX(i), corner.getZ(i)];
+        if (Math.abs(Math.abs(x) - Math.abs(z)) < 1e-6) ends.add('diagonal');
+        if (Math.abs(z) === 0.5 || Math.abs(x) === 0.5) ends.add('square');
+    }
+    assert.deepEqual([...ends].sort(), ['diagonal', 'square']);
 });
 
 test('snow caps and cliffs share a top and clip icicles above a lower ledge', () => {

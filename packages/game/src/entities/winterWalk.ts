@@ -43,6 +43,32 @@ export type WinterWalk = {
     returnDuration: number;
 };
 
+// The GLB has 0.083-unit legs with a 0.032 × 0.041 contact patch on each
+// sole. A third of a 0.25-unit bound sweeps a leg from about +30° to -30°.
+export const stoatBound = {
+    stride: 0.25,
+    stance: 0.33,
+    speed: 1.5,
+    lead: 0.65,
+    pause: 2.2,
+    pawSpacing: 0.066,
+    soleForward: 0.012,
+    legLength: 0.083,
+    front: 0.045,
+    hind: -0.132,
+};
+
+const stoatRamp = stoatBound.stride / stoatBound.speed;
+
+export function stoatStanceCenter(index: number, front: boolean) {
+    return (index + (front ? 0.25 : 0.75)) * stoatBound.stride;
+}
+
+// Fade into and out of the run during the half-flight before and after the
+// first and last contacts. A planted pair always has full stance strength.
+const stoatRunBlend =
+    stoatStanceCenter(0, true) - (stoatBound.stance * stoatBound.stride) / 2;
+
 // Only level, fully supported cells are eligible. Use the same footprint and
 // gate rules as other animals, including the rotated second half of a log.
 export function planWinterWalk(
@@ -65,16 +91,24 @@ export function planWinterWalk(
     const owner = home?.blocks.at(-1);
     if (home && (!owner || owner.name !== species || owner.id === lifted))
         return;
+    const coordinateFoxes = !home || species === 'WinterFox';
+    const foxIds = coordinateFoxes
+        ? stacks.flatMap((stack) => {
+              const fox = stack.blocks.at(-1);
+              return fox?.name === 'WinterFox' ? [fox.id] : [];
+          })
+        : [];
     const blocked = new Set(
         createAnimalBlockedCells(stacks, {
             blockData: data,
-            ignoredBlockIds: owner ? [owner.id] : [],
+            ignoredBlockIds: owner ? [...foxIds, owner.id] : foxIds,
             blockWater: true,
         }).map(({ x, z }) => key(x, z)),
     );
     const ground = new Map<string, Vector3>();
     const targets: Target[] = [];
     const occupied = new Set<string>();
+    const foxes: { id: string; start: Vector3; rotation: number }[] = [];
     const patrols: {
         species: WinterSpecies;
         start: Vector3;
@@ -85,15 +119,24 @@ export function planWinterWalk(
         const { x, z } = stack.position;
         const top = stack.blocks.at(-1);
         if (!top || stack.blocks.some((block) => block.id === lifted)) continue;
-        occupied.add(key(x, z));
+        const cellKey = key(x, z);
+        occupied.add(cellKey);
+        const support = stack.blocks.at(-2);
+        if (coordinateFoxes && top.name === 'WinterFox') {
+            if (support && flat(support.name) && !blocked.has(cellKey))
+                foxes.push({
+                    id: top.id,
+                    start: new Vector3(x, getStackHeight(data, stack, top), z),
+                    rotation: top.rotation,
+                });
+            // Each fox owns its home even when it has left on its patrol.
+            continue;
+        }
         if (!home) {
             // Visitors must leave travel lanes free for placed animals.
-            if (isWinterIce(top.name)) ice.push(key(x, z));
-            const support = stack.blocks.at(-2);
+            if (isWinterIce(top.name)) ice.push(cellKey);
             if (
-                (top.name === 'WinterFox' ||
-                    top.name === 'WinterStoat' ||
-                    top.name === 'WinterReindeer') &&
+                (top.name === 'WinterStoat' || top.name === 'WinterReindeer') &&
                 support &&
                 flat(support.name)
             ) {
@@ -104,11 +147,11 @@ export function planWinterWalk(
                 });
             }
         }
-        const cell = top.id === owner?.id ? stack.blocks.at(-2) : top;
+        const cell = top.id === owner?.id ? support : top;
         if (!cell) continue;
-        if (flat(cell.name) && !blocked.has(key(x, z))) {
+        if (flat(cell.name) && !blocked.has(cellKey)) {
             ground.set(
-                key(x, z),
+                cellKey,
                 new Vector3(
                     x,
                     getStackHeight(
@@ -143,6 +186,20 @@ export function planWinterWalk(
             });
     }
     const terrain = { ground, targets, occupied };
+    // Reserve whole routes in the same order for every actor. This keeps
+    // opposite patrols apart regardless of their individual launch times.
+    foxes.sort((a, b) => a.id.localeCompare(b.id));
+    for (const fox of foxes) {
+        const route = findWinterWalk(
+            'WinterFox',
+            terrain,
+            fox.start,
+            fox.rotation,
+        );
+        if (owner?.id === fox.id) return route;
+        for (const point of route?.points ?? [])
+            ground.delete(key(point.x, point.z));
+    }
     if (home) {
         const start = ground.get(key(home.position.x, home.position.z));
         if (!start) return;
@@ -230,7 +287,17 @@ function findWinterWalk(
             lookAt = target || undefined;
             score = weight;
         }
-        if (distance >= (!home ? 3 : species === 'WinterFox' ? 6 : 8)) continue;
+        if (
+            distance >=
+            (!home
+                ? 3
+                : species === 'WinterStoat'
+                  ? 4
+                  : species === 'WinterFox'
+                    ? 6
+                    : 8)
+        )
+            continue;
         for (let i = 0; i < 4; i++) {
             const [dx, dz] = directions[(i + rotation + 4) % 4];
             const cell = key(point.x + dx, point.z + dz);
@@ -253,12 +320,22 @@ function findWinterWalk(
         : previous
           ? Math.atan2(end.x - previous.x, end.z - previous.z)
           : heading;
-    const speed =
-        species === 'WinterStoat'
-            ? 2.8
-            : species === 'WinterRoeDeer'
-              ? 0.78
-              : 0.93;
+    if (species === 'WinterStoat') {
+        const duration =
+            best.distance > 0
+                ? best.distance / stoatBound.speed + stoatRamp
+                : 0;
+        return {
+            species,
+            points,
+            heading,
+            look,
+            pause: stoatBound.pause,
+            duration,
+            returnDuration: duration,
+        };
+    }
+    const speed = species === 'WinterRoeDeer' ? 0.78 : 0.93;
     return {
         species,
         points,
@@ -275,13 +352,219 @@ export function blendYaw(from: number, to: number, amount: number) {
     return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * amount;
 }
 
-export function walkWinterAnimal(actor: Group, walk: WinterWalk, age: number) {
+function sampleStoatRoute(
+    walk: WinterWalk,
+    returning: boolean,
+    distance: number,
+) {
+    const count = walk.points.length - 1;
+    const point = (index: number) =>
+        walk.points[returning ? count - index : index];
+    if (count === 0) {
+        const { x, y, z } = point(0);
+        return { x, y, z, yaw: walk.look };
+    }
+    const progress = MathUtils.clamp(distance, 0, count);
+    const index = Math.min(count - 1, Math.floor(progress));
+    const offset = progress - index;
+    const start = point(index);
+    const end = point(index + 1);
+    const turn = (i: number) =>
+        Math.atan2(point(i + 1).x - point(i).x, point(i + 1).z - point(i).z);
+    let yaw = turn(index);
+    if (offset < 0.24 && index > 0)
+        yaw = blendYaw(
+            turn(index - 1),
+            yaw,
+            MathUtils.smoothstep(offset, -0.24, 0.24),
+        );
+    if (offset > 0.76 && index < count - 1)
+        yaw = blendYaw(
+            yaw,
+            turn(index + 1),
+            MathUtils.smoothstep(offset, 0.76, 1.24),
+        );
+    return {
+        x: MathUtils.lerp(start.x, end.x, offset),
+        y: start.y,
+        z: MathUtils.lerp(start.z, end.z, offset),
+        yaw,
+    };
+}
+
+export function stoatPawPair(
+    walk: WinterWalk,
+    returning: boolean,
+    center: number,
+    front: boolean,
+) {
+    const route = sampleStoatRoute(walk, returning, center);
+    const forward =
+        (front ? stoatBound.front : stoatBound.hind) + stoatBound.soleForward;
+    route.x += forward * Math.sin(route.yaw);
+    route.z += forward * Math.cos(route.yaw);
+    return route;
+}
+
+function stoatPairPose(
+    walk: WinterWalk,
+    returning: boolean,
+    distance: number,
+    route: ReturnType<typeof sampleStoatRoute>,
+    front: boolean,
+    strength: number,
+) {
+    const first = stoatStanceCenter(0, front);
+    const halfStance = stoatBound.stance / 2;
+    // The pair is held at the same world point for the whole stance. Swing
+    // between this print and the next one, including through route turns.
+    const cycle = (distance - first) / stoatBound.stride + halfStance;
+    const center = stoatStanceCenter(Math.floor(cycle), front);
+    const phase = cycle - Math.floor(cycle);
+    const swing = Math.max(
+        0,
+        (phase - stoatBound.stance) / (1 - stoatBound.stance),
+    );
+    const arc = Math.sin(Math.PI * swing) ** 2;
+    const anchor = stoatPawPair(walk, returning, center, front);
+    if (swing > 0) {
+        const next = stoatPawPair(
+            walk,
+            returning,
+            center + stoatBound.stride,
+            front,
+        );
+        const forward = MathUtils.smoothstep(swing, 0, 1);
+        anchor.x = MathUtils.lerp(anchor.x, next.x, forward);
+        anchor.z = MathUtils.lerp(anchor.z, next.z, forward);
+        anchor.yaw = blendYaw(anchor.yaw, next.yaw, forward);
+    }
+    const dx = anchor.x - route.x;
+    const dz = anchor.z - route.z;
+    const sine = Math.sin(route.yaw);
+    const cosine = Math.cos(route.yaw);
+    const restForward =
+        (front ? stoatBound.front : stoatBound.hind) + stoatBound.soleForward;
+    return {
+        x: strength * (dx * cosine - dz * sine),
+        z: restForward + strength * (dx * sine + dz * cosine - restForward),
+        yaw: strength * blendYaw(0, anchor.yaw - route.yaw, 1),
+        lift: 0.03 * arc * strength,
+        pitch: 0.45 * Math.sin(2 * Math.PI * swing) * arc * strength,
+    };
+}
+
+export type StoatPawPose = ReturnType<typeof stoatPairPose>;
+
+function stoatTravel(time: number, duration: number, distance: number) {
+    const ramp = Math.min(stoatRamp, duration / 2);
+    const rampDistance = ramp / 2;
+    let position: number;
+    if (time < ramp) position = (time * time) / (2 * ramp);
+    else if (time > duration - ramp)
+        position = duration - ramp - (duration - time) ** 2 / (2 * ramp);
+    else position = time - rampDistance;
+    return (distance * position) / (duration - ramp);
+}
+
+function walkStoat(actor: Group, walk: WinterWalk, age: number) {
+    const { points, heading, look, duration, pause, returnDuration } = walk;
+    const count = points.length - 1;
+    const time =
+        (age % (stoatBound.lead + duration + pause + returnDuration + 1.6)) -
+        stoatBound.lead;
+    const returning = time > duration + pause - 0.55;
+    const travel = returning ? time - duration - pause : time;
+    const length = returning ? returnDuration : duration;
+    const moving = travel >= 0 && travel < length;
+    const distance = moving
+        ? stoatTravel(travel, length, count)
+        : travel < 0
+          ? 0
+          : count;
+    const route = sampleStoatRoute(walk, returning, distance);
+    const idleAtCover = returning ? travel < 0 : travel >= length;
+    const standYaw = idleAtCover ? look : heading;
+    const yaw = moving
+        ? route.yaw
+        : blendYaw(
+              standYaw,
+              route.yaw,
+              travel < 0
+                  ? MathUtils.smoothstep(travel, -0.55, 0)
+                  : 1 - MathUtils.smoothstep(travel, length, length + 0.5),
+          );
+    actor.position.set(route.x, route.y, route.z);
+    actor.rotation.set(0, yaw, 0);
+    const rest =
+        MathUtils.smoothstep(time - duration, 0.25, 0.7) *
+        (1 - MathUtils.smoothstep(time - duration, pause - 0.9, pause - 0.49));
+    if (!moving) return { moving, rest, stride: 0, bound: 0 };
+
+    const stride = (distance / stoatBound.stride) * 2 * Math.PI;
+    const strength =
+        MathUtils.smoothstep(distance, 0, stoatRunBlend) *
+        MathUtils.smoothstep(count - distance, 0, stoatRunBlend);
+    const phase =
+        (distance / stoatBound.stride + 0.5 + stoatBound.stance / 2 - 0.25) %
+        0.5;
+    const bodyLift =
+        phase < stoatBound.stance
+            ? -0.008 * Math.sin((Math.PI * phase) / stoatBound.stance) ** 2
+            : 0.018 *
+              Math.sin(
+                  (Math.PI * (phase - stoatBound.stance)) /
+                      (0.5 - stoatBound.stance),
+              ) **
+                  2;
+    return {
+        moving,
+        rest,
+        stride,
+        bound: Math.max(0, bodyLift),
+        stoat: {
+            returning,
+            distance,
+            bodyLift: strength * bodyLift,
+            front: stoatPairPose(
+                walk,
+                returning,
+                distance,
+                route,
+                true,
+                strength,
+            ),
+            hind: stoatPairPose(
+                walk,
+                returning,
+                distance,
+                route,
+                false,
+                strength,
+            ),
+        },
+    };
+}
+
+export type StoatMotion = NonNullable<ReturnType<typeof walkStoat>['stoat']>;
+
+export function walkWinterAnimal(
+    actor: Group,
+    walk: WinterWalk,
+    age: number,
+): {
+    moving: boolean;
+    rest: number;
+    stride: number;
+    bound: number;
+    stoat?: StoatMotion;
+} {
     const { points, duration, returnDuration, look, species, pause, heading } =
         walk;
+    if (species === 'WinterStoat') return walkStoat(actor, walk, age);
     const count = points.length - 1;
     const deer = species === 'WinterRoeDeer';
-    const stoat = species === 'WinterStoat';
-    const lead = stoat ? 1.8 : 0.85;
+    const lead = 0.85;
     const t = (age % (lead + duration + pause + returnDuration + 1.6)) - lead;
     const back = t > duration + pause - 0.55;
     const travel = back ? t - duration - pause : t;
@@ -329,17 +612,8 @@ export function walkWinterAnimal(actor: Group, walk: WinterWalk, age: number) {
         MathUtils.smoothstep(t - duration, 0.4, 1.15) *
         (1 - MathUtils.smoothstep(t - duration, pause - 1.3, pause - 0.58));
     actor.position.y += bound * 0.23;
-    if (stoat) {
-        // Tuck in at the edge of cover. Keep the nose inside the supported
-        // cell and let the rig fold its legs without flattening the tail.
-        actor.position.x += 0.074 * rest * Math.sin(look);
-        actor.position.z += 0.074 * rest * Math.cos(look);
-    }
     return {
-        stride:
-            step *
-            Math.PI *
-            (species === 'WinterFox' ? 1 / 0.22 : stoat ? 5 : 3),
+        stride: step * Math.PI * (species === 'WinterFox' ? 1 / 0.22 : 3),
         moving,
         bound,
         rest,

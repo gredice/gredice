@@ -41,6 +41,7 @@ export function PendingPhotoEditor({
         if (!container || failed || options) return;
         let active = true;
         const dispose = mountRetusha(container, {
+            locale: 'hr',
             activeId: photo.id,
             images: batch.map(editorImage),
             async onApply(results) {

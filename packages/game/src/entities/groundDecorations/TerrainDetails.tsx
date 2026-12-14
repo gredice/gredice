@@ -18,9 +18,15 @@ import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
 import { useSceneFrameJob } from '../../scene/useSceneFrameJob';
 import { useLocalSnowCoverReach } from '../../snow/useLocalSnowCover';
+import type { CameraFrame } from '../../spatial/cameraFrame';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
+import {
+    batchTerrainChunks,
+    createVisibleInstances,
+    terrainTileBounds,
+} from './terrainBatch';
 import { detailShapes } from './terrainDetailShapes';
 import {
     type DetailTile,
@@ -51,13 +57,16 @@ function buildPatch(
     gardenId: number,
     density: number,
     shared: ReturnType<typeof resources>,
+    batchTiles: boolean,
 ) {
     const group = new Group();
-    const parts = tiles.flatMap((tile) =>
-        detailShapes(tile, gardenId, density),
-    );
+    group.matrixAutoUpdate = false;
+    const perTile = tiles.map((tile) => detailShapes(tile, gardenId, density));
+    const parts = perTile.flat();
+    const capacity = parts.length;
     let solids: InstancedMesh | undefined;
-    let triangles = 0;
+    let compact: ReturnType<typeof createVisibleInstances> | undefined;
+    const trianglesPerPart = (shared.shape.index?.count ?? 0) / 3;
     if (parts.length) {
         solids = new InstancedMesh(shared.shape, shared.solid, parts.length);
         const transform = new Object3D();
@@ -70,25 +79,54 @@ function buildPatch(
             solids.setMatrixAt(i, transform.matrix);
             solids.setColorAt(i, color.set(p.color));
         }
+        if (batchTiles && solids.instanceColor) {
+            const owners = new Uint16Array(parts.length);
+            let start = 0;
+            for (const [index, shapes] of perTile.entries()) {
+                owners.fill(index, start, start + shapes.length);
+                start += shapes.length;
+            }
+            compact = createVisibleInstances(
+                tiles.map((tile) => terrainTileBounds(tile, 0.85, 0.7)),
+                owners,
+                [solids.instanceMatrix, solids.instanceColor],
+            );
+        }
+        solids.matrixAutoUpdate = false;
         solids.frustumCulled = false;
         solids.receiveShadow = true;
         solids.raycast = () => {};
         group.add(solids);
-        triangles += (parts.length * (shared.shape.index?.count ?? 0)) / 3;
     }
     const marks = createMarkGeometry(tiles);
     const markMaterial = marks && shared.marks();
     if (marks && markMaterial) {
         const mesh = new Mesh(marks, markMaterial);
+        mesh.matrixAutoUpdate = false;
         mesh.frustumCulled = false;
         mesh.receiveShadow = true;
         mesh.raycast = () => {};
         group.add(mesh);
-        triangles += (marks.index?.count ?? 0) / 3;
     }
     return {
         group,
-        triangles,
+        update(
+            frame: CameraFrame,
+            stats: { calls: number; triangles: number },
+        ) {
+            if (solids) {
+                solids.count = compact?.(frame, capacity) ?? capacity;
+                solids.visible = solids.count > 0;
+                if (solids.visible) {
+                    stats.calls++;
+                    stats.triangles += solids.count * trianglesPerPart;
+                }
+            }
+            if (marks && markMaterial) {
+                stats.calls++;
+                stats.triangles += (marks.index?.count ?? 0) / 3;
+            }
+        },
         dispose() {
             group.removeFromParent();
             solids?.dispose();
@@ -104,19 +142,16 @@ function patchEntry(tiles: DetailTile[]): {
     patch?: ReturnType<typeof buildPatch>;
 } {
     const bounds = new Box3();
-    const point = new Vector3();
     const counts = { swamp: 0, sand: 0, soil: 0, stone: 0 };
-    for (const { x, z, top, feature } of tiles) {
-        counts[feature]++;
-        bounds.expandByPoint(point.set(x - 0.7, top.base, z - 0.7));
-        bounds.expandByPoint(
-            point.set(x + 0.7, top.base + top.height + 0.7, z + 0.7),
-        );
+    for (const tile of tiles) {
+        counts[tile.feature]++;
+        bounds.union(terrainTileBounds(tile, 0.85, 0.7));
     }
     return { tiles, bounds, counts };
 }
 
 export function TerrainDetails({
+    batchTiles,
     stacks,
     blockData,
     gardenId,
@@ -125,6 +160,7 @@ export function TerrainDetails({
     snowThreshold,
     settings,
 }: {
+    batchTiles: boolean;
     stacks: Stack[];
     blockData: BlockData[];
     gardenId: number;
@@ -143,17 +179,16 @@ export function TerrainDetails({
     const lifted = useGameState(
         useShallow((s) => s.activeDragPreview?.targets.map((t) => t.blockId)),
     );
-    const chunks = useMemo(
-        () =>
-            terrainDetailChunks(
-                stacks,
-                blockData,
-                settings,
-                localSnow,
-                new Set(lifted),
-            ),
-        [stacks, blockData, settings, localSnow, lifted],
-    );
+    const chunks = useMemo(() => {
+        const patches = terrainDetailChunks(
+            stacks,
+            blockData,
+            settings,
+            localSnow,
+            new Set(lifted),
+        );
+        return batchTiles ? batchTerrainChunks(patches) : patches;
+    }, [stacks, blockData, settings, localSnow, lifted, batchTiles]);
     const shared = useMemo(resources, []);
     const cache = useMemo(
         () => ({
@@ -254,13 +289,13 @@ export function TerrainDetails({
                         cache.gardenId,
                         cache.density,
                         shared,
+                        batchTiles,
                     );
                     group.current.add(entry.patch.group);
                     built = true;
                 }
                 entry.patch.group.visible = true;
-                stats.calls += entry.patch.group.children.length;
-                stats.triangles += entry.patch.triangles;
+                entry.patch.update(frame, stats);
                 stats.swamp += counts.swamp;
                 stats.sand += counts.sand;
                 stats.soil += counts.soil;

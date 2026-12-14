@@ -2,7 +2,7 @@ import type { BlockData } from '@gredice/client';
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
 import { winterAnimalNames } from '@gredice/js/winterCollection';
 import { type BufferGeometry, Color, type Group, Vector3 } from 'three';
-import { seasonalRoles } from '../scene/seasonalRoles';
+import { inheritModelLodRadius } from '../scene/modelLod/modelLod';
 import type { Season } from '../scene/seasonState';
 import type { Stack } from '../types/Stack';
 import { getStackHeight } from '../utils/stackHeightCore';
@@ -14,6 +14,19 @@ import {
 import type { FaunaWorld } from './animals/faunaWorld';
 
 export type WinterSpecies = (typeof winterAnimalNames)[number];
+
+// These are the scales validated by the winter animal builders. The fox is
+// dog-sized, and small birds keep the size their perch contacts were built for.
+export const winterAnimalModelScales = {
+    WinterFox: 0.68,
+    WinterOwl: 0.55,
+    WinterPenguin: 1,
+    WinterReindeer: 1,
+    WinterRobin: 0.66,
+    WinterRoeDeer: 1,
+    WinterStoat: 1,
+    WinterWoodpecker: 0.54,
+} satisfies Record<WinterSpecies, number>;
 
 export function getWinterSpecies(name: string) {
     return winterAnimalNames.find((species) => name === species);
@@ -44,15 +57,33 @@ const perches = new Map<
 const up = new Vector3(0, 1, 0);
 type WinterBird = 'WinterRobin' | 'WinterOwl' | 'WinterWoodpecker';
 
+// Starting side and height in local scene axes. The contact against the
+// actual surface is measured from the loaded bark and foot meshes.
+export const woodpeckerTrunkAnchors = {
+    Tree: [0, 0.19, 0.219],
+    WinterHollowTree: [0, 0.16, -0.365],
+} as const;
+export type WoodpeckerTrunk = keyof typeof woodpeckerTrunkAnchors;
+export const woodpeckerClimbingFootPitch = -0.6;
+
 function getPerch(
     name: string,
     species: WinterBird,
-): { anchor: Anchor; primary: boolean; lookout?: Anchor } | undefined {
+):
+    | {
+          anchor: Anchor;
+          primary: boolean;
+          lookout?: Anchor;
+          trunk?: WoodpeckerTrunk;
+      }
+    | undefined {
     if (species === 'WinterWoodpecker') {
-        if (name === 'Tree')
-            return { anchor: [0, 0.19, 0.219] as const, primary: true };
-        if (name === 'WinterHollowTree')
-            return { anchor: [0, 0.16, -0.365] as const, primary: true };
+        if (name === 'Tree' || name === 'WinterHollowTree')
+            return {
+                anchor: woodpeckerTrunkAnchors[name],
+                primary: true,
+                trunk: name,
+            };
         return;
     }
     const perch = perches.get(name);
@@ -143,7 +174,7 @@ export function winterPerches(
             {
                 species,
                 primary: perch.primary,
-                trunkTaper: block.name === 'Tree' ? 0.026 : 0.038,
+                trunk: perch.trunk,
                 blockId: block.id,
                 position,
                 lookout,
@@ -200,17 +231,31 @@ export function chooseWinterPerch(
     return undefined;
 }
 
-// The stoat alone moults. Eyes are separate joints and never recoloured.
+// The stoat's two coats as linear vertex colours: the animal white fur and
+// brown roles (GAME_ART.md, "Animals") as assets/scripts/party_style.py solves
+// them (`screen_to_albedo` of #f2ddbe and #c46c3a). The winter coat is what
+// assets/scripts/party_animals/winterstoat.py paints; the unit test checks
+// it against the exported model.
+const stoatWinterCoat = new Color(0.3356, 0.2743, 0.1969);
+const stoatWarmCoat = new Color(0.185, 0.0594, 0.0257);
+const stoatWarmGeometries = new WeakMap<BufferGeometry, BufferGeometry>();
+
+// The stoat alone moults: its white fur turns brown outside winter. The
+// muzzle and paws (the white fur shade), the nose and the tail tip keep their
+// colour. Eyes and glints are separate joints and never recoloured.
 export function winterAnimalGeometry(
     source: BufferGeometry,
     species: WinterSpecies,
     season: Season,
 ) {
     if (species !== 'WinterStoat' || season === 'winter') return source;
+    const cached = stoatWarmGeometries.get(source);
+    if (cached) return cached;
+    if (!source.hasAttribute('color')) return source;
     const geometry = source.clone();
     const colors = geometry.getAttribute('color');
-    const fur = new Color(seasonalRoles.rimeLight.albedo);
-    const caramel = new Color(seasonalRoles.nutCaramel.albedo);
+    const fur = stoatWinterCoat;
+    const warm = stoatWarmCoat;
     const color = new Color();
     for (let i = 0; i < colors.count; i++) {
         color.fromBufferAttribute(colors, i);
@@ -219,9 +264,17 @@ export function winterAnimalGeometry(
             Math.abs(color.g - fur.g) < 0.01 &&
             Math.abs(color.b - fur.b) < 0.01
         ) {
-            colors.setXYZ(i, caramel.r, caramel.g, caramel.b);
+            colors.setXYZ(i, warm.r, warm.g, warm.b);
         }
     }
+    inheritModelLodRadius(geometry, source);
+    stoatWarmGeometries.set(source, geometry);
+    const dispose = () => {
+        source.removeEventListener('dispose', dispose);
+        stoatWarmGeometries.delete(source);
+        geometry.dispose();
+    };
+    source.addEventListener('dispose', dispose);
     return geometry;
 }
 
@@ -235,11 +288,9 @@ export function poseWinterAnimal(
     const t = age % 6;
     group.position.set(0, 0, 0);
     group.rotation.set(0, 0, 0);
-    group.scale.setScalar(1);
     switch (species) {
         case 'WinterFox': {
             const phase = Math.min(1, t / 3.8) * 2 * Math.PI;
-            group.scale.setScalar(0.68);
             group.position.set(
                 -0.135 * Math.cos(phase),
                 0,

@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "ca0e20f2308491cfddb11379d36c49713aed253a961d09ee8dc0b301898e822f"
+      "sha256": "fcaf09fd0045fdda751ab80874e105eaaf51263b537b3d98b71daf75ffe53f9b"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "56bba625b9815e3feda1befc5437dbc9d7a9acdbd601bcd41c1cae8ec3625e15"
+      "sha256": "f06ccc5a16c65c72a98fcb28ef71381bfbf67a83f9cf1b6a84dd6b948aeed4dd"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "c3153e181d5bcd5f16ae58a6237de2b03c3fae8e2adafc44caa213ba8fbcd58c"
+      "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -338,7 +338,7 @@
     },
     {
       "path": "packages/game/src/entities/EntityFactory.tsx",
-      "sha256": "258c9fb7fdca897bf4047a0377e61badf23af8d4236ab458d198e0f5d6febfa7"
+      "sha256": "0f628ed3acbe5ae11e26a21a9c212f5f1c32a6f5153d7e84bd1a3225687da677"
     },
     {
       "path": "packages/game/src/entities/raisedBed/RaisedBedPlantShadowProxy.tsx",
@@ -434,7 +434,7 @@
     },
     {
       "path": "packages/game/src/entities/walkwayPlacement.ts",
-      "sha256": "6209595994b1504158afc8cae714cd9652cc627f9c3c79e922a36d9658f6e507"
+      "sha256": "40bf1631168080bab192b0754b68be33521442e54aa94067e32c4070c4906ecd"
     },
     {
       "path": "packages/game/src/entities/WoodlandMushrooms.tsx",
@@ -454,7 +454,7 @@
     },
     {
       "path": "packages/game/src/hud/ItemsHud.tsx",
-      "sha256": "a36b03e7cf9515afc58b2e81786c0f05b901d803ff5c68fcf8b786961a172ac3"
+      "sha256": "4ee2fb111d45938c4f672011338a29f741a7fc74942b850475a52aafe0659aac"
     },
     {
       "path": "packages/game/src/internalSceneBlockData.ts",
@@ -514,11 +514,11 @@
     },
     {
       "path": "packages/game/src/snow/SnowOverlay.tsx",
-      "sha256": "6241c94b1453bf0b099a3cc2cce6f8c7b145227c0d3a8e77f549601db6d1227e"
+      "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
     },
     {
       "path": "packages/game/src/snow/snowPresets.ts",
-      "sha256": "5d7904cfad6db898e3ef350b3e349be3de78065a9a232f3bf0eac16aa956f6d2"
+      "sha256": "04080ffd5ffd096ee4978b407a26b8264f5434b1b32813ecce5e6a25d06a6721"
     },
     {
       "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -610,7 +610,7 @@
     },
     {
       "path": "packages/game/src/blockOptions/blockEditingState.ts",
-      "sha256": "a49ff2ffdc626f7cb1365d19cab6764b655a82f6f4d964372f828892eac34402"
+      "sha256": "388fd73f5502400170981ab017779c51660d75cc8b10b1de484a9e98a28d32e2"
     },
     {
       "path": "packages/game/src/entities/helpers/gardenLightHalo.ts",
@@ -638,7 +638,7 @@
     },
     {
       "path": "packages/game/src/scene/seasonalRoles.ts",
-      "sha256": "957351e44bfbdfa1555b61e8eaeead535cfe048a8e9330a5d4dbd3735ffb84e5"
+      "sha256": "90f449f6ada074f841db8eb880c83ac8b34fbe38227361b007c5cabad63da72f"
     },
     {
       "path": "packages/game/src/scene/skyRimShaderChunk.ts",

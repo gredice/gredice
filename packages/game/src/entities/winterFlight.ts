@@ -1,11 +1,126 @@
-import { type Group, MathUtils, type Vector3 } from 'three';
+import { Group, MathUtils, Mesh, Raycaster, Vector3 } from 'three';
 import {
     type AnimalFlightObstacle,
     createObstacleSafeFlightWaypoints,
 } from './animals/animalFlightSafety';
 import type { FaunaWorld } from './animals/faunaWorld';
+import { treeEntityScale } from './treeEntityScale';
 import { blendYaw } from './winterWalk';
-import { chooseWinterPerch, type WinterPerch } from './winterWildlife';
+import {
+    chooseWinterPerch,
+    type WinterPerch,
+    type WoodpeckerTrunk,
+    winterAnimalModelScales,
+    woodpeckerClimbingFootPitch,
+    woodpeckerTrunkAnchors,
+} from './winterWildlife';
+
+const climbStepHeight = 0.12;
+const climbSteps = 3;
+const climbingPitch = (inset: number) =>
+    -0.41 - 2.8 * MathUtils.clamp(inset, 0, 0.065);
+
+type BarkContact = { inset: number; yaw: number };
+export type WoodpeckerContacts = Partial<
+    Record<WoodpeckerTrunk, BarkContact[]>
+>;
+
+const contactsByBird = new WeakMap<Group, WeakMap<Group, BarkContact[]>>();
+
+/** Measure contact against the same bark and feet that the game renders. */
+export function measureWoodpeckerContacts(
+    birdModel: Group,
+    trunkModel: Group,
+    name: WoodpeckerTrunk,
+) {
+    let byTrunk = contactsByBird.get(birdModel);
+    if (!byTrunk) {
+        byTrunk = new WeakMap();
+        contactsByBird.set(birdModel, byTrunk);
+    }
+    const cached = byTrunk.get(trunkModel);
+    if (cached) return cached;
+
+    const bark = new Group();
+    if (name === 'Tree') {
+        const trunk = trunkModel.getObjectByName('Tree_1_1');
+        if (!(trunk instanceof Mesh)) return;
+        bark.add(new Mesh(trunk.geometry, trunk.material));
+        bark.position.y = 0.5;
+        bark.scale.set(...treeEntityScale);
+    } else {
+        bark.add(trunkModel.clone(true));
+    }
+    bark.updateMatrixWorld(true);
+
+    const rig = birdModel.clone(true);
+    const actor = new Group();
+    actor.add(rig);
+    actor.scale.setScalar(winterAnimalModelScales.WinterWoodpecker);
+    const left = rig.getObjectByName('WinterWoodpecker_LegFL');
+    const right = rig.getObjectByName('WinterWoodpecker_LegFR');
+    if (!(left instanceof Mesh && right instanceof Mesh)) return;
+    left.rotation.x = right.rotation.x = woodpeckerClimbingFootPitch;
+
+    const toes = [left, right].map((foot) => {
+        const attribute = foot.geometry.getAttribute('position');
+        return {
+            foot,
+            vertices: Array.from({ length: attribute.count }, (_, index) =>
+                new Vector3().fromBufferAttribute(attribute, index),
+            ),
+        };
+    });
+    const heading = name === 'Tree' ? Math.PI : 0;
+    const inward = new Vector3(0, 0, name === 'Tree' ? -1 : 1);
+    const ray = new Raycaster();
+    const base = new Vector3(...woodpeckerTrunkAnchors[name]);
+    const contacts: BarkContact[] = [];
+
+    for (let step = 0; step <= climbSteps; step++) {
+        let { inset, yaw } = contacts[step - 1] ?? { inset: 0, yaw: 0 };
+        for (let attempt = 0; attempt < 4; attempt++) {
+            actor.position.copy(base).addScaledVector(inward, inset);
+            actor.position.y += climbStepHeight * step;
+            actor.rotation.set(climbingPitch(inset), heading + yaw, 0, 'YXZ');
+            actor.updateMatrixWorld(true);
+
+            const [leftGap, rightGap] = toes.map(({ foot, vertices }) => {
+                let clearance = Number.POSITIVE_INFINITY;
+                const points = vertices.map((point) =>
+                    point.clone().applyMatrix4(foot.matrixWorld),
+                );
+                // Cast from distinct points at the toes nearest the trunk.
+                points.sort((a, b) => b.dot(inward) - a.dot(inward));
+                const samples: Vector3[] = [];
+                for (const point of points) {
+                    if (
+                        samples.some(
+                            (other) => point.distanceToSquared(other) < 1e-7,
+                        )
+                    )
+                        continue;
+                    samples.push(point);
+                    ray.set(point.clone().addScaledVector(inward, -1), inward);
+                    const hit = ray.intersectObject(bark)[0];
+                    if (hit) clearance = Math.min(clearance, hit.distance - 1);
+                    if (samples.length === 12) break;
+                }
+                return clearance;
+            });
+            if (!Number.isFinite(leftGap + rightGap)) return;
+            inset = MathUtils.clamp(
+                inset + (leftGap + rightGap) / 2 - 0.002,
+                -0.14,
+                0.16,
+            );
+            yaw = MathUtils.clamp(yaw + (rightGap - leftGap) * 9, -0.55, 0.55);
+        }
+        contacts.push({ inset, yaw });
+    }
+    byTrunk.set(trunkModel, contacts);
+    return contacts;
+}
 
 export function winterFlightPath(
     from: WinterPerch,
@@ -77,6 +192,13 @@ export function owlGaze(
     );
 }
 
+type WinterFlightSample = {
+    flight: number;
+    climb?: boolean;
+    appearance?: number;
+    gaze?: number;
+};
+
 // Own a single, interruptible visit. Rebuilding the garden discards in-flight
 // targets. Occupancy is sampled at a lower rate than wing and head motion.
 export function createWinterFlight(
@@ -95,13 +217,31 @@ export function createWinterFlight(
     let awayUntil = 0;
     let leaving = false;
     let wasStill = false;
-    return (actor: Group, age: number, still: boolean, now = age) => {
+    function resetVisit() {
+        target = undefined;
+        path = undefined;
+        checkAt = started = cursor = stops = awayUntil = 0;
+        lastAge = -1;
+        leaving = wasStill = false;
+    }
+
+    function release() {
+        // The carried bird leaves both the occupancy index and its landing
+        // reservation. On return, let it ask for a perch again.
+        world.removeActor(id);
+        resetVisit();
+    }
+
+    function sample(
+        actor: Group,
+        age: number,
+        still: boolean,
+        now = age,
+        barkContacts?: WoodpeckerContacts,
+    ): WinterFlightSample | 'away' | undefined {
         if (age < lastAge || wasStill !== still) {
             if (target) world.removeDebug(id);
-            target = undefined;
-            path = undefined;
-            checkAt = cursor = stops = awayUntil = 0;
-            leaving = false;
+            resetVisit();
         }
         lastAge = age;
         wasStill = still;
@@ -125,7 +265,6 @@ export function createWinterFlight(
         const owl = target.species === 'WinterOwl';
         const duration = owl ? 7.4 : 5.2;
         let elapsed = still ? 2 : age - started;
-        actor.scale.setScalar(owl ? 0.55 : woodpecker ? 0.54 : 0.66);
         if (
             !still &&
             !leaving &&
@@ -186,7 +325,7 @@ export function createWinterFlight(
             const peek = MathUtils.smoothstep(elapsed, 0.1, 0.66);
             const hop = MathUtils.smoothstep(elapsed, 1.24, 2.1);
             const arc = Math.sin(hop * Math.PI);
-            const eyeHeight = 0.446 * actor.scale.y;
+            const eyeHeight = 0.446 * winterAnimalModelScales.WinterOwl;
             const reach = (-0.219 + 0.109 * peek) * (1 - hop) + 0.245 * arc;
             actor.position.lerpVectors(target.lookout, target.position, hop);
             actor.position.x += Math.sin(target.yaw) * reach;
@@ -209,20 +348,32 @@ export function createWinterFlight(
         const flight = Math.max(entry, departure);
         actor.position.lerpVectors(target.position, target.approach, flight);
         actor.rotation.y = target.yaw + Math.PI * entry;
-        actor.scale.multiplyScalar(1 - flight ** 6);
-        if (woodpecker) {
-            const hop = MathUtils.clamp((elapsed - 1.25) / 1.16, 0, 3);
-            const phase = hop % 1;
-            const rise =
-                (Math.floor(hop) + MathUtils.smoothstep(phase, 0.05, 0.3)) *
-                (1 - flight);
-            actor.position.y += 0.12 * rise;
-            // Each successive section of the trunk is narrower.
-            const inset = (target.trunkTaper * rise) / 3;
+        const { trunk } = target;
+        if (trunk) {
+            const hop = MathUtils.clamp((elapsed - 1.25) / 1.16, 0, climbSteps);
+            const step = Math.floor(hop);
+            const progress = MathUtils.smoothstep(hop % 1, 0.05, 0.3);
+            const contacts = barkContacts?.[trunk];
+            const from = contacts?.[step];
+            const to = contacts?.[Math.min(step + 1, climbSteps)];
+            const grip = 1 - flight;
+            const rise = step + progress;
+            const contact = MathUtils.lerp(
+                from?.inset ?? 0,
+                to?.inset ?? 0,
+                progress,
+            );
+            const inset = contact * grip;
+            actor.position.y += climbStepHeight * rise * grip;
             actor.position.x += Math.sin(target.yaw) * inset;
             actor.position.z += Math.cos(target.yaw) * inset;
-            actor.rotation.x = -0.41 * (1 - flight);
+            actor.rotation.y +=
+                MathUtils.lerp(from?.yaw ?? 0, to?.yaw ?? 0, progress) * grip;
+            // Lean the upper body away as the feet move into contact, so
+            // the chisel beak can still draw back between strokes.
+            actor.rotation.x = climbingPitch(contact) * grip;
         }
-        return { flight, climb: woodpecker };
-    };
+        return { flight, climb: woodpecker, appearance: 1 - flight ** 6 };
+    }
+    return Object.assign(sample, { release });
 }

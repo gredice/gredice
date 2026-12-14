@@ -34,7 +34,7 @@ const fenceGateConfigs = {
         assetName: 'WinterGate',
         leafNodeNames: ['WinterGate_Leaf'],
         postsNodeNames: ['WinterGate_Model'],
-        snowThickness: 0.035,
+        snowThickness: 0.07,
     },
     AutumnFenceGate: {
         assetName: 'AutumnFenceGate',

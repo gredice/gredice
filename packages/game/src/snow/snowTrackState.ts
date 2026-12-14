@@ -29,7 +29,8 @@ export const reducedSnowTrackLimit = 20;
 const clearLifetime = 22;
 const snowyLifetime = 5;
 
-export type FootKind = 'boot' | 'paw';
+export type StrideFootKind = 'boot' | 'paw';
+export type FootKind = StrideFootKind | 'stoatPaw';
 // Each row describes one oval in foot space, with lateral and forward offsets
 // then half-width and half-length. A boot has a heel and sole, a paw three toes.
 export const snowTrackShapes = {
@@ -42,6 +43,13 @@ export const snowTrackShapes = {
         [-0.043, 0.025, 0.017, 0.022],
         [0, 0.042, 0.018, 0.023],
         [0.043, 0.025, 0.017, 0.022],
+    ],
+    // The exported stoat's ground contact measures 0.032 × 0.041.
+    stoatPaw: [
+        [0, -0.006, 0.012, 0.0145],
+        [-0.0115, 0.0085, 0.0045, 0.006],
+        [0, 0.0135, 0.0045, 0.007],
+        [0.0115, 0.0085, 0.0045, 0.006],
     ],
 } satisfies Record<FootKind, [number, number, number, number][]>;
 
@@ -59,7 +67,7 @@ export type SnowContact = Pick<StepSample, 'x' | 'y' | 'z'> & {
 };
 
 export function createSnowStride(
-    kind: FootKind,
+    kind: StrideFootKind,
     emit: (contact: SnowContact) => void,
 ) {
     const stride = kind === 'boot' ? avatarStrideLength / 2 : 0.22;
@@ -183,9 +191,10 @@ export function snowTrackSurfaces(
     const surfaces = { cells, areas };
     if (!data?.length) return surfaces;
     for (const stack of stacks) {
+        const top = stack.blocks.at(-1)?.name;
         const supportIndex =
             stack.blocks.length -
-            (stack.blocks.at(-1)?.name === 'WinterFox' ? 2 : 1);
+            (top === 'WinterFox' || top === 'WinterStoat' ? 2 : 1);
         const block = stack.blocks[supportIndex];
         if (!block) continue;
         if (

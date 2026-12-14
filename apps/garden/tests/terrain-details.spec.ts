@@ -8,6 +8,63 @@ test.use({
     viewport: { width: 560, height: 560 },
 });
 
+test('High batches on a narrow screen and restores terrain when the view changes', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    const phone = { width: 360, height: 800 };
+    await page.setViewportSize(phone);
+    await page.goto(
+        '/debug/profile/game?mode=details&profile=terrain&quality=high&zoom=106&controls=1&cameraProfile=1&legend=0&date=2026-06-15&meadow=1&swamp=1&sand=1&soil=1&stone=1',
+        { waitUntil: 'domcontentloaded' },
+    );
+    const read = () =>
+        page.evaluate(() => {
+            const scene = window.__grediceGameProfile;
+            return {
+                patches: scene?.meadowVisibleChunks,
+                clumps: scene?.meadowVisibleClumps,
+                blades: scene?.meadowTriangles,
+                calls: scene?.terrainDetails?.calls,
+                solidsAndMarks: scene?.terrainDetails?.triangles,
+            };
+        });
+    await expect
+        .poll(read, { timeout: 25_000 })
+        .toMatchObject({ patches: 1, calls: 2 });
+    const initial = await read();
+    expect(initial.clumps).toBeGreaterThan(0);
+    expect(initial.blades).toBe(9 * (initial.clumps ?? 0));
+    const zoomTo = (zoom: number) =>
+        page.evaluate((zoom) => {
+            window.dispatchEvent(
+                new CustomEvent('gredice:game-profile-camera-restore-command', {
+                    detail: {
+                        position: [-100, 100, -100],
+                        target: [0, 0, 0],
+                        zoom,
+                    },
+                }),
+            );
+        }, zoom);
+    await zoomTo(195);
+    await expect
+        .poll(async () => (await read()).clumps)
+        .toBeLessThan(initial.clumps ?? 0);
+    await expect
+        .poll(async () => (await read()).solidsAndMarks)
+        .toBeLessThan(initial.solidsAndMarks ?? 0);
+    await zoomTo(106);
+    await expect.poll(read).toEqual(initial);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect.poll(async () => (await read()).patches).toBeGreaterThan(1);
+    await expect
+        .poll(async () => (await read()).clumps)
+        .toBeGreaterThan(initial.clumps ?? 0);
+    await page.setViewportSize(phone);
+    await expect.poll(read).toEqual(initial);
+});
+
 test('only the expanded HUD can switch terrain layers in place and reload restores profile defaults', async ({
     page,
 }) => {

@@ -206,8 +206,13 @@ flag settings. The switches only affect this runtime.
 
 Let the scene settle, then repeat the same pan, rotation and zoom. Compare
 frame times and draw calls in the Debug HUD. The Meadow row counts the
-clumps and triangles submitted for visible chunks, including the parts
-outside the viewport. Repeat at `quality=medium` to test the lighter mesh.
+clumps and triangles submitted to the renderer. In the WebGL overview
+on High, when the shorter side is at most 640 CSS pixels, nearby chunks
+share a draw and the renderer skips grass and solid details on tiles
+entirely outside the view. Bounds include space for wind and tall plants.
+Zoom in and back out to check that the counts fall and recover. The
+original placements and blade density stay the same at each zoom.
+Repeat at `quality=medium` to test the lighter mesh with chunk culling.
 
 #### Comparing chunky crops
 
@@ -578,8 +583,16 @@ are in [game scene performance](./docs/game-scene-performance.md#model-detail).
 Blender must be installed where the export scripts expect it:
 
 - macOS: `/Applications/Blender.app`
-- Windows: `C:\Program Files\Blender Foundation\Blender 4.5\blender.exe`
+- Windows: `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`
 - Linux/other Unix-like systems: `blender` on `PATH`, or set `BLENDER_BINARY`.
+
+Use the major and minor version in `assets/BLENDER_VERSION` (5.3; `pnpm
+doctor` checks it). Files saved in 5.3 do not open in older versions. GLBs
+exported with 5.1 or 5.2 stay until their source changes: the 5.3 exporter
+writes the same geometry, node names and material names, and differs only in
+the generator string, the order of root nodes (sorted by name) and the float
+formatting of material factors. Re-export only the assets you change, so the
+other asset hashes, and the copies players have cached, stay the same.
 
 If the steps need to run separately, run `./export.sh` from `assets` on
 Unix-like systems or `.\export.ps1` from `assets` on Windows, then run

@@ -30,7 +30,7 @@ function getBlenderBinary() {
 
     const os = platform();
     if (os === 'win32') {
-        return 'C:\\Program Files\\Blender Foundation\\Blender 4.5\\blender.exe';
+        return 'C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe';
     }
 
     if (os === 'darwin') {

@@ -1,21 +1,34 @@
 import { Edges } from '@react-three/drei/legacy';
-import { type ComponentType, memo, type PropsWithChildren } from 'react';
+import {
+    type ComponentType,
+    memo,
+    type PropsWithChildren,
+    useMemo,
+} from 'react';
 import { EntityDebugEdgesLine } from '../controls/EntityDebugEdgesLine';
 import { useEntityInteractionActions } from '../controls/EntityInteractionActions';
-import { PickableGroup } from '../controls/PickableGroup';
+import {
+    type MovingEntityInteraction,
+    PickableGroup,
+} from '../controls/PickableGroup';
 import { RotatableGroup } from '../controls/RotatableGroup';
 import { SelectableGroup } from '../controls/SelectableGroup';
 import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
 import { useSceneBlockData } from '../scene/SceneBlockDataContext';
 import { LocalSnowCoverBoundary } from '../snow/useLocalSnowCover';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
-import { useGameState } from '../useGameState';
+import {
+    getBlockPlacementDropAnimationForBlockId,
+    useGameState,
+} from '../useGameState';
 import { getStackHeight } from '../utils/getStackHeight';
 import { areEntityFactoryPropsEqual } from './entityFactoryMemo';
 import { entityNameMap } from './entityNameMap';
-import { QueuedPlacementDropAnimation } from './helpers/PlacementDropAnimation';
+import { PlacementDropAnimation } from './helpers/PlacementDropAnimation';
 import { isEnvironmentAnimalEntityName } from './ladybugs/environmentAnimalPolicy';
 import { UnknownEntityPlaceholder } from './UnknownEntityPlaceholder';
+import { WinterAnimalInteractionContext } from './WinterAnimal';
+import { getWinterSpecies } from './winterWildlife';
 
 export type EntityFactoryProps = {
     name: string;
@@ -77,21 +90,37 @@ function EntityPlacementDropAnimation({
     children,
     stack,
     block,
-}: PropsWithChildren<Pick<EntityInstanceProps, 'stack' | 'block'>>) {
+    movingInteraction,
+}: PropsWithChildren<Pick<EntityInstanceProps, 'stack' | 'block'>> & {
+    movingInteraction?: MovingEntityInteraction;
+}) {
     const { blocksData } = useEntityInteractionActions();
     const currentStackHeight = getStackHeight(blocksData, stack, block);
+    const animation = useGameState((state) =>
+        getBlockPlacementDropAnimationForBlockId(
+            state.blockPlacementDropAnimations,
+            block.id,
+        ),
+    );
+    const bounceAnchor =
+        animation?.kind === 'tap' || animation?.kind === 'pickup'
+            ? movingInteraction?.bounceAnchor
+            : null;
 
     return (
-        <QueuedPlacementDropAnimation
+        <PlacementDropAnimation
+            animation={animation}
             block={block}
-            particlePosition={[
-                stack.position.x,
-                currentStackHeight,
-                stack.position.z,
-            ]}
+            particlePosition={
+                bounceAnchor ?? [
+                    stack.position.x,
+                    currentStackHeight,
+                    stack.position.z,
+                ]
+            }
         >
             {children}
-        </QueuedPlacementDropAnimation>
+        </PlacementDropAnimation>
     );
 }
 
@@ -105,6 +134,13 @@ function EntityFactoryComponent({
 }: EntityFactoryComponentProps) {
     const debugVisible = useGameState(
         (state) => state.entityRenderModeDebugVisible,
+    );
+    const movingInteraction = useMemo<MovingEntityInteraction | undefined>(
+        () =>
+            getWinterSpecies(block.name)
+                ? { actor: null, pressed: false, bounceAnchor: null }
+                : undefined,
+        [block.name],
     );
 
     if (isEnvironmentAnimalEntityName(name)) {
@@ -154,17 +190,34 @@ function EntityFactoryComponent({
     }
 
     const entityContent = (
-        <EntityPlacementDropAnimation stack={stack} block={block}>
+        <EntityPlacementDropAnimation
+            stack={stack}
+            block={block}
+            movingInteraction={movingInteraction}
+        >
             <RotatableGroup block={block}>
                 {debugOverlay}
-                {entity}
+                {movingInteraction ? (
+                    <WinterAnimalInteractionContext.Provider
+                        value={movingInteraction}
+                    >
+                        {entity}
+                    </WinterAnimalInteractionContext.Provider>
+                ) : (
+                    entity
+                )}
             </RotatableGroup>
         </EntityPlacementDropAnimation>
     );
 
     return (
         <SelectableGroup block={block}>
-            <PickableGroup stack={stack} block={block} noControl={noControl}>
+            <PickableGroup
+                stack={stack}
+                block={block}
+                noControl={noControl}
+                movingEntityInteraction={movingInteraction}
+            >
                 {entityContent}
             </PickableGroup>
         </SelectableGroup>

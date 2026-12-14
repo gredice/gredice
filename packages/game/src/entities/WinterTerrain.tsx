@@ -21,6 +21,7 @@ import {
     createSharedTerrainRimResources,
     useSharedTerrainRimResource,
 } from './terrainRim/terrainRimSharedResources';
+import { getWinterPropParts } from './winterPropParts';
 import {
     createWinterShoreGeometry,
     getWinterTerrainLayout,
@@ -52,6 +53,11 @@ function Shore({ mask }: { mask: number }) {
     return <mesh geometry={geometry} material={material} receiveShadow />;
 }
 
+// A side counts as open once the neighbour is clearly lower. The rock is
+// modelled 0.42 from the centre and the tile edge is at 0.5.
+const cliffOpenSide = 0.03;
+const cliffRockReach = 0.42;
+
 function SnowCliff({
     clearance,
     weatherDisabled,
@@ -66,32 +72,71 @@ function SnowCliff({
         roughness: seasonalRoles.snow.roughness,
         surface: 'snow',
     });
+    const ice = useSharedTerrainRimResource(shoreMaterials, {
+        key: 'icicle',
+        create: () =>
+            new MeshStandardMaterial({
+                vertexColors: true,
+                roughness: seasonalRoles.iceBlue.roughness,
+            }),
+    });
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
-    const edge = nodes.WinterCliff_Edges;
+    const snow = weatherDisabled || disabled ? false : snowPresets.snow;
+    // The rock stands back under the snow on an open side, behind the
+    // icicles, and runs on to the tile edge where the cliff continues, so
+    // a terrace shows one unbroken face.
+    const [east, north, west, south] = clearance.map((gap) =>
+        gap > cliffOpenSide ? cliffRockReach : 0.5,
+    );
     return (
         <>
+            <group
+                position-x={(east - west) / 2}
+                position-z={(south - north) / 2}
+                scale-x={(east + west) / (2 * cliffRockReach)}
+                scale-z={(south + north) / (2 * cliffRockReach)}
+            >
+                {getWinterPropParts('WinterCliff', nodes).map(
+                    ({ node, snow: lying }) => (
+                        <WeatheredEntityPart
+                            key={node}
+                            node={nodes[node]}
+                            material={nodes[node].material}
+                            snow={snow && lying}
+                        />
+                    ),
+                )}
+            </group>
             <WeatheredEntityPart
                 node={nodes.WinterCliff_Cap}
                 material={cap}
-                snow={weatherDisabled || disabled ? false : snowPresets.snow}
+                snow={snow}
             />
             {cliffSides.map((side) => {
+                if (clearance[side] <= cliffOpenSide) return null;
                 const scale = icicleScale(clearance[side]);
-                return scale > 0 ? (
-                    <group
-                        key={side}
-                        rotation-y={(side * Math.PI) / 2}
-                        scale-y={scale}
-                        position-y={0.319 * (1 - scale)}
-                    >
+                return (
+                    <group key={side} rotation-y={(side * Math.PI) / 2}>
                         <WeatheredEntityPart
-                            node={edge}
-                            material={edge.material}
+                            node={nodes.WinterCliff_Lip}
+                            material={cap}
+                            snow={snow}
                         />
+                        {scale > 0 && (
+                            <group
+                                scale-y={scale}
+                                position-y={0.319 * (1 - scale)}
+                            >
+                                <WeatheredEntityPart
+                                    node={nodes.WinterCliff_Edges}
+                                    material={ice}
+                                />
+                            </group>
+                        )}
                     </group>
-                ) : null;
+                );
             })}
         </>
     );
@@ -127,7 +172,6 @@ export function WinterTerrain({
         height,
         rotation,
     );
-    const base = nodes[`${name}_Model`];
     const bubbles =
         name === 'WinterCliff' ? undefined : nodes[`${name}_Glints`];
     return (
@@ -136,7 +180,6 @@ export function WinterTerrain({
             position={stack.position.clone().setY(height)}
             rotation-y={turn?.to((_, y) => y)}
         >
-            <WeatheredEntityPart node={base} material={base.material} />
             {name === 'WinterCliff' ? (
                 <SnowCliff
                     clearance={clearance}
@@ -144,17 +187,26 @@ export function WinterTerrain({
                 />
             ) : (
                 <>
+                    {getWinterPropParts(name, nodes).map(({ node }) => (
+                        <WeatheredEntityPart
+                            key={node}
+                            node={nodes[node]}
+                            material={nodes[node].material}
+                        />
+                    ))}
                     {shore !== 0 && <Shore mask={shore} />}
-                    {glints && bubbles && (
-                        <group rotation-y={(detailTurn * Math.PI) / 2}>
+                    {/* The detail of each tile takes its own quarter turn,
+                        so a pond does not repeat one tile. */}
+                    <group rotation-y={(detailTurn * Math.PI) / 2}>
+                        {glints && bubbles && (
                             <WeatheredEntityPart
                                 node={bubbles}
                                 material={bubbles.material}
                                 castShadow={false}
                             />
-                        </group>
-                    )}
-                    {children}
+                        )}
+                        {children}
+                    </group>
                 </>
             )}
         </animated.group>

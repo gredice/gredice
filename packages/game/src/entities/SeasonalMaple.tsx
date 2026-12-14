@@ -77,7 +77,7 @@ export function SeasonalMaple({
     );
     useEffect(() => () => geometry.dispose(), [geometry]);
     const sourceRef = useRef<Group>(null);
-    useRegisterAutumnSource(block.id, sourceRef, !disabled);
+    useRegisterAutumnSource(block.id, sourceRef, !disabled, 'maple');
     const height = useStackHeight(stack, block);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     return (
