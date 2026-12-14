@@ -48,6 +48,12 @@ export function EmailHistory({
     children: ReactNode;
 }) {
     const path = KnownPages.CommunicationEmails;
+    function pageButtonProps(page: number | null) {
+        return page === null
+            ? { disabled: true }
+            : { href: listHref(path, { ...query, page }) };
+    }
+
     const active =
         messages.find((message) => message.id === selectedId) ?? messages[0];
     const address =
@@ -207,22 +213,18 @@ export function EmailHistory({
                             >
                                 <IconButton
                                     title="Prethodna stranica"
-                                    disabled={query.page <= 1}
-                                    href={listHref(path, {
-                                        ...query,
-                                        page: Math.max(1, query.page - 1),
-                                    })}
+                                    {...pageButtonProps(
+                                        query.page > 1 ? query.page - 1 : null,
+                                    )}
                                 >
                                     <Left className="size-4" />
                                 </IconButton>
                                 <span>Stranica {query.page}</span>
                                 <IconButton
                                     title="Sljedeća stranica"
-                                    disabled={!hasMore}
-                                    href={listHref(path, {
-                                        ...query,
-                                        page: query.page + 1,
-                                    })}
+                                    {...pageButtonProps(
+                                        hasMore ? query.page + 1 : null,
+                                    )}
                                 >
                                     <Navigate className="size-4" />
                                 </IconButton>
