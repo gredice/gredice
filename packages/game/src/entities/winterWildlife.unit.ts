@@ -31,6 +31,8 @@ import {
     isWinterDawn,
     planWinterWalk,
     stoatBound,
+    stoatPawPair,
+    stoatStanceCenter,
     walkWinterAnimal,
 } from './winterWalk';
 import {
@@ -580,7 +582,7 @@ test('a rotated log changes the stoat cover while blocked timber remains out of 
     );
 });
 
-test('a stoat bound covers a quarter tile and the paired soles stay planted through a turn', async () => {
+test('a stoat bounds a quarter tile, tucks its soles in flight and plants them at the print anchors', async () => {
     const home = stack(0, 0, 'Block_Snow', 'WinterStoat');
     const garden = [
         home,
@@ -602,6 +604,7 @@ test('a stoat bound covers a quarter tile and the paired soles stay planted thro
     const feet = ['LegFL', 'LegFR', 'LegBL', 'LegBR'].map((name) =>
         mesh(rig.scene, `WinterStoat_${name}`),
     );
+    const sides = feet.map((foot) => Math.sign(foot.position.x));
     const time = stoatBound.lead + 0.4;
     const first = walkWinterAnimal(actor, walk, time);
     const start = actor.position.clone();
@@ -613,21 +616,52 @@ test('a stoat bound covers a quarter tile and the paired soles stay planted thro
         stoatBound.lead + walk.duration + walk.pause + walk.returnDuration;
     let plantedFrames = 0;
     let plantedAtTurn = false;
+    let roundedTurn = false;
+    let flightFrames = 0;
     for (let t = stoatBound.lead; t < end; t += 0.002) {
         const motion = walkWinterAnimal(actor, walk, t);
         rig.pose(t, motion);
         const { stoat } = motion;
+        if (stoat && !stoat.returning && Math.abs(stoat.distance - 2) < 0.003) {
+            assert.ok(actor.position.x > 0.09 && actor.position.z < 1.91);
+            roundedTurn = true;
+        }
         feet.forEach((foot, index) => {
-            const pair = index < 2 ? stoat?.front : stoat?.hind;
-            if (!stoat || !pair || pair.lift > 0 || stoat.distance === 0) {
+            if (!stoat || stoat.distance === 0) {
                 anchors[index] = undefined;
                 return;
             }
+            const front = index < 2;
+            const pair = front ? stoat.front : stoat.hind;
             const sole = foot.localToWorld(
                 new Vector3(0, -stoatBound.legLength, stoatBound.soleForward),
             );
+            if (stoat.bodyLift > 0.015) {
+                assert.ok(sole.y - actor.position.y >= stoat.bodyLift - 1e-8);
+                flightFrames++;
+            }
+            if (pair.lift > 0) {
+                anchors[index] = undefined;
+                return;
+            }
+            const step = Math.round(
+                (stoat.distance - stoatStanceCenter(0, front)) /
+                    stoatBound.stride,
+            );
+            const print = stoatPawPair(
+                walk,
+                stoat.returning,
+                stoatStanceCenter(step, front),
+                front,
+            );
+            const side = (sides[index] * stoatBound.pawSpacing) / 2;
+            const contact = new Vector3(
+                print.x + side * Math.cos(print.yaw),
+                print.y,
+                print.z - side * Math.sin(print.yaw),
+            );
             const anchor = anchors[index];
-            assert.ok(Math.abs(sole.y - actor.position.y) < 1e-8);
+            assert.ok(sole.distanceTo(contact) < 1e-8);
             if (anchor) {
                 assert.ok(sole.distanceTo(anchor) < 1e-8);
                 plantedFrames++;
@@ -637,7 +671,8 @@ test('a stoat bound covers a quarter tile and the paired soles stay planted thro
             anchors[index] = sole;
         });
     }
-    assert.ok(plantedAtTurn && plantedFrames > 100);
+    assert.ok(roundedTurn && plantedAtTurn);
+    assert.ok(plantedFrames > 100 && flightFrames > 100);
 });
 
 test('the dawn visitor approaches from pines and bounds back on the same supported cells', () => {
