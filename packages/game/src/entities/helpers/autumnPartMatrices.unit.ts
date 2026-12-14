@@ -8,9 +8,10 @@ function position(matrix: Matrix4) {
     return new Vector3().setFromMatrixPosition(matrix);
 }
 
-test('bench leaves follow the live node through scaled quarter-turns and placement motion exactly once', () => {
+test('bench leaves follow the scaled slat through placement and rotation at ground-leaf size', () => {
     const batchRoot = new Group();
     batchRoot.position.set(-3, 0.5, 2);
+    batchRoot.scale.setScalar(2);
     const root = new Group();
     root.position.set(2, 1, 3);
     root.scale.setScalar(0.52);
@@ -32,10 +33,17 @@ test('bench leaves follow the live node through scaled quarter-turns and placeme
         const expected = slat.localToWorld(
             new Vector3(...surface.position).add(new Vector3(0, 0.006, 0)),
         );
-        const world = position(matrix).add(batchRoot.position);
-        assert(world.distanceTo(expected) < 1e-9);
+        const world = matrix.premultiply(batchRoot.matrixWorld);
+        assert(position(world).distanceTo(expected) < 1e-9);
         assert(
-            Math.abs(new Vector3().setFromMatrixScale(matrix).x - 0.234) < 1e-9,
+            new Vector3()
+                .setFromMatrixScale(world)
+                .distanceTo(new Vector3(1, 1, 1)) < 1e-9,
+        );
+        assert(
+            new Matrix4()
+                .extractRotation(world)
+                .equals(new Matrix4().extractRotation(slat.matrixWorld)),
         );
     }
 });

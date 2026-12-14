@@ -105,6 +105,7 @@ export function AutumnVisualFixture({
     const [leafHeights, setLeafHeights] = useState('');
     const [gustCount, setGustCount] = useState(0);
     const [groundCount, setGroundCount] = useState(0);
+    const [settledLeafLengths, setSettledLeafLengths] = useState('');
     const [groundDecorationCount, setGroundDecorationCount] = useState(0);
     const [entityCount, setEntityCount] = useState(0);
     const [partCount, setPartCount] = useState(0);
@@ -240,6 +241,7 @@ export function AutumnVisualFixture({
                     data-leaf-heights={leafHeights}
                     data-gust-leaves={gustCount}
                     data-ground-leaves={groundCount}
+                    data-settled-leaf-lengths={settledLeafLengths}
                     data-ground-decorations={groundDecorationCount}
                     data-entity-leaves={entityCount}
                     data-part-leaves={partCount}
@@ -457,6 +459,11 @@ export function AutumnVisualFixture({
                                     onLeafHeights={setLeafHeights}
                                     onGustCount={setGustCount}
                                     onGroundCount={setGroundCount}
+                                    onSettledLeafLengths={
+                                        ground && (entities || partEntities)
+                                            ? setSettledLeafLengths
+                                            : undefined
+                                    }
                                     onGroundDecorationCount={
                                         groundDecorations
                                             ? setGroundDecorationCount

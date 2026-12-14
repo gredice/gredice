@@ -9,7 +9,7 @@ import {
     useState,
 } from 'react';
 import type { Object3D } from 'three';
-import type { AutumnPartLeafSurface } from '../entities/helpers/autumnLeafSurfaces';
+import type { AutumnLeafSurface } from '../entities/helpers/autumnLeafSurfaces';
 
 export type AutumnRegisteredPart = {
     blockId: string;
@@ -17,7 +17,7 @@ export type AutumnRegisteredPart = {
     coordinateSpace: 'part-local';
     eligibilityPolicy: 'always' | 'closed-and-settled';
     object: Object3D;
-    surfaces: readonly AutumnPartLeafSurface[];
+    surfaces: readonly AutumnLeafSurface[];
     eligible: boolean;
     covered: boolean;
 };
@@ -77,7 +77,7 @@ export function useRegisterAutumnPart({
     blockId: string;
     partId: string;
     ref: RefObject<Object3D | null>;
-    surfaces: readonly AutumnPartLeafSurface[];
+    surfaces: readonly AutumnLeafSurface[];
     eligible?: boolean;
     covered?: boolean;
     eligibilityPolicy?: AutumnRegisteredPart['eligibilityPolicy'];

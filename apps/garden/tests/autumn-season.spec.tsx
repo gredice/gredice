@@ -347,6 +347,35 @@ snapshotTest(
     },
 );
 
+test('settled leaves have the same world length on grass, props and scaled parts', async ({
+    mount,
+}) => {
+    const fixture = await mount(
+        <AutumnVisualFixture
+            instanced
+            ground
+            entities
+            partEntities
+            stage="lateAutumn"
+            tier="high"
+        />,
+    );
+    // This scene loads all three sets of models before the first measurement.
+    await expect(fixture).toHaveAttribute('data-canopies', /.+/, {
+        timeout: 15_000,
+    });
+    await expect(fixture).toHaveAttribute('data-ground-leaves', /^[1-9]/);
+    await expect(fixture).toHaveAttribute('data-part-leaves', /^[1-9]/);
+    expect(
+        Number(await fixture.getAttribute('data-entity-leaves')),
+    ).toBeGreaterThan(Number(await fixture.getAttribute('data-part-leaves')));
+    // One distinct length across all batches, 0.13 units at the settled scale of 0.8.
+    await expect(fixture).toHaveAttribute(
+        'data-settled-leaf-lengths',
+        '0.10400',
+    );
+});
+
 test('closed standalone lid disappears on open and returns only after closing settles', async ({
     mount,
 }) => {

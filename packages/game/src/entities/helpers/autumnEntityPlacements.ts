@@ -4,12 +4,13 @@ import {
     type AutumnTreeAnchor,
     getAutumnTreeInfluence,
 } from '../../scene/autumnAccumulation';
+import type { AutumnLeafVariant } from '../../scene/autumnLeafClusterGeometry';
 import { autumnSeed } from '../../scene/autumnState';
 import type { GameQualityProfileTier } from '../../scene/gameQuality';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
 import type { EntityBlockInstance } from '../EntityInstancesBlock';
 import {
-    type AutumnPartLeafSurface,
+    type AutumnLeafSurface,
     autumnLeafSurfaces,
 } from './autumnLeafSurfaces';
 
@@ -26,7 +27,7 @@ export type AutumnPartCandidate = {
     partId: string;
     coordinateSpace: 'part-local';
     eligibilityPolicy: 'always' | 'closed-and-settled';
-    surfaces: readonly AutumnPartLeafSurface[];
+    surfaces: readonly AutumnLeafSurface[];
     matrix: Matrix4;
     object?: Object3D;
     instance?: EntityBlockInstance;
@@ -37,15 +38,15 @@ export type AutumnPartCandidate = {
 export type AutumnPartLeafPlacement = {
     id: string;
     part: AutumnPartCandidate;
-    surface: AutumnPartLeafSurface;
-    variant: number;
+    surface: AutumnLeafSurface;
+    variant: AutumnLeafVariant;
     rank: number;
     surfaceCount: number;
 };
 
 export type AutumnEntityAllocation = {
     blocks: AutumnLeafBatchData[];
-    parts: Map<number, AutumnPartLeafPlacement[]>;
+    parts: Map<AutumnLeafVariant, AutumnPartLeafPlacement[]>;
 };
 
 type AllocationInput = {
@@ -96,7 +97,7 @@ export function createAutumnEntityAllocation({
     gardenId,
 }: AllocationInput): AutumnEntityAllocation {
     const batches = new Map<string, AutumnLeafBatchData>();
-    const partBatches = new Map<number, AutumnPartLeafPlacement[]>();
+    const partBatches = new Map<AutumnLeafVariant, AutumnPartLeafPlacement[]>();
     const empty = { blocks: [], parts: partBatches };
     if (![amount, snow].every(Number.isFinite)) return empty;
     const densityAt = (x: number, z: number) =>
@@ -114,7 +115,7 @@ export function createAutumnEntityAllocation({
         rotation: number,
         gradientX: number,
         gradientZ: number,
-        variant: number,
+        variant: AutumnLeafVariant,
     ) => {
         const key = `${gradientX}:${gradientZ}:${variant}`;
         let batch = batches.get(key);
@@ -124,7 +125,6 @@ export function createAutumnEntityAllocation({
                 gradientX,
                 gradientZ,
                 variant,
-                scale: 0.45,
                 instances: [],
             };
             batches.set(key, batch);
@@ -210,7 +210,7 @@ export function createAutumnEntityAllocation({
                         segment.shapeRotation,
                         surface.gradientX ?? 0,
                         surface.gradientZ ?? 0,
-                        variantFor(seed, surface.id),
+                        surface.variant ?? variantFor(seed, surface.id),
                     );
                     total++;
                 }
@@ -236,7 +236,9 @@ export function createAutumnEntityAllocation({
         for (const [rank, surface] of ordered.slice(0, count).entries()) {
             if (total >= autumnEntityCaps[tier]) break;
             const id = `${entry.blockId}:autumn:${part.partId}:${surface.id}`;
-            const variant = variantFor(seed, `${part.partId}:${surface.id}`);
+            const variant =
+                surface.variant ??
+                variantFor(seed, `${part.partId}:${surface.id}`);
             if (part.instance) {
                 const point = new Vector3(...surface.position)
                     .add(new Vector3(0, 0.006, 0))

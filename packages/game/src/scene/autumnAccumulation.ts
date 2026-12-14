@@ -1,14 +1,14 @@
 import type { EntityBlockInstance } from '../entities/EntityInstancesBlock';
+import type { AutumnLeafVariant } from './autumnLeafClusterGeometry';
 import type { GameQualityProfileTier } from './gameQuality';
 import { getSeasonStartDate } from './seasonState';
 
 export type AutumnTreeAnchor = { id: string; x: number; z: number };
 export type AutumnLeafBatchData = {
     key: string;
-    scale?: number;
     gradientX: number;
     gradientZ: number;
-    variant: number;
+    variant: AutumnLeafVariant;
     instances: EntityBlockInstance[];
 };
 export const autumnGroundCaps = {
