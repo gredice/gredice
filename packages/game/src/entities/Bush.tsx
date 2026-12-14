@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { Group } from 'three';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
 import { getAutumnCanopyStage } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
@@ -50,20 +51,27 @@ export function Bush({
             : canopyStage === 'thinning'
               ? nodes.Bush_AutumnThinning.geometry
               : nodes.Bush_AutumnSparse.geometry;
-    const leafGeometry = useAutumnFoliageGeometry(
+    const palette = getAutumnPaletteSeed(block.id);
+    const colored = useAutumnFoliageGeometry(
         canopyGeometry,
         nodes.Bush_1_1.geometry,
         materials['Material.ColorPaletteMain'].color,
         progress,
-        getAutumnPaletteSeed(block.id),
+        palette,
         bushTextureColor,
+    );
+    const leafGeometry = useFoliagePreview(
+        colored,
+        'bush',
+        palette,
+        canopyStage === 'full',
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Bush_1_2.geometry,
         nodes.Bush_1_1.geometry,
         materials['Material.GrassPart'].color,
         progress,
-        getAutumnPaletteSeed(block.id),
+        palette,
     );
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);

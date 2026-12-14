@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Group } from 'three';
 import { useAutumnState } from '../hooks/useAutumnState';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
@@ -62,7 +63,7 @@ export function SeasonalMaple({
             : autumn.foliageColorProgress;
     const freshness = disabled ? 0 : autumn.springFreshness;
     const seed = getAutumnPaletteSeed(block.id);
-    const geometry = useMemo(
+    const colored = useMemo(
         () =>
             createAutumnFoliageGeometry(
                 source.geometry,
@@ -75,7 +76,13 @@ export function SeasonalMaple({
             ),
         [source, full, color, progress, seed, freshness],
     );
-    useEffect(() => () => geometry.dispose(), [geometry]);
+    useEffect(() => () => colored.dispose(), [colored]);
+    const geometry = useFoliagePreview(
+        colored,
+        'maple',
+        seed,
+        stage === 'full',
+    );
     const sourceRef = useRef<Group>(null);
     useRegisterAutumnSource(block.id, sourceRef, !disabled);
     const height = useStackHeight(stack, block);

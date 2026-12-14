@@ -1,13 +1,13 @@
+import { usePineModel } from '../hooks/usePineModel';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 
 export function Pine({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes, materials } = useGameGLTF('Pine');
+    const { geometry, material } = usePineModel();
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
 
@@ -20,13 +20,10 @@ export function Pine({ stack, block, rotation }: EntityInstanceProps) {
             <mesh
                 castShadow
                 receiveShadow
-                geometry={nodes.Tree_2.geometry}
-                material={materials['Material.ColorPaletteMain']}
+                geometry={geometry}
+                material={material}
             >
-                <SnowOverlay
-                    geometry={nodes.Tree_2.geometry}
-                    {...snowPresets.pine}
-                />
+                <SnowOverlay geometry={geometry} {...snowPresets.pine} />
             </mesh>
         </animated.group>
     );

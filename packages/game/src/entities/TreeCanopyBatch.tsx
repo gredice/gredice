@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import {
     type getAutumnCanopyStage,
@@ -100,7 +101,7 @@ export function TreeCanopyBatch({
         return value;
     }, [materials, stage, breathing, webgpu]);
     useEffect(() => () => sprigMaterial?.dispose(), [sprigMaterial]);
-    const geometry = useAutumnFoliageGeometry(
+    const colored = useAutumnFoliageGeometry(
         stage === 'full'
             ? nodes.Tree_1_2.geometry
             : stage === 'thinning'
@@ -110,6 +111,12 @@ export function TreeCanopyBatch({
         materials['Material.Leaves'].color,
         progress,
         palette,
+    );
+    const geometry = useFoliagePreview(
+        colored,
+        'tree',
+        palette,
+        stage === 'full' && selected.length > 0,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Tree_1_3.geometry,

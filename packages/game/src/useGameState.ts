@@ -77,6 +77,7 @@ export type MockGardenProfile =
     | 'dense'
     | 'dense-autumn'
     | 'terrain'
+    | 'foliage'
     | 'fauna-heavy'
     | 'high-target'
     | 'operation-rewards'

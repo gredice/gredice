@@ -6,6 +6,8 @@ export interface GameFeatureFlags {
     enableAdventCalendarDateSimulationFlag?: boolean;
     enableAdventCalendarRedesignFlag?: boolean;
     enableGardenAvatarFlag?: boolean;
+    /** Local art comparison on the game profiling page. */
+    foliagePreview?: 'sprigs' | 'layers' | 'lush';
     enableGardenMeadowFlag?: boolean;
     enableGardenSwampDetailsFlag?: boolean;
     enableGardenSandDetailsFlag?: boolean;

@@ -146,6 +146,7 @@ function resolveMockGardenProfile(
         value === 'dense' ||
         value === 'dense-autumn' ||
         value === 'terrain' ||
+        value === 'foliage' ||
         value === faunaHeavyMockGardenProfile ||
         value === 'high-target' ||
         value === operationVisualRewardDebugProfile ||
@@ -560,6 +561,12 @@ export default async function GameProfilePage({
                 className="h-full w-full"
                 dayNightCycleDisabled={false}
                 flags={debugGameFlags}
+                foliageStyle={firstValue(params.foliage)}
+                showFoliagePicker={
+                    mockGardenProfile === 'foliage' &&
+                    showLegend &&
+                    enableControls
+                }
                 fixedTimeSeconds={fixedTimeSeconds ?? undefined}
                 freezeTime={serializeGameProfileDate(freezeTime)}
                 debugHud={showDebugHud}

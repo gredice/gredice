@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Material, MeshStandardMaterial } from 'three';
 import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { GameAssetName } from '../data/models';
+import { usePineModel } from '../hooks/usePineModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
 import { isSmallTerrainEdit } from '../scene/compiler/smallTerrainEdit';
@@ -262,6 +263,28 @@ type EntityInstancesAssetBlockProps = Omit<
     geometry: (gltf: GLTFResult) => EntityInstancesBlockBaseProps['geometry'];
     material: (gltf: GLTFResult) => Material | Material[];
 };
+
+function PineInstances(
+    props: Pick<
+        EntityInstancesBlockBaseProps,
+        'stacks' | 'renderSnow' | 'snowOverlayMinCoverage'
+    >,
+) {
+    const { geometry, material } = usePineModel();
+    return (
+        <EntityInstancesBlock
+            {...props}
+            name="Pine"
+            batchStaticMaterial
+            yOffset={1}
+            scale={[0.09, 1, 0.09]}
+            geometry={geometry}
+            material={material}
+            snow={snowPresets.pine}
+            snowLift={0.002}
+        />
+    );
+}
 
 function LoadedEntityInstancesAssetBlock({
     assetName,
@@ -748,18 +771,9 @@ export function EntityInstances({
                         />
                     </GardenInitialAssetBoundary>
                 </EntityBlockPresenceGate>
-                <EntityInstancesAssetBlock
-                    assetName="Pine"
-                    stacks={stacks}
-                    name="Pine"
-                    yOffset={1}
-                    scale={[0.09, 1, 0.09]}
-                    geometry={(gltf) => gltf.nodes.Tree_2.geometry}
-                    material={(gltf) => gltf.nodes.Tree_2.material}
-                    snow={snowPresets.pine}
-                    snowLift={0.002}
-                    {...commonSnowProps}
-                />
+                <EntityBlockPresenceGate names={['Pine']} stacks={stacks}>
+                    <PineInstances stacks={stacks} {...commonSnowProps} />
+                </EntityBlockPresenceGate>
                 <EntityInstancesAssetBlock
                     assetName="ShovelSmall"
                     stacks={stacks}

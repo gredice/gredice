@@ -1,4 +1,7 @@
+import { useMemo } from 'react';
+import type { Mesh } from 'three';
 import { useAutumnState } from '../hooks/useAutumnState';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
@@ -8,6 +11,16 @@ import { useGameGLTF } from '../utils/useGameGLTF';
 import { getAutumnShrubAppearance } from './autumnShrubAppearance';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
+
+function useShrubLobe(node: Mesh, full: boolean) {
+    const geometry = useFoliagePreview(node.geometry, 'shrub', node.name, full);
+    return useMemo(() => {
+        if (geometry === node.geometry) return node;
+        const lobe = node.clone(false);
+        lobe.geometry = geometry;
+        return lobe;
+    }, [node, geometry]);
+}
 
 export function AutumnShrub({
     stack,
@@ -30,9 +43,14 @@ export function AutumnShrub({
     });
     const height = useStackHeight(stack, block);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const goldLobe = useShrubLobe(nodes.AutumnShrub_FullGold, stage === 'full');
+    const russetLobe = useShrubLobe(
+        nodes.AutumnShrub_FullRusset,
+        stage === 'full',
+    );
     const foliage =
         stage === 'full'
-            ? [nodes.AutumnShrub_FullGold, nodes.AutumnShrub_FullRusset]
+            ? [goldLobe, russetLobe]
             : stage === 'thinning'
               ? [
                     nodes.AutumnShrub_ThinningGold,
@@ -67,7 +85,13 @@ export function AutumnShrub({
                 >
                     {/* Per-instance owned materials: no cached GLTF colour or geometry mutation. */}
                     <meshStandardMaterial
+                        key={
+                            node.geometry.hasAttribute('color')
+                                ? 'leaves'
+                                : 'plain'
+                        }
                         color={index === 0 ? gold : russet}
+                        vertexColors={node.geometry.hasAttribute('color')}
                         roughness={0.55}
                         metalness={0}
                     />

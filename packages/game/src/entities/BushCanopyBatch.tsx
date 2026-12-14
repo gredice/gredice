@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { getAutumnCanopyStage } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { bushTextureColor } from '../scene/bushFoliage';
@@ -92,7 +93,7 @@ export function BushCanopyBatch({
         return value;
     }, [materials, stage, breathing, webgpu]);
     useEffect(() => () => sprigMaterial?.dispose(), [sprigMaterial]);
-    const geometry = useAutumnFoliageGeometry(
+    const colored = useAutumnFoliageGeometry(
         stage === 'full'
             ? nodes.Bush_1_1.geometry
             : stage === 'thinning'
@@ -103,6 +104,12 @@ export function BushCanopyBatch({
         progress,
         palette,
         bushTextureColor,
+    );
+    const geometry = useFoliagePreview(
+        colored,
+        'bush',
+        palette,
+        stage === 'full' && selected.length > 0,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Bush_1_2.geometry,

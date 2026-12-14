@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import type { Group } from 'three';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
 import {
@@ -60,19 +61,26 @@ export function Tree({
             : canopyStage === 'thinning'
               ? nodes.Tree_AutumnThinning.geometry
               : nodes.Tree_AutumnSparse.geometry;
-    const leafGeometry = useAutumnFoliageGeometry(
+    const palette = getAutumnPaletteSeed(block.id);
+    const colored = useAutumnFoliageGeometry(
         canopyGeometry,
         nodes.Tree_1_2.geometry,
         materials['Material.Leaves'].color,
         progress,
-        getAutumnPaletteSeed(block.id),
+        palette,
+    );
+    const leafGeometry = useFoliagePreview(
+        colored,
+        'tree',
+        palette,
+        canopyStage === 'full',
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Tree_1_3.geometry,
         nodes.Tree_1_2.geometry,
         materials['Material.GrassPart'].color,
         progress,
-        getAutumnPaletteSeed(block.id),
+        palette,
     );
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);

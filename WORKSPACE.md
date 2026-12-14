@@ -214,6 +214,16 @@ Zoom in and back out to check that the counts fall and recover. The
 original placements and blade density stay the same at each zoom.
 Repeat at `quality=medium` to test the lighter mesh with chunk culling.
 
+#### Comparing foliage styles
+
+Open the comparison grove on the Garden dev server at
+`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=145&controls=1&meadow=1&soil=1&foliage=layers`.
+Switch between **Current**, **A · Sprigs**,
+**B · Layers** and **C · Lush** without moving the camera. The selector
+updates the profiler URL. Use `legend=0` to hide it for a clean capture.
+Medium reduces leaf density and Low keeps the original meshes. The styles
+are local previews and do not change the default garden or any remote flags.
+
 #### Garden flags managed in Vercel
 
 Before shipping a Garden flag that uses `vercelAdapter`, register its exact key
