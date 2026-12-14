@@ -80,8 +80,7 @@ def albedo_to_screen(albedo, gain=SUNLIT_GAIN):
     return linear_to_hex(neutral_tone_map([gain * channel for channel in albedo]))
 
 
-def screen_to_albedo(target_hex, gain=SUNLIT_GAIN):
-    """Linear albedo that shows `target_hex` on a sunlit top face."""
+def _solve_albedo(target_hex, gain):
     target = hex_to_linear(target_hex)
     albedo = [channel / gain for channel in target]
     for _ in range(200):
@@ -91,6 +90,51 @@ def screen_to_albedo(target_hex, gain=SUNLIT_GAIN):
             for a, t, s in zip(albedo, target, shown)
         ]
     return tuple(round(channel, 4) for channel in albedo)
+
+
+def _srgb_bytes(hex_value):
+    hex_value = hex_value.lstrip("#")
+    return [int(hex_value[i : i + 2], 16) for i in (0, 2, 4)]
+
+
+def _round_trip_error(target_hex, albedo, gain):
+    shown = _srgb_bytes(albedo_to_screen(albedo, gain))
+    return max(abs(a - b) for a, b in zip(_srgb_bytes(target_hex), shown))
+
+
+def reachable_screen(target_hex, gain=SUNLIT_GAIN):
+    """The on-screen colour closest to `target_hex` that a lit albedo shows.
+
+    The tone map compresses and desaturates bright saturated colours, so a
+    target such as carrot orange `#ff8a1c` has no albedo: solving for it
+    clips the channels and shows salmon `#fd8a88`. Keep the hue and
+    saturation and lower the value until the colour round-trips within one
+    sRGB step. A reachable target is returned unchanged.
+    """
+    if _round_trip_error(target_hex, _solve_albedo(target_hex, gain), gain) <= 1:
+        return target_hex.lower()
+    target = _srgb_bytes(target_hex)
+
+    def scaled(k):
+        return "#" + "".join(f"{round(channel * k):02x}" for channel in target)
+
+    low, high = 0.0, 1.0
+    for _ in range(40):
+        k = (low + high) / 2
+        hex_value = scaled(k)
+        if _round_trip_error(hex_value, _solve_albedo(hex_value, gain), gain) <= 1:
+            low = k
+        else:
+            high = k
+    return scaled(low)
+
+
+def screen_to_albedo(target_hex, gain=SUNLIT_GAIN):
+    """Linear albedo that shows `target_hex` on a sunlit top face.
+
+    Targets out of reach show `reachable_screen(target_hex)` instead.
+    """
+    return _solve_albedo(reachable_screen(target_hex, gain), gain)
 
 
 # On-screen colour roles from GAME_ART.md, with roughness. Use these names in
@@ -791,3 +835,13 @@ def replace_mesh(obj, bm, weighted_normals=True):
     if weighted_normals:
         add_weighted_normals(obj)
     obj.data.update()
+
+
+if __name__ == "__main__":
+    # python3 assets/scripts/party_style.py lists roles that are out of reach.
+    for name, (hex_value, _) in {**SCREEN_ROLES, **SEASONAL_ROLES}.items():
+        shown = albedo_to_screen(screen_to_albedo(hex_value))
+        error = _round_trip_error(shown, screen_to_albedo(hex_value), SUNLIT_GAIN)
+        assert error <= 1, (name, hex_value, shown)
+        if reachable_screen(hex_value) != hex_value.lower():
+            print(f"{name}: {hex_value} shows {shown}")

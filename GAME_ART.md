@@ -428,13 +428,22 @@ Colour roles, as the sRGB colour a sunlit face shows on screen:
 | Steel, tinted blue | `#8fc0ee` | 0.3 |
 | Galvanised zinc (neutral) | `#bfd2b0` | 0.4 |
 | Plate grey (neutral) | `#938b82` | 0.4 |
-| Water | `#35b4ff` | 0.12 |
+| Water | `#35b4ff` (shows `#33adf4`) | 0.12 |
 | Ripe red | `#f23b2c` | 0.25 |
-| Carrot orange | `#ff8a1c` | 0.4 |
-| Sunflower petal, light and shade | `#ffd31c`, `#ffb300` | 0.45 |
+| Carrot orange | `#ff8a1c` (shows `#ef821a`) | 0.4 |
+| Sunflower petal, light and shade | `#ffd31c`, `#ffb300` (show `#efc61a`, `#e5a100`) | 0.45 |
 
 These are the values used in the example scene. Extend the table when a new
 role is needed instead of inventing a one-off colour.
+
+No lit albedo shows the four brightest targets: the tone map compresses and
+desaturates them. `screen_to_albedo` keeps such a target's hue and
+saturation and lowers its value until it round-trips, so these roles show
+the colour in brackets. Before 14 December 2026 it clipped the channels
+instead, and carrot orange showed salmon `#fd8a88`, water `#88b4fd` and the
+petals `#fdd388` and `#fdb388`; models built with those roles before then
+still do until they are rebuilt. `python3 assets/scripts/party_style.py`
+lists the roles that are out of reach.
 
 Galvanised zinc is a pale sage neutral, greener and quieter than steel, for
 dull weathered metal such as the [watering can](#watering-can). Steel stays
