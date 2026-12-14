@@ -263,6 +263,7 @@ export function BlockInteractionLayer({
                 layerObject: layerRef.current,
                 ray: event.ray,
                 resolvedHitPoint: resolvedLayerTarget.hitPoint,
+                resolvedTarget: resolvedLayerTarget.target,
             })
         ) {
             return null;
