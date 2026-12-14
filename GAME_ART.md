@@ -503,6 +503,7 @@ albedo to author, and `AUTUMN_REMAP` and `SEASONAL_REMAP` in
 | Winter | Evergreen | `#42b848` | 0.55 | Pine and fir needles, wreath greenery |
 | Winter | Holiday red, gold | `#dc2f4c`, `#f2c040` | 0.35 | Gift boxes, ribbons, ornaments, stars |
 | Winter | Warm lamp | `#f2cc66`, emissive `#ffd36b` | 0.5 | Fairy lights, winter lamps |
+| Winter | Aurora teal, violet | `#3ad6c4`, `#9c63ec` | 0.15 | The aurora band inlaid in magic ice, which glows at night. Nothing else. |
 | Spring | Spring green | `#8ee04e` | 0.5 | Fresh leaves and buds |
 | Spring | Blossom pink, blossom white (neutral) | `#f26aaf`, `#f2d4e2` | 0.5 | Blossom |
 
