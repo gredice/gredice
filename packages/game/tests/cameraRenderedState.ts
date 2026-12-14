@@ -5,6 +5,7 @@ export type CameraRenderedWitness = {
     snapshot: () => {
         frames: number;
         cameraChangeRequests: number;
+        objectRaycasts: number;
         targetFramesPerSecond: number[];
         submittedCamera: GameCameraSnapshot | null;
         submittedCameras: GameCameraSnapshot[];
