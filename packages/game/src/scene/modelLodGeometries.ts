@@ -4,6 +4,7 @@ import {
     type InterleavedBufferAttribute,
     StaticDrawUsage,
 } from 'three';
+import { getProceduralModelLod } from './modelLod/modelLod';
 import {
     type ModelLodIndex,
     type ModelLodTopology,
@@ -108,6 +109,15 @@ export function getModelLodGeometries(
         }
     }
     source.addEventListener('dispose', disposeLevels);
+    // Known leaf patterns need only a linear index rewrite. They share the
+    // same buffers, ownership and fade path as worker-generated levels.
+    const procedural = getProceduralModelLod(source);
+    if (procedural) {
+        levels = applyTopology(source, procedural());
+        const result = Promise.resolve(levels);
+        geometryCache.set(source, result);
+        return result;
+    }
     // Serialize across scenes. Only one copied primitive is in flight, and
     // a source disposed in the queue is never packed. Construction of Three
     // objects stays on the owning thread after the index data arrives.

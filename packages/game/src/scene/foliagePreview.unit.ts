@@ -12,6 +12,11 @@ import {
 import { createAutumnFoliageGeometry } from './autumnFoliageGeometry';
 import { getPineSeed, groupPinesBySeed } from './foliageClusters';
 import { createFoliagePreview } from './foliagePreview';
+import { getModelLodRadius, selectModelLod } from './modelLod/modelLod';
+import {
+    getModelLodGeometries,
+    getRenderedModelLodLevel,
+} from './modelLodGeometries';
 
 test('raised leaves keep seasonal colours, normals, topology and repeatable placement', () => {
     const sphere = new SphereGeometry(0.42, 16, 10);
@@ -65,7 +70,57 @@ test('each fuller option adds detail and Medium reduces the leaf budget', () => 
     }
 });
 
-test('clusters fill a rounded canopy from all sides using leaves alone', () => {
+async function checkFoliageLevels(source: BufferGeometry) {
+    const pending = getModelLodGeometries(source);
+    assert.equal(getModelLodGeometries(source), pending);
+    const levels = await pending;
+    assert.equal(levels[0], source);
+    const counts = levels.map((level, tier) => {
+        assert.equal(getRenderedModelLodLevel(level), tier);
+        for (const [name, attribute] of Object.entries(source.attributes))
+            assert.equal(level.getAttribute(name), attribute);
+        assert.ok(level.index);
+        assert.equal(level.index.count % 3, 0);
+        assert.ok(
+            level.index.array.every(
+                (i) => i < source.attributes.position.count,
+            ),
+        );
+        return level.index.count;
+    });
+    assert.ok(counts[1] < counts[0] * 0.65);
+    assert.ok(counts[2] < counts[1] && counts[2] < counts[0] * 0.5);
+    return levels;
+}
+
+test('clustered plants share the same zoom thresholds despite different asset scales', () => {
+    const source = new SphereGeometry(0.42, 16, 10);
+    for (const [kind, scale] of [
+        ['tree', 0.5],
+        ['bush', 0.5],
+        ['maple', 1],
+        ['shrub', 1],
+    ] as const) {
+        const crown = createFoliagePreview(source, kind, 'clusters', 'test', 1);
+        const radius = getModelLodRadius(crown);
+        assert.ok(radius);
+        for (const detail of [1, 1.4]) {
+            let level: 0 | 1 | 2 = 0;
+            const sequence = [250, 110, 50, 110, 250].map((zoom) => {
+                level = selectModelLod(
+                    zoom * radius * scale * 2,
+                    detail,
+                    level,
+                );
+                return level;
+            });
+            assert.deepEqual(sequence, [0, 1, 2, 1, 0]);
+        }
+        crown.dispose();
+    }
+});
+
+test('clusters fill a rounded canopy from all sides using leaves alone at every zoom', async () => {
     const source = new SphereGeometry(0.42, 24, 16);
     const ray = new Raycaster();
     const samples = 240;
@@ -78,29 +133,51 @@ test('clusters fill a rounded canopy from all sides using leaves alone', () => {
             'test',
             detail,
         );
-        const mesh = new Mesh(canopy);
-        // Every vertex and triangle belongs to a seven-vertex, six-facet leaf.
+        // Every near triangle belongs to a leaf fan, including the
+        // larger blades that get two extra vertices along the rim.
         const vertices = canopy.getAttribute('position').count;
         assert.ok(canopy.index);
-        assert.equal(vertices % 7, 0);
-        assert.equal(canopy.index.count, (vertices / 7) * 18);
+        let cursor = 0;
+        for (let first = 0; first < vertices; ) {
+            const rim: number = canopy.index.getX(cursor) - first;
+            assert.ok(rim === 6 || rim === 8);
+            for (let k = 0; k < rim; k++) {
+                assert.equal(canopy.index.getX(cursor++), first + rim);
+                assert.equal(canopy.index.getX(cursor++), first + k);
+                assert.equal(
+                    canopy.index.getX(cursor++),
+                    first + ((k + 1) % rim),
+                );
+            }
+            first += rim + 1;
+        }
+        assert.equal(cursor, canopy.index.count);
         assert.ok(vertices > previous);
         previous = vertices;
-        let hits = 0;
-        // A golden-angle sweep catches gaps around the top and the underside.
-        for (let i = 0; i < samples; i++) {
-            const y = 1 - (2 * i + 1) / samples;
-            const r = Math.sqrt(1 - y * y);
-            const angle = i * Math.PI * (3 - Math.sqrt(5));
-            const point = new Vector3(
-                r * Math.cos(angle),
-                y,
-                r * Math.sin(angle),
-            );
-            ray.set(point, point.clone().negate());
-            if (ray.intersectObject(mesh).length) hits++;
+        const levels = await checkFoliageLevels(canopy);
+        for (const level of levels) {
+            const mesh = new Mesh(level);
+            let hits = 0;
+            // A golden-angle sweep catches gaps around the top and the underside.
+            for (let i = 0; i < samples; i++) {
+                const y = 1 - (2 * i + 1) / samples;
+                const r = Math.sqrt(1 - y * y);
+                const angle = i * Math.PI * (3 - Math.sqrt(5));
+                const point = new Vector3(
+                    r * Math.cos(angle),
+                    y,
+                    r * Math.sin(angle),
+                );
+                ray.set(point, point.clone().negate());
+                if (ray.intersectObject(mesh).length) hits++;
+            }
+            assert.ok(hits / samples > 0.98);
         }
-        assert.ok(hits / samples > 0.98);
+        let disposed = 0;
+        for (const level of levels.slice(1))
+            level.addEventListener('dispose', () => disposed++);
+        canopy.dispose();
+        assert.equal(disposed, 2);
     }
 });
 
@@ -144,7 +221,7 @@ function assertPineTip(pine: BufferGeometry, apex: number) {
     }
 }
 
-test('both pine shapes retain their wood and grow a pointed tip above four tiers', () => {
+test('both pine shapes retain their wood and grow a pointed tip above four tiers at every zoom', async () => {
     const source = new BufferGeometry();
     source.setAttribute(
         'position',
@@ -175,10 +252,7 @@ test('both pine shapes retain their wood and grow a pointed tip above four tiers
                 seed,
                 detail,
             );
-            assert.deepEqual(
-                Array.from(pine.index?.array.slice(0, 3) ?? []),
-                [0, 1, 2],
-            );
+            assert.equal(getModelLodRadius(pine), 0.5);
             const positions = pine.getAttribute('position');
             const tips = new Set<number>();
             for (let i = 3; i < positions.count; i += 7) {
@@ -192,7 +266,13 @@ test('both pine shapes retain their wood and grow a pointed tip above four tiers
             assert.equal(tips.size, 4);
             const apex = Math.max(...tips);
             assert.ok(apex > 1.08);
-            assertPineTip(pine, apex);
+            for (const level of await checkFoliageLevels(pine)) {
+                assert.deepEqual(
+                    Array.from(level.index?.array.slice(0, 3) ?? []),
+                    [0, 1, 2],
+                );
+                assertPineTip(level, apex);
+            }
             pine.computeBoundingBox();
             assert.ok(pine.boundingBox);
             widths.push(pine.boundingBox.getSize(new Vector3()).x);

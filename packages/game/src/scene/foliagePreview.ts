@@ -3,6 +3,7 @@ import { treeEntityScale } from '../entities/treeEntityScale';
 import type { GameFeatureFlags } from '../GameFlagsContext';
 import { SeededRNG } from '../generators/plant/lib/rng';
 import { growPineBoughs, growRoundCrown } from './foliageClusters';
+import { type LeafKind, leafRimSize, registerFoliageLod } from './foliageLod';
 import { inheritModelLodRadius } from './modelLod/modelLod';
 
 export type FoliageStyle = NonNullable<GameFeatureFlags['foliagePreview']>;
@@ -61,6 +62,7 @@ export function createFoliagePreview(
     const colors: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
+    const leaves: LeafKind[] = [];
     const base = new Color();
     // Pine uses separate palette swatches for the foliage and wood.
     function isWood(i: number) {
@@ -100,16 +102,22 @@ export function createFoliagePreview(
         tint = rng.nextRange(0.86, 1.29),
         width = pine ? (fans ? 0.23 : 0.18) : shape.width,
         rise = 0,
-        fine = false,
+        kind: LeafKind = 'fan',
     ) {
-        if (clustered) leafColor(i);
+        if (clustered) {
+            leafColor(i);
+            leaves.push(kind);
+        }
         // Project down along the surface. Near the apex use a stable tangent.
         along.set(0, -1, 0);
         if (out.y > 0.99) along.set(1, 0, 0);
         along.projectOnPlane(out).normalize().applyAxisAngle(out, angle);
         across.crossVectors(out, along);
         const first = positions.length / 3;
-        const shoulder = fans && !fine ? 0.8 : 0.64;
+        const rim = clustered ? leafRimSize(kind) : 6;
+        const broad = rim === 8;
+        const blade = broad || kind === 'accent';
+        const shoulder = fans ? 0.8 : 0.64;
         function point(t: number, side: number, lift: number, light: number) {
             temp.copy(anchor)
                 .addScaledVector(along, t * length)
@@ -119,7 +127,7 @@ export function createFoliagePreview(
             positions.push(temp.x, temp.y, temp.z);
             // Invert the normal transform for non-uniform GLTF scales.
             temp.copy(out)
-                .addScaledVector(across, side * 0.32)
+                .addScaledVector(across, side * (blade ? 0.48 : 0.32))
                 .addScaledVector(along, t * 0.65 - 0.38)
                 .multiply(scale)
                 .normalize();
@@ -132,16 +140,35 @@ export function createFoliagePreview(
             );
             if (uv) uvs.push(uv.getX(i), uv.getY(i));
         }
-        // Six curved facets around a central fold, with a buried root.
+        // A buried root followed by the rim, then a raised midrib. Give
+        // the exposed broad leaves an extra bend on either side.
         point(0, 0, -0.09, 0.48);
-        point(0.34, -1, 0.06, 0.88);
-        point(0.74, -shoulder, pine ? 0.135 : 0.09, 1.08);
-        point(1, 0, pine ? 0.08 : 0.11, 1.22);
-        point(0.74, shoulder, pine ? 0.135 : 0.09, 1.04);
-        point(0.34, 1, 0.06, 0.82);
-        point(0.49, 0, pine ? 0.15 : 0.215, 1.1);
-        for (let k = 0; k < 6; k++)
-            indices.push(first + 6, first + k, first + ((k + 1) % 6));
+        if (broad) {
+            point(0.19, -0.64, 0.05, 0.82);
+            point(0.45, -0.91, 0.105, 0.98);
+            point(0.73, -0.68, 0.125, 1.07);
+            point(1.08, 0.08, 0.115, 1.32);
+            point(0.73, 0.63, 0.125, 0.94);
+            point(0.45, 0.86, 0.105, 0.83);
+            point(0.19, 0.63, 0.05, 0.72);
+            point(0.46, 0, 0.225, 1.27);
+        } else if (kind === 'accent') {
+            point(0.33, -0.85, 0.07, 0.91);
+            point(0.65, -0.76, 0.115, 1.07);
+            point(1.1, 0, 0.145, 1.3);
+            point(0.65, 0.76, 0.115, 0.96);
+            point(0.33, 0.85, 0.07, 0.83);
+            point(0.46, 0, 0.21, 1.24);
+        } else {
+            point(0.34, -1, 0.06, 0.88);
+            point(0.74, -shoulder, pine ? 0.135 : 0.09, 1.08);
+            point(1, 0, pine ? 0.08 : 0.11, 1.22);
+            point(0.74, shoulder, pine ? 0.135 : 0.09, 1.04);
+            point(0.34, 1, 0.06, 0.82);
+            point(0.49, 0, pine ? 0.15 : 0.215, 1.1);
+        }
+        for (let k = 0; k < rim; k++)
+            indices.push(first + rim, first + k, first + ((k + 1) % rim));
     }
 
     function finish() {
@@ -154,7 +181,8 @@ export function createFoliagePreview(
         result.setAttribute('color', new Float32BufferAttribute(colors, 3));
         if (uv) result.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
         result.setIndex(indices);
-        inheritModelLodRadius(result, source);
+        if (clustered) registerFoliageLod(result, scale, leaves);
+        else inheritModelLodRadius(result, source);
         return result;
     }
 

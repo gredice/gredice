@@ -1,5 +1,6 @@
 import { Box3, type BufferGeometry, MathUtils, Vector3 } from 'three';
 import { SeededRNG } from '../generators/plant/lib/rng';
+import type { LeafKind } from './foliageLod';
 
 type Branch = {
     rng: SeededRNG;
@@ -14,7 +15,7 @@ type Branch = {
         tint: number,
         width: number,
         rise: number,
-        fine?: boolean,
+        kind?: LeafKind,
     ) => void;
 };
 
@@ -42,7 +43,7 @@ export function growRoundCrown(
     const originalHeight = radius.y;
     radius.y *= small ? 1.14 : 1.04;
     centre.y += radius.y - originalHeight;
-    const size = small ? 0.82 : 1;
+    const size = (small ? 0.82 : 1) * 1.2;
     const area =
         (radius.x * radius.y + radius.y * radius.z + radius.x * radius.z) / 3;
     // Keep the density independent of the number of source triangles.
@@ -92,8 +93,8 @@ export function growRoundCrown(
         anchor
             .copy(point)
             .addScaledVector(down, -innerLength * 0.49)
-            .addScaledVector(out, -innerLength * 0.29);
-        addLeaf(i, angle, innerLength, light * 0.68, tint, 0.51, 0);
+            .addScaledVector(out, -innerLength * 0.245);
+        addLeaf(i, angle, innerLength, light * 0.87, tint, 0.51, 0, 'support');
         // The underside also has leaves, but fewer raised tips.
         anchor
             .copy(point)
@@ -132,9 +133,9 @@ export function growRoundCrown(
                 length * rng.nextRange(0.63, 0.85),
                 light * rng.nextRange(1.02, 1.28),
                 tint,
-                0.36,
-                0.26 + rise * 1.29,
-                true,
+                0.4,
+                0.22 + rise * 1.1,
+                'accent',
             );
         }
     }
@@ -229,8 +230,9 @@ export function growPineBoughs(
                     length,
                     tone * 0.87,
                     tint,
-                    tip ? 0.19 : 0.304 * spread,
+                    tip ? 0.19 : 0.325 * spread,
                     tip ? -0.135 : 0,
+                    tip ? 'tip' : 'support',
                 );
                 if (band < bands - 1 && (detail >= 1 || j % 2 === 0)) {
                     const side = j % 2 ? 1 : -1;
@@ -240,9 +242,9 @@ export function growPineBoughs(
                         length * rng.nextRange(0.77, 1.045),
                         tone * 1.14,
                         tint,
-                        0.158,
+                        0.18,
                         rng.nextRange(0.06, 0.13),
-                        true,
+                        'accent',
                     );
                 }
             }

@@ -2,7 +2,10 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Group } from 'three';
 import { useAutumnState } from '../hooks/useAutumnState';
-import { useFoliagePreview } from '../hooks/useFoliagePreview';
+import {
+    useFoliagePreview,
+    useFoliagePreviewSettings,
+} from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
@@ -48,13 +51,17 @@ export function SeasonalMaple({
     const wood = reduced
         ? mapleOverviewMesh(nodes.SeasonalMaple_Wood)
         : nodes.SeasonalMaple_Wood;
-    const source = reduced
-        ? mapleOverviewMesh(nodes.SeasonalMaple_Full)
-        : stage === 'full'
-          ? nodes.SeasonalMaple_Full
-          : stage === 'thinning'
-            ? nodes.SeasonalMaple_Thinning
-            : nodes.SeasonalMaple_Sparse;
+    // The overview only changes indices. Keep one colour source across
+    // zooms so the procedural crown and its own LODs stay mounted.
+    const { foliagePreview, detail } = useFoliagePreviewSettings();
+    const source =
+        reduced && !(foliagePreview === 'clusters' && detail)
+            ? mapleOverviewMesh(nodes.SeasonalMaple_Full)
+            : stage === 'full'
+              ? nodes.SeasonalMaple_Full
+              : stage === 'thinning'
+                ? nodes.SeasonalMaple_Thinning
+                : nodes.SeasonalMaple_Sparse;
     const full = nodes.SeasonalMaple_Full.geometry;
     const color = materials['Material.SeasonalMaple.Leaves'].color;
     const progress =
