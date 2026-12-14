@@ -1,10 +1,15 @@
 import type { EmailMessageSummary } from '@gredice/storage';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { EmailDraftProvider } from '../app/admin/communication/EmailDraftProvider';
-import { EmailNavigation } from '../app/admin/communication/EmailNavigation';
+import { EmailFilters } from '../app/admin/communication/emails/EmailFilters';
 import { EmailHistory } from '../app/admin/communication/emails/EmailHistory';
 import { EmailReader } from '../app/admin/communication/emails/EmailReader';
-import { EmailSendForm } from '../app/admin/communication/inbox/EmailSendForm';
+import { EmailWorkspace } from '../app/admin/communication/emails/EmailWorkspace';
+import {
+    type EmailBatch,
+    emailRow,
+} from '../app/admin/communication/emails/emailBatch';
+import { EmailComposer } from '../app/admin/communication/inbox/EmailComposer';
 
 const contacts = [
     'ana@example.org',
@@ -40,43 +45,65 @@ const query = {
     view: 'manual',
 } as const;
 
-function compose() {
+function history(
+    selectedId?: number,
+    loadOlder?: (cursor: number) => Promise<EmailBatch | null>,
+) {
+    const initial = loadOlder
+        ? Array.from({ length: 50 }, (_, i) => ({
+              ...emailRow(messages[0]),
+              id: 50 - i,
+          }))
+        : messages.map(emailRow);
     return (
         <EmailDraftProvider>
             <div className="space-y-4 p-3">
-                <EmailNavigation current="CommunicationInbox" />
-                <EmailSendForm
-                    from="admin@example.org"
-                    recentRecipients={contacts}
-                />
-            </div>
-        </EmailDraftProvider>
-    );
-}
-
-function history(selectedId?: number) {
-    return (
-        <EmailDraftProvider>
-            <div className="space-y-4 p-3">
-                <EmailNavigation current="CommunicationEmails" query={query} />
-                <EmailHistory
-                    query={query}
+                <EmailFilters
                     term="vrt & berba"
+                    query={query}
                     searchAction={async () => {}}
-                    messages={messages}
-                    hasMore
-                    selectedId={selectedId}
+                />
+                <EmailWorkspace
+                    composer={
+                        <EmailComposer
+                            from="admin@example.org"
+                            recentRecipients={contacts}
+                        />
+                    }
                 >
-                    <EmailReader
-                        email={{
-                            ...messages[0],
-                            attachments: [],
-                            htmlBody: null,
-                            textBody:
-                                'Pozdrav,\n\nhvala na javljanju!\n\nDostavu možemo prebaciti na petak. Odgovara li vam termin od 10 do 12 sati?\n\nLijep pozdrav,\nTim Gredice',
+                    <EmailHistory
+                        query={query}
+                        expired={false}
+                        initial={{
+                            messages: initial,
+                            hasMore: Boolean(loadOlder),
                         }}
-                    />
-                </EmailHistory>
+                        loadOlder={loadOlder ?? (async () => null)}
+                        selectedId={selectedId}
+                    >
+                        <EmailReader
+                            query={query}
+                            email={{
+                                ...messages[0],
+                                recipients: {
+                                    ...messages[0].recipients,
+                                    cc: [{ address: 'cc@example.org' }],
+                                    bcc: [{ address: 'hidden@example.org' }],
+                                },
+                                attachments: [
+                                    {
+                                        name: 'private.pdf',
+                                        contentType: 'application/pdf',
+                                        size: 128,
+                                    },
+                                ],
+                                htmlBody: null,
+                                textBody:
+                                    'Pozdrav,\n\nhvala na javljanju!\n\nDostavu možemo prebaciti na petak. Odgovara li vam termin od 10 do 12 sati?\n\nLijep pozdrav,\nTim Gredice',
+                            }}
+                        />
+                    </EmailHistory>
+                </EmailWorkspace>
             </div>
         </EmailDraftProvider>
     );
@@ -86,8 +113,10 @@ test('draft, files and hidden recipients survive browsing sent mail and a lost r
     mount,
     page,
 }) => {
-    const mounted = await mount(compose());
+    await mount(history());
+    await page.getByTitle('Novi email').click();
     const editor = page.locator('[contenteditable=true]');
+    await page.getByTitle('Prečaci za pisanje').click();
     await page.getByRole('button', { name: contacts[0] }).click();
     await page
         .locator('input[name=to]')
@@ -97,6 +126,7 @@ test('draft, files and hidden recipients survive browsing sent mail and a lost r
     await page.getByRole('button', { name: 'Bcc', exact: true }).click();
     await page.getByLabel('Bcc', { exact: true }).fill('private@example.org');
     await page.getByLabel('Naslov').fill('Termin dostave');
+    await page.getByTitle('Prečaci za pisanje').click();
     await page.getByRole('button', { name: /Pozdrav Pozdrav/ }).click();
     await expect(editor).toContainText('hvala na javljanju');
     await page.locator('input[type=file]').setInputFiles({
@@ -112,17 +142,22 @@ test('draft, files and hidden recipients survive browsing sent mail and a lost r
     await expect(page.locator('html')).not.toHaveAttribute('data-submits');
     await page.getByRole('button', { name: 'Uredi', exact: true }).click();
     await expect(
-        page.getByRole('heading', { name: 'Novi email' }),
+        page.getByRole('dialog', { name: 'Novi email' }),
     ).toBeVisible();
     await expect(page.getByLabel('Naslov')).toHaveValue('Termin dostave');
-    await mounted.update(history());
-    await expect(
-        page.getByRole('link', { name: 'Nastavi skicu' }),
-    ).toHaveAttribute(
-        'href',
-        '/admin/communication/inbox?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual',
-    );
-    await mounted.update(compose());
+    const composer = page.getByRole('dialog', { name: 'Novi email' });
+    const compact = await composer.boundingBox();
+    await page.getByTitle('Proširi na cijelu stranicu').click();
+    const expanded = await composer.boundingBox();
+    expect(expanded?.width).toBeGreaterThan(compact?.width ?? 0);
+    expect(expanded?.y).toBeGreaterThan(0);
+    await expect(page.getByTitle('Filtri')).toBeVisible();
+    await page.getByTitle('Sažmi prozor').click();
+    await page.getByTitle('Minimiziraj').click();
+    await expect(composer).toBeHidden();
+    await expect(page.getByTitle('Odgovori')).toBeDisabled();
+    await expect(page.getByRole('article')).toBeVisible();
+    await page.getByRole('button', { name: 'Termin dostave' }).click();
     await expect(page.getByLabel('Naslov')).toHaveValue('Termin dostave');
     await expect(editor).toContainText('hvala na javljanju');
     await expect(page.getByText('termin.txt')).toBeVisible();
@@ -168,7 +203,8 @@ test('rejects duplicate recipients and invalid files, protects against implicit 
     page,
     mount,
 }) => {
-    const mounted = await mount(compose());
+    await mount(history());
+    await page.getByTitle('Novi email').click();
     await page
         .locator('input[name=to]')
         .fill('iva@example.org; IVA@example.org');
@@ -186,8 +222,8 @@ test('rejects duplicate recipients and invalid files, protects against implicit 
     ]);
     await expect(page.getByRole('alert')).toContainText('prazan');
     await expect(page.getByText('ok.txt')).toHaveCount(0);
-    await mounted.update(history());
-    await mounted.update(compose());
+    await page.getByTitle('Minimiziraj').click();
+    await page.getByRole('button', { name: 'Naslov', exact: true }).click();
     await expect(send).toBeDisabled();
     await page
         .getByRole('button', { name: 'Nastavi bez novih priloga' })
@@ -198,11 +234,13 @@ test('rejects duplicate recipients and invalid files, protects against implicit 
     await expect(page.getByLabel('Naslov')).toHaveValue('Naslov');
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByTitle('Odbaci skicu').click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByTitle('Novi email').click();
     await expect(page.getByLabel('Naslov')).toHaveValue('');
     await expect(page.locator('html')).not.toHaveAttribute('data-submits');
 });
 
-test('history preserves filters across list, detail and pages and adapts to narrow screens', async ({
+test('history preserves filters across the list and details and adapts to narrow screens', async ({
     page,
     mount,
 }) => {
@@ -214,22 +252,29 @@ test('history preserves filters across list, detail and pages and adapts to narr
         'href',
         '/admin/communication/emails?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual&message=2',
     );
+    await expect(page.getByRole('searchbox')).toHaveCount(0);
+    await page.locator('summary').click();
     await expect(
         page.getByRole('link', { name: 'Detalji slanja' }),
     ).toHaveAttribute(
         'href',
         '/admin/communication/emails/1?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual',
     );
-    await expect(page.getByTitle('Sljedeća stranica')).toHaveAttribute(
+    await expect(page.getByTitle('Sljedeća stranica')).toHaveCount(0);
+    await page.getByTitle('Filtri').click();
+    await expect(page.getByRole('checkbox', { name: 'Ručne' })).toBeChecked();
+    await page.getByRole('checkbox', { name: 'S prilozima' }).check();
+    await expect(page.getByRole('link', { name: 'Primijeni' })).toHaveAttribute(
         'href',
-        '/admin/communication/emails?page=3&search=26803578-9139-478b-b735-2370944654c0&view=manual',
+        '/admin/communication/emails?search=26803578-9139-478b-b735-2370944654c0&view=manual%2Cattachments',
     );
-    await expect(page.getByRole('link', { name: 'Neuspjele' })).toHaveAttribute(
-        'href',
-        '/admin/communication/emails?search=26803578-9139-478b-b735-2370944654c0&view=issues',
-    );
+    await page.keyboard.press('Escape');
+    await page.getByTitle('Pretraži emailove').click();
     await expect(page.getByRole('searchbox')).toHaveValue('vrt & berba');
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('article')).toBeVisible();
+    await page.getByTitle('Zatvori pregled').click();
+    await expect(page.getByRole('article')).toHaveCount(0);
     for (const width of [1280, 768, 360]) {
         await page.setViewportSize({ width, height: 840 });
         await expect
@@ -246,7 +291,8 @@ test('history preserves filters across list, detail and pages and adapts to narr
         'href',
         '/admin/communication/emails?page=2&search=26803578-9139-478b-b735-2370944654c0&view=manual',
     );
-    await mounted.update(compose());
+    await page.getByTitle('Novi email').click();
+    await page.getByTitle('Prečaci za pisanje').click();
     await page.getByRole('button', { name: contacts[0] }).click();
     await page.getByLabel('Naslov').fill('Promjena termina dostave');
     await page
@@ -262,4 +308,72 @@ test('history preserves filters across list, detail and pages and adapts to narr
             )
             .toBeLessThanOrEqual(width);
     }
+});
+
+test('scrolling fetches the next batch once and preserves single-line message links', async ({
+    mount,
+    page,
+}) => {
+    const seen: number[] = [];
+    await mount(
+        history(undefined, async (cursor) => {
+            seen.push(cursor);
+            return {
+                messages: [{ ...emailRow(messages[1]), id: 301 }],
+                hasMore: false,
+            };
+        }),
+    );
+    const list = page.getByRole('region', { name: 'Popis emailova' });
+    const first = list.getByRole('link').first();
+    await expect(first).toBeVisible();
+    expect((await first.boundingBox())?.height).toBeLessThanOrEqual(44);
+    expect(seen).toEqual([]);
+    await list.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+    });
+    await expect(
+        list.getByRole('link', { name: /Berba rajčica/ }),
+    ).toHaveAttribute('href', /message=301$/);
+    expect(seen).toEqual([1]);
+    await expect(list.getByRole('heading')).toHaveCount(1);
+});
+
+test('reply and forward keep recipient headers and attachments out of quoted text', async ({
+    mount,
+    page,
+}) => {
+    await mount(history());
+    await page.getByTitle('Odgovori').click();
+    await expect(page.getByLabel('Naslov')).toHaveValue(
+        'Re: Promjena termina dostave',
+    );
+    await expect(page.getByTitle('Ukloni ana@example.org')).toBeVisible();
+    await page.getByTitle('Izvorna poruka uključena u slanje').click();
+    await expect(page.locator('blockquote')).toContainText('Dostavu možemo');
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByTitle('Odbaci skicu').click();
+    await page.getByTitle('Proslijedi').click();
+    await expect(page.getByLabel('Naslov')).toHaveValue(
+        'Fwd: Promjena termina dostave',
+    );
+    await expect(page.locator('[name=to]')).toHaveValue('');
+    await expect(page.getByTitle('Ukloni ana@example.org')).toHaveCount(0);
+    await page.getByTitle('Pregled', { exact: true }).click();
+    const preview = page
+        .getByTitle('Pregled emaila')
+        .contentFrame()
+        .locator('p');
+    await expect(preview).toContainText('Dostavu možemo');
+    await expect(preview).not.toContainText(
+        /ana@example.org|hidden@example.org|cc@example.org|private.pdf/,
+    );
+    await expect(preview).toContainText('Tim Gredice');
+    await page.getByTitle('Uredi', { exact: true }).click();
+    await page.getByTitle('Potpis', { exact: true }).click();
+    await page.getByTitle('Izvorna poruka uključena u slanje').click();
+    await page.getByRole('button', { name: 'Ukloni izvornu poruku' }).click();
+    await page.locator('[contenteditable=true]').fill('Nova poruka');
+    await page.getByTitle('Pregled', { exact: true }).click();
+    await expect(preview).toHaveText('Nova poruka');
 });

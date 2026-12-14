@@ -14,7 +14,12 @@ const emptyDraft: EmailFields & { attachments: File[] } = {
     attachments: [],
 };
 
+type ComposerMode = 'closed' | 'compact' | 'expanded' | 'minimized';
+
 function useDraftState() {
+    const [mode, setMode] = useState<ComposerMode>('closed');
+    const [signature, setSignature] = useState(true);
+    const [quote, setQuote] = useState('');
     const [draft, setDraft] = useState(emptyDraft);
     const [revision, setRevision] = useState(0);
     const [fileError, setFileError] = useState<string>();
@@ -27,7 +32,8 @@ function useDraftState() {
             draft.bcc ||
             draft.subject ||
             draft.message.trim() ||
-            draft.attachments.length,
+            draft.attachments.length ||
+            quote,
     );
     useEmailDraftGuard(hasDraft, true);
     function edit(fields: Partial<typeof emptyDraft>) {
@@ -37,11 +43,28 @@ function useDraftState() {
     }
     function clear() {
         setDraft(emptyDraft);
+        setSignature(true);
+        setQuote('');
         setFileError(undefined);
         setRevision((value) => value + 1);
         setResult(undefined);
     }
+    function compose(fields?: Partial<EmailFields>, original = '') {
+        if (fields && !hasDraft && !sending) {
+            clear();
+            setDraft({ ...emptyDraft, ...fields });
+            setQuote(original);
+        }
+        setMode((current) => (current === 'expanded' ? current : 'compact'));
+    }
     return {
+        mode,
+        setMode,
+        compose,
+        signature,
+        setSignature,
+        quote,
+        setQuote,
         draft,
         revision,
         fileError,
@@ -72,8 +95,4 @@ export function useEmailDraft() {
     const value = useContext(DraftContext);
     if (!value) throw new Error('EmailDraftProvider is required');
     return value;
-}
-
-export function useHasEmailDraft() {
-    return useContext(DraftContext)?.hasDraft ?? false;
 }

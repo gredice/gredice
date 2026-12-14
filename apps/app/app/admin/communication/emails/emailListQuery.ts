@@ -1,5 +1,4 @@
 import {
-    type EmailListView,
     type EmailStatus,
     emailListViews,
     emailStatusEnum,
@@ -16,24 +15,31 @@ export function isSearchId(id: string) {
     );
 }
 
+export function emailViews(value: string) {
+    const requested = value.split(',');
+    return emailListViews.filter((item) => requested.includes(item));
+}
+
 export function emailListQuery(params: ListSearchParams): {
     status: EmailStatus | '';
     page: number;
     search: string;
-    view: EmailListView;
+    view: string;
 } {
     const status = listValue(params.status);
     const search = listValue(params.search);
-    const view = listValue(params.view);
+    const views = emailViews(listValue(params.view));
     return {
         status:
-            view === 'issues' && status !== 'failed' && status !== 'bounced'
+            views.includes('issues') &&
+            status !== 'failed' &&
+            status !== 'bounced'
                 ? ''
                 : (emailStatusEnum.enumValues.find(
                       (value) => value === status,
                   ) ?? ''),
         page: listPage(params),
         search: isSearchId(search) ? search : '',
-        view: emailListViews.find((value) => value === view) ?? '',
+        view: views.join(','),
     };
 }

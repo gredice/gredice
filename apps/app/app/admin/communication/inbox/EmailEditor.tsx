@@ -55,7 +55,7 @@ export function EmailEditor({
             )}
             contentEditableClassName={cx(
                 markdownEditorContentEditableClassName,
-                'min-h-[clamp(13rem,32dvh,34rem)] [overflow-wrap:anywhere] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring rounded-lg',
+                'min-h-12 px-0! py-1! [overflow-wrap:anywhere] focus-visible:outline-hidden',
             )}
             plugins={[
                 headingsPlugin(),

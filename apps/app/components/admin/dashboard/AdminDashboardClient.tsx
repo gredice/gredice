@@ -75,7 +75,6 @@ function quickActionIcon(quickAction: { href: string; icon?: string | null }) {
         case KnownPages.AiAnalytics:
             return <AI className="size-4" />;
         case KnownPages.Approvals:
-        case KnownPages.CommunicationInbox:
             return <Inbox className="size-4" />;
         case KnownPages.Automations:
             return <Lightning className="size-4" />;

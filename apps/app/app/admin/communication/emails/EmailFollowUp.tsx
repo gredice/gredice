@@ -21,7 +21,10 @@ export function EmailFollowUp({
         <Button
             size="sm"
             variant="outlined"
-            href={listHref(KnownPages.CommunicationInbox, query)}
+            href={listHref(KnownPages.CommunicationEmails, {
+                ...query,
+                compose: '1',
+            })}
             title={`Piši na ${address}`}
             onClick={(event: MouseEvent<HTMLAnchorElement>) => {
                 if (

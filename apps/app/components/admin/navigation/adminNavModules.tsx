@@ -74,7 +74,6 @@ function quickActionIcon(quickAction: { href: string; icon?: string | null }) {
         case KnownPages.BillingReconciliation:
             return <Warning className="size-5" />;
         case KnownPages.Approvals:
-        case KnownPages.CommunicationInbox:
             return <Inbox className="size-5" />;
         case KnownPages.Automations:
             return <Lightning className="size-5" />;
@@ -408,10 +407,6 @@ export function buildAdminNavModules(
                 ),
                 link(adminPages.Surveys, <Tally3 className="size-5" />),
                 group('communication.messages', 'Poruke', [
-                    link(
-                        adminPages.CommunicationInbox,
-                        <Inbox className="size-5" />,
-                    ),
                     link(
                         adminPages.CommunicationEmails,
                         <Mail className="size-5" />,

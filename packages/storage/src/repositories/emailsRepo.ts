@@ -159,12 +159,16 @@ export function getEmailMessages({
     status,
     q = '',
     view = '',
+    beforeId,
+    id,
 }: {
     limit?: number;
     offset?: number;
     status?: EmailStatus | '';
     q?: string;
-    view?: EmailListView;
+    view?: EmailListView | EmailListView[];
+    beforeId?: number;
+    id?: number;
 } = {}) {
     return storage()
         .select({
@@ -186,7 +190,16 @@ export function getEmailMessages({
                 // The checkout outbox also stores non-email notifications here.
                 eq(emailMessages.provider, 'acs'),
                 status ? eq(emailMessages.status, status) : undefined,
-                emailViewFilter(view),
+                id === undefined ? undefined : eq(emailMessages.id, id),
+                // Compare in PostgreSQL so the cursor keeps sub-millisecond precision.
+                beforeId === undefined
+                    ? undefined
+                    : sql`(${emailMessages.createdAt}, ${emailMessages.id}) < (
+                    select ${emailMessages.createdAt}, ${emailMessages.id}
+                    from ${emailMessages}
+                    where ${emailMessages.id} = ${beforeId} and ${emailMessages.provider} = 'acs'
+                )`,
+                ...(Array.isArray(view) ? view : [view]).map(emailViewFilter),
                 emailSearchFilter(q),
             ),
         )

@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { EmailDraftProvider } from '../app/admin/communication/EmailDraftProvider';
-import { EmailNavigation } from '../app/admin/communication/EmailNavigation';
 import { EmailSendForm } from '../app/admin/communication/inbox/EmailSendForm';
 import { NotificationComposerClient } from '../app/admin/communication/notifications/NotificationComposerClient';
 import { DeliveryGroupReviewProvider } from '../app/admin/delivery/requests/DeliveryGroupReviewProvider';
@@ -121,16 +120,10 @@ test('leaving an unsent email warns about attachments and text, a successful sen
 }) => {
     await mount(
         <EmailDraftProvider>
-            <EmailNavigation current="CommunicationInbox" />
             <a href="/admin">Početna</a>
             <EmailSendForm from="admin@example.com" />
         </EmailDraftProvider>,
     );
-    const sent = page.getByRole('link', { name: 'Poslani emailovi' });
-    await expect(sent).toHaveAttribute('href', '/admin/communication/emails');
-    await expect(
-        page.getByRole('link', { name: 'Novi email' }),
-    ).toHaveAttribute('aria-current', 'page');
     await page.locator('input[type=file]').setInputFiles({
         name: 'prilog.txt',
         mimeType: 'text/plain',
@@ -156,27 +149,17 @@ test('leaving an unsent email warns about attachments and text, a successful sen
     await expect(page.getByLabel('Naslov')).toHaveValue('');
 });
 
-test('email switch and breadcrumb use the same labels and keep the delivery selection', async ({
-    mount,
-}) => {
+test('one Email breadcrumb keeps the delivery selection', async ({ mount }) => {
     const href = '/admin/communication/emails?status=failed&page=2';
     const component = await mount(
         <div>
             <AdminBreadcrumbLevelSelector currentHref={href} />
-            <EmailNavigation
-                current="CommunicationEmails"
-                query={{ status: 'failed', page: 2, search: '', view: '' }}
-            />
         </div>,
     );
-    const sent = component.getByRole('link', { name: 'Poslani emailovi' });
-    await expect(sent).toHaveCount(2);
-    await expect(sent.first()).toHaveAttribute('href', href);
-    await expect(sent.last()).toHaveAttribute('href', href);
+    const sent = component.getByRole('link', { name: 'Email', exact: true });
+    await expect(sent).toHaveCount(1);
+    await expect(sent).toHaveAttribute('href', href);
     await expect(
         component.getByRole('link', { name: 'Novi email' }),
-    ).toHaveAttribute(
-        'href',
-        '/admin/communication/inbox?status=failed&page=2',
-    );
+    ).toHaveCount(0);
 });
