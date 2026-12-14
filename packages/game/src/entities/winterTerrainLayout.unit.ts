@@ -7,6 +7,8 @@ import {
     createWinterShoreGeometry,
     getWinterTerrainLayout,
     icicleScale,
+    winterShoreProfile,
+    winterTileHeight,
 } from './winterTerrainLayout';
 
 const data = getLocalSandboxBlockData();
@@ -48,17 +50,38 @@ test('pond banks follow equal-height mixed ice, including bridge edits and holes
     assert.equal(at([...island, origin], east).shore, 1);
 });
 
-test('each rotated shore has two upward-facing triangles per exposed edge', () => {
+test('each rotated shore rims its exposed edges with a low rounded bank', () => {
+    const strips = winterShoreProfile.length - 1;
     for (let turn = 0; turn < 4; turn++) {
         const { shore } = at([origin, east], origin, turn);
         assert.equal(shore & (1 << ((4 - turn) % 4)), 0);
         const geometry = createWinterShoreGeometry(shore);
-        assert.equal(geometry.index?.count, 18);
+        assert.equal(geometry.index?.count, 3 * strips * 6);
+        const positions = geometry.getAttribute('position');
         const normals = geometry.getAttribute('normal');
-        for (let i = 0; i < normals.count; i++)
-            assert.equal(normals.getY(i), 1);
+        let crest = 0;
+        for (let i = 0; i < positions.count; i++) {
+            crest = Math.max(crest, positions.getY(i) - winterTileHeight);
+            assert.ok(Math.abs(positions.getX(i)) <= 0.502);
+            assert.ok(Math.abs(positions.getZ(i)) <= 0.502);
+            // Faces up on the ice and out over the edge, never down.
+            assert.ok(normals.getY(i) > -1e-6);
+            if (positions.getY(i) > winterTileHeight)
+                assert.ok(normals.getY(i) > 0.5);
+        }
+        assert.ok(crest > 0.008 && crest < 0.015);
         geometry.dispose();
     }
+    // Two banks meet on the diagonal of an outside corner and end square
+    // against a neighbouring tile of ice.
+    const corner = createWinterShoreGeometry(0b0011).getAttribute('position');
+    const ends = new Set<string>();
+    for (let i = 0; i < corner.count; i++) {
+        const [x, z] = [corner.getX(i), corner.getZ(i)];
+        if (Math.abs(Math.abs(x) - Math.abs(z)) < 1e-6) ends.add('diagonal');
+        if (Math.abs(z) === 0.5 || Math.abs(x) === 0.5) ends.add('square');
+    }
+    assert.deepEqual([...ends].sort(), ['diagonal', 'square']);
 });
 
 test('snow caps and cliffs share a top and clip icicles above a lower ledge', () => {

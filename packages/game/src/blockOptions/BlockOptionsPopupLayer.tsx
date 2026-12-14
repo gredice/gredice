@@ -32,6 +32,7 @@ import {
     type HudObstacleRect,
 } from './blockEditingState';
 import {
+    blockEditingAnchorOffsetY,
     findBlockEditingTarget,
     getBlockEditingAnchor,
 } from './blockEditingTarget';
@@ -133,6 +134,8 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
     >(null);
 
     const blockId = editing?.blockId ?? null;
+    const visualAnchor =
+        editing?.mode === 'menu' ? editing.visualAnchor : undefined;
     const sequence = editing?.sequence ?? null;
     const target = useMemo(
         () => findBlockEditingTarget(garden, blockId),
@@ -142,11 +145,21 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
         if (!target) {
             return null;
         }
+        if (visualAnchor) {
+            return {
+                top: [
+                    visualAnchor.x,
+                    visualAnchor.topY + blockEditingAnchorOffsetY,
+                    visualAnchor.z,
+                ] satisfies [number, number, number],
+                bottomY: visualAnchor.y,
+            };
+        }
         return {
             top: getBlockEditingAnchor(blockData, target),
             bottomY: getStackHeight(blockData, target.stack, target.block),
         };
-    }, [blockData, target]);
+    }, [blockData, target, visualAnchor]);
     const actions = useMemo(
         () =>
             blockId

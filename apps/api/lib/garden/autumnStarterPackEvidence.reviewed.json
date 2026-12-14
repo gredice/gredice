@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1"
+                "sha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -650,7 +650,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "258c9fb7fdca897bf4047a0377e61badf23af8d4236ab458d198e0f5d6febfa7"
+                "sha256": "0f628ed3acbe5ae11e26a21a9c212f5f1c32a6f5153d7e84bd1a3225687da677"
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedPlantShadowProxy.tsx",
@@ -726,7 +726,7 @@
             },
             {
                 "path": "packages/game/src/entities/walkwayPlacement.ts",
-                "sha256": "6209595994b1504158afc8cae714cd9652cc627f9c3c79e922a36d9658f6e507"
+                "sha256": "40bf1631168080bab192b0754b68be33521442e54aa94067e32c4070c4906ecd"
             },
             {
                 "path": "packages/game/src/hooks/useAutumnFoliageGeometry.ts",
@@ -862,7 +862,7 @@
             },
             {
                 "path": "packages/game/src/blockOptions/blockEditingState.ts",
-                "sha256": "a49ff2ffdc626f7cb1365d19cab6764b655a82f6f4d964372f828892eac34402"
+                "sha256": "388fd73f5502400170981ab017779c51660d75cc8b10b1de484a9e98a28d32e2"
             },
             {
                 "path": "packages/game/src/entities/helpers/gardenLightHalo.ts",
@@ -890,7 +890,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "957351e44bfbdfa1555b61e8eaeead535cfe048a8e9330a5d4dbd3735ffb84e5"
+                "sha256": "90f449f6ada074f841db8eb880c83ac8b34fbe38227361b007c5cabad63da72f"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1"
+                "sha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1638,7 +1638,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "258c9fb7fdca897bf4047a0377e61badf23af8d4236ab458d198e0f5d6febfa7"
+                "sha256": "0f628ed3acbe5ae11e26a21a9c212f5f1c32a6f5153d7e84bd1a3225687da677"
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedPlantShadowProxy.tsx",
@@ -1714,7 +1714,7 @@
             },
             {
                 "path": "packages/game/src/entities/walkwayPlacement.ts",
-                "sha256": "6209595994b1504158afc8cae714cd9652cc627f9c3c79e922a36d9658f6e507"
+                "sha256": "40bf1631168080bab192b0754b68be33521442e54aa94067e32c4070c4906ecd"
             },
             {
                 "path": "packages/game/src/hooks/useAutumnFoliageGeometry.ts",
@@ -1850,7 +1850,7 @@
             },
             {
                 "path": "packages/game/src/blockOptions/blockEditingState.ts",
-                "sha256": "a49ff2ffdc626f7cb1365d19cab6764b655a82f6f4d964372f828892eac34402"
+                "sha256": "388fd73f5502400170981ab017779c51660d75cc8b10b1de484a9e98a28d32e2"
             },
             {
                 "path": "packages/game/src/entities/helpers/gardenLightHalo.ts",
@@ -1878,7 +1878,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "957351e44bfbdfa1555b61e8eaeead535cfe048a8e9330a5d4dbd3735ffb84e5"
+                "sha256": "90f449f6ada074f841db8eb880c83ac8b34fbe38227361b007c5cabad63da72f"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "869aecd4af4ea409207940398308c8867ea9c6740c0c21d1f795c08f6a0abbb1"
+                "sha256": "ab7ff587aa03e2e792430fa38137a5b49ebabd5e815ae906ecb03e221881a979"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2631,7 +2631,7 @@
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
-                "sha256": "258c9fb7fdca897bf4047a0377e61badf23af8d4236ab458d198e0f5d6febfa7"
+                "sha256": "0f628ed3acbe5ae11e26a21a9c212f5f1c32a6f5153d7e84bd1a3225687da677"
             },
             {
                 "path": "packages/game/src/entities/raisedBed/RaisedBedPlantShadowProxy.tsx",
@@ -2699,7 +2699,7 @@
             },
             {
                 "path": "packages/game/src/entities/walkwayPlacement.ts",
-                "sha256": "6209595994b1504158afc8cae714cd9652cc627f9c3c79e922a36d9658f6e507"
+                "sha256": "40bf1631168080bab192b0754b68be33521442e54aa94067e32c4070c4906ecd"
             },
             {
                 "path": "packages/game/src/hooks/useAutumnFoliageGeometry.ts",
@@ -2839,7 +2839,7 @@
             },
             {
                 "path": "packages/game/src/blockOptions/blockEditingState.ts",
-                "sha256": "a49ff2ffdc626f7cb1365d19cab6764b655a82f6f4d964372f828892eac34402"
+                "sha256": "388fd73f5502400170981ab017779c51660d75cc8b10b1de484a9e98a28d32e2"
             },
             {
                 "path": "packages/game/src/entities/helpers/gardenLightHalo.ts",
@@ -2867,7 +2867,7 @@
             },
             {
                 "path": "packages/game/src/scene/seasonalRoles.ts",
-                "sha256": "957351e44bfbdfa1555b61e8eaeead535cfe048a8e9330a5d4dbd3735ffb84e5"
+                "sha256": "90f449f6ada074f841db8eb880c83ac8b34fbe38227361b007c5cabad63da72f"
             },
             {
                 "path": "packages/game/src/scene/skyRimShaderChunk.ts",

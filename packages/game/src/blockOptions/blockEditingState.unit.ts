@@ -92,6 +92,59 @@ describe('blockPlaceBatchMutationKey', () => {
 });
 
 describe('block editing transitions', () => {
+    it('stores the rendered footing for a roaming actor menu only', () => {
+        const input = {
+            blockId: 'fox',
+            blockName: 'WinterFox',
+            pointerType: 'mouse',
+            visualAnchor: { x: 4.2, y: 0.4, z: 2, topY: 0.85 },
+        };
+        const opened = openBlockEditingMenu(null, input, {
+            openedAt: 5,
+            sequence: 3,
+        });
+        assert.deepEqual(opened, {
+            ...input,
+            openedAt: 5,
+            sequence: 3,
+            mode: 'menu',
+        });
+        const next = openBlockEditingMenu(
+            opened,
+            { blockId: 'fence', blockName: 'Fence', pointerType: 'mouse' },
+            { openedAt: 6, sequence: 4 },
+        );
+        assert.equal(next?.mode, 'menu');
+        assert.equal('visualAnchor' in next, false);
+    });
+
+    it('can move the roaming carry hint to a destination without changing mode', () => {
+        const moving = beginBlockEditingMove(menu, 4);
+        const visualAnchor = { x: 4, y: 1, z: 2, topY: 1.5 };
+        const carried = setBlockEditingCarryMode(
+            moving,
+            { pointerType: 'keyboard', visualAnchor },
+            5,
+        );
+        assert.deepEqual(carried, {
+            mode: 'carry',
+            blockId: menu.blockId,
+            blockName: menu.blockName,
+            pointerType: 'keyboard',
+            sequence: 5,
+            visualAnchor,
+        });
+        const destination = { ...visualAnchor, x: 6 };
+        assert.deepEqual(
+            setBlockEditingCarryMode(
+                carried,
+                { pointerType: 'keyboard', visualAnchor: destination },
+                6,
+            ),
+            { ...carried, visualAnchor: destination },
+        );
+    });
+
     it('opens the pop-up from nothing or from another pop-up', () => {
         const opened = openBlockEditingMenu(
             null,

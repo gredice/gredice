@@ -1,10 +1,25 @@
-import { type BufferGeometry, type Group, MathUtils, type Mesh } from 'three';
+import { Group, MathUtils, type Mesh, Vector3 } from 'three';
+import {
+    idleBreathingAmplitudes,
+    idleBreathingScale,
+    idleBreathingWave,
+} from '../scene/idleBreathing';
 import type { Season } from '../scene/seasonState';
 import { configureActorMeshShadows } from './animals/actorMeshShadows';
-import { type WinterSpecies, winterAnimalGeometry } from './winterWildlife';
+import {
+    type WinterSpecies,
+    winterAnimalGeometry,
+    woodpeckerClimbingFootPitch,
+} from './winterWildlife';
+
+// At full dive the penguin trails its feet this far back along its body, so
+// that its breast and not its toes rides on the ice. `slidePenguin` lifts it
+// by the outline of the feet where this puts them.
+export const penguinDiveFeetShift = 0.045;
 
 export type WinterMotion = {
     moving?: boolean;
+    appearance?: number;
     bound?: number;
     stride?: number;
     rest?: number;
@@ -23,26 +38,29 @@ export function createWinterRig(
     visitor = false,
 ) {
     const scene = source.clone(true);
-    const owned: BufferGeometry[] = [];
     const parts = new Map<string, Mesh>();
     // Moving actors stay out of the event-refreshed directional shadow map,
     // which would keep their shadow at the pose it last drew. The grounding
     // shadow follows them instead, as it does for the other animals.
     const { primaryCasterCount } = configureActorMeshShadows(scene, (node) => {
         node.receiveShadow = true;
-        if (visitor) node.raycast = () => null;
+        const raycast = node.raycast;
+        node.raycast = (raycaster, intersections) => {
+            if (visitor) return;
+            // Three raycasts into invisible groups. Keep hidden cooldown
+            // poses, zero-size arrivals and closed-eye glints out of picking.
+            for (let object = node.parent; object; object = object.parent)
+                if (!object.visible || object.scale.x <= 0) return;
+            if (node.visible) raycast.call(node, raycaster, intersections);
+        };
         const part = node.name.slice(species.length + 1);
         parts.set(part, node);
         if (!part.startsWith('Eye') && !part.startsWith('Glint')) {
-            const geometry = winterAnimalGeometry(
+            node.geometry = winterAnimalGeometry(
                 node.geometry,
                 species,
                 season,
             );
-            if (geometry !== node.geometry) {
-                owned.push(geometry);
-                node.geometry = geometry;
-            }
         }
     });
     function joint(name: string) {
@@ -54,6 +72,15 @@ export function createWinterRig(
         head = joint('Head'),
         eyeL = joint('EyeL'),
         eyeR = joint('EyeR');
+    // Keep the posed joints on the body carrier. Stretch just the shell, so
+    // toes stay on a perch and the eyes and glints keep their authored shape.
+    const bodyJoint = new Group();
+    body.parent?.add(bodyJoint);
+    bodyJoint.add(body);
+    for (const child of [...body.children]) bodyJoint.add(child);
+    if (!body.geometry.boundingBox) body.geometry.computeBoundingBox();
+    const breathPivot =
+        body.geometry.boundingBox?.getCenter(new Vector3()) ?? new Vector3();
     // Each glint is a child of its eye, so it closes with it; a closed eye
     // shows no glint.
     const glintL = parts.get('GlintL'),
@@ -72,6 +99,8 @@ export function createWinterRig(
         position: node.position.clone(),
     }));
     function reset() {
+        bodyJoint.position.y = 0;
+        if (glintL && glintR) glintL.visible = glintR.visible = true;
         for (const { node, position } of rest) {
             node.rotation.set(0, 0, 0);
             node.scale.setScalar(1);
@@ -90,8 +119,19 @@ export function createWinterRig(
             dive = 0,
             climb = false,
         }: WinterMotion,
+        breathSeed = 0,
     ) {
         reset();
+        if (!moving && flight === 0 && dive === 0) {
+            const breath = idleBreathingScale(
+                idleBreathingAmplitudes.animal,
+                idleBreathingWave(t, breathSeed),
+            );
+            body.scale.set(breath.side, breath.up, breath.side);
+            body.position.x += (1 - breath.side) * breathPivot.x;
+            body.position.y += (1 - breath.up) * breathPivot.y;
+            body.position.z += (1 - breath.side) * breathPivot.z;
+        }
         const fox = species === 'WinterFox';
         const owl = species === 'WinterOwl';
         const deer = species === 'WinterRoeDeer';
@@ -109,33 +149,56 @@ export function createWinterRig(
         head.rotation.x = sniff;
         head.rotation.y = (moving ? 0.035 : 0.19) * Math.sin(1.7 * t);
         if (backL && backR && earL && earR) {
-            const reach = deer || species === 'WinterReindeer' ? 0.36 : 0.52;
+            const reach =
+                deer || species === 'WinterReindeer'
+                    ? 0.36
+                    : stoat
+                      ? 0.4
+                      : 0.52;
             const walk = reach * swing * (1 - bound);
             const fold = stoat ? rest : sleep;
-            left.rotation.x = walk - 0.8 * bound + 1.1 * fold;
-            right.rotation.x = -walk - 0.8 * bound + 1.1 * fold;
-            backL.rotation.x = -walk + 0.78 * bound - 1.08 * fold;
-            backR.rotation.x = walk + 0.78 * bound - 1.08 * fold;
+            // The fox folds its legs under itself. The stoat's stub legs
+            // only splay a little, and slide up into its body below.
+            const foldFront = stoat ? 0.2 : 1.1;
+            const foldBack = stoat ? 0.2 : 1.08;
+            left.rotation.x = walk - 0.8 * bound + foldFront * fold;
+            right.rotation.x = -walk - 0.8 * bound + foldFront * fold;
+            backL.rotation.x = -walk + 0.78 * bound - foldBack * fold;
+            backR.rotation.x = walk + 0.78 * bound - foldBack * fold;
             // A swinging leg shortens vertically. Lower the hips with the
-            // planted diagonal pair and tuck the feet before settling.
-            const strideDrop = stoat ? 0.007 : fox ? 0.012 : 0.016;
-            body.position.y -= strideDrop * swing ** 2 * (1 - bound);
-            // The stoat's short legs hardly shorten until they are well
-            // folded, so its hips follow later than the fox's.
-            body.position.y -= stoat ? 0.05 * fold ** 3 : 0.061 * fold ** 2;
-            const lift = moving ? 0.04 * Math.cos(stride) : 0;
+            // planted diagonal pair and tuck the feet before settling. A
+            // wide foot's edge dips as it swings: the reindeer's broad
+            // hooves leave little to lower, and the stoat's paws are as
+            // long as its legs, so its hips rise instead.
+            const strideDrop = stoat
+                ? -0.006
+                : species === 'WinterReindeer'
+                  ? 0.005
+                  : 0.012;
+            bodyJoint.position.y -= strideDrop * swing ** 2 * (1 - bound);
+            if (stoat) {
+                // It sinks onto its belly with its paws still on the ground.
+                const tuck = 0.03 * fold;
+                bodyJoint.position.y -= tuck;
+                for (const leg of [left, right, backL, backR])
+                    leg.position.y += 1.1 * tuck;
+            } else {
+                bodyJoint.position.y -= 0.061 * fold ** 2;
+            }
+            const lift = moving ? (stoat ? 0.018 : 0.04) * Math.cos(stride) : 0;
             left.position.y += Math.max(0, lift);
             backR.position.y += Math.max(0, lift);
             right.position.y += Math.max(0, -lift);
             backL.position.y += Math.max(0, -lift);
             const twitch = 0.25 * Math.max(0, Math.sin(t * 2.7)) ** 12;
-            const alert = deer ? 0.49 * rest : -0.44 * sleep;
+            const alert = deer ? 0.49 * rest : -0.22 * sleep;
             earL.rotation.z = alert + twitch;
             earR.rotation.z = -alert - 0.1 * Math.sin(t * 2);
             if (tail) tail.rotation.y = 0.11 * Math.sin(t * (moving ? 6 : 2.2));
             if (fox && tail) {
                 // Fold the paws, turn the cheek toward the white brush, then
-                // bring the tip forward around the haunches to the muzzle.
+                // bring the tip forward around the haunches until it lies
+                // against the outside of the snout.
                 head.position.y -= 0.093 * sleep;
                 head.position.z -= 0.032 * sleep;
                 head.rotation.set(
@@ -146,8 +209,8 @@ export function createWinterRig(
                 );
                 tail.rotation.set(
                     0,
-                    -1.06 * sleep + tail.rotation.y * (1 - sleep),
-                    -0.44 * sleep,
+                    -0.84 * sleep + tail.rotation.y * (1 - sleep),
+                    -0.6 * sleep,
                     'YXZ',
                 );
                 tail.scale.x += 0.12 * sleep;
@@ -155,8 +218,9 @@ export function createWinterRig(
                 head.rotation.x -= 0.19 * rest;
             } else if (stoat) {
                 head.rotation.x += moving ? 0.13 : -0.17 + 0.43 * rest;
-                head.position.y += moving ? -0.035 : 0.025 - 0.1 * rest;
-                if (tail) tail.rotation.z = -0.35 * rest;
+                head.position.y += moving ? -0.012 : 0.012 - 0.03 * rest;
+                // Its short tail swings round beside its haunch.
+                if (tail) tail.rotation.y += 0.8 * rest;
             } else {
                 head.rotation.x += rest * (0.62 + 0.09 * Math.sin(t * 6));
                 head.rotation.y *= 1 - rest;
@@ -185,18 +249,24 @@ export function createWinterRig(
                 head.rotation.y = 0;
                 if (climb) {
                     head.position.z -= 0.04 * (1 - hit);
-                    left.rotation.x = right.rotation.x = -0.6;
+                    left.rotation.x = right.rotation.x =
+                        woodpeckerClimbingFootPitch;
                     if (tail) tail.rotation.x = -1.12;
                 }
             } else if (species === 'WinterPenguin') {
                 wingL.rotation.z = 0.28 + 0.78 * dive + 0.16 * Math.sin(4 * t);
                 wingR.rotation.z = -wingL.rotation.z;
-                left.position.y +=
-                    Math.max(0, Math.sin(t * 10)) * 0.038 * (1 - dive);
-                right.position.y +=
-                    Math.max(0, -Math.sin(t * 10)) * 0.038 * (1 - dive);
-                head.rotation.x = 0;
+                if (moving) {
+                    left.position.y +=
+                        Math.max(0, Math.sin(t * 10)) * 0.038 * (1 - dive);
+                    right.position.y +=
+                        Math.max(0, -Math.sin(t * 10)) * 0.038 * (1 - dive);
+                }
+                // Diving, it lifts its head to look along the ice, not into it.
+                head.rotation.x = -0.9 * dive;
                 head.rotation.y *= 1 - dive;
+                left.position.z -= penguinDiveFeetShift * dive;
+                right.position.z -= penguinDiveFeetShift * dive;
             } else {
                 head.rotation.z = 0.21 * Math.sin(t * 4.5) * (1 - flight);
                 if (tail) tail.rotation.x = 0.17 * Math.sin(t * 5);
@@ -208,8 +278,5 @@ export function createWinterRig(
         primaryCasterCount,
         pose,
         reset,
-        dispose: () => {
-            for (const geometry of owned) geometry.dispose();
-        },
     };
 }

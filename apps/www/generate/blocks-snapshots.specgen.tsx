@@ -163,6 +163,10 @@ const CLOSEUP_ENTITIES = new Set<string>([
     'WoodenHandLantern',
     'MoonRainBarrel',
     'Sheep',
+    // The small winter birds are drawn at about half scale everywhere.
+    'WinterRobin',
+    'WinterOwl',
+    'WinterWoodpecker',
 ]);
 const CLOSEUP_ENTITY_ZOOM = new Map<string, number>([
     ['SummerHat', 105],

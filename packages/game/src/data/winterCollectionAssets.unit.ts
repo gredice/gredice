@@ -6,7 +6,10 @@ import { winterCollection } from '@gredice/js/winterCollection';
 import { Box3, Mesh, MeshStandardMaterial } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getWinterPropParts } from '../entities/winterPropParts';
-import { getWinterSpecies } from '../entities/winterWildlife';
+import {
+    getWinterSpecies,
+    winterAnimalModelScales,
+} from '../entities/winterWildlife';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import { blockAssetRequirements } from '../scene/resources/gardenSceneManifest';
 import {
@@ -65,7 +68,9 @@ test('winter models have the expected parts, fit their footprints and rest on th
         }
         if (name === 'WinterGate') parts.push('Leaf');
         if (name === 'WinterColdFrame') parts.push('Glass');
-        if (name === 'WinterCliff') parts.push('Edges', 'Cap');
+        if (name.startsWith('WinterSnowBorder'))
+            parts.push('EndA', 'EndB', 'Ends');
+        if (name === 'WinterCliff') parts.push('Edges', 'Cap', 'Lip');
         if (name === 'WinterLakeIce' || name === 'WinterMagicIce')
             parts.push('Glints');
         if (
@@ -157,6 +162,9 @@ test('winter models have the expected parts, fit their footprints and rest on th
                 }
             }
         }
+        // Each species is drawn at one scale everywhere, so its catalogue
+        // height and hitbox describe the drawn size.
+        if (species) scene.scale.setScalar(winterAnimalModelScales[species]);
         const { min, max } = new Box3().setFromObject(scene);
         assert.ok(Math.abs(min.y) < 0.0001, name);
         // The glints on the otherwise flat ice rise two thousandths above the walk surface.

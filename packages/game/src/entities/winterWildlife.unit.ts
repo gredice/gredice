@@ -1,13 +1,31 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { Box3, Group, Mesh, Vector3 } from 'three';
+import {
+    Box3,
+    BoxGeometry,
+    Group,
+    Mesh,
+    MeshBasicMaterial,
+    Raycaster,
+    Vector3,
+} from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
+import {
+    getModelLodRadius,
+    registerModelLodSource,
+} from '../scene/modelLod/modelLod';
 import type { Stack } from '../types/Stack';
 import { createFaunaWorld } from './animals/faunaWorld';
 import { penguinRun, slidePenguin } from './penguinSlide';
-import { createWinterFlight, owlGaze } from './winterFlight';
+import { treeEntityScale } from './treeEntityScale';
+import {
+    createWinterFlight,
+    measureWoodpeckerContacts,
+    owlGaze,
+    type WoodpeckerContacts,
+} from './winterFlight';
 import { createWinterRig } from './winterRig';
 import { isWinterDawn, planWinterWalk, walkWinterAnimal } from './winterWalk';
 import {
@@ -15,6 +33,7 @@ import {
     getWinterSpecies,
     poseWinterAnimal,
     winterAnimalGeometry,
+    winterAnimalModelScales,
     winterPerches,
 } from './winterWildlife';
 
@@ -106,16 +125,20 @@ test('one visitor at a time avoids reserved and occupied perches and releases it
     world.dispose();
 });
 
-async function loadRig(name: string) {
+async function loadRig(name: string, geometryOnly = false) {
     const bytes = readFileSync(
         new URL(
             `../../../../apps/garden/public/assets/models/${name}.glb`,
             import.meta.url,
         ),
     );
-    return (
-        await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
-    ).scene;
+    const loader = new GLTFLoader();
+    if (geometryOnly)
+        loader.register(() => ({
+            name: 'geometry-only',
+            loadMaterial: async () => new MeshBasicMaterial(),
+        }));
+    return (await loader.parseAsync(Uint8Array.from(bytes).buffer, '')).scene;
 }
 
 function mesh(group: Group, name: string) {
@@ -145,12 +168,46 @@ test('winter rigs keep moving animals out of the directional shadow map', async 
             assert.equal(node.receiveShadow, true, node.name);
         });
         assert.ok(meshes > 0, species);
-        rig.dispose();
     }
+});
+
+test('only visible placed bird geometry can take the pointer at home or on a perch', async () => {
+    const source = await loadRig('WinterRobin');
+    const actor = new Group();
+    actor.scale.setScalar(winterAnimalModelScales.WinterRobin);
+    actor.add(createWinterRig(source, 'WinterRobin', 'winter').scene);
+    const floor = new Mesh(new BoxGeometry(1, 0.1, 1));
+    floor.position.y = -0.05;
+    const raycaster = new Raycaster(
+        new Vector3(0, 3, 0),
+        new Vector3(0, -1, 0),
+    );
+    function firstHit() {
+        actor.updateMatrixWorld(true);
+        floor.updateMatrixWorld(true);
+        return raycaster.intersectObjects([actor, floor])[0]?.object;
+    }
+
+    assert.match(firstHit()?.name ?? '', /^WinterRobin_/);
+    actor.visible = false;
+    assert.equal(firstHit(), floor);
+    actor.visible = true;
+    actor.scale.setScalar(0);
+    assert.equal(firstHit(), floor);
+    actor.scale.setScalar(winterAnimalModelScales.WinterRobin);
+    actor.position.set(2, 0.8, 0);
+    assert.equal(firstHit(), floor);
+    raycaster.ray.origin.x = 2;
+    assert.match(firstHit()?.name ?? '', /^WinterRobin_/);
+    actor
+        .clear()
+        .add(createWinterRig(source, 'WinterRobin', 'winter', true).scene);
+    assert.equal(firstHit(), undefined);
 });
 
 test('the exported stoat moults without altering shared geometry, eye shine, nose or tail tip', async () => {
     const source = await loadRig('WinterStoat');
+    registerModelLodSource(source);
     const winter = createWinterRig(source, 'WinterStoat', 'winter');
     const warm = createWinterRig(source, 'WinterStoat', 'spring');
     const original = mesh(source, 'WinterStoat_Body').geometry;
@@ -168,6 +225,12 @@ test('the exported stoat moults without altering shared geometry, eye shine, nos
             continue;
         }
         assert.notEqual(before, after);
+        assert.ok(getModelLodRadius(before));
+        assert.equal(getModelLodRadius(after), getModelLodRadius(before));
+        assert.equal(
+            winterAnimalGeometry(before, 'WinterStoat', 'autumn'),
+            after,
+        );
         const fur = before.getAttribute('color');
         const brown = after.getAttribute('color');
         assert.deepEqual(
@@ -194,24 +257,66 @@ test('the exported stoat moults without altering shared geometry, eye shine, nos
     assert.equal(mesh(warm.scene, 'WinterStoat_GlintL').visible, false);
     assert.equal(mesh(winter.scene, 'WinterStoat_EyeL').scale.y, 1);
     assert.equal(mesh(winter.scene, 'WinterStoat_GlintL').visible, true);
-    warm.dispose();
+    let derivedDisposed = 0;
+    const derived = mesh(warm.scene, 'WinterStoat_Body').geometry;
+    derived.addEventListener('dispose', () => derivedDisposed++);
+    original.dispose();
+    assert.equal(derivedDisposed, 1);
+    assert.notEqual(
+        winterAnimalGeometry(original, 'WinterStoat', 'summer'),
+        derived,
+    );
 });
 
 test('the fox takes a short circuit then rests, the robin hops, and only ice lets the penguin slide', () => {
     assert.equal(getWinterSpecies('WinterLogReindeer'), undefined);
     const actor = new Group();
+    actor.scale.setScalar(winterAnimalModelScales.WinterFox);
     poseWinterAnimal(actor, 'WinterFox', 0, false);
     const start = actor.position.clone();
     poseWinterAnimal(actor, 'WinterFox', 1.9, false);
     assert.ok(actor.position.distanceTo(start) > 0.22);
     poseWinterAnimal(actor, 'WinterFox', 5, false);
     assert.ok(actor.position.distanceTo(start) < 0.001);
+    assert.equal(actor.scale.x, winterAnimalModelScales.WinterFox);
     poseWinterAnimal(actor, 'WinterRobin', 0.19, false);
     assert.ok(actor.position.y > 0);
     poseWinterAnimal(actor, 'WinterPenguin', 1, false);
     assert.equal(actor.position.x, 0);
     poseWinterAnimal(actor, 'WinterPenguin', 1, true);
     assert.ok(actor.position.x > 0.1);
+});
+
+test('a raised penguin run excludes ice or a snow bank whose foundation is lifted', () => {
+    const home = stack(0, 0, 'Block_Grass', 'WinterLakeIce', 'WinterPenguin');
+    const bank = stack(0, 0, 'Block_Grass', 'Block_Snow', 'WinterPenguin');
+    const first = stack(1, 0, 'Block_Grass', 'WinterLakeIce');
+    const middle = stack(2, 0, 'Block_Grass', 'WinterLakeIce');
+    const last = stack(3, 0, 'Block_Grass', 'WinterLakeIce');
+    const lane = [home, first, middle, last];
+    assert.equal(penguinRun(lane, blocks, home, 1)?.length, 3);
+    assert.equal(
+        penguinRun(lane, blocks, home, 1, home.blocks[0].id),
+        undefined,
+    );
+    assert.equal(
+        penguinRun(lane, blocks, home, 1, first.blocks[0].id),
+        undefined,
+    );
+    assert.equal(
+        penguinRun(lane, blocks, home, 1, middle.blocks[0].id)?.length,
+        1,
+    );
+    const bankRun = [bank, first, middle, last];
+    assert.equal(penguinRun(bankRun, blocks, bank, 1)?.length, 3);
+    assert.equal(
+        penguinRun(bankRun, blocks, bank, 1, middle.blocks[0].id),
+        undefined,
+    );
+    assert.equal(
+        penguinRun(bankRun, blocks, bank, 1, bank.blocks[0].id),
+        undefined,
+    );
 });
 
 test('penguins dive across contiguous level ice and turn before a gap, step, or obstacle', () => {
@@ -324,7 +429,7 @@ test('a fox follows supported border cells, curls with its nose beside the brush
         if (motion.rest === 1) {
             assert.equal(motion.moving, false);
             const nose = mesh(rig.scene, 'WinterFox_Head').localToWorld(
-                new Vector3(0, 0.037, 0.262),
+                new Vector3(0, 0.016, 0.287),
             );
             const tip = mesh(rig.scene, 'WinterFox_Tail').localToWorld(
                 new Vector3(0.38, 0.23, -0.01),
@@ -365,6 +470,41 @@ test('a fox follows supported border cells, curls with its nose beside the brush
         ),
         undefined,
     );
+});
+
+test('placed foxes stay apart on one strip even when their patrols launch at different times', () => {
+    const left = stack(0, 0, 'Block_Snow', 'WinterFox');
+    const right = stack(6, 0, 'Block_Snow', 'WinterFox');
+    const lane = [
+        left,
+        ...[1, 2, 3, 4, 5].map((x) => stack(x, 0, 'Block_Snow')),
+        right,
+    ];
+    const first = new Group();
+    const second = new Group();
+    for (const stagger of [0, 2.8]) {
+        const leftWalk = planWinterWalk('WinterFox', lane, blocks, left, 1);
+        const rightWalk = planWinterWalk(
+            'WinterFox',
+            [...lane].reverse(),
+            blocks,
+            right,
+            3,
+        );
+        assert.ok(leftWalk || rightWalk, 'the strip stays in use');
+        for (let frame = 0; frame < 440; frame++) {
+            const age = frame / 20;
+            if (leftWalk) walkWinterAnimal(first, leftWalk, age);
+            else poseWinterAnimal(first, 'WinterFox', age, false);
+            const rightAge = Math.max(0, age - stagger);
+            if (rightWalk) walkWinterAnimal(second, rightWalk, rightAge);
+            else {
+                poseWinterAnimal(second, 'WinterFox', rightAge, false);
+                second.position.add(right.position);
+            }
+            assert.ok(first.position.distanceTo(second.position) >= 0.85);
+        }
+    }
 });
 
 test('gift approaches use a clear adjacent tile, ignore the log figure and leave the box unchanged', () => {
@@ -508,6 +648,7 @@ test('a woodpecker climbs a raised trunk in steps and taps without shifting its 
     const world = createFaunaWorld({ publishDebugEntries: () => {} });
     const flight = createWinterFlight(targets, [], world, 'pecker');
     const actor = new Group();
+    actor.scale.setScalar(winterAnimalModelScales.WinterWoodpecker);
     flight(actor, 0, false);
     flight(actor, 1.15, false);
     const base = actor.position.y;
@@ -538,6 +679,94 @@ test('a woodpecker climbs a raised trunk in steps and taps without shifting its 
         [],
     );
     world.dispose();
+});
+
+test('both woodpecker feet reach the rendered bark at every climbing height and rotation', async () => {
+    const bird = await loadRig('WinterWoodpecker');
+    const rig = createWinterRig(bird, 'WinterWoodpecker', 'winter');
+    const actor = new Group();
+    actor.add(rig.scene);
+    actor.rotation.order = 'YXZ';
+    actor.scale.setScalar(winterAnimalModelScales.WinterWoodpecker);
+    const ray = new Raycaster();
+    const vertex = new Vector3();
+
+    for (const name of ['Tree', 'WinterHollowTree'] as const) {
+        const source = await loadRig(name, true);
+        const contacts = measureWoodpeckerContacts(bird, source, name);
+        assert.ok(contacts);
+        const contactsByTrunk: WoodpeckerContacts = { [name]: contacts };
+        assert.equal(measureWoodpeckerContacts(bird, source, name), contacts);
+        if (name === 'WinterHollowTree') {
+            const narrowerBark = source.clone(true);
+            narrowerBark.position.z += 0.025;
+            const measured = measureWoodpeckerContacts(
+                bird,
+                narrowerBark,
+                name,
+            );
+            assert.ok(measured);
+            for (const [step, contact] of measured.entries())
+                assert.ok(contact.inset - contacts[step].inset > 0.014);
+        }
+        const trunk = new Group();
+        if (name === 'Tree') {
+            const bark = mesh(source, 'Tree_1_1');
+            trunk.add(new Mesh(bark.geometry, bark.material));
+            trunk.position.y = 0.5;
+            trunk.scale.set(...treeEntityScale);
+        } else {
+            trunk.add(source);
+        }
+        for (let rotation = 0; rotation < 4; rotation++) {
+            const support = stack(0, 0, name);
+            support.blocks[0].rotation = rotation;
+            trunk.rotation.y = (rotation * Math.PI) / 2;
+            trunk.updateMatrixWorld(true);
+            const perches = winterPerches(
+                [support],
+                blocks,
+                false,
+                'WinterWoodpecker',
+            );
+            const world = createFaunaWorld({ publishDebugEntries: () => {} });
+            const visit = createWinterFlight(perches, [], world, 'woodpecker');
+            const yaw = perches[0].yaw;
+            const inward = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+            visit(actor, 0, false);
+            for (const age of [1.12, 1.65, 2.82, 4.9]) {
+                const motion: ReturnType<typeof visit> = visit(
+                    actor,
+                    age,
+                    false,
+                    age,
+                    contactsByTrunk,
+                );
+                assert.ok(motion && motion !== 'away');
+                rig.pose(age, motion);
+                actor.updateMatrixWorld(true);
+                for (const leg of ['LegFL', 'LegFR']) {
+                    const foot = mesh(rig.scene, `WinterWoodpecker_${leg}`);
+                    const positions = foot.geometry.getAttribute('position');
+                    let clearance = Infinity;
+                    for (let i = 0; i < positions.count; i++) {
+                        vertex
+                            .fromBufferAttribute(positions, i)
+                            .applyMatrix4(foot.matrixWorld);
+                        ray.set(vertex.addScaledVector(inward, -1), inward);
+                        const hit = ray.intersectObject(trunk)[0];
+                        if (hit)
+                            clearance = Math.min(clearance, hit.distance - 1);
+                    }
+                    assert.ok(
+                        Math.abs(clearance) < 0.012,
+                        `${name} ${rotation} ${age} ${leg}: ${clearance}`,
+                    );
+                }
+            }
+            world.dispose();
+        }
+    }
 });
 
 test('two arrivals reserve different perches, release on removal, and stay still with reduced motion', () => {
@@ -573,6 +802,43 @@ test('two arrivals reserve different perches, release on removal, and stay still
     world.dispose();
 });
 
+test('a lifted robin releases its only perch and replans after placement or cancellation', () => {
+    const world = createFaunaWorld({ publishDebugEntries: () => {} });
+    const perches = winterPerches([stack(0, 0, 'BirdFeeder')], blocks, false);
+    const first = createWinterFlight(perches, [], world, 'first');
+    const second = createWinterFlight(perches, [], world, 'second');
+    const a = new Group();
+    const b = new Group();
+    first(a, 0, false);
+    first(a, 1.2, false);
+    world.reportPresence({
+        id: 'first',
+        behavior: 'perch',
+        species: 'WinterRobin',
+        position: a.position,
+        updatedAt: 1.2,
+    });
+    assert.equal(second(b, 1.2, false), undefined);
+
+    first.release();
+    assert.equal(world.hasActor('first'), false);
+    assert.ok(second(b, 1.6, false));
+    assert.deepEqual(
+        world.getDebugEntries().map(({ id }) => id),
+        ['second'],
+    );
+    assert.equal(first(a, 0, false, 1.7), undefined);
+
+    second.release();
+    const next = first(a, 0.3, false, 2);
+    assert.ok(next && next !== 'away' && next.flight === 1);
+    assert.deepEqual(
+        world.getDebugEntries().map(({ id }) => id),
+        ['first'],
+    );
+    world.dispose();
+});
+
 test('the eight rigs restore their unposed transforms for fixed scenes and previews', async () => {
     for (const species of [
         'WinterFox',
@@ -586,6 +852,17 @@ test('the eight rigs restore their unposed transforms for fixed scenes and previ
     ] as const) {
         const source = await loadRig(species);
         const rig = createWinterRig(source, species, 'winter');
+        const foot = mesh(rig.scene, `${species}_LegFL`);
+        const body = mesh(rig.scene, `${species}_Body`);
+        const planted = foot.getWorldPosition(new Vector3());
+        rig.pose(0.9, {}, 0);
+        assert.ok(body.scale.y > 1.02, species);
+        assert.ok(
+            foot.getWorldPosition(new Vector3()).equals(planted),
+            species,
+        );
+        rig.pose(0.9, {}, 0.5);
+        assert.ok(body.scale.y < 0.98, species);
         rig.pose(2.4, {
             stride: 1,
             moving: true,
@@ -603,7 +880,6 @@ test('the eight rigs restore their unposed transforms for fixed scenes and previ
             assert.equal(part.geometry, authored.geometry);
             assert.equal(part.material, authored.material);
         });
-        rig.dispose();
     }
 });
 
@@ -623,6 +899,7 @@ test('placed birds stay away throughout departure cooldown and distinguish a blo
             species,
         );
         const actor = new Group();
+        actor.scale.setScalar(winterAnimalModelScales[species]);
         const route = createWinterFlight(targets, [], world, species);
         const duration = night ? 7.4 : 5.2;
         route(actor, 0, false);
@@ -643,6 +920,8 @@ test('placed birds stay away throughout departure cooldown and distinguish a blo
         world.removeActor('other');
         const arrival = route(actor, duration + 3.4, false);
         assert.ok(arrival && arrival !== 'away' && arrival.flight === 1);
+        assert.equal(arrival.appearance, 0);
+        assert.equal(actor.scale.x, winterAnimalModelScales[species]);
         assert.ok(actor.position.equals(targets[0].approach));
         assert.ok(world.hasActor(species));
         world.dispose();
@@ -653,6 +932,7 @@ test('robin and owl feet rest on the shoulders of a raised white picket in each 
     for (const species of ['WinterRobin', 'WinterOwl'] as const) {
         const source = await loadRig(species);
         const actor = new Group();
+        actor.scale.setScalar(winterAnimalModelScales[species]);
         actor.add(source);
         const night = species === 'WinterOwl';
         const support = stack(0, 0, 'Block_Grass', 'Block_Snow', 'WhiteFence');
@@ -718,7 +998,6 @@ test('all four walking rigs stay grounded through changes of stride, crouching a
                 species,
             );
         }
-        rig.dispose();
     }
 });
 
@@ -760,6 +1039,7 @@ test('the hollow frames an evening peek then the owl lands on the cut branch thr
     const world = createFaunaWorld({ publishDebugEntries: () => {} });
     const tree = stack(-2, 3, 'Block_Grass', 'Block_Snow', 'WinterHollowTree');
     const actor = new Group();
+    actor.scale.setScalar(winterAnimalModelScales.WinterOwl);
     const rig = createWinterRig(
         await loadRig('WinterOwl'),
         'WinterOwl',
