@@ -2,18 +2,16 @@
 
 import { useActionState, useState } from 'react';
 import { Button } from '../Button';
-import { Chip } from '../Chip';
+import { IconButton } from '../IconButton';
 import { Input } from '../Input';
 import { Down, Reset, Save, Search } from '../icons';
+import { Switch } from '../Switch';
 import { cx } from '../utils';
 import type {
     FeatureFlagOverrideAction,
     FeatureFlagOverrideResult,
     FeatureFlagOverrideRow,
 } from './featureFlagOverrideTypes';
-
-const columns =
-    'items-center gap-3 px-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_7rem_13rem]';
 
 export function FeatureFlagOverrideForm({
     rows,
@@ -53,14 +51,8 @@ export function FeatureFlagOverrideForm({
 
     return (
         <div className="rounded-2xl border bg-card shadow-xs">
-            <div
-                className={cx(
-                    columns,
-                    'rounded-t-2xl border-b bg-muted/40 py-3 text-sm font-medium text-foreground/70',
-                    searchable ? 'grid' : 'hidden md:grid',
-                )}
-            >
-                {searchable ? (
+            {searchable && (
+                <div className="rounded-t-2xl border-b bg-muted/40 px-4 py-3 sm:px-6">
                     <Input
                         aria-label="Pretraži zastavice"
                         placeholder="Pretraži zastavice"
@@ -75,14 +67,8 @@ export function FeatureFlagOverrideForm({
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                     />
-                ) : (
-                    <span>Zastavica</span>
-                )}
-                <span className="hidden md:block">Trenutno</span>
-                <span className="hidden md:block">Privremena vrijednost</span>
-            </div>
-            {/* React resets native fields even when an action returns a validation error.
-                Only the saved rows and our pending edits should control the selects. */}
+                </div>
+            )}
             <form
                 action={action}
                 aria-busy={pending}
@@ -109,27 +95,35 @@ export function FeatureFlagOverrideForm({
                             </Button>
                         </p>
                     )}
-                    {/* Keep filtered selects mounted so the server receives every declared flag. */}
+                    {/* Keep filtered fields mounted so the server receives every declared flag. */}
                     {rows.map((row) => {
                         const {
                             key,
                             description,
-                            effectiveLabel,
+                            defaultValue,
                             options,
                             selectedValue,
                         } = row;
                         const value = edits[key] ?? selectedValue;
+                        const isBoolean =
+                            options.length === 2 &&
+                            options.some((option) => option.value === 'true') &&
+                            options.some((option) => option.value === 'false');
+                        const edit = (next: string) =>
+                            setEdits((previous) => ({
+                                ...previous,
+                                [key]: next === defaultValue ? '' : next,
+                            }));
                         return (
                             <div
                                 key={key}
                                 className={cx(
-                                    columns,
-                                    'grid-cols-[auto_minmax(0,1fr)] border-b py-3.5 last:border-0',
+                                    'grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-4 py-3.5 last:border-0 sm:px-6',
                                     matches(row) ? 'grid' : 'hidden',
                                     value !== selectedValue && 'bg-brand/5',
                                 )}
                             >
-                                <div className="col-span-2 min-w-0 md:col-span-1">
+                                <div className="min-w-0">
                                     <label
                                         htmlFor={key}
                                         className="block font-mono text-sm font-semibold [overflow-wrap:anywhere]"
@@ -143,65 +137,73 @@ export function FeatureFlagOverrideForm({
                                     )}
                                 </div>
                                 <div
-                                    className="flex items-center gap-2"
-                                    id={`${key}-current`}
+                                    className={cx(
+                                        'flex min-h-10 items-center justify-end gap-2',
+                                        !isBoolean &&
+                                            'col-span-2 sm:col-span-1',
+                                    )}
                                 >
-                                    <span className="sr-only">Trenutno</span>
-                                    <Chip
-                                        size="sm"
-                                        variant="soft"
-                                        color={
-                                            effectiveLabel === 'On'
-                                                ? 'success'
-                                                : 'neutral'
-                                        }
-                                        className="gap-1.5 px-2 dark:bg-background"
-                                        startDecorator={
-                                            <span
-                                                className={cx(
-                                                    'size-1.5 rounded-full',
-                                                    effectiveLabel === 'On'
-                                                        ? 'bg-brand'
-                                                        : 'bg-foreground/40',
-                                                )}
+                                    {value && (
+                                        <IconButton
+                                            type="button"
+                                            aria-label={`Vrati ${key} na zadano`}
+                                            title="Vrati na zadano"
+                                            onClick={() => edit('')}
+                                        >
+                                            <Reset
+                                                aria-hidden
+                                                className="size-4"
                                             />
-                                        }
-                                    >
-                                        {effectiveLabel}
-                                    </Chip>
-                                </div>
-                                <div className="relative min-w-0">
-                                    <select
-                                        id={key}
+                                        </IconButton>
+                                    )}
+                                    <input
+                                        type="hidden"
                                         name={key}
-                                        aria-describedby={`${key}-current`}
                                         value={value}
-                                        onChange={(event) =>
-                                            setEdits({
-                                                ...edits,
-                                                [key]: event.target.value,
-                                            })
-                                        }
-                                        className={cx(
-                                            'h-10 w-full cursor-pointer appearance-none rounded-lg border bg-card pr-9 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-60',
-                                            value
-                                                ? 'border-brand/60 font-medium text-brand'
-                                                : 'border-foreground/20 hover:border-foreground/40',
-                                        )}
-                                    >
-                                        <option value="">
-                                            Zadana vrijednost
-                                        </option>
-                                        {options.map(({ value, label }) => (
-                                            <option key={value} value={value}>
-                                                {label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <Down
-                                        aria-hidden
-                                        className="pointer-events-none absolute top-3 right-3 size-4"
                                     />
+                                    {isBoolean ? (
+                                        <Switch
+                                            className="border-foreground/40 bg-foreground/20 hover:bg-foreground/30 data-[state=checked]:border-brand data-[state=checked]:bg-brand data-[state=checked]:hover:bg-brand/90"
+                                            id={key}
+                                            checked={
+                                                (value || defaultValue) ===
+                                                'true'
+                                            }
+                                            onCheckedChange={(checked) =>
+                                                edit(String(checked))
+                                            }
+                                        />
+                                    ) : (
+                                        <div className="relative min-w-0 w-52">
+                                            <select
+                                                id={key}
+                                                value={value || defaultValue}
+                                                onChange={(event) =>
+                                                    edit(event.target.value)
+                                                }
+                                                className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-foreground/20 bg-card pr-9 pl-3 text-sm hover:border-foreground/40 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-60"
+                                            >
+                                                {options.map(
+                                                    ({ value, label }) => (
+                                                        <option
+                                                            key={value}
+                                                            value={value}
+                                                        >
+                                                            {label}
+                                                            {value ===
+                                                            defaultValue
+                                                                ? ' (zadano)'
+                                                                : ''}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                            <Down
+                                                aria-hidden
+                                                className="pointer-events-none absolute top-3 right-3 size-4"
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         );

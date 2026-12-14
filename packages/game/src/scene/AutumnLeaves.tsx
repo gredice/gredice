@@ -26,6 +26,7 @@ import {
 } from './autumnLeafGusts';
 import {
     autumnLeafCaps,
+    canShedAutumnLeaves,
     createAutumnLeafDescriptor,
     resolveAutumnLeafCount,
     writeAutumnLeafSourceCounts,
@@ -116,9 +117,17 @@ export function AutumnLeaves({
         anchorCount: gustAnchors.length,
         enabled: enabled && !reducedMotion,
     });
+    // Bare trees still anchor settled leaves and gusts on the ground.
+    const fallingSources = useMemo(
+        () =>
+            sources.filter((source) =>
+                canShedAutumnLeaves(source, autumn.leafRetention),
+            ),
+        [sources, autumn.leafRetention],
+    );
     const count = resolveAutumnLeafCount(
         tier,
-        sources.length,
+        fallingSources.length,
         autumn.fallingLeafIntensity,
         windSpeed,
         enabled,
@@ -145,7 +154,7 @@ export function AutumnLeaves({
     }, [leafMesh, windDirection, windSpeed]);
     const descriptors = useMemo(
         () =>
-            sources.map((source) => ({
+            fallingSources.map((source) => ({
                 source,
                 origin: new Vector3(),
                 leaves: Array.from({ length: 8 }, (_, index) => ({
@@ -157,7 +166,7 @@ export function AutumnLeaves({
                     ),
                 })),
             })),
-        [sources, autumn.foliageColorProgress],
+        [fallingSources, autumn.foliageColorProgress],
     );
     const gustColors = useMemo(
         () =>

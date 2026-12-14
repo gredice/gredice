@@ -5,7 +5,7 @@ import {
     InstancedBufferGeometry,
     MathUtils,
     Sphere,
-    Vector3,
+    type Vector3,
 } from 'three';
 import {
     type LocalSnowCoverField,
@@ -16,7 +16,9 @@ import {
     resolveSnowSettle,
     resolveSnowSettleAmountRange,
 } from '../../snow/snowShader';
+import type { CameraFrame } from '../../spatial/cameraFrame';
 import { type MeadowTile, meadowHeight } from './meadowTiles';
+import { createVisibleInstances, terrainTileBounds } from './terrainBatch';
 
 const settleRange = resolveSnowSettleAmountRange(grassSettleCm, 1);
 export function meadowGrowth(coverage: number) {
@@ -95,9 +97,14 @@ function clearance({ edges, radius }: MeadowTile, x: number, z: number) {
 
 // Interleave four passes over an 8x8 grid. Every prefix covers the whole
 // patch. Stable cell seeds also keep crop edits from reshuffling nearby grass.
-export function createMeadowGeometry(tiles: MeadowTile[], gardenId: number) {
+export function createMeadowGeometry(
+    tiles: MeadowTile[],
+    gardenId: number,
+    batchTiles = false,
+) {
     const roots = new Float32Array(tiles.length * 64 * 4);
     const detail = new Uint8Array(roots.length);
+    const owners = batchTiles ? new Uint16Array(tiles.length * 64) : undefined;
     const bounds = new Box3();
     const counts = [0];
     let count = 0;
@@ -116,7 +123,8 @@ export function createMeadowGeometry(tiles: MeadowTile[], gardenId: number) {
             (((rank >> 2) & 1) << 2) +
             ((((rank >> 3) & 1) ^ (rank & 1)) << 1) +
             ((pass ^ (pass >> 1)) & 1);
-        for (const tile of tiles) {
+        for (let index = 0; index < tiles.length; index++) {
+            const tile = tiles[index];
             hash =
                 Math.imul(tile.x + 812, 73856093) ^
                 Math.imul(tile.z + 1136, 19349663) ^
@@ -133,6 +141,7 @@ export function createMeadowGeometry(tiles: MeadowTile[], gardenId: number) {
                 0.32 * Math.sin(z * 3.8 - x * 1.3 + Math.sin(x * 3 + 4)) +
                 0.2 * Math.cos(x * 5 + z * 4.2);
             const angle = random() * 2 * Math.PI;
+            if (owners) owners[count] = index;
             const i = count++ * 4;
             roots[i] = x;
             roots[i + 1] = meadowHeight(tile, dx, dz);
@@ -159,11 +168,19 @@ export function createMeadowGeometry(tiles: MeadowTile[], gardenId: number) {
     geometry.setAttribute('meadowRoot', points);
     const variations = new InstancedBufferAttribute(detail, 4, true);
     geometry.setAttribute('meadowDetail', variations);
-    for (const { x, z, top } of tiles) {
-        bounds.expandByPoint(new Vector3(x - 0.95, top.base - 0.04, z - 0.95));
-        bounds.expandByPoint(
-            new Vector3(x + 0.95, top.base + top.height + 0.34, z + 0.95),
-        );
+    // Use the same margin for a single tile as for the original patch,
+    // including the tallest tips at full growth and the maximum gust.
+    const tileBounds = tiles.map((tile) => terrainTileBounds(tile, 0.95, 0.34));
+    for (const tile of tileBounds) bounds.union(tile);
+    const compact =
+        owners &&
+        createVisibleInstances(tileBounds, owners, [points, variations]);
+    let snowChanged = false;
+    function visibleCount(frame: CameraFrame, level: MeadowLevel) {
+        if (!compact) return counts[level];
+        const instances = compact(frame, counts[level], snowChanged);
+        snowChanged = false;
+        return instances;
     }
     geometry.boundingBox = bounds;
     geometry.boundingSphere = bounds.getBoundingSphere(new Sphere());
@@ -218,10 +235,13 @@ export function createMeadowGeometry(tiles: MeadowTile[], gardenId: number) {
             if (growth < 255) affected = true;
             if (growth > 0) visible = true;
         }
-        if (changed) variations.needsUpdate = true;
+        if (changed) {
+            if (compact) snowChanged = true;
+            else variations.needsUpdate = true;
+        }
         return visible;
     }
-    return { geometry, counts, bounds, localSnow };
+    return { geometry, counts, bounds, localSnow, visibleCount };
 }
 
 export type MeadowLevel = 0 | 24 | 48 | 64;

@@ -1,6 +1,8 @@
 'use client';
 
+import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
+import { OrthographicCamera } from 'three';
 import {
     type ActiveDragPreviewTarget,
     createActiveDragPreviewTarget,
@@ -9,6 +11,7 @@ import {
 import { useBlockData } from '../../hooks/useBlockData';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { updateGameProfileMetadata } from '../../scene/gameProfileMetadata';
+import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import type { Stack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
 import { getStackHeight } from '../../utils/getStackHeight';
@@ -103,6 +106,15 @@ export function GroundBlockDecorations({
     const settings = useTerrainFeatures();
     const { meadow, sand, swamp, stone, soil } = settings;
     const terrainEnabled = sand || swamp || stone || soil;
+    // Narrow views cut across several large chunks. Keep independent LOD
+    // decisions for perspective views and static buffers for lighter tiers.
+    const batchTiles = useThree(
+        ({ camera, size, renderer }) =>
+            density > 0.5 &&
+            Math.min(size.width, size.height) <= 640 &&
+            camera instanceof OrthographicCamera &&
+            !isWebGpuRenderer(renderer),
+    );
     const { data: blockData } = useBlockData();
     const { data: garden } = useCurrentGarden();
     const flowerDensity = useGameState((state) =>
@@ -267,6 +279,7 @@ export function GroundBlockDecorations({
         <>
             {terrainEnabled && blockData && (
                 <TerrainDetails
+                    batchTiles={batchTiles}
                     stacks={stacks}
                     blockData={blockData}
                     gardenId={garden?.id ?? 0}
@@ -278,6 +291,7 @@ export function GroundBlockDecorations({
             )}
             {meadow && (
                 <Meadow
+                    batchTiles={batchTiles}
                     stacks={stacks}
                     blockData={blockData}
                     gardenId={garden?.id}

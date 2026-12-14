@@ -140,23 +140,19 @@ export function createFeatureFlagOverrides(app: App, flags: FlagMap) {
         }
 
         const overrides = await readOverrides(app, cookieStore, secret);
-        const request =
-            overrides && (await getOverrideRequest(overrides.token));
-        const values = await evaluate(flags, request);
+        // Evaluate without forwarding the app override cookie so reset can
+        // preview the value this request would receive without an override.
+        const defaults = await evaluate(flags);
         return {
             rows: definitions.map(({ name, key, description, options }) => {
-                const currentValue: unknown = values[name];
+                const defaultValue: unknown = defaults[name];
                 const overrideValue: unknown = overrides?.values[key];
                 return {
                     key,
                     description,
-                    effectiveLabel:
-                        options.find(
-                            (option) => option.rawValue === currentValue,
-                        )?.label ??
-                        (isFlagValue(currentValue)
-                            ? String(currentValue)
-                            : '—'),
+                    defaultValue: isFlagValue(defaultValue)
+                        ? JSON.stringify(defaultValue)
+                        : '',
                     selectedValue:
                         options.find(
                             (option) => option.rawValue === overrideValue,
