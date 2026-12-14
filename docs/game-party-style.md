@@ -1075,8 +1075,8 @@ Things to know before merging:
   use geometry nodes differently, which breaks the node names the game looks
   up, and it sorts root nodes by name. `glbdiff` shows no node, mesh or
   animation name changes. `pnpm generate:models-types` was not run in full;
-  its TypeScript step was re-run and matches. Re-save and re-export with 5.1,
-  or move the pin.
+  its TypeScript step was re-run and matches. The pin moved to 5.3 on
+  14 December 2026 (see `WORKSPACE.md`).
 - The `party-pass-*.py` scripts are the sources of truth for the restyled
   models. The older `generate-*.py` scripts still build the old shapes: run
   the matching party pass after any of them. Re-export structures only with
