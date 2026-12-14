@@ -34,6 +34,7 @@ import {
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import type { GardenStack } from '../../types/Stack';
 import { useGameState } from '../../useGameState';
+import { useTerrainVerges } from '../terrainRim/TerrainVergeInstances';
 import {
     createMeadowGeometry,
     type MeadowLevel,
@@ -117,10 +118,11 @@ export function Meadow({
     });
     const season = useGameState((state) => state.seasonState.season);
     const targets = drag?.targets;
+    const verges = useTerrainVerges();
     const chunks = useMemo(() => {
-        const patches = meadowChunks(stacks, blockData, targets);
+        const patches = meadowChunks(stacks, blockData, targets, verges);
         return batchTiles ? batchTerrainChunks(patches) : patches;
-    }, [blockData, stacks, targets, batchTiles]);
+    }, [blockData, stacks, targets, batchTiles, verges]);
     const field = useMemo(
         () => ({
             gardenId: gardenId ?? 0,
@@ -153,6 +155,9 @@ export function Meadow({
             }
             field.patches.clear();
             field.pending.clear();
+            // A suspended scene can resume with this same field and the
+            // same counts. Publish them again after clearing the HUD.
+            field.visible = -1;
             updateGameProfileMetadata({
                 meadowEnabled: false,
                 meadowVisibleChunks: 0,

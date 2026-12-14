@@ -59,7 +59,10 @@ import {
 } from './StaticPropInstances';
 import { TreeCanopyInstances } from './TreeCanopyInstances';
 import { TerrainRimInstances } from './terrainRim/TerrainRimInstances';
-import { TerrainVergeInstances } from './terrainRim/TerrainVergeInstances';
+import {
+    TerrainVergeInstances,
+    TerrainVergeProvider,
+} from './terrainRim/TerrainVergeInstances';
 import { treeEntityScale } from './treeEntityScale';
 import { tulipBouquetStems } from './tulipBouquet';
 import { wateringCanParts } from './WateringCan';
@@ -431,10 +434,7 @@ export function EntityInstances({
             <StaticRenderPacketBatchProvider terrainEdit={terrainEdit}>
                 <TerrainRimInstances stacks={stacks} {...commonSnowProps} />
                 <GardenInitialAssetBoundary>
-                    <TerrainVergeInstances
-                        stacks={stacks}
-                        {...commonSnowProps}
-                    />
+                    <TerrainVergeInstances {...commonSnowProps} />
                 </GardenInitialAssetBoundary>
                 <EntityInstancesAssetBlock
                     assetName="BlockGrass"
@@ -985,5 +985,11 @@ export function EntityInstances({
             </StaticRenderPacketBatchProvider>
         </EntityBlockInstanceIndexContext.Provider>
     );
-    return <SceneBlockDataBoundary>{content}</SceneBlockDataBoundary>;
+    return (
+        <SceneBlockDataBoundary>
+            <TerrainVergeProvider stacks={stacks}>
+                {content}
+            </TerrainVergeProvider>
+        </SceneBlockDataBoundary>
+    );
 }

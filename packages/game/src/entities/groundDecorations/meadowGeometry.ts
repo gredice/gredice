@@ -17,6 +17,8 @@ import {
     resolveSnowSettleAmountRange,
 } from '../../snow/snowShader';
 import type { CameraFrame } from '../../spatial/cameraFrame';
+import { rotateQuarter } from '../terrainRim/terrainShapes';
+import { terrainVergeCrest } from '../terrainRim/terrainVergeGeometry';
 import { type MeadowTile, meadowHeight } from './meadowTiles';
 import { createVisibleInstances, terrainTileBounds } from './terrainBatch';
 
@@ -95,6 +97,9 @@ function clearance({ edges, radius }: MeadowTile, x: number, z: number) {
     return MathUtils.clamp((distance - 0.031) * 7.26, 0, 1);
 }
 
+// The first 3, 6 and 8 samples cover the whole bank at each detail level.
+const vergeOrder = [1, 6, 3, 5, 0, 7, 2, 4];
+
 // Interleave four passes over an 8x8 grid. Every prefix covers the whole
 // patch. Stable cell seeds also keep crop edits from reshuffling nearby grass.
 export function createMeadowGeometry(
@@ -102,9 +107,16 @@ export function createMeadowGeometry(
     gardenId: number,
     batchTiles = false,
 ) {
-    const roots = new Float32Array(tiles.length * 64 * 4);
+    const capacity = tiles.reduce(
+        (total, tile) =>
+            total +
+            (tile.vergeOnly ? 0 : 64) +
+            tile.verges.length * vergeOrder.length,
+        0,
+    );
+    const roots = new Float32Array(capacity * 4);
     const detail = new Uint8Array(roots.length);
-    const owners = batchTiles ? new Uint16Array(tiles.length * 64) : undefined;
+    const owners = batchTiles ? new Uint16Array(capacity) : undefined;
     const bounds = new Box3();
     const counts = [0];
     let count = 0;
@@ -116,6 +128,44 @@ export function createMeadowGeometry(
         return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
     }
 
+    function seed(tile: MeadowTile, rank: number) {
+        hash =
+            Math.imul(tile.x + 812, 73856093) ^
+            Math.imul(tile.z + 1136, 19349663) ^
+            Math.imul(gardenId, 16777619) ^
+            Math.imul(rank + 1, 0x6d2b79f5);
+    }
+    function addRoot(
+        index: number,
+        x: number,
+        y: number,
+        z: number,
+        scale: number,
+    ) {
+        const patch =
+            0.48 * Math.sin(x * 2.35 + z * 1.6 + Math.cos(z * 3.2)) +
+            0.32 * Math.sin(z * 3.8 - x * 1.3 + Math.sin(x * 3 + 4)) +
+            0.2 * Math.cos(x * 5 + z * 4.2);
+        const angle = random() * 2 * Math.PI;
+        if (owners) owners[count] = index;
+        const i = count++ * 4;
+        roots[i] = x;
+        roots[i + 1] = y;
+        roots[i + 2] = z;
+        roots[i + 3] = (0.91 + 0.24 * patch + 0.46 * (random() - 0.5)) * scale;
+        detail[i] = Math.round(127.5 * (1 + Math.cos(angle)));
+        detail[i + 1] = Math.round(127.5 * (1 + Math.sin(angle)));
+        detail[i + 2] = Math.round(
+            255 *
+                MathUtils.clamp(
+                    0.5 + 0.42 * patch + 0.4 * (random() - 0.5),
+                    0,
+                    1,
+                ),
+        );
+        detail[i + 3] = 255; // Full growth until local snow reaches this root.
+    }
+
     for (let rank = 0; rank < 64; rank++) {
         const pass = rank >> 4;
         const col = ((rank & 3) << 1) + (pass & 1);
@@ -125,41 +175,51 @@ export function createMeadowGeometry(
             ((pass ^ (pass >> 1)) & 1);
         for (let index = 0; index < tiles.length; index++) {
             const tile = tiles[index];
-            hash =
-                Math.imul(tile.x + 812, 73856093) ^
-                Math.imul(tile.z + 1136, 19349663) ^
-                Math.imul(gardenId, 16777619) ^
-                Math.imul(rank + 1, 0x6d2b79f5);
+            if (tile.vergeOnly) continue;
+            seed(tile, rank);
             const dx = (col + 0.06 + 0.88 * random()) / 8 - 0.5,
                 dz = (row + 0.06 + 0.88 * random()) / 8 - 0.5;
             const edge = clearance(tile, dx, dz);
             if (edge === 0) continue;
             const x = tile.x + dx,
                 z = tile.z + dz;
-            const patch =
-                0.48 * Math.sin(x * 2.35 + z * 1.6 + Math.cos(z * 3.2)) +
-                0.32 * Math.sin(z * 3.8 - x * 1.3 + Math.sin(x * 3 + 4)) +
-                0.2 * Math.cos(x * 5 + z * 4.2);
-            const angle = random() * 2 * Math.PI;
-            if (owners) owners[count] = index;
-            const i = count++ * 4;
-            roots[i] = x;
-            roots[i + 1] = meadowHeight(tile, dx, dz);
-            roots[i + 2] = z;
-            roots[i + 3] =
-                (0.91 + 0.24 * patch + 0.46 * (random() - 0.5)) *
-                (0.52 + 0.48 * edge);
-            detail[i] = Math.round(127.5 * (1 + Math.cos(angle)));
-            detail[i + 1] = Math.round(127.5 * (1 + Math.sin(angle)));
-            detail[i + 2] = Math.round(
-                255 *
-                    MathUtils.clamp(
-                        0.5 + 0.42 * patch + 0.4 * (random() - 0.5),
-                        0,
-                        1,
-                    ),
+            addRoot(
+                index,
+                x,
+                meadowHeight(tile, dx, dz),
+                z,
+                0.52 + 0.48 * edge,
             );
-            detail[i + 3] = 255; // Full growth until local snow reaches this root.
+        }
+        // Pack the raised verge into the same LOD prefixes and owner buffers
+        // as the lawn, leaving its seeded interior placements untouched.
+        if (rank % 8 === 7) {
+            const slot = vergeOrder[rank >> 3];
+            for (let index = 0; index < tiles.length; index++) {
+                const tile = tiles[index];
+                for (const verge of tile.verges) {
+                    seed(tile, 64 + verge.turn * 8 + slot);
+                    const along = (slot + 0.08 + random() * 0.84) / 8;
+                    const crest = terrainVergeCrest(along, verge.variant, {
+                        start: verge.taperStart,
+                        end: verge.taperEnd,
+                    });
+                    const [dx, dz] = rotateQuarter(
+                        [
+                            0.5 + crest.reach * (0.25 + 0.7 * random()),
+                            along - 0.5,
+                        ],
+                        verge.turn,
+                    );
+                    addRoot(
+                        index,
+                        tile.x + dx,
+                        tile.top.base + tile.top.height + crest.height,
+                        tile.z + dz,
+                        0.39 + 0.43 * random(),
+                    );
+                }
+            }
         }
         counts.push(count);
     }
