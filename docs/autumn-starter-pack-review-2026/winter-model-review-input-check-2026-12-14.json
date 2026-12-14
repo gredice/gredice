@@ -1,14 +1,14 @@
 {
-  "recordedAt": "2026-12-14T18:30:00.000Z",
+  "recordedAt": "2026-12-14T19:20:00.000Z",
   "scope": "Compare the reviewed autumn arrangements after the winter model rebuild. The pinned registry and snow presets changed only for winter: every changed line of the generated model registry is a winter entry, and the snow presets gain four winter presets without changing any existing one. No arrangement, public preview or publication settings change.",
   "sources": {
     "base": {
       "archive": "docs/autumn-arrangements-2026",
-      "lastCheck": "docs/autumn-starter-pack-review-2026/sunflower-input-check-2026-12-14.json"
+      "lastCheck": "docs/autumn-starter-pack-review-2026/terrain-input-check-2026-12-14.json"
     },
     "candidate": {
-      "commit": "f3f562795bc8cd239573543dbab2c107abfa57a3",
-      "tree": "fe665a69fc0cdeaaac51da211bdc257cf74be30a",
+      "commit": "475746d4a095683f339f62b56673f3129d43e3f8",
+      "tree": "d6af2fdfcd5d68de87536c0220d34b379dd401fe",
       "status": ""
     }
   },
@@ -17,7 +17,7 @@
     "engine": "Chromium with SwiftShader on macOS arm64",
     "playwright": "1.62.1",
     "candidateTestsPassed": 6,
-    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the sunflower check matched."
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the terrain check matched."
   },
   "summary": {
     "imagePairs": 75,
@@ -49,8 +49,8 @@
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "previousSha256": "f89004e6268f168efc34e1e9d162829ab8ad147868e5eff566c8558c653579e0",
-      "currentSha256": "71f19f3722aa681460421d0549e43ff40f2ade33d70a460bb734dc8ce77fbd99",
+      "previousSha256": "ca0e20f2308491cfddb11379d36c49713aed253a961d09ee8dc0b301898e822f",
+      "currentSha256": "38c5ceb97e3b725f6f86c919f60a6c1444f2d4c21111b585d7c7fd9bfe5a8782",
       "note": "Only the source hashes of the two files above changed in each arrangement."
     }
   ]
