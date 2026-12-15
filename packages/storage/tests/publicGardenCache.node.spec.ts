@@ -7,13 +7,18 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import {
+    getFeaturedPublicGardenSummaries,
+    getFeaturedPublicGardens,
     getPublicGardenCard,
+    getPublicGardenSummaries,
+    getPublicGardens,
     getPublicGardensPage,
     getPublicGardenWithRaisedBeds,
     knownEventTypes,
     redisFailFastClient,
 } from '@gredice/storage';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { publicWriteFence } from '../src/cache/publicReadCache';
 import {
     accountUsers,
     events,
@@ -78,10 +83,12 @@ async function installGardenWitness(
     process.env[`${prefix}_SILO_KV_REST_API_TOKEN`] = 'local-test';
     const client = redisFailFastClient(name, { timeoutMs: 2000 });
     assert.ok(client);
+    const state = { unavailable: false };
     t.mock.method(
         client,
         'eval',
         async (script: string, keys: string[], args: string[]) => {
+            if (state.unavailable) throw new Error('test witness unavailable');
             run('HSETNX', keys[0], 'epoch', 'test-epoch');
             return run(
                 'EVAL',
@@ -92,16 +99,17 @@ async function installGardenWitness(
             );
         },
     );
+    return state;
 }
 
-test('public garden cards and field counts fence only their own inputs', async (t) => {
+async function prepareGardenCache(t: TestContext) {
     if (
         ['redis-server', 'redis-cli'].some(
             (bin) => spawnSync(bin, ['--version']).status !== 0,
         )
     ) {
         t.skip('Requires disposable local Redis witnesses');
-        return;
+        return false;
     }
     const environment = { ...process.env };
     t.after(() => {
@@ -116,12 +124,22 @@ test('public garden cards and field counts fence only their own inputs', async (
             else process.env[key] = environment[key];
         }
     });
+    // The test database installs the mutation hooks once, at creation.
+    process.env.GREDICE_TEST_PUBLIC_CACHE = '1';
+    const [main, witness] = await Promise.all([
+        installGardenWitness(t, 'gredice'),
+        installGardenWitness(t, 'plants'),
+    ]);
+    // Only the two mocked fail-fast clients should see Redis credentials.
     delete process.env.GREDICE_SILO_KV_REST_API_URL;
     delete process.env.PLANTS_SILO_KV_REST_API_URL;
-    process.env.GREDICE_TEST_PUBLIC_CACHE = '1';
-    const db = createTestDb();
-    // Set up the regular cache clients without credentials before substituting
-    // the two fail-fast clients. The fixture writes need no shared caches.
+    return { db: createTestDb(), main, witness };
+}
+
+test('public garden cards and field counts fence only their own inputs', async (t) => {
+    const fixture = await prepareGardenCache(t);
+    if (!fixture) return;
+    const { db } = fixture;
     const accountId = await createTestAccount();
     const gardenId = await createTestGarden({
         accountId,
@@ -152,16 +170,20 @@ test('public garden cards and field counts fence only their own inputs', async (
         .update(gardens)
         .set({ updatedAt: new Date('2199-01-01') })
         .where(eq(gardens.id, gardenId));
-    await Promise.all([
-        installGardenWitness(t, 'gredice'),
-        installGardenWitness(t, 'plants'),
-    ]);
     const list = () => getPublicGardensPage({ limit: 100 });
     const detail = async () =>
         (await getPublicGardensPage({ gardenId, limit: 100 })).items[0];
     const queries = t.mock.method(db._.session, 'prepareQuery');
     const cold = await list();
+    const coldReads = queries.mock.callCount();
+    assert.ok(coldReads > 0);
+    queries.mock.resetCalls();
     const first = await detail();
+    assert.equal(
+        queries.mock.callCount(),
+        0,
+        'list primes the very first detail',
+    );
     assert.ok(first);
     assert.deepEqual(first, cold.items[0]);
     assert.equal(first.activePlantCount, 1);
@@ -170,9 +192,6 @@ test('public garden cards and field counts fence only their own inputs', async (
         JSON.stringify(first),
         /accountId|private@|sourceRevision|userName|raisedBeds|stacks/,
     );
-    const coldReads = queries.mock.callCount();
-    assert.ok(coldReads > 0);
-    queries.mock.resetCalls();
     assert.deepEqual(await list(), cold);
     assert.deepEqual(await detail(), first);
     assert.equal((await getPublicGardenCard(gardenId))?.name, first.name);
@@ -224,6 +243,11 @@ test('public garden cards and field counts fence only their own inputs', async (
         /private|sourceRevision|rendererVersion/,
     );
     assert.deepEqual((await list()).items[0], changed);
+    const featured = (await getFeaturedPublicGardenSummaries()).find(
+        ({ garden }) => garden.id === gardenId,
+    );
+    assert.equal(featured?.owner?.displayName, 'Maja');
+    assert.equal(featured?.dayPreviewImageUrl, 'https://example.test/day.webp');
     assert.ok(
         queries.mock.calls.every(
             ({ arguments: [query] }) =>
@@ -240,6 +264,11 @@ test('public garden cards and field counts fence only their own inputs', async (
         .delete(gardenPreviews)
         .where(eq(gardenPreviews.gardenId, gardenId));
     assert.equal((await detail())?.previewImage, null);
+    const refreshed = (await getFeaturedPublicGardenSummaries()).find(
+        ({ garden }) => garden.id === gardenId,
+    );
+    assert.equal(refreshed?.owner, null);
+    assert.equal(refreshed?.dayPreviewImageUrl, null);
     await db.insert(events).values({
         type: knownEventTypes.raisedBedFields.plantUpdate,
         aggregateId: `${bed.id}|0`,
@@ -286,6 +315,203 @@ test('public garden cards and field counts fence only their own inputs', async (
     assert.equal(await detail(), undefined);
     assert.equal(await getPublicGardenCard(gardenId), null);
     assert.ok(!(await list()).items.some(({ id }) => id === gardenId));
+    assert.ok(
+        !(await getFeaturedPublicGardenSummaries()).some(
+            ({ garden }) => garden.id === gardenId,
+        ),
+    );
+});
+
+test('featured, detail and cursor pages share the complete public collection', async (t) => {
+    const fixture = await prepareGardenCache(t);
+    if (!fixture) return;
+    const { db } = fixture;
+    const accountId = await createTestAccount();
+    const farmId = await ensureFarmId();
+    const rows = await db
+        .insert(gardens)
+        .values(
+            Array.from({ length: 12 }, (_, i) => ({
+                name: `Shared ${i}`,
+                accountId,
+                farmId,
+                updatedAt: sql`'2299-01-02T03:04:05.123456Z'::timestamp`,
+            })),
+        )
+        .returning({ id: gardens.id });
+    const ids = rows.map(({ id }) => id);
+    t.after(async () => {
+        await db.delete(gardens).where(inArray(gardens.id, ids));
+    });
+    const detail = async (gardenId: number) =>
+        (await getPublicGardensPage({ gardenId, limit: 100 })).items[0];
+    const expected = await getPublicGardenSummaries(
+        (await getFeaturedPublicGardens()).map(({ id }) => id),
+    );
+    const queries = t.mock.method(db._.session, 'prepareQuery');
+    assert.deepEqual(await getFeaturedPublicGardenSummaries(), expected);
+    const cold = queries.mock.callCount();
+    assert.ok(cold > 0);
+    queries.mock.resetCalls();
+    const lastId = ids[11];
+    assert.ok(!expected.some(({ garden }) => garden.id === lastId));
+    const last = await detail(lastId);
+    assert.equal(last?.id, lastId);
+    assert.equal(last?.activePlantCount, 0);
+    assert.ok(!('sortAt' in last));
+    const first = await getPublicGardensPage({ limit: 2 });
+    assert.deepEqual(
+        first.items.map(({ id }) => id),
+        ids.slice(0, 2),
+    );
+    assert.deepEqual(first.nextCursor, {
+        id: ids[1],
+        sortAt: '2299-01-02T03:04:05.123456Z',
+    });
+    const next = await getPublicGardensPage({
+        limit: 3,
+        cursor: first.nextCursor,
+    });
+    assert.deepEqual(
+        next.items.map(({ id }) => id),
+        ids.slice(2, 5),
+    );
+    assert.deepEqual(
+        (await getPublicGardens()).find(({ id }) => id === lastId),
+        last,
+    );
+    assert.equal(await getPublicGardenCard(lastId + 1_000_000), null);
+    assert.equal(await detail(lastId + 2_000_000), undefined);
+    assert.equal(queries.mock.callCount(), 0);
+    t.diagnostic(
+        JSON.stringify({
+            featuredColdReads: cold,
+            unseenDetailAndPageReads: queries.mock.callCount(),
+        }),
+    );
+
+    await db
+        .update(gardens)
+        .set({ isPublic: false })
+        .where(eq(gardens.id, ids[1]));
+    queries.mock.resetCalls();
+    assert.equal(await detail(ids[1]), undefined);
+    assert.equal(queries.mock.callCount(), 1);
+    queries.mock.resetCalls();
+    assert.equal(await detail(lastId + 3_000_000), undefined);
+    assert.equal(
+        queries.mock.callCount(),
+        0,
+        'different missing IDs reuse the visibility check',
+    );
+    assert.equal((await detail(ids[0]))?.id, ids[0]);
+    assert.ok(
+        queries.mock.callCount() > 0,
+        'a cold miss never stores an empty card index',
+    );
+    queries.mock.resetCalls();
+    assert.equal((await detail(lastId))?.id, lastId);
+    assert.equal(
+        queries.mock.callCount(),
+        0,
+        'a first detail primes a different garden',
+    );
+    assert.equal(
+        (await getPublicGardensPage({ limit: 1, cursor: first.nextCursor }))
+            .items[0]?.id,
+        ids[2],
+    );
+    assert.ok(
+        !(await getFeaturedPublicGardenSummaries()).some(
+            ({ garden }) => garden.id === ids[1],
+        ),
+    );
+
+    const fence = publicWriteFence();
+    assert.ok(await fence.before(['gardens']));
+    try {
+        for (const _ of [1, 2]) {
+            queries.mock.resetCalls();
+            assert.ok(await detail(lastId));
+            assert.ok(
+                queries.mock.callCount() > 0,
+                'pending writes force live reads',
+            );
+        }
+    } finally {
+        await fence.finish();
+    }
+    await detail(lastId);
+    for (const store of [fixture.main, fixture.witness]) {
+        store.unavailable = true;
+        queries.mock.resetCalls();
+        assert.ok(await detail(lastId));
+        assert.ok(
+            queries.mock.callCount() > 0,
+            'lost witness forces a live read',
+        );
+        store.unavailable = false;
+    }
+});
+
+test('overflow uses exact public queries and cannot hide later IDs or cache private gardens', async (t) => {
+    const fixture = await prepareGardenCache(t);
+    if (!fixture) return;
+    const { db } = fixture;
+    const accountId = await createTestAccount();
+    const farmId = await ensureFarmId();
+    const rows = await db
+        .insert(gardens)
+        .values([
+            {
+                accountId,
+                farmId,
+                name: 'Older garden',
+                updatedAt: new Date('2000-01-01'),
+            },
+            { accountId, farmId, name: 'x'.repeat(481 * 1024) },
+        ])
+        .returning({ id: gardens.id });
+    const ids = rows.map(({ id }) => id);
+    t.after(async () => {
+        await db.delete(gardens).where(inArray(gardens.id, ids));
+    });
+    const [older, large] = ids;
+    const queries = t.mock.method(db._.session, 'prepareQuery');
+    assert.equal((await getPublicGardenCard(older))?.id, older);
+    queries.mock.resetCalls();
+    assert.equal((await getPublicGardenCard(older))?.id, older);
+    assert.equal(queries.mock.callCount(), 0);
+    await db
+        .update(gardens)
+        .set({ name: 'Normal' })
+        .where(eq(gardens.id, large));
+    ids.push(
+        ...(
+            await db
+                .insert(gardens)
+                .values(
+                    Array.from({ length: 513 }, (_, i) => ({
+                        accountId,
+                        farmId,
+                        name: `Extra ${i}`,
+                    })),
+                )
+                .returning({ id: gardens.id })
+        ).map(({ id }) => id),
+    );
+    const detail = async () =>
+        (await getPublicGardensPage({ gardenId: older, limit: 100 })).items[0];
+    assert.equal((await detail())?.id, older);
+    queries.mock.resetCalls();
+    assert.equal((await detail())?.id, older);
+    assert.equal(queries.mock.callCount(), 0);
+    await db
+        .update(gardens)
+        .set({ isPublic: false })
+        .where(eq(gardens.id, older));
+    assert.equal(await detail(), undefined);
+    assert.equal(await getPublicGardenCard(older), null);
 });
 
 test('missing garden stops before bed, preview and profile hydration without Redis', async (t) => {

@@ -289,10 +289,25 @@ const publicGardenCardTables = [
     'garden_previews',
 ];
 
+const featuredLimit = 10;
+
+function topPublicGardens<T extends { id: number; likeCount: number }>(
+    candidates: T[],
+    counts: Map<number, number>,
+) {
+    // Both sources already have PostgreSQL's exact updatedAt/id tie order.
+    return candidates
+        .toSorted(
+            (left, right) =>
+                right.likeCount - left.likeCount ||
+                (counts.get(right.id) ?? 0) - (counts.get(left.id) ?? 0),
+        )
+        .slice(0, featuredLimit);
+}
+
 async function rankFeaturedPublicGardens(
     loadPlantCounts = getGardenActivePlantCounts,
 ) {
-    const limit = 10;
     const candidates = await storage()
         .select({
             id: gardens.id,
@@ -311,22 +326,14 @@ async function rankFeaturedPublicGardens(
 
     // Only ties at or above the tenth garden's like count can enter the list.
     // Never limit before resolving those ties with the canonical plant count.
-    const minimumLikes = candidates.at(limit - 1)?.likeCount ?? 0;
+    const minimumLikes = candidates.at(featuredLimit - 1)?.likeCount ?? 0;
     const eligible = candidates.filter(
         (garden) => garden.likeCount >= minimumLikes,
     );
     const plantCounts = await loadPlantCounts(
         eligible.map((garden) => garden.id),
     );
-    return eligible
-        .toSorted(
-            (left, right) =>
-                right.likeCount - left.likeCount ||
-                (plantCounts.get(right.id) ?? 0) -
-                    (plantCounts.get(left.id) ?? 0),
-        )
-        .slice(0, limit)
-        .map(({ id }) => ({ id }));
+    return topPublicGardens(eligible, plantCounts).map(({ id }) => ({ id }));
 }
 
 export async function getFeaturedPublicGardens() {
@@ -372,7 +379,23 @@ export async function getFeaturedPublicGardenSummaries() {
         getPublicGardenSummaries(ranked.map(({ id }) => id));
     return publicReadCached(
         'garden:featured-summaries:v1',
-        async () => summaries(await rankFeaturedPublicGardens()),
+        async () => {
+            // Keep the small homepage payload, but let its cold fill warm the
+            // same public cards and counts used by directory and detail reads.
+            const cards = await sharedPublicGardenCards();
+            if (!cards) return summaries(await rankFeaturedPublicGardens());
+            const counts = await readPublicGardenCounts(
+                cards.map(({ id }) => id),
+            );
+            return topPublicGardens(cards, counts).map(
+                ({ id, name, owner, previewImages }) => ({
+                    garden: { id, name },
+                    owner,
+                    dayPreviewImageUrl: previewImages.day?.url ?? null,
+                    nightPreviewImageUrl: previewImages.night?.url ?? null,
+                }),
+            );
+        },
         [...publicGardenCountTables, ...publicGardenCardTables],
         undefined,
         async () =>
@@ -491,7 +514,7 @@ function publicPreview(image: GardenPreviewImage | null) {
     return { url, width, height, capturedAt };
 }
 
-async function loadPublicGardenCards(page?: PublicGardenPage) {
+async function loadPublicGardenRows(page?: PublicGardenPage) {
     const db = storage();
     const cursor = page?.cursor;
     const query = db
@@ -524,13 +547,12 @@ async function loadPublicGardenCards(page?: PublicGardenPage) {
             ),
         )
         .orderBy(desc(gardens.updatedAt), asc(gardens.id));
-    const rows = await (page ? query.limit(page.limit + 1) : query);
-    const publicGardens = page ? rows.slice(0, page.limit) : rows;
-    const last = publicGardens.at(-1);
-    const nextCursor =
-        page && rows.length > page.limit && last
-            ? { id: last.id, sortAt: last.sortAt }
-            : null;
+    return page ? query.limit(page.limit + 1) : query;
+}
+
+type PublicGardenRows = Awaited<ReturnType<typeof loadPublicGardenRows>>;
+
+async function hydratePublicGardenCards(publicGardens: PublicGardenRows) {
     const [previews, membersByAccountId] = await Promise.all([
         getGardenPreviewsForGardenIds(publicGardens.map(({ id }) => id)),
         getPublicGardenMembersByAccountIds(
@@ -539,39 +561,143 @@ async function loadPublicGardenCards(page?: PublicGardenPage) {
     ]);
     const previewsById = gardenPreviewImagesByGardenId(previews);
 
-    const items = publicGardens.map(
-        ({ accountId, sortAt: _sortAt, ...garden }) => {
-            const images = previewsById.get(garden.id);
-            const previewImages = {
-                day: publicPreview(images?.day ?? null),
-                night: publicPreview(images?.night ?? null),
-            };
-            const members = membersByAccountId.get(accountId) ?? [];
-            return {
-                ...garden,
-                owner: members.at(0) ?? null,
-                members,
-                previewImage: previewImages.day,
-                previewImages,
-            };
-        },
-    );
-    return { items, nextCursor };
+    return publicGardens.map(({ accountId, ...garden }) => {
+        const images = previewsById.get(garden.id);
+        const previewImages = {
+            day: publicPreview(images?.day ?? null),
+            night: publicPreview(images?.night ?? null),
+        };
+        const members = membersByAccountId.get(accountId) ?? [];
+        return {
+            ...garden,
+            owner: members.at(0) ?? null,
+            members,
+            previewImage: previewImages.day,
+            previewImages,
+        };
+    });
 }
 
-function getPublicGardenCards(page?: PublicGardenPage) {
-    // A one-garden lookup and the interactive scene share this visibility gate.
-    // The empty page is cacheable too, and publishing fences it immediately.
+type PublicGardenCards = Awaited<ReturnType<typeof hydratePublicGardenCards>>;
+const publicGardenIndexLimit = 512;
+
+// A cold request for an unavailable garden must stop before loading members,
+// previews or field history. Cache a bounded, public-only visibility check
+// under the gardens revision, even if the caller requests arbitrary IDs.
+async function publicGardenIds() {
+    return publicReadCached('garden:public-ids:v1', async () => {
+        const rows = await storage()
+            .select({ id: gardens.id })
+            .from(gardens)
+            .where(
+                and(eq(gardens.isPublic, true), eq(gardens.isDeleted, false)),
+            )
+            .limit(publicGardenIndexLimit + 1);
+        return rows.length > publicGardenIndexLimit
+            ? false
+            : rows.map(({ id }) => id);
+    }, ['gardens']);
+}
+
+// Only a complete collection can answer a lookup. false means use the
+// existing exact query. undefined short-circuits a missing ID and is never
+// stored under the shared card key.
+async function sharedPublicGardenCards(gardenId?: number) {
+    return publicReadCached<PublicGardenCards | false | undefined>(
+        'garden:public-card-index:v1',
+        async () => {
+            if (gardenId !== undefined) {
+                const ids = await publicGardenIds();
+                if (!ids) return false;
+                if (!ids.includes(gardenId)) return undefined;
+            }
+            const rows = await loadPublicGardenRows({
+                limit: publicGardenIndexLimit,
+            });
+            if (rows.length > publicGardenIndexLimit) return false;
+            const cards = await hydratePublicGardenCards(rows);
+            // Leave headroom for the date codec and Redis envelope.
+            return Buffer.byteLength(JSON.stringify(cards)) <= 480 * 1024
+                ? cards
+                : false;
+        },
+        publicGardenCardTables,
+        undefined,
+        async () => false,
+    );
+}
+
+function publicGardenPage(
+    cards: PublicGardenCards,
+    nextCursor: PublicGardenCursor | null,
+) {
+    return {
+        items: cards.map(({ sortAt: _sortAt, ...card }) => card),
+        nextCursor,
+    };
+}
+
+async function loadPublicGardenPage(page?: PublicGardenPage) {
+    const rows = await loadPublicGardenRows(page);
+    const visible = page ? rows.slice(0, page.limit) : rows;
+    const last = visible.at(-1);
+    return publicGardenPage(
+        await hydratePublicGardenCards(visible),
+        page && rows.length > page.limit && last
+            ? { id: last.id, sortAt: last.sortAt }
+            : null,
+    );
+}
+
+function getExactPublicGardenPage(page?: PublicGardenPage) {
     const single = page?.gardenId !== undefined && !page.cursor;
     const key = single
         ? `garden:public-card:v1:${page.gardenId}`
         : `garden:public-cards:v1:${JSON.stringify([page?.limit, page?.cursor?.sortAt, page?.cursor?.id, page?.gardenId])}`;
     return publicReadCached(
         key,
-        () => loadPublicGardenCards(page),
+        () => loadPublicGardenPage(page),
         publicGardenCardTables,
         single ? 15 * 60 : undefined,
     );
+}
+
+async function getPublicGardenCards(page?: PublicGardenPage) {
+    const cards = await sharedPublicGardenCards(page?.gardenId);
+    if (cards === undefined)
+        return { ...publicGardenPage([], null), countIds: [] };
+    if (cards) {
+        const { gardenId, cursor } = page ?? {};
+        const matches =
+            gardenId === undefined
+                ? cards
+                : cards.filter(({ id }) => id === gardenId);
+        const offset = cursor
+            ? matches.findIndex(
+                  ({ id, sortAt }) =>
+                      id === cursor.id && sortAt === cursor.sortAt,
+              ) + 1
+            : 0;
+        // A cursor can outlive its boundary row. Keep SQL seek semantics
+        // in that case, including timestamps with sub-millisecond precision.
+        if (!cursor || offset > 0) {
+            const items = page
+                ? matches.slice(offset, offset + page.limit)
+                : matches;
+            const last = items.at(-1);
+            return {
+                ...publicGardenPage(
+                    items,
+                    last && offset + items.length < matches.length
+                        ? { id: last.id, sortAt: last.sortAt }
+                        : null,
+                ),
+                countIds: cards.map(({ id }) => id),
+            };
+        }
+    }
+    const exact = await getExactPublicGardenPage(page);
+    return { ...exact, countIds: exact.items.map(({ id }) => id) };
 }
 
 export async function getPublicGardenCard(gardenId: number) {
@@ -579,7 +705,10 @@ export async function getPublicGardenCard(gardenId: number) {
     return page.items[0] ?? null;
 }
 
-async function readPublicGardenCounts(ids: number[], singleGarden: boolean) {
+async function readPublicGardenCounts(
+    ids: number[],
+    legacyListWhenPaused = false,
+) {
     if (!ids.length) return new Map<number, number>();
     const readCounts = async () =>
         Array.from(await getGardenActivePlantCounts(ids));
@@ -592,10 +721,10 @@ async function readPublicGardenCounts(ids: number[], singleGarden: boolean) {
         undefined,
         // Keep the existing paused-list fallback. A single detail should
         // never rebuild the legacy count cache for every garden.
-        singleGarden
-            ? readCounts
-            : async () =>
-                  Array.from(await getCachedPublicGardenActivePlantCounts(ids)),
+        legacyListWhenPaused
+            ? async () =>
+                  Array.from(await getCachedPublicGardenActivePlantCounts(ids))
+            : readCounts,
     );
     return new Map(pairs);
 }
@@ -603,8 +732,8 @@ async function readPublicGardenCounts(ids: number[], singleGarden: boolean) {
 async function getPublicGardenList(input?: PublicGardenPage) {
     const page = await getPublicGardenCards(input);
     const counts = await readPublicGardenCounts(
-        page.items.map(({ id }) => id),
-        input?.gardenId !== undefined,
+        page.items.length ? page.countIds : [],
+        input?.gardenId === undefined,
     );
     return {
         items: page.items.map((garden) => ({
