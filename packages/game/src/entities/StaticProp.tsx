@@ -6,7 +6,7 @@ import type { SnowMaterialOptions } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 type StaticPropPart = {
@@ -45,7 +45,7 @@ export function StaticProp({
     snowMinCoverage?: number;
 }) {
     const { materials, nodes } = usePlantModel(model.asset);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const height = useStackHeight(stack, block);
     const disableWeather = useGameState(
         (state) => state.weatherVisualizationDisabled,
@@ -60,7 +60,7 @@ export function StaticProp({
         <animated.group
             name={`${model.name}:${block.id}`}
             position={stack.position.clone().setY(y)}
-            rotation-y={animatedRotation?.to((_, value) => value)}
+            rotation-y={yaw}
         >
             {parts.map((part) => {
                 const node = nodes[part.node];

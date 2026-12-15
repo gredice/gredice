@@ -6,7 +6,7 @@ import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 
 /**
  * Skin albedo for each catalogue colour. The catalogue keeps its identity
@@ -32,7 +32,7 @@ export function HarvestPumpkin({
     const config = getHarvestPumpkin(block.name);
     const asset = config?.asset ?? 'HarvestPumpkinSquat';
     const { nodes } = useGameGLTF(asset);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const height = useStackHeight(stack, block);
     if (!config) return null;
     const body = nodes[`${asset}_Body`];
@@ -42,7 +42,7 @@ export function HarvestPumpkin({
         <animated.group
             name={`HarvestPumpkin:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             <mesh
                 castShadow
