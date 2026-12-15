@@ -31,16 +31,21 @@ Branch `fix/winter-model-corrections` (after #6279) re-judged every finding agai
 ## Open-items round
 
 - **Hollow tree**: the rim was a separate ring standing off the trunk over a shallow dip, so one cover angle saw bark through it. Trunk, rim and a deep dark hollow are now one welded skin, with bark furrows and tapered roots.
-- **Sleeping fox**: the white brush tip is its own joint (`WinterFox_TailTip`). Asleep, the fox lays its brush along its flank, tucks the tip under its chin and tips its face up. Two rotations show the whole sleeping face; the other two show the snout, nose and one closed eye, where before they showed only the back of the head.
+- **Sleeping fox**: the white brush tip is its own joint (`WinterFox_TailTip`). Asleep, the fox lays its brush along its flank, tucks the tip under its chin and tips its face up. Two rotations show the whole sleeping face; the other two show the snout, nose and one closed eye, where before they showed only the back of the head (see the next round for all four).
 - **Snow seams**: individually drawn snow tiles drew coincident walls at each shared edge, which showed as dotted lines in every light. Buried walls are now dropped, as the batched snow path already did. The sled track's snow was lower than the plain tiles' (0.09 × 0.8 against 0.15); track and plain tiles now share one snow cap.
 - **Stoat**: its gait and prints are derived from the rebuilt model: a low paired bound of 0.25 units per cycle at 1.5 units/s, with small paired prints where its soles land.
 - **Picker**: winter items show the isometric covers, like every other item.
 
+## Remaining-items round
+
+- **Sleeping fox faces the viewer**: a real fox curls either way, so the fox now curls to the side the camera is on, and all four rotations show its sleeping face. The fox is not quite symmetric (its brush sweeps left at rest), so the right curl has its own tail angles rather than mirrored signs. If the camera changes side while it sleeps, it turns over in its sleep over 1.4 s, its brush rising over its back; it never snaps. `apps/garden/tests/winter-fox-sleep.capture.tsx` holds a sleeping fox for every heading and camera.
+- **Stoat legs through the bound**: in flight the legs now ride up with the body and pitch toward the hips around their sole anchors, as in a real bound. Every stoat pose passes the module check with at least 0.02 overlap.
+- **Snow edges**: batched and individually drawn snow tiles share one face-neighbour index and the batch's Float32 face coordinates, so the faint edge where they met is gone. The sled track draws with the ground snow shader at the quality tier's coverage cutoff, so it gains and loses snow with the tiles around it on every tier.
+
 Still open after this round:
 
-- In close-ups, a faint edge remains where batched and individually drawn snow tiles meet. On low quality, light snowfall can cover the sled track a little before the batched snow tiles, because they use different coverage thresholds.
-- From rotation 1 (front and right side), the sleeping fox shows mostly its back; a full face from there would need it to face the sky, which stops reading as sleep.
-- The stoat's module check flags LEG GAP in three bound poses: in flight its body rises 0.018 above the leg pivots, so the legs sink only 0.00 to 0.01 into it, under the check's 0.02. No gap shows at garden size. A wider leg top makes it worse (it pokes out of the flat belly); the fix is deeper leg pivots in `winterstoat.py` with the gait re-measured, or a smaller flight rise.
+- At the far ends of the stoat's stride, a paw edge dips up to 0.009 below the ground (hidden in snow).
+- For about 0.4 s after the camera cuts to the fox's other side, its back still shows while it starts to turn over.
 
 ## Verdicts
 
@@ -136,6 +141,6 @@ The renders and audit lived in a temporary folder and are not kept. To re-create
 
 ## Continue
 
-1. Work through "Still open after this round" in [Open-items round](#open-items-round).
+1. Work through "Still open after this round" in [Remaining-items round](#remaining-items-round).
 2. Review the silhouettes and contact shadows on a physical phone; every capture so far is software-rendered.
 3. Keep the collection in the sandbox until visual and release review.
