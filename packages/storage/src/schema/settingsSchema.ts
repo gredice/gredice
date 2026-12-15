@@ -4,6 +4,7 @@ export const DEFAULT_ADMIN_TIME_ZONE = 'Europe/Zagreb';
 
 export const SettingsKeys = {
     AdminGeneral: 'admin.general',
+    FarmSnowHour: 'weather.farm-snow-hour',
     PublicReadCache: 'infrastructure.public-read-cache.v1',
     DashboardQuickActions: 'dashboard.quick_actions',
     GoogleCalendar: 'integrations.google_calendar',
@@ -32,6 +33,7 @@ export type GoogleCalendarSettingValue = {
 
 export type SettingValue =
     | { publicReadCacheEpoch: string }
+    | { hour: string }
     | AdminGeneralSettingValue
     | DashboardQuickActionsSettingValue
     | GoogleCalendarSettingValue;

@@ -20,6 +20,23 @@ const forecastXml = `<sedamdana>
 
 test('farm weather uses the prior verified forecast for the missed hour and fails safely after the backup ages out', async (t) => {
     let backup: unknown;
+    let snowing = false;
+    const farmReads = t.mock.fn(async (_options?: { warmOnly?: boolean }) => [
+        { id: 1, snowAccumulation: 0 },
+    ]);
+    const applyFarmSnow = t.mock.fn(
+        async (
+            _now: Date,
+            changes: {
+                farmId: number;
+                previousSnow: number;
+                newSnow: number;
+            }[],
+        ) => {
+            if (!snowing) assert.deepEqual(changes, []);
+            return changes;
+        },
+    );
     const insertWeatherHistory = t.mock.fn(
         async (_data: storage.InsertWeatherHistory) => null,
     );
@@ -29,9 +46,9 @@ test('farm weather uses the prior verified forecast for the missed hour and fail
     t.mock.module('@gredice/storage', {
         exports: {
             ...storage,
-            getFarms: async () => [{ id: 1, snowAccumulation: 0 }],
+            getWeatherForecastFarms: farmReads,
             insertWeatherHistory,
-            updateFarm: async () => assert.fail('Unexpected snow update'),
+            applyFarmSnow,
             redisFailFastClient: () => ({
                 get: async () => backup,
                 set: saveBackup,
@@ -57,7 +74,11 @@ test('farm weather uses the prior verified forecast for the missed hour and fail
                 }),
             });
         }
-        return new Response(forecastXml);
+        return new Response(
+            snowing
+                ? forecastXml.replaceAll('<simbol>2', '<simbol>22')
+                : forecastXml,
+        );
     });
 
     const { GET } = await import(
@@ -103,4 +124,20 @@ test('farm weather uses the prior verified forecast for the missed hour and fail
     assert.equal(failed.status, 500);
     assert.equal(insertWeatherHistory.mock.callCount(), 2);
     assert.equal(notifyWeatherRiskAlerts.mock.callCount(), 3);
+    assert.equal(farmReads.mock.callCount(), 2);
+
+    snowing = true;
+    outage = false;
+    insertWeatherHistory.mock.mockImplementation(async () => {
+        throw new Error('history unavailable');
+    });
+    const historyFailure = await run('2026-12-01T11:01:00Z');
+    assert.equal(historyFailure.status, 500);
+    assert.equal(notifyWeatherRiskAlerts.mock.callCount(), 4);
+    assert.deepEqual(applyFarmSnow.mock.calls.at(-1)?.arguments[1], [
+        { farmId: 1, previousSnow: 0, newSnow: 0.7 },
+    ]);
+    assert.deepEqual(farmReads.mock.calls.at(-1)?.arguments[0], {
+        warmOnly: true,
+    });
 });
