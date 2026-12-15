@@ -141,7 +141,13 @@ for settings, retention, verification and rollback.
 
 ## Weather migration
 
-[weather.tf](azure/weather.tf) keeps the proposed `WeatherHistory` table in a dedicated storage account with shared keys disabled. Before enabling it, confirm the region and account name, define application identity and table-scoped data access, and plan the data backfill and cutover independently. Terraform owns the account and table definition. Rows and the current PostgreSQL schema stay with the application.
+[weather.tf](azure/weather.tf) stages the dedicated North Europe
+`grediceweather/WeatherHistory` table with shared keys disabled and separate
+production Vercel OIDC identities for API reads, API writes and Admin reads.
+The account, identities, federation and table-level grants are gated by
+`weather_enabled = false`. Follow the [weather runbook](../docs/weather-history.md)
+for the reviewed enablement, bounded copy, verification, application cutover
+and rollback. Terraform never manages observation rows.
 
 ### Availability alerts
 
