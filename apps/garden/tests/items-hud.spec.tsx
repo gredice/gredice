@@ -2412,16 +2412,13 @@ for (const { freezeTime, tray, other } of [
         await page
             .getByRole('button', { name: other.group, exact: true })
             .click();
-        await expect(
-            page.locator(`[data-active-items-picker="${other.group}"]`),
-        ).toBeVisible();
-        // Back goes up one group at a time.
-        const back = page.getByRole('button', { name: 'Natrag' });
-        await back.click();
-        await expect(
-            page.locator(`[data-active-items-picker="${other.label}"]`),
-        ).toBeVisible();
-        await back.click();
+        // Back goes up one group at a time. The first sheet may still be
+        // closing, so each button is looked up in its own group.
+        for (const label of [other.group, other.label]) {
+            const group = page.locator(`[data-active-items-picker="${label}"]`);
+            await expect(group).toBeVisible();
+            await group.getByRole('button', { name: 'Natrag' }).click();
+        }
         await expect(
             page.locator('[data-active-items-picker="Dekoracija"]'),
         ).toBeVisible();
