@@ -2,10 +2,11 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import {
-    type getAutumnCanopyStage,
     getAutumnTreeCanopyStage,
+    type LeafyStage,
     resolveTreeFoliageColorProgress,
 } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
@@ -33,7 +34,7 @@ export function TreeCanopyBatch({
 }: {
     instances: EntityBlockInstance[];
     palette: string;
-    stage: ReturnType<typeof getAutumnCanopyStage>;
+    stage: LeafyStage;
     renderSnow: boolean;
     snowOverlayMinCoverage: number;
 }) {
@@ -100,7 +101,7 @@ export function TreeCanopyBatch({
         return value;
     }, [materials, stage, breathing, webgpu]);
     useEffect(() => () => sprigMaterial?.dispose(), [sprigMaterial]);
-    const geometry = useAutumnFoliageGeometry(
+    const colored = useAutumnFoliageGeometry(
         stage === 'full'
             ? nodes.Tree_1_2.geometry
             : stage === 'thinning'
@@ -110,6 +111,13 @@ export function TreeCanopyBatch({
         materials['Material.Leaves'].color,
         progress,
         palette,
+    );
+    const { geometry, clustered } = useFoliagePreview(
+        colored,
+        'tree',
+        palette,
+        stage,
+        selected.length > 0,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Tree_1_3.geometry,
@@ -133,7 +141,7 @@ export function TreeCanopyBatch({
                 snowLift={0.002}
                 snowOverlayMinCoverage={snowOverlayMinCoverage}
             />
-            {sprigMaterial && (
+            {!clustered && sprigMaterial && (
                 <EntityInstancesGeometry
                     instanceKey={`Tree:sprigs:${palette}`}
                     instances={selected}

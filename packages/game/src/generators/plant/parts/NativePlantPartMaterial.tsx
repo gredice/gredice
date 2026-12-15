@@ -74,6 +74,7 @@ type PlantPartOptions = {
     roughness: number;
     side?: Side;
     foliage?: boolean;
+    vertexColors?: boolean;
     /** Shading normal bend toward world up; see `PLANT_FOLIAGE_UP_BEND`. */
     foliageUpBend?: number;
     produce?: boolean;
@@ -86,6 +87,7 @@ function createPlantPart({
     roughness,
     side,
     foliage,
+    vertexColors,
     foliageUpBend = PLANT_FOLIAGE_UP_BEND,
     produce,
     stem,
@@ -100,6 +102,7 @@ function createPlantPart({
     const material = foliage
         ? new MeshPhysicalNodeMaterial({
               ...parameters,
+              vertexColors: vertexColors ?? false,
               specularIntensity: PLANT_LEAF_SPECULAR_INTENSITY,
           })
         : new MeshStandardNodeMaterial(parameters);
@@ -188,6 +191,7 @@ export function NativePlantPartMaterial({
     roughness,
     stem,
     foliage,
+    vertexColors,
     foliageUpBend,
     uniforms,
 }: PlantPartOptions) {
@@ -200,6 +204,7 @@ export function NativePlantPartMaterial({
                 roughness,
                 stem,
                 foliage,
+                vertexColors,
                 foliageUpBend,
                 uniforms,
             }),
@@ -210,6 +215,7 @@ export function NativePlantPartMaterial({
             roughness,
             stem,
             foliage,
+            vertexColors,
             foliageUpBend,
             uniforms,
         ],

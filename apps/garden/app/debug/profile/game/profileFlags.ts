@@ -77,10 +77,12 @@ export function resolveGameProfileFlags(
     gardenAvatar?: string,
     debugTelemetry = true,
     meadow?: string,
-    terrain: {
+    details: {
         swamp?: string;
         sand?: string;
         soil?: string;
+        trees?: string;
+        plants?: string;
         stone?: string;
     } = {},
     chunkyPlants?: string,
@@ -90,10 +92,16 @@ export function resolveGameProfileFlags(
     return {
         enableDebugHudFlag: debugTelemetry,
         enableGardenMeadowFlag: meadow === '1',
-        enableGardenSwampDetailsFlag: terrain.swamp === '1',
-        enableGardenSandDetailsFlag: terrain.sand === '1',
-        enableGardenSoilDetailsFlag: terrain.soil === '1',
-        enableGardenStoneDetailsFlag: terrain.stone === '1',
+        enableGardenSwampDetailsFlag: details.swamp === '1',
+        enableGardenSandDetailsFlag: details.sand === '1',
+        enableGardenSoilDetailsFlag: details.soil === '1',
+        ...(details.trees !== undefined && {
+            enableGardenTreeDetailsFlag: details.trees === '1',
+        }),
+        ...(details.plants !== undefined && {
+            enableGardenPlantDetailsFlag: details.plants === '1',
+        }),
+        enableGardenStoneDetailsFlag: details.stone === '1',
         enableGardenChunkyPlantsFlag: chunkyPlants === '1',
 
         enableGardenAvatarFlag: resolveGameProfileGardenAvatar(gardenAvatar),

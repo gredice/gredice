@@ -2,6 +2,10 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { Group } from 'three';
 import { useAutumnState } from '../hooks/useAutumnState';
+import {
+    useFoliagePreview,
+    useFoliagePreviewSettings,
+} from '../hooks/useFoliagePreview';
 import { useSeasonState } from '../hooks/useSeasonState';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
@@ -47,13 +51,17 @@ export function SeasonalMaple({
     const wood = reduced
         ? mapleOverviewMesh(nodes.SeasonalMaple_Wood)
         : nodes.SeasonalMaple_Wood;
-    const source = reduced
-        ? mapleOverviewMesh(nodes.SeasonalMaple_Full)
-        : stage === 'full'
-          ? nodes.SeasonalMaple_Full
-          : stage === 'thinning'
-            ? nodes.SeasonalMaple_Thinning
-            : nodes.SeasonalMaple_Sparse;
+    // The overview only changes indices. Keep one colour source across
+    // zooms so the procedural crown and its own LODs stay mounted.
+    const { foliagePreview, detail } = useFoliagePreviewSettings();
+    const source =
+        reduced && !(foliagePreview === 'clusters' && detail)
+            ? mapleOverviewMesh(nodes.SeasonalMaple_Full)
+            : stage === 'full'
+              ? nodes.SeasonalMaple_Full
+              : stage === 'thinning'
+                ? nodes.SeasonalMaple_Thinning
+                : nodes.SeasonalMaple_Sparse;
     const full = nodes.SeasonalMaple_Full.geometry;
     const color = materials['Material.SeasonalMaple.Leaves'].color;
     const progress =
@@ -62,7 +70,7 @@ export function SeasonalMaple({
             : autumn.foliageColorProgress;
     const freshness = disabled ? 0 : autumn.springFreshness;
     const seed = getAutumnPaletteSeed(block.id);
-    const geometry = useMemo(
+    const colored = useMemo(
         () =>
             createAutumnFoliageGeometry(
                 source.geometry,
@@ -75,7 +83,13 @@ export function SeasonalMaple({
             ),
         [source, full, color, progress, seed, freshness],
     );
-    useEffect(() => () => geometry.dispose(), [geometry]);
+    useEffect(() => () => colored.dispose(), [colored]);
+    const { geometry, clustered } = useFoliagePreview(
+        colored,
+        'maple',
+        seed,
+        stage,
+    );
     const sourceRef = useRef<Group>(null);
     useRegisterAutumnSource(block.id, sourceRef, !disabled, 'maple');
     const height = useStackHeight(stack, block);
@@ -112,14 +126,14 @@ export function SeasonalMaple({
                 />
                 {!disabled && (
                     <SnowOverlay
-                        geometry={source.geometry}
+                        geometry={clustered ? geometry : source.geometry}
                         maxThickness={0.025}
                         coverageMultiplier={0.45}
                     />
                 )}
                 {!disabled && (
                     <RainWetOverlay
-                        geometry={source.geometry}
+                        geometry={clustered ? geometry : source.geometry}
                         glossiness={0.15}
                     />
                 )}

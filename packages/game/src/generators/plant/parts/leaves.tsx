@@ -4,6 +4,7 @@ import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import CSM from 'three-custom-shader-material';
+import { usePlantDetail } from '../../../hooks/useFoliagePreview';
 import { isWebGpuRenderer } from '../../../scene/sceneRenderer';
 import { usePlantInstanceBufferMetrics } from '../hooks/usePlantInstanceBufferMetrics';
 import { usePlantSway } from '../hooks/usePlantSway';
@@ -80,7 +81,13 @@ export function Leaves({
         speed: 1.45,
     });
     const fallbackColor = useMemo(() => new THREE.Color('#ffffff'), []);
-    const sourceGeometry = getPlantLeafGeometry(type, geometryDetail, style);
+    const detail = usePlantDetail('plants');
+    const folded = style === 'default' && detail > 0;
+    const sourceGeometry = getPlantLeafGeometry(
+        type,
+        geometryDetail,
+        folded ? 'folded' : style,
+    );
     // Chunky leaves are closed and wound outward, so their backs never show,
     // and they keep more of their own shading than flat cards.
     const chunky = style === 'chunky';
@@ -192,6 +199,7 @@ export function Leaves({
             {native ? (
                 <NativePlantPartMaterial
                     foliage
+                    vertexColors={folded}
                     foliageUpBend={
                         chunky ? PLANT_CHUNKY_FOLIAGE_UP_BEND : undefined
                     }
@@ -202,6 +210,7 @@ export function Leaves({
                 />
             ) : (
                 <CSM
+                    vertexColors={folded}
                     baseMaterial={THREE.MeshPhysicalMaterial}
                     vertexShader={leafColorVertexShader}
                     fragmentShader={

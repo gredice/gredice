@@ -18,7 +18,10 @@ export function RetainedEntitySlot({
         ),
     );
     return (
-        <GardenInitialAssetBoundary key={renderIdentity}>
+        <GardenInitialAssetBoundary
+            key={renderIdentity}
+            blockName={props.block.name}
+        >
             <EntityFactory
                 {...props}
                 name={props.block.name}

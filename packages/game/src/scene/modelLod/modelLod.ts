@@ -2,6 +2,7 @@ import { Box3, type BufferGeometry, Mesh, type Object3D, Vector3 } from 'three';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 
 import type { GameState } from '../../useGameState';
+import type { ModelLodTopology } from '../modelLodTopology';
 
 export function deferBedFocusModelLod(
     state: Pick<
@@ -67,6 +68,24 @@ export function projectedModelDiameter(
 const sourceRadii = new WeakMap<BufferGeometry, number>();
 const registeredModels = new WeakSet<Object3D>();
 const authoredOnly = new WeakSet<BufferGeometry>();
+const proceduralTopologies = new WeakMap<
+    BufferGeometry,
+    () => ModelLodTopology
+>();
+
+/** Procedural models can supply their own index reductions and projection radius. */
+export function registerProceduralModelLod(
+    source: BufferGeometry,
+    radius: number,
+    topology: () => ModelLodTopology,
+) {
+    sourceRadii.set(source, radius);
+    proceduralTopologies.set(source, topology);
+}
+
+export function getProceduralModelLod(source: BufferGeometry) {
+    return proceduralTopologies.get(source);
+}
 
 /** All parts of one authored model share its size, even if they are mounted as individual meshes. */
 export function registerModelLodSource(root: Object3D) {

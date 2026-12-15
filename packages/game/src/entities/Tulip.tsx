@@ -1,9 +1,9 @@
+import { usePlantModel } from '../hooks/usePlantModel';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { MeshWobbleMaterial } from './helpers/AnimatedSurfaceMaterial';
 import {
     resolveTimeDrivenMaterialSpeed,
@@ -13,7 +13,11 @@ import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { tulipBouquetStems } from './tulipBouquet';
 
 export function Tulip({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes, materials } = useGameGLTF('Tulip');
+    const { nodes, materials } = usePlantModel('Tulip');
+    const leaf = nodes.Tulip_Leaves;
+    const leafMaterial = Array.isArray(leaf.material)
+        ? materials['Material.GrassPart']
+        : leaf.material;
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     const materialAnimationActive = useTimeDrivenMaterialAnimation();
@@ -41,13 +45,11 @@ export function Tulip({ stack, block, rotation }: EntityInstanceProps) {
                             {...snowPresets.tulip}
                         />
                     </mesh>
-                    <mesh
-                        castShadow
-                        receiveShadow
-                        geometry={nodes.Tulip_Leaves.geometry}
-                    >
+                    <mesh castShadow receiveShadow geometry={leaf.geometry}>
                         <MeshWobbleMaterial
                             {...materials['Material.GrassPart']}
+                            vertexColors={leafMaterial.vertexColors}
+                            side={leafMaterial.side}
                             factor={0.015}
                             speed={resolveTimeDrivenMaterialSpeed(
                                 2,
@@ -55,7 +57,7 @@ export function Tulip({ stack, block, rotation }: EntityInstanceProps) {
                             )}
                         />
                         <SnowOverlay
-                            geometry={nodes.Tulip_Leaves.geometry}
+                            geometry={leaf.geometry}
                             {...snowPresets.tulip}
                         />
                     </mesh>

@@ -423,6 +423,12 @@ flag or its Debug HUD override is on. All 75 images were byte-identical to the
 archive. Only Git provenance changed in the six capture records. Review and
 publication status are unchanged.
 
+The [garden foliage comparison](autumn-starter-pack-review-2026/garden-foliage-input-check-2026-12-15.json)
+checked 13 updated renderer inputs with the tree and plant flags off.
+All 72 desktop and mobile images and three public previews matched the
+archive byte for byte. Only Git provenance differed in the six capture
+records. The original captures and publication settings remain unchanged.
+
 The [winter remaining-items comparison](autumn-starter-pack-review-2026/winter-remaining-items-input-check-2026-12-15.json)
 verified the scene and weather surface material after the winter
 remaining-items round. The scene shares one block face index with

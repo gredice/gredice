@@ -3,6 +3,7 @@ import {
     memo,
     Suspense,
     useCallback,
+    useContext,
     useEffect,
     useId,
     useLayoutEffect,
@@ -12,6 +13,8 @@ import {
 import { type BufferGeometry, DoubleSide, MeshStandardMaterial } from 'three';
 import { useBlockData } from '../../hooks/useBlockData';
 import type { GLTFResult } from '../../models/GameAssets';
+import { EntityGridBlock } from '../../scene/resources/EntityGridBlock';
+import { EntityGridStreamContext } from '../../scene/resources/EntityGridStreamContext';
 import { isWebGpuRenderer } from '../../scene/sceneRenderer';
 import { countGeometryTriangles } from '../../scene/weatherSurfaceGeometry';
 import { registerWeatherSurfaceRenderEntry } from '../../scene/weatherSurfaceRenderRegistry';
@@ -608,17 +611,28 @@ const GroundMulchChunkView = memo(function GroundMulchChunkView({
     geometryCache: GroundMulchGeometryCache;
 }) {
     const batches = useMemo(() => getGroundMulchChunkBatches(chunk), [chunk]);
-    return batches.map(({ blockName, key, variants }) => (
-        <Suspense key={key} fallback={null}>
+    const grid = useContext(EntityGridStreamContext);
+    return batches.map(({ blockName, key, variants }) => {
+        const batch = (
             <GroundMulchBatch
+                key={key}
                 blockName={blockName}
                 geometryCache={geometryCache}
                 variants={variants}
                 instanceKey={`mulch-patch:${chunk.key}:${key}`}
                 {...snow}
             />
-        </Suspense>
-    ));
+        );
+        return grid ? (
+            <EntityGridBlock key={key} name={blockName} stream={grid}>
+                {batch}
+            </EntityGridBlock>
+        ) : (
+            <Suspense key={key} fallback={null}>
+                {batch}
+            </Suspense>
+        );
+    });
 });
 
 /**

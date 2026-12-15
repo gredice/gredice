@@ -10,6 +10,11 @@ import {
     useMemo,
     useRef,
 } from 'react';
+import {
+    foliageDetail,
+    foliageFeatures,
+    useFoliageDetails,
+} from '../../FoliageDetails';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
 import { useOptionalGameState } from '../../useGameState';
 import { useSceneFrame } from '../SceneFrameProvider';
@@ -39,10 +44,6 @@ export function useModelLodScheduler() {
     return useContext(ModelLodFrames);
 }
 
-export function useModelLodFrames() {
-    return useModelLodScheduler()?.subscribe;
-}
-
 export function useModelDetailScale() {
     return useContext(ModelDetailScale);
 }
@@ -70,7 +71,14 @@ export function ModelLodProvider({
     const focusingBed = useOptionalGameState(deferBedFocusModelLod, false);
     const requestRender = useSceneRenderRequest();
     const runtime = getSceneRootRuntime(useStore());
-    const scheduler = useMemo(() => new ModelLodScheduler(), []);
+    const scheduler = useMemo(
+        () =>
+            new ModelLodScheduler(undefined, () => {
+                runtime.geometryUpdates.markCommitted('prop');
+                requestRender('model-detail-shadows', 2);
+            }),
+        [runtime, requestRender],
+    );
     const schedule = useSceneScheduleDeadlineAfter();
     const wake = useRef<(() => void) | undefined>(undefined);
     useLayoutEffect(
@@ -80,6 +88,18 @@ export function ModelLodProvider({
         },
         [],
     );
+    // A live swap at the same camera and LOD still replaces shadow casters.
+    const { settings } = useFoliageDetails();
+    const foliageKey = foliageFeatures
+        .map((key) => (settings[key] ? foliageDetail(detailScale) : 0))
+        .join('/');
+    const lastFoliage = useRef(foliageKey);
+    useLayoutEffect(() => {
+        if (lastFoliage.current === foliageKey) return;
+        lastFoliage.current = foliageKey;
+        scheduler.invalidate();
+        scheduler.commitShadowCaster();
+    }, [foliageKey, scheduler]);
     // biome-ignore lint/correctness/useExhaustiveDependencies: quality and inspector changes invalidate the whole queue.
     useLayoutEffect(() => {
         scheduler.invalidate();

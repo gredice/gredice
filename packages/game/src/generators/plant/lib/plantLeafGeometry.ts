@@ -547,22 +547,65 @@ const compactLeafGeometries: Record<PlantLeafType, THREE.BufferGeometry> =
         ]),
     });
 
-/**
- * Shared leaf geometry of one silhouette. The default style draws flat,
- * double-sided cards; the chunky style (prototype) draws closed, rounded
- * leaves that are only built once a chunky plant asks for them.
- */
+const foldedLeaves = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+// Keep each species' outline, placement and triangle budget. Bend the
+// existing vertices around the midrib and tint them relative to the
+// per-instance leaf colour, including the compact meshes used at a distance.
+function foldedLeaf(source: THREE.BufferGeometry) {
+    const cached = foldedLeaves.get(source);
+    if (cached) return cached;
+    const box = source.boundingBox;
+    if (!box) return source;
+    const geometry = source.clone();
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const color = new THREE.Float32BufferAttribute(
+        new Float32Array(position.count * 3),
+        3,
+    );
+    const halfWidth = (box.max.x - box.min.x) / 2;
+    const length = box.max.y - box.min.y;
+    const n = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+        const side = position.getX(i) / halfWidth;
+        const t = (position.getY(i) - box.min.y) / length;
+        const fold = 1 - Math.abs(side);
+        const arch = 4 * t * (1 - t);
+        position.setZ(
+            i,
+            position.getZ(i) +
+                arch * (length * 0.055 + halfWidth * (fold - 0.65) * 0.3),
+        );
+        n.set(side * 0.68, (2 * t - 1) * 0.44, 1).normalize();
+        normal.setXYZ(i, n.x, n.y, n.z);
+        // As on the broad tree leaves, the two shoulders catch slightly
+        // different light and the tip is warmer than the shaded base.
+        const light = 0.61 + 0.44 * t + 0.32 * fold - 0.085 * side;
+        color.setXYZ(i, light * (0.85 + 0.5 * t), light, light);
+    }
+    geometry.setAttribute('color', color);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    foldedLeaves.set(source, geometry);
+    return geometry;
+}
+
+// Closed chunky leaves already have volume and their own shading.
+// Only the default flat meshes need the optional fold and vertex tint.
 export function getPlantLeafGeometry(
     type: PlantLeafType,
     detail: PlantGeometryDetail,
-    style: PlantStyle = 'default',
+    style: PlantStyle | 'folded' = 'default',
 ) {
     if (style === 'chunky') {
         return getChunkyPlantLeafGeometry(type, detail);
     }
-    return detail === 'compact'
-        ? compactLeafGeometries[type]
-        : fullLeafGeometries[type];
+    const source =
+        detail === 'compact'
+            ? compactLeafGeometries[type]
+            : fullLeafGeometries[type];
+    return style === 'folded' ? foldedLeaf(source) : source;
 }
 
 export function getPlantLeafGeometryTriangleCount(

@@ -455,11 +455,12 @@ export function Scene({
             dprCap: effectiveDprCap,
             groundDecorationDensity: qualityProfile.groundDecorationDensity,
             qualityTier: qualityProfile.tier,
+            modelDetailScale,
             shadowMapSize: qualityProfile.shadowMapSize,
             shadowsEnabled: qualityProfile.shadows,
             snowOverlayMinCoverage: qualityProfile.snowOverlayMinCoverage,
         });
-    }, [effectiveDprCap, qualityProfile]);
+    }, [effectiveDprCap, modelDetailScale, qualityProfile]);
 
     useEffect(() => {
         if (!runtimeFrameLoop) {

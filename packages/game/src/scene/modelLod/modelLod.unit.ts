@@ -17,6 +17,7 @@ import { createSnowOverlayGeometry } from '../../snow/createSnowOverlayGeometry'
 import { CameraFrame } from '../../spatial/cameraFrame';
 import { createAutumnFoliageGeometry } from '../autumnFoliageGeometry';
 import { getAutumnPropWindGeometry } from '../autumnPropWind';
+import { createFoliagePreview } from '../foliagePreview';
 import { getModelLodGeometries } from '../modelLodGeometries';
 import {
     deferBedFocusModelLod,
@@ -226,6 +227,60 @@ test('a moving actor keeps its live mesh and material when a fade reverses or th
     assert.equal(mesh.children.length, 0);
     tracker.dispose();
     source.dispose();
+});
+
+test('foliage casts once during each fade and refreshes the map only on a committed tier change', async () => {
+    const sphere = new SphereGeometry(0.42);
+    const source = createFoliagePreview(sphere, 'maple', 'clusters', 'test', 1);
+    const mesh = new Mesh(source, new MeshBasicMaterial());
+    mesh.castShadow = mesh.receiveShadow = true;
+    const changes: BufferGeometry[] = [];
+    const tracker = trackModelLodGroup(
+        new Group().add(mesh),
+        () => {},
+        false,
+        () => changes.push(mesh.geometry),
+    );
+    const camera = new OrthographicCamera(-2, 2, 2, -2, 0.1, 200);
+    camera.position.z = 4;
+    const frame = new CameraFrame();
+    function zoom(value: number, delta = 0.01) {
+        camera.zoom = value;
+        camera.updateProjectionMatrix();
+        return tracker.update(frame.update(camera, viewport), delta, 1);
+    }
+    zoom(1);
+    const [, middle, far] = await getModelLodGeometries(source);
+    for (const [value, expected] of [
+        [1, middle],
+        [0.5, far],
+        [3, source],
+    ] as const) {
+        const previous = changes.length;
+        assert.ok(zoom(value));
+        const incoming = mesh.children[0];
+        assert.equal(incoming.castShadow, false);
+        assert.equal(incoming.receiveShadow, true);
+        assert.ok(mesh.castShadow && mesh.receiveShadow);
+        assert.equal(changes.length, previous);
+        assert.equal(zoom(value, 0.2), false);
+        assert.equal(changes.length, previous + 1);
+        assert.equal(changes.at(-1), expected);
+        assert.equal(mesh.children.length, 0);
+    }
+    assert.ok(zoom(1));
+    zoom(1, 0.05);
+    assert.equal(zoom(3, 0.1), false);
+    assert.equal(changes.length, 3);
+    mesh.castShadow = false;
+    zoom(1);
+    zoom(1, 0.2);
+    assert.equal(mesh.geometry, middle);
+    assert.equal(changes.length, 3);
+    tracker.dispose();
+    mesh.material.dispose();
+    source.dispose();
+    sphere.dispose();
 });
 
 test('a model kept at authored detail never queues or swaps in cheaper geometry', async () => {

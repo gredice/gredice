@@ -2,13 +2,16 @@
 
 import { Button } from '@gredice/ui/Button';
 import { Reset } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
 
 export function SandboxDebugActions({
     storageKey,
+    compactReset,
     gardens,
     selected,
 }: {
     storageKey: string;
+    compactReset?: boolean;
     gardens?: { id: string; label: string }[];
     selected?: string;
 }) {
@@ -47,11 +50,22 @@ export function SandboxDebugActions({
             <Button
                 onClick={handleReset}
                 title="Vrati zadano"
-                className="h-9 rounded-lg px-3 max-sm:w-9 max-sm:px-0"
+                className={cx(
+                    'h-9 rounded-lg px-3',
+                    compactReset
+                        ? 'max-lg:w-9 max-lg:px-0'
+                        : 'max-sm:w-9 max-sm:px-0',
+                )}
                 startDecorator={<Reset aria-hidden className="size-4" />}
                 variant="soft"
             >
-                <span className="max-sm:sr-only">Vrati zadano</span>
+                <span
+                    className={
+                        compactReset ? 'max-lg:sr-only' : 'max-sm:sr-only'
+                    }
+                >
+                    Vrati zadano
+                </span>
             </Button>
         </>
     );

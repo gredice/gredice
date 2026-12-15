@@ -30,8 +30,10 @@ export class SceneGeometryUpdates {
     }
 
     /** A synchronous caster change shares the flush of any pending geometry. */
-    markCommitted(kind: 'geometry' | 'plant' = 'geometry') {
-        this.lastImmediateRevision = ++this.committedRevision;
+    markCommitted(kind: 'geometry' | 'plant' | 'prop' = 'geometry') {
+        this.committedRevision++;
+        if (kind === 'prop') return;
+        this.lastImmediateRevision = this.committedRevision;
         if (kind === 'geometry')
             this.lastStructuralRevision = this.committedRevision;
     }
@@ -43,10 +45,7 @@ export class SceneGeometryUpdates {
             if (!active) return false;
             active = false;
             this.pending--;
-            if (committed) {
-                if (kind === 'prop') this.committedRevision++;
-                else this.markCommitted();
-            }
+            if (committed) this.markCommitted(kind);
             return true;
         };
     }

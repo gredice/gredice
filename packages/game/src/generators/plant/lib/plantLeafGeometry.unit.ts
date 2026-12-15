@@ -152,6 +152,49 @@ test('compound fronds read as tapering leaflets, not a thin saw', () => {
     }
 });
 
+test('folded crop leaves share one tinted mesh per shape and keep both detail budgets', () => {
+    for (const type of leafTypes) {
+        for (const detail of ['compact', 'full'] as const) {
+            const original = getPlantLeafGeometry(type, detail);
+            const folded = getPlantLeafGeometry(type, detail, 'folded');
+            assert.notEqual(original, folded);
+            assert.equal(folded, getPlantLeafGeometry(type, detail, 'folded'));
+            assert.equal(
+                original,
+                getPlantLeafGeometry(type, detail, 'default'),
+            );
+            assert.equal(original.hasAttribute('color'), false);
+            assert.deepEqual(folded.index?.array, original.index?.array);
+            const { position, normal, color } = folded.attributes;
+            assert.equal(position.count, original.attributes.position.count);
+            assert.equal(color.count, position.count);
+            for (const attribute of [position, normal, color])
+                assert.ok(attribute.array.every(Number.isFinite));
+            assert.notDeepEqual(
+                position.array,
+                original.attributes.position.array,
+            );
+            let base = 0;
+            let tip = 0;
+            for (let i = 0; i < position.count; i++) {
+                assert.equal(
+                    position.getX(i),
+                    original.attributes.position.getX(i),
+                );
+                assert.equal(
+                    position.getY(i),
+                    original.attributes.position.getY(i),
+                );
+                if (position.getY(i) < position.getY(base)) base = i;
+                if (position.getY(i) > position.getY(tip)) tip = i;
+                assert.ok(color.getY(i) > 0.5 && color.getY(i) < 1.4);
+            }
+            assert.ok(color.getX(tip) > color.getX(base));
+            assert.ok(color.getY(tip) > color.getY(base));
+        }
+    }
+});
+
 function getSignedVolume(geometry: ReturnType<typeof getPlantLeafGeometry>) {
     const positions = geometry.getAttribute('position');
     const index = geometry.index;

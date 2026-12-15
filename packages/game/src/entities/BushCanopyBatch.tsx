@@ -2,7 +2,8 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
-import { getAutumnCanopyStage } from '../scene/autumnCanopy';
+import { useFoliagePreview } from '../hooks/useFoliagePreview';
+import { getAutumnCanopyStage, type LeafyStage } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { bushTextureColor } from '../scene/bushFoliage';
 import { useIdleBreathingUniforms } from '../scene/IdleBreathingMotion';
@@ -28,7 +29,7 @@ export function BushCanopyBatch({
 }: {
     instances: EntityBlockInstance[];
     palette: string;
-    stage: ReturnType<typeof getAutumnCanopyStage>;
+    stage: LeafyStage;
     renderSnow: boolean;
     snowOverlayMinCoverage: number;
 }) {
@@ -92,7 +93,7 @@ export function BushCanopyBatch({
         return value;
     }, [materials, stage, breathing, webgpu]);
     useEffect(() => () => sprigMaterial?.dispose(), [sprigMaterial]);
-    const geometry = useAutumnFoliageGeometry(
+    const colored = useAutumnFoliageGeometry(
         stage === 'full'
             ? nodes.Bush_1_1.geometry
             : stage === 'thinning'
@@ -103,6 +104,13 @@ export function BushCanopyBatch({
         progress,
         palette,
         bushTextureColor,
+    );
+    const { geometry, clustered } = useFoliagePreview(
+        colored,
+        'bush',
+        palette,
+        stage,
+        selected.length > 0,
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Bush_1_2.geometry,
@@ -126,7 +134,7 @@ export function BushCanopyBatch({
                 snowLift={0.002}
                 snowOverlayMinCoverage={snowOverlayMinCoverage}
             />
-            {sprigMaterial && (
+            {!clustered && sprigMaterial && (
                 <EntityInstancesGeometry
                     instanceKey={`Bush:sprigs:${palette}`}
                     instances={selected}

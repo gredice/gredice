@@ -1,4 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import {
+    createContext,
+    type ReactNode,
+    useContext,
+    useEffect,
+    useMemo,
+} from 'react';
 import type { BufferGeometry } from 'three';
 import { useSceneBlockData } from '../../scene/SceneBlockDataContext';
 import { snowPresets } from '../../snow/snowPresets';
@@ -152,16 +158,24 @@ function LoadedTerrainVergeInstances({
     ));
 }
 
+const TerrainVergeContext = createContext<readonly VergePlacement[]>([]);
+
+export function useTerrainVerges() {
+    return useContext(TerrainVergeContext);
+}
+
 /**
  * A low, wandering grass bank wherever lawn meets a path, gravel, paving or
  * bare ground at the same height. It hides the straight tile edge between
- * the two. While a drag holds terrain blocks up, the bank follows the garden
- * without them, so none is left beside the hole they leave.
+ * the two. The bank and its grass share one layout, including during drags.
  */
-export function TerrainVergeInstances({
+export function TerrainVergeProvider({
     stacks,
-    ...weather
-}: { stacks: Stack[] | undefined } & TerrainRimWeatherProps) {
+    children,
+}: {
+    stacks: Stack[] | undefined;
+    children: ReactNode;
+}) {
     const blockData = useSceneBlockData();
     const dragPreview = useTerrainDragPreview(stacks);
     const placements = useMemo(
@@ -172,6 +186,15 @@ export function TerrainVergeInstances({
             ),
         [blockData, dragPreview, stacks],
     );
+    return (
+        <TerrainVergeContext.Provider value={placements}>
+            {children}
+        </TerrainVergeContext.Provider>
+    );
+}
+
+export function TerrainVergeInstances(weather: TerrainRimWeatherProps) {
+    const placements = useTerrainVerges();
     if (!placements.length) return null;
     return <LoadedTerrainVergeInstances placements={placements} {...weather} />;
 }

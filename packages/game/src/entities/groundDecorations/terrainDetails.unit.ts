@@ -154,6 +154,52 @@ test('marks use two conforming triangles per tile even on rotated corners and st
     );
 });
 
+test('soil meets at the same world positions and UVs across independently built and rotated chunks', () => {
+    const shared = new Map<string, number[]>();
+    for (const x of [-1, 0]) {
+        for (const z of [-1, 0]) {
+            const column = stack(
+                x,
+                z,
+                x === z ? 'Block_Dry_Ground' : 'Block_Ground',
+            );
+            column.blocks[0].rotation = (x + 1) * 2 + z + 1;
+            const geo = createMarkGeometry(tiles([column]));
+            assert.ok(geo);
+            const positions = geo.getAttribute('position');
+            const uv = geo.getAttribute('uv');
+            for (let i = 0; i < 4; i++) {
+                const key = `${positions.getX(i)}:${positions.getZ(i)}`;
+                const sample = [uv.getX(i), uv.getY(i)];
+                if (shared.has(key)) assert.deepEqual(sample, shared.get(key));
+                shared.set(key, sample);
+            }
+            geo.dispose();
+        }
+    }
+    // Four quads share the middle vertex and all four interior edges.
+    assert.equal(shared.size, 9);
+    assert.equal(new Set([...shared.values()].map(String)).size, 9);
+});
+
+test('soil leaves open stretches and keeps tall tufts off internal seams', () => {
+    const field = tiles(
+        Array.from({ length: 64 }, (_, i) =>
+            stack(
+                i % 8,
+                Math.floor(i / 8),
+                i % 2 ? 'Block_Dry_Ground' : 'Block_Ground',
+            ),
+        ),
+    );
+    const interior = field.filter((tile) => tile.edges === 0);
+    assert.equal(interior.length, 36);
+    const clumps = interior.map((tile) => detailShapes(tile, 99991, 1));
+    assert.ok(clumps.some((parts) => parts.length === 0));
+    assert.ok(clumps.some((parts) => parts.length > 0));
+    assert.ok(clumps.flat().every((part) => part.tilt === 0));
+});
+
 test('layout is stable across reorders, medium scales down and instances remain bounded', () => {
     const stacks = Array.from({ length: 64 }, (_, i) =>
         stack(

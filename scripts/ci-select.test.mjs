@@ -19,7 +19,7 @@ test('manual releases, shared CI and uncertain lockfiles run all suites', () => 
     const release = select([], { event: 'workflow_dispatch' });
     assert.equal(release.plugin_package, true);
     assert.equal(release.garden_profile, true);
-    assert.equal(release.garden_matrix.length, 13);
+    assert.equal(release.garden_matrix.length, 14);
     const lintApps = Object.values(workflow.jobs)
         .filter((job) => job.uses?.endsWith('/nextjs_ci_reusable.yml'))
         .map((job) => job.with.name);
@@ -83,7 +83,15 @@ test('Garden server changes keep all built routes, shared inputs keep WebGL too'
     const page = 'apps/garden/app/debug/profile/game/page.tsx';
     assert.deepEqual(
         select([page]).garden_matrix.map((job) => job.name),
-        ['unit', 'chromium 1/2', 'chromium 2/2', 'kestenijada route', 'pumpkin trail route', 'outlet'],
+        [
+            'unit',
+            'chromium 1/2',
+            'chromium 2/2',
+            'webgl routes',
+            'kestenijada route',
+            'pumpkin trail route',
+            'outlet',
+        ],
     );
     const release = select([], { event: 'workflow_dispatch' });
     for (const file of [
@@ -101,6 +109,31 @@ test('Garden server changes keep all built routes, shared inputs keep WebGL too'
         select(['pnpm-lock.yaml'], { workspaces: ['apps/garden'] }).garden_matrix,
         release.garden_matrix,
     );
+});
+
+test('Garden WebGL routes use the built server separately from the other Chromium tests', () => {
+    const matrix = select(['apps/garden/tests/entity-grid.spec.ts']).garden_matrix;
+    const route = matrix.find((job) => job.name === 'webgl routes');
+    assert.ok(route && !route.componentOnly);
+    const prefix = '--project=chromium --grep=';
+    assert.ok(route.args.startsWith(prefix));
+    const pattern = route.args.slice(prefix.length);
+    const filter = new RegExp(pattern);
+    for (const name of [
+        'entity-grid',
+        'entity-navigation',
+        'foliage-preview',
+        'garden-initial-reveal',
+        'terrain-details',
+    ]) {
+        assert.ok(filter.test(`tests/${name}.spec.ts`), name);
+    }
+    assert.ok(!filter.test('tests/garden-flags.spec.ts'));
+    assert.ok(!filter.test('tests/entity-grid.spec.tsx'));
+    for (const index of [1, 2]) {
+        const job = matrix.find((entry) => entry.name === `chromium ${index}/2`);
+        assert.equal(job.args, `--project=chromium --grep-invert=${pattern} --shard=${index}/2`);
+    }
 });
 
 test('every WebGL spec, including new files, belongs to exactly one component group', () => {

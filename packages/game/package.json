@@ -9,6 +9,7 @@
     "license": "MIT",
     "exports": {
         ".": "./src/index.ts",
+        "./sandbox-blocks": "./src/localSandboxBlockData.ts",
         "./seasonal-debug": "./src/scene/seasonDebugDates.ts",
         "./analytics": "./src/analytics/GameAnalyticsContext.tsx",
         "./capture-pixels": "./src/viewers/publicGardenCapturePixels.ts",

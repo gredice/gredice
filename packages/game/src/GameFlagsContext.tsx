@@ -6,12 +6,16 @@ export interface GameFeatureFlags {
     enableAdventCalendarDateSimulationFlag?: boolean;
     enableAdventCalendarRedesignFlag?: boolean;
     enableGardenAvatarFlag?: boolean;
+    /** Local art comparison on the game profiling page. */
+    foliagePreview?: 'sprigs' | 'layers' | 'lush' | 'clusters';
     enableGardenChunkyPlantsFlag?: boolean;
     enableGardenMeadowFlag?: boolean;
     enableGardenSwampDetailsFlag?: boolean;
     enableGardenSandDetailsFlag?: boolean;
     enableGardenSoilDetailsFlag?: boolean;
     enableGardenStoneDetailsFlag?: boolean;
+    enableGardenTreeDetailsFlag?: boolean;
+    enableGardenPlantDetailsFlag?: boolean;
     enableGardenWebGpuFlag?: boolean;
     enableDebugHudFlag?: boolean;
     enableRaisedBedWateringFlag?: boolean;

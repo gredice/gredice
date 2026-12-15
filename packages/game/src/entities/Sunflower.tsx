@@ -1,13 +1,16 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
+import { sunflowerScale } from '../scene/plantFoliage';
 import { useSceneFrame } from '../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
     useSceneTimeInvalidation,
 } from '../scene/SceneTime';
 import { animated } from '../scene/sceneSpring';
+import { getSunflowerHead } from '../scene/sunflowerHead';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
@@ -25,28 +28,10 @@ const plantParts = [
     'Sunflower_Leaves_Dark',
 ] satisfies SunflowerNodeName[];
 
-const headParts = [
-    'Sunflower_Calyx',
-    'Sunflower_Petals',
-    'Sunflower_Petals_Shadow',
-    'Sunflower_Center',
-    'Sunflower_Seeds',
-] satisfies SunflowerNodeName[];
-
-const sunflowerScale = 0.656;
-
-// The plant meshes share the base origin. All head meshes share the
-// authored pivot, so the same local geometry also fits a standalone reward.
-function SunflowerParts({
-    nodes,
-    parts,
-}: {
-    nodes: GLTFResult['nodes'];
-    parts: SunflowerNodeName[];
-}) {
+function SunflowerParts({ nodes }: { nodes: GLTFResult['nodes'] }) {
     return (
         <>
-            {parts.map((name) => (
+            {plantParts.map((name) => (
                 <mesh
                     key={name}
                     name={name}
@@ -57,6 +42,19 @@ function SunflowerParts({
                 />
             ))}
         </>
+    );
+}
+
+function SunflowerHead({ nodes }: { nodes: GLTFResult['nodes'] }) {
+    const head = getSunflowerHead(nodes.Sunflower_Center.geometry);
+    return (
+        <mesh
+            name="Sunflower_Head"
+            castShadow
+            receiveShadow
+            geometry={head.geometry}
+            material={head.material}
+        />
     );
 }
 
@@ -94,13 +92,13 @@ export function SunflowerHeadModel({
             rotation={rotation}
             scale={scale}
         >
-            <SunflowerParts nodes={nodes} parts={headParts} />
+            <SunflowerHead nodes={nodes} />
         </group>
     );
 }
 
 export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes } = useGameGLTF('Sunflower');
+    const { nodes } = usePlantModel('Sunflower');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     const timeOfDay = useGameState((state) => state.timeOfDay);
@@ -143,9 +141,9 @@ export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
             rotation-y={animatedRotation?.to((_, y) => y)}
             scale={sunflowerScale}
         >
-            <SunflowerParts nodes={nodes} parts={plantParts} />
+            <SunflowerParts nodes={nodes} />
             <group ref={headRef} position={nodes.Sunflower_Center.position}>
-                <SunflowerParts nodes={nodes} parts={headParts} />
+                <SunflowerHead nodes={nodes} />
             </group>
         </animated.group>
     );

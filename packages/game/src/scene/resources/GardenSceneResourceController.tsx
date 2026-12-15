@@ -1,7 +1,7 @@
 'use client';
 
 import { useThree } from '@react-three/fiber';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { GardenSceneLoadTelemetry } from '../../analytics/gardenSceneLoadTelemetry';
 import type { GameAssetName } from '../../data/models';
 import { resolveGameAssetModelUrl } from '../../utils/useGameGLTF';
@@ -11,6 +11,7 @@ import {
     useSceneFrameReceiptSubscription,
     useSceneRenderRequest,
 } from '../SceneTime';
+import { EntityGridStreamContext } from './EntityGridStreamContext';
 import {
     type GameAssetLoadPauseReason,
     GameAssetLoadScheduler,
@@ -71,6 +72,7 @@ export function GardenSceneResourceController({
     sceneLoadTelemetry?: GardenSceneLoadTelemetry;
 }) {
     const owner = useId();
+    const grid = useContext(EntityGridStreamContext);
     const gl = useThree((state) => state.gl);
     const requestRender = useSceneRenderRequest();
     const subscribeFrameReceipt = useSceneFrameReceiptSubscription();
@@ -103,22 +105,35 @@ export function GardenSceneResourceController({
     // Created in an effect so StrictMode's simulated unmount disposes a
     // scheduler that is never reused.
     useEffect(() => {
+        const decoder = grid?.createDecoder();
         const scheduler = new GameAssetLoadScheduler<GameAssetName>({
             concurrency: gameAssetLoadConcurrency,
+            compare: grid?.compare,
             isLoaded: (name) =>
+                (!grid || grid.has(name)) &&
                 isGameGLTFResident(
                     resolveGameAssetModelUrl(appBaseUrlRef.current, name),
                 ),
-            load: (name) =>
-                loadGameGLTF(
+            load: async (name) => {
+                await loadGameGLTF(
                     resolveGameAssetModelUrl(appBaseUrlRef.current, name),
-                ),
+                    decoder?.load,
+                );
+                if (grid) await grid.release(name);
+            },
             requestIdle,
             cancelIdle: (handle) => {
                 if (typeof handle === 'number') cancelIdle(handle);
             },
             onChange: (snapshot) => {
                 if (schedulerRef.current !== scheduler) return;
+                if (
+                    grid &&
+                    snapshot.currentReady &&
+                    snapshot.currentModels.total > 0
+                ) {
+                    grid.initialModelsReady = true;
+                }
                 updateGameProfileMetadata({ sceneAssetLoads: snapshot });
                 // Completions arrive asynchronously; React bails out when
                 // readiness did not change.
@@ -135,8 +150,9 @@ export function GardenSceneResourceController({
         return () => {
             if (schedulerRef.current === scheduler) schedulerRef.current = null;
             scheduler.dispose();
+            decoder?.stop();
         };
-    }, [lifecycle]);
+    }, [grid, lifecycle]);
 
     useEffect(() => {
         if (lifecycle.setGarden(current?.gardenId ?? null)) {

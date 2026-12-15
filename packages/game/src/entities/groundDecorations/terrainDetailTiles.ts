@@ -129,9 +129,13 @@ export function terrainDetailChunks(
             const neighbor = key(x + d.x, z + d.z);
             const other = tiles.get(neighbor);
             const y = terrainTopY(top, d.x / 2, d.z / 2);
+            // Both earth colours share a path. A change of moisture alone
+            // should not line the join with clods and tufts.
+            const sameSoil =
+                tile.feature === 'soil' && other?.feature === 'soil';
             if (
                 !other ||
-                other.surface !== tile.surface ||
+                (!sameSoil && other.surface !== tile.surface) ||
                 Math.abs(y - terrainTopY(other.top, -d.x / 2, -d.z / 2)) > 0.01
             )
                 tile.edges |= 1 << side;

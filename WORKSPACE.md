@@ -170,7 +170,7 @@ Restore **Zadana vrijednost** and reload to end the override early.
 The [renderer checks](./docs/game-scene-performance.md#native-webgpu-testing)
 also cover the flag without changing the environment default.
 
-#### Comparing 3D terrain on a device
+#### Comparing 3D terrain and plants on a device
 
 The Garden flag `enableGardenMeadow` defaults to **Off**. As an administrator,
 change it in `/debug/flags`, save and reload the 3D garden or `/debug/sandbox`.
@@ -195,6 +195,17 @@ gravel and stone beside a meadow. Omit a parameter to start that layer off.
 | Sand | `enableGardenSandDetails` | `sand=1` |
 | Soil | `enableGardenSoilDetails` | `soil=1` |
 | Stone & gravel | `enableGardenStoneDetails` | `stone=1` |
+| Trees & shrubs | `enableGardenTreeDetails` | `trees=1` |
+| Plant leaves | `enableGardenPlantDetails` | `plants=1` |
+
+For a fixed garden with flowers, trees and a planted bed, open
+`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=125&controls=1&cameraProfile=1&debugHud=1&legend=0&trees=1&plants=1`.
+Use Medium or High to compare trees and plant leaves. Low and constrained
+quality keep their original foliage. Planted sunflowers and collectibles
+always use the layered sunflower head with zoom-based detail.
+Plant leaves affect decorative plants and 3D crops. Distant crop cards stay the same.
+With the art picker visible, **D · Clusters** enables both foliage options by default.
+An explicit `0` or `1` in the URL overrides the preset for that layer.
 
 Let the scene settle for a few seconds. Switch one layer and compare live
 scene FPS with the last one-second sample just before the switch. The second
@@ -213,6 +224,18 @@ entirely outside the view. Bounds include space for wind and tall plants.
 Zoom in and back out to check that the counts fall and recover. The
 original placements and blade density stay the same at each zoom.
 Repeat at `quality=medium` to test the lighter mesh with chunk culling.
+
+#### Comparing foliage styles
+
+Open the comparison grove on the Garden dev server at
+`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=145&controls=1&meadow=1&soil=1&foliage=clusters`.
+Switch between **Current**, **A · Sprigs**,
+**B · Layers**, **C · Lush** and **D · Clusters** without moving the camera.
+Clusters builds the full crowns entirely from leaves, with smaller groups at
+the top and four overlapping tiers on the pine. The selector
+updates the profiler URL. Use `legend=0` to hide it for a clean capture.
+Medium reduces leaf density and Low keeps the original meshes. The styles
+are local previews and do not change the default garden or any remote flags.
 
 #### Comparing chunky crops
 
@@ -260,7 +283,9 @@ The path filters in `.github/workflows/ci.yml` and `scripts/ci-select.mjs`
 select app and package jobs. A single lint job runs the selected app scripts.
 The public site builds once per group for accessibility and other browser tests.
 Garden runs the Outlet project together, with separate servers for the two
-seasonal routes. The WebGL groups use observed spec durations and a catch-all
+seasonal routes. The WebGL routes that need a built Garden server run in a
+separate Chromium job. The two ordinary Chromium shards share the remaining
+tests. The WebGL component groups use observed spec durations and a catch-all
 group so new component specs stay covered.
 
 Changes limited to Garden profiling tools run lint and the unit suite, including

@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "8d86fe031d9dbed6b153883ae8bb423899b03ec6d05b7e78e3e51d6dd546539f"
+      "sha256": "ff13c94784278ab60e4efa57a23380c34282de79f79bab3fb45bbfd90350884f"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -314,7 +314,7 @@
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
-      "sha256": "f14b6fd1610ae2aa2891d3df0608bdc1425cff3a527fe8ef3dcf25b74fdd1e1e"
+      "sha256": "251470f29a374c3eb9684c6ba2bae67130a73c48e516bcf1c77f47981c26cc40"
     },
     {
       "path": "packages/game/src/entities/AutumnBlanketBench.tsx",
@@ -326,7 +326,7 @@
     },
     {
       "path": "packages/game/src/entities/AutumnShrub.tsx",
-      "sha256": "42985c298d696c8ce2dffb2579c954f87ed74a2a93ade3ec1b852a7902b455ef"
+      "sha256": "7fbcbe3262be81eb2074bbc05193b68883678bc05208a8e37ec6aebd87767c2e"
     },
     {
       "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -418,7 +418,7 @@
     },
     {
       "path": "packages/game/src/entities/Pine.tsx",
-      "sha256": "f4e139f271eb003aba068f8d67a6c0d156f13fb658b5a69f5af37bec4c204c23"
+      "sha256": "478e375683abf6f7536691e1fd581a7201f95027e753a096ac6c4f45cafd508a"
     },
     {
       "path": "packages/game/src/entities/StoneMedium.tsx",
@@ -430,7 +430,7 @@
     },
     {
       "path": "packages/game/src/entities/Tree.tsx",
-      "sha256": "bfa313078d0d9fe2632d740b6076d69824c45e3c8ed2dc2d4911fab4732798e3"
+      "sha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
     },
     {
       "path": "packages/game/src/entities/walkwayPlacement.ts",
@@ -470,7 +470,7 @@
     },
     {
       "path": "packages/game/src/scene/autumnCanopy.ts",
-      "sha256": "a404ed493832e01946d34aae26b3174f64e0f6599a88db8e0fb11ca001183969"
+      "sha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
     },
     {
       "path": "packages/game/src/scene/autumnPalette.ts",
@@ -490,7 +490,7 @@
     },
     {
       "path": "packages/game/src/scene/GardenLightProvider.tsx",
-      "sha256": "9d375f89971e1114ad92304f0a2bbf43b27ebe27ed62396be84eac387bc8a276"
+      "sha256": "aa629b3b2e4480b75245baf8def5944eb473f5e7baf6aad6b3c1c9e7c557c794"
     },
     {
       "path": "packages/game/src/scene/gardenLightRegistry.ts",
@@ -498,7 +498,7 @@
     },
     {
       "path": "packages/game/src/scene/Scene.tsx",
-      "sha256": "33686a2ee7a0ce519fbe5d05afd4ca8bd9e54927e0deb402c2edafd4f119a695"
+      "sha256": "2264d53a584b8d9f35200bf7cd00a5364ebeefc21709aee49c42d929e73ad48f"
     },
     {
       "path": "packages/game/src/scene/SceneFrameProvider.tsx",
@@ -526,7 +526,7 @@
     },
     {
       "path": "packages/game/src/useGameState.ts",
-      "sha256": "1ad35eeafed7d4f9d93f893ca021ab27a4a1de78c01386472dfaef71fae30ab6"
+      "sha256": "852ddfc7da45c13ace73e7fd9ce65c0212c0f28a28d79d25d71b904ae6a1aba6"
     },
     {
       "path": "packages/game/src/controls/cameraSnapshots.ts",
@@ -606,7 +606,7 @@
     },
     {
       "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
-      "sha256": "d80046f7fd599f1956db4e435831b435b0dab76c1c8b38733de6684c656f72e9"
+      "sha256": "15d30cf4c464134aa282ec180adc30cbfca8efc3f434712d5ebd0a404248c85a"
     },
     {
       "path": "packages/game/src/blockOptions/blockEditingState.ts",
@@ -690,15 +690,15 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-      "sha256": "d626de8b068d6dc274372480baa6350124c8c20cc732685117ee0f8c164dfd9d"
+      "sha256": "d799dba3ce074fbda2e04c37e57bd321ec872311e30133880237fedbc99221fe"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
-      "sha256": "536d82a3ff1c9ee819d44474ae1d817541287a7a6ff6d40dc0246d53d0a5a51e"
+      "sha256": "553859588b68e89dcf2740f6f65f4f586486adbb38dec3e8f042a67ae1cba2f7"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLod.ts",
-      "sha256": "8b23e2c1cf0809b81ddd6390855fb63472bbb31532d6b8b29d4449167e729f54"
+      "sha256": "283066a67d91bc7e89058e91628dce5332b579a3b31bfec5f3e036953b9c7baf"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -714,7 +714,7 @@
     },
     {
       "path": "packages/game/src/scene/autumnPropWind.ts",
-      "sha256": "8077ef3b9d28f16259f5c4d7b712451803d78f2e0da76e183b9d8b1ff42d4b8f"
+      "sha256": "a20690c7fc4abfe5a526ddc32b3b5469e3548da3722bc957458ef3646ebd5d71"
     }
   ],
   "pickerMembers": [
