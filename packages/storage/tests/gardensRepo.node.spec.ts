@@ -1049,9 +1049,8 @@ test('createGardenBlock persists the Horse variant and records it in the placeme
         knownEventTypes.gardens.blockPlace,
         [gardenId.toString()],
     );
-    const placementEvent = placementEvents.find(
-        (event) => event.data?.id === blockId,
-    );
+    assert.equal(placementEvents.length, 1);
+    const [placementEvent] = placementEvents;
 
     assert.equal(block?.variant, 5);
     assert.equal(placementEvent?.version, 2);
@@ -1074,9 +1073,8 @@ test('createGardenBlock persists the placement-selected Cow coat in storage and 
         knownEventTypes.gardens.blockPlace,
         [gardenId.toString()],
     );
-    const placementEvent = placementEvents.find(
-        (event) => event.data?.id === blockId,
-    );
+    assert.equal(placementEvents.length, 1);
+    const [placementEvent] = placementEvents;
 
     assert.equal(block?.variant, 1);
     assert.equal(placementEvent?.version, 2);

@@ -42,23 +42,25 @@ test('sunflower account transactions serialize one account aggregate', async () 
 
 test('sunflower account transactions roll back their shared transaction', async () => {
     createTestDb();
-    const accountId = await createAccount();
+    const accountId = await createAccount('UTC');
     const before = await getAccount(accountId);
-    assert.ok(before);
+    assert.equal(before?.timeZone, 'UTC');
 
     await assert.rejects(
         withSunflowerAccountTransaction(accountId, async (transaction) => {
-            await transaction
+            const updated = await transaction
                 .update(accounts)
-                .set({ name: 'Uncommitted account name' })
-                .where(eq(accounts.id, accountId));
+                .set({ timeZone: 'Europe/Zagreb' })
+                .where(eq(accounts.id, accountId))
+                .returning({ timeZone: accounts.timeZone });
+            assert.deepEqual(updated, [{ timeZone: 'Europe/Zagreb' }]);
             throw new Error('reject currency command');
         }),
         /reject currency command/u,
     );
 
     const after = await getAccount(accountId);
-    assert.equal(after?.name, before.name);
+    assert.equal(after?.timeZone, 'UTC');
 });
 
 test('sunflower account transactions reject blank account identifiers', async () => {

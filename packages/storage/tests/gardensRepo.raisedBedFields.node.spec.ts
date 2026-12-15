@@ -1967,6 +1967,7 @@ test('admin sort correction retains the active legacy cycle and refuses stale or
     await createEvent(
         knownEvents.raisedBedFields.plantPlaceV1(aggregateId, {
             plantSortId: String(plantSortId),
+            scheduledDate: undefined,
         }),
     );
     await createEvent(

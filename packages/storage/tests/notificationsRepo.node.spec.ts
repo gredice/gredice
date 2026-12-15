@@ -4515,7 +4515,6 @@ test('final email failure records exhaustion before candidate filtering and aler
             accountId,
             category: 'delivery_updates',
             content: 'Exhaustion test.',
-            createdAt: now,
             header: 'Exhaustion test',
             metadata: {
                 eventVersion: 1,
@@ -4537,6 +4536,10 @@ test('final email failure records exhaustion before candidate filtering and aler
         },
         { routeDelivery: false },
     );
+    await storage()
+        .update(notifications)
+        .set({ createdAt: now })
+        .where(eq(notifications.id, notificationId));
     const candidate = (
         await getDeliveryLifecycleEmailCandidates({ maxAttempts: 1, now })
     ).find((item) => item.notificationId === notificationId);
@@ -5323,27 +5326,18 @@ test('email start revalidates recipient, policy, quiet hours, TTL, and address a
             ]),
         );
     assert.deepEqual(
-        terminalAttempts
-            .map(({ providerResponseCode, status }) => ({
+        new Map(
+            terminalAttempts.map(({ id, providerResponseCode }) => [
+                id,
                 providerResponseCode,
-                status,
-            }))
-            .sort((left, right) =>
-                left.providerResponseCode.localeCompare(
-                    right.providerResponseCode,
-                ),
-            ),
-        [
-            'not_recipient',
-            'not_recipient',
-            'notification_expired',
-            'preference_disabled',
-        ]
-            .sort((left, right) => left.localeCompare(right))
-            .map((providerResponseCode) => ({
-                providerResponseCode,
-                status: 'dropped',
-            })),
+            ]),
+        ),
+        new Map([
+            [preferenceRace.attemptId, 'preference_disabled'],
+            [membershipRace.attemptId, 'not_recipient'],
+            [roleRace.attemptId, 'not_recipient'],
+            [expiryRace.attemptId, 'notification_expired'],
+        ]),
     );
     const terminalEvents =
         await storage().query.notificationDeliveryEvents.findMany({
@@ -5353,6 +5347,7 @@ test('email start revalidates recipient, policy, quiet hours, TTL, and address a
             ),
         });
     for (const attempt of terminalAttempts) {
+        assert.equal(attempt.status, 'dropped');
         assert.equal(
             terminalEvents.some(
                 (event) =>

@@ -29,7 +29,7 @@ import {
     upsertOrRemoveCartItem,
     verifyStripeCheckoutAttemptLiveCart,
 } from '@gredice/storage';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { events } from '../src/schema';
 import {
     createTestAccount,
@@ -678,12 +678,8 @@ test('idle and concurrent checkout cursor resets append no redundant evidence', 
             setStripeCheckoutAttemptReconciliationCursor(null),
         ),
     );
-    const count = async () => {
-        const result = await storage().execute<{ count: number }>(
-            sql`select count(*)::int as count from events where aggregate_id = ${aggregateId}`,
-        );
-        return result.rows[0]?.count;
-    };
+    const count = () =>
+        storage().$count(events, eq(events.aggregateId, aggregateId));
     assert.equal(await count(), 0);
     await setStripeCheckoutAttemptReconciliationCursor(88);
     await Promise.all(

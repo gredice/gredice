@@ -676,7 +676,8 @@ test('getReceiptByNumber finds receipt by number', async () => {
     const receiptId = await markInvoiceAsPaid(invoiceId, receiptData);
     const receipt = await getReceipt(receiptId);
 
-    const foundReceipt = await getReceiptByNumber(receipt?.receiptNumber);
+    assert.ok(receipt);
+    const foundReceipt = await getReceiptByNumber(receipt.receiptNumber);
     assert.ok(foundReceipt);
     assert.strictEqual(foundReceipt.id, receiptId);
     assert.strictEqual(foundReceipt.paymentReference, 'bank-ref-456');

@@ -15,6 +15,7 @@ import {
     getAiChatConversationsForUser,
     getUser,
     normalizeAiChatMessagesForStorage,
+    raisedBeds,
     replaceAiChatMessages,
     reserveAiChatUsage,
     SUNCOKRET_ACTIVE_DAILY_LIMIT_MICRO_EUR,
@@ -28,6 +29,7 @@ import {
     updateAiChatConversationTitle,
     updateRaisedBed,
 } from '@gredice/storage';
+import { eq } from 'drizzle-orm';
 import { ensureFarmId } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
 
@@ -1213,11 +1215,19 @@ test('ownerless legacy analyses stay private after a raised bed transfer', async
         })
         .returning();
     assert.ok(legacy);
-    await updateRaisedBed({
-        id: bed.id,
+    const transfer = {
         accountId: nextOwner.accountId,
         gardenId: nextGarden.id,
-    });
+    };
+    const [transferred] = await db
+        .update(raisedBeds)
+        .set(transfer)
+        .where(eq(raisedBeds.id, bed.id))
+        .returning({
+            accountId: raisedBeds.accountId,
+            gardenId: raisedBeds.gardenId,
+        });
+    assert.deepEqual(transferred, transfer);
     assert.deepEqual(await getAiChatConversationsForUser(nextOwner), []);
     assert.equal(
         await getAiChatConversationForUser({

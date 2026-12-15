@@ -1391,7 +1391,7 @@ test('normalizeShoppingCartInventoryUsage reserves a durable consumption for its
 test('upsertOrRemoveCartItem normalizes scheduled date to tomorrow when date is in the past', async () => {
     createTestDb();
     const fixedNow = new Date('2024-01-15T12:00:00Z');
-    test.mock.timers.enable({ now: fixedNow });
+    test.mock.timers.enable({ apis: ['Date'], now: fixedNow });
     try {
         const accountId = await createTestAccount();
         const cart = await getOrCreateShoppingCart(accountId);
@@ -1764,7 +1764,7 @@ test('normalizeShoppingCartScheduledDates does not treat a sunflower item as an 
 test('normalizeShoppingCartScheduledDates can default missing scheduled dates to tomorrow', async () => {
     createTestDb();
     const fixedNow = new Date('2024-01-15T12:00:00Z');
-    test.mock.timers.enable({ now: fixedNow });
+    test.mock.timers.enable({ apis: ['Date'], now: fixedNow });
     try {
         const accountId = await createTestAccount();
         const cart = await getOrCreateShoppingCart(accountId);

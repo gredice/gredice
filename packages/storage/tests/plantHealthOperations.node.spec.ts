@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    type PlantHealthOperationSpec,
     plantHealthMaintenanceStage,
     plantHealthOperationApplicabilityUpdates,
     plantHealthOperationCopyUpdates,
@@ -19,7 +20,7 @@ test('plant health operation specs keep the reviewed CMS contract', () => {
                 pricePerOperation,
                 coverUrl,
                 visualReward,
-            }) => ({
+            }: PlantHealthOperationSpec) => ({
                 name,
                 label,
                 application,

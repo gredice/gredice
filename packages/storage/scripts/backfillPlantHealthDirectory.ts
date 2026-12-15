@@ -807,6 +807,7 @@ async function existingIssueEntityId(
             entity.attributes.some(
                 (attribute) =>
                     attribute.attributeDefinitionId === nameDefinitionId &&
+                    attribute.value !== null &&
                     normalizedNames.has(normalizedName(attribute.value)),
             ),
         )?.id ?? null
