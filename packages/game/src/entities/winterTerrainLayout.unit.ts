@@ -18,6 +18,7 @@ import {
     createWinterShoreGeometry,
     getIndividualSnowFaceCoverage,
     getSnowTileHiddenSides,
+    getSnowTileOverlayPreset,
     getWinterSnowSurfaceGeometry,
     getWinterTerrainLayout,
     hideSnowTileSides,
@@ -66,6 +67,16 @@ test('flat snow erases buried walls and preserves walls next to lower or sloped 
     assert.equal(hideSnowTileSides(source, 0), source);
     assert.equal(source.index?.count, 36);
     source.dispose();
+});
+
+test('the overlay fallback keeps terrain mode for plain tiles and tracks', () => {
+    // Without the integrated weather surface, a snow tile falls back to the
+    // overlay. Only terrain mode drops buried walls and lifts the cap evenly.
+    for (const track of [false, true]) {
+        const preset = getSnowTileOverlayPreset(track);
+        assert.equal(preset.terrainOverlay, true);
+        assert.equal(preset.noiseAmplitude, 0);
+    }
 });
 
 test('a snow tile hides both triangles of the opposite batched wall', () => {

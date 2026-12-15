@@ -6,6 +6,7 @@ import {
     createWeatherSurfaceGeometry,
     WEATHER_SURFACE_ATTRIBUTE_NAMES,
 } from '../scene/weatherSurfaceGeometry';
+import { snowPresets } from '../snow/snowPresets';
 import { snowTerrainSide } from '../snow/snowTerrainSides';
 import type { GardenStack } from '../types/Stack';
 import {
@@ -47,6 +48,15 @@ function getTerrainColumns(
         lookups.set(stacks, lookup);
     }
     return lookup.columns;
+}
+
+/**
+ * The overlay preset for a snow terrain tile when the integrated weather
+ * surface is unavailable. Plain tiles and tracks both need the terrain
+ * overlay mode, so the overlay drops buried walls and lifts the cap evenly.
+ */
+export function getSnowTileOverlayPreset(track: boolean) {
+    return track ? snowPresets.winterTrack : snowPresets.snowTile;
 }
 
 export function getSnowTileHiddenSides(

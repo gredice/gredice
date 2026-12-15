@@ -28,6 +28,7 @@ import { useBlockFaceNeighborhood } from './GreedyBlockMesh';
 import { EntityPreviewContext } from './helpers/EntityPreviewContext';
 import {
     getIndividualSnowFaceCoverage,
+    getSnowTileOverlayPreset,
     getWinterSnowSurfaceGeometry,
     hideSnowTileSides,
 } from './winterTerrainLayout';
@@ -152,9 +153,7 @@ export function SnowTerrainMesh({
                         geometry={geometry}
                         minCoverage={minCoverage}
                         hiddenTerrainSides={hiddenSides}
-                        {...(track
-                            ? snowPresets.winterTrack
-                            : snowPresets.snow)}
+                        {...getSnowTileOverlayPreset(track !== undefined)}
                     />
                 </group>
             )}
