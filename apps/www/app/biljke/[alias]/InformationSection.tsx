@@ -6,7 +6,6 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import type { ReactNode } from 'react';
-import type { CommunityContributorView } from '../../../components/community-edits/communityContributors';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
 import { ExpandableText } from '../../../components/shared/ExpandableText';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
@@ -31,8 +30,6 @@ export type InformationSectionProps = {
     editSectionKey?: string;
     /** Public name of the edited plant or sort, shown in the edit dialog. */
     editEntityName?: string;
-    /** Gardeners whose accepted suggestions shaped this section. */
-    contributors?: readonly CommunityContributorView[];
 };
 
 function isPublicOperation(operation: Pick<OperationData, 'attributes'>) {
@@ -52,7 +49,6 @@ export async function InformationSection({
     editPublicPath,
     editSectionKey = id,
     editEntityName,
-    contributors,
 }: InformationSectionProps) {
     const hasContent = Boolean(content?.trim());
     const hasSortContent = Boolean(sortContent?.trim());
@@ -213,7 +209,6 @@ export async function InformationSection({
                               }
                             : null
                     }
-                    contributors={contributors}
                 />
             </Stack>
             <Stack spacing={6}>

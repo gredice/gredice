@@ -274,3 +274,60 @@ test('the page panel invites a first suggestion when nobody has contributed', as
         panel.getByRole('button', { name: /Urednici stranice/ }),
     ).toHaveCount(0);
 });
+
+test('one fresh credit request populates both the page panel and its sections on each visit', async ({
+    mount,
+    page,
+}) => {
+    let requests = 0;
+    await page.route(
+        '**/api/directory-contributors?type=plant&id=7',
+        (route) => {
+            requests++;
+            if (requests === 3) return route.fulfill({ status: 503 });
+            const editor = contributors[requests - 1];
+            return route.fulfill({
+                json: {
+                    contributors: [editor],
+                    lastEditedAt: editor.lastEditedAt,
+                    sections: { sowing: [editor] },
+                },
+            });
+        },
+    );
+
+    const directory = (
+        <SectionContributionBarHarness
+            bar={{ feedback, edit }}
+            page={{ edit }}
+        />
+    );
+    const component = await mount(directory);
+    const panel = page.getByRole('region', {
+        name: 'Ovu stranicu uređuje zajednica',
+    });
+    const section = page.getByRole('button', { name: 'Urednici odjeljka – 1' });
+
+    await expect(panel).toContainText('Ana Kovač');
+    await expect(section).toBeVisible();
+    expect(requests).toBe(1);
+
+    await component.update(<SectionContributionBarHarness />);
+    await component.update(directory);
+    await expect(panel).toContainText('Marko Marić');
+    await expect(panel).not.toContainText('Ana Kovač');
+    await section.press('Enter');
+    await expect(page.getByRole('dialog').getByRole('link')).toContainText(
+        'Marko Marić',
+    );
+    expect(requests).toBe(2);
+
+    await component.update(<SectionContributionBarHarness />);
+    await component.update(directory);
+    await expect.poll(() => requests).toBe(3);
+    await expect(section).toHaveCount(0);
+    await expect(panel).not.toContainText('Marko Marić');
+    await expect(
+        panel.getByRole('button', { name: 'Predloži izmjenu' }),
+    ).toBeVisible();
+});
