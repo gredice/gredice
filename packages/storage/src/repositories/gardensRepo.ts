@@ -2,18 +2,7 @@ import { assertGardenPackLifecycleAllowed } from './gardenPackPlacementRepo';
 import 'server-only';
 import { userIdToPublicId } from '@gredice/js/publicId';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
-import {
-    and,
-    asc,
-    count,
-    desc,
-    eq,
-    getTableColumns,
-    gt,
-    inArray,
-    max,
-    sql,
-} from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, max, sql } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import { v4 as uuidV4 } from 'uuid';
 import { storage } from '..';
@@ -24,7 +13,6 @@ import {
     grediceCacheKeys,
 } from '../cache/grediceCached';
 import { publicReadCached } from '../cache/publicReadCache';
-import { publicGardenTables } from '../cache/publicReadTables';
 import { bustScheduleCache } from '../cache/scheduleCache';
 import {
     accountUsers,
@@ -46,6 +34,7 @@ import {
 import { createEvent, createEvents, knownEvents } from './eventsRepo';
 import { getFarms } from './farmsRepo';
 import {
+    type GardenPreviewImage,
     getGardenPreviewsForGardenIds,
     removeGardenPreviewAndQueueBlobDeletionUsing,
     toGardenPreviewImages,
@@ -282,6 +271,24 @@ async function getPublicGardenMembersByAccountIds(accountIds: string[]) {
     return membersByAccountId;
 }
 
+// Only the lifecycle reducer consumes field events. Likes and profile/preview
+// edits must not force another replay. Hard-deleting a user cascades to likes.
+const publicGardenCountTables = [
+    'gardens',
+    'raised_beds',
+    'raised_bed_fields',
+    'events:garden',
+];
+const publicGardenCardTables = [
+    'gardens',
+    'accounts',
+    'users',
+    'account_users',
+    'account_achievements',
+    'garden_likes',
+    'garden_previews',
+];
+
 async function rankFeaturedPublicGardens(
     loadPlantCounts = getGardenActivePlantCounts,
 ) {
@@ -326,7 +333,7 @@ export async function getFeaturedPublicGardens() {
     return publicReadCached(
         'garden:featured-ids:v1',
         () => rankFeaturedPublicGardens(),
-        publicGardenTables,
+        [...publicGardenCountTables, 'users', 'garden_likes'],
     );
 }
 
@@ -366,7 +373,7 @@ export async function getFeaturedPublicGardenSummaries() {
     return publicReadCached(
         'garden:featured-summaries:v1',
         async () => summaries(await rankFeaturedPublicGardens()),
-        publicGardenTables,
+        [...publicGardenCountTables, ...publicGardenCardTables],
         undefined,
         async () =>
             summaries(
@@ -472,18 +479,31 @@ export async function getPublicGardenSummaries(gardenIds: number[]) {
 
 type PublicGardenCursor = { id: number; sortAt: string };
 
-async function loadPublicGardens(
-    page?: {
-        limit: number;
-        cursor?: PublicGardenCursor;
-    },
-    readPlantCounts = getGardenActivePlantCounts,
-) {
+type PublicGardenPage = {
+    limit: number;
+    cursor?: PublicGardenCursor;
+    gardenId?: number;
+};
+
+function publicPreview(image: GardenPreviewImage | null) {
+    if (!image) return null;
+    const { url, width, height, capturedAt } = image;
+    return { url, width, height, capturedAt };
+}
+
+async function loadPublicGardenCards(page?: PublicGardenPage) {
     const db = storage();
     const cursor = page?.cursor;
     const query = db
         .select({
-            ...getTableColumns(gardens),
+            id: gardens.id,
+            accountId: gardens.accountId,
+            name: gardens.name,
+            isSandbox: gardens.isSandbox,
+            backgroundPalette: gardens.backgroundPalette,
+            homeCamera: gardens.homeCamera,
+            createdAt: gardens.createdAt,
+            updatedAt: gardens.updatedAt,
             sortAt: sql<string>`to_char(${gardens.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
             likeCount: db.$count(
                 gardenLikes,
@@ -494,6 +514,9 @@ async function loadPublicGardens(
         .where(
             and(
                 sql`${gardens.isPublic} and not ${gardens.isDeleted}`,
+                page?.gardenId === undefined
+                    ? undefined
+                    : eq(gardens.id, page.gardenId),
                 cursor
                     ? sql`${gardens.updatedAt} <= ${cursor.sortAt}::timestamp and
                           (${gardens.updatedAt} < ${cursor.sortAt}::timestamp or ${gardens.id} > ${cursor.id})`
@@ -508,64 +531,96 @@ async function loadPublicGardens(
         page && rows.length > page.limit && last
             ? { id: last.id, sortAt: last.sortAt }
             : null;
-    const [previews, membersByAccountId, activePlantCounts] = await Promise.all(
-        [
-            getGardenPreviewsForGardenIds(
-                publicGardens.map((garden) => garden.id),
-            ),
-            getPublicGardenMembersByAccountIds(
-                publicGardens.map((garden) => garden.accountId),
-            ),
-            publicGardens.length > 0
-                ? readPlantCounts(publicGardens.map(({ id }) => id))
-                : Promise.resolve(new Map<number, number>()),
-        ],
-    );
-    const previewImagesByGardenId = gardenPreviewImagesByGardenId(previews);
+    const [previews, membersByAccountId] = await Promise.all([
+        getGardenPreviewsForGardenIds(publicGardens.map(({ id }) => id)),
+        getPublicGardenMembersByAccountIds(
+            publicGardens.map(({ accountId }) => accountId),
+        ),
+    ]);
+    const previewsById = gardenPreviewImagesByGardenId(previews);
 
-    const items = publicGardens.map(({ sortAt: _sortAt, ...garden }) => {
-        const previewImages =
-            previewImagesByGardenId.get(garden.id) ?? toGardenPreviewImages([]);
-        const members = membersByAccountId.get(garden.accountId) ?? [];
-        return {
-            ...garden,
-            activePlantCount: activePlantCounts.get(garden.id) ?? 0,
-            owner: members.at(0) ?? null,
-            members,
-            previewImage: previewImages.day,
-            previewImages,
-        };
-    });
+    const items = publicGardens.map(
+        ({ accountId, sortAt: _sortAt, ...garden }) => {
+            const images = previewsById.get(garden.id);
+            const previewImages = {
+                day: publicPreview(images?.day ?? null),
+                night: publicPreview(images?.night ?? null),
+            };
+            const members = membersByAccountId.get(accountId) ?? [];
+            return {
+                ...garden,
+                owner: members.at(0) ?? null,
+                members,
+                previewImage: previewImages.day,
+                previewImages,
+            };
+        },
+    );
     return { items, nextCursor };
 }
 
-export async function getPublicGardens() {
+function getPublicGardenCards(page?: PublicGardenPage) {
+    // A one-garden lookup and the interactive scene share this visibility gate.
+    // The empty page is cacheable too, and publishing fences it immediately.
+    const single = page?.gardenId !== undefined && !page.cursor;
+    const key = single
+        ? `garden:public-card:v1:${page.gardenId}`
+        : `garden:public-cards:v1:${JSON.stringify([page?.limit, page?.cursor?.sortAt, page?.cursor?.id, page?.gardenId])}`;
     return publicReadCached(
-        'garden:public-all:v1',
-        async () => (await loadPublicGardens()).items,
-        publicGardenTables,
-        undefined,
-        async () =>
-            (
-                await loadPublicGardens(
-                    undefined,
-                    getCachedPublicGardenActivePlantCounts,
-                )
-            ).items,
+        key,
+        () => loadPublicGardenCards(page),
+        publicGardenCardTables,
+        single ? 15 * 60 : undefined,
     );
 }
 
-export function getPublicGardensPage(input: {
-    limit: number;
-    cursor?: PublicGardenCursor;
-}) {
-    return publicReadCached(
-        `garden:public-page:v1:${JSON.stringify([input.limit, input.cursor?.sortAt, input.cursor?.id])}`,
-        () => loadPublicGardens(input),
-        publicGardenTables,
+export async function getPublicGardenCard(gardenId: number) {
+    const page = await getPublicGardenCards({ gardenId, limit: 1 });
+    return page.items[0] ?? null;
+}
+
+async function readPublicGardenCounts(ids: number[], singleGarden: boolean) {
+    if (!ids.length) return new Map<number, number>();
+    const readCounts = async () =>
+        Array.from(await getGardenActivePlantCounts(ids));
+    // Bind count pairs to the exact visible set, independent of order. Never
+    // use a count entry to decide whether a garden is public.
+    const pairs = await publicReadCached(
+        `garden:public-counts:v1:${ids.toSorted((a, b) => a - b).join(',')}`,
+        readCounts,
+        publicGardenCountTables,
         undefined,
-        () => loadPublicGardens(input, getCachedPublicGardenActivePlantCounts),
+        // Keep the existing paused-list fallback. A single detail should
+        // never rebuild the legacy count cache for every garden.
+        singleGarden
+            ? readCounts
+            : async () =>
+                  Array.from(await getCachedPublicGardenActivePlantCounts(ids)),
     );
+    return new Map(pairs);
+}
+
+async function getPublicGardenList(input?: PublicGardenPage) {
+    const page = await getPublicGardenCards(input);
+    const counts = await readPublicGardenCounts(
+        page.items.map(({ id }) => id),
+        input?.gardenId !== undefined,
+    );
+    return {
+        items: page.items.map((garden) => ({
+            ...garden,
+            activePlantCount: counts.get(garden.id) ?? 0,
+        })),
+        nextCursor: page.nextCursor,
+    };
+}
+
+export async function getPublicGardens() {
+    return (await getPublicGardenList()).items;
+}
+
+export function getPublicGardensPage(input: PublicGardenPage) {
+    return getPublicGardenList(input);
 }
 
 export type PublicGardenSitemapSource = {
@@ -722,7 +777,13 @@ export async function getPublicGardenSitemapSources() {
     return publicReadCached(
         'garden:public-sitemap:v1',
         loadPublicGardenSitemapSources,
-        publicGardenTables,
+        [
+            'gardens',
+            'garden_blocks',
+            'garden_stacks',
+            'raised_beds',
+            'raised_bed_plantings',
+        ],
     );
 }
 
@@ -985,38 +1046,37 @@ export function getPublicGarden(gardenId: number) {
     return getPublicGardenWithRaisedBeds(gardenId, getRaisedBeds);
 }
 
+export function getPublicGardenSceneSource(gardenId: number) {
+    return storage().query.gardens.findFirst({
+        where: and(
+            eq(gardens.id, gardenId),
+            eq(gardens.isDeleted, false),
+            eq(gardens.isPublic, true),
+        ),
+        with: {
+            farm: true,
+            stacks: {
+                where: eq(gardenStacks.isDeleted, false),
+            },
+        },
+    });
+}
+
 export async function getPublicGardenWithRaisedBeds<
     TRaisedBed extends PublicGardenRaisedBed,
 >(
     gardenId: number,
     readRaisedBeds: (gardenId: number) => Promise<TRaisedBed[]>,
 ) {
-    const [garden, raisedBeds, previews] = await Promise.all([
-        storage().query.gardens.findFirst({
-            where: and(
-                eq(gardens.id, gardenId),
-                eq(gardens.isDeleted, false),
-                eq(gardens.isPublic, true),
-            ),
-            with: {
-                farm: true,
-                stacks: {
-                    where: eq(gardenStacks.isDeleted, false),
-                },
-            },
-        }),
+    const garden = await getPublicGardenSceneSource(gardenId);
+    if (!garden) return null;
+
+    const [raisedBeds, previews, membersByAccountId] = await Promise.all([
         readRaisedBeds(gardenId),
         getGardenPreviewsForGardenIds([gardenId]),
+        getPublicGardenMembersByAccountIds([garden.accountId]),
     ]);
-    if (!garden) {
-        return null;
-    }
-
     const previewImages = toGardenPreviewImages(previews);
-    const membersByAccountId = await getPublicGardenMembersByAccountIds([
-        garden.accountId,
-    ]);
-
     return {
         ...garden,
         members: membersByAccountId.get(garden.accountId) ?? [],

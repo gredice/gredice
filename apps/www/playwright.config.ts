@@ -25,6 +25,7 @@ export const config: PlaywrightTestConfig = {
         'public-profile.spec.tsx',
         'avatar-profile-links.spec.tsx',
         'public-garden-members.spec.tsx',
+        'public-garden-details.spec.tsx',
         'user-leaderboard.spec.tsx',
         'achievement-catalog.spec.tsx',
         'experience-guide.spec.tsx',
