@@ -99,7 +99,7 @@ pnpm --filter @gredice/game --filter garden --filter www typecheck
 pnpm --filter garden exec playwright test --config playwright.winter-gardens.config.ts --output /tmp/gredice-winter-review --workers=2
 ```
 
-The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
+The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. A separate capture (`playwright.winter-fox-sleep.config.ts`) holds the fox asleep for every heading and camera rotation and checks that its face shows. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
 
 Render the covers and picker images from the 43 items in ignored `apps/www/generate/test-cases.json`, with `BLOCK_SNAPSHOT_FREEZE_TIME=2026-12-28T12:00:00+01:00` (`blocks-snapshots.specgen.tsx`, then `blocks-top-down-snapshots.specgen.tsx`, from `apps/www`). Before 21 December the game is in autumn and the stoat would show its brown coat.
 

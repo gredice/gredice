@@ -17,6 +17,7 @@ import {
 import { useIdleBreathingBlockMaterial } from '../scene/IdleBreathingMotion';
 import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
 import { snowPresets } from '../snow/snowPresets';
+import { groundSnowLift } from '../snow/useGroundSnowSurface';
 import {
     useLocalSnowCoverCapsAny,
     useLocalSnowCoverPresent,
@@ -705,7 +706,9 @@ export function EntityInstances({
                         geometry={(gltf) => gltf.nodes.Block_Sand_1.geometry}
                         material={() => snowMaterial}
                         snow={snowPresets.snow}
-                        snowLift={0.003}
+                        snowLift={groundSnowLift}
+                        // A closed flat tile's walls rise with the top.
+                        snowSkirts={false}
                         {...mergedTerrainChunkProps}
                         {...commonSnowProps}
                     />

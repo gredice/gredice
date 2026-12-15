@@ -1,8 +1,21 @@
 import type { BlockData } from '@gredice/client';
 import { isWinterIce } from '@gredice/js/winterCollection';
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { seasonalRoles } from '../scene/seasonalRoles';
+import {
+    createWeatherSurfaceGeometry,
+    WEATHER_SURFACE_ATTRIBUTE_NAMES,
+} from '../scene/weatherSurfaceGeometry';
+import { snowPresets } from '../snow/snowPresets';
 import { snowTerrainSide } from '../snow/snowTerrainSides';
 import type { GardenStack } from '../types/Stack';
+import {
+    type BlockBoundaryFace,
+    blockBoundaryFace,
+    indexBlockFaces,
+    readTriangle,
+    type Triangle3,
+} from './blockFaceCoverage';
 import {
     createTerrainColumnLookup,
     mod4,
@@ -37,15 +50,27 @@ function getTerrainColumns(
     return lookup.columns;
 }
 
+/**
+ * The overlay preset for a snow terrain tile when the integrated weather
+ * surface is unavailable. Plain tiles and tracks both need the terrain
+ * overlay mode, so the overlay drops buried walls and lifts the cap evenly.
+ */
+export function getSnowTileOverlayPreset(track: boolean) {
+    return track ? snowPresets.winterTrack : snowPresets.snowTile;
+}
+
 export function getSnowTileHiddenSides(
     stacks: readonly GardenStack[],
     data: BlockData[] | null | undefined,
     position: Pick<GardenStack['position'], 'x' | 'z'>,
     base: number,
+    rotation = 0,
 ) {
     const columns = getTerrainColumns(stacks, data);
     const top = base + winterTileHeight;
-    return sideOffsets.reduce((mask, offset, side) => {
+    return sideOffsets.reduce((mask, _, side) => {
+        const worldSide = mod4(side + rotation);
+        const offset = sideOffsets[worldSide];
         const neighbour = columns.columnAt(
             position.x + offset.x,
             position.z + offset.z,
@@ -53,7 +78,7 @@ export function getSnowTileHiddenSides(
         const buried = neighbour?.some(
             (tile) =>
                 tile.base <= base + epsilon &&
-                Math.min(...terrainBlockSideHeights(tile, side + 2)) >=
+                Math.min(...terrainBlockSideHeights(tile, worldSide + 2)) >=
                     top - epsilon,
         );
         return buried ? mask | (1 << side) : mask;
@@ -92,6 +117,121 @@ export function hideSnowTileSides(source: BufferGeometry, hiddenSides: number) {
     variants.set(hiddenSides, geometry);
     source.addEventListener('dispose', () => geometry.dispose());
     return geometry;
+}
+
+// Individual terrain belongs to the same solid face neighborhood as the
+// batch, even when its own internal walls are removed from the draw.
+export function getIndividualSnowFaceCoverage(
+    geometry: BufferGeometry,
+    x: number,
+    y: number,
+    z: number,
+    rotation: number,
+) {
+    const position = geometry.getAttribute('position');
+    const faces: BlockBoundaryFace[] = [];
+    const index = geometry.getIndex();
+    const transform = ([px, py, pz]: Triangle3[number]): Triangle3[number] => {
+        const [rx, rz] = rotateQuarter([px, pz], rotation);
+        // The chunk compiler bakes a Float32 instance matrix into a
+        // Float32 position buffer. Use the same rounding before comparing
+        // triangles so a nominally covered wall has no leftover sliver.
+        return [
+            Math.fround(rx + Math.fround(x)),
+            Math.fround(py + Math.fround(y)),
+            Math.fround(rz + Math.fround(z)),
+        ];
+    };
+    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+        const a = index?.getX(i) ?? i;
+        const b = index?.getX(i + 1) ?? i + 1;
+        const c = index?.getX(i + 2) ?? i + 2;
+        if (!snowTerrainSide(position, a, b, c)) continue;
+        const [p, q, r] = readTriangle(geometry, i);
+        const face = blockBoundaryFace([
+            transform(p),
+            transform(q),
+            transform(r),
+        ]);
+        if (face) faces.push(face);
+    }
+    return indexBlockFaces(faces);
+}
+
+const trackSnowSources = new WeakMap<BufferGeometry, BufferGeometry>();
+const trackSnowAlbedo = new Color(seasonalRoles.snow.albedo);
+
+export function getWinterSnowSurfaceGeometry(
+    source: BufferGeometry,
+    hiddenSides: number,
+    track?: 'flat' | 'ramp',
+) {
+    if (track) {
+        let painted = trackSnowSources.get(source);
+        if (!painted) {
+            painted = source.clone();
+            const position = source.getAttribute('position');
+            const paint = source.getAttribute('color');
+            const tint = [];
+            const distances = [];
+            for (let i = 0; i < position.count; i++) {
+                const x = position.getX(i);
+                const z = position.getZ(i);
+                // Keep the groove tint underneath the snow and fade it to
+                // the plain snow colour at the tile boundary.
+                const share = paint
+                    ? 0.35 *
+                      Math.min(
+                          1,
+                          Math.max(
+                              0,
+                              0.5 - Math.max(Math.abs(x), Math.abs(z)),
+                          ) * 16,
+                      )
+                    : 0;
+                if (paint) {
+                    tint.push(
+                        1 + (paint.getX(i) / trackSnowAlbedo.r - 1) * share,
+                        1 + (paint.getY(i) / trackSnowAlbedo.g - 1) * share,
+                        1 + (paint.getZ(i) / trackSnowAlbedo.b - 1) * share,
+                    );
+                } else {
+                    tint.push(1, 1, 1);
+                }
+                if (track === 'ramp') {
+                    // Its walls meet a crest that rises along local x.
+                    distances.push(
+                        Math.max(
+                            (x + 0.5) * winterTileHeight - position.getY(i),
+                            0,
+                        ),
+                    );
+                }
+            }
+            painted.setAttribute(
+                'aSnowTerrainTint',
+                new Float32BufferAttribute(tint, 3),
+            );
+            if (track === 'ramp') {
+                painted.setAttribute(
+                    WEATHER_SURFACE_ATTRIBUTE_NAMES.snowTopDistance,
+                    new Float32BufferAttribute(distances, 1),
+                );
+            }
+            trackSnowSources.set(source, painted);
+            const resource = painted;
+            source.addEventListener('dispose', () => resource.dispose());
+        }
+        source = painted;
+    }
+    // The full-height walls meet the raised surface themselves. Extra skirts
+    // are for open mesh edges and would double up the walls and grooves here.
+    return createWeatherSurfaceGeometry(
+        hideSnowTileSides(source, hiddenSides),
+        {
+            includeSnowSkirts: false,
+        },
+    );
 }
 
 export function getWinterTerrainLayout(

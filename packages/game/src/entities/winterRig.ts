@@ -6,6 +6,7 @@ import {
 } from '../scene/idleBreathing';
 import type { Season } from '../scene/seasonState';
 import { configureActorMeshShadows } from './animals/actorMeshShadows';
+import { easeFoxCurl, turnFoxCurl } from './winterFoxCurl';
 import { type StoatMotion, type StoatPawPose, stoatBound } from './winterWalk';
 import {
     type WinterSpecies,
@@ -28,6 +29,8 @@ export type WinterMotion = {
     gaze?: number;
     climb?: boolean;
     dive?: number;
+    // The side of the fox the camera looks from (`foxCurlSide`).
+    curl?: number;
     stoat?: StoatMotion;
 };
 
@@ -118,6 +121,9 @@ export function createWinterRig(
     const tail = parts.get('Tail');
     // The fox's white brush tip bends at the colour seam.
     const tailTip = parts.get('TailTip');
+    // The side the sleeping fox curls to (1 its left, -1 its right), how far
+    // it has turned over to it, and when it last moved.
+    const foxCurl = { side: 1, turned: 1, time: 0 };
     const rest = [...parts.values()].map((node) => ({
         node,
         position: node.position.clone(),
@@ -142,6 +148,7 @@ export function createWinterRig(
             gaze,
             dive = 0,
             climb = false,
+            curl: curlSide,
             stoat: stoatMotion,
         }: WinterMotion,
         breathSeed = 0,
@@ -234,24 +241,48 @@ export function createWinterRig(
                 // Fold the paws and lay the brush low along the flank, its
                 // white tip bent in under the chin. The head turns back to
                 // it and tips the face up, cheek on the brush: the mask then
-                // shows from every side of the garden camera, and the brush
-                // stays below it.
-                head.position.x += 0.01 * sleep;
-                head.position.y -= 0.135 * sleep;
+                // shows from that whole side of the fox, and the brush stays
+                // below it. The fox curls to the side the camera looks from.
+                // When the camera moves to its other side it turns over in
+                // its sleep: it lifts its head and swings it across while
+                // the brush sweeps over its back, then settles again.
+                if (curlSide) foxCurl.side = curlSide;
+                foxCurl.turned = turnFoxCurl(
+                    foxCurl.turned,
+                    foxCurl.side,
+                    sleep,
+                    t - foxCurl.time,
+                );
+                foxCurl.time = t;
+                const side = easeFoxCurl(foxCurl.turned);
+                const settled = side * side;
+                head.position.x += 0.01 * sleep * side;
+                head.position.y -= 0.135 * sleep * (0.35 + 0.65 * settled);
                 head.position.z -= 0.02 * sleep;
                 head.rotation.set(
-                    -0.8 * sleep + sniff,
-                    1.45 * sleep + head.rotation.y * (1 - sleep),
-                    0.4 * sleep,
+                    -0.8 * sleep * settled + sniff,
+                    1.45 * sleep * side + head.rotation.y * (1 - sleep),
+                    0.4 * sleep * side,
                     'YXZ',
                 );
+                // The brush sweeps to the fox's left at rest, so its right
+                // curl is not the left one with the signs turned. These are
+                // the angles that lay it in the mirror image of the left
+                // curl; between the two the brush rises over the back.
+                const right = (1 - side) / 2;
                 tail.rotation.set(
-                    0,
-                    -0.84 * sleep + tail.rotation.y * (1 - sleep),
-                    -0.68 * sleep,
+                    MathUtils.lerp(0, -0.65, right) * sleep,
+                    MathUtils.lerp(-0.84, 0.725, right) * sleep +
+                        tail.rotation.y * (1 - sleep),
+                    MathUtils.lerp(-0.68, 2.8, right) * sleep,
                     'YXZ',
                 );
-                if (tailTip) tailTip.rotation.y = -0.72 * sleep;
+                tailTip?.rotation.set(
+                    MathUtils.lerp(0, 0.66, right) * sleep,
+                    MathUtils.lerp(-0.72, -0.15, right) * sleep,
+                    MathUtils.lerp(0, 0.17, right) * sleep,
+                    'YXZ',
+                );
             } else if (deer) {
                 head.rotation.x -= 0.19 * rest;
             } else {

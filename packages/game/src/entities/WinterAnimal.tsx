@@ -46,6 +46,7 @@ import {
     owlGaze,
     type WoodpeckerContacts,
 } from './winterFlight';
+import { foxCurlSide } from './winterFoxCurl';
 import { createWinterRig, type WinterMotion } from './winterRig';
 import {
     isWinterDawn,
@@ -310,6 +311,8 @@ export function WinterAnimalMesh({
             else if (species === 'WinterRobin')
                 motion.moving = actor.position.y > home.y;
         }
+        if (species === 'WinterFox')
+            motion.curl = foxCurlSide(state.worldRotation, actor.rotation.y);
         const appearance = motion.appearance ?? 1;
         actor.scale.setScalar(modelScale * appearance);
         actor.visible &&= appearance > 0;

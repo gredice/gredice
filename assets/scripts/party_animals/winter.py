@@ -342,6 +342,7 @@ def stripe(kit, part, role, surface, at, normal, along, half_length, half_width,
 # The stoat's bound: `stoatBound` and `stoatPairPose` in entities/winterWalk.ts.
 STOAT_STRIDE, STOAT_STANCE = 0.25, 0.33  # a bound's length, and the share of it a pair stays planted
 STOAT_LEG, STOAT_SOLE = 0.083, 0.012  # hip height, and how far the sole's middle is ahead of the hip
+STOAT_FRONT_CONTACT_OFFSET = -0.014  # forepaw contact sits back under the chest in motion
 STOAT_SETTLE = (0.024, 0.03)  # how far its body sinks and slides forward when it tucks in
 PENGUIN_DIVE_FEET = 0.045  # how far the penguin trails its feet back at full dive
 
@@ -377,30 +378,34 @@ def stoat_bound(prefix, phase, sway=1.0):
     """The stoat at `phase` (0 to 1) of a bound on a straight run at full
     strength, as `walkStoat` and `poseStoatPaw` place it: the front pair
     lands at phase 0 and the hind pair half a bound later. A planted pair
-    stays where it landed while the body passes over it; a swinging pair
-    lifts, pitches and reaches for its next print. The body sinks over a
-    planted pair and rises in the flight between the two. `sway` is the
-    sign of the head's nod and the tail's flick."""
+    stays where it landed while the body passes over it; both pairs lean
+    toward their hips and follow the body's rise between contacts. `sway`
+    is the sign of the head's nod and the tail's flick."""
     n = prefix
     beat = phase % 0.5
     if beat < STOAT_STANCE:
         body = -0.008 * math.sin(math.pi * beat / STOAT_STANCE) ** 2
     else:
         body = 0.018 * math.sin(math.pi * (beat - STOAT_STANCE) / (0.5 - STOAT_STANCE)) ** 2
+    flight_lift = max(0.0, body)
 
-    def pair(cycle):
+    def pair(cycle, contact_offset):
         swing = max(0.0, (cycle - STOAT_STANCE) / (1.0 - STOAT_STANCE))
         arc = math.sin(math.pi * swing) ** 2
-        # how far the sole is ahead of where it stands at rest
+        # fore-aft reach relative to the center of the pair's stance
         ahead = STOAT_STRIDE * (_ease(swing) - (cycle - STOAT_STANCE / 2))
-        pitch = 0.45 * math.sin(2 * math.pi * swing) * arc
+        lean = -math.atan2(ahead, STOAT_LEG)
+        pitch = lean + 0.45 * math.sin(2 * math.pi * swing) * arc
         sole = STOAT_SOLE * math.cos(pitch) - STOAT_LEG * math.sin(pitch)
+        lift = 0.03 * arc + flight_lift
+        hip = STOAT_LEG * (math.cos(pitch) - 1) + STOAT_SOLE * math.sin(pitch)
         return {"pos": (0.0,
-                        0.03 * arc - body + STOAT_LEG * (math.cos(pitch) - 1) + STOAT_SOLE * math.sin(pitch),
-                        ahead - (sole - STOAT_SOLE)),
+                        lift - body + hip,
+                        ahead + contact_offset - (sole - STOAT_SOLE)),
                 "rot": (pitch, 0, 0)}
 
-    front, hind = pair(phase % 1.0), pair((phase + 0.5) % 1.0)
+    front = pair(phase % 1.0, STOAT_FRONT_CONTACT_OFFSET)
+    hind = pair((phase + 0.5) % 1.0, 0.0)
     return {n + "Body": {"pos": (0.0, body, 0.0)},
             n + "LegFL": front, n + "LegFR": front, n + "LegBL": hind, n + "LegBR": hind,
             n + "Head": (0.05 + 0.06 * sway + 0.043, 0.035, 0),
@@ -484,13 +489,29 @@ def woodland_poses(prefix, kind):
     }
     if kind == "fox":
         # asleep: the face tipped up with a cheek on the white brush tip,
-        # which bends in under the chin at the colour seam
-        poses["curl"] = _merge(fold, {
-            n + "Head": {"pos": (0.01, -0.135, -0.02), "rot": yxz(-0.8 + 0.043, 1.45, 0.4)},
-            n + "Tail": {"rot": yxz(0.0, -0.84, -0.68)},
-            n + "TailTip": (0, -0.72, 0),
-            n + "EarL": (0, 0, -0.08 + 0.25), n + "EarR": (0, 0, 0.08 + 0.1),
-        })
+        # which bends in under the chin at the colour seam. The fox curls
+        # to the side the camera looks from: `side` is 1 for its left, -1
+        # for its right and 0 halfway through turning over, with its head
+        # lifted and the brush over its back. The brush sweeps left at
+        # rest, so the right curl has its own brush angles: they are not
+        # the left ones with the signs turned.
+        def curl(side):
+            right, settled = (1.0 - side) / 2.0, side * side
+
+            def mix(left, other):
+                return left + (other - left) * right
+
+            return _merge(fold, {
+                n + "Head": {"pos": (0.01 * side, -0.135 * (0.35 + 0.65 * settled), -0.02),
+                             "rot": yxz(-0.8 * settled + 0.043, 1.45 * side, 0.4 * side)},
+                n + "Tail": {"rot": yxz(mix(0.0, -0.65), mix(-0.84, 0.725), mix(-0.68, 2.8))},
+                n + "TailTip": {"rot": yxz(mix(0.0, 0.66), mix(-0.72, -0.15), mix(0.0, 0.17))},
+                n + "EarL": (0, 0, -0.08 + 0.25), n + "EarR": (0, 0, 0.08 + 0.1),
+            })
+
+        poses["curl"] = curl(1.0)
+        poses["curl right"] = curl(-1.0)
+        poses["turning over"] = curl(0.0)
     elif kind == "roe":
         poses["alert"] = {n + "Head": (-0.19 - 0.043, 0.19, 0), n + "EarL": (0, 0, 0.49 + 0.25),
                           n + "EarR": (0, 0, -0.49 - 0.1)}

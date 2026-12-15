@@ -56,6 +56,7 @@ export const stoatBound = {
     legLength: 0.083,
     front: 0.045,
     hind: -0.132,
+    frontContactOffset: -0.014,
 };
 
 const stoatRamp = stoatBound.stride / stoatBound.speed;
@@ -369,26 +370,41 @@ function sampleStoatRoute(
     const offset = progress - index;
     const start = point(index);
     const end = point(index + 1);
-    const turn = (i: number) =>
-        Math.atan2(point(i + 1).x - point(i).x, point(i + 1).z - point(i).z);
-    let yaw = turn(index);
-    if (offset < 0.24 && index > 0)
-        yaw = blendYaw(
-            turn(index - 1),
-            yaw,
-            MathUtils.smoothstep(offset, -0.24, 0.24),
-        );
-    if (offset > 0.76 && index < count - 1)
-        yaw = blendYaw(
-            yaw,
-            turn(index + 1),
-            MathUtils.smoothstep(offset, 0.76, 1.24),
-        );
+    // Both the actor and its paw anchors follow the same rounded corner.
+    // At a sharp corner the hips can pull sideways from their planted soles.
+    const turnDistance = 0.4;
+    const cornerIndex = offset < 0.5 ? index : index + 1;
+    const cornerOffset = progress - cornerIndex;
+    if (
+        cornerIndex > 0 &&
+        cornerIndex < count &&
+        Math.abs(cornerOffset) < turnDistance
+    ) {
+        const previous = point(cornerIndex - 1);
+        const corner = point(cornerIndex);
+        const next = point(cornerIndex + 1);
+        const t = (cornerOffset + turnDistance) / (2 * turnDistance);
+        const before = (1 - t) ** 2 * turnDistance;
+        const after = t ** 2 * turnDistance;
+        const incomingX = corner.x - previous.x;
+        const incomingZ = corner.z - previous.z;
+        const outgoingX = next.x - corner.x;
+        const outgoingZ = next.z - corner.z;
+        return {
+            x: corner.x - before * incomingX + after * outgoingX,
+            y: corner.y,
+            z: corner.z - before * incomingZ + after * outgoingZ,
+            yaw: Math.atan2(
+                MathUtils.lerp(incomingX, outgoingX, t),
+                MathUtils.lerp(incomingZ, outgoingZ, t),
+            ),
+        };
+    }
     return {
         x: MathUtils.lerp(start.x, end.x, offset),
         y: start.y,
         z: MathUtils.lerp(start.z, end.z, offset),
-        yaw,
+        yaw: Math.atan2(end.x - start.x, end.z - start.z),
     };
 }
 
@@ -400,7 +416,9 @@ export function stoatPawPair(
 ) {
     const route = sampleStoatRoute(walk, returning, center);
     const forward =
-        (front ? stoatBound.front : stoatBound.hind) + stoatBound.soleForward;
+        (front
+            ? stoatBound.front + stoatBound.frontContactOffset
+            : stoatBound.hind) + stoatBound.soleForward;
     route.x += forward * Math.sin(route.yaw);
     route.z += forward * Math.cos(route.yaw);
     return route;
@@ -413,6 +431,7 @@ function stoatPairPose(
     route: ReturnType<typeof sampleStoatRoute>,
     front: boolean,
     strength: number,
+    flightLift: number,
 ) {
     const first = stoatStanceCenter(0, front);
     const halfStance = stoatBound.stance / 2;
@@ -445,12 +464,17 @@ function stoatPairPose(
     const cosine = Math.cos(route.yaw);
     const restForward =
         (front ? stoatBound.front : stoatBound.hind) + stoatBound.soleForward;
+    const reach = dx * sine + dz * cosine - restForward;
+    // The forepaws land under the chest. Lean both pairs back toward their
+    // hips as they reach. The rig rotates each leg about its sole anchor.
+    const contactOffset = front ? stoatBound.frontContactOffset : 0;
+    const lean = -Math.atan2(reach - contactOffset, stoatBound.legLength);
     return {
         x: strength * (dx * cosine - dz * sine),
-        z: restForward + strength * (dx * sine + dz * cosine - restForward),
+        z: restForward + strength * reach,
         yaw: strength * blendYaw(0, anchor.yaw - route.yaw, 1),
-        lift: 0.03 * arc * strength,
-        pitch: 0.45 * Math.sin(2 * Math.PI * swing) * arc * strength,
+        lift: (0.03 * arc + flightLift) * strength,
+        pitch: (lean + 0.45 * Math.sin(2 * Math.PI * swing) * arc) * strength,
     };
 }
 
@@ -517,11 +541,14 @@ function walkStoat(actor: Group, walk: WinterWalk, age: number) {
                       (0.5 - stoatBound.stance),
               ) **
                   2;
+    // Between contacts both pairs follow the rising body. Compression still
+    // leaves planted soles on the ground.
+    const flightLift = Math.max(0, bodyLift);
     return {
         moving,
         rest,
         stride,
-        bound: Math.max(0, bodyLift),
+        bound: flightLift,
         stoat: {
             returning,
             distance,
@@ -533,6 +560,7 @@ function walkStoat(actor: Group, walk: WinterWalk, age: number) {
                 route,
                 true,
                 strength,
+                flightLift,
             ),
             hind: stoatPairPose(
                 walk,
@@ -541,6 +569,7 @@ function walkStoat(actor: Group, walk: WinterWalk, age: number) {
                 route,
                 false,
                 strength,
+                flightLift,
             ),
         },
     };
