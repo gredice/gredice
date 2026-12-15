@@ -74,6 +74,27 @@ test('only compatible production projections share payloads across builds', asyn
         'garden_previews',
     ];
     type Projection = [string, readonly string[]];
+    const userId = 'b8af4fa0-88e1-433c-8e89-4b237b6fa2f2';
+    const profile = `profile:v1:${userId}`;
+    const leaderboard = 'users:public-leaderboard:v1';
+    // Pin the reviewed set independently of future changes to publicProfileTables.
+    const reviewedProfileTables = [
+        'accounts',
+        'users',
+        'account_users',
+        'account_achievements',
+        'gardens',
+        'garden_previews',
+        'community_edit_requests',
+        'community_edit_request_changes',
+        'entities',
+        'entity_types',
+        'entity_type_categories',
+        'attribute_values',
+        'attribute_definitions',
+        'attribute_definition_categories',
+        'entity_search_documents',
+    ];
     const shared: Projection[] = [
         [key, publicCatalogTables],
         [
@@ -115,6 +136,8 @@ test('only compatible production projections share payloads across builds', asyn
             'statistics:plants:v1',
             ['entities', 'entity_types', 'events:plant-placements'],
         ],
+        [profile, reviewedProfileTables],
+        [leaderboard, reviewedProfileTables],
     ];
     const isolated: Projection[] = [
         [key, ['entities']],
@@ -155,6 +178,31 @@ test('only compatible production projections share payloads across builds', asyn
         ['garden:public-counts:v1:5,42,private', counts],
         ['garden:public-scene:v1:42', publicGardenTables],
         ['profile:v1:42', publicProfileTables],
+        [`profile:v1:${userId.toUpperCase()}`, publicProfileTables],
+        [
+            `profile:v1:${userId.replace('-433c-', '-733c-')}`,
+            publicProfileTables,
+        ],
+        [
+            `profile:v1:${userId.replace('-8e89-', '-ce89-')}`,
+            publicProfileTables,
+        ],
+        [`profile:v2:${userId}`, publicProfileTables],
+        [`${profile}:private`, publicProfileTables],
+        ['users:public-leaderboard:v2', publicProfileTables],
+        [`${leaderboard}:viewer`, publicProfileTables],
+        [
+            profile,
+            publicProfileTables.filter((table) => table !== 'garden_previews'),
+        ],
+        [
+            leaderboard,
+            publicProfileTables.filter(
+                (table) => table !== 'account_achievements',
+            ),
+        ],
+        [profile, [...publicProfileTables, 'garden_likes']],
+        [leaderboard, [...publicProfileTables, 'garden_likes']],
     ];
     const load = (
         value: string,

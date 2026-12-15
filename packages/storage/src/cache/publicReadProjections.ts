@@ -1,5 +1,9 @@
 import { cacheKeys } from './directoriesCached';
-import { publicCatalogTables, publicGardenTables } from './publicReadTables';
+import {
+    publicCatalogTables,
+    publicGardenTables,
+    publicProfileTables,
+} from './publicReadTables';
 
 export function publicReadDependencies(tables: readonly string[]) {
     return JSON.stringify([...new Set(tables)].sort());
@@ -54,6 +58,16 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
             'events:plant-placements',
         ]),
         ['statistics:plants:v1'],
+    ],
+    [
+        publicReadDependencies(publicProfileTables),
+        [
+            // Both public users routes ignore viewer identity. Bump both keys
+            // when the recognized achievement keys used for scoring change.
+            'users:public-leaderboard:v1',
+            // publicIdToUserId returns a canonical lowercase UUID.
+            /^profile:v1:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+        ],
     ],
     [
         publicReadDependencies([

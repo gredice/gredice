@@ -112,8 +112,13 @@ Only production builds with a Vercel marker, deployment ID or commit SHA share
 reviewed entries. The [allowlist](../packages/storage/src/cache/publicReadProjections.ts)
 matches both a versioned key and its exact set of tracked tables. It covers
 published directory data, published CMS lists and slug indexes, plant statistics,
-applied contributor summaries and selected public garden projections. Profiles,
-full garden scenes, arbitrary CMS slug lookups and unknown keys stay build-specific.
+applied contributor summaries, selected public garden projections and the public
+user routes. Only `profile:v1:<decoded lowercase UUID>` and
+`users:public-leaderboard:v1` share user data with the exact `publicProfileTables`
+dependencies. Both responses are independent of the viewer and keep HTTP
+`no-store`. Private user reads bypass this cache. Bump both keys when changing
+the recognized achievement keys used for scoring. Full garden scenes, arbitrary
+CMS slug lookups and unknown keys stay build-specific.
 Preview and local reads use separate namespaces even against the same database.
 Build-specific reads without a deployment ID or SHA share only within one
 module instance. All payloads include the effective TTL and sorted dependencies
