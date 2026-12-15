@@ -19,6 +19,17 @@ const signatures = new WeakMap<
     { cluster: string; instances: string }
 >();
 
+/**
+ * A plant definition's part of a batch signature. Plant styles share the
+ * definition name, so the style is included: switching it at runtime must
+ * replace the batches and cards drawn from the previous definition.
+ */
+export function getGeneratedPlantDefinitionSignature(
+    definition: PlantDefinition,
+) {
+    return `${definition.name}:${definition.style ?? 'default'}`;
+}
+
 export function getGeneratedPlantFieldSignatures(
     field: GeneratedPlantCardField,
 ) {
@@ -31,7 +42,7 @@ export function getGeneratedPlantFieldSignatures(
     const result = {
         cluster: [
             field.fieldKey,
-            field.definition.name,
+            getGeneratedPlantDefinitionSignature(field.definition),
             field.renderVariant,
             ...parts,
         ].join('|'),

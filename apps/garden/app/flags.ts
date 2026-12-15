@@ -143,3 +143,14 @@ export const enableGardenStoneDetailsFlag = flag<boolean>({
     defaultValue: false,
     options: booleanFlagOptions,
 });
+
+export const enableGardenChunkyPlantsFlag = flag<boolean>({
+    key: 'enableGardenChunkyPlants',
+    description:
+        'Prototip: biljke u gredicama s manje, većih i punijih listova te zaobljenim stabljikama.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});

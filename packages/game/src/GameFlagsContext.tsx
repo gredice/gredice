@@ -6,6 +6,7 @@ export interface GameFeatureFlags {
     enableAdventCalendarDateSimulationFlag?: boolean;
     enableAdventCalendarRedesignFlag?: boolean;
     enableGardenAvatarFlag?: boolean;
+    enableGardenChunkyPlantsFlag?: boolean;
     enableGardenMeadowFlag?: boolean;
     enableGardenSwampDetailsFlag?: boolean;
     enableGardenSandDetailsFlag?: boolean;

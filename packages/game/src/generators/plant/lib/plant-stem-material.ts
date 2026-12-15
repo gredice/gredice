@@ -41,7 +41,19 @@ export const instancedStemSurfaceVertexShader = /* glsl */ `
             radius = radius > 0.0
                 ? max(radius, ${PLANT_STEM_MIN_WORLD_RADIUS.toFixed(4)} / stemWorldScale)
                 : 0.0;
-            vec3 taperedPosition = vec3(position.x * radius, position.y, position.z * radius);
+            // Round caps sit above y = 1 (chunky stems only). Instance y is
+            // the segment length times any batch scale in x, so a cap rises
+            // one radius as wide as the stem, and its normal undoes the
+            // stretch that instancing divides out of y.
+            float stemSegmentAspect = max(length(instanceMatrix[1].xyz), 0.0001) /
+                max(length(instanceMatrix[0].xyz), 0.0001);
+            float stemCapLift = max(position.y - 1.0, 0.0) * radius / stemSegmentAspect;
+            vec3 taperedPosition = vec3(
+                position.x * radius,
+                min(position.y, 1.0) + stemCapLift,
+                position.z * radius
+            );
+            csm_Normal = vec3(normal.x, normal.y * stemSegmentAspect, normal.z);
             vStemSurfacePosition = (instanceMatrix * vec4(taperedPosition, 1.0)).xyz;
         `,
         )

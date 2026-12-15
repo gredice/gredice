@@ -166,6 +166,7 @@ function RaisedBedDetailedPlantBatch({
                 seed={swaySeed}
                 packed={batchedData.stems}
                 stem={definition.stem}
+                style={definition.style}
                 geometryDetail={stemGeometryDetail}
                 castShadow={false}
                 debugName={`RaisedBedPlantStems:${definition.name}:segments:${batchedData.stems.count}`}
@@ -175,6 +176,7 @@ function RaisedBedDetailedPlantBatch({
                 seed={swaySeed}
                 packed={batchedData.leaves}
                 type={definition.leaf.type}
+                style={definition.style}
                 castShadow={false}
                 geometryDetail={geometryDetail}
                 debugName={`RaisedBedPlantLeaves:${definition.name}:${geometryDetail}:count:${batchedData.leaves.count}`}
@@ -544,6 +546,7 @@ export function RaisedBedGeneratedPlantBatch({
                 getPlantLeafGeometryTriangleCount(
                     definition.leaf.type,
                     geometryDetail,
+                    definition.style,
                 );
             const flowerCount =
                 packedChunk.flowers.count / instanceIndexes.length;
@@ -614,6 +617,7 @@ export function RaisedBedGeneratedPlantBatch({
         };
     }, [
         definition.leaf.type,
+        definition.style,
         instances,
         geometryDetail,
         packedChunks,

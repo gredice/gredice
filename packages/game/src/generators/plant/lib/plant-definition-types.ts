@@ -155,6 +155,14 @@ export type PlantLeafType =
     | 'feathery'
     | 'palmate';
 
+/**
+ * How a plant's parts are drawn: `default` flat leaf cards and thin
+ * cylinders, or `chunky` (prototype) inflated leaves and round-capped stems
+ * in the party game style. The style is part of the definition, so chunky
+ * plants get their own cached templates, LOD summaries and sprite cards.
+ */
+export type PlantStyle = 'chunky' | 'default';
+
 export interface ThornDefinition {
     enabled: boolean;
     color: string;
@@ -200,6 +208,7 @@ export interface PlantDefinition {
         baseSize: number;
     };
     thorn?: ThornDefinition;
+    style?: PlantStyle;
 }
 
 export const MAX_PLANT_GENERATION = 12;
