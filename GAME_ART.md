@@ -1297,6 +1297,10 @@ while the scene renders continuously (`useSceneContinuousRenderReader`).
 - Living things breathe at rest: 2% to 3.5% at about one cycle every four
   seconds, each with its own phase. Canopies, crops, flowers and animals
   qualify. Props do not.
+- An animal has several things to do, at least four of its own, and one
+  answer to a player who comes close. One without a house moves on after
+  each act; one with a house may stay in it. Two of a kind never move in
+  step.
 - Use `sceneSpring` and scene-time invalidation, and keep idle motion in the
   vertex shader for batched geometry. Never add a free-running frame loop.
 - Honour `prefers-reduced-motion` with an instant change or a fade.
@@ -1388,7 +1392,10 @@ afterwards: each must give a byte-identical GLB.
 - The eight winter animals (`WinterFox`, `WinterStoat`, `WinterRoeDeer`,
   `WinterReindeer`, `WinterRobin`, `WinterOwl`, `WinterWoodpecker`,
   `WinterPenguin`) have no clips: `entities/winterRig.ts` finds their nodes
-  by name and poses them. Every mesh node is a joint with its origin on its
+  by name and poses them, and `entities/winterActPoses.ts` adds what they do
+  between walks and flights (grazing, pouncing, preening). Those acts tip
+  the whole body on a carrier and turn the legs back against it, so feet
+  stay planted. Every mesh node is a joint with its origin on its
   pivot. `<Name>_Body` is the root; `_Head`, the legs (`_LegFL`, `_LegFR`,
   and `_LegBL`, `_LegBR` on the four walkers), `_WingL`, `_WingR` and
   `_Tail` are its children; `_EarL`, `_EarR`, `_EyeL` and `_EyeR` are the
@@ -1400,8 +1407,11 @@ afterwards: each must give a byte-identical GLB.
   the eyes are shut. Each animal's module (`party_animals/winterfox.py` and
   so on) builds the whole rig in an empty file (`FROM_SCRATCH`);
   `party_animals/winter.py` holds the rig builder, the code poses
-  (`woodland_poses`, `bird_poses`: keep them in step with `winterRig.ts`)
-  and the checks. Three things in the game depend on the models and change
+  (`woodland_poses`, `stoat_poses`, `bird_poses`: keep them in step with
+  `winterRig.ts` and `winterActPoses.ts`) and the checks. Run the checks
+  after a new act: a joint that has only ever turned a little may open.
+  `playwright.winter-behaviours.config.ts` in `apps/garden` captures every
+  act at six moments. Three things in the game depend on the models and change
   with them: the stoat's white fur vertex colour, which
   `winterAnimalGeometry` swaps for brown outside winter; the three outline
   points `penguinSlide.ts` tips the penguin over; and the fox's nose and
@@ -1586,7 +1596,10 @@ picks the glints out by their vertex colour, holding them to 0.02 and every
 other head island to 0.03. `hedgehogModel.unit.ts` bounds each mesh's box
 turned with its node, so the crown tufts stand at most 26° either side of
 the top, with the ears just outside them, keeping the sniffing head inside
-0.25 wide.
+0.25 wide. Its clips are idle, walk and sniff; code poses the rest
+(`hedgehogActs.ts`). To roll up, the body turns its smooth front down to the
+ground, so spines come round to where the face was, and the head shrinks
+inside.
 
 ### Face kit
 
