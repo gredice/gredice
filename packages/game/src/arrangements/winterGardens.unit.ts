@@ -11,8 +11,11 @@ import {
     isGardenAvatarOnIce,
     resolveGardenAvatarHorizontalMovement,
 } from '../entities/avatar/gardenAvatarMovement';
-import { penguinRun } from '../entities/penguinSlide';
-import { planWinterWalk } from '../entities/winterWalk';
+import {
+    readWinterGround,
+    winterReach,
+    winterTargetBeside,
+} from '../entities/winterGround';
 import { winterPerches } from '../entities/winterWildlife';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import type { Stack } from '../types/Stack';
@@ -31,7 +34,7 @@ test('the starter gardens show every winter piece and return fresh stacks and po
         const stacks = createWinterGarden(id);
         const second = createWinterGarden(id);
         assert.deepEqual(stacks, second);
-        assert.equal(stacks.length, id === 'lake' ? 20 : 25);
+        assert.equal(stacks.length, id === 'lake' ? 21 : 25);
         assert.notEqual(stacks[0].position, second[0].position);
         assert.notEqual(stacks[0].blocks[0], second[0].blocks[0]);
         for (const stack of stacks)
@@ -65,23 +68,14 @@ test('the lake supports a playable crossing, a full penguin slide and a robin vi
     );
     const actor = penguin?.blocks.at(-1);
     assert.ok(penguin && actor);
-    assert.deepEqual(penguinRun(stacks, blockData, penguin, actor.rotation), {
-        length: 4,
-        turn: 0,
-        snowStart: false,
-    });
+    const { ice } = readWinterGround(stacks, blockData);
+    for (let x = -2; x <= 2; x++)
+        assert.ok(ice.has(`${x}:${penguin.position.z}`), `ice at ${x}`);
     const pieces = stacks.flatMap((s) => s.blocks);
     const robin = pieces.find((b) => b.name === 'WinterRobin');
     const holly = pieces.find((b) => b.name === 'WinterHollyPot');
     assert.ok(robin && holly);
-    const perches = winterPerches(
-        stacks,
-        blockData,
-        false,
-        'WinterRobin',
-        undefined,
-        robin.id,
-    );
+    const perches = winterPerches(stacks, blockData, false, 'WinterRobin');
     assert.equal(perches[0]?.blockId, holly.id);
 });
 
@@ -133,9 +127,9 @@ test('each model plot centres a placeable piece and leaves room to walk in all f
             assert.equal(piece.rotation, turn);
             switch (name) {
                 case 'WinterPenguin':
-                    assert.deepEqual(
-                        penguinRun(stacks, blockData, home, turn),
-                        { length: 2, turn: 0, snowStart: false },
+                    assert.equal(
+                        readWinterGround(stacks, blockData).ice.size,
+                        3,
                     );
                     break;
                 case 'WinterRobin':
@@ -147,8 +141,6 @@ test('each model plot centres a placeable piece and leaves room to walk in all f
                             blockData,
                             name === 'WinterOwl',
                             name,
-                            undefined,
-                            piece.id,
                         ).some((perch) => perch.primary),
                         name,
                     );
@@ -157,14 +149,25 @@ test('each model plot centres a placeable piece and leaves room to walk in all f
                 case 'WinterStoat':
                 case 'WinterReindeer':
                 case 'WinterRoeDeer': {
-                    const route = planWinterWalk(
-                        name,
-                        stacks,
-                        blockData,
-                        home,
-                        turn,
-                    );
-                    assert.ok(route && route.points.length > 1, name);
+                    const ground = readWinterGround(stacks, blockData);
+                    const start = ground.cells.get('0:0');
+                    assert.ok(start);
+                    const reach = winterReach(ground, start, 8);
+                    assert.ok(reach.length > 15, name);
+                    // The prop it visits is there to walk up to.
+                    const kinds = {
+                        WinterFox: [],
+                        WinterStoat: ['log', 'drift'],
+                        WinterReindeer: ['gift'],
+                        WinterRoeDeer: ['pine'],
+                    } as const;
+                    for (const kind of kinds[name])
+                        assert.ok(
+                            reach.some(({ point }) =>
+                                winterTargetBeside(ground, point, kind),
+                            ),
+                            `${name} ${kind}`,
+                        );
                     break;
                 }
                 case 'WinterSledTrack_Angle':

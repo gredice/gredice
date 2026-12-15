@@ -453,6 +453,19 @@ def stoat_poses(prefix):
             ("flight to hind", flight, -1.0), ("hind lands", 0.5, 1.0), ("hind planted", 0.5 + half, -1.0),
             ("hind pushes off", 0.5 + STOAT_STANCE, 1.0), ("flight to front", 0.5 + flight, -1.0)):
         poses["bound: " + label] = stoat_bound(n, phase, sway)
+
+    def limbs(front, hind):
+        return {n + "LegFL": (front, 0, 0), n + "LegFR": (front, 0, 0), n + "LegBL": (hind, 0, 0),
+                n + "LegBR": (hind, 0, 0)}
+
+    # The acts of winterActPoses.ts. The whole body tips on a carrier there,
+    # so only what turns against the body is an extreme here.
+    for label, turn in (("+", 0.94), ("-", -0.94)):
+        poses["upright " + label] = _merge(limbs(0.55, 1.12), {
+            n + "Head": {"rot": yxz(0.95, turn, 0)}, n + "Tail": (1.02, 0, 0)})
+        poses["war dance " + label] = _merge(limbs(-0.7, 0.7), {
+            n + "Head": {"rot": yxz(-0.45, 0.63 * turn, 0)}, n + "Tail": (0.7, 0, 0)})
+    poses["burrow"] = limbs(0.5, 0.5)
     return poses
 
 
@@ -460,7 +473,9 @@ def woodland_poses(prefix, kind):
     """Extremes of `createWinterRig().pose` for the four-legged species, as
     three.js node-local offsets on the rest pose (`kit.apply_pose`). `kind`
     is "fox", "stoat", "roe" or "reindeer". Keep in step with winterRig.ts
-    (and, for the stoat, the bound in winterWalk.ts)."""
+    and winterActPoses.ts (and, for the stoat, the bound in winterWalk.ts).
+    The acts tip the whole body on a carrier, so only what turns against the
+    body is an extreme here."""
     n = prefix
     if kind == "stoat":
         return stoat_poses(n)
@@ -516,20 +531,42 @@ def woodland_poses(prefix, kind):
                 n + "EarL": (0, 0, -0.08 + 0.25), n + "EarR": (0, 0, 0.08 + 0.1),
             })
 
+        poses["sit +"] = _merge(legs(0.36, 0.36, -0.95, -0.95), {n + "Head": (0.34, 0, 0.36), n + "Tail": (0, 0.4, 0)})
+        poses["sit -"] = _merge(legs(0.36, 0.36, -0.95, -0.95), {n + "Head": (0.34, 0, -0.36), n + "Tail": (0, -0.36, 0)})
+        poses["stretch"] = _merge(legs(-1.52, -1.52, -0.3, -0.3), {n + "Head": (-0.54, 0, 0), n + "Tail": (0.5, 0, 0)})
+        poses["crouch"] = legs(1.0, 1.0, -1.0, -1.0, -0.05)
+        poses["leap"] = _merge(legs(-0.75, -0.75, 0.88, 0.32), {n + "Tail": (0.35, 0.49, 0)})
+        poses["trail +"] = {n + "Head": {"rot": yxz(0.66, 0.34, 0)}}
+        poses["trail -"] = {n + "Head": {"rot": yxz(0.66, -0.34, 0)}}
         poses["curl"] = curl(1.0)
         poses["curl right"] = curl(-1.0)
         poses["turning over"] = curl(0.0)
     elif kind == "roe":
         poses["alert"] = {n + "Head": (-0.19 - 0.043, 0.19, 0), n + "EarL": (0, 0, 0.49 + 0.25),
                           n + "EarR": (0, 0, -0.49 - 0.1)}
+        for label, turn in (("+", 1.0), ("-", -1.0)):
+            poses["listen " + label] = {
+                n + "Head": {"rot": yxz(-0.24, 0.5 * turn, 0)}, n + "LegFR": {"pos": (0.0, 0.05, 0.0), "rot": (-0.62, 0, 0)},
+                n + "EarL": {"rot": yxz(0, 0.45 * turn, 0.67)}, n + "EarR": {"rot": yxz(0, 0.45 * turn, -0.52)}}
+        poses["pronk"] = _merge(legs(-0.3, -0.3, 0.34, 0.34), {n + "Head": (-0.18, 0, 0), n + "Tail": (0.75, 0, 0)})
     else:
         poses["bow"] = {n + "Head": (0.62 + 0.09 + 0.043, 0, 0)}
+        poses["scrape"] = {n + "Head": (0.54, 0, 0), n + "LegFR": {"pos": (0.0, 0.06, 0.0), "rot": (-0.82, 0, 0)}}
+        poses["rear up"] = _merge(legs(-0.85, -0.25, 0.46, 0.46), {n + "Head": (0.24, 0, 0), n + "Tail": (0.4, 0, 0)})
+        for label, turn in (("+", 1.0), ("-", -1.0)):
+            poses["shake " + label] = {n + "Head": {"rot": yxz(0.16, 0.29 * turn, 0.3 * turn)},
+                                       n + "EarL": (0, 0, 0.1 + 0.55 * turn), n + "EarR": (0, 0, 0.54 * turn)}
+    if deer:
+        poses["graze"] = _merge(legs(-1.3, 0.6, -0.35, -0.35), {
+            n + "Head": {"pos": (0.0, 0.0, 0.02), "rot": (1.07, 0, 0)}, n + "EarL": (0, 0, 0.37), n + "EarR": (0, 0, -0.29)})
+        poses["lie"] = _merge(legs(1.22, 1.22, -1.22, -1.22, 0.0), {n + "Head": (0.36, 0.08, 0.04)})
     return poses
 
 
 def bird_poses(prefix, kind):
     """Extremes of `createWinterRig().pose` for the birds: "robin", "owl",
-    "woodpecker" or "penguin". Keep in step with winterRig.ts."""
+    "woodpecker" or "penguin". Keep in step with winterRig.ts and
+    winterActPoses.ts."""
     n = prefix
     flutter = 1.5 if kind == "owl" else 1.82
     poses = {
@@ -560,6 +597,31 @@ def bird_poses(prefix, kind):
     else:
         poses["tilt +"] = {n + "Head": (0.043, 0.19, 0.21), n + "Tail": (0.17, 0, 0)}
         poses["tilt -"] = {n + "Head": (-0.043, -0.19, -0.21), n + "Tail": (-0.17, 0, 0)}
+
+    def wings(left, right):
+        return {n + "WingL": (0, 0, left), n + "WingR": (0, 0, -right)}
+
+    # The acts of winterActPoses.ts.
+    feet = {n + "LegFL": (-0.52, 0, 0), n + "LegFR": (-0.52, 0, 0)}
+    if kind != "robin":
+        poses["preen"] = _merge(wings(0.68 if kind == "penguin" else 0.25, 0.05),
+                                {n + "Head": {"rot": yxz(0.5, 1.15, 0)}})
+    if kind in ("robin", "woodpecker"):
+        poses["peck"] = _merge(feet, {n + "Head": (0.69, 0, 0), n + "Tail": (0.42 if kind == "robin" else 0.3, 0, 0)})
+    if kind == "robin":
+        poses["sing"] = {n + "Head": (-0.6, 0.1, 0.28), n + "Tail": (0.38, 0, 0)}
+        poses["fluff"] = _merge(wings(0.29, 0.29), {n + "Head": {"pos": (0.0, -0.02, 0.0), "rot": (0, 0, 0.37)}})
+    elif kind == "owl":
+        poses["hunt"] = _merge(wings(0.9, 0.9), {n + "LegFL": (-0.16, 0, 0), n + "LegFR": (-0.16, 0, 0),
+                                                 n + "Head": {"rot": yxz(0.54, 0.83, 0)}})
+        poses["stretch L"] = _merge(wings(1.61, 0.0), {n + "Head": (0, -0.55, 0)})
+        poses["stretch R"] = _merge(wings(0.0, 1.61), {n + "Head": (0, 0.55, 0)})
+        poses["bob"] = {n + "Head": {"pos": (0.045, -0.03, 0.0)}}
+    elif kind == "woodpecker":
+        poses["listen"] = {n + "Head": {"rot": yxz(-0.14, 0.49, 0.42)}}
+    else:
+        poses["flap"] = _merge(wings(1.99, 1.99), {n + "Head": (-0.36, 0, 0)})
+        poses["wave"] = _merge(wings(2.81, 0.44), {n + "Head": (-0.08, 0, -0.14)})
     return poses
 
 

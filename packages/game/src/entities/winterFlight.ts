@@ -5,6 +5,7 @@ import {
 } from './animals/animalFlightSafety';
 import type { FaunaWorld } from './animals/faunaWorld';
 import { treeEntityScale } from './treeEntityScale';
+import { sampleWinterAct, type WinterAct } from './winterRoutine';
 import { blendYaw } from './winterWalk';
 import {
     chooseWinterPerch,
@@ -123,7 +124,7 @@ export function measureWoodpeckerContacts(
 }
 
 export function winterFlightPath(
-    from: WinterPerch,
+    from: Omit<WinterPerch, 'primary'>,
     to: WinterPerch,
     obstacles: AnimalFlightObstacle[],
 ) {
@@ -146,7 +147,7 @@ export function winterFlightPath(
     );
     const total = lengths.reduce((sum, length) => sum + length, 0);
     const duration = hop ? 0.53 : 0.82 + total / 2.5;
-    return (actor: Group, age: number) => {
+    const fly = (actor: Group, age: number) => {
         const fraction = MathUtils.clamp(age / duration, 0, 1);
         let remaining = MathUtils.smoothstep(fraction, 0, 1) * total;
         let index = 1;
@@ -175,6 +176,7 @@ export function winterFlightPath(
             done: fraction === 1,
         };
     };
+    return Object.assign(fly, { duration });
 }
 
 export function owlGaze(
@@ -197,7 +199,79 @@ type WinterFlightSample = {
     climb?: boolean;
     appearance?: number;
     gaze?: number;
+    act?: WinterAct;
 };
+
+/**
+ * Puts a woodpecker on its trunk, `height` climbing steps up from where it
+ * landed, with its feet against the bark that was measured there.
+ */
+export function holdWoodpecker(
+    actor: Group,
+    { yaw, trunk }: WinterPerch,
+    height: number,
+    grip: number,
+    barkContacts?: WoodpeckerContacts,
+) {
+    if (!trunk) return;
+    const hop = MathUtils.clamp(height, 0, climbSteps);
+    const step = Math.floor(hop);
+    const progress = MathUtils.smoothstep(hop % 1, 0.05, 0.3);
+    const contacts = barkContacts?.[trunk];
+    const from = contacts?.[step];
+    const to = contacts?.[Math.min(step + 1, climbSteps)];
+    const contact = MathUtils.lerp(from?.inset ?? 0, to?.inset ?? 0, progress);
+    const inset = contact * grip;
+    actor.position.y += climbStepHeight * (step + progress) * grip;
+    actor.position.x += Math.sin(yaw) * inset;
+    actor.position.z += Math.cos(yaw) * inset;
+    actor.rotation.y +=
+        MathUtils.lerp(from?.yaw ?? 0, to?.yaw ?? 0, progress) * grip;
+    // Lean the upper body away as the feet move into contact, so the chisel
+    // beak can still draw back between strokes.
+    actor.rotation.x = climbingPitch(contact) * grip;
+}
+
+/**
+ * Brings an owl out of its hollow: it starts behind the bark, brings its eyes
+ * to the opening, then clears the rim and settles on the branch beside it.
+ */
+export function peekOwl(
+    actor: Group,
+    { position, yaw }: WinterPerch,
+    lookout: Vector3,
+    elapsed: number,
+) {
+    const peek = MathUtils.smoothstep(elapsed, 0.1, 0.66);
+    const hop = MathUtils.smoothstep(elapsed, 1.24, 2.1);
+    const arc = Math.sin(hop * Math.PI);
+    const eyeHeight = 0.446 * winterAnimalModelScales.WinterOwl;
+    const reach = (-0.219 + 0.109 * peek) * (1 - hop) + 0.245 * arc;
+    actor.position.lerpVectors(lookout, position, hop);
+    actor.position.x += Math.sin(yaw) * reach;
+    actor.position.z += Math.cos(yaw) * reach;
+    actor.position.y += 0.115 * arc - eyeHeight * (1 - hop);
+    actor.rotation.y = yaw;
+    return { arc, hop };
+}
+
+const guestActSeconds = 3.2;
+function guestAct(
+    { species, primary }: WinterPerch,
+    time: number,
+    stop: number,
+) {
+    if (time <= 0 || time >= guestActSeconds) return;
+    const name =
+        species === 'WinterOwl'
+            ? stop % 2 === 0
+                ? 'bob'
+                : 'hoot'
+            : primary
+              ? 'peck'
+              : 'sing';
+    return sampleWinterAct(name, time, guestActSeconds);
+}
 
 // Own a single, interruptible visit. Rebuilding the garden discards in-flight
 // targets. Occupancy is sampled at a lower rate than wing and head motion.
@@ -320,18 +394,12 @@ export function createWinterFlight(
             return 'away' as const;
         }
         if (target.lookout && !still && stops === 0 && elapsed < 2.1) {
-            // Start behind the bark, bring the eyes to the opening, then
-            // clear the rim before settling onto the adjacent branch.
-            const peek = MathUtils.smoothstep(elapsed, 0.1, 0.66);
-            const hop = MathUtils.smoothstep(elapsed, 1.24, 2.1);
-            const arc = Math.sin(hop * Math.PI);
-            const eyeHeight = 0.446 * winterAnimalModelScales.WinterOwl;
-            const reach = (-0.219 + 0.109 * peek) * (1 - hop) + 0.245 * arc;
-            actor.position.lerpVectors(target.lookout, target.position, hop);
-            actor.position.x += Math.sin(target.yaw) * reach;
-            actor.position.z += Math.cos(target.yaw) * reach;
-            actor.position.y += 0.115 * arc - eyeHeight * (1 - hop);
-            actor.rotation.y = target.yaw;
+            const { arc, hop } = peekOwl(
+                actor,
+                target,
+                target.lookout,
+                elapsed,
+            );
             return {
                 flight: arc * 0.62,
                 gaze: 0.16 * Math.sin(elapsed * 4) * (1 - hop),
@@ -348,32 +416,19 @@ export function createWinterFlight(
         const flight = Math.max(entry, departure);
         actor.position.lerpVectors(target.position, target.approach, flight);
         actor.rotation.y = target.yaw + Math.PI * entry;
-        const { trunk } = target;
-        if (trunk) {
-            const hop = MathUtils.clamp((elapsed - 1.25) / 1.16, 0, climbSteps);
-            const step = Math.floor(hop);
-            const progress = MathUtils.smoothstep(hop % 1, 0.05, 0.3);
-            const contacts = barkContacts?.[trunk];
-            const from = contacts?.[step];
-            const to = contacts?.[Math.min(step + 1, climbSteps)];
-            const grip = 1 - flight;
-            const rise = step + progress;
-            const contact = MathUtils.lerp(
-                from?.inset ?? 0,
-                to?.inset ?? 0,
-                progress,
-            );
-            const inset = contact * grip;
-            actor.position.y += climbStepHeight * rise * grip;
-            actor.position.x += Math.sin(target.yaw) * inset;
-            actor.position.z += Math.cos(target.yaw) * inset;
-            actor.rotation.y +=
-                MathUtils.lerp(from?.yaw ?? 0, to?.yaw ?? 0, progress) * grip;
-            // Lean the upper body away as the feet move into contact, so
-            // the chisel beak can still draw back between strokes.
-            actor.rotation.x = climbingPitch(contact) * grip;
-        }
-        return { flight, climb: woodpecker, appearance: 1 - flight ** 6 };
+        holdWoodpecker(
+            actor,
+            target,
+            (elapsed - 1.25) / 1.16,
+            1 - flight,
+            barkContacts,
+        );
+        // A guest eats, sings or looks round before it flies on.
+        const act =
+            !still && !woodpecker && flight === 0
+                ? guestAct(target, elapsed - (stops === 0 ? 1.4 : 0.7), stops)
+                : undefined;
+        return { flight, climb: woodpecker, appearance: 1 - flight ** 6, act };
     }
     return Object.assign(sample, { release });
 }

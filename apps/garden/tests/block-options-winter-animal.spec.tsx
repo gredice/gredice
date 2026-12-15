@@ -17,7 +17,9 @@ import {
 } from './blockOptionsTestSupport';
 import { expect, test } from './webglComponentTest';
 
-const foxId = 'winter-patrol-fox';
+// What an animal does follows from its block id. This fox first walks the three
+// tiles to the far end of its strip and sleeps there for a quarter of a minute.
+const foxId = 'winter-sleepy-fox';
 const foxName = `WinterFox:${foxId}`;
 
 type ScenePosition = Stack['position'];
