@@ -2,6 +2,7 @@ import { usePlantModel } from '../hooks/usePlantModel';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
+import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
@@ -41,8 +42,7 @@ export function Rose({ stack, block, rotation }: EntityInstanceProps) {
                     >
                         <SnowOverlay
                             geometry={node.geometry}
-                            maxThickness={0.012}
-                            coverageMultiplier={0.25}
+                            {...snowPresets.flower}
                         />
                         <RainWetOverlay
                             geometry={node.geometry}

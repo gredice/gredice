@@ -470,7 +470,11 @@ const contactShadowReceiverSnowByName: Readonly<
     WoodenWalkway: receiverSnow({ maxThickness: 0.018 }, 0.003),
     WinterLakeIce: receiverSnow({ maxThickness: 0 }, 0),
     WinterMagicIce: receiverSnow({ maxThickness: 0 }, 0),
-    WinterCliff: receiverSnow(snowPresets.snow, 0.003),
+    WinterCliff: receiverSnow(
+        snowPresets.snow,
+        0.003,
+        contactShadowCubeSnowCrest,
+    ),
     WinterSledTrack: winterTrackSnow,
     WinterSledTrackCurve: winterTrackSnow,
     WinterSteppingStones: receiverSnow(snowPresets.winterSatin, 0.003),

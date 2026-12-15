@@ -844,7 +844,7 @@ export function EntityInstances({
                         scale={stem.scale}
                         geometry={(gltf) => gltf.nodes.Tulip.geometry}
                         material={(gltf) => gltf.nodes.Tulip.material}
-                        snow={snowPresets.tulip}
+                        snow={snowPresets.flower}
                         snowLift={0.002}
                         {...commonSnowProps}
                     />
@@ -861,7 +861,7 @@ export function EntityInstances({
                         scale={stem.scale}
                         geometry={(gltf) => gltf.nodes.Tulip_Leaves.geometry}
                         material={(gltf) => gltf.nodes.Tulip_Leaves.material}
-                        snow={snowPresets.tulip}
+                        snow={snowPresets.flower}
                         snowLift={0.002}
                         {...commonSnowProps}
                     />

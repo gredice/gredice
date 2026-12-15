@@ -42,7 +42,8 @@ function InflatablePoolSmallPart({ node }: { node: InflatablePoolSmallNode }) {
             <SnowOverlay
                 geometry={node.geometry}
                 maxThickness={0.035}
-                slopeExponent={3}
+                slopeRange={ringTopSlopeRange}
+                noiseInfluence={0}
                 noiseScale={3.4}
                 coverageMultiplier={0.42}
             />
@@ -54,6 +55,9 @@ function InflatablePoolSmallPart({ node }: { node: InflatablePoolSmallNode }) {
         </mesh>
     );
 }
+
+// Snow lies along the top of each round ring in one even band.
+const ringTopSlopeRange = [0.6, 0.9] as const;
 
 export function InflatablePoolSmall({
     stack,

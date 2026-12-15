@@ -42,7 +42,7 @@ export function Tulip({ stack, block, rotation }: EntityInstanceProps) {
                     >
                         <SnowOverlay
                             geometry={nodes.Tulip.geometry}
-                            {...snowPresets.tulip}
+                            {...snowPresets.flower}
                         />
                     </mesh>
                     <mesh castShadow receiveShadow geometry={leaf.geometry}>
@@ -58,7 +58,7 @@ export function Tulip({ stack, block, rotation }: EntityInstanceProps) {
                         />
                         <SnowOverlay
                             geometry={leaf.geometry}
-                            {...snowPresets.tulip}
+                            {...snowPresets.flower}
                         />
                     </mesh>
                 </group>

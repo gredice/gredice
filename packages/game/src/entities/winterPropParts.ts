@@ -1,5 +1,6 @@
 import type { winterCollectionNames } from '@gredice/js/winterCollection';
 import type { GLTFResult } from '../models/GameAssets';
+import type { SnowMaterialOptions } from '../snow/SnowOverlay';
 import { canopyDomeSlopeRange, snowPresets } from '../snow/snowPresets';
 
 const finishes = [
@@ -16,8 +17,30 @@ const firCanopySnow = {
     slopeRange: canopyDomeSlopeRange,
 };
 
-// The baubles, star and pot share the fir's gloss mesh.
-const bareFirOrnaments = { coverageMultiplier: 0 };
+// The baubles, star and pot share the fir's gloss mesh. The hare is snow
+// already, like the snowman: more of it would only bury its scarf and face.
+const bare = { coverageMultiplier: 0 };
+
+// Snow only on top of the greenery, so the ribbon and cones stay in sight.
+const wreathSnow = {
+    ...snowPresets.winterSatin,
+    maxThickness: 0.025,
+    slopeRange: [0.7, 0.95],
+} as const;
+
+function partSnow(
+    name: (typeof winterCollectionNames)[number],
+    suffix: (typeof finishes)[number]['suffix'],
+    snow: SnowMaterialOptions,
+): SnowMaterialOptions {
+    if (name === 'WinterFir') return suffix === 'Model' ? firCanopySnow : bare;
+    if (name === 'WinterSnowHare') return bare;
+    if (name === 'WinterAdventWreath' && suffix === 'Model') return wreathSnow;
+    // A tread and its ice nosing lie under one sheet of snow.
+    if (name === 'WinterSnowSteps') return snowPresets.giftBox;
+    if (name.startsWith('WinterSledTrack')) return snowPresets.winterTrack;
+    return snow;
+}
 
 type SurfaceNodeName = Extract<
     keyof GLTFResult['nodes'],
@@ -42,14 +65,7 @@ export function getWinterPropParts(
             {
                 node,
                 roughness,
-                snow:
-                    name === 'WinterFir'
-                        ? suffix === 'Model'
-                            ? firCanopySnow
-                            : bareFirOrnaments
-                        : name.startsWith('WinterSledTrack')
-                          ? snowPresets.winterTrack
-                          : snow,
+                snow: partSnow(name, suffix, snow),
             },
         ];
     });
