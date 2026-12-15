@@ -88,7 +88,9 @@ function getPool() {
     return pool;
 }
 
-export async function queryDomainEvents(): Promise<LiveEventRow[]> {
+export async function queryDomainEvents(
+    cutoff = new Date(),
+): Promise<LiveEventRow[]> {
     const database = getPool();
     if (!database) throw new Error('Missing live domain reader.');
     const sourceTypes = domainLiveEventTypeEntries.map((entry) => entry.type);
@@ -112,15 +114,21 @@ export async function queryDomainEvents(): Promise<LiveEventRow[]> {
                     ) as category_rank
                 from events
                 inner join typed_events on typed_events.type = events.type
-                where events.created_at >= now() - ($1 * interval '1 hour')
-                    and events.created_at <= now()
+                where events.created_at >= $5::timestamptz - ($1 * interval '1 hour')
+                    and events.created_at <= $5::timestamptz
             )
             select id, type, created_at
             from ranked_events
             where category_rank <= $4
             order by created_at asc, id asc
         `,
-        [LIVE_WINDOW_HOURS, sourceTypes, sourceCategories, EVENTS_PER_CATEGORY],
+        [
+            LIVE_WINDOW_HOURS,
+            sourceTypes,
+            sourceCategories,
+            EVENTS_PER_CATEGORY,
+            cutoff,
+        ],
     );
 
     return result.rows.map((row) => ({

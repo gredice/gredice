@@ -347,7 +347,8 @@ There is no SQL fallback on a cold public cache or provider failure.
    **seven full days after the last PostgreSQL-only worker** for existing
    history and replay markers to age out while new deliveries populate Azure.
    Restart this interval if a PostgreSQL-only worker runs again. This avoids
-   copying old payloads or changing the database schema. Compare matching
+   copying old payloads or changing the database schema. Alternatively, complete
+   the full [reconciliation](#accelerated-reconciliation) below. Compare matching
    completed minutes, source totals and allowlisted domain events at the same
    cutoff. Resolve any mismatch or backlog before proceeding.
 4. Set `verify` and redeploy. Check the actual public page and JSON, a fresh
@@ -367,6 +368,41 @@ There is no SQL fallback on a cold public cache or provider failure.
    stores before returning through `mirror` to `postgres`. During an Azure
    outage, preserve pending work and the Redis view. Switching straight to a
    stale database loses coverage. Recover the store or reconcile the gap first.
+
+### Accelerated reconciliation
+
+Only use this path when PostgreSQL is authoritative and the last PostgreSQL-only
+worker has stopped. Establish a UTC boundary between that final commit and
+the first dual write using actual persistence times and deployment receipts.
+Keep buffering enabled. Confirm the hourly schedules are healthy and avoid
+the hourly retention run. A new domain checkpoint must have recorded the SQL
+cutoff before parity can pass.
+
+1. Generate a temporary 32-byte random token as lowercase hex. Set production
+   `STATUS_LIVE_RECONCILE` to three dot-separated fields, the boundary in
+   Unix milliseconds, expiry in Unix milliseconds (within four hours), and
+   lowercase hex SHA-256 of the token text. Deploy the reviewed main commit.
+   Keep the token out of logs, command arguments, URLs and project variables.
+2. Invoke the existing authenticated flush. POST to `/api/live/reconcile`
+   with the token as bearer. The check acquires the flush lease only with both
+   pending indexes empty. Intake continues. A busy response requires a fresh
+   drain and retry. Never clear the queue. A scan is limited to 100,000
+   markers and indexes per store, 30,000 PostgreSQL buckets and 25 Azure hours.
+   Exceeding limits, corrupt rows or failed requests cannot establish parity.
+3. Review the counts. Stop for unexpected gaps, conflicts or extra data. Only
+   in mirror, add `X-Status-Reconcile: backfill` to fill earlier deficits.
+   Absolute ETag-conditional hour writes preserve mirrored counts. Create-only
+   marker batches retain original expiry to the next millisecond. Each pass
+   starts at most 200 batches of 50 within 35 seconds. Repeat after bounded
+   or uncertain results. A write receipt alone never establishes parity.
+4. Require a separate read-only `matched` response before verify and again
+   after fresh dual writes in verify. This compares every retained minute count,
+   every seven-day hash, its expiry coverage and index membership, and the
+   current complete public domain projection at its original query cutoff.
+   Check backlog and worker receipts again. Restart verification on any return
+   to PostgreSQL-only writes. Remove the temporary setting before Azure-only
+   deployment and discard the token. The endpoint rejects previews, expired
+   credentials and writes outside mirror. It cannot reconcile a reverse migration.
 
 Run `pnpm --filter status test:azure` for disposable Azurite, PostgreSQL and
 Redis integration checks. They use local credentials and no provider endpoints.
