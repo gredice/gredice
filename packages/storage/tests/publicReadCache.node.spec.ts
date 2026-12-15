@@ -155,6 +155,7 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         return {
             url: `http://127.0.0.1:${address.port}`,
             state,
+            keyCount: () => command(['DBSIZE']),
             cacheCommandCount() {
                 // Count cache commands including EVAL's subcommands, excluding
                 // redis-cli connection setup and the INFO measurement itself.
@@ -375,6 +376,113 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     warmCms.mock.restore();
     await updateCmsPageState(pageId, 'draft');
     assert.equal(await getPublishedCmsPageBySlug(slug), null);
+
+    await t.test(
+        'unique CMS misses share one index and follow publication changes',
+        async (t) => {
+            const { getCmsPageBySlug, softDeleteCmsPage, updateCmsPage } =
+                await import('@gredice/storage');
+            const suffix = randomUUID();
+            const path = `vodici/${suffix}`;
+            const id = await createCmsPage({
+                slug: path,
+                title: 'Guide',
+                content: JSON.stringify([
+                    { component: 'Heading1', header: 'Guide' },
+                ]),
+                metaTitle: 'Guide',
+                metaDescription: 'Test guide',
+            });
+            const reads = t.mock.method(db._.session, 'prepareQuery');
+            assert.equal(await getPublishedCmsPageBySlug(path), null);
+            assert.equal(
+                reads.mock.callCount(),
+                1,
+                'only the slug projection on cold miss',
+            );
+            const keys = main.keyCount();
+            reads.mock.resetCalls();
+            for (let i = 0; i < 20; i++) {
+                assert.equal(
+                    await getPublishedCmsPageBySlug(`${path}/unknown-${i}`),
+                    null,
+                );
+            }
+            assert.equal(
+                reads.mock.callCount(),
+                0,
+                'unique misses must not touch Postgres',
+            );
+            assert.equal(
+                main.keyCount(),
+                keys,
+                'no Redis key per missing slug',
+            );
+            assert.equal((await getCmsPageBySlug(path))?.state, 'draft');
+
+            await updateCmsPageState(id, 'published');
+            const normalized = ` /Vodiči//${suffix}/ `;
+            assert.equal((await getPublishedCmsPageBySlug(normalized))?.id, id);
+            const renamed = `${path}/unknown-0`;
+            await updateCmsPage({ id, slug: renamed });
+            assert.equal(await getPublishedCmsPageBySlug(path), null);
+            assert.equal((await getPublishedCmsPageBySlug(renamed))?.id, id);
+
+            witness.state.unavailable = true;
+            try {
+                reads.mock.resetCalls();
+                assert.equal(await getPublishedCmsPageBySlug(path), null);
+                assert.ok(
+                    reads.mock.callCount() > 0,
+                    'a lost witness requires a live read',
+                );
+            } finally {
+                witness.state.unavailable = false;
+            }
+            await updateCmsPageState(id, 'draft');
+            reads.mock.mockImplementationOnce(() => {
+                throw new Error('Slug projection unavailable');
+            });
+            await assert.rejects(
+                getPublishedCmsPageBySlug(renamed),
+                /Slug projection unavailable/,
+            );
+            assert.equal(await getPublishedCmsPageBySlug(renamed), null);
+            await softDeleteCmsPage(id);
+            assert.equal(await getPublishedCmsPageBySlug(renamed), null);
+            assert.equal(await getCmsPageBySlug(renamed), undefined);
+        },
+    );
+
+    await t.test(
+        'an oversized CMS index falls back to exact lookups',
+        async (t) => {
+            const prefix = `index-limit-${randomUUID()}-`;
+            await db.execute(sql`
+                insert into cms_pages (slug, title, state, published_at, updated_at)
+                select ${prefix} || i, 'Page', 'published', now(), now()
+                from generate_series(1, 4097) i
+            `);
+            try {
+                assert.equal(await getPublishedCmsPageBySlug(prefix), null);
+                const reads = t.mock.method(db._.session, 'prepareQuery');
+                const last = `${prefix}4097`;
+                assert.equal(
+                    (await getPublishedCmsPageBySlug(last))?.slug,
+                    last,
+                );
+                assert.equal(
+                    reads.mock.callCount(),
+                    1,
+                    'no repeat index scan on overflow',
+                );
+            } finally {
+                await db.execute(
+                    sql`delete from cms_pages where slug like ${`${prefix}%`}`,
+                );
+            }
+        },
+    );
 
     // A worker killed after its pre-write mark leaves a visible pending scope.
     const orphan = publicWriteFence();

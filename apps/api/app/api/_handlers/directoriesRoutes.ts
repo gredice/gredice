@@ -265,6 +265,8 @@ const app = {
                 (!canAccessDraft &&
                     (page.state !== 'published' || !page.publishedAt))
             ) {
+                // A publish or rename can turn this miss into a hit immediately.
+                context.header('Cache-Control', 'private, no-store');
                 return context.json(
                     { error: 'Page not found' },
                     { status: 404 },

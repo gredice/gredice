@@ -2,6 +2,7 @@ import { resolveFaqSections, SectionsView } from '@gredice/ui/cms';
 import type { Metadata } from 'next';
 import { draftMode } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { sectionsComponentRegistry } from '../../components/shared/sectionsComponentRegistry';
 import { getFaqData } from '../../lib/plants/getFaqData';
 import { createCmsPageMetadata } from '../../lib/seo/cmsPageMetadata';
@@ -21,36 +22,39 @@ import { getSourceCmsPageBySlug } from './sourceCmsPages';
 
 export const dynamic = 'force-dynamic';
 
+// Share the resolved page between metadata and rendering for this request only.
+const resolveCmsPage = cache(
+    async (normalizedSlug: string): Promise<CmsRoutePage | null> => {
+        if (!normalizedSlug || hasReservedFirstSegment(normalizedSlug)) {
+            return null;
+        }
+
+        const { isEnabled } = await draftMode();
+        const sourcePage = getSourceCmsPageBySlug(normalizedSlug);
+        const response = await fetchCmsDirectoryPage({
+            normalizedSlug,
+            previewSecret: isEnabled ? await cmsPagePreviewSecret() : null,
+            suppressFetchError: Boolean(sourcePage),
+        });
+
+        if (response?.status === 200) {
+            return response.json();
+        }
+        if (sourcePage || response?.status === 404) return sourcePage;
+        throw new Error(
+            `CMS page lookup failed (${response?.status ?? 'network error'}).`,
+        );
+    },
+);
+
 export default async function CmsPublishedPageRoute({
     params,
 }: {
     params: Promise<{ slug: string[] }>;
 }) {
     const { slug } = await params;
-    const normalizedSlug = normalizeCmsRouteSlug(slug);
-
-    if (!normalizedSlug || hasReservedFirstSegment(normalizedSlug)) {
-        notFound();
-    }
-
-    const { isEnabled } = await draftMode();
-    const previewSecret = isEnabled ? await cmsPagePreviewSecret() : null;
-    const sourcePage = getSourceCmsPageBySlug(normalizedSlug);
-
-    const response = await fetchCmsDirectoryPage({
-        normalizedSlug,
-        previewSecret: isEnabled ? previewSecret : null,
-        suppressFetchError: Boolean(sourcePage),
-    });
-
-    let page: CmsRoutePage;
-    if (response?.status === 200) {
-        page = await response.json();
-    } else if (sourcePage) {
-        page = sourcePage;
-    } else {
-        notFound();
-    }
+    const page = await resolveCmsPage(normalizeCmsRouteSlug(slug));
+    if (!page) notFound();
 
     const sections = parseCmsSectionData(page.content);
     const resolvedSections = sections.some(
@@ -78,27 +82,6 @@ export async function generateMetadata({
     params: Promise<{ slug: string[] }>;
 }): Promise<Metadata> {
     const { slug } = await params;
-    const normalizedSlug = normalizeCmsRouteSlug(slug);
-    if (!normalizedSlug || hasReservedFirstSegment(normalizedSlug)) {
-        return {};
-    }
-
-    const sourcePage = getSourceCmsPageBySlug(normalizedSlug);
-    const { isEnabled } = await draftMode();
-    const previewSecret = isEnabled ? await cmsPagePreviewSecret() : null;
-    const response = await fetchCmsDirectoryPage({
-        normalizedSlug,
-        previewSecret,
-        suppressFetchError: Boolean(sourcePage),
-    });
-
-    let page: CmsRoutePage;
-    if (response?.status === 200) {
-        page = await response.json();
-    } else if (sourcePage) {
-        page = sourcePage;
-    } else {
-        return {};
-    }
-    return createCmsPageMetadata(page);
+    const page = await resolveCmsPage(normalizeCmsRouteSlug(slug));
+    return page ? createCmsPageMetadata(page) : {};
 }
