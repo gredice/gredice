@@ -88,8 +88,8 @@ const playwrightFeaturedGardensFixture: LandingFeaturedGarden[] = [
     },
 ];
 
-async function loadLandingFeaturedGardens(): Promise<
-    LandingFeaturedGarden[] | null
+export async function getLandingFeaturedGardens(): Promise<
+    LandingFeaturedGarden[]
 > {
     if (process.env.GREDICE_PLAYWRIGHT_FEATURED_GARDENS_FIXTURE === 'true') {
         return playwrightFeaturedGardensFixture;
@@ -105,13 +105,15 @@ async function loadLandingFeaturedGardens(): Promise<
     try {
         const summaries = clientPublic().api.gardens.public.featured.summaries;
         apiHost = summaries.$url().hostname;
-        const response = await summaries.$get(undefined, {
-            init: {
-                signal: listSignal,
-                cache: 'no-store',
-                headers: { 'x-gredice-featured-trace': traceId },
-            },
-        });
+        const response = await readWithinDeadline(listSignal, () =>
+            summaries.$get(undefined, {
+                init: {
+                    signal: listSignal,
+                    cache: 'no-store',
+                    headers: { 'x-gredice-featured-trace': traceId },
+                },
+            }),
+        );
         listHeadersMs = Date.now() - startedAt;
         apiDiagnostics = featuredResponseDiagnostics(traceId, response);
         if (!response.ok) {
@@ -157,11 +159,13 @@ async function loadLandingFeaturedGardens(): Promise<
                 ...apiDiagnostics,
                 traceId,
             });
-            return null;
+            return [];
         }
 
         listPhase = 'body';
-        const { items } = await response.json();
+        const { items } = await readWithinDeadline(listSignal, () =>
+            response.json(),
+        );
         const listDurationMs = Date.now() - startedAt;
         if (listDurationMs >= 2_500) {
             console.warn('Slow featured garden list for landing', {
@@ -192,44 +196,10 @@ async function loadLandingFeaturedGardens(): Promise<
             traceId,
             timedOut: listSignal.aborted,
         });
-        return null;
-    }
-}
-
-const readLandingGardenIds = cache(async () => {
-    const gardens = await loadLandingFeaturedGardens();
-    if (!gardens) throw new Error('Featured garden refresh failed');
-    return gardens.map(({ garden }) => garden.id);
-});
-
-export async function getLandingFeaturedGardens() {
-    return (await loadLandingFeaturedGardens()) ?? [];
-}
-
-export async function getDailyLandingFeaturedGardens() {
-    if (process.env.GREDICE_PLAYWRIGHT_FEATURED_GARDENS_FIXTURE === 'true') {
-        return playwrightFeaturedGardensFixture;
-    }
-
-    try {
-        const signal = AbortSignal.timeout(landingFeaturedGardensListTimeoutMs);
-        return await readWithinDeadline(signal, async () => {
-            const gardenIds = await readLandingGardenIds();
-            if (gardenIds.length === 0) return [];
-            // A garden or its owner can be removed between ranking refreshes.
-            const { getPublicGardenSummaries } = await import(
-                '@gredice/storage'
-            );
-            signal.throwIfAborted();
-            return selectLandingFeaturedGardens(
-                await getPublicGardenSummaries(gardenIds),
-            );
-        });
-    } catch (error) {
-        console.error(
-            'Failed to load daily featured gardens for landing',
-            error,
-        );
         return [];
     }
 }
+
+// Share only within this render. The API rechecks garden and owner visibility
+// on each request, so the next render must fetch its own summaries.
+export const getDailyLandingFeaturedGardens = cache(getLandingFeaturedGardens);
