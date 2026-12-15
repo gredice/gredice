@@ -6,10 +6,6 @@ import { PageHeader } from '@gredice/ui/PageHeader';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import {
-    type CommunityEntityContributorsView,
-    emptyCommunityEntityContributors,
-} from '../community-edits/communityContributors';
 import { PageContributors } from '../community-edits/PageContributors';
 import { SectionContributionBar } from '../community-edits/SectionContributionBar';
 import { FeedbackModal } from '../shared/feedback/FeedbackModal';
@@ -28,13 +24,10 @@ import {
 type PlantHealthIssueData = PlantDiseaseData | PlantPestData;
 
 export function PlantHealthIssueDetail({
-    contributors = emptyCommunityEntityContributors,
     issue,
     kind,
     path,
 }: {
-    /** Gardeners whose accepted suggestions shaped this page. */
-    contributors?: CommunityEntityContributorsView;
     issue: PlantHealthIssueData;
     kind: PlantHealthIssueKind;
     path: string;
@@ -90,7 +83,6 @@ export function PlantHealthIssueDetail({
                         sectionKey: 'overview',
                         sectionLabel: 'Pregled',
                     }}
-                    contributors={contributors.sections.overview}
                 />
             </Stack>
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
@@ -113,7 +105,6 @@ export function PlantHealthIssueDetail({
                                     sectionKey: 'symptoms',
                                     sectionLabel: 'Simptomi',
                                 }}
-                                contributors={contributors.sections.symptoms}
                             />
                         </Stack>
                     )}
@@ -140,7 +131,6 @@ export function PlantHealthIssueDetail({
                                     sectionKey: 'conditions',
                                     sectionLabel: 'Uvjeti',
                                 }}
-                                contributors={contributors.sections.conditions}
                             />
                         </Stack>
                     )}
@@ -161,7 +151,6 @@ export function PlantHealthIssueDetail({
                                 sectionKey: 'operations',
                                 sectionLabel: 'Preporučene radnje',
                             }}
-                            contributors={contributors.sections.operations}
                         />
                     </Stack>
                 </Stack>
@@ -172,7 +161,6 @@ export function PlantHealthIssueDetail({
                         entityName={title}
                         entityTypeName={entityTypeName}
                         publicPath={path}
-                        contributors={contributors.sections.relationships}
                     />
                     {sources.length > 0 && (
                         <Stack spacing={2}>
@@ -194,7 +182,7 @@ export function PlantHealthIssueDetail({
                     )}
                 </Stack>
             </div>
-            <PageContributors contributors={contributors} edit={editTarget} />
+            <PageContributors edit={editTarget} />
             <Row spacing={4}>
                 <Typography level="body1">
                     Jesu li ti informacije o ovoj temi korisne?

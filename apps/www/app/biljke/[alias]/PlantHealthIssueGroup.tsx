@@ -2,7 +2,6 @@ import type { PlantData } from '@gredice/client';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { CommunityEntitySuggestionButton } from '../../../components/community-edits/CommunityEntitySuggestionButton';
-import type { CommunityContributorView } from '../../../components/community-edits/communityContributors';
 import { SectionContributors } from '../../../components/community-edits/SectionContributors';
 import { PlantHealthIssueCard } from '../../../components/plant-health/PlantHealthIssueCard';
 import { plantHealthOperationCount } from '../../../components/plant-health/PlantHealthIssueOperations';
@@ -14,7 +13,6 @@ type PlantHealthIssueSummary = NonNullable<
 >[number];
 
 export function PlantHealthIssueGroup({
-    contributors = [],
     title,
     kind,
     issues,
@@ -22,8 +20,6 @@ export function PlantHealthIssueGroup({
     plantName,
     publicPath,
 }: {
-    /** Gardeners whose suggested records were accepted, newest first. */
-    contributors?: readonly CommunityContributorView[];
     title: string;
     kind: 'disease' | 'pest';
     issues: PlantHealthIssueSummary[] | undefined;
@@ -37,7 +33,9 @@ export function PlantHealthIssueGroup({
                 <Typography level="h2" className="text-xl">
                     {title}
                 </Typography>
-                <SectionContributors contributors={contributors} />
+                <SectionContributors
+                    sectionKey={kind === 'disease' ? 'new-disease' : 'new-pest'}
+                />
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {issues?.map((issue) => (

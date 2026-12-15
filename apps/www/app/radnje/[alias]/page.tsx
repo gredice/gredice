@@ -16,13 +16,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PriceAttributeCard } from '../../../components/attributes/PriceAttributeCard';
+import { DirectoryContributors } from '../../../components/community-edits/DirectoryContributors';
 import { PageContributors } from '../../../components/community-edits/PageContributors';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
 import { RelatedFaq } from '../../../components/faq/RelatedFaq';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../../components/shared/seo/StructuredDataScript';
-import { getEntityContributors } from '../../../lib/community/getEntityContributors';
 import { getOperationPriceAvailability } from '../../../lib/operationPricing';
 import { getOperationsData } from '../../../lib/plants/getOperationsData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
@@ -35,8 +35,12 @@ import { OperationAttributesCards } from './OperationAttributesCards';
 
 const pageCategory = 'Vrtlarska radnja';
 
-// Contributor names and avatars can change outside the directory editor.
-export const dynamic = 'force-dynamic';
+export const revalidate = 86400;
+
+// Generate only visited aliases. Directory edits invalidate the whole route pattern.
+export function generateStaticParams() {
+    return [];
+}
 
 export async function generateMetadata(
     props: PageProps<'/radnje/[alias]'>,
@@ -45,7 +49,7 @@ export async function generateMetadata(
     const alias = aliasUnescaped ? decodeRouteParam(aliasUnescaped) : null;
     const operationData = await getOperationsData();
     const operation = operationData?.find((op) =>
-        matchesPageAlias(op.information.label, alias),
+        matchesPageAlias(op.information.label, alias, op.slug),
     );
     if (!operation) {
         notFound();
@@ -69,7 +73,7 @@ export default async function OperationPage(
     const alias = decodeRouteParam(aliasUnescaped);
     const operationsData = await getOperationsData();
     const operation = operationsData?.find((op) =>
-        matchesPageAlias(op.information.label, alias),
+        matchesPageAlias(op.information.label, alias, op.slug),
     );
     if (!operation) {
         notFound();
@@ -83,7 +87,6 @@ export default async function OperationPage(
         operation.slug || operation.information.label,
     );
     const priceAvailability = getOperationPriceAvailability(operation);
-    const contributors = await getEntityContributors(operation.id);
     const editTarget = {
         entityTypeName: 'operation',
         entityId: operation.id,
@@ -95,7 +98,7 @@ export default async function OperationPage(
         operationAlias: operation.information.label,
     };
 
-    return (
+    const content = (
         <div className="operation-page py-8">
             <StructuredDataScript
                 data={{
@@ -196,7 +199,6 @@ export default async function OperationPage(
                                     sectionKey: 'overview',
                                     sectionLabel: 'Pregled',
                                 }}
-                                contributors={contributors.sections.overview}
                             />
                             {priceAvailability === 'available' && (
                                 <Typography level="body2" secondary>
@@ -233,7 +235,6 @@ export default async function OperationPage(
                                     sectionKey: 'attributes',
                                     sectionLabel: 'Svojstva',
                                 }}
-                                contributors={contributors.sections.attributes}
                             />
                         </Stack>
                     </Stack>
@@ -253,7 +254,6 @@ export default async function OperationPage(
                             sectionKey: 'description',
                             sectionLabel: 'Opis',
                         }}
-                        contributors={contributors.sections.description}
                     />
                 </Stack>
                 <Stack spacing={3} className="max-w-xl">
@@ -274,7 +274,6 @@ export default async function OperationPage(
                             sectionKey: 'instructions',
                             sectionLabel: 'Postupak',
                         }}
-                        contributors={contributors.sections.instructions}
                     />
                 </Stack>
                 <Typography level="h2" className="text-2xl">
@@ -282,10 +281,7 @@ export default async function OperationPage(
                 </Typography>
                 <OperationApplicationsList operationId={operation.id} />
                 <RelatedFaq placement="operations" />
-                <PageContributors
-                    contributors={contributors}
-                    edit={editTarget}
-                />
+                <PageContributors edit={editTarget} />
                 <Row spacing={4}>
                     <Typography level="body1">
                         Jesu li ti informacije o ovoj radnji korisne?
@@ -300,5 +296,13 @@ export default async function OperationPage(
                 </Row>
             </Stack>
         </div>
+    );
+    return (
+        <DirectoryContributors
+            entityTypeName="operation"
+            entityId={operation.id}
+        >
+            {content}
+        </DirectoryContributors>
     );
 }

@@ -11,6 +11,7 @@ import {
     describeOtherContributors,
     formatCommunityEditDate,
 } from './communityContributorsText';
+import { useDirectoryContributors } from './DirectoryContributors';
 
 /** Avatars shown in the stack; the newest editor comes first. */
 const maxStackedAvatars = 3;
@@ -24,15 +25,22 @@ const hoverCloseDelayMs = 180;
  * short list on hover, click or keyboard activation.
  */
 export function SectionContributors({
-    contributors,
+    contributors: suppliedContributors,
+    sectionKey,
     label = 'Urednici odjeljka',
     className,
 }: {
-    contributors: readonly CommunityContributorView[];
+    contributors?: readonly CommunityContributorView[];
+    sectionKey?: string;
     /** Start of the stack's accessible name; the count is appended. */
     label?: string;
     className?: string;
 }) {
+    const { sections } = useDirectoryContributors();
+    const contributors =
+        suppliedContributors ??
+        (sectionKey ? sections[sectionKey] : undefined) ??
+        [];
     const [open, setOpen] = useState(false);
     // A hover preview closes when the pointer leaves; a click or key press
     // pins the list open until it is dismissed.

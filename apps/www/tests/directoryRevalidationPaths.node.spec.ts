@@ -2,6 +2,40 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collectRevalidationPaths } from '../app/api/revalidate/directories/revalidationPaths.ts';
 
+test('edits, renames and unpublishes invalidate all aliases of the affected detail pages', () => {
+    for (const [pattern, dependencies] of [
+        [
+            '/biljke/[alias]',
+            ['plant', 'plantSort', 'operation', 'plantDisease', 'plantPest'],
+        ],
+        [
+            '/biljke/[alias]/sorte/[sortAlias]',
+            [
+                'plant',
+                'plantSort',
+                'operation',
+                'plantDisease',
+                'plantPest',
+                'seed',
+                'brand',
+            ],
+        ],
+        ['/blokovi/[alias]', ['block']],
+        ['/radnje/[alias]', ['operation', 'plant']],
+        ['/bolesti/[alias]', ['plantDisease', 'plant', 'operation']],
+        ['/stetnici/[alias]', ['plantPest', 'plant', 'operation']],
+    ] as const) {
+        for (const dependency of dependencies) {
+            assert.ok(
+                collectRevalidationPaths([dependency]).some(
+                    ({ path, type }) => path === pattern && type === 'page',
+                ),
+                `${dependency} → ${pattern}`,
+            );
+        }
+    }
+});
+
 test('seed changes revalidate plant-sort pages that render seed cards', () => {
     assert.ok(
         collectRevalidationPaths(['seed']).some(

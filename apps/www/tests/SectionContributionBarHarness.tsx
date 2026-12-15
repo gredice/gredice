@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { useState } from 'react';
+import { DirectoryContributors } from '../components/community-edits/DirectoryContributors';
 import {
     PageContributors,
     type PageContributorsProps,
@@ -27,16 +28,28 @@ export function SectionContributionBarHarness({
         return client;
     });
 
+    const credits = (
+        <>
+            {bar ? <SectionContributionBar {...bar} /> : null}
+            {page ? <PageContributors {...page} className="mt-6" /> : null}
+        </>
+    );
     return (
         <QueryClientProvider client={queryClient}>
             <ThemeProvider attribute="class" forcedTheme="light">
                 <main className="bg-background p-4">
                     <h1 className="text-2xl font-semibold">Rajčica</h1>
                     <p className="my-4">Sadržaj odjeljka.</p>
-                    {bar ? <SectionContributionBar {...bar} /> : null}
-                    {page ? (
-                        <PageContributors {...page} className="mt-6" />
-                    ) : null}
+                    {page && !page.contributors ? (
+                        <DirectoryContributors
+                            entityTypeName={page.edit.entityTypeName}
+                            entityId={page.edit.entityId}
+                        >
+                            {credits}
+                        </DirectoryContributors>
+                    ) : (
+                        credits
+                    )}
                     <a href="#kraj" className="mt-6 inline-block">
                         Sljedeća poveznica
                     </a>

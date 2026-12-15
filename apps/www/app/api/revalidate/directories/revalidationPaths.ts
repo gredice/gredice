@@ -19,6 +19,8 @@ export type RevalidationPath = {
     type?: 'page' | 'layout';
 };
 
+// Invalidate by route pattern, including previously generated aliases and
+// cached misses. A rename or unpublish needn't know the old URL.
 const revalidationPathsByEntityType: Record<
     PublicDirectoryEntityType,
     RevalidationPath[]
@@ -39,6 +41,7 @@ const revalidationPathsByEntityType: Record<
         { path: '/sitemap.xml' },
     ],
     brand: [
+        { path: '/biljke/[alias]/sorte/[sortAlias]', type: 'page' },
         { path: '/sjeme' },
         { path: '/sjeme/[slug]', type: 'page' },
         { path: '/sjeme/brendovi' },
@@ -46,7 +49,9 @@ const revalidationPathsByEntityType: Record<
     ],
     plant: [
         { path: '/bolesti' },
+        { path: '/bolesti/[alias]', type: 'page' },
         { path: '/stetnici' },
+        { path: '/stetnici/[alias]', type: 'page' },
         { path: '/sjeme/brendovi' },
         { path: '/kalendar-sjetve' },
         { path: '/' },
@@ -88,6 +93,8 @@ const revalidationPathsByEntityType: Record<
         { path: '/sjeme/brend/[slug]', type: 'page' },
     ],
     operation: [
+        { path: '/bolesti/[alias]', type: 'page' },
+        { path: '/stetnici/[alias]', type: 'page' },
         { path: '/biljke/[alias]/sorte/[sortAlias]', type: 'page' },
         { path: '/radnje' },
         { path: '/radnje/[alias]', type: 'page' },
