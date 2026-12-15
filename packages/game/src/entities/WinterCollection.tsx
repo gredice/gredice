@@ -9,6 +9,7 @@ import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import type { GLTFResult } from '../models/GameAssets';
 import { animated } from '../scene/sceneSpring';
+import { GroundSnowMinCoverageContext } from '../snow/useGroundSnowSurface';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { getStackHeight, useStackHeight } from '../utils/getStackHeight';
@@ -100,6 +101,7 @@ function WinterSnowBorder({
         (state) => state.weatherVisualizationDisabled,
     );
     const { data: garden } = useCurrentGarden();
+    const snowMinCoverage = useContext(GroundSnowMinCoverageContext);
     const neighborStacks = useContext(EntityNeighborStacksContext);
     const { data: blockData } = useBlockData();
     const variant = getWinterSnowBorderVariant(
@@ -124,6 +126,7 @@ function WinterSnowBorder({
                     node={nodes[`${name}_${variant}`]}
                     material={nodes[node].material}
                     snow={weatherDisabled || disabled ? false : snow}
+                    snowMinCoverage={snowMinCoverage}
                 />
             ))}
         </animated.group>
@@ -132,6 +135,7 @@ function WinterSnowBorder({
 
 export function WinterCollection(props: EntityInstanceProps) {
     const { name } = props.block;
+    const groundSnowMinCoverage = useContext(GroundSnowMinCoverageContext);
     if (name === 'WinterCliff' || name === 'WinterLakeIce')
         return <WinterTerrain {...props} name={name} />;
     if (
@@ -147,7 +151,17 @@ export function WinterCollection(props: EntityInstanceProps) {
     if (species) return <WinterAnimal {...props} species={species} />;
     const model = models.find((entry) => entry.name === name);
     if (!model) return null;
-    const entity = <StaticProp {...props} model={model} />;
+    const entity = (
+        <StaticProp
+            {...props}
+            model={model}
+            // The treads are ground: their snow comes and goes with the snow
+            // tiles around them.
+            snowMinCoverage={
+                name === 'WinterSnowSteps' ? groundSnowMinCoverage : undefined
+            }
+        />
+    );
     if (name !== 'WinterWheelbarrow') return entity;
     const span = getGardenBlockSpan(getWinterPreview(name), props.rotation);
     return (

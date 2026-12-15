@@ -4,6 +4,7 @@ import { useBlockData } from '../hooks/useBlockData';
 import { animated } from '../scene/sceneSpring';
 import { seasonalRoles } from '../scene/seasonalRoles';
 import { snowPresets } from '../snow/snowPresets';
+import { GroundSnowMinCoverageContext } from '../snow/useGroundSnowSurface';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
@@ -86,6 +87,7 @@ function SnowCliff({
         (state) => state.weatherVisualizationDisabled,
     );
     const snow = weatherDisabled || disabled ? false : snowPresets.snow;
+    const snowMinCoverage = useContext(GroundSnowMinCoverageContext);
     // The rock stands back under the snow on an open side, behind the
     // icicles, and runs on to the tile edge where the cliff continues, so
     // a terrace shows one unbroken face.
@@ -107,6 +109,7 @@ function SnowCliff({
                             node={nodes[node]}
                             material={nodes[node].material}
                             snow={snow && lying}
+                            snowMinCoverage={snowMinCoverage}
                         />
                     ),
                 )}
@@ -115,6 +118,7 @@ function SnowCliff({
                 node={nodes.WinterCliff_Cap}
                 material={cap}
                 snow={snow}
+                snowMinCoverage={snowMinCoverage}
             />
             {cliffSides.map((side) => {
                 if (clearance[side] <= cliffOpenSide) return null;
@@ -125,6 +129,7 @@ function SnowCliff({
                             node={nodes.WinterCliff_Lip}
                             material={cap}
                             snow={snow}
+                            snowMinCoverage={snowMinCoverage}
                         />
                         {scale > 0 && (
                             <group

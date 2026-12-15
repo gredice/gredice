@@ -236,8 +236,10 @@ export function useSnowMaterial({
         mat.uniforms.uSnowAmount = snowAmountUniform;
         // The scene's local snow cover, shared like the amount: no copies.
         Object.assign(mat.uniforms, localSnowCoverUniforms);
+        // Push the shell away from the camera. It has no thickness on walls,
+        // and drawn in front of them it would whiten the whole prop.
         mat.polygonOffset = true;
-        mat.polygonOffsetFactor = 1; // push towards camera
+        mat.polygonOffsetFactor = 1;
         mat.polygonOffsetUnits = 1;
         return mat;
     }, [

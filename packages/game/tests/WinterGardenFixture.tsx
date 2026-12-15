@@ -28,12 +28,16 @@ import {
 } from '../src/useGameState';
 import { createDateForGameTimeOfDay } from '../src/utils/timeOfDay';
 
+const groundPiece = /^review:Winter(Cliff|SnowSteps|SnowBorder)/;
+
 function Loaded({
     onReady,
     snow,
+    small,
 }: {
     onReady: (names: string) => void;
     snow: boolean;
+    small: boolean;
 }) {
     const { scene } = useThree();
     const count = useRef(0);
@@ -57,6 +61,17 @@ function Loaded({
                 if (node instanceof Mesh) meshes++;
             });
             if (!meshes) throw new Error(`Empty model ${root.name}`);
+            // This much snow is under the low tier's cutoff, where the snow
+            // tiles stay as they are. A ground piece must not turn white
+            // between them.
+            if (
+                snow &&
+                groundPiece.test(root.name) &&
+                Boolean(root.getObjectByName('SnowOverlay')) === small
+            )
+                throw new Error(
+                    `${root.name} does not match the snow tiles around it`,
+                );
             names.push(root.name.slice(7));
         });
         onReady(JSON.stringify(names.sort()));
@@ -267,6 +282,7 @@ export function WinterGardenFixture({
                                         <Loaded
                                             onReady={setReady}
                                             snow={snow}
+                                            small={small}
                                         />
                                         {live && (
                                             <MotionProbe

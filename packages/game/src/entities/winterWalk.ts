@@ -53,6 +53,13 @@ export const stoatBound = {
     pause: 2.2,
     pawSpacing: 0.066,
     soleForward: 0.012,
+    soleHalfLength: 0.0204,
+    // The rounded rim above the flat sole reaches further out.
+    rimHalfLength: 0.031,
+    rimHeight: 0.0058,
+    // The stub legs cannot fold. Swung higher, their tops show through the
+    // back.
+    swingLift: 0.018,
     legLength: 0.083,
     front: 0.045,
     hind: -0.132,
@@ -473,7 +480,7 @@ function stoatPairPose(
         x: strength * (dx * cosine - dz * sine),
         z: restForward + strength * reach,
         yaw: strength * blendYaw(0, anchor.yaw - route.yaw, 1),
-        lift: (0.03 * arc + flightLift) * strength,
+        lift: (stoatBound.swingLift * arc + flightLift) * strength,
         pitch: (lean + 0.45 * Math.sin(2 * Math.PI * swing) * arc) * strength,
     };
 }

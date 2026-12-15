@@ -22,6 +22,7 @@ export function WeatheredEntityPart({
     rain = false,
     receiveShadow = true,
     snow = false,
+    snowMinCoverage,
 }: {
     castShadow?: boolean;
     children?: ReactNode;
@@ -30,6 +31,12 @@ export function WeatheredEntityPart({
     rain?: RainOptions | false;
     receiveShadow?: boolean;
     snow?: SnowMaterialOptions | false;
+    /**
+     * The weather's snow cover below which no snow lies on the part, however
+     * readily its own snow settles. Ground pieces take the cutoff of the snow
+     * tiles around them, so both turn white together.
+     */
+    snowMinCoverage?: number;
 }) {
     const preview = useContext(EntityPreviewContext);
     const mesh = useRef<Mesh>(null);
@@ -60,7 +67,15 @@ export function WeatheredEntityPart({
         >
             {children}
             {snow && !preview ? (
-                <SnowOverlay geometry={node.geometry} {...snow} />
+                <SnowOverlay
+                    geometry={node.geometry}
+                    minCoverage={
+                        snowMinCoverage === undefined
+                            ? undefined
+                            : snowMinCoverage * (snow.coverageMultiplier ?? 1)
+                    }
+                    {...snow}
+                />
             ) : null}
             {rain && !preview ? (
                 <RainWetOverlay geometry={node.geometry} {...rain} />
