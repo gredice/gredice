@@ -1,0 +1,98 @@
+{
+  "recordedAt": "2026-12-15T00:40:26.475Z",
+  "scope": "Compare all archived autumn arrangements with the default foliage settings after changes to trees, shrubs, plants, model detail, shadows and debug scene lighting. The tree and plant flags default to off. This check covers the existing arrangements and previews only.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/chunky-crops-input-check-2026-12-15.json"
+    },
+    "candidate": {
+      "commit": "e288dd9d16ffcd03f9c3475bdf192ac26da45115",
+      "tree": "80f8165f38e7b4d4c9999c67d4b8e92cee42fe27",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32891 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Compare the 72 rendered scenes and three public previews byte for byte with Git. Compare all six desktop and mobile records after excluding only their top-level Git source."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/entities/AutumnAsterPot.tsx",
+      "previousSha256": "f14b6fd1610ae2aa2891d3df0608bdc1425cff3a527fe8ef3dcf25b74fdd1e1e",
+      "currentSha256": "251470f29a374c3eb9684c6ba2bae67130a73c48e516bcf1c77f47981c26cc40"
+    },
+    {
+      "path": "packages/game/src/entities/AutumnShrub.tsx",
+      "previousSha256": "42985c298d696c8ce2dffb2579c954f87ed74a2a93ade3ec1b852a7902b455ef",
+      "currentSha256": "7fbcbe3262be81eb2074bbc05193b68883678bc05208a8e37ec6aebd87767c2e"
+    },
+    {
+      "path": "packages/game/src/entities/Pine.tsx",
+      "previousSha256": "f4e139f271eb003aba068f8d67a6c0d156f13fb658b5a69f5af37bec4c204c23",
+      "currentSha256": "478e375683abf6f7536691e1fd581a7201f95027e753a096ac6c4f45cafd508a"
+    },
+    {
+      "path": "packages/game/src/entities/Tree.tsx",
+      "previousSha256": "bfa313078d0d9fe2632d740b6076d69824c45e3c8ed2dc2d4911fab4732798e3",
+      "currentSha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
+    },
+    {
+      "path": "packages/game/src/scene/GardenLightProvider.tsx",
+      "previousSha256": "9d375f89971e1114ad92304f0a2bbf43b27ebe27ed62396be84eac387bc8a276",
+      "currentSha256": "aa629b3b2e4480b75245baf8def5944eb473f5e7baf6aad6b3c1c9e7c557c794"
+    },
+    {
+      "path": "packages/game/src/scene/Scene.tsx",
+      "previousSha256": "e2583347f21166343f042744ef005d5321bb0a85418c9f81d385965d0766b43e",
+      "currentSha256": "4975e894cb0c1304e8893cf9a2d72c68f57790c91a1102f44e4342edd3d130bb"
+    },
+    {
+      "path": "packages/game/src/scene/autumnCanopy.ts",
+      "previousSha256": "a404ed493832e01946d34aae26b3174f64e0f6599a88db8e0fb11ca001183969",
+      "currentSha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
+    },
+    {
+      "path": "packages/game/src/scene/autumnPropWind.ts",
+      "previousSha256": "8077ef3b9d28f16259f5c4d7b712451803d78f2e0da76e183b9d8b1ff42d4b8f",
+      "currentSha256": "a20690c7fc4abfe5a526ddc32b3b5469e3548da3722bc957458ef3646ebd5d71"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
+      "previousSha256": "d626de8b068d6dc274372480baa6350124c8c20cc732685117ee0f8c164dfd9d",
+      "currentSha256": "d799dba3ce074fbda2e04c37e57bd321ec872311e30133880237fedbc99221fe"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLod.ts",
+      "previousSha256": "8b23e2c1cf0809b81ddd6390855fb63472bbb31532d6b8b29d4449167e729f54",
+      "currentSha256": "283066a67d91bc7e89058e91628dce5332b579a3b31bfec5f3e036953b9c7baf"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
+      "previousSha256": "536d82a3ff1c9ee819d44474ae1d817541287a7a6ff6d40dc0246d53d0a5a51e",
+      "currentSha256": "553859588b68e89dcf2740f6f65f4f586486adbb38dec3e8f042a67ae1cba2f7"
+    },
+    {
+      "path": "packages/game/src/scene/sceneGeometryUpdates.ts",
+      "previousSha256": "d80046f7fd599f1956db4e435831b435b0dab76c1c8b38733de6684c656f72e9",
+      "currentSha256": "15d30cf4c464134aa282ec180adc30cbfca8efc3f434712d5ebd0a404248c85a"
+    },
+    {
+      "path": "packages/game/src/useGameState.ts",
+      "previousSha256": "1ad35eeafed7d4f9d93f893ca021ab27a4a1de78c01386472dfaef71fae30ab6",
+      "currentSha256": "852ddfc7da45c13ace73e7fd9ce65c0212c0f28a28d79d25d71b904ae6a1aba6"
+    }
+  ]
+}
