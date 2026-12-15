@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-12-15T00:03:45.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the winter remaining-items round. The scene gains a ground snow coverage context and one scene-wide block face index, and the weather surface material gains an opt-in mode only the winter sled track uses. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-open-items-input-check-2026-12-14.json"
+    },
+    "candidate": {
+      "commit": "40ca277dc53597196cbf772254831b7f04f2796e",
+      "tree": "ea125e2663031a0df50ab4738e3dd0a8ba8e1e53",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter open-items check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/scene/Scene.tsx",
+      "previousSha256": "e2583347f21166343f042744ef005d5321bb0a85418c9f81d385965d0766b43e",
+      "currentSha256": "33686a2ee7a0ce519fbe5d05afd4ca8bd9e54927e0deb402c2edafd4f119a695",
+      "note": "Wraps the scene in a ground snow coverage context and one scene-wide block face index. The scene holds one batch, so the index is shared only with individually drawn snow tiles; other blocks cull as before."
+    },
+    {
+      "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
+      "previousSha256": "d598d9a038ddd486477aabb6cbf454294f9ee3c31d2775feeb2a60526deb7438",
+      "currentSha256": "bed5aa1f5d1dbc042118c7a96049f37e69b2a17b1b5a643b62c371cc45b7f34c",
+      "note": "Adds an opt-in vertical-top snow mode and groove tint that only the winter sled track uses. Other materials keep their shader path and program cache key."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "fcaf09fd0045fdda751ab80874e105eaaf51263b537b3d98b71daf75ffe53f9b",
+      "currentSha256": "02516cf4922c3b57b324f92c731f67aa5a2272c660933e33b6526d6134a8e465",
+      "note": "Only the source hashes of the two scene files above changed in each arrangement."
+    }
+  ]
+}
