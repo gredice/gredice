@@ -1,16 +1,24 @@
 import assert from 'node:assert/strict';
 import test, { mock, type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { getLandingFeaturedGardens } from './getLandingFeaturedGardens';
+import {
+    getDailyLandingFeaturedGardens,
+    getLandingFeaturedGardens,
+} from './getLandingFeaturedGardens';
 
 const storageFallback = {
     async read(): Promise<ReturnType<typeof summary>[]> {
         throw new Error('Unexpected storage fallback');
     },
+    async readByIds(ids: number[]) {
+        return ids.map(summary);
+    },
 };
 mock.module('@gredice/storage', {
-    namedExports: {
+    exports: {
         getFeaturedPublicGardenSummaries: () => storageFallback.read(),
+        getPublicGardenSummaries: (ids: number[]) =>
+            storageFallback.readByIds(ids),
     },
 });
 
@@ -143,6 +151,55 @@ test('uses one compact summary request, preserves server order and caps the caro
         timeout.mock.calls.map(({ arguments: args }) => args),
         [[3_000]],
     );
+});
+
+test('homepage uses fresh summaries without rereading storage on warm responses or replaying revoked data', async (t) => {
+    const rawRead = t.mock.method(storageFallback, 'readByIds');
+    const fallback = t.mock.method(storageFallback, 'read');
+    let items: ReturnType<typeof summary>[] | null = [summary(2), summary(1)];
+    const { requests } = mockRequests(t, () =>
+        items ? Response.json({ items }) : new Response(null, { status: 503 }),
+    );
+
+    assert.deepEqual(await getDailyLandingFeaturedGardens(), items);
+    assert.deepEqual(await getDailyLandingFeaturedGardens(), items);
+    assert.equal(rawRead.mock.callCount(), 0);
+
+    items = [
+        {
+            ...summary(1),
+            garden: { id: 1, name: 'Novi naziv' },
+            owner: null,
+            dayPreviewImageUrl: 'https://cdn.gredice.com/new-day.webp',
+        },
+    ];
+    assert.deepEqual(await getDailyLandingFeaturedGardens(), items);
+    items = null;
+    assert.deepEqual(await getDailyLandingFeaturedGardens(), []);
+    items = [];
+    assert.deepEqual(await getDailyLandingFeaturedGardens(), []);
+    assert.equal(requests.length, 5);
+    assert.equal(rawRead.mock.callCount(), 0);
+    assert.equal(fallback.mock.callCount(), 0);
+});
+
+test('homepage stops waiting at three seconds even when a response body ignores abort', async (t) => {
+    const { errors, requests } = mockRequests(t, async (_id, signal) => {
+        await delayedResponse(signal, 2_500, {});
+        return new Response(new ReadableStream());
+    });
+    const result = getDailyLandingFeaturedGardens();
+    await advanceTime(t, 2_500);
+    await advanceTime(t, 500);
+    assert.deepEqual(await result, []);
+    assert.partialDeepStrictEqual(errors.mock.calls.at(-1)?.arguments[1], {
+        elapsedMs: 3_000,
+        listPhase: 'body',
+        listHeadersMs: 2_500,
+        listBodyMs: 500,
+        timedOut: true,
+    });
+    assert.equal(requests.length, 1);
 });
 
 for (const failure of [
@@ -322,7 +379,10 @@ test('the Playwright fixture bypasses requests and deadlines', async (t) => {
         throw new Error('Unexpected request');
     });
     process.env.GREDICE_PLAYWRIGHT_FEATURED_GARDENS_FIXTURE = 'true';
-    assert.equal((await getLandingFeaturedGardens())[0]?.garden.id, 99_999);
+    assert.equal(
+        (await getDailyLandingFeaturedGardens())[0]?.garden.id,
+        99_999,
+    );
     assert.deepEqual(requests, []);
     assert.equal(timeout.mock.callCount(), 0);
 });
@@ -348,7 +408,7 @@ test('keeps carousel fields and excludes unexpected scene/private payload fields
             ],
         }),
     );
-    assert.deepEqual(await getLandingFeaturedGardens(), [item]);
+    assert.deepEqual(await getDailyLandingFeaturedGardens(), [item]);
 });
 
 function edgeChallenge(status = 403) {
@@ -366,6 +426,7 @@ function edgeChallenge(status = 403) {
 
 for (const status of [403, 429]) {
     test(`recovers a ${status} edge challenge using only current public summaries without another HTTP request`, async (t) => {
+        const rawRead = t.mock.method(storageFallback, 'readByIds');
         const items = Array.from({ length: 12 }, (_, index) =>
             summary(12 - index),
         );
@@ -384,9 +445,13 @@ for (const status of [403, 429]) {
             t,
             () => response,
         );
-        assert.deepEqual(await getLandingFeaturedGardens(), items.slice(0, 10));
+        assert.deepEqual(
+            await getDailyLandingFeaturedGardens(),
+            items.slice(0, 10),
+        );
         assert.equal(requests.length, 1);
         assert.equal(read.mock.callCount(), 1);
+        assert.equal(rawRead.mock.callCount(), 0);
         assert.equal(response.bodyUsed, false);
         assert.deepEqual(
             timeout.mock.calls.map(({ arguments: args }) => args),
