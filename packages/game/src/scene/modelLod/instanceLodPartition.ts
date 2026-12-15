@@ -14,6 +14,31 @@ export type InstancedLodPresentation = {
     progress?: { value: number };
 };
 
+// A bouquet repeats its authored scales in every tile. During a pinch we
+// only need to test each distinct scale and current tier once. Rebuild the
+// sample set on placement / LOD edits, never on a camera-only change.
+export function collectPartLodSamples(
+    chunks: readonly Chunk[],
+    current: ReadonlyMap<EntityBlockInstance, ModelLodLevel>,
+) {
+    if (!chunks.some((chunk) => chunk.instances[0]?.part)) return undefined;
+    const samples: { scale: number; level: ModelLodLevel }[] = [];
+    for (const { instances } of chunks) {
+        for (const instance of instances) {
+            const scale = instance.part?.maxScale ?? 1;
+            const level = current.get(instance) ?? 0;
+            if (
+                !samples.some(
+                    (sample) =>
+                        sample.scale === scale && sample.level === level,
+                )
+            )
+                samples.push({ scale, level });
+        }
+    }
+    return samples;
+}
+
 /** Rebuild spatial draws after an immutable edit, keeping the mask for surviving placements. */
 export function reconcileModelLodChunks(
     chunks: readonly Chunk[],
