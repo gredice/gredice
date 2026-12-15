@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { webglLaunchOptions } from '../playwright/webgl';
+import { useSwiftShader, webglLaunchOptions } from '../playwright/webgl';
 
-test.use({ launchOptions: webglLaunchOptions, timezoneId: 'Europe/Zagreb' });
+test.use({
+    launchOptions: webglLaunchOptions,
+    timezoneId: 'Europe/Zagreb',
+    // Limit software rasterization while loading the entire grid at night.
+    viewport: { width: 480, height: 480 },
+});
 
 declare global {
     interface Window {
@@ -12,7 +17,7 @@ declare global {
 test('the all-blocks sandbox displays ready models while a different model is still in flight', async ({
     page,
 }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(useSwiftShader ? 150_000 : 60_000);
     // Include night lighting while lamps and the Advent pine stream in.
     await page.clock.setFixedTime(new Date('2026-12-15T00:15:00Z'));
     await page.addInitScript(() => {
@@ -70,7 +75,7 @@ test('the all-blocks sandbox displays ready models while a different model is st
     await expect(canvas).toHaveAttribute(
         'data-garden-scene-lifecycle',
         'interaction-ready',
-        { timeout: 30_000 },
+        { timeout: useSwiftShader ? 90_000 : 30_000 },
     );
     expect(requests).toBe(1);
 });
