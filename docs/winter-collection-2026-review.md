@@ -42,10 +42,17 @@ Branch `fix/winter-model-corrections` (after #6279) re-judged every finding agai
 - **Stoat legs through the bound**: in flight the legs now ride up with the body and pitch toward the hips around their sole anchors, as in a real bound. Every stoat pose passes the module check with at least 0.02 overlap.
 - **Snow edges**: batched and individually drawn snow tiles share one face-neighbour index and the batch's Float32 face coordinates, so the faint edge where they met is gone. The sled track draws with the ground snow shader at the quality tier's coverage cutoff, so it gains and loses snow with the tiles around it on every tier.
 
+## Last-items round
+
+- **Fox after a camera cut**: the garden camera cuts between quarter turns, so the sleeping fox now takes its new side with the cut, one frame later at most; before, it showed its back for about 0.4 s while it turned over. It reads the rendered camera instead of `worldRotation`, which a reset to a saved view does not always update. It still turns over in its sleep when the camera sweeps round, as into a close-up.
+- **Stoat paws**: a paw rolls over the heel and toe ends of its flat sole, so no part of it dips below the ground (it was up to 0.009), and the legs overlap the body by at least 0.03 in every pose.
+- **Ground snow on the low tier**: the cliff, snow steps and snow borders took snow at any depth while the snow tiles wait for the tier's cutoff, so light snow left them a greyer white than the tiles. They now share the cutoff. The phone-size run below found this; the mobile winter capture checks it.
+- **Phone size on a real GPU**: all seven gardens by day, at night and in snow, at 390 px wide and three device pixels per pixel on the low tier, drawn by Metal on an Apple M4 Pro in Chromium. Silhouettes and contact shadows read well. The images match the software renderer, except for edge smoothing and the snow shards below.
+
 Still open after this round:
 
-- At the far ends of the stoat's stride, a paw edge dips up to 0.009 below the ground (hidden in snow).
-- For about 0.4 s after the camera cuts to the fox's other side, its back still shows while it starts to turn over.
+- **Snow shards on steep slopes**: in snow, hard-edged pale patches show on the fronts of the pines and on the hollow tree's trunk, larger on a real GPU than in software. The snow shell is pushed behind the surface (`polygonOffset` in `snow/SnowOverlay.tsx`) to hide it on walls, where it has no thickness; on a steep slope it is just thick enough to break through in places, and how far it is pushed depends on the GPU. Flipping the offset whitens whole props. Cutting the shell off below a thickness in the shader would fix it, but that changes the snow on every prop in every garden, so it needs its own look review.
+- A look at the collection on a physical phone, for its own browser, frame rate and screen.
 
 ## Verdicts
 
@@ -133,7 +140,7 @@ Several labels promise something the model lacks: the stepping stones say stone 
 
 Not checked:
 
-- The captures are software-rendered; there was no GPU or physical phone run.
+- The review's captures are software-rendered; there was no GPU or physical phone run. The last-items round added a GPU run at phone size.
 - The stale shadow was seen in the test fixture and traced in code, not reproduced in the full game.
 - Triangle budgets assume size classes the guide does not name for winter species. After the rebuild, only the stoat is over its budget (2,118 of 2,000; cap 2,300).
 
@@ -141,6 +148,5 @@ The renders and audit lived in a temporary folder and are not kept. To re-create
 
 ## Continue
 
-1. Work through "Still open after this round" in [Remaining-items round](#remaining-items-round).
-2. Review the silhouettes and contact shadows on a physical phone; every capture so far is software-rendered.
-3. Keep the collection in the sandbox until visual and release review.
+1. Work through "Still open after this round" in [Last-items round](#last-items-round). The phone-size run there used a desktop GPU.
+2. Keep the collection in the sandbox until visual and release review.
