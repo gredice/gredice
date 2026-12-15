@@ -12,6 +12,7 @@ import type {
     PackedPlantBounds,
     PackedPlantLeafInstances,
 } from '../lib/packedPlantRenderData';
+import type { PlantStyle } from '../lib/plant-definition-types';
 import type { PlantDefinition } from '../lib/plant-definitions';
 import {
     applyPackedPlantBounds,
@@ -25,10 +26,12 @@ import {
 } from '../lib/plantInstanceBuffers';
 import { getPlantLeafGeometry } from '../lib/plantLeafGeometry';
 import {
+    chunkyLeafColorFragmentShader,
     leafColorFragmentShader,
     leafColorVertexShader,
 } from '../lib/plantLeafMaterial';
 import {
+    PLANT_CHUNKY_FOLIAGE_UP_BEND,
     PLANT_LEAF_ROUGHNESS,
     PLANT_LEAF_SPECULAR_INTENSITY,
     type PlantGeometryDetail,
@@ -47,6 +50,7 @@ interface LeavesProps {
     castShadow?: boolean;
     debugName?: string;
     geometryDetail?: PlantGeometryDetail;
+    style?: PlantStyle;
 }
 
 const EMPTY_LEAF_COLORS: THREE.Color[] = [];
@@ -63,6 +67,7 @@ export function Leaves({
     castShadow,
     debugName,
     geometryDetail = 'full',
+    style = 'default',
 }: LeavesProps) {
     const leafRef = useRef<THREE.InstancedMesh | null>(null);
     const instanceCount = packed?.count ?? matrices.length;
@@ -77,8 +82,16 @@ export function Leaves({
     });
     const fallbackColor = useMemo(() => new THREE.Color('#ffffff'), []);
     const detail = usePlantDetail('plants');
-    const folded = detail > 0;
-    const sourceGeometry = getPlantLeafGeometry(type, geometryDetail, folded);
+    const folded = style === 'default' && detail > 0;
+    const sourceGeometry = getPlantLeafGeometry(
+        type,
+        geometryDetail,
+        folded ? 'folded' : style,
+    );
+    // Chunky leaves are closed and wound outward, so their backs never show,
+    // and they keep more of their own shading than flat cards.
+    const chunky = style === 'chunky';
+    const side = chunky ? THREE.FrontSide : THREE.DoubleSide;
     const geometry = useMemo(
         () => createPlantGeometryShell(sourceGeometry),
         [sourceGeometry],
@@ -187,9 +200,12 @@ export function Leaves({
                 <NativePlantPartMaterial
                     foliage
                     vertexColors={folded}
+                    foliageUpBend={
+                        chunky ? PLANT_CHUNKY_FOLIAGE_UP_BEND : undefined
+                    }
                     color="#fff"
                     roughness={PLANT_LEAF_ROUGHNESS}
-                    side={THREE.DoubleSide}
+                    side={side}
                     uniforms={swayUniforms}
                 />
             ) : (
@@ -197,10 +213,14 @@ export function Leaves({
                     vertexColors={folded}
                     baseMaterial={THREE.MeshPhysicalMaterial}
                     vertexShader={leafColorVertexShader}
-                    fragmentShader={leafColorFragmentShader}
+                    fragmentShader={
+                        chunky
+                            ? chunkyLeafColorFragmentShader
+                            : leafColorFragmentShader
+                    }
                     uniforms={swayUniforms}
                     color="#ffffff"
-                    side={THREE.DoubleSide}
+                    side={side}
                     roughness={PLANT_LEAF_ROUGHNESS}
                     metalness={0}
                     specularIntensity={PLANT_LEAF_SPECULAR_INTENSITY}

@@ -48,5 +48,11 @@ export const PLANT_LEAF_SPECULAR_INTENSITY = 0.25;
  * so the colour does not jump between levels of detail.
  */
 export const PLANT_FOLIAGE_UP_BEND = 1.1;
+/**
+ * The same bend for chunky leaves (prototype). They are closed, cupped
+ * lenses whose top faces already look up, so a strong bend would flatten the
+ * soft gradient over each leaf that makes them read as rounded.
+ */
+export const PLANT_CHUNKY_FOLIAGE_UP_BEND = 0.45;
 export const PLANT_STEM_ROUGHNESS = 0.55;
 export const PLANT_PETAL_ROUGHNESS = 0.45;

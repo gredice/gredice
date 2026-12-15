@@ -10,6 +10,7 @@ import {
     enableDebugCloseupFlag,
     enableDebugHudFlag,
     enableGardenAvatarFlag,
+    enableGardenChunkyPlantsFlag,
     enableGardenMeadowFlag,
     enableGardenPlantDetailsFlag,
     enableGardenSandDetailsFlag,
@@ -38,6 +39,7 @@ const overrides = createFeatureFlagOverrides('garden', {
     enableGardenStoneDetailsFlag,
     enableGardenTreeDetailsFlag,
     enableGardenPlantDetailsFlag,
+    enableGardenChunkyPlantsFlag,
     enableGardenWebGpuFlag,
     enableSuncokretDebugFlag,
 });

@@ -1,5 +1,8 @@
 import { plantSwayVertexShader } from '../hooks/usePlantSway';
-import { PLANT_FOLIAGE_UP_BEND } from './plantPartRendering';
+import {
+    PLANT_CHUNKY_FOLIAGE_UP_BEND,
+    PLANT_FOLIAGE_UP_BEND,
+} from './plantPartRendering';
 
 export const leafColorVertexShader = /* glsl */ `
     attribute vec3 leafInstanceColor;
@@ -23,14 +26,23 @@ export const leafColorVertexShader = /* glsl */ `
  * space geometry normal, already flipped on back faces; the second column of
  * the view matrix is world up in view space.
  */
-export const leafColorFragmentShader = /* glsl */ `
+function buildLeafColorFragmentShader(upBend: number) {
+    return /* glsl */ `
     varying vec3 vLeafInstanceColor;
 
     void main() {
         csm_DiffuseColor = vec4(vLeafInstanceColor, 1.0);
         csm_FragNormal = normalize(
             csm_FragNormal +
-            normalize(viewMatrix[1].xyz) * ${PLANT_FOLIAGE_UP_BEND.toFixed(3)}
+            normalize(viewMatrix[1].xyz) * ${upBend.toFixed(3)}
         );
     }
 `;
+}
+
+export const leafColorFragmentShader = buildLeafColorFragmentShader(
+    PLANT_FOLIAGE_UP_BEND,
+);
+export const chunkyLeafColorFragmentShader = buildLeafColorFragmentShader(
+    PLANT_CHUNKY_FOLIAGE_UP_BEND,
+);

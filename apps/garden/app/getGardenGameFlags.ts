@@ -8,6 +8,7 @@ import {
     enableAdventEpicTestingFlag,
     enableDebugHudFlag,
     enableGardenAvatarFlag,
+    enableGardenChunkyPlantsFlag,
     enableGardenMeadowFlag,
     enableGardenPlantDetailsFlag,
     enableGardenSandDetailsFlag,
@@ -38,6 +39,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
         enableSuncokretDebug,
         enableAdventCalendarRedesign,
         enableAdventCalendarDateSimulation,
+        enableGardenChunkyPlants,
     ] = await evaluate(
         [
             enableDebugHudFlag,
@@ -53,6 +55,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
             enableSuncokretDebugFlag,
             enableAdventCalendarRedesignFlag,
             enableAdventCalendarDateSimulationFlag,
+            enableGardenChunkyPlantsFlag,
         ],
         await getFeatureFlagRequest('garden'),
     );
@@ -62,6 +65,7 @@ export async function getGardenGameFlags(): Promise<GameFeatureFlags> {
     return {
         enableDebugHudFlag: enableDebugHud || enableAdventEpicTesting,
         enableGardenAvatarFlag: enableGardenAvatar,
+        enableGardenChunkyPlantsFlag: enableGardenChunkyPlants,
         enableGardenMeadowFlag: enableGardenMeadow,
         enableGardenSwampDetailsFlag: enableGardenSwampDetails,
         enableGardenSandDetailsFlag: enableGardenSandDetails,

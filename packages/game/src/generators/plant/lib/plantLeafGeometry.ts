@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import type { PlantStyle } from './plant-definition-types';
 import type { PlantDefinition } from './plant-definitions';
+import { getChunkyPlantLeafGeometry } from './plantChunkyLeafGeometry';
 import type { PlantGeometryDetail } from './plantPartRendering';
 
 export type PlantLeafType = PlantDefinition['leaf']['type'];
@@ -589,23 +591,29 @@ function foldedLeaf(source: THREE.BufferGeometry) {
     return geometry;
 }
 
+// Closed chunky leaves already have volume and their own shading.
+// Only the default flat meshes need the optional fold and vertex tint.
 export function getPlantLeafGeometry(
     type: PlantLeafType,
     detail: PlantGeometryDetail,
-    folded = false,
+    style: PlantStyle | 'folded' = 'default',
 ) {
+    if (style === 'chunky') {
+        return getChunkyPlantLeafGeometry(type, detail);
+    }
     const source =
         detail === 'compact'
             ? compactLeafGeometries[type]
             : fullLeafGeometries[type];
-    return folded ? foldedLeaf(source) : source;
+    return style === 'folded' ? foldedLeaf(source) : source;
 }
 
 export function getPlantLeafGeometryTriangleCount(
     type: PlantLeafType,
     detail: PlantGeometryDetail,
+    style: PlantStyle = 'default',
 ) {
-    const geometry = getPlantLeafGeometry(type, detail);
+    const geometry = getPlantLeafGeometry(type, detail, style);
     return geometry.index
         ? geometry.index.count / 3
         : geometry.getAttribute('position').count / 3;

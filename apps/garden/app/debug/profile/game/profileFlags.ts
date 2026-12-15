@@ -85,6 +85,7 @@ export function resolveGameProfileFlags(
         plants?: string;
         stone?: string;
     } = {},
+    chunkyPlants?: string,
 ) {
     const weatherSurfaceMode = resolveGameProfileWeatherSurface(weatherSurface);
 
@@ -101,6 +102,7 @@ export function resolveGameProfileFlags(
             enableGardenPlantDetailsFlag: details.plants === '1',
         }),
         enableGardenStoneDetailsFlag: details.stone === '1',
+        enableGardenChunkyPlantsFlag: chunkyPlants === '1',
 
         enableGardenAvatarFlag: resolveGameProfileGardenAvatar(gardenAvatar),
         enableIntegratedWeatherSurfacesFlag:

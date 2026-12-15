@@ -1,0 +1,45 @@
+{
+  "recordedAt": "2026-12-15T00:15:00.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the chunky crop prototype. The raised-bed plant batches read the plant style into each crop's definition and batch signatures, and the game state gains a Debug HUD override for it. The style stays default unless the enableGardenChunkyPlants flag or the override is on, and default crops keep their previous definitions. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-open-items-input-check-2026-12-14.json"
+    },
+    "candidate": {
+      "commit": "0043ba4347606f374253cd815f107c10387c9afa",
+      "tree": "27cf98ebb75da556eb662461500212283757cbe7",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32891 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter open-items check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
+      "previousSha256": "f9a3d2cd1d7cb8ca39cb93a0e7439e5efaae5ae30df0fece827e63ecd63fd1ae",
+      "currentSha256": "112850d387d287f29dbb38e9033c0955665d618207bb688cf75efd08f71a60b8",
+      "note": "Passes the plant style to each crop's definition and adds it to the detailed batch signature. The style is default unless the chunky crop prototype is on."
+    },
+    {
+      "path": "packages/game/src/useGameState.ts",
+      "previousSha256": "b8d24ea5c3269a0e94e403826dcceda493d79c973896b9eb3c827d0476df11ea",
+      "currentSha256": "1ad35eeafed7d4f9d93f893ca021ab27a4a1de78c01386472dfaef71fae30ab6",
+      "note": "Adds the Debug HUD's chunky crop override, unset by default so the flag decides."
+    }
+  ]
+}

@@ -237,6 +237,19 @@ updates the profiler URL. Use `legend=0` to hide it for a clean capture.
 Medium reduces leaf density and Low keeps the original meshes. The styles
 are local previews and do not change the default garden or any remote flags.
 
+#### Comparing chunky crops
+
+The Garden flag `enableGardenChunkyPlants` (default **Off**) turns on the
+chunky crop prototype in raised beds, direction B of the plant style
+mock-up: fewer, bigger, smooth leaves that cup and droop, and round-capped
+stems. Change it in
+`/debug/flags`, or flip **Chunky crops** in the expanded Debug HUD under
+Scene for the current runtime only. The profiler uses its own `chunky=1`
+opt-in. Zoom in until crops switch from cards to 3D:
+
+- `/debug/profile/game?mode=details&profile=plant-heavy&quality=high&date=2026-06-15&zoom=420&controls=1&debugHud=1&legend=0`
+- `/debug/profile/game?mode=details&profile=plant-heavy&quality=high&date=2026-06-15&zoom=420&controls=1&debugHud=1&legend=0&chunky=1`
+
 #### Garden flags managed in Vercel
 
 Before shipping a Garden flag that uses `vercelAdapter`, register its exact key

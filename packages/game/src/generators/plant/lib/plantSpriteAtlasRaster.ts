@@ -223,7 +223,13 @@ export function bakePlantSprite(request: PlantSpriteBake) {
             Math.max(segment.endRadius, 0.04),
         );
     }
-    const leaf = getPlantLeafGeometry(definition.leaf.type, 'full');
+    // Chunky leaves grow out from their node instead of centring on it, so
+    // a card of a chunky plant must draw them too to keep its silhouette.
+    const leaf = getPlantLeafGeometry(
+        definition.leaf.type,
+        'full',
+        definition.style,
+    );
     for (const [index, matrix] of data.leaves.entries()) {
         project(leaf, matrix, data.leafColors[index]);
     }

@@ -658,6 +658,9 @@ export type GameState = {
         feature: TerrainFeature,
         enabled: boolean | undefined,
     ) => void;
+    /** Chunky crops from the debug HUD; `undefined` follows the flag. */
+    chunkyPlantsDebugOverride: boolean | undefined;
+    setChunkyPlantsDebugOverride: (enabled: boolean | undefined) => void;
     modelLodDebugVisible: boolean;
     setModelLodDebugVisible: (visible: boolean) => void;
     wireframeDebugVisible: boolean;
@@ -1435,6 +1438,9 @@ export function createGameState({
                     [feature]: enabled,
                 },
             })),
+        chunkyPlantsDebugOverride: undefined,
+        setChunkyPlantsDebugOverride: (chunkyPlantsDebugOverride) =>
+            set({ chunkyPlantsDebugOverride }),
         modelLodDebugVisible: false,
         setModelLodDebugVisible: (modelLodDebugVisible) =>
             set({ modelLodDebugVisible }),

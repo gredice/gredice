@@ -63,6 +63,7 @@ import {
     useFoliageDetails,
 } from '../FoliageDetails';
 import { useGameFlags } from '../GameFlagsContext';
+import { usePlantStyle } from '../generators/plant/hooks/usePlantStyle';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useLiveTime } from '../hooks/useLiveTime';
@@ -512,6 +513,10 @@ export function DebugHud({
     const wireframeDebugVisible = useGameState((s) => s.wireframeDebugVisible);
     const setWireframeDebugVisible = useGameState(
         (s) => s.setWireframeDebugVisible,
+    );
+    const chunkyPlants = usePlantStyle() === 'chunky';
+    const setChunkyPlantsDebugOverride = useGameState(
+        (s) => s.setChunkyPlantsDebugOverride,
     );
     const animalPathfindingDebugVisible = useGameState(
         (s) => s.animalPathfindingDebugVisible,
@@ -1385,6 +1390,28 @@ export function DebugHud({
                                     aria-label="Wireframe view"
                                     checked={wireframeDebugVisible}
                                     onCheckedChange={setWireframeDebugVisible}
+                                    size="sm"
+                                />
+                            </div>
+                            <div className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-card/60 px-2 py-1.5">
+                                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs">
+                                    <Sprout className="size-3.5 shrink-0 text-muted-foreground" />
+                                    <span className="truncate">
+                                        Chunky crops
+                                    </span>
+                                </span>
+                                <Switch
+                                    aria-label="Chunky crops"
+                                    checked={chunkyPlants}
+                                    onCheckedChange={(enabled) =>
+                                        setChunkyPlantsDebugOverride(
+                                            enabled ===
+                                                (flags.enableGardenChunkyPlantsFlag ??
+                                                    false)
+                                                ? undefined
+                                                : enabled,
+                                        )
+                                    }
                                     size="sm"
                                 />
                             </div>
