@@ -87,9 +87,11 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
         ]),
         ['garden:public-sitemap:v1'],
     ],
+    [publicReadDependencies(['gardens']), ['garden:public-ids:v1']],
     [
         publicReadDependencies(cards),
         [
+            'garden:public-card-index:v1',
             /^garden:public-card:v1:[1-9]\d*$/u,
             // Only the unfiltered first page or full public list.
             /^garden:public-cards:v1:\[(?:null|[1-9]\d*),null,null,null\]$/u,
