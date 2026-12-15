@@ -7,6 +7,7 @@ import { useContext } from 'react';
 import { DoubleSide } from 'three';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
@@ -44,7 +45,7 @@ function WinterColdFrame({
     rotation,
     weatherDisabled,
 }: EntityInstanceProps) {
-    const { nodes } = useGameGLTF('WinterColdFrame');
+    const { nodes } = usePlantModel('WinterColdFrame');
     const height = useStackHeight(stack, block);
     const [turn] = useAnimatedEntityRotation(rotation);
     const disabled = useGameState(

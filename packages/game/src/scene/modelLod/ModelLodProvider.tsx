@@ -12,7 +12,7 @@ import {
 } from 'react';
 import {
     foliageDetail,
-    foliageFeatures,
+    pineDetail,
     useFoliageDetails,
 } from '../../FoliageDetails';
 import { useCameraFrame } from '../../spatial/useCameraFrame';
@@ -90,9 +90,10 @@ export function ModelLodProvider({
     );
     // A live swap at the same camera and LOD still replaces shadow casters.
     const { settings } = useFoliageDetails();
-    const foliageKey = foliageFeatures
-        .map((key) => (settings[key] ? foliageDetail(detailScale) : 0))
-        .join('/');
+    const foliageKey = [
+        settings.trees ? pineDetail(detailScale) : 0,
+        settings.plants ? foliageDetail(detailScale) : 0,
+    ].join('/');
     const lastFoliage = useRef(foliageKey);
     useLayoutEffect(() => {
         if (lastFoliage.current === foliageKey) return;

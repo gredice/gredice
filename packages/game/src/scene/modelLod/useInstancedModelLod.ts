@@ -29,6 +29,7 @@ import {
     getModelLodRadius,
     getProceduralModelLod,
     type ModelLodLevel,
+    modelOverviewThreshold,
     projectedModelDiameter,
     selectModelLod,
 } from './modelLod';
@@ -172,6 +173,7 @@ export function useInstancedModelLod(
         let lastFrame: CameraFrame | undefined;
         let lastVersion = -1;
         let lastOrthoDiameter: number | undefined;
+        let lastThreshold: number | undefined;
         const bounds = new Sphere(undefined, radius);
         let lastDetail = -1;
         let progress: { value: number } | undefined;
@@ -272,10 +274,17 @@ export function useInstancedModelLod(
                     frame.zoom > 0
                         ? projectedModelDiameter(frame, origin, radius)
                         : undefined;
+                const threshold = modelOverviewThreshold(
+                    source,
+                    frame,
+                    detail.current,
+                );
                 const unchangedOverview =
                     orthoDiameter !== undefined &&
                     orthoDiameter === lastOrthoDiameter &&
+                    threshold === lastThreshold &&
                     detail.current === lastDetail;
+                lastThreshold = threshold;
                 lastFrame = frame;
                 lastVersion = frame.version;
                 lastOrthoDiameter = orthoDiameter;
@@ -286,16 +295,20 @@ export function useInstancedModelLod(
                 // Avatar views use the depth of each visible placement.
                 const positions =
                     orthoDiameter === undefined ? worldCenters() : undefined;
+                function overview(diameter: number, from: ModelLodLevel) {
+                    return selectModelLod(
+                        diameter,
+                        detail.current,
+                        from,
+                        threshold,
+                    );
+                }
                 function select(
                     instance: EntityBlockInstance,
                     from: ModelLodLevel,
                 ) {
                     if (orthoDiameter !== undefined)
-                        return selectModelLod(
-                            orthoDiameter,
-                            detail.current,
-                            from,
-                        );
+                        return overview(orthoDiameter, from);
                     const center = positions?.get(instance);
                     if (!center) return from;
                     bounds.center.copy(center);
@@ -316,17 +329,9 @@ export function useInstancedModelLod(
                         return groups
                             ? groups.some(
                                   ({ to }) =>
-                                      selectModelLod(
-                                          orthoDiameter,
-                                          detail.current,
-                                          to,
-                                      ) !== to,
+                                      overview(orthoDiameter, to) !== to,
                               )
-                            : selectModelLod(
-                                  orthoDiameter,
-                                  detail.current,
-                                  0,
-                              ) !== 0 &&
+                            : overview(orthoDiameter, 0) !== 0 &&
                                   chunks.some(
                                       (chunk) => chunk.instances.length > 0,
                                   );

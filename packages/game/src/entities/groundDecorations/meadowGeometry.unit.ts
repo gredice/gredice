@@ -34,6 +34,27 @@ function tiles(...stacks: GardenStack[]) {
     return [...meadowChunks(stacks, blocks, null, verges).values()].flat();
 }
 
+test('both grass profiles keep buried roots and shorter tips in the same tuft', () => {
+    const { geometry } = createMeadowGeometry(tiles(stack(0, 0)), 42);
+    const position = geometry.getAttribute('position');
+    let first = 0;
+    for (const [size, height] of [
+        [3, 1.15],
+        [5, 1.23],
+    ]) {
+        for (const blade of [0.109, 0.09, 0.132]) {
+            assert.ok(position.getY(first) < 0);
+            assert.ok(
+                Math.abs(position.getY(first + size - 1) - blade * height) <
+                    1e-6,
+            );
+            first += size;
+        }
+    }
+    assert.equal(first, position.count);
+    geometry.dispose();
+});
+
 test('grass roots sit on the rendered crest in all four directions, including tapered ends', () => {
     const ray = new Raycaster(undefined, new Vector3(0, -1, 0));
     for (const [turn, side] of sideOffsets.entries()) {

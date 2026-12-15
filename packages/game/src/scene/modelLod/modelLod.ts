@@ -23,11 +23,28 @@ export type ModelLodLevel = 0 | 1 | 2;
 const nearPixels = 200;
 const mediumPixels = 80;
 const hysteresis = 0.12;
+const crowns = new WeakSet<BufferGeometry>();
+
+// Leaf clusters cover one tile. On a phone the overview can keep their
+// folded silhouettes through a small pinch, even at High. Use CSS pixels
+// for this boundary only. Close-ups and perspective retain their full detail.
+export function modelOverviewThreshold(
+    source: BufferGeometry,
+    frame: CameraFrame,
+    detailScale: number,
+) {
+    if (!crowns.has(source) || !frame.zoom) return mediumPixels;
+    const shortEdge = Math.min(frame.viewport.width, frame.viewport.height);
+    return shortEdge > 0 && shortEdge <= 640
+        ? Math.max(mediumPixels, 128 * detailScale)
+        : mediumPixels;
+}
 
 export function selectModelLod(
     pixelDiameter: number,
     detailScale: number,
     current?: ModelLodLevel,
+    overviewThreshold = mediumPixels,
 ): ModelLodLevel {
     const pixels = pixelDiameter * detailScale;
     const near =
@@ -36,8 +53,9 @@ export function selectModelLod(
             : nearPixels * (current === 0 ? 1 - hysteresis : 1 + hysteresis);
     const medium =
         current === undefined
-            ? mediumPixels
-            : mediumPixels * (current === 2 ? 1 + hysteresis : 1 - hysteresis);
+            ? overviewThreshold
+            : overviewThreshold *
+              (current === 2 ? 1 + hysteresis : 1 - hysteresis);
     if (pixels >= near) return 0;
     return pixels >= medium ? 1 : 2;
 }
@@ -78,7 +96,9 @@ export function registerProceduralModelLod(
     source: BufferGeometry,
     radius: number,
     topology: () => ModelLodTopology,
+    kind: 'crown' | 'default' = 'default',
 ) {
+    if (kind === 'crown') crowns.add(source);
     sourceRadii.set(source, radius);
     proceduralTopologies.set(source, topology);
 }

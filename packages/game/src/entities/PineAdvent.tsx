@@ -6,7 +6,9 @@ import {
     useAdventCalendar,
     useAdventCalendar2025,
 } from '../hooks/useAdventCalendar';
+import { usePineModel } from '../hooks/usePineModel';
 import { useAdventDateSimulation } from '../hud/AdventDateSimulationProvider';
+import { adventPineRadius } from '../scene/foliageClusters';
 import { animated } from '../scene/sceneSpring';
 import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { SnowOverlay } from '../snow/SnowOverlay';
@@ -18,7 +20,6 @@ import {
     getAdventGiftHistory,
 } from '../utils/adventGiftHistory';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { PineAdventStar } from './PineAdventStar';
 import { resolvePineAdventSnowOverride } from './pineAdventSnow';
@@ -96,6 +97,17 @@ const TREE_TIERS = [
     { bottomY: 0.85, topY: 1.68, baseRadius: 2.88, topRadius: 0 }, // top tier
 ];
 
+function decorationRadius(y: number, clustered: boolean) {
+    // Undo the ornament pivot offset and the pine model's horizontal scale.
+    if (clustered) return adventPineRadius(y - 0.6) / 0.09;
+    for (const tier of TREE_TIERS) {
+        if (y < tier.bottomY || y > tier.topY) continue;
+        const t = (y - tier.bottomY) / (tier.topY - tier.bottomY);
+        return tier.baseRadius + (tier.topRadius - tier.baseRadius) * t;
+    }
+    return DEFAULT_RADIUS;
+}
+
 /**
  * Generate decoration positions on a cone-shaped tree
  * Positions are distributed in a spiral pattern from bottom to top
@@ -104,6 +116,7 @@ const TREE_TIERS = [
 function generateDecorationPositions(
     count: number,
     colors: string[],
+    clustered: boolean,
 ): DecorationPosition[] {
     const positions: DecorationPosition[] = [];
 
@@ -116,17 +129,7 @@ function generateDecorationPositions(
         const t = (i + 0.5) / count;
         const y = TREE_BASE_Y + t * totalHeight;
 
-        // Find which tier this decoration belongs to
-        let radius = DEFAULT_RADIUS;
-        for (const tier of TREE_TIERS) {
-            if (y >= tier.bottomY && y <= tier.topY) {
-                const tierT = (y - tier.bottomY) / (tier.topY - tier.bottomY);
-                radius =
-                    tier.baseRadius +
-                    (tier.topRadius - tier.baseRadius) * tierT;
-                break;
-            }
-        }
+        const radius = decorationRadius(y, clustered);
 
         // Spiral around the tree using golden angle
         const angle = i * goldenAngle * SPIRAL_MULTIPLIER;
@@ -153,7 +156,10 @@ function generateDecorationPositions(
  * Spirals in OPPOSITE direction from ball decorations for visual contrast
  * Lights are placed slightly outside the tree surface to remain visible
  */
-function generateStringLightPositions(count: number): StringLightPosition[] {
+function generateStringLightPositions(
+    count: number,
+    clustered: boolean,
+): StringLightPosition[] {
     const positions: StringLightPosition[] = [];
 
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -165,19 +171,7 @@ function generateStringLightPositions(count: number): StringLightPosition[] {
         const t = (i + 0.5) / count;
         const y = TREE_BASE_Y + t * totalHeight;
 
-        let radius = DEFAULT_RADIUS;
-        for (const tier of TREE_TIERS) {
-            if (y >= tier.bottomY && y <= tier.topY) {
-                const tierT = (y - tier.bottomY) / (tier.topY - tier.bottomY);
-                radius =
-                    tier.baseRadius +
-                    (tier.topRadius - tier.baseRadius) * tierT;
-                break;
-            }
-        }
-
-        // Apply surface offset to keep lights on the outside of the tree
-        radius = radius * surfaceOffset;
+        const radius = decorationRadius(y, clustered) * surfaceOffset;
 
         // NEGATIVE angle for opposite spiral direction
         const angle = -(i * goldenAngle * SPIRAL_MULTIPLIER);
@@ -347,7 +341,7 @@ export function PineAdvent({
     rotation,
     variant,
 }: EntityInstanceProps) {
-    const { nodes, materials } = useGameGLTF('Pine');
+    const { geometry, material, clustered } = usePineModel();
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     // Snowed over in winter; in other seasons it follows the lying snow.
@@ -387,14 +381,18 @@ export function PineAdvent({
     // Generate stable decoration positions
     const ballDecorationPositions = useMemo(
         () =>
-            generateDecorationPositions(ballDecorationCount, DECORATION_COLORS),
-        [ballDecorationCount],
+            generateDecorationPositions(
+                ballDecorationCount,
+                DECORATION_COLORS,
+                clustered,
+            ),
+        [ballDecorationCount, clustered],
     );
 
     // Generate stable string light positions
     const stringLightPositions = useMemo(
-        () => generateStringLightPositions(stringLightCount),
-        [stringLightCount],
+        () => generateStringLightPositions(stringLightCount, clustered),
+        [stringLightCount, clustered],
     );
 
     return (
@@ -404,13 +402,14 @@ export function PineAdvent({
             scale={[0.09, 1, 0.09]}
         >
             <mesh
+                name="PineAdvent_Crown"
                 castShadow
                 receiveShadow
-                geometry={nodes.Tree_2.geometry}
-                material={materials['Material.ColorPaletteMain']}
+                geometry={geometry}
+                material={material}
             >
                 <SnowOverlay
-                    geometry={nodes.Tree_2.geometry}
+                    geometry={geometry}
                     overrideSnow={snowOverride}
                     {...snowPresets.pine}
                 />

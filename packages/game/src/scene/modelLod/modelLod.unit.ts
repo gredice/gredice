@@ -23,6 +23,7 @@ import {
     deferBedFocusModelLod,
     getModelLodRadius,
     keepAuthoredModelDetail,
+    modelOverviewThreshold,
     projectedModelDiameter,
     registerModelLodSource,
     selectModelLod,
@@ -73,6 +74,37 @@ test('zooming out drops detail earlier while small reversals keep the current ti
     assert.equal(selectModelLod(70, 1, 1), 2);
     assert.equal(selectModelLod(85, 1, 2), 2);
     assert.equal(selectModelLod(90, 1, 2), 1);
+});
+
+test('phone crowns stay in the overview through a pinch and retain close-up detail', () => {
+    const shape = new SphereGeometry(0.35);
+    const crown = createFoliagePreview(shape, 'tree', 'clusters', 'oak', 1);
+    const frame = new CameraFrame();
+    const camera = new OrthographicCamera();
+    for (const scale of [1, 1.4]) {
+        for (const [width, height] of [
+            [360, 800],
+            [844, 390],
+        ]) {
+            frame.update(camera, { width, height });
+            const threshold = modelOverviewThreshold(crown, frame, scale);
+            let level: 0 | 1 | 2 = 0;
+            const levels = [106, 92, 120, 139, 150, 125, 108, 250].map(
+                (size) => {
+                    level = selectModelLod(size, scale, level, threshold);
+                    return level;
+                },
+            );
+            assert.deepEqual(levels, [2, 2, 2, 2, 1, 1, 2, 0]);
+            assert.equal(modelOverviewThreshold(shape, frame, scale), 80);
+        }
+        frame.update(camera, { width: 1366, height: 768 });
+        assert.equal(modelOverviewThreshold(crown, frame, scale), 80);
+        frame.update(new PerspectiveCamera(), viewport);
+        assert.equal(modelOverviewThreshold(crown, frame, scale), 80);
+    }
+    crown.dispose();
+    shape.dispose();
 });
 
 test('model-wide bounds account for different authored node scales and offsets', () => {
@@ -249,11 +281,11 @@ test('foliage casts once during each fade and refreshes the map only on a commit
         camera.updateProjectionMatrix();
         return tracker.update(frame.update(camera, viewport), delta, 1);
     }
-    zoom(1);
+    zoom(1.5);
     const [, middle, far] = await getModelLodGeometries(source);
     for (const [value, expected] of [
-        [1, middle],
-        [0.5, far],
+        [1.5, middle],
+        [1, far],
         [3, source],
     ] as const) {
         const previous = changes.length;
@@ -268,13 +300,13 @@ test('foliage casts once during each fade and refreshes the map only on a commit
         assert.equal(changes.at(-1), expected);
         assert.equal(mesh.children.length, 0);
     }
-    assert.ok(zoom(1));
-    zoom(1, 0.05);
+    assert.ok(zoom(1.5));
+    zoom(1.5, 0.05);
     assert.equal(zoom(3, 0.1), false);
     assert.equal(changes.length, 3);
     mesh.castShadow = false;
-    zoom(1);
-    zoom(1, 0.2);
+    zoom(1.5);
+    zoom(1.5, 0.2);
     assert.equal(mesh.geometry, middle);
     assert.equal(changes.length, 3);
     tracker.dispose();

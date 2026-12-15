@@ -19,6 +19,7 @@ import {
     getModelLodRadius,
     getProceduralModelLod,
     type ModelLodLevel,
+    modelOverviewThreshold,
     projectedModelDiameter,
     selectModelLod,
 } from './modelLod';
@@ -317,7 +318,12 @@ export function trackModelLodGroup(
             bounds.center,
             bounds.radius,
         );
-        part.target = selectModelLod(pixels, detailScale, part.target);
+        part.target = selectModelLod(
+            pixels,
+            detailScale,
+            part.target,
+            modelOverviewThreshold(part.source, frame, detailScale),
+        );
         if (
             part.target === 0 ||
             part.levels ||

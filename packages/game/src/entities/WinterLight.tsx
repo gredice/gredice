@@ -9,6 +9,7 @@ import {
     RepeatWrapping,
     SRGBColorSpace,
 } from 'three';
+import { usePlantModel } from '../hooks/usePlantModel';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { resolveGameQualityProfile } from '../scene/gameQuality';
 import { useSceneFrame } from '../scene/SceneFrameProvider';
@@ -189,7 +190,7 @@ function WinterLamp({
 }: EntityInstanceProps) {
     const name =
         block.name === 'WinterAdventWreath' ? block.name : 'WinterIceLantern';
-    const { nodes } = useGameGLTF(name);
+    const { nodes } = usePlantModel(name);
     const glow = nodes[`${name}_Glow`];
     const height = useStackHeight(stack, block);
     const [turn] = useAnimatedEntityRotation(rotation);
