@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "65b73946dc8b9c759ffc853150631c8d5c8ce623bc5925566a19cace084236f4"
+      "sha256": "244161aea21b44ae44edba4bdd3be7c6fc8dde09f7eedb26dcb6804404a7f85f"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -314,19 +314,19 @@
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
-      "sha256": "ca05be648207b5d414d94bc9b72f5906e8e4650c80e1f3e374e621ec423e3232"
+      "sha256": "cf5c1a89bc1ad34ec36ec5eef0e9000d1e9b8e583ee1a72b3aa901cbf6d29199"
     },
     {
       "path": "packages/game/src/entities/AutumnBlanketBench.tsx",
-      "sha256": "f4d6d78dc81a7ffa38d5a891613e183b3294105389eb247023ff3dfcaf1de354"
+      "sha256": "eb5a6cf4cba0dafa67e2c27e22daaff813882f416b7e0f44aad391af8fbf71bd"
     },
     {
       "path": "packages/game/src/entities/AutumnLeafPile.tsx",
-      "sha256": "3c64eebbf2e1a974dda35bd25a58a27bbd660f4ef34c5010a0aeb7c932ed551f"
+      "sha256": "75c29e9d611c56b5a8283edb872d506614c55b7584a3a8057c7cd079d9046f31"
     },
     {
       "path": "packages/game/src/entities/AutumnShrub.tsx",
-      "sha256": "7fbcbe3262be81eb2074bbc05193b68883678bc05208a8e37ec6aebd87767c2e"
+      "sha256": "d07bf4c02c8e918de12ed58a2921fc228e559aaf24e07961aab0303d0c36aadd"
     },
     {
       "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -358,27 +358,27 @@
     },
     {
       "path": "packages/game/src/entities/FallenLog.tsx",
-      "sha256": "b67a35b47ffbeae494ed4e14f12e78a528a7b2a74d43e6f1fedf700d850ab615"
+      "sha256": "f9464db11d788211e91bf9fccdf0640474738b2a1319e673ea71bf010d6a0896"
     },
     {
       "path": "packages/game/src/entities/GardenScarecrow.tsx",
-      "sha256": "8b68c2adfd45df93ece102a4ed14168226def09c263b9f3dc940e75db35e3403"
+      "sha256": "2dd42c53053c9979b176977b186a578160f0cc3b77b4583716edbd44ea58b2ff"
     },
     {
       "path": "packages/game/src/entities/GardenTeaTable.tsx",
-      "sha256": "8569495c1d0ebb37311a20b0f950859cc90431df0ddece9920a2c5d9e7a59601"
+      "sha256": "281b2854dfa9babb1a150522e5d94b7fa70a8a115a7f0f5fb980d6f10e12619b"
     },
     {
       "path": "packages/game/src/entities/HarvestCrate.tsx",
-      "sha256": "a2a75435a576f07e57649760982860a67473567e0726da659a9a3fde4161bbec"
+      "sha256": "e9e67dd3643a689b63c0db797fd96e4049115a5a73d38440105c07270eaa32b1"
     },
     {
       "path": "packages/game/src/entities/HarvestPumpkin.tsx",
-      "sha256": "02c0f0218c61a3978de93f811d1ef728a0716ab4ae506e526a4f611706d7ee81"
+      "sha256": "a8003892d29d1309dc1b86c4fd7289b1c80449e47769a55ec238c11211d9ac56"
     },
     {
       "path": "packages/game/src/entities/HarvestWheelbarrow.tsx",
-      "sha256": "03ff6f5428ea080ed69cb82df3d871c94b3dcf96bded28a73844ef74acdac51c"
+      "sha256": "a020c67ff65a38f0207084b4d15865c293e82859f3b04fb8bf667935da34b2e3"
     },
     {
       "path": "packages/game/src/entities/helpers/EntityPreviewContext.ts",
@@ -402,7 +402,7 @@
     },
     {
       "path": "packages/game/src/entities/helpers/useAnimatedEntityRotation.ts",
-      "sha256": "98a631d2bcb1a722524379c61cc14a321ff3700f682b0f489762a23a08d4a342"
+      "sha256": "7614ee5b06e298916c0805f2217e08ed69f27a1119802d22d712af7311d2a2e6"
     },
     {
       "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
@@ -414,7 +414,7 @@
     },
     {
       "path": "packages/game/src/entities/LeafRake.tsx",
-      "sha256": "abc5eb5df4cca9a9fe051a4244d060805587e2effc799e641fd5d232aaa80276"
+      "sha256": "fa195d881a660eab57e0fa868b1f2471c63e8a6daa34a1e845eaecc0f9d78a56"
     },
     {
       "path": "packages/game/src/entities/Pine.tsx",
@@ -438,7 +438,7 @@
     },
     {
       "path": "packages/game/src/entities/WoodlandMushrooms.tsx",
-      "sha256": "ce137b2d88bc58835051bd172dbcaadb1c434cdbe58c83bfc8c4628f64a5405f"
+      "sha256": "7d3e6442a95fadd47475b6cdf070f685a422673577ba477bdefad57d90c72d12"
     },
     {
       "path": "packages/game/src/hooks/useAutumnFoliageGeometry.ts",

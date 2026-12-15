@@ -112,10 +112,10 @@ test('database attribution is opt-in and carries only the operation', (t) => {
     recordLiveDatabaseAttempt('direct');
     assert.equal(output.mock.callCount(), 0);
     process.env.STATUS_LIVE_DB_ATTRIBUTION = '1';
-    recordLiveDatabaseAttempt('snapshot');
+    recordLiveDatabaseAttempt('domain');
     assert.deepEqual(output.mock.calls[0].arguments, [
         'status.live.database',
-        { operation: 'snapshot' },
+        { operation: 'domain' },
     ]);
     output.mock.mockImplementation(() => {
         throw new Error('logging unavailable');

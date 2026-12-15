@@ -39,7 +39,7 @@ export async function flushSystemActivity(
             if (stored === null)
                 throw new Error('Activity persistence is unavailable.');
             // Failed/ambiguous commit or ACK leaves the same immutable delivery
-            // queued. PostgreSQL's marker prevents counting a committed retry.
+            // queued. Each store's marker prevents counting a committed retry.
             await buffer.acknowledge(
                 token,
                 batch.deliveries.map(({ id }) => id),

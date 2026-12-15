@@ -1011,6 +1011,9 @@ importers:
 
   apps/status:
     dependencies:
+      '@azure/data-tables':
+        specifier: 13.3.2
+        version: 13.3.2(supports-color@10.2.2)
       '@vercel/oidc':
         specifier: 5.0.0
         version: 5.0.0

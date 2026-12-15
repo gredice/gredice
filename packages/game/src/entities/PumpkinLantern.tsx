@@ -9,7 +9,7 @@ import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { GardenNightLight } from './helpers/GardenNightLight';
 import { PumpkinLightOverrideContext } from './helpers/PumpkinLightOverrideContext';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 /** The glow shows around the carved face, not over the whole pumpkin. */
@@ -39,7 +39,7 @@ export function PumpkinLantern({
             ? nodes.PumpkinLanternSmile_Glow
             : nodes.PumpkinLanternWink_Glow;
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const globalDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -58,7 +58,7 @@ export function PumpkinLantern({
                     : undefined
             }
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {[body, stem].map((node) => (
                 <WeatheredEntityPart

@@ -15,7 +15,7 @@ import {
     groundSurfaceColors,
     useGroundPatchStandardMaterial,
 } from './helpers/groundPatchMaterial';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { RetainedEntitySceneContext } from './retainedEntitySceneContext';
 import { SnowTerrainMesh } from './SnowTerrainMesh';
@@ -171,7 +171,7 @@ export function WinterTerrain({
     const scene = useContext(RetainedEntitySceneContext);
     const preview = useContext(EntityPreviewContext);
     const { data } = useBlockData();
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const height = getStackHeight(data, stack, block);
     const neighbours = preview
         ? empty
@@ -191,7 +191,7 @@ export function WinterTerrain({
         <animated.group
             name={`${name}:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {name === 'WinterCliff' ? (
                 <SnowCliff
@@ -246,7 +246,7 @@ export function WinterTrack({
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const height = getStackHeight(data, stack, block);
     const ramp = name === 'WinterSledTrack_Angle';
     const neighbours = preview
@@ -267,7 +267,7 @@ export function WinterTrack({
         <animated.group
             name={`${name}:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {getWinterPropParts(name, nodes).map(({ node: nodeName }) => {
                 const node = nodes[nodeName];

@@ -12,7 +12,7 @@ import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useRegisterWarmProp } from '../warmProps/WarmPropSources';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 export function ChestnutRoastingCart({
@@ -23,7 +23,7 @@ export function ChestnutRoastingCart({
 }: EntityInstanceProps) {
     const { nodes } = useGameGLTF('ChestnutRoastingCart');
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const globallyDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -46,7 +46,7 @@ export function ChestnutRoastingCart({
             ref={rootRef}
             name={`ChestnutRoastingCart:${block.id}`}
             position={position}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {chestnutRoastingCartEffectAnchors.map((anchor) =>
                 anchor.id === 'steam' ? (

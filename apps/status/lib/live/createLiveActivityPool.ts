@@ -34,6 +34,7 @@ export function createLiveActivityPool(
     const pool = new pg.Pool({
         connectionString: url.toString(),
         max: 2,
+        ...(role === 'read' && { query_timeout: 20_000 }),
         idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 5_000,
     });
@@ -60,7 +61,7 @@ export function createLiveActivityPool(
 // Vercel supplies the request path and time. Count attempts at the DB
 // boundary, so an idle pressure check or cache hit never looks like a wakeup.
 export function recordLiveDatabaseAttempt(
-    operation: 'snapshot' | 'direct' | 'batch' | 'retention',
+    operation: 'domain' | 'system' | 'direct' | 'batch' | 'retention',
 ) {
     if (process.env.STATUS_LIVE_DB_ATTRIBUTION !== '1') return;
     try {

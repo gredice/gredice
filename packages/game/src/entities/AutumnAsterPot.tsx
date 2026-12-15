@@ -4,7 +4,7 @@ import { animated } from '../scene/sceneSpring';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 /** Satin band of GAME_ART.md, as the aster violet role. */
@@ -18,13 +18,13 @@ export function AutumnAsterPot({
     const config = getAutumnAsterPot(block.name);
     const { nodes } = usePlantModel('AutumnAsterPot');
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     if (!config) return null;
     return (
         <animated.group
             name={`AutumnAsterPot:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {[
                 nodes.AutumnAsterPot_Pot,

@@ -1,6 +1,25 @@
 import { configuredActivityBuffer } from './activityBuffer';
-import { MAX_PENDING_DELIVERIES } from './activityDelivery';
+import {
+    type ActivityDelivery,
+    MAX_PENDING_DELIVERIES,
+} from './activityDelivery';
+import { storeAzureBatch } from './azureSystemActivity';
 import { flushSystemActivity } from './flushSystemActivity';
+import { liveStorage } from './liveStorage';
+import { liveTables } from './liveTables';
+import { storeActivityBatch } from './storeSystemActivity';
+
+function batchWriter(storage: ReturnType<typeof liveStorage>) {
+    if (!storage.writeAzure) return storeActivityBatch;
+    const { system } = liveTables('writer');
+    return async (batch: ActivityDelivery[]) => {
+        // Always retry BOTH stores after a partial mirror. A duplicate in the
+        // first tells us nothing about the second. ACK only after both commits.
+        if (storage.writePostgres && !(await storeActivityBatch(batch)))
+            return null;
+        return storeAzureBatch(system, batch);
+    };
+}
 
 export async function handleActivityFlush(
     request: Request,
@@ -14,10 +33,10 @@ export async function handleActivityFlush(
     ) {
         return new Response('Unauthorized', { status: 401, headers });
     }
-    if (process.env.GREDICE_LIVE_INGEST_MODE?.trim() !== 'buffered') {
-        return Response.json({ status: 'disabled' }, { headers });
-    }
     try {
+        const storage = liveStorage();
+        if (!storage.buffered)
+            return Response.json({ status: 'disabled' }, { headers });
         const buffer = configuredActivityBuffer();
         if (!buffer)
             return new Response('Source unavailable', { status: 503, headers });
@@ -35,7 +54,10 @@ export async function handleActivityFlush(
                 );
             }
         }
-        return Response.json(await flushSystemActivity(buffer), { headers });
+        return Response.json(
+            await flushSystemActivity(buffer, batchWriter(storage)),
+            { headers },
+        );
     } catch {
         console.error('Unable to flush status activity buffer.');
         return new Response('Unable to flush activity', {
