@@ -18,8 +18,8 @@ const fixedTriangles = new Map([
     ['AutumnSeedHeads_Foliage', 1200],
     ['WinterHollyPot_Model', 240],
     ['WinterFir_Model', 140],
-    ['WinterSnowdrops_Model', 636],
-    ['WinterWheat_Model', 284],
+    ['WinterSnowdrops_Model', 876],
+    ['WinterWheat_Model', 346],
 ]);
 
 for (const [asset, prefix] of Object.entries(plantLeafParts)) {
@@ -61,6 +61,8 @@ for (const [asset, prefix] of Object.entries(plantLeafParts)) {
                 assert.ok(index);
                 const count = (index.count - fixed) / 24;
                 assert.ok(Number.isInteger(count) && count > 0);
+                if (asset === 'WinterSnowdrops') assert.equal(count, 6 * 2);
+                if (asset === 'WinterWheat') assert.equal(count, 20 + 18 + 14);
                 const { position, normal, color } = geometry.attributes;
                 for (const attribute of [position, normal, color]) {
                     assert.equal(attribute.count, position.count);

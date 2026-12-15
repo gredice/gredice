@@ -360,8 +360,11 @@ export function createPlantFoliage(
             flower(blades, name, points, tint);
         } else if (
             name === 'WinterSnowdrops_Model' &&
-            size.x > 0.08 &&
-            size.y > 0.1
+            // The hooked stems share the leaf tint and start at the same
+            // height. Only the six basal leaves stop below the bells.
+            box.min.y < 0.07 &&
+            box.max.y < 0.28 &&
+            size.y > 0.18
         ) {
             // Leaves grow in pairs at the foot of the arching stalk.
             // Twist them apart so they don't disappear behind the bells.
@@ -385,7 +388,12 @@ export function createPlantFoliage(
                 color: tint,
             });
         } else if (
-            (name === 'WinterWheat_Model' && box.min.y > 0.3) ||
+            // The three rows of blades start above the dish. Keep the
+            // bound sheaf below them and the apple and stalk at the top.
+            (name === 'WinterWheat_Model' &&
+                box.min.y > 0.16 &&
+                size.y > 0.18 &&
+                tint.g > tint.r) ||
             ((name === 'AutumnGrassTuft_Foliage' ||
                 name === 'AutumnSeedHeads_Foliage') &&
                 box.min.y < 0.05 &&
