@@ -1,0 +1,63 @@
+{
+  "recordedAt": "2026-12-15T13:58:36.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the winter snow round. The snow shell on props no longer covers walls or depends on the zoom, and a few props, the aster pots among them, take lighter snow. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-last-items-input-check-2026-12-15.json"
+    },
+    "candidate": {
+      "commit": "c36a8d5710cbb615cdb2f3bca4c6400dc67f95f2",
+      "tree": "60bbe66a934c53112b2ab5ac0939bf0d4bb9ce49",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter last-items check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/entities/AutumnAsterPot.tsx",
+      "previousSha256": "251470f29a374c3eb9684c6ba2bae67130a73c48e516bcf1c77f47981c26cc40",
+      "currentSha256": "ca05be648207b5d414d94bc9b72f5906e8e4650c80e1f3e374e621ec423e3232",
+      "note": "Petals, centres and leaves take the new flower snow: a see-through dusting instead of full cover. Without snow nothing changes."
+    },
+    {
+      "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
+      "previousSha256": "4684dc02b2c2fdcac07435328a39c3d1b2087f6fe840d7a5051d69d05747b0fc",
+      "currentSha256": "983f0292b660fb6df67a0760652755d67b795d4aa12dc0bb419d67731db8bb22",
+      "note": "Type only: a part may say which terrain snow sides its neighbours close. Only the winter cliff does."
+    },
+    {
+      "path": "packages/game/src/snow/SnowOverlay.tsx",
+      "previousSha256": "6c2578ac604c88eb8ccab050cccce6210cb21c645ab7f2bc151a8c330df1ced0",
+      "currentSha256": "ad4194b034f04c1ed4ea60d953e56722d6104a7a054c8ca44da8a2d988c363d5",
+      "note": "Drops the polygon offset and the bounds the shell no longer needs. It draws only while snow lies."
+    },
+    {
+      "path": "packages/game/src/snow/snowPresets.ts",
+      "previousSha256": "04080ffd5ffd096ee4978b407a26b8264f5434b1b32813ecce5e6a25d06a6721",
+      "currentSha256": "2b1d04d61a65e6237722cab7efe1e36e3cf99b25fe26c1e5133f67ee68d2bcb2",
+      "note": "Adds the flower preset in place of the tulip one, and lets mulch settle slowly. Other presets are unchanged."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "464f38e2e4ae36099c82428b61f770c40daf900da549a7550fc09c2f07f19962",
+      "currentSha256": "b2110569726f0bf3a8756f85c311ebd59c789dc9d8b7c6e1bd697501b8bd62ae",
+      "note": "Only the source hashes of the four files above changed in the arrangements that pin them."
+    }
+  ]
+}
