@@ -197,6 +197,26 @@ pnpm --filter @gredice/storage public-cache enable
 Compare matched provider billing windows after activation. Count both Redis
 probes per warm read along with Neon CU-hours and Vercel function execution.
 
+### Public delivery calendar
+
+Production builds can reuse `delivery-slots:v1` for date ranges of up to
+32 days. The key records the first UTC day, the number of whole days covering
+both endpoints (up to 33), mode, location and requested statuses. Only the
+public combinations of scheduled slots with optional closed and archived
+slots qualify. Wider and open-ended pages stay build-specific. Each page
+applies its exact bounds and the PostgreSQL microsecond timestamp and ID
+cursor to the cached rows. Booking still checks the current slot in PostgreSQL.
+
+Both `time_slots` and `pickup_locations` fence this payload. The close and
+archive jobs probe for one eligible row before issuing a fenced update with
+the same predicate. This avoids advancing revisions on idle runs. A concurrent
+change after a positive probe can still cause a conservative invalidation.
+
+Run `pnpm --filter @gredice/storage test:node deliveryCalendarCache.node.spec.ts timeSlotAutomation.node.spec.ts publicReadCacheDeployments.node.spec.ts publicReadCache.node.spec.ts`
+with disposable PostgreSQL and local Redis. Check for zero calendar queries
+on warm reads across production builds and after idle close runs, then a
+refill after a real close or location edit.
+
 ## CI infrastructure isolation
 
 Routine Next.js builds and test shards run through

@@ -241,6 +241,18 @@ async function readTimeSlotsPage(
     },
 ) {
     return storage().query.timeSlots.findMany({
+        // Pin the public v1 payload even if either table gains new columns.
+        columns: {
+            id: true,
+            locationId: true,
+            type: true,
+            startAt: true,
+            endAt: true,
+            closesAt: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+        },
         extras: {
             cursorStartAt:
                 sql<string>`to_char(${timeSlots.startAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
@@ -254,7 +266,22 @@ async function readTimeSlotsPage(
                 : undefined,
         ),
         orderBy: [asc(timeSlots.startAt), asc(timeSlots.id)],
-        with: { location: true },
+        with: {
+            location: {
+                columns: {
+                    id: true,
+                    name: true,
+                    street1: true,
+                    street2: true,
+                    city: true,
+                    postalCode: true,
+                    countryCode: true,
+                    isActive: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+            },
+        },
         limit: page.limit,
     });
 }
@@ -265,12 +292,22 @@ export async function listTimeSlotsPage(
     params: GetTimeSlotsParams,
     page: { limit: number; after?: { id: number; startAt: string } },
 ) {
-    const { fromDate, toDate } = params;
+    const {
+        fromDate,
+        toDate,
+        type,
+        locationId,
+        status = TimeSlotStatuses.SCHEDULED,
+    } = params;
+    const dayMs = 86_400_000;
     const tables = ['time_slots', 'pickup_locations'];
     if (
         !fromDate ||
         !toDate ||
-        toDate.getTime() - fromDate.getTime() > 32 * 86_400_000
+        toDate < fromDate ||
+        toDate.getTime() - fromDate.getTime() > 32 * dayMs ||
+        (locationId !== undefined &&
+            (!Number.isSafeInteger(locationId) || locationId <= 0))
     ) {
         return publicReadCached(
             `delivery-slots-page:${JSON.stringify([params, page])}`,
@@ -278,13 +315,25 @@ export async function listTimeSlotsPage(
             tables,
         );
     }
-    const start = new Date(fromDate);
-    start.setUTCHours(0, 0, 0, 0);
-    const end = new Date(toDate);
-    end.setUTCHours(24, 0, 0, 0);
-    const envelope = { ...params, fromDate: start, toDate: end };
+    const startDay = Math.floor(fromDate.getTime() / dayMs);
+    const endDay = Math.floor(toDate.getTime() / dayMs) + 1;
+    const statuses = Array.isArray(status) ? [...status] : [status];
+    const envelope = {
+        type,
+        locationId,
+        status: statuses,
+        fromDate: new Date(startDay * dayMs),
+        toDate: new Date(endDay * dayMs),
+    };
+    const key = JSON.stringify([
+        startDay,
+        endDay - startDay,
+        type,
+        locationId,
+        statuses,
+    ]);
     const rows = await publicReadCached(
-        `delivery-slots:${JSON.stringify(envelope)}`,
+        `delivery-slots:v1:${key}`,
         () => readTimeSlotsPage(envelope, {}),
         tables,
     );
@@ -347,17 +396,24 @@ export async function archivePastSlots(): Promise<number> {
     yesterday.setDate(yesterday.getDate() - 1);
     yesterday.setHours(23, 59, 59, 999);
 
-    const result = await storage()
+    const past = and(
+        lte(timeSlots.endAt, yesterday),
+        eq(timeSlots.status, TimeSlotStatuses.SCHEDULED),
+    );
+    const db = storage();
+    const [candidate] = await db
+        .select({ id: timeSlots.id })
+        .from(timeSlots)
+        .where(past)
+        .limit(1);
+    if (!candidate) return 0;
+
+    const result = await db
         .update(timeSlots)
         .set({ status: TimeSlotStatuses.ARCHIVED })
-        .where(
-            and(
-                lte(timeSlots.endAt, yesterday),
-                eq(timeSlots.status, TimeSlotStatuses.SCHEDULED),
-            ),
-        )
+        .where(past)
         .returning({ id: timeSlots.id });
 
-    await bustDeliveryRequestsCache();
+    if (result.length) await bustDeliveryRequestsCache();
     return result.length;
 }

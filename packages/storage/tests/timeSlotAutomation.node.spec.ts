@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
+    archivePastSlots,
     autoCloseUpcomingSlots,
     createPickupLocation,
     createTimeSlot,
@@ -168,4 +169,30 @@ test('getTimeSlots can include scheduled and closed slots without archived slots
         },
     });
     assert.notEqual(secondLocation?.id, locationId);
+});
+
+test('archivePastSlots only issues an update when scheduled rows qualify', async (t) => {
+    const db = createTestDb();
+    t.mock.timers.enable({
+        apis: ['Date'],
+        now: new Date('1980-01-02T08:00:00Z'),
+    });
+    const locationId = await createTestLocation();
+    const past = await createScheduledSlot({
+        locationId,
+        startAt: new Date('1980-01-01T08:00:00Z'),
+    });
+    const today = await createScheduledSlot({
+        locationId,
+        startAt: new Date('1980-01-02T04:00:00Z'),
+    });
+    const updates = t.mock.method(db, 'update');
+    assert.equal(await archivePastSlots(), 1);
+    assert.equal((await getTimeSlot(past))?.status, TimeSlotStatuses.ARCHIVED);
+    assert.equal(
+        (await getTimeSlot(today))?.status,
+        TimeSlotStatuses.SCHEDULED,
+    );
+    assert.equal(await archivePastSlots(), 0);
+    assert.equal(updates.mock.callCount(), 1);
 });

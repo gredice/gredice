@@ -71,6 +71,18 @@ test('only compatible production projections share payloads across builds', asyn
     type Projection = [string, readonly string[]];
     const shared: Projection[] = [
         [key, publicCatalogTables],
+        [
+            'delivery-slots:v1:[20802,31,null,null,["scheduled","closed","archived"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,33,"delivery",42,["scheduled"]]',
+            ['pickup_locations', 'time_slots'],
+        ],
+        [
+            'delivery-slots:v1:[20802,1,"pickup",7,["scheduled","archived"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
         [cacheKeys.entityTypeName('plantSort'), publicCatalogTables],
         ['cms:published-slugs:v1', ['cms_pages']],
         ['community-contributors:v2:1024:0', contributors],
@@ -98,6 +110,26 @@ test('only compatible production projections share payloads across builds', asyn
     ];
     const isolated: Projection[] = [
         [key, ['entities']],
+        [
+            'delivery-slots:v1:[20802,33,"delivery",42,["scheduled"]]',
+            ['time_slots'],
+        ],
+        [
+            'delivery-slots:v2:[20802,33,"delivery",42,["scheduled"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,34,"delivery",42,["scheduled"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,1,"pickup",7,["archived"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,1,"pickup",7,["scheduled"],"private"]',
+            ['time_slots', 'pickup_locations'],
+        ],
         [cacheKeys.entityTypeName('unreviewed'), publicCatalogTables],
         ['cms:published-slugs:v2', ['cms_pages']],
         [cacheKeys.cmsPagesList('draft'), ['cms_pages']],
