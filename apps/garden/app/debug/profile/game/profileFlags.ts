@@ -83,7 +83,6 @@ export function resolveGameProfileFlags(
         soil?: string;
         trees?: string;
         plants?: string;
-        sunflower?: string;
         stone?: string;
     } = {},
 ) {
@@ -100,9 +99,6 @@ export function resolveGameProfileFlags(
         }),
         ...(details.plants !== undefined && {
             enableGardenPlantDetailsFlag: details.plants === '1',
-        }),
-        ...(details.sunflower !== undefined && {
-            enableGardenSunflowerDetailsFlag: details.sunflower === '1',
         }),
         enableGardenStoneDetailsFlag: details.stone === '1',
 

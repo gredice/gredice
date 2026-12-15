@@ -197,14 +197,14 @@ gravel and stone beside a meadow. Omit a parameter to start that layer off.
 | Stone & gravel | `enableGardenStoneDetails` | `stone=1` |
 | Trees & shrubs | `enableGardenTreeDetails` | `trees=1` |
 | Plant leaves | `enableGardenPlantDetails` | `plants=1` |
-| Sunflower head | `enableGardenSunflowerDetails` | `sunflower=1` |
 
 For a fixed garden with flowers, trees and a planted bed, open
-`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=125&controls=1&cameraProfile=1&debugHud=1&legend=0&trees=1&plants=1&sunflower=1`.
-Use Medium or High to compare models. Low and constrained quality keep the
-originals. The sunflower head switch also changes the collectible. Plant
-leaves affect decorative plants and 3D crops. Distant crop cards stay the same.
-With the art picker visible, **D · Clusters** opts into all three by default.
+`/debug/profile/game?mode=details&profile=foliage&quality=high&date=2026-06-15&zoom=125&controls=1&cameraProfile=1&debugHud=1&legend=0&trees=1&plants=1`.
+Use Medium or High to compare trees and plant leaves. Low and constrained
+quality keep their original foliage. Planted sunflowers and collectibles
+always use the layered sunflower head with zoom-based detail.
+Plant leaves affect decorative plants and 3D crops. Distant crop cards stay the same.
+With the art picker visible, **D · Clusters** enables both foliage options by default.
 An explicit `0` or `1` in the URL overrides the preset for that layer.
 
 Let the scene settle for a few seconds. Switch one layer and compare live

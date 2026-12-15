@@ -164,13 +164,3 @@ export const enableGardenPlantDetailsFlag = flag<boolean>({
     defaultValue: false,
     options: booleanFlagOptions,
 });
-
-export const enableGardenSunflowerDetailsFlag = flag<boolean>({
-    key: 'enableGardenSunflowerDetails',
-    description: 'Preklopljene latice i sjemenke na glavici suncokreta.',
-    ...(process.env.FLAGS
-        ? { adapter: vercelAdapter }
-        : { decide: () => false }),
-    defaultValue: false,
-    options: booleanFlagOptions,
-});

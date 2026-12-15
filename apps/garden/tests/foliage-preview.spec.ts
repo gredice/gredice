@@ -176,7 +176,7 @@ for (const [date, stage] of [
     });
 }
 
-test('expanded HUD compares foliage, leaves and sunflower heads independently on the same canvas', async ({
+test('expanded HUD compares trees and leaves while keeping the detailed sunflower head', async ({
     page,
 }) => {
     test.setTimeout(75_000);
@@ -221,7 +221,7 @@ test('expanded HUD compares foliage, leaves and sunflower heads independently on
             }
             return null;
         });
-    await expect.poll(head).toBe('original');
+    await expect.poll(head).toBe('detailed');
     await expect.poll(() => foldedLeaves(page)).toBe(true);
     const initial = await camera();
     await expect(page.getByRole('switch')).toHaveCount(0);
@@ -233,14 +233,12 @@ test('expanded HUD compares foliage, leaves and sunflower heads independently on
     const flower = toggle('Sunflower head');
     await expect(leaves).toBeChecked();
     await expect(trees).not.toBeChecked();
-    await expect(flower).not.toBeChecked();
-    await expect(flower).toBeEnabled({ timeout: 10000 });
-    await flower.click();
-    await expect.poll(head).toBe('detailed');
+    await expect(flower).toHaveCount(0);
+    await expect(leaves).toBeEnabled({ timeout: 10000 });
+    await leaves.click();
     await expect(
         page.getByRole('region', { name: 'Last scene FPS' }),
-    ).toContainText('Sunflower head off');
-    await leaves.click();
+    ).toContainText('Plant leaves on');
     await expect.poll(() => foldedLeaves(page)).toBe(false);
     await trees.click();
     await expect(trees).toBeChecked();
@@ -248,9 +246,8 @@ test('expanded HUD compares foliage, leaves and sunflower heads independently on
     await page.getByTitle('Collapse', { exact: true }).first().click();
     await expect(page.getByRole('switch')).toHaveCount(0);
     await expand.click();
-    await expect(flower).toBeChecked();
-    await flower.click();
-    await expect.poll(head).toBe('original');
+    await expect(flower).toHaveCount(0);
+    await expect.poll(head).toBe('detailed');
     await expect(leaves).not.toBeChecked();
     await expect(trees).toBeChecked();
     expect(await camera()).toEqual(initial);
@@ -259,5 +256,6 @@ test('expanded HUD compares foliage, leaves and sunflower heads independently on
     await expand.click({ timeout: 25000 });
     await expect(leaves).toBeChecked();
     await expect(trees).not.toBeChecked();
-    await expect(flower).not.toBeChecked();
+    await expect(flower).toHaveCount(0);
+    await expect.poll(head, { timeout: 25_000 }).toBe('detailed');
 });

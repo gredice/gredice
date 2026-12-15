@@ -324,7 +324,6 @@ const detailLabels = {
     stone: 'Stone & gravel',
     trees: 'Trees & shrubs',
     plants: 'Plant leaves',
-    sunflower: 'Sunflower head',
 } satisfies Record<DetailFeature, string>;
 
 function detailSampleKey(scene: string, settings: DetailSettings) {
@@ -365,8 +364,7 @@ function DetailControls({
                         htmlFor={id + feature}
                         className={cx(
                             'flex items-center justify-between gap-1',
-                            (feature === 'meadow' || feature === 'sunflower') &&
-                                'col-span-2',
+                            feature === 'meadow' && 'col-span-2',
                         )}
                     >
                         {detailLabels[feature]}

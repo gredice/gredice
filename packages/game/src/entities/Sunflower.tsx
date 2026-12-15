@@ -1,7 +1,6 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
-import { usePlantDetail } from '../hooks/useFoliagePreview';
 import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { sunflowerScale } from '../scene/plantFoliage';
@@ -29,26 +28,10 @@ const plantParts = [
     'Sunflower_Leaves_Dark',
 ] satisfies SunflowerNodeName[];
 
-const headParts = [
-    'Sunflower_Calyx',
-    'Sunflower_Petals',
-    'Sunflower_Petals_Shadow',
-    'Sunflower_Center',
-    'Sunflower_Seeds',
-] satisfies SunflowerNodeName[];
-
-// The plant meshes share the base origin. All head meshes share the
-// authored pivot, so the same local geometry also fits a standalone reward.
-function SunflowerParts({
-    nodes,
-    parts,
-}: {
-    nodes: GLTFResult['nodes'];
-    parts: SunflowerNodeName[];
-}) {
+function SunflowerParts({ nodes }: { nodes: GLTFResult['nodes'] }) {
     return (
         <>
-            {parts.map((name) => (
+            {plantParts.map((name) => (
                 <mesh
                     key={name}
                     name={name}
@@ -63,8 +46,6 @@ function SunflowerParts({
 }
 
 function SunflowerHead({ nodes }: { nodes: GLTFResult['nodes'] }) {
-    const detail = usePlantDetail('sunflower');
-    if (!detail) return <SunflowerParts nodes={nodes} parts={headParts} />;
     const head = getSunflowerHead(nodes.Sunflower_Center.geometry);
     return (
         <mesh
@@ -160,7 +141,7 @@ export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
             rotation-y={animatedRotation?.to((_, y) => y)}
             scale={sunflowerScale}
         >
-            <SunflowerParts nodes={nodes} parts={plantParts} />
+            <SunflowerParts nodes={nodes} />
             <group ref={headRef} position={nodes.Sunflower_Center.position}>
                 <SunflowerHead nodes={nodes} />
             </group>

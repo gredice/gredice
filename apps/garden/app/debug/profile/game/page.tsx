@@ -416,7 +416,6 @@ export default async function GameProfilePage({
             soil: firstValue(params.soil),
             trees: firstValue(params.trees),
             plants: firstValue(params.plants),
-            sunflower: firstValue(params.sunflower),
             stone: firstValue(params.stone),
         },
     );

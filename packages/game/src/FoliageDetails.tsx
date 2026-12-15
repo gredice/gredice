@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { type GameFeatureFlags, useGameFlags } from './GameFlagsContext';
 
-export const foliageFeatures = ['trees', 'plants', 'sunflower'] as const;
+export const foliageFeatures = ['trees', 'plants'] as const;
 export type FoliageFeature = (typeof foliageFeatures)[number];
 export type FoliageSettings = Record<FoliageFeature, boolean>;
 
@@ -20,7 +20,6 @@ export function foliageDefaults(flags: GameFeatureFlags): FoliageSettings {
     return {
         trees: flags.enableGardenTreeDetailsFlag ?? clusters,
         plants: flags.enableGardenPlantDetailsFlag ?? clusters,
-        sunflower: flags.enableGardenSunflowerDetailsFlag ?? clusters,
     };
 }
 

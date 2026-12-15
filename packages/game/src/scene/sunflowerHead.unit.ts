@@ -16,24 +16,23 @@ test('plant detail is available on Medium and High and disabled on constrained p
 });
 
 test('plant flags default off and override the comparison preset independently', () => {
-    const off = { trees: false, plants: false, sunflower: false };
+    const off = { trees: false, plants: false };
     assert.deepEqual(foliageDefaults({}), off);
     assert.deepEqual(foliageDefaults({ foliagePreview: 'layers' }), off);
-    assert.deepEqual(
-        foliageDefaults({ enableGardenSunflowerDetailsFlag: true }),
-        { ...off, sunflower: true },
-    );
+    assert.deepEqual(foliageDefaults({ enableGardenTreeDetailsFlag: true }), {
+        ...off,
+        trees: true,
+    });
     assert.deepEqual(foliageDefaults({ foliagePreview: 'clusters' }), {
         trees: true,
         plants: true,
-        sunflower: true,
     });
     assert.deepEqual(
         foliageDefaults({
             foliagePreview: 'clusters',
             enableGardenPlantDetailsFlag: false,
         }),
-        { trees: true, plants: false, sunflower: true },
+        { trees: true, plants: false },
     );
 });
 

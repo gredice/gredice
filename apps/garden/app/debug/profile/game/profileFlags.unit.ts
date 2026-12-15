@@ -136,7 +136,6 @@ describe('resolveGameProfileFlags', () => {
             ['soil', 'enableGardenSoilDetailsFlag'],
             ['trees', 'enableGardenTreeDetailsFlag'],
             ['plants', 'enableGardenPlantDetailsFlag'],
-            ['sunflower', 'enableGardenSunflowerDetailsFlag'],
             ['stone', 'enableGardenStoneDetailsFlag'],
         ]) {
             for (const value of ['0', '1', 'true']) {
