@@ -29,8 +29,10 @@ export type WinterMotion = {
     gaze?: number;
     climb?: boolean;
     dive?: number;
-    // The side of the fox the camera looks from (`foxCurlSide`).
+    // The side of the fox the camera looks from (`foxCurlSide`), and whether
+    // the camera has just cut to another view (`isCameraCut`).
     curl?: number;
+    cut?: boolean;
     stoat?: StoatMotion;
 };
 
@@ -40,16 +42,27 @@ function poseStoatPaw(
     side: number,
     bodyY: number,
 ) {
-    const { legLength, soleForward } = stoatBound;
+    const { legLength, soleForward, soleHalfLength } = stoatBound;
     const sine = Math.sin(paw.yaw);
     const cosine = Math.cos(paw.yaw);
     const pitchSine = Math.sin(paw.pitch);
     const pitchCosine = Math.cos(paw.pitch);
-    const soleZ = soleForward * pitchCosine - legLength * pitchSine;
+    // The paw rolls over the ends of its flat sole, heel down as it lands and
+    // toe down as it pushes off. The end it stands on stays on its print, so
+    // the sole never tips into the ground.
+    const rollForward =
+        Math.sign(pitchSine) * soleHalfLength * (1 - pitchCosine);
+    const rollLift = soleHalfLength * Math.abs(pitchSine);
+    const soleZ =
+        soleForward * pitchCosine - legLength * pitchSine - rollForward;
     leg.rotation.set(paw.pitch, paw.yaw, 0, 'YXZ');
     leg.position.set(
         paw.x + side * cosine - soleZ * sine,
-        paw.lift - bodyY + legLength * pitchCosine + soleForward * pitchSine,
+        paw.lift -
+            bodyY +
+            rollLift +
+            legLength * pitchCosine +
+            soleForward * pitchSine,
         paw.z - side * sine - soleZ * cosine,
     );
 }
@@ -149,6 +162,7 @@ export function createWinterRig(
             dive = 0,
             climb = false,
             curl: curlSide,
+            cut = false,
             stoat: stoatMotion,
         }: WinterMotion,
         breathSeed = 0,
@@ -242,15 +256,16 @@ export function createWinterRig(
                 // white tip bent in under the chin. The head turns back to
                 // it and tips the face up, cheek on the brush: the mask then
                 // shows from that whole side of the fox, and the brush stays
-                // below it. The fox curls to the side the camera looks from.
-                // When the camera moves to its other side it turns over in
-                // its sleep: it lifts its head and swings it across while
-                // the brush sweeps over its back, then settles again.
+                // below it. The fox curls to the side the camera looks from,
+                // and a camera cut finds it there already. When the camera
+                // sweeps to its other side it turns over in its sleep: it
+                // lifts its head and swings it across while the brush sweeps
+                // over its back, then settles again.
                 if (curlSide) foxCurl.side = curlSide;
                 foxCurl.turned = turnFoxCurl(
                     foxCurl.turned,
                     foxCurl.side,
-                    sleep,
+                    cut ? 0 : sleep,
                     t - foxCurl.time,
                 );
                 foxCurl.time = t;

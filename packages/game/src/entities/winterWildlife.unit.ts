@@ -582,7 +582,7 @@ test('a rotated log changes the stoat cover while blocked timber remains out of 
     );
 });
 
-test('a stoat bounds a quarter tile, tucks its soles in flight and plants them at the print anchors', async () => {
+test('a stoat bounds a quarter tile, tucks its soles in flight and rolls them over the print anchors', async () => {
     const home = stack(0, 0, 'Block_Snow', 'WinterStoat');
     const garden = [
         home,
@@ -618,10 +618,17 @@ test('a stoat bounds a quarter tile, tucks its soles in flight and plants them a
     let plantedAtTurn = false;
     let roundedTurn = false;
     let flightFrames = 0;
+    let lowest = 0;
     for (let t = stoatBound.lead; t < end; t += 0.002) {
         const motion = walkWinterAnimal(actor, walk, t);
         rig.pose(t, motion);
         const { stoat } = motion;
+        actor.updateMatrixWorld(true);
+        for (const foot of feet)
+            lowest = Math.min(
+                lowest,
+                new Box3().setFromObject(foot, true).min.y - actor.position.y,
+            );
         if (stoat && !stoat.returning && Math.abs(stoat.distance - 2) < 0.003) {
             assert.ok(actor.position.x > 0.09 && actor.position.z < 1.91);
             roundedTurn = true;
@@ -655,22 +662,42 @@ test('a stoat bounds a quarter tile, tucks its soles in flight and plants them a
                 front,
             );
             const side = (sides[index] * stoatBound.pawSpacing) / 2;
+            // The paw rolls over the heel or the toe of its sole, and that
+            // end stays put on the print.
+            const rolled = Math.sign(pair.pitch) * stoatBound.soleHalfLength;
+            const edge = foot.localToWorld(
+                new Vector3(
+                    0,
+                    -stoatBound.legLength,
+                    stoatBound.soleForward + rolled,
+                ),
+            );
             const contact = new Vector3(
                 print.x + side * Math.cos(print.yaw),
                 print.y,
                 print.z - side * Math.sin(print.yaw),
             );
+            assert.ok(
+                edge.distanceTo(
+                    new Vector3(
+                        contact.x + rolled * Math.sin(print.yaw),
+                        contact.y,
+                        contact.z + rolled * Math.cos(print.yaw),
+                    ),
+                ) < 1e-8,
+            );
             const anchor = anchors[index];
-            assert.ok(sole.distanceTo(contact) < 1e-8);
             if (anchor) {
-                assert.ok(sole.distanceTo(anchor) < 1e-8);
+                assert.ok(contact.distanceTo(anchor) < 1e-8);
                 plantedFrames++;
                 if (!stoat.returning && Math.abs(stoat.distance - 2) < 0.15)
                     plantedAtTurn = true;
             }
-            anchors[index] = sole;
+            anchors[index] = contact;
         });
     }
+    // No part of a paw tips into the ground, landing or pushing off.
+    assert.ok(lowest > -0.001, `lowest paw point ${lowest}`);
     assert.ok(roundedTurn && plantedAtTurn);
     assert.ok(plantedFrames > 100 && flightFrames > 100);
 });

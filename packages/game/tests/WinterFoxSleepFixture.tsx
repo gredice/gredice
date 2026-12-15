@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NuqsAdapter } from 'nuqs/adapters/react';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Vector3 } from 'three';
 import { GameCameraRig } from '../src/controls/GameCameraRig';
 import { EntityFactory } from '../src/entities/EntityFactory';
@@ -44,11 +44,14 @@ const steps = [
 
 // Reports the live fox's pose once per frame: how far its eyes are closed and
 // where its face and brush point, so a capture can wait for a settled sleep.
+// `away` counts the frames since the camera last turned that drew the
+// sleeping fox without its face to the camera.
 function FoxProbe({ onPose }: { onPose: (pose: string) => void }) {
     const { scene, camera } = useThree();
     const head = useMemo(() => new Vector3(), []);
     const nose = useMemo(() => new Vector3(), []);
     const view = useMemo(() => new Vector3(), []);
+    const turn = useRef({ bearing: 0, away: 0 });
     useFrame(() => {
         const skull = scene.getObjectByName('WinterFox_Head');
         const eye = scene.getObjectByName('WinterFox_EyeL');
@@ -60,12 +63,18 @@ function FoxProbe({ onPose }: { onPose: (pose: string) => void }) {
             .sub(head)
             .normalize();
         camera.getWorldDirection(view);
+        const bearing = Math.atan2(-view.x, -view.z);
+        const facing = -nose.dot(view);
+        if (Math.abs(bearing - turn.current.bearing) > 0.1)
+            turn.current = { bearing, away: 0 };
+        if (eye.scale.y < 0.07 && facing < 0.7) turn.current.away++;
         onPose(
             JSON.stringify({
                 eye: Number(eye.scale.y.toFixed(2)),
                 // Positive when the face points at the camera.
-                facing: Number((-nose.dot(view)).toFixed(2)),
-                camera: Number(Math.atan2(-view.x, -view.z).toFixed(2)),
+                facing: Number(facing.toFixed(2)),
+                away: turn.current.away,
+                camera: Number(bearing.toFixed(2)),
                 head: Number(skull.rotation.y.toFixed(2)),
                 tail: Number(tail.rotation.y.toFixed(2)),
             }),

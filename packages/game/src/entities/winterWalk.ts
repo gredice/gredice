@@ -53,6 +53,7 @@ export const stoatBound = {
     pause: 2.2,
     pawSpacing: 0.066,
     soleForward: 0.012,
+    soleHalfLength: 0.0204,
     legLength: 0.083,
     front: 0.045,
     hind: -0.132,

@@ -39,7 +39,7 @@ for (const yaw of [0, 1, 2, 3]) {
     });
 }
 
-test('a sleeping fox turns over without a jump when the camera turns', async ({
+test('a sleeping fox keeps its face to the camera when the camera turns', async ({
     page,
     mount,
 }, info) => {
@@ -48,27 +48,28 @@ test('a sleeping fox turns over without a jump when the camera turns', async ({
     const fixture = await mount(<WinterFoxSleepFixture worldRotation={1} />);
     await expect(fixture).toHaveAttribute('data-pose', asleep);
     await page.waitForTimeout(600);
-    await fixture.update(<WinterFoxSleepFixture worldRotation={2} />);
-    const poses: { head: number; tail: number; facing: number }[] = [];
-    for (let frame = 0; frame < 18; frame++) {
-        poses.push(
-            JSON.parse((await fixture.getAttribute('data-pose')) ?? '{}'),
-        );
-        await fixture.locator('canvas').screenshot({
-            path: info.outputPath(
-                `fox-turn-${String(frame).padStart(2, '0')}.png`,
-            ),
-        });
-        await page.waitForTimeout(50);
-    }
-    console.log('turn', JSON.stringify(poses));
-    await expect(fixture).toHaveAttribute('data-pose', asleep);
-    const settled = JSON.parse(
+    const before = JSON.parse(
         (await fixture.getAttribute('data-pose')) ?? '{}',
     );
-    expect(settled.facing).toBeGreaterThan(0.2);
-    // Mid-turn the head is somewhere between the two curls.
-    expect(poses.some(({ head }) => Math.abs(head) < 1.2)).toBe(true);
+    for (const worldRotation of [2, 3, 4, 5]) {
+        await fixture.update(
+            <WinterFoxSleepFixture worldRotation={worldRotation} />,
+        );
+        await page.waitForTimeout(300);
+        const pose = JSON.parse(
+            (await fixture.getAttribute('data-pose')) ?? '{}',
+        );
+        console.log('turn', worldRotation, JSON.stringify(pose));
+        await fixture.locator('canvas').screenshot({
+            path: info.outputPath(`fox-turn-${worldRotation}.png`),
+        });
+        expect(pose.camera).not.toBe(before.camera);
+        before.camera = pose.camera;
+        expect(pose.facing).toBeGreaterThan(0.7);
+        // The animals pose before the camera moves, so the fox answers a
+        // cut in the next frame.
+        expect(pose.away).toBeLessThanOrEqual(1);
+    }
 });
 
 test('a fox falls asleep to its right with its brush swept over its back', async ({

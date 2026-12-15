@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { Box3, Group, Mesh, Quaternion, Vector3 } from 'three';
+import {
+    Box3,
+    Group,
+    Mesh,
+    OrthographicCamera,
+    Quaternion,
+    Vector3,
+} from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
+    cameraBearing,
     easeFoxCurl,
     foxCurlSide,
     foxCurlTurnSeconds,
+    isCameraCut,
     turnFoxCurl,
 } from './winterFoxCurl';
 import { createWinterRig } from './winterRig';
@@ -22,6 +31,13 @@ function cameraDirection(worldRotation: number) {
         100,
         Math.cos(azimuth) * Math.hypot(100, 100),
     ).normalize();
+}
+
+function gardenCamera(worldRotation: number) {
+    const camera = new OrthographicCamera();
+    camera.position.copy(cameraDirection(worldRotation)).multiplyScalar(100);
+    camera.lookAt(0, 0, 0);
+    return camera;
 }
 
 async function loadFox() {
@@ -82,8 +98,9 @@ test('the fox curls to the side the camera looks from, for every quarter turn an
     // cameras 2 and 3 on its left. Turning the fox turns that with it.
     const facingZero = [-1, -1, 1, 1];
     for (let worldRotation = -6; worldRotation <= 9; worldRotation++) {
+        const bearing = cameraBearing(gardenCamera(worldRotation));
         for (let heading = -5; heading <= 8; heading++) {
-            const side = foxCurlSide(worldRotation, heading * quarter);
+            const side = foxCurlSide(bearing, heading * quarter);
             assert.equal(
                 side,
                 facingZero[(((worldRotation - heading) % 4) + 4) % 4],
@@ -102,12 +119,44 @@ test('the fox curls to the side the camera looks from, for every quarter turn an
         }
     }
     // Dead ahead or dead behind, neither side shows more face.
+    const bearing = cameraBearing(gardenCamera(0));
     const ahead = quarter / 2 + Math.PI;
-    assert.equal(foxCurlSide(0, ahead), 0);
-    assert.equal(foxCurlSide(0, ahead + Math.PI), 0);
-    assert.equal(foxCurlSide(0, ahead + 0.1), 0);
-    assert.equal(foxCurlSide(0, ahead - 0.3), 1);
-    assert.equal(foxCurlSide(0, ahead + 0.3), -1);
+    assert.equal(foxCurlSide(bearing, ahead), 0);
+    assert.equal(foxCurlSide(bearing, ahead + Math.PI), 0);
+    assert.equal(foxCurlSide(bearing, ahead + 0.1), 0);
+    assert.equal(foxCurlSide(bearing, ahead - 0.3), 1);
+    assert.equal(foxCurlSide(bearing, ahead + 0.3), -1);
+    // Nor from straight above, where the camera has no bearing.
+    const above = new OrthographicCamera();
+    above.position.set(0, 100, 0);
+    above.lookAt(0, 0, 0);
+    assert.equal(cameraBearing(above), undefined);
+    assert.equal(foxCurlSide(undefined, 1), 0);
+});
+
+test('a quarter turn of the camera is a cut and a sweep is not', () => {
+    for (let worldRotation = -6; worldRotation <= 9; worldRotation++) {
+        const bearing = cameraBearing(gardenCamera(worldRotation));
+        for (const turn of [-1, 1, 2])
+            assert.ok(
+                isCameraCut(
+                    bearing,
+                    cameraBearing(gardenCamera(worldRotation + turn)),
+                ),
+            );
+        assert.equal(isCameraCut(bearing, bearing), false);
+        // A close-up takes a second to swing round, at any frame rate the
+        // game runs at.
+        assert.equal(
+            isCameraCut(
+                bearing,
+                cameraBearing(gardenCamera(worldRotation + 0.4)),
+            ),
+            false,
+        );
+    }
+    assert.equal(isCameraCut(undefined, 1), false);
+    assert.equal(isCameraCut(1, undefined), false);
 });
 
 test('asleep, the fox shows its face to every camera quarter turn', async () => {
@@ -116,7 +165,10 @@ test('asleep, the fox shows its face to every camera quarter turn', async () => 
         for (let worldRotation = 0; worldRotation < 4; worldRotation++) {
             fox.actor.rotation.y = heading * quarter;
             const camera = cameraDirection(worldRotation);
-            const side = foxCurlSide(worldRotation, fox.actor.rotation.y);
+            const side = foxCurlSide(
+                cameraBearing(gardenCamera(worldRotation)),
+                fox.actor.rotation.y,
+            );
             fox.sleepOn(side);
             const facing = fox.facing(camera);
             assert.ok(
@@ -183,7 +235,25 @@ test('both curls rest the chin on the brush tip, and the right curl mirrors the 
     }
 });
 
-test('a sleeping fox turns over to a camera on its other side without a jump', async () => {
+test('a camera cut to its other side finds the sleeping fox already curled there', async () => {
+    const fox = await loadFox();
+    fox.sleepOn(-1, 1);
+    const settled = [fox.head, fox.tail, fox.tip].map((joint) => ({
+        rotation: joint.quaternion.clone(),
+        position: joint.position.clone(),
+    }));
+    fox.sleepOn(1, 1);
+    fox.rig.pose(1, { rest: 1, curl: -1, cut: true });
+    [fox.head, fox.tail, fox.tip].forEach((joint, index) => {
+        assert.ok(joint.quaternion.equals(settled[index].rotation));
+        assert.ok(joint.position.equals(settled[index].position));
+    });
+    // A cut that looks from dead ahead leaves it on that side.
+    fox.rig.pose(1, { rest: 1, curl: 0, cut: true });
+    assert.ok(fox.head.quaternion.equals(settled[0].rotation));
+});
+
+test('a sleeping fox turns over to a camera that sweeps to its other side without a jump', async () => {
     const fox = await loadFox();
     const joints = [fox.head, fox.tail, fox.tip];
     const previous = joints.map(() => ({
@@ -208,7 +278,7 @@ test('a sleeping fox turns over to a camera on its other side without a jump', a
     fox.sleepOn(1);
     const asleepHeadY = fox.head.position.y;
     remember();
-    // The camera cuts to the fox's right. The first frame barely moves.
+    // The camera passes to the fox's right. The first frame barely moves.
     let time = frame;
     fox.rig.pose(time, { rest: 1, curl: -1 });
     assert.ok(moved() > 0, 'the fox starts to turn');

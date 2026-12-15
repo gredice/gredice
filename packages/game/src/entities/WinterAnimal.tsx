@@ -46,7 +46,7 @@ import {
     owlGaze,
     type WoodpeckerContacts,
 } from './winterFlight';
-import { foxCurlSide } from './winterFoxCurl';
+import { cameraBearing, foxCurlSide, isCameraCut } from './winterFoxCurl';
 import { createWinterRig, type WinterMotion } from './winterRig';
 import {
     isWinterDawn,
@@ -163,6 +163,7 @@ export function WinterAnimalMesh({
     const previousFrame = useRef<number | null>(null);
     const nextReport = useRef(0);
     const gaze = useRef(0);
+    const bearing = useRef<number | undefined>(undefined);
     const modelScale = winterAnimalModelScales[species];
     const breathSeed = idleBreathingSeed(home.x, home.z);
     const paws = useSnowFootsteps('paw');
@@ -200,7 +201,7 @@ export function WinterAnimalMesh({
         animate,
         readTime,
     ]);
-    useFaunaRenderFrame((_, delta) => {
+    useFaunaRenderFrame(({ camera }, delta) => {
         const actor = group.current;
         if (!actor || !visible) return;
         const now = readTime();
@@ -311,8 +312,14 @@ export function WinterAnimalMesh({
             else if (species === 'WinterRobin')
                 motion.moving = actor.position.y > home.y;
         }
-        if (species === 'WinterFox')
-            motion.curl = foxCurlSide(state.worldRotation, actor.rotation.y);
+        if (species === 'WinterFox') {
+            // Read the rendered camera: a reset to a saved view does not
+            // always update `worldRotation`.
+            const from = cameraBearing(camera);
+            motion.curl = foxCurlSide(from, actor.rotation.y);
+            motion.cut = isCameraCut(bearing.current, from);
+            bearing.current = from ?? bearing.current;
+        }
         const appearance = motion.appearance ?? 1;
         actor.scale.setScalar(modelScale * appearance);
         actor.visible &&= appearance > 0;
