@@ -33,6 +33,13 @@ export const canopyDomeSlopeRange = [0.2, 0.6] as const;
 export const grassSettleCm = [0.5, 3.5] as const;
 
 /**
+ * Mulch lets light snow sink between its pieces, so they stay in sight
+ * through the first centimetres and are covered just before the snow turns
+ * opaque (9 cm).
+ */
+export const mulchSettleCm = [0.5, 8.5] as const;
+
+/**
  * The overlay measures a face's slope through the entity's model matrix
  * without the inverse transpose, so on an entity squashed sideways (the
  * Tree is drawn at 0.125 wide, 0.5 tall) a steep face reads as almost flat:
@@ -216,12 +223,18 @@ export const snowPresets = {
         maxThickness: 0.01,
         slopeExponent: 2.6,
         noiseScale: 3,
+        settleCm: mulchSettleCm,
     },
-    tulip: {
-        maxThickness: 0.06,
-        slopeExponent: 1.8,
-        noiseScale: 5,
-        coverageMultiplier: 0.6,
+    /**
+     * Petals and leaves keep their colour (GAME_ART.md "Weather > Snow"):
+     * even the deepest snow leaves only a see-through dusting on them, about
+     * a third of the cover on a flat face.
+     */
+    flower: {
+        maxThickness: 0.008,
+        slopeExponent: 2.4,
+        noiseScale: 2.5,
+        coverageMultiplier: 0.06,
     },
     bushCore: {
         maxThickness: 0.08,

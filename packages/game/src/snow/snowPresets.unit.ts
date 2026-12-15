@@ -5,6 +5,7 @@ import {
     canopyCapSlopeRange,
     canopyDomeSlopeRange,
     grassSettleCm,
+    mulchSettleCm,
     overlaySlopeRangeForScale,
     snowPresets,
     treeBranchUpRange,
@@ -38,9 +39,53 @@ test('the overlay switches to the slope range and grows along normals', () => {
     assert.match(snowOverlayVertexShader, /uniform vec3 uSlopeRange;/);
     assert.match(
         snowOverlayVertexShader,
-        /slopeCoverage = mix\(slopeCoverage, slopeRangeCover, uSlopeRange\.z\)/,
+        /snowShape = mix\(slopeCoverage, slopeRangeCover, uSlopeRange\.z\)/,
     );
-    assert.match(snowOverlayVertexShader, /\(1\.0 - uSlopeRange\.z\)/);
+    assert.match(
+        snowOverlayVertexShader,
+        /transformed \+= normalDir \* displacementAmount;/,
+    );
+});
+
+test('snow lies on faces that look up, never on a wall or an underside', () => {
+    // GAME_ART.md "Weather > Snow". The shell used to cover walls too and
+    // rely on the depth offset to hide that snow, so it broke through as
+    // hard-edged patches that changed with the zoom.
+    const [from, to] = snowCoverRules.lyingSlope;
+    assert.ok(from > 0 && from < to && to < 1);
+    assert.match(
+        snowOverlayVertexShader,
+        /smoothstep\(\s*0\.220,\s*0\.620,\s*facingUp\s*\)/,
+    );
+    // The noise ruffles lying snow and adds none to a bare face.
+    assert.match(
+        snowOverlayFragmentShader,
+        /vNoise \* uNoiseInfluence \* smoothstep\(0\.0, 0\.1, vSnowShape\)/,
+    );
+});
+
+test('flowers keep most of their colour under the deepest snow', () => {
+    const [from, to] = snowCoverRules.ramp;
+    const t = Math.min(
+        1,
+        Math.max(
+            0,
+            (snowPresets.flower.coverageMultiplier - from) / (to - from),
+        ),
+    );
+    const dusting = t * t * (3 - 2 * t);
+    assert.ok(dusting > 0.2 && dusting < 0.4);
+    // It never turns opaque either.
+    assert.ok(
+        snowPresets.flower.coverageMultiplier < snowCoverRules.opaqueFrom,
+    );
+});
+
+test('mulch stays in sight in light snow and is covered before it turns opaque', () => {
+    assert.deepEqual(snowPresets.mulch.settleCm, mulchSettleCm);
+    const range = resolveSnowSettleAmountRange(mulchSettleCm, 1);
+    assert.ok(resolveSnowSettle(4 / lyingSnowFullCoverageCm, range) < 0.5);
+    assert.ok(range[1] < snowCoverRules.opaqueFrom);
 });
 
 test('grass settles more slowly than paths: a light dusting from 2 cm, whole by 3.5 cm', () => {

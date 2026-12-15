@@ -1858,23 +1858,9 @@ function InstancedSnowOverlays({
         () => createSnowOverlayGeometry(geometry),
         [geometry],
     );
-    const bounds = useMemo(() => {
-        if (!overlayGeometry.boundingBox) {
-            overlayGeometry.computeBoundingBox();
-        }
-        const box = overlayGeometry.boundingBox;
-        if (!box) {
-            return snow.bounds;
-        }
-        return {
-            min: [box.min.x, box.min.y, box.min.z] as [number, number, number],
-            max: [box.max.x, box.max.y, box.max.z] as [number, number, number],
-        };
-    }, [overlayGeometry, snow.bounds]);
     const material = useSnowMaterial({
         ...snow,
         instanced: true,
-        bounds: snow.bounds ?? bounds,
         weatherSnow: visible,
     });
     // Without weather snow, only the chunks local snow cover (the magic

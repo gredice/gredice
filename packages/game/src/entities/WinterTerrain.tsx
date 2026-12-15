@@ -61,6 +61,12 @@ function Shore({ mask }: { mask: number }) {
 const cliffOpenSide = 0.03;
 const cliffRockReach = 0.42;
 
+// The cap carries the snow of the tiles beside it, closed on every side by a
+// lip or by the next tile, and the lips carry the same even depth down over the
+// edge. Drifts or a square side would draw a line along it.
+const cliffCapSnow = { ...snowPresets.snowTile, hiddenTerrainSides: 0b1111 };
+const cliffLipSnow = { ...snowPresets.snow, noiseAmplitude: 0 };
+
 function SnowCliff({
     clearance,
     weatherDisabled,
@@ -86,7 +92,7 @@ function SnowCliff({
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
-    const snow = weatherDisabled || disabled ? false : snowPresets.snow;
+    const snowLies = !(weatherDisabled || disabled);
     const snowMinCoverage = useContext(GroundSnowMinCoverageContext);
     // The rock stands back under the snow on an open side, behind the
     // icicles, and runs on to the tile edge where the cliff continues, so
@@ -108,7 +114,7 @@ function SnowCliff({
                             key={node}
                             node={nodes[node]}
                             material={nodes[node].material}
-                            snow={snow && lying}
+                            snow={snowLies && lying}
                             snowMinCoverage={snowMinCoverage}
                         />
                     ),
@@ -117,7 +123,7 @@ function SnowCliff({
             <WeatheredEntityPart
                 node={nodes.WinterCliff_Cap}
                 material={cap}
-                snow={snow}
+                snow={snowLies && cliffCapSnow}
                 snowMinCoverage={snowMinCoverage}
             />
             {cliffSides.map((side) => {
@@ -128,7 +134,7 @@ function SnowCliff({
                         <WeatheredEntityPart
                             node={nodes.WinterCliff_Lip}
                             material={cap}
-                            snow={snow}
+                            snow={snowLies && cliffLipSnow}
                             snowMinCoverage={snowMinCoverage}
                         />
                         {scale > 0 && (

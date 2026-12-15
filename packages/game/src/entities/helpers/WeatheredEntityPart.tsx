@@ -1,7 +1,11 @@
 import { type ReactNode, useContext, useLayoutEffect, useRef } from 'react';
 import type { Material, Mesh } from 'three';
 import { RainWetOverlay } from '../../rain/RainWetOverlay';
-import { type SnowMaterialOptions, SnowOverlay } from '../../snow/SnowOverlay';
+import {
+    type SnowMaterialOptions,
+    SnowOverlay,
+    type SnowOverlayProps,
+} from '../../snow/SnowOverlay';
 import { EntityPreviewContext } from './EntityPreviewContext';
 
 type RainOptions = {
@@ -30,7 +34,9 @@ export function WeatheredEntityPart({
     node: Mesh;
     rain?: RainOptions | false;
     receiveShadow?: boolean;
-    snow?: SnowMaterialOptions | false;
+    snow?:
+        | (SnowMaterialOptions & Pick<SnowOverlayProps, 'hiddenTerrainSides'>)
+        | false;
     /**
      * The weather's snow cover below which no snow lies on the part, however
      * readily its own snow settles. Ground pieces take the cutoff of the snow
