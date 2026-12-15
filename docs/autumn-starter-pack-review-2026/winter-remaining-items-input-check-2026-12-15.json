@@ -4,11 +4,11 @@
   "sources": {
     "base": {
       "archive": "docs/autumn-arrangements-2026",
-      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-open-items-input-check-2026-12-14.json"
+      "lastCheck": "docs/autumn-starter-pack-review-2026/chunky-crops-input-check-2026-12-15.json"
     },
     "candidate": {
-      "commit": "40ca277dc53597196cbf772254831b7f04f2796e",
-      "tree": "ea125e2663031a0df50ab4738e3dd0a8ba8e1e53",
+      "commit": "ed7d05860f173383a0155ce85983f825292cc18d",
+      "tree": "9577d5e6fb33a3c7a0330f4eaa3ef08aa09c1b43",
       "status": ""
     }
   },
@@ -17,7 +17,7 @@
     "engine": "Chromium with SwiftShader on macOS arm64",
     "playwright": "1.62.1",
     "candidateTestsPassed": 6,
-    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter open-items check matched."
+    "method": "Re-capture the candidate, the merge of this round with main after the chunky crop prototype, over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the chunky crops check matched."
   },
   "summary": {
     "imagePairs": 75,
