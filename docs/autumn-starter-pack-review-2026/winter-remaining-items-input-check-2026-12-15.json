@@ -1,14 +1,14 @@
 {
-  "recordedAt": "2026-12-15T00:03:45.000Z",
+  "recordedAt": "2026-12-15T12:24:20.000Z",
   "scope": "Compare the reviewed autumn arrangements after the winter remaining-items round. The scene gains a ground snow coverage context and one scene-wide block face index, and the weather surface material gains an opt-in mode only the winter sled track uses. No arrangement, public preview or publication settings change.",
   "sources": {
     "base": {
       "archive": "docs/autumn-arrangements-2026",
-      "lastCheck": "docs/autumn-starter-pack-review-2026/chunky-crops-input-check-2026-12-15.json"
+      "lastCheck": "docs/autumn-starter-pack-review-2026/garden-foliage-input-check-2026-12-15.json"
     },
     "candidate": {
-      "commit": "ed7d05860f173383a0155ce85983f825292cc18d",
-      "tree": "9577d5e6fb33a3c7a0330f4eaa3ef08aa09c1b43",
+      "commit": "9506f85fd616c28b376a13ea38c86dbc7dea7659",
+      "tree": "95ccf2d06ab0df967321d57e78bc137b6c95dbb6",
       "status": ""
     }
   },
@@ -17,7 +17,7 @@
     "engine": "Chromium with SwiftShader on macOS arm64",
     "playwright": "1.62.1",
     "candidateTestsPassed": 6,
-    "method": "Re-capture the candidate, the merge of this round with main after the chunky crop prototype, over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the chunky crops check matched."
+    "method": "Re-capture the candidate, the merge of this round with main after the garden foliage changes, over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the garden foliage check matched."
   },
   "summary": {
     "imagePairs": 75,
@@ -31,8 +31,8 @@
   "inputs": [
     {
       "path": "packages/game/src/scene/Scene.tsx",
-      "previousSha256": "e2583347f21166343f042744ef005d5321bb0a85418c9f81d385965d0766b43e",
-      "currentSha256": "33686a2ee7a0ce519fbe5d05afd4ca8bd9e54927e0deb402c2edafd4f119a695",
+      "previousSha256": "4975e894cb0c1304e8893cf9a2d72c68f57790c91a1102f44e4342edd3d130bb",
+      "currentSha256": "2264d53a584b8d9f35200bf7cd00a5364ebeefc21709aee49c42d929e73ad48f",
       "note": "Wraps the scene in a ground snow coverage context and one scene-wide block face index. The scene holds one batch, so the index is shared only with individually drawn snow tiles; other blocks cull as before."
     },
     {
@@ -43,8 +43,8 @@
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "previousSha256": "fcaf09fd0045fdda751ab80874e105eaaf51263b537b3d98b71daf75ffe53f9b",
-      "currentSha256": "02516cf4922c3b57b324f92c731f67aa5a2272c660933e33b6526d6134a8e465",
+      "previousSha256": "402b68029b36e29fdf03a7f07d2cdda52ca41310907081de6a5b079bcc1cdb17",
+      "currentSha256": "ff13c94784278ab60e4efa57a23380c34282de79f79bab3fb45bbfd90350884f",
       "note": "Only the source hashes of the two scene files above changed in each arrangement."
     }
   ]
