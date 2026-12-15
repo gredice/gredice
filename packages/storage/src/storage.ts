@@ -18,6 +18,7 @@ import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { Pool as PgPool } from 'pg';
 import WebSocket from 'ws';
 import { publicWriteFence } from './cache/publicReadCache';
+import { standaloneUserUpdate } from './cache/publicUserScopes';
 import {
     fencedPublicMutation,
     publicMutationTables,
@@ -245,13 +246,21 @@ function installDueWorkTransactionSignals(
                             tables,
                             () => execute(...params),
                             parentFence,
+                            standaloneTransactions.has(client)
+                                ? standaloneUserUpdate(args[0], args[5])
+                                : undefined,
                         );
                     }
                     // Use the ordinary transaction wrapper so its Redis fence is
                     // released only after PostgreSQL acknowledges the commit.
-                    return client.transaction((tx) =>
-                        tx._.session.prepareQuery(...args).execute(...params),
-                    );
+                    return client.transaction((tx) => {
+                        // Only this internal transaction can safely narrow the
+                        // table-wide guard grant to a single statement.
+                        standaloneTransactions.add(tx);
+                        return tx._.session
+                            .prepareQuery(...args)
+                            .execute(...params);
+                    });
                 };
             }
             return prepared;
@@ -277,7 +286,7 @@ function installDueWorkTransactionSignals(
                     }
                 }, config);
                 // Nested savepoints are not commits.
-                if (!parentFence) await fence.finish();
+                if (!parentFence) await fence.finish({ value });
                 return value;
             } catch (error) {
                 // Drizzle rethrows the callback error only after the rollback
@@ -289,6 +298,7 @@ function installDueWorkTransactionSignals(
         });
 }
 
+const standaloneTransactions = new WeakSet<StorageDatabase>();
 const publicMutationSessions = new WeakSet<StorageDatabase['_']['session']>();
 const dueWorkTransactionClients = new WeakSet<StorageDatabase>();
 

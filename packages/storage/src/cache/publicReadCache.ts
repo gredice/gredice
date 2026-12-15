@@ -6,9 +6,11 @@ import { installPublicLegacyWriterGuard } from './publicLegacyWriterGuard';
 import { publicReadCacheActivationLock } from './publicReadMaintenance';
 import {
     isSharedPublicProjection,
+    publicProfileId,
     publicReadDependencies,
 } from './publicReadProjections';
 import { trackedPublicTables } from './publicReadTables';
+import { profileBucket, type UserWriteScope } from './publicUserScopes';
 import { redisFailFastClient } from './redisCache';
 import {
     decodeRedisCacheValue,
@@ -75,19 +77,41 @@ function payloadKey(control: string, key: string, deps: string, ttl: number) {
     return `${control}:payload:v${payloadFormat}:${hash}`;
 }
 
-const version = `
+// rev:users remains an opaque, unique revision for legacy readers and
+// aggregates. Scoped revisions carry forward the last broad revision in
+// the same field. A legacy writer replaces it with a fresh UUID, which
+// automatically invalidates every profile, even between two scoped writes.
+const broadRevision = `
+local function broad(revision)
+    return string.match(revision, '^p2:([^:]+):[^:]+$') or revision
+end
+`;
+
+const version =
+    broadRevision +
+    `
 local function version()
     local fields = {'epoch'}
+    local profileIndex, bucket
     for _, t in ipairs(cjson.decode(ARGV[1])) do
+        if string.sub(t, 1, 6) == 'users:' then
+            profileIndex, bucket, t = #fields + 2, string.sub(t, 7), 'users'
+        end
         table.insert(fields, 'pending:' .. t)
         table.insert(fields, 'rev:' .. t)
     end
+    local last = #fields
+    if bucket then table.insert(fields, 'profile:' .. bucket) end
     local values = redis.call('HMGET', KEYS[1], unpack(fields))
     if not values[1] then return nil end
     local revisions = {values[1]}
-    for i = 2, #fields, 2 do
+    for i = 2, last, 2 do
         if values[i] then return false end
-        table.insert(revisions, values[i + 1] or '-')
+        local revision = values[i + 1] or '-'
+        if profileIndex == i + 1 then
+            revision = broad(revision) .. '.' .. (values[last + 1] or '-')
+        end
+        table.insert(revisions, revision)
     end
     return table.concat(revisions, '/')
 end
@@ -145,12 +169,26 @@ export async function publicReadCached<T>(
     const deps = publicReadDependencies(tables);
     const ttl = Math.min(daySeconds, Math.floor(ttlSeconds));
     const payload = payloadKey(control, key, deps, ttl);
+    const profileId = publicProfileId(key, deps);
+    const scopes = profileId
+        ? publicReadDependencies(
+              tables.map((table) =>
+                  table === 'users'
+                      ? `users:${profileBucket(profileId)}`
+                      : table,
+              ),
+          )
+        : deps;
     let revision: string | undefined;
     let witnessRevision: string | undefined;
     try {
         const [result, secondary] = await Promise.all([
-            redis.eval<string[], unknown[]>(probe, [control, payload], [deps]),
-            witness.eval<string[], unknown[]>(probe, [control], [deps]),
+            redis.eval<string[], unknown[]>(
+                probe,
+                [control, payload],
+                [scopes],
+            ),
+            witness.eval<string[], unknown[]>(probe, [control], [scopes]),
         ]);
         if (result[0] === 'paused' && secondary[0] === 'paused')
             return whilePaused();
@@ -191,7 +229,7 @@ export async function publicReadCached<T>(
                     fill,
                     [control, payload],
                     [
-                        deps,
+                        scopes,
                         revision,
                         witnessRevision,
                         JSON.stringify(data),
@@ -215,12 +253,25 @@ if #epochs == 0 then return epochs end
 for _, t in ipairs(cjson.decode(ARGV[1])) do
     if redis.call('HSETNX', KEYS[1], 'writer:' .. t .. ':' .. ARGV[2], 1) == 1 then
         redis.call('HINCRBY', KEYS[1], 'pending:' .. t, 1)
-        redis.call('HSET', KEYS[1], 'rev:' .. t, ARGV[2])
+        -- Standalone user updates keep every reader (including old builds)
+        -- fenced until the affected row count and commit are known.
+        if t ~= 'users' or ARGV[3] ~= 'standalone' then
+            redis.call('HSET', KEYS[1], 'rev:' .. t, ARGV[2])
+        end
     end
 end
 return epochs
 `;
-const finish = `
+const finish =
+    broadRevision +
+    `
+-- Advance both revisions before removing the pending mark. Never restore
+-- a snapshot from begin: intervening writers may have changed either one.
+if ARGV[3] and redis.call('HEXISTS', KEYS[1], 'writer:users:' .. ARGV[2]) == 1 then
+    local previous = redis.call('HGET', KEYS[1], 'rev:users') or '-'
+    redis.call('HSET', KEYS[1], 'rev:users', 'p2:' .. broad(previous) .. ':' .. ARGV[2],
+        'profile:' .. ARGV[3], ARGV[2])
+end
 for _, t in ipairs(cjson.decode(ARGV[1])) do
     if redis.call('HDEL', KEYS[1], 'writer:' .. t .. ':' .. ARGV[2]) == 1 then
         if redis.call('HINCRBY', KEYS[1], 'pending:' .. t, -1) == 0 then
@@ -233,6 +284,7 @@ return 1
 
 export function publicWriteFence() {
     const id = randomUUID();
+    let userBucket: string | undefined;
     const fenced = new Set<string>();
     const pending = new Map<string, Promise<string[]>>();
     async function epochs(tables: string[]) {
@@ -245,11 +297,12 @@ export function publicWriteFence() {
     }
     return {
         epochs,
-        async before(tables: string[]) {
+        async before(tables: string[], userScope?: UserWriteScope) {
             const control = controlKey();
             if (!control) return false;
             const missing = tables.filter((t) => !pending.has(t));
             if (missing.length) {
+                if (userScope) userBucket = userScope.bucket;
                 const marks = stores.map(async (store) => {
                     const redis = client(store);
                     if (!redis) return [];
@@ -257,7 +310,11 @@ export function publicWriteFence() {
                         const epochs = await redis.eval<string[], string[]>(
                             begin,
                             [control],
-                            [JSON.stringify(missing), id],
+                            [
+                                JSON.stringify(missing),
+                                id,
+                                ...(userScope ? ['standalone'] : []),
+                            ],
                         );
                         return epochs;
                     } catch {
@@ -276,8 +333,16 @@ export function publicWriteFence() {
             }
             return (await epochs(tables)).length > 0;
         },
-        async finish() {
+        async finish(commit?: { value: unknown }) {
             if (!fenced.size) return;
+            const result = commit?.value;
+            const zeroRows =
+                userBucket &&
+                typeof result === 'object' &&
+                result !== null &&
+                'rowCount' in result &&
+                result.rowCount === 0;
+            const bucket = commit && !zeroRows ? userBucket : undefined;
             const control = controlKey();
             if (!control) return;
             await Promise.all(
@@ -288,7 +353,11 @@ export function publicWriteFence() {
                         await redis.eval(
                             finish,
                             [control],
-                            [JSON.stringify([...fenced]), id],
+                            [
+                                JSON.stringify([...fenced]),
+                                id,
+                                ...(bucket ? [bucket] : []),
+                            ],
                         );
                     } catch {
                         // Unknown completion of this command cannot make a partial

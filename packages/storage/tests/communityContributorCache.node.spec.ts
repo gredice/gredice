@@ -40,7 +40,7 @@ function enableCache(t: TestContext) {
                 if (state.unavailable && store === 'plants')
                     throw new Error('Unavailable');
                 const tables: string[] = JSON.parse(args[0]);
-                if (args.length === 2) {
+                if (args.length === 2 || args.length === 3) {
                     if (script.includes('HSETNX')) {
                         for (const table of tables)
                             versions.set(table, args[1]);

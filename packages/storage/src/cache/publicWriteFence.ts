@@ -8,6 +8,7 @@ import {
 } from './publicReadCache';
 import { publicReadCacheActivationLock } from './publicReadMaintenance';
 import { trackedPublicTables } from './publicReadTables';
+import type { UserWriteScope } from './publicUserScopes';
 
 type WriteFence = ReturnType<typeof publicWriteFence>;
 
@@ -72,13 +73,14 @@ export async function fencedPublicMutation<T>(
     tables: string[],
     run: () => Promise<T>,
     fence: WriteFence,
+    userScope?: UserWriteScope,
 ) {
     // The generation cannot change between a witnessed fence and the database
     // write. Hold this transaction lock before contacting either Redis store.
     await tx.execute(
         sql`select pg_advisory_xact_lock_shared(${publicReadCacheActivationLock}::bigint)`,
     );
-    if (await fence.before(tables)) {
+    if (await fence.before(tables, userScope)) {
         await markPublicWriteScopes(tx, tables, await fence.epochs(tables));
     } else {
         await allowUnfencedPublicWrite(tx);

@@ -75,7 +75,7 @@ test('only compatible production projections share payloads across builds', asyn
     ];
     type Projection = [string, readonly string[]];
     const userId = 'b8af4fa0-88e1-433c-8e89-4b237b6fa2f2';
-    const profile = `profile:v1:${userId}`;
+    const profile = `profile:v2:${userId}`;
     const leaderboard = 'users:public-leaderboard:v1';
     // Pin the reviewed set independently of future changes to publicProfileTables.
     const reviewedProfileTables = [
@@ -177,17 +177,18 @@ test('only compatible production projections share payloads across builds', asyn
         ['garden:public-cards:v1:[24,null,null,42]', cards],
         ['garden:public-counts:v1:5,42,private', counts],
         ['garden:public-scene:v1:42', publicGardenTables],
-        ['profile:v1:42', publicProfileTables],
-        [`profile:v1:${userId.toUpperCase()}`, publicProfileTables],
+        ['profile:v2:42', publicProfileTables],
+        [`profile:v2:${userId.toUpperCase()}`, publicProfileTables],
         [
-            `profile:v1:${userId.replace('-433c-', '-733c-')}`,
+            `profile:v2:${userId.replace('-433c-', '-733c-')}`,
             publicProfileTables,
         ],
         [
-            `profile:v1:${userId.replace('-8e89-', '-ce89-')}`,
+            `profile:v2:${userId.replace('-8e89-', '-ce89-')}`,
             publicProfileTables,
         ],
-        [`profile:v2:${userId}`, publicProfileTables],
+        [`profile:v1:${userId}`, publicProfileTables],
+        [`profile:v3:${userId}`, publicProfileTables],
         [`${profile}:private`, publicProfileTables],
         ['users:public-leaderboard:v2', publicProfileTables],
         [`${leaderboard}:viewer`, publicProfileTables],

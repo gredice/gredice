@@ -113,7 +113,7 @@ reviewed entries. The [allowlist](../packages/storage/src/cache/publicReadProjec
 matches both a versioned key and its exact set of tracked tables. It covers
 published directory data, published CMS lists and slug indexes, plant statistics,
 applied contributor summaries, selected public garden projections and the public
-user routes. Only `profile:v1:<decoded lowercase UUID>` and
+user routes. Only `profile:v2:<decoded lowercase UUID>` and
 `users:public-leaderboard:v1` share user data with the exact `publicProfileTables`
 dependencies. Both responses are independent of the viewer and keep HTTP
 `no-store`. Private user reads bypass this cache. Bump both keys when changing
@@ -123,6 +123,19 @@ Preview and local reads use separate namespaces even against the same database.
 Build-specific reads without a deployment ID or SHA share only within one
 module instance. All payloads include the effective TTL and sorted dependencies
 in their identity. A hit never extends the original expiry.
+
+Profile v2 checks the last broad users revision and one of 4,096 hashed user
+buckets on each witness. Collisions can only cause extra misses. Standalone
+Drizzle updates by ID to display name or avatar advance the bucket and the
+global users revision for older readers, garden owners, contributors and the
+leaderboard. Recognized private activity, birthday and preference updates,
+confirmed zero-row updates and confirmed rollbacks release the same pre-write
+pending mark without advancing revisions. A missing completion leaves reads
+live. Legacy UUID revisions, raw SQL, explicit transactions, inserts, deletes,
+temporary status and unrecognized updates invalidate broadly. Membership,
+visibility, achievements, previews and all other dependencies still use their
+full table revisions. Keep this scope limited to profiles that read public user
+fields only from the requested user.
 
 1. Keep calling `publicReadCached(key, read, tables, ttlSeconds, whilePaused)`.
    Before adding a key, review the anonymous result, publication filters,
