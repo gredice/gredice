@@ -14,6 +14,7 @@ import {
     createFarm,
     deleteGarden,
     deleteSetting,
+    getCmsPages,
     getPublicGardenSitemapSources,
     getPublicGardensPage,
     getPublishedCmsPageBySlug,
@@ -161,6 +162,7 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         return {
             url: `http://127.0.0.1:${address.port}`,
             state,
+            keyCount: () => command(['DBSIZE']),
             cacheCommandCount() {
                 // Count cache commands including EVAL's subcommands, excluding
                 // redis-cli connection setup and the INFO measurement itself.
@@ -190,6 +192,13 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         startStore('a'),
         startStore('b'),
     ]);
+    const env = process.env;
+    process.env = { ...env, VERCEL_ENV: 'production' };
+    function deploy(build: string) {
+        process.env.VERCEL_GIT_COMMIT_SHA = `commit-${build}`;
+        process.env.VERCEL_DEPLOYMENT_ID = `deploy-${build}`;
+    }
+    deploy('a');
     process.env.GREDICE_TEST_PUBLIC_CACHE = '1';
     process.env.GREDICE_SILO_KV_REST_API_URL = main.url;
     process.env.GREDICE_SILO_KV_REST_API_TOKEN = 'test-only';
@@ -202,7 +211,7 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         try {
             await managePublicReadCache('pause');
         } finally {
-            delete process.env.GREDICE_TEST_PUBLIC_CACHE;
+            process.env = env;
             main.close();
             witness.close();
             await rm(dir, { recursive: true, force: true });
@@ -268,16 +277,17 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     const commandCounts = () =>
         stores.map((store) => store.cacheCommandCount());
     const beforeCold = commandCounts();
-    let originReads = 0;
-    const wideProjection = () =>
-        publicReadCached(
-            'garden-command-count',
-            async () => ++originReads,
-            publicGardenTables,
-        );
-    assert.equal(await wideProjection(), 1);
+    let count = 0;
+    const read = (origin = async () => ++count) =>
+        publicReadCached('garden:featured-ids:v1', origin, publicGardenTables);
+    assert.equal(await read(), 1);
     const afterCold = commandCounts();
-    assert.equal(await wideProjection(), 1);
+    deploy('b');
+    assert.equal(
+        await read(),
+        1,
+        'a compatible build must reuse the warm entry',
+    );
     const afterWarm = commandCounts();
     const cold = afterCold.map((calls, i) => calls - beforeCold[i]);
     const warm = afterWarm.map((calls, i) => calls - afterCold[i]);
@@ -286,42 +296,39 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     t.diagnostic(
         JSON.stringify({
             dependencies: publicGardenTables.length,
+            originReadsAcrossTwoBuilds: count,
             coldCommands: cold,
             warmCommands: warm,
         }),
     );
-    let count = 0;
-    const read = () =>
-        publicReadCached('garden-1-test', async () => ++count, ['gardens']);
-    assert.equal(await read(), 1);
-    assert.equal(await read(), 1);
     // Raw SQL, even a zero-row change, takes its fence before the statement.
     await db.execute(sql`update gardens set is_public = false where false`);
     assert.equal(await read(), 2);
     assert.equal(await read(), 2);
     const started = Promise.withResolvers<void>();
     const resumed = Promise.withResolvers<void>();
-    const fill = publicReadCached('race', async () => {
+    const raced = (origin: () => Promise<string>) =>
+        publicReadCached(
+            'garden:featured-summaries:v1',
+            origin,
+            publicGardenTables,
+        );
+    const fill = raced(async () => {
         started.resolve();
         await resumed.promise;
         return 'old';
-    }, ['gardens']);
+    });
     await started.promise;
+    deploy('a');
     await db.transaction(async (tx) => {
         await tx.execute(sql`update gardens set is_public = false where false`);
-        assert.equal(
-            await publicReadCached('garden-1-test', async () => 99, [
-                'gardens',
-            ]),
-            99,
-        );
+        assert.equal(await read(async () => 99), 99);
     });
     resumed.resolve();
     await fill;
-    assert.equal(
-        await publicReadCached('race', async () => 'new', ['gardens']),
-        'new',
-    );
+    assert.equal(await raced(async () => 'new'), 'new');
+    deploy('b');
+    assert.equal(await raced(async () => 'unexpected miss'), 'new');
     const first = publicWriteFence(),
         second = publicWriteFence();
     await Promise.all([first.before(['gardens']), second.before(['gardens'])]);
@@ -354,6 +361,12 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     for (const failed of [main, witness]) {
         failed.state.unavailable = true;
         const before = count;
+        await assert.rejects(
+            read(async () => {
+                throw new Error('origin failed');
+            }),
+            /origin failed/,
+        );
         await db.execute(sql`update gardens set is_public = false where false`);
         assert.equal(await read(), before + 1);
         failed.state.unavailable = false;
@@ -378,14 +391,16 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     assert.equal(await sitemapContainsGarden(), true);
     const stats = t.mock.method(db._.session, 'prepareQuery');
     assert.equal(await pageContainsGarden(), true);
+    deploy('a');
     assert.equal(await sitemapContainsGarden(), true);
     assert.equal(
         stats.mock.callCount(),
         0,
-        'warm public directory and sitemap must not touch Postgres',
+        'warm directory and cross-build sitemap must not touch Postgres',
     );
     stats.mock.restore();
     await updateGarden({ id: gardenId, isPublic: false });
+    deploy('b');
     assert.equal(await pageContainsGarden(), false);
     assert.equal(await sitemapContainsGarden(), false);
     await updateGarden({ id: gardenId, isPublic: true });
@@ -406,9 +421,16 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         metaTitle: 'Cache smoke',
         metaDescription: 'Public description',
     });
+    const publishedPage = async () =>
+        (await getCmsPages({ state: 'published' })).find(
+            (page) => page.id === pageId,
+        );
+    assert.ok((await publishedPage())?.publishedAt instanceof Date);
     assert.equal((await getPublishedCmsPageBySlug(slug))?.id, pageId);
     const warmCms = t.mock.method(db._.session, 'prepareQuery');
     assert.equal((await getPublishedCmsPageBySlug(slug))?.id, pageId);
+    deploy('a');
+    assert.ok((await publishedPage())?.publishedAt instanceof Date);
     assert.equal(
         warmCms.mock.callCount(),
         0,
@@ -416,7 +438,116 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     );
     warmCms.mock.restore();
     await updateCmsPageState(pageId, 'draft');
+    deploy('b');
+    assert.equal(await publishedPage(), undefined);
     assert.equal(await getPublishedCmsPageBySlug(slug), null);
+
+    await t.test(
+        'unique CMS misses share one index and follow publication changes',
+        async (t) => {
+            const { getCmsPageBySlug, softDeleteCmsPage, updateCmsPage } =
+                await import('@gredice/storage');
+            const suffix = randomUUID();
+            const path = `vodici/${suffix}`;
+            const id = await createCmsPage({
+                slug: path,
+                title: 'Guide',
+                content: JSON.stringify([
+                    { component: 'Heading1', header: 'Guide' },
+                ]),
+                metaTitle: 'Guide',
+                metaDescription: 'Test guide',
+            });
+            const reads = t.mock.method(db._.session, 'prepareQuery');
+            assert.equal(await getPublishedCmsPageBySlug(path), null);
+            assert.equal(
+                reads.mock.callCount(),
+                1,
+                'only the slug projection on cold miss',
+            );
+            const keys = main.keyCount();
+            reads.mock.resetCalls();
+            for (let i = 0; i < 20; i++) {
+                assert.equal(
+                    await getPublishedCmsPageBySlug(`${path}/unknown-${i}`),
+                    null,
+                );
+            }
+            assert.equal(
+                reads.mock.callCount(),
+                0,
+                'unique misses must not touch Postgres',
+            );
+            assert.equal(
+                main.keyCount(),
+                keys,
+                'no Redis key per missing slug',
+            );
+            assert.equal((await getCmsPageBySlug(path))?.state, 'draft');
+
+            await updateCmsPageState(id, 'published');
+            const normalized = ` /Vodiči//${suffix}/ `;
+            assert.equal((await getPublishedCmsPageBySlug(normalized))?.id, id);
+            const renamed = `${path}/unknown-0`;
+            await updateCmsPage({ id, slug: renamed });
+            assert.equal(await getPublishedCmsPageBySlug(path), null);
+            assert.equal((await getPublishedCmsPageBySlug(renamed))?.id, id);
+
+            witness.state.unavailable = true;
+            try {
+                reads.mock.resetCalls();
+                assert.equal(await getPublishedCmsPageBySlug(path), null);
+                assert.ok(
+                    reads.mock.callCount() > 0,
+                    'a lost witness requires a live read',
+                );
+            } finally {
+                witness.state.unavailable = false;
+            }
+            await updateCmsPageState(id, 'draft');
+            reads.mock.mockImplementationOnce(() => {
+                throw new Error('Slug projection unavailable');
+            });
+            await assert.rejects(
+                getPublishedCmsPageBySlug(renamed),
+                /Slug projection unavailable/,
+            );
+            assert.equal(await getPublishedCmsPageBySlug(renamed), null);
+            await softDeleteCmsPage(id);
+            assert.equal(await getPublishedCmsPageBySlug(renamed), null);
+            assert.equal(await getCmsPageBySlug(renamed), undefined);
+        },
+    );
+
+    await t.test(
+        'an oversized CMS index falls back to exact lookups',
+        async (t) => {
+            const prefix = `index-limit-${randomUUID()}-`;
+            await db.execute(sql`
+                insert into cms_pages (slug, title, state, published_at, updated_at)
+                select ${prefix} || i, 'Page', 'published', now(), now()
+                from generate_series(1, 4097) i
+            `);
+            try {
+                assert.equal(await getPublishedCmsPageBySlug(prefix), null);
+                const reads = t.mock.method(db._.session, 'prepareQuery');
+                const last = `${prefix}4097`;
+                assert.equal(
+                    (await getPublishedCmsPageBySlug(last))?.slug,
+                    last,
+                );
+                assert.equal(
+                    reads.mock.callCount(),
+                    1,
+                    'no repeat index scan on overflow',
+                );
+            } finally {
+                await db.execute(
+                    sql`delete from cms_pages where slug like ${`${prefix}%`}`,
+                );
+            }
+        },
+    );
 
     // A worker killed after its pre-write mark leaves a visible pending scope.
     const orphan = publicWriteFence();

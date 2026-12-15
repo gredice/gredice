@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cacheKeys } from '../src/cache/directoriesCached';
+import { publicReadCached } from '../src/cache/publicReadCache';
+import {
+    publicCatalogTables,
+    publicGardenTables,
+    publicProfileTables,
+} from '../src/cache/publicReadTables';
+import { redisFailFastClient } from '../src/cache/redisCache';
+
+// Exercise the real key selection and codec even on runners without redis-server.
+// The integration suite covers the Lua scripts and changing revisions.
+test('only compatible production projections share payloads across builds', async (t) => {
+    const env = process.env;
+    t.after(() => {
+        process.env = env;
+    });
+    process.env = {
+        TEST_ENV: '1',
+        GREDICE_TEST_PUBLIC_CACHE: '1',
+        POSTGRES_URL: 'postgres://fixture-pooler.example.test/catalog',
+        GREDICE_SILO_KV_REST_API_URL: 'http://127.0.0.1:1',
+        GREDICE_SILO_KV_REST_API_TOKEN: 'test-only',
+        PLANTS_SILO_KV_REST_API_URL: 'http://127.0.0.1:2',
+        PLANTS_SILO_KV_REST_API_TOKEN: 'test-only',
+        VERCEL_ENV: 'production',
+        VERCEL_DEPLOYMENT_ID: 'deploy-a',
+        VERCEL_GIT_COMMIT_SHA: 'commit-a',
+    };
+    const primary = redisFailFastClient('gredice', { timeoutMs: 2000 });
+    const witness = redisFailFastClient('plants', { timeoutMs: 2000 });
+    assert.ok(primary && witness);
+    const payloads = new Map<string, unknown>();
+    t.mock.method(witness, 'eval', async () => ['epoch/secondary']);
+    const probes = t.mock.method(
+        primary,
+        'eval',
+        async (_script: string, [, payload]: string[], args: unknown[]) => {
+            if (args.length === 5) {
+                payloads.set(payload, args[3]);
+                return 1;
+            }
+            return payloads.has(payload)
+                ? ['epoch/primary', 'epoch/secondary', payloads.get(payload)]
+                : ['epoch/primary'];
+        },
+    );
+
+    const key = cacheKeys.entityTypeName('plant');
+    const contributors = [
+        'community_edit_requests',
+        'community_edit_request_changes',
+        'users',
+    ];
+    const counts = [
+        'gardens',
+        'raised_beds',
+        'raised_bed_fields',
+        'events:garden',
+    ];
+    const cards = [
+        'gardens',
+        'accounts',
+        'users',
+        'account_users',
+        'account_achievements',
+        'garden_likes',
+        'garden_previews',
+    ];
+    type Projection = [string, readonly string[]];
+    const shared: Projection[] = [
+        [key, publicCatalogTables],
+        [cacheKeys.entityTypeName('plantSort'), publicCatalogTables],
+        ['cms:published-slugs:v1', ['cms_pages']],
+        ['community-contributors:v2:1024:0', contributors],
+        ['community-contributors:v2:32:64', contributors],
+        ['community-contributors:v2:entity:65', contributors],
+        ['garden:public-card:v1:42', cards],
+        ['garden:public-cards:v1:[24,null,null,null]', cards],
+        ['garden:public-counts:v1:5,42', counts],
+        ['garden:featured-ids:v1', [...counts, 'users', 'garden_likes']],
+        ['garden:featured-summaries:v1', [...counts, ...cards]],
+        [
+            'garden:public-sitemap:v1',
+            [
+                'gardens',
+                'garden_blocks',
+                'garden_stacks',
+                'raised_beds',
+                'raised_bed_plantings',
+            ],
+        ],
+        [
+            'statistics:plants:v1',
+            ['entities', 'entity_types', 'events:plant-placements'],
+        ],
+    ];
+    const isolated: Projection[] = [
+        [key, ['entities']],
+        [cacheKeys.entityTypeName('unreviewed'), publicCatalogTables],
+        ['cms:published-slugs:v2', ['cms_pages']],
+        [cacheKeys.cmsPagesList('draft'), ['cms_pages']],
+        ['community-contributors:v2:entity:65:private', contributors],
+        ['community-contributors:v2:16:0', contributors],
+        ['garden:public-card:v1:42', counts],
+        ['garden:public-cards:v1:[24,null,null,42]', cards],
+        ['garden:public-counts:v1:5,42,private', counts],
+        ['garden:public-scene:v1:42', publicGardenTables],
+        ['profile:v1:42', publicProfileTables],
+    ];
+    const load = (
+        value: string,
+        [name, tables]: Projection = [key, publicCatalogTables],
+        ttl?: number,
+    ) => publicReadCached(name, async () => value, tables, ttl);
+    const all = [...shared, ...isolated];
+    for (const [i, projection] of all.entries()) {
+        const value = `original-${i}`;
+        assert.equal(await load(value, projection), value, projection[0]);
+        assert.equal(await load('miss', projection), value, projection[0]);
+    }
+
+    process.env.VERCEL_DEPLOYMENT_ID = 'deploy-b';
+    for (const projection of isolated) {
+        assert.equal(
+            await load('redeployed', projection),
+            'redeployed',
+            projection[0],
+        );
+    }
+    process.env.VERCEL_GIT_COMMIT_SHA = 'commit-b';
+    for (const [i, projection] of shared.entries()) {
+        assert.equal(
+            await load('miss', projection),
+            `original-${i}`,
+            projection[0],
+        );
+    }
+    const original = 'original-0';
+    assert.equal(
+        await load('miss', [
+            key,
+            [...publicCatalogTables.toReversed(), 'entities'],
+        ]),
+        original,
+    );
+    assert.equal(await load('shorter', undefined, 60), 'shorter');
+
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal(await load('preview'), 'preview');
+    process.env.VERCEL_GIT_COMMIT_SHA = 'commit-c';
+    assert.equal(await load('next-preview'), 'next-preview');
+    delete process.env.VERCEL_ENV;
+    assert.equal(await load('local'), 'local');
+    process.env.VERCEL_ENV = 'production';
+    process.env.POSTGRES_URL = 'postgres://fixture.example.test/other';
+    assert.equal(await load('other-database'), 'other-database');
+    process.env.POSTGRES_URL = 'postgres://other.example.test/catalog';
+    assert.equal(await load('other-host'), 'other-host');
+    process.env.POSTGRES_URL = 'postgres://fixture.example.test/catalog';
+    assert.equal(
+        await load('direct'),
+        original,
+        'direct and pooled URLs share one database',
+    );
+
+    delete process.env.VERCEL_DEPLOYMENT_ID;
+    delete process.env.VERCEL_GIT_COMMIT_SHA;
+    assert.equal(await load('unidentified'), 'unidentified');
+    process.env.VERCEL = '1';
+    assert.equal(
+        await load('static'),
+        original,
+        'static production build without Git metadata',
+    );
+
+    const [control, payload] = probes.mock.calls[0].arguments[1];
+    assert.match(control, /^public-read:v2:\{[a-f0-9]{64}\}$/u);
+    assert.ok(payload.startsWith(`${control}:payload:v1:`));
+    // A rollback must miss even when the other format's value could decode.
+    const future = payload.replace(':payload:v1:', ':payload:v2:');
+    payloads.set(future, payloads.get(payload));
+    payloads.delete(payload);
+    assert.equal(await load('rollback'), 'rollback');
+    assert.equal(await load('miss'), 'rollback');
+    assert.ok(payloads.has(future));
+
+    payloads.set(payload, {
+        __grediceCacheEnvelope: 'future',
+        value: 'unsafe',
+    });
+    assert.equal(await load('repaired'), 'repaired');
+    assert.equal(await load('miss'), 'repaired');
+});

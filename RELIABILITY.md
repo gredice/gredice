@@ -65,6 +65,22 @@ Accounts without that history continue through the existing retryable cleanup.
 - Vercel Blob, S3/R2, PostHog, OpenTelemetry, Redis, and external APIs should be called through existing helper packages or app-local wrappers.
 - Network failures should not corrupt local state.
 
+### Public CMS misses
+
+WWW answers `/ads.txt` and `/app-ads.txt` with empty 404s before the CMS.
+Other public paths still support nested and dotted slugs. The directories API
+keeps 404s out of HTTP caches so a newly published slug is visible immediately.
+
+On a published page cache miss, storage checks a single slug index under the
+same `cms_pages` revision as the page. Only a complete index can rule out a
+slug. Above 4,096 entries or 480 KiB of JSON, the cache stores an overflow
+marker and storage uses exact lookups. Authorized draft reads bypass the index.
+
+With local Redis binaries and a disposable PostgreSQL test database, run
+`pnpm --filter @gredice/storage test:node publicReadCache.node.spec.ts`.
+The CMS subtests count prepared queries and Redis keys across unique misses
+and check publication changes, witness loss and overflow.
+
 ### Homepage featured-garden challenge recovery
 
 The WWW homepage keeps its public API request and three-second total budget.
