@@ -1,6 +1,7 @@
 'use client';
 
 import { type PropsWithChildren, useEffect, useRef } from 'react';
+import { FoliageDetailsProvider } from './FoliageDetails';
 import { type GameFeatureFlags, GameFlagsContext } from './GameFlagsContext';
 import type { GameSceneProps } from './GameScene';
 import { GardenSelectionGate } from './GardenSelectionGate';
@@ -119,18 +120,20 @@ export function GameRuntimeProvider({
                 <GameFlagsContext.Provider
                     value={(flags ?? {}) satisfies GameFeatureFlags}
                 >
-                    <AdventDateSimulationProvider>
-                        <GardenSelectionGate
-                            winterMode={winterMode}
-                            disabled={Boolean(
-                                !authenticatedGardenQueriesEnabled ||
-                                    mockGarden ||
-                                    localSandboxStorageKey,
-                            )}
-                        >
-                            {children}
-                        </GardenSelectionGate>
-                    </AdventDateSimulationProvider>
+                    <FoliageDetailsProvider>
+                        <AdventDateSimulationProvider>
+                            <GardenSelectionGate
+                                winterMode={winterMode}
+                                disabled={Boolean(
+                                    !authenticatedGardenQueriesEnabled ||
+                                        mockGarden ||
+                                        localSandboxStorageKey,
+                                )}
+                            >
+                                {children}
+                            </GardenSelectionGate>
+                        </AdventDateSimulationProvider>
+                    </FoliageDetailsProvider>
                 </GameFlagsContext.Provider>
             </LocalHudPreviewContext.Provider>
         </GameStateContext.Provider>

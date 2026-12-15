@@ -30,6 +30,7 @@ export const terrainVergeVariantCount = 4;
 const riseSteps = 1;
 const fallSteps = 2;
 const edgeSteps = 8;
+const crestFraction = 0.35;
 /** Length of the taper at a bank end that meets the island edge. */
 const taperLength = 0.22;
 const cornerSteps = 4;
@@ -53,7 +54,7 @@ function rampHeight(distance: number) {
  */
 function vergeProfile(reach: number): ProfilePoint[] {
     const { inset, rise, tuck } = terrainVergeDimensions;
-    const crest = reach * 0.35;
+    const crest = reach * crestFraction;
     const points: ProfilePoint[] = [];
     for (let step = 0; step <= riseSteps; step++) {
         const distance = inset * (1 - step / riseSteps);
@@ -129,6 +130,28 @@ function taperAmount(along: number, taper: TerrainVergeTaper) {
         ? smoothstep(Math.min(1, (1 - along) / taperLength))
         : 1;
     return Math.min(fromStart, fromEnd);
+}
+
+/** Sample the flat crown of the rendered bank, including its sunken ends.
+ * The mesh interpolates between columns, unlike the continuous reach curve. */
+export function terrainVergeCrest(
+    along: number,
+    variant: number,
+    taper: TerrainVergeTaper,
+) {
+    const column = Math.min(edgeSteps - 1, Math.floor(along * edgeSteps));
+    const a = column / edgeSteps;
+    const b = (column + 1) / edgeSteps;
+    const t = along * edgeSteps - column;
+    const left = taperAmount(a, taper) * (1 - t);
+    const right = taperAmount(b, taper) * t;
+    return {
+        height: terrainVergeDimensions.rise * (left + right),
+        reach:
+            crestFraction *
+            (terrainVergeReach(a, variant) * left +
+                terrainVergeReach(b, variant) * right),
+    };
 }
 
 /** One tile side of bank, with flat ends so a free end is not hollow. */

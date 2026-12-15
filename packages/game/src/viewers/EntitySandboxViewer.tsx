@@ -1,64 +1,20 @@
 'use client';
 
 import { type HTMLAttributes, useMemo } from 'react';
-import { Vector3 } from 'three';
 import { GameSceneDynamic } from '../GameSceneDynamic';
 import { localSandboxBlockNames } from '../localSandboxBlockData';
-import type { Block } from '../types/Block';
-import type { Stack } from '../types/Stack';
+import { EntityGridStreamContext } from '../scene/resources/EntityGridStreamContext';
+import { EntityGridStream } from './entityGridStream';
+import { createEntitySandboxStacks } from './entitySandboxLayout';
 
 const defaultColumns = 9;
+// Leave room for the wider aisles while keeping small tools recognizable.
+const gridCameraZoom = 50;
 
 export const entitySandboxStorageKey = 'gredice.debug.entities.sandbox.v1';
 
 export function getEntitySandboxStorageKey(entityName: string) {
     return `gredice.debug.entity.${encodeURIComponent(entityName)}.sandbox.v1`;
-}
-
-function createEntitySandboxBlock(
-    name: string,
-    index: number,
-    rotation: number,
-    variant?: number,
-): Block {
-    return {
-        id: `entity-sandbox:${name}:${index}`,
-        name,
-        rotation,
-        variant:
-            variant ??
-            (name === 'PineAdvent' ? 100 : name === 'Horse' ? 0 : undefined),
-    };
-}
-
-function createEntitySandboxStacks({
-    blockNames,
-    columns,
-    rotation,
-    variant,
-}: {
-    blockNames: readonly string[];
-    columns: number;
-    rotation: number;
-    variant?: number;
-}): Stack[] {
-    const safeColumns = Math.max(
-        1,
-        Math.min(blockNames.length, Math.floor(columns)),
-    );
-    const rowCount = Math.ceil(blockNames.length / safeColumns);
-    const xOffset = Math.floor(safeColumns / 2);
-    const zOffset = Math.floor(rowCount / 2);
-
-    return blockNames.map((name, index) => {
-        const x = (index % safeColumns) - xOffset;
-        const z = Math.floor(index / safeColumns) - zOffset;
-
-        return {
-            position: new Vector3(x, 0, z),
-            blocks: [createEntitySandboxBlock(name, index, rotation, variant)],
-        };
-    });
 }
 
 export type EntitySandboxViewerProps = HTMLAttributes<HTMLDivElement> & {
@@ -96,6 +52,10 @@ export function EntitySandboxViewer({
             }),
         [blockNames, columns, normalizedRotation, variant],
     );
+    const stream = useMemo(
+        () => (entityName ? null : new EntityGridStream(stacks)),
+        [entityName, stacks],
+    );
     const storageKey =
         localSandboxStorageKey ??
         (entityName
@@ -103,19 +63,22 @@ export function EntitySandboxViewer({
             : entitySandboxStorageKey);
 
     return (
-        <GameSceneDynamic
-            className={className}
-            dayNightCycleDisabled={false}
-            deferDetails={false}
-            flags={{
-                enableDebugHudFlag: debugHud,
-            }}
-            key={storageKey}
-            localSandboxInitialStacks={stacks}
-            localSandboxStorageKey={storageKey}
-            noSound
-            zoom={entityName ? 'normal' : 'far'}
-            {...rest}
-        />
+        <EntityGridStreamContext.Provider value={stream}>
+            <GameSceneDynamic
+                cameraZoom={entityName ? undefined : gridCameraZoom}
+                className={className}
+                dayNightCycleDisabled={false}
+                deferDetails={false}
+                flags={{
+                    enableDebugHudFlag: debugHud,
+                }}
+                key={storageKey}
+                localSandboxInitialStacks={stacks}
+                localSandboxStorageKey={storageKey}
+                noSound
+                zoom={entityName ? 'normal' : 'far'}
+                {...rest}
+            />
+        </EntityGridStreamContext.Provider>
     );
 }

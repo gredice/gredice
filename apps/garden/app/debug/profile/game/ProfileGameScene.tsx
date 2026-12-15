@@ -21,7 +21,17 @@ import {
     resolveGameProfileWeatherTransition,
 } from './profileWeather';
 
+const foliageOptions = [
+    ['current', 'Current'],
+    ['sprigs', 'A · Sprigs'],
+    ['layers', 'B · Layers'],
+    ['lush', 'C · Lush'],
+    ['clusters', 'D · Clusters'],
+] as const;
+
 type ProfileGameSceneProps = Omit<GameSceneProps, 'freezeTime'> & {
+    foliageStyle?: string;
+    showFoliagePicker?: boolean;
     freezeTime?: string;
     gardenSwitchEnabled?: boolean;
     cacheClearanceWitnessMode?: string;
@@ -31,6 +41,8 @@ type ProfileGameSceneProps = Omit<GameSceneProps, 'freezeTime'> & {
 };
 
 export function ProfileGameScene({
+    foliageStyle,
+    showFoliagePicker,
     gardenSwitchEnabled = false,
     cacheClearanceWitnessMode,
     autumnLaunchSize,
@@ -135,10 +147,18 @@ export function ProfileGameScene({
             );
     }, [cacheClearanceWitnessMode]);
 
+    const [style, setStyle] = useState(foliageStyle);
+    const flags = useMemo<GameSceneProps['flags']>(() => {
+        const selected = foliageOptions.find(([value]) => value === style)?.[0];
+        if (selected && selected !== 'current')
+            return { ...gameSceneProps.flags, foliagePreview: selected };
+        return gameSceneProps.flags;
+    }, [gameSceneProps.flags, style]);
     const scene = (
         <GameScene
             key={profileSandboxKey}
             {...gameSceneProps}
+            flags={flags}
             enableGameProfileController={resolveGameProfileControllerEnabled(
                 matrixProfileSize
                     ? true
@@ -160,21 +180,46 @@ export function ProfileGameScene({
             weather={weather}
         />
     );
-    return cacheClearanceWitnessMode ? (
+    return (
         <>
-            <output
-                hidden
-                data-game-profile-cache-weather-witness={JSON.stringify({
-                    mode: cacheClearanceWitnessMode,
-                    cacheEnabled:
-                        gameSceneProps.staticOpaqueSceneCache === true,
-                    ...weatherReceipt,
-                    weather: createGameProfileWeatherWitness(weather),
-                })}
-            />
+            {cacheClearanceWitnessMode && (
+                <output
+                    hidden
+                    data-game-profile-cache-weather-witness={JSON.stringify({
+                        mode: cacheClearanceWitnessMode,
+                        cacheEnabled:
+                            gameSceneProps.staticOpaqueSceneCache === true,
+                        ...weatherReceipt,
+                        weather: createGameProfileWeatherWitness(weather),
+                    })}
+                />
+            )}
             {scene}
+            {showFoliagePicker && (
+                <fieldset
+                    className="absolute inset-x-0 bottom-18 min-[900px]:bottom-5 z-40 mx-auto flex w-fit gap-1 rounded-full bg-white/95 p-1 text-xs font-medium text-stone-700 shadow-lg"
+                    aria-label="Foliage preview"
+                >
+                    {foliageOptions.map(([value, label]) => (
+                        <button
+                            type="button"
+                            key={value}
+                            aria-pressed={
+                                (flags?.foliagePreview ?? 'current') === value
+                            }
+                            className="cursor-pointer whitespace-nowrap rounded-full px-1 py-2.5 text-[11px] min-[360px]:px-1.5 min-[390px]:text-xs min-[450px]:px-3 hover:bg-stone-100 aria-pressed:bg-emerald-800 aria-pressed:text-white"
+                            onClick={() => {
+                                setStyle(value);
+                                const url = new URL(window.location.href);
+                                url.searchParams.set('foliage', value);
+                                window.history.replaceState(null, '', url);
+                            }}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </fieldset>
+            )}
         </>
-    ) : (
-        scene
     );
 }

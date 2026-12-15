@@ -971,6 +971,7 @@ function EntityInstancesGeometryRenderer(
         localTransform,
         stableScale,
         {
+            castShadow,
             enabled:
                 stableChunks.length > 0 &&
                 !renderStableChunksAsMergedGeometry &&

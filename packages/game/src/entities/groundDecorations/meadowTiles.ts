@@ -14,6 +14,7 @@ import {
     terrainBlockSideHeights,
     terrainTopY,
 } from '../terrainRim/terrainShapes';
+import type { TerrainVergePlacement } from '../terrainRim/terrainVergePlacements';
 import { isWaterBlockName } from '../waterBlockNames';
 import { resolveGroundDecorationSurface } from './groundDecorationConfig';
 
@@ -24,6 +25,11 @@ export type MeadowTile = {
     radius: number;
     edges: number;
     lifted: boolean;
+    vergeOnly: boolean;
+    verges: Pick<
+        TerrainVergePlacement,
+        'turn' | 'variant' | 'taperStart' | 'taperEnd'
+    >[];
 };
 
 export function meadowHeight({ top }: MeadowTile, x: number, z: number) {
@@ -31,7 +37,7 @@ export function meadowHeight({ top }: MeadowTile, x: number, z: number) {
 }
 
 function joined(a: MeadowTile, b: MeadowTile, side: number) {
-    if (a.lifted || b.lifted) return false;
+    if (a.lifted || b.lifted || a.vergeOnly || b.vergeOnly) return false;
     const left = terrainBlockSideHeights(a.top, side);
     const right = terrainBlockSideHeights(b.top, side + 2);
     return left.every((h, i) => Math.abs(h - right[3 - i]) < 0.001);
@@ -43,6 +49,7 @@ export function meadowChunks(
     stacks: readonly GardenStack[],
     blockData: BlockData[] | null | undefined,
     targets: ActiveDragPreviewTransform['targets'],
+    verges: readonly TerrainVergePlacement[] = [],
 ) {
     const tiles = new Map<string, MeadowTile>();
     const beds = new Set<string>();
@@ -89,9 +96,31 @@ export function meadowChunks(
                 stackPosition: stack.position,
             }),
         );
-        tiles.set(`${x}|${z}`, { x, z, top, radius, lifted, edges: 0 });
+        tiles.set(`${x}|${z}`, {
+            x,
+            z,
+            top,
+            radius,
+            lifted,
+            edges: 0,
+            verges: [],
+            vergeOnly: false,
+        });
     }
-    for (const key of beds) tiles.delete(key);
+    for (const verge of verges) {
+        if (verge.kind !== 'edge') continue;
+        const { x, z } = verge.stack.position;
+        const tile = tiles.get(`${x}|${z}`);
+        if (!tile || tile.lifted || tile.top.block !== verge.block) continue;
+        const { turn, variant, taperStart, taperEnd } = verge;
+        tile.verges.push({ turn, variant, taperStart, taperEnd });
+    }
+    // The bank is outside the bed footprint, even on its second tile.
+    for (const key of beds) {
+        const tile = tiles.get(key);
+        if (tile?.verges.length) tile.vergeOnly = true;
+        else tiles.delete(key);
+    }
     for (const tile of tiles.values()) {
         const { x, z } = tile;
         for (const [side, offset] of sideOffsets.entries()) {
@@ -119,6 +148,17 @@ export function sameMeadowTiles(left: MeadowTile[], right: MeadowTile[]) {
                 a.z === b.z &&
                 a.edges === b.edges &&
                 a.radius === b.radius &&
+                a.vergeOnly === b.vergeOnly &&
+                a.verges.length === b.verges.length &&
+                a.verges.every((v, j) => {
+                    const other = b.verges[j];
+                    return (
+                        v.turn === other.turn &&
+                        v.variant === other.variant &&
+                        v.taperStart === other.taperStart &&
+                        v.taperEnd === other.taperEnd
+                    );
+                }) &&
                 a.top.base === b.top.base &&
                 a.top.height === b.top.height &&
                 a.top.shape === b.top.shape &&

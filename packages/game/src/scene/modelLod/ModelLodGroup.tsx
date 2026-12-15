@@ -6,7 +6,7 @@ import { isWebGpuRenderer } from '../sceneRenderer';
 import {
     useModelDetailScale,
     useModelLodDebugMaterials,
-    useModelLodFrames,
+    useModelLodScheduler,
 } from './ModelLodProvider';
 import { trackModelLodGroup } from './modelLodGraph';
 
@@ -19,7 +19,7 @@ export function ModelLodGroup({
 }) {
     const ref = useRef<Group>(null);
     const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
-    const subscribe = useModelLodFrames();
+    const scheduler = useModelLodScheduler();
     const requestRender = useSceneRenderRequest();
     const detailScale = useModelDetailScale();
     const scale = useRef(detailScale);
@@ -30,7 +30,7 @@ export function ModelLodGroup({
         debug.current = debugMaterials;
     }, [detailScale, debugMaterials]);
     useLayoutEffect(() => {
-        if (!ref.current || !subscribe) return;
+        if (!ref.current || !scheduler) return;
         const group = trackModelLodGroup(
             ref.current,
             () => {
@@ -38,8 +38,9 @@ export function ModelLodGroup({
                 requestRender('model-lod-ready');
             },
             webgpu,
+            scheduler.commitShadowCaster,
         );
-        const subscription = subscribe({
+        const subscription = scheduler.subscribe({
             kind: 'model',
             update: (frame, delta, updatedMatrices, pass) =>
                 group.update(
@@ -55,7 +56,7 @@ export function ModelLodGroup({
             subscription.dispose();
             group.dispose();
         };
-    }, [subscribe, requestRender, webgpu]);
+    }, [scheduler, requestRender, webgpu]);
     return (
         <group name={name} ref={ref}>
             {children}

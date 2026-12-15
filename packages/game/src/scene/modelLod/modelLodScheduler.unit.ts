@@ -189,6 +189,24 @@ test('instanced shadow work coalesces through active fades with a hard limit on 
     assert.equal(scheduler.batchingProps(530, 460), false);
 });
 
+test('direct caster swaps join the prop shadow batch even without instanced fades', () => {
+    let now = 0;
+    let changes = 0;
+    const scheduler = new ModelLodScheduler(
+        () => now,
+        () => changes++,
+    );
+    scheduler.commitShadowCaster();
+    now = 50;
+    scheduler.commitShadowCaster();
+    assert.equal(changes, 2);
+    assert.ok(scheduler.batchingProps(100, 0));
+    assert.equal(scheduler.batchingProps(130, 0), false);
+    now = 449;
+    scheduler.commitShadowCaster();
+    assert.equal(scheduler.batchingProps(450, 0), false);
+});
+
 test('bed shadows can wait for camera quiet, queued views and the last transition', () => {
     const { scheduler, camera, tick } = createScene();
     let fade = false;

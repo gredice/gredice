@@ -146,6 +146,7 @@ function resolveMockGardenProfile(
         value === 'dense' ||
         value === 'dense-autumn' ||
         value === 'terrain' ||
+        value === 'foliage' ||
         value === faunaHeavyMockGardenProfile ||
         value === 'high-target' ||
         value === operationVisualRewardDebugProfile ||
@@ -413,6 +414,8 @@ export default async function GameProfilePage({
             swamp: firstValue(params.swamp),
             sand: firstValue(params.sand),
             soil: firstValue(params.soil),
+            trees: firstValue(params.trees),
+            plants: firstValue(params.plants),
             stone: firstValue(params.stone),
         },
         firstValue(params.chunky),
@@ -564,6 +567,12 @@ export default async function GameProfilePage({
                 className="h-full w-full"
                 dayNightCycleDisabled={false}
                 flags={debugGameFlags}
+                foliageStyle={firstValue(params.foliage)}
+                showFoliagePicker={
+                    mockGardenProfile === 'foliage' &&
+                    showLegend &&
+                    enableControls
+                }
                 fixedTimeSeconds={fixedTimeSeconds ?? undefined}
                 freezeTime={serializeGameProfileDate(freezeTime)}
                 debugHud={showDebugHud}

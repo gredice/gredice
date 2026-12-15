@@ -2,6 +2,9 @@ import type { Stack } from '../types/Stack';
 import { autumnSeed } from './autumnState';
 import type { SeasonState } from './seasonState';
 
+export type LeafyStage = 'full' | 'thinning' | 'sparse';
+export type CanopyStage = LeafyStage | 'bare';
+
 export function getAutumnCanopyShadowKey(
     stacks: readonly Pick<Stack, 'blocks'>[] | undefined,
     retention: number,
@@ -37,7 +40,10 @@ export function getAutumnCanopyShadowKey(
 export const autumnBareRetention = 0.1;
 
 /** This deciduous shrub loses its last leaves. */
-export function getAutumnShrubCanopyStage(retention: number, blockId: string) {
+export function getAutumnShrubCanopyStage(
+    retention: number,
+    blockId: string,
+): CanopyStage {
     if (Number.isFinite(retention) && retention <= autumnBareRetention)
         return 'bare';
     return getAutumnCanopyStage(retention, blockId);
@@ -60,7 +66,10 @@ export const autumnBareRetentionSpread = 0.03;
  * A tree that thins early also goes bare early and leafs out late (the same
  * seed as `getAutumnCanopyStage`).
  */
-export function getAutumnTreeCanopyStage(retention: number, blockId: string) {
+export function getAutumnTreeCanopyStage(
+    retention: number,
+    blockId: string,
+): CanopyStage {
     const threshold =
         autumnBareRetention +
         (autumnSeed(`${blockId}:retention`) - 0.5) * autumnBareRetentionSpread;
@@ -82,7 +91,10 @@ export function resolveTreeFoliageColorProgress(
 }
 
 /** Stable, bounded per-tree timing; fully grown and winter endpoints are exact. */
-export function getAutumnCanopyStage(retention: number, blockId: string) {
+export function getAutumnCanopyStage(
+    retention: number,
+    blockId: string,
+): LeafyStage {
     const value = Number.isFinite(retention)
         ? Math.min(1, Math.max(0, retention))
         : 1;

@@ -41,7 +41,7 @@ const slowFiles = [
         'localized-steam',
     ],
 ];
-const filePattern = (files) => `tests/(${files.join('|')})\\.spec\\.tsx`;
+const filePattern = (files, extension = 'tsx') => `tests/(${files.join('|')})\\.spec\\.${extension}\\b`;
 const componentArgs = '--config=playwright.ci-components.config.ts --project=chromium-webgl';
 const components = [
     ...slowFiles.map((files) => `--grep=${filePattern(files)}`),
@@ -62,7 +62,16 @@ function shards(name, args, count, options = {}) {
 }
 
 const unit = { name: 'unit', unitScript: 'test:ci:unit' };
-const chromium = shards('chromium', '--project=chromium', 2);
+// These routes need the built app and a software WebGL context. Counting
+// them like ordinary DOM tests overloaded one of the two Chromium shards.
+const sceneRoutes = filePattern(
+    ['entity-grid', 'entity-navigation', 'foliage-preview', 'garden-initial-reveal', 'terrain-details'],
+    'ts',
+);
+const chromium = [
+    ...shards('chromium', `--project=chromium --grep-invert=${sceneRoutes}`, 2),
+    { name: 'webgl routes', args: `--project=chromium --grep=${sceneRoutes}` },
+];
 const routes = [
     { name: 'kestenijada route', args: '--config=playwright.kestenijada-route.config.ts' },
     { name: 'pumpkin trail route', args: '--config=playwright.pumpkin-trail-route.config.ts' },

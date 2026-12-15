@@ -22,9 +22,7 @@ type ShaderCandidate = {
     twoPassMaterial: Material | null;
 };
 
-const startupWindowMs = 1_200;
 const compileTimeoutMs = 300;
-const variantsPerBatch = 4;
 const initialProgramLimit = 16;
 const confirmationProgramLimit = 8;
 const baseTerrainMaterial = /^Material\.(?:Dirt|Grass|Sand|Snow)(?:[.:]|$)/;
@@ -106,7 +104,11 @@ export function createGardenStartupShaderPrewarm({
     scene,
     shadowMap,
     terrainCamera,
+    startupWindowMs = 1_200,
+    variantsPerBatch = 4,
 }: {
+    startupWindowMs?: number;
+    variantsPerBatch?: number;
     compile: (batch: Group, camera: Camera, scene: Scene) => Promise<unknown>;
     linkPrograms: (batch: Group, camera: Camera, scene: Scene) => void;
     requestRender: () => void;

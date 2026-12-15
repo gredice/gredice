@@ -17,6 +17,7 @@ import {
 } from '../modelLodGeometries';
 import {
     getModelLodRadius,
+    getProceduralModelLod,
     type ModelLodLevel,
     projectedModelDiameter,
     selectModelLod,
@@ -169,6 +170,7 @@ export function trackModelLodGroup(
     root: Object3D,
     requestFrame: () => void,
     webgpu = false,
+    commitShadowCaster?: () => void,
 ) {
     const parts = new Map<Mesh, TrackedPart>();
     // R3F may attach a real GLTF geometry to an existing placeholder mesh, or
@@ -183,6 +185,15 @@ export function trackModelLodGroup(
     let timeSinceMeasure = 0;
     let activeFade = false;
     let hadDebugMaterials = false;
+
+    function setLevel(mesh: Mesh, part: TrackedPart, level: ModelLodLevel) {
+        const geometry = part.levels?.[level] ?? part.source;
+        part.level = level;
+        if (mesh.geometry === geometry) return;
+        mesh.geometry = geometry;
+        if (mesh.castShadow && getProceduralModelLod(part.source))
+            commitShadowCaster?.();
+    }
 
     function trackPart(mesh: Mesh) {
         if (mesh instanceof InstancedMesh || mesh instanceof SkinnedMesh)
@@ -372,8 +383,7 @@ export function trackModelLodGroup(
             ) {
                 part.fade?.finish();
                 part.fade = undefined;
-                mesh.geometry = part.source;
-                part.level = 0;
+                setLevel(mesh, part, 0);
                 part.target = 0;
                 continue;
             }
@@ -390,8 +400,7 @@ export function trackModelLodGroup(
                     (reverse ? -delta : delta) / modelLodFadeSeconds;
                 if (progress.value <= 0 || progress.value >= 1) {
                     if (progress.value >= 1) {
-                        part.level = target;
-                        mesh.geometry = levels[target];
+                        setLevel(mesh, part, target);
                     }
                     part.fade.finish();
                     part.fade = undefined;
@@ -403,8 +412,7 @@ export function trackModelLodGroup(
                 (!pass || pass.admit())
             ) {
                 if (readReducedMotion()) {
-                    part.level = part.target;
-                    mesh.geometry = levels[part.target];
+                    setLevel(mesh, part, part.target);
                 } else {
                     part.fade = startFade(
                         mesh,

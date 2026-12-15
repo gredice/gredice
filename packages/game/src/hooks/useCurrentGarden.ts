@@ -732,6 +732,97 @@ function terrainMockGarden(): CurrentGarden {
         'ggwwwgbbbgg',
         'ggggggggggg',
     ];
+    const props = new Map([
+        ['-4:-3', 'Tree'],
+        ['-4:-2', 'Bush'],
+        ['-3:-4', 'Sunflower'],
+        ['3:-4', 'Tree'],
+        ['4:-3', 'Bush'],
+        ['0:-2', 'Sunflower'],
+        ['4:0', 'StoneMedium'],
+        ['-5:1', 'Bush'],
+        ['0:4', 'Bush'],
+    ]);
+    return createLandscapeGarden(99991, 'Profile terrain garden', rows, props);
+}
+
+// Keep the comparison grove independent of the measured terrain layout.
+function foliageMockGarden(): CurrentGarden {
+    const rows = [
+        'gggggddddgg',
+        'ggggddddggg',
+        'gggddgggggg',
+        'ddddggggggg',
+        'ggggggggggg',
+        'ggggggggggg',
+        'ggggggggggg',
+        'ggggggggggg',
+        'ggggggggggg',
+        'ggggggggggg',
+        'ggggggggggg',
+    ];
+    const props = new Map([
+        ['-2:0', 'Tree'],
+        ['-2:-1', 'Bush'],
+        ['-1:0', 'AutumnShrub'],
+        ['0:-1', 'SeasonalMaple'],
+        ['0:-2', 'Bush'],
+        ['1:-2', 'Pine'],
+        ['1:0', 'Tulip'],
+        ['0:1', 'Bush'],
+        ['-3:1', 'Pine'],
+        ['-2:1', 'Bush'],
+        ['-1:2', 'Pine'],
+        ['-4:0', 'AutumnShrub'],
+        ['1:-3', 'AutumnShrub'],
+        ['2:-1', 'Bush'],
+        ['-1:-2', 'StoneMedium'],
+        ['-3:-1', 'Sunflower'],
+        ['1:1', 'AutumnShrub'],
+        ['-2:-4', 'Tulip'],
+        ['-4:2', 'Bush'],
+        ['2:1', 'PalmTree'],
+        ['2:0', 'Rose'],
+        ['3:0', 'Sunflower'],
+        ['3:-1', 'Tulip'],
+        ['2:-2', 'AutumnAsterPotMauve'],
+        ['3:-2', 'AutumnAsterPotCream'],
+        ['1:2', 'AutumnGrassTuft'],
+        ['2:2', 'AutumnSeedHeads'],
+        ['-1:3', 'WinterFir'],
+        ['0:3', 'WinterHollyPot'],
+        ['1:3', 'WinterSnowdrops'],
+        ['2:3', 'WinterWheat'],
+        ['-4:-3', 'Raised_Bed'],
+    ]);
+    const garden = createLandscapeGarden(
+        99992,
+        'Foliage comparison',
+        rows,
+        props,
+    );
+    // Show both the seed disk and the green back from the starting camera.
+    const front = garden.stacks
+        .find(({ position }) => position.x === -3 && position.z === -1)
+        ?.blocks.find((block) => block.name === 'Sunflower');
+    if (front) front.rotation = 2;
+    garden.raisedBeds.push(
+        createProfileRaisedBed(
+            1,
+            'prop:-4:-3',
+            0,
+            resolveMockGardenProfileReferenceDate('plant-heavy'),
+        ),
+    );
+    return garden;
+}
+
+function createLandscapeGarden(
+    id: number,
+    name: string,
+    rows: string[],
+    props: Map<string, string>,
+): CurrentGarden {
     const ground: Record<string, string> = {
         g: 'Block_Grass',
         d: 'Block_Dry_Ground',
@@ -744,17 +835,6 @@ function terrainMockGarden(): CurrentGarden {
         s: 'Block_Sand',
         b: 'Block_Water',
     };
-    const props = new Map([
-        ['-4:-3', 'Tree'],
-        ['-4:-2', 'Bush'],
-        ['-3:-4', 'Sunflower'],
-        ['3:-4', 'Tree'],
-        ['4:-3', 'Bush'],
-        ['0:-2', 'Sunflower'],
-        ['4:0', 'StoneMedium'],
-        ['-5:1', 'Bush'],
-        ['0:4', 'Bush'],
-    ]);
     const stacks = rows.flatMap((row, i) =>
         Array.from(row, (symbol, j) => {
             const x = j - 5,
@@ -770,8 +850,8 @@ function terrainMockGarden(): CurrentGarden {
         }),
     );
     return {
-        id: 99991,
-        name: 'Profile terrain garden',
+        id,
+        name,
         isSandbox: false,
         isPublic: false,
         backgroundPalette: defaultGameBackgroundPaletteKey,
@@ -1042,6 +1122,7 @@ export function createMockGarden(
     }
 
     if (profile === 'terrain') return terrainMockGarden();
+    if (profile === 'foliage') return foliageMockGarden();
     if (profile === faunaHeavyMockGardenProfile) {
         return faunaHeavyMockGarden();
     }

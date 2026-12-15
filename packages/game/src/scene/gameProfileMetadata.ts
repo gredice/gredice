@@ -554,6 +554,7 @@ export type GameProfileMetadata = {
     placementShadowDeferredChangeCount?: number;
     placementShadowFlushCount?: number;
     qualityTier?: GameQualityProfileTier;
+    modelDetailScale?: number;
     /** Falling raindrops (slim streaks). */
     rainParticleCount?: number;
     /** Puddles on path and bare soil that show. */

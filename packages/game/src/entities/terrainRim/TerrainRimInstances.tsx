@@ -719,7 +719,10 @@ function TerrainRimLayer({
             {bodyGroups.map(([body, sets]) => {
                 const Body = bodyComponentByKind[body];
                 return (
-                    <GardenInitialAssetBoundary key={`body:${body}`}>
+                    <GardenInitialAssetBoundary
+                        key={`body:${body}`}
+                        blockName={sets.placements[0]?.block.name}
+                    >
                         <Body
                             {...sets}
                             geometries={geometries}
@@ -731,7 +734,10 @@ function TerrainRimLayer({
             {lipGroups.map(([surface, sets]) => {
                 const Lip = lipComponentBySurface[surface];
                 return (
-                    <GardenInitialAssetBoundary key={surface}>
+                    <GardenInitialAssetBoundary
+                        key={surface}
+                        blockName={sets.placements[0]?.block.name}
+                    >
                         <Lip
                             {...sets}
                             geometries={geometries}

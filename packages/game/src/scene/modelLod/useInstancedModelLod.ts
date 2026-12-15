@@ -23,10 +23,11 @@ import {
 import {
     useModelDetailScale,
     useModelLodDebugMaterials,
-    useModelLodFrames,
+    useModelLodScheduler,
 } from './ModelLodProvider';
 import {
     getModelLodRadius,
+    getProceduralModelLod,
     type ModelLodLevel,
     projectedModelDiameter,
     selectModelLod,
@@ -96,12 +97,14 @@ export function useInstancedModelLod(
     transform: MeshInstanceLocalTransform,
     scale: MeshInstanceScale,
     {
+        castShadow,
         enabled,
         keepAuthoredGeometry,
-    }: { enabled: boolean; keepAuthoredGeometry: boolean },
+    }: { castShadow: boolean; enabled: boolean; keepAuthoredGeometry: boolean },
 ) {
     const debugMaterials = useModelLodDebugMaterials();
-    const subscribe = useModelLodFrames();
+    const scheduler = useModelLodScheduler();
+    const subscribe = scheduler?.subscribe;
     const detailScale = useModelDetailScale();
     const requestRender = useSceneRenderRequest();
     const detail = useRef(detailScale);
@@ -380,11 +383,24 @@ export function useInstancedModelLod(
         transform,
     ]);
 
+    const draws =
+        radius && presentation?.original === original
+            ? presentation.draws
+            : original;
+    useLayoutEffect(() => {
+        // The outgoing draw remains the only caster during a fade. Wait
+        // for React to attach the new stable meshes before invalidating.
+        if (
+            castShadow &&
+            !draws.fading.length &&
+            draws.stable.length &&
+            getProceduralModelLod(source)
+        )
+            scheduler?.commitShadowCaster();
+    }, [castShadow, draws, scheduler, source]);
+
     return {
-        draws:
-            radius && presentation?.original === original
-                ? presentation.draws
-                : original,
+        draws,
         debugMaterials: sourceRadius ? debugMaterials : undefined,
     };
 }

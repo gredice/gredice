@@ -144,6 +144,27 @@ export const enableGardenStoneDetailsFlag = flag<boolean>({
     options: booleanFlagOptions,
 });
 
+export const enableGardenTreeDetailsFlag = flag<boolean>({
+    key: 'enableGardenTreeDetails',
+    description:
+        'Lisnate krošnje drveća, slojeviti borovi i gušće grmlje u 3D vrtu.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
+export const enableGardenPlantDetailsFlag = flag<boolean>({
+    key: 'enableGardenPlantDetails',
+    description: 'Oblikovani listovi ukrasnih biljaka i povrća na gredicama.',
+    ...(process.env.FLAGS
+        ? { adapter: vercelAdapter }
+        : { decide: () => false }),
+    defaultValue: false,
+    options: booleanFlagOptions,
+});
+
 export const enableGardenChunkyPlantsFlag = flag<boolean>({
     key: 'enableGardenChunkyPlants',
     description:

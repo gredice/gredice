@@ -2,21 +2,27 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { type Material, MeshStandardMaterial } from 'three';
 import { useSnowContacts } from '../audio/SnowContactsProvider';
 import type { GameAssetName } from '../data/models';
+import { usePineModel, usePineVariantsEnabled } from '../hooks/usePineModel';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { StaticRenderPacketBatchProvider } from '../scene/compiler/StaticRenderPacketBatch';
 import { isSmallTerrainEdit } from '../scene/compiler/smallTerrainEdit';
+import { groupPinesBySeed, type PineSeed } from '../scene/foliageClusters';
 import { GardenInitialAssetBoundary } from '../scene/GardenInitialAssetBoundary';
 import { updateGameProfileMetadata } from '../scene/gameProfileMetadata';
 import {
     type GameQualityProfile,
     resolveGameQualityProfile,
 } from '../scene/gameQuality';
+import { useIdleBreathingBlockMaterial } from '../scene/IdleBreathingMotion';
 import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
 import { snowPresets } from '../snow/snowPresets';
-import { useLocalSnowCoverPresent } from '../snow/useLocalSnowCover';
+import {
+    useLocalSnowCoverCapsAny,
+    useLocalSnowCoverPresent,
+} from '../snow/useLocalSnowCover';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
-import { useGameGLTF } from '../utils/useGameGLTF';
 import {
     AdditionalEntityInstances,
     additionalInstancedBlockNames,
@@ -25,8 +31,10 @@ import {
 import { BushCanopyInstances } from './BushCanopyInstances';
 import { EntityBlockPresenceGate } from './EntityBlockPresenceGate';
 import {
+    type EntityBlockInstance,
     EntityInstancesBlock,
     type EntityInstancesBlockBaseProps,
+    EntityInstancesGeometry,
     useEntityBlockInstances,
 } from './EntityInstancesBlock';
 import {
@@ -59,7 +67,10 @@ import {
 } from './StaticPropInstances';
 import { TreeCanopyInstances } from './TreeCanopyInstances';
 import { TerrainRimInstances } from './terrainRim/TerrainRimInstances';
-import { TerrainVergeInstances } from './terrainRim/TerrainVergeInstances';
+import {
+    TerrainVergeInstances,
+    TerrainVergeProvider,
+} from './terrainRim/TerrainVergeInstances';
 import { treeEntityScale } from './treeEntityScale';
 import { tulipBouquetStems } from './tulipBouquet';
 import { wateringCanParts } from './WateringCan';
@@ -260,6 +271,60 @@ type EntityInstancesAssetBlockProps = Omit<
     material: (gltf: GLTFResult) => Material | Material[];
 };
 
+type PineSnowProps = Pick<
+    EntityInstancesBlockBaseProps,
+    'renderSnow' | 'snowOverlayMinCoverage'
+>;
+
+function PineInstances({
+    stacks,
+    ...snow
+}: PineSnowProps & { stacks: Stack[] | undefined }) {
+    const instances = useEntityBlockInstances({
+        name: 'Pine',
+        stacks,
+        yOffset: 1,
+    });
+    const variants = usePineVariantsEnabled();
+    const batches = useMemo(
+        () => groupPinesBySeed(instances, variants),
+        [instances, variants],
+    );
+    return Array.from(batches, ([seed, group]) => (
+        <PineBatch key={seed} seed={seed} instances={group} {...snow} />
+    ));
+}
+
+function PineBatch({
+    seed,
+    instances,
+    ...snow
+}: PineSnowProps & { seed: PineSeed; instances: EntityBlockInstance[] }) {
+    const { geometry, material } = usePineModel(seed);
+    const snowLoaded = useLocalSnowCoverCapsAny(instances);
+    const breathingMaterial = useIdleBreathingBlockMaterial(
+        'Pine',
+        geometry,
+        material,
+        !snowLoaded,
+    );
+    return (
+        <EntityInstancesGeometry
+            {...snow}
+            instanceKey={seed === 'evergreen' ? 'Pine' : 'Pine:slender'}
+            instances={instances}
+            batchStaticMaterial
+            castShadow
+            receiveShadow
+            scale={[0.09, 1, 0.09]}
+            geometry={geometry}
+            material={breathingMaterial ?? material}
+            snow={snowPresets.pine}
+            snowLift={0.002}
+        />
+    );
+}
+
 function LoadedEntityInstancesAssetBlock({
     assetName,
     groundPatch,
@@ -267,7 +332,7 @@ function LoadedEntityInstancesAssetBlock({
     material,
     ...props
 }: EntityInstancesAssetBlockProps) {
-    const gltf = useGameGLTF(assetName);
+    const gltf = usePlantModel(assetName);
     const patchedMaterial = useGroundPatchMaterial(material(gltf), groundPatch);
 
     return (
@@ -289,7 +354,7 @@ function EntityInstancesAssetBlock(props: EntityInstancesAssetBlockProps) {
     }
 
     return (
-        <GardenInitialAssetBoundary>
+        <GardenInitialAssetBoundary blockName={props.name}>
             <LoadedEntityInstancesAssetBlock {...props} />
         </GardenInitialAssetBoundary>
     );
@@ -430,11 +495,8 @@ export function EntityInstances({
             />
             <StaticRenderPacketBatchProvider terrainEdit={terrainEdit}>
                 <TerrainRimInstances stacks={stacks} {...commonSnowProps} />
-                <GardenInitialAssetBoundary>
-                    <TerrainVergeInstances
-                        stacks={stacks}
-                        {...commonSnowProps}
-                    />
+                <GardenInitialAssetBoundary blockName="Block_Grass">
+                    <TerrainVergeInstances {...commonSnowProps} />
                 </GardenInitialAssetBoundary>
                 <EntityInstancesAssetBlock
                     assetName="BlockGrass"
@@ -748,18 +810,9 @@ export function EntityInstances({
                         />
                     </GardenInitialAssetBoundary>
                 </EntityBlockPresenceGate>
-                <EntityInstancesAssetBlock
-                    assetName="Pine"
-                    stacks={stacks}
-                    name="Pine"
-                    yOffset={1}
-                    scale={[0.09, 1, 0.09]}
-                    geometry={(gltf) => gltf.nodes.Tree_2.geometry}
-                    material={(gltf) => gltf.nodes.Tree_2.material}
-                    snow={snowPresets.pine}
-                    snowLift={0.002}
-                    {...commonSnowProps}
-                />
+                <EntityBlockPresenceGate names={['Pine']} stacks={stacks}>
+                    <PineInstances stacks={stacks} {...commonSnowProps} />
+                </EntityBlockPresenceGate>
                 <EntityInstancesAssetBlock
                     assetName="ShovelSmall"
                     stacks={stacks}
@@ -985,5 +1038,11 @@ export function EntityInstances({
             </StaticRenderPacketBatchProvider>
         </EntityBlockInstanceIndexContext.Provider>
     );
-    return <SceneBlockDataBoundary>{content}</SceneBlockDataBoundary>;
+    return (
+        <SceneBlockDataBoundary>
+            <TerrainVergeProvider stacks={stacks}>
+                {content}
+            </TerrainVergeProvider>
+        </SceneBlockDataBoundary>
+    );
 }

@@ -54,7 +54,7 @@ const tools = [
         href: '/debug/entities/FireflyJar',
         icon: <GameSearchIcon />,
         title: 'Pojedinačni blok',
-        description: 'FireflyJar ili naziv bloka iz URL-a.',
+        description: 'Pretraži blokove i pregledaj ih jedan po jedan.',
     },
     {
         href: '/debug/plants',

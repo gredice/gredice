@@ -3,6 +3,8 @@ import { webglLaunchOptions } from '../playwright/webgl';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 
+test.describe.configure({ timeout: 60_000 });
+
 test.use({
     launchOptions: webglLaunchOptions,
     viewport: { width: 560, height: 560 },
@@ -11,7 +13,6 @@ test.use({
 test('High batches on a narrow screen and restores terrain when the view changes', async ({
     page,
 }) => {
-    test.setTimeout(60_000);
     const phone = { width: 360, height: 800 };
     await page.setViewportSize(phone);
     await page.goto(

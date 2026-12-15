@@ -18,7 +18,8 @@ const tau = Math.PI * 2;
 const reeds = ['#406626', '#54702b', '#758425', '#395721'];
 const straw = ['#a5782c', '#ab802c', '#ad9039', '#917221'];
 const moss = ['#446a25', '#55772f', '#406322', '#56712b'];
-const clods = ['#694323', '#865531', '#794821', '#97633b'];
+const dryClods = ['#724927', '#81542e', '#805833'];
+const clods = ['#805930', '#946c40', '#896038'];
 const gravel = ['#756354', '#685442', '#867460', '#706669', '#9c8565'];
 
 // One rounded primitive with per-instance transforms and colour. A fan of
@@ -229,21 +230,23 @@ export function detailShapes(
                 }
             if (full && random() < 0.36) fan(x, z, 0.4, reeds, 5);
         }
-    } else {
-        const isGravel = surface === 'gravel';
-        const n = full && isGravel ? 3 : full ? 2 : 1;
-        for (let i = 0; i < n; i++) {
+    } else if (surface === 'gravel') {
+        for (let i = 0; i < (full ? 3 : 1); i++) {
             const p = edge(edges, 0.337);
-            cluster(
-                p.x,
-                p.z,
-                isGravel ? gravel : clods,
-                isGravel ? 0.07 : 0.059,
-                mid ? 4 : 2,
-            );
-            if (i === 0 && full && !isGravel && random() < 0.28)
-                fan(p.x, p.z, 0.37, surface === 'dryDirt' ? straw : reeds, 5);
+            cluster(p.x, p.z, gravel, 0.07, mid ? 4 : 2);
         }
+    } else {
+        // Leave stretches of open earth between clumps. Only the exposed
+        // verge attracts tufts; internal grid lines should never collect them.
+        if (random() > (edges ? 0.72 : 0.34)) return parts;
+        const dry = surface === 'dryDirt';
+        const verge = edges && random() < 0.68;
+        const p = verge
+            ? edge(edges, 0.31)
+            : { x: rng.nextRange(-0.33, 0.33), z: rng.nextRange(-0.33, 0.33) };
+        cluster(p.x, p.z, dry ? dryClods : clods, 0.05, full ? 4 : 2);
+        if (verge && full && random() < 0.28)
+            fan(p.x, p.z, 0.37, dry ? straw : reeds, 5);
     }
     return parts;
 }

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../../localSandboxBlockData';
 import { LocalSnowCoverField } from '../../snow/localSnowCover';
 import type { GardenStack } from '../../types/Stack';
+import { removeLiftedTerrainBlocks } from '../terrainRim/terrainRimDragPlacements';
+import { rotateQuarter, sideOffsets } from '../terrainRim/terrainShapes';
+import { createTerrainVergeEdgeGeometry } from '../terrainRim/terrainVergeGeometry';
+import { resolveTerrainVergePlacements } from '../terrainRim/terrainVergePlacements';
 import {
     createMeadowGeometry,
     meadowGrowth,
@@ -26,8 +30,106 @@ function stack(x: number, z: number, ...names: string[]): GardenStack {
 }
 
 function tiles(...stacks: GardenStack[]) {
-    return [...meadowChunks(stacks, blocks, null).values()].flat();
+    const verges = resolveTerrainVergePlacements(blocks, stacks);
+    return [...meadowChunks(stacks, blocks, null, verges).values()].flat();
 }
+
+test('grass roots sit on the rendered crest in all four directions, including tapered ends', () => {
+    const ray = new Raycaster(undefined, new Vector3(0, -1, 0));
+    for (const [turn, side] of sideOffsets.entries()) {
+        const [tile] = tiles(
+            stack(0, 0),
+            stack(side.x, side.z, 'Block_Ground'),
+        );
+        const [verge] = tile.verges;
+        assert.equal(verge.turn, turn);
+        const mesh = new Mesh(
+            createTerrainVergeEdgeGeometry(verge.variant, {
+                start: verge.taperStart,
+                end: verge.taperEnd,
+            }),
+            new MeshBasicMaterial(),
+        );
+        const { geometry, counts } = createMeadowGeometry([tile], 42);
+        const roots = geometry.getAttribute('meadowRoot');
+        let hits = 0;
+        for (let i = 0; i < counts[64]; i++) {
+            const [x, z] = rotateQuarter([roots.getX(i), roots.getZ(i)], -turn);
+            if (x <= 0.5) continue;
+            ray.ray.origin.set(x, 1, z);
+            const [hit] = ray.intersectObject(mesh);
+            assert.ok(hit && hit.point.y > 0);
+            assert.ok(
+                Math.abs(roots.getY(i) - tile.top.height - hit.point.y) < 1e-6,
+            );
+            hits++;
+        }
+        assert.equal(hits, 8);
+        geometry.dispose();
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+    }
+});
+
+test('both bed tiles keep only the outside grass at every detail level across a chunk boundary', () => {
+    const bed = stack(7, 0, grass, 'Raised_Bed');
+    bed.blocks[1].rotation = 1;
+    const banks = tiles(
+        bed,
+        stack(8, 0),
+        stack(7, 1, 'Block_Dry_Ground'),
+        stack(8, 1, 'Block_Dry_Ground'),
+    );
+    assert.equal(banks.length, 2);
+    for (const tile of banks) {
+        const { geometry, counts } = createMeadowGeometry([tile], 7, true);
+        assert.deepEqual([counts[24], counts[48], counts[64]], [3, 6, 8]);
+        const roots = geometry.getAttribute('meadowRoot');
+        for (let i = 0; i < roots.count; i++) {
+            assert.ok(roots.getZ(i) > 0.5 && roots.getZ(i) < 0.57);
+            assert.ok(Math.abs(roots.getX(i) - tile.x) < 0.5);
+        }
+        geometry.dispose();
+    }
+});
+
+test('lifting a path removes its bank without changing ordinary grass edge flags', () => {
+    const path = stack(1, 0, 'Block_Ground');
+    const garden = [stack(0, 0), path];
+    const before = tiles(...garden);
+    const targets = [
+        {
+            blockId: path.blocks[0].id,
+            blockIndex: 0,
+            stackPosition: path.position,
+            hoverHeight: 0.1,
+        },
+    ];
+    const resting = removeLiftedTerrainBlocks(garden, {
+        targets,
+        relative: { x: 2, z: 0 },
+    });
+    const after = [
+        ...meadowChunks(
+            garden,
+            blocks,
+            targets,
+            resolveTerrainVergePlacements(blocks, resting),
+        ).values(),
+    ].flat();
+    assert.equal(before[0].edges, after[0].edges);
+    assert.equal(after[0].verges.length, 0);
+    assert.ok(!sameMeadowTiles(before, after));
+    assert.ok(
+        sameMeadowTiles(after, tiles(stack(0, 0), stack(1, 0, 'Block_Water'))),
+    );
+    assert.ok(
+        sameMeadowTiles(
+            after,
+            tiles(stack(0, 0), stack(1, 0, grass, 'Block_Ground')),
+        ),
+    );
+});
 
 test('joins grass across chunk seams and tapers against exposed edges and drops', () => {
     const stacks = [stack(7, 0), stack(8, 0)];

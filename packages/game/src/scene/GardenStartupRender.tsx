@@ -7,6 +7,7 @@ import {
     createGardenStartupShaderPrewarm,
     registerGardenTerrainShaderLinks,
 } from './gardenStartupShaderPrewarm';
+import { EntityGridStreamContext } from './resources/EntityGridStreamContext';
 import { useSceneRenderRequest } from './SceneTime';
 import { isWebGpuRenderer, type SceneRenderer } from './sceneRenderer';
 import { getSceneRootRuntime } from './sceneRootRuntime';
@@ -23,6 +24,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
     const store = useStore();
     const runtime = getSceneRootRuntime(store);
     const initialReveal = useContext(GardenInitialRevealContext);
+    const grid = useContext(EntityGridStreamContext);
     const displayedReveal = useRef(initialReveal);
     displayedReveal.current = initialReveal;
     const stagerRef = useRef<ReturnType<
@@ -38,6 +40,10 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             return;
         let startupReveal = displayedReveal.current;
         const stager = createGardenStartupShaderPrewarm({
+            // A grid streams hundreds of materials across many frames. Avoid
+            // forcing the backlog to compile synchronously at the normal cutoff.
+            startupWindowMs: grid ? 5_000 : undefined,
+            variantsPerBatch: grid ? 24 : undefined,
             compile: (batch, batchCamera, targetScene) =>
                 gl.compileAsync(batch, batchCamera, targetScene),
             linkPrograms: (batch, batchCamera, targetScene) => {
@@ -71,7 +77,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             stop();
             stagerRef.current = null;
         };
-    }, [enabled, gl, requestRender, runtime, scene, store]);
+    }, [enabled, gl, grid, requestRender, runtime, scene, store]);
 
     return (now: number) => {
         if (
@@ -83,7 +89,7 @@ export function useGardenStartupShaderPrewarm(enabled: boolean) {
             return null;
         // Three compiles any last variants on this live draw, under the
         // loading cover. Never leave staged holes on the reveal frame.
-        if (initialReveal?.needsFullFrame) {
+        if (initialReveal?.needsFullFrame || grid?.initialModelsReady) {
             stagerRef.current?.finishStaging();
             return null;
         }

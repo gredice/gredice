@@ -1,11 +1,8 @@
-import { Button } from '@gredice/ui/Button';
-import { LayoutGrid } from '@gredice/ui/icons';
-import { DebugScenePage } from '../../DebugScenePage';
 import {
     resolveGameProfileDate,
     serializeGameProfileDate,
 } from '../../profile/game/profileDate';
-import { SandboxDebugActions } from '../../sandbox/SandboxDebugActions';
+import { EntityDebugScenePage } from '../EntityDebugScenePage';
 import { getEntitySandboxStorageKey } from '../entitySandboxStorage';
 import { EntityViewerDynamic } from './EntityViewerDynamic';
 
@@ -40,23 +37,7 @@ export default async function DebugEntityPage({
     const storageKey = getEntitySandboxStorageKey(entityName);
 
     return (
-        <DebugScenePage
-            title={entityName}
-            actions={
-                <>
-                    <Button
-                        className="h-9 rounded-lg px-3 max-sm:w-9 max-sm:px-0"
-                        href="/debug/entities"
-                        variant="outlined"
-                        title="Svi blokovi"
-                        startDecorator={<LayoutGrid className="size-4" />}
-                    >
-                        <span className="max-sm:sr-only">Svi blokovi</span>
-                    </Button>
-                    <SandboxDebugActions storageKey={storageKey} />
-                </>
-            }
-        >
+        <EntityDebugScenePage entityName={entityName} storageKey={storageKey}>
             <EntityViewerDynamic
                 entityName={entityName}
                 freezeTime={serializeGameProfileDate(
@@ -66,6 +47,6 @@ export default async function DebugEntityPage({
                 storageKey={storageKey}
                 variant={variant}
             />
-        </DebugScenePage>
+        </EntityDebugScenePage>
     );
 }

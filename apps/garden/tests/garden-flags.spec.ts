@@ -20,6 +20,8 @@ const gardenFlagKeys = [
     'enableGardenSandDetails',
     'enableGardenSoilDetails',
     'enableGardenStoneDetails',
+    'enableGardenTreeDetails',
+    'enableGardenPlantDetails',
     'enableGardenChunkyPlants',
 ];
 
@@ -66,6 +68,8 @@ test('flag discovery merges all code-defined and managed Vercel metadata', () =>
         'enableGardenSandDetailsFlag',
         'enableGardenSoilDetailsFlag',
         'enableGardenStoneDetailsFlag',
+        'enableGardenTreeDetailsFlag',
+        'enableGardenPlantDetailsFlag',
         'enableGardenChunkyPlantsFlag',
     ]) {
         const managedFlagDeclaration = flagsSource.match(
@@ -103,6 +107,8 @@ test('the Garden override page requires an administrator session', async ({
     expect(html).not.toContain('name="enableGardenSandDetails"');
     expect(html).not.toContain('name="enableGardenSoilDetails"');
     expect(html).not.toContain('name="enableGardenStoneDetails"');
+    expect(html).not.toContain('name="enableGardenTreeDetails"');
+    expect(html).not.toContain('name="enableGardenPlantDetails"');
     expect(html).not.toContain('name="enableGardenChunkyPlants"');
 });
 
