@@ -1,6 +1,7 @@
 import {
     cleanupDeliveryNativeAuth,
     cleanupInactiveTemporaryAccounts,
+    warmPublicGardenCache,
 } from '@gredice/storage';
 import type { NextRequest } from 'next/server';
 
@@ -18,6 +19,13 @@ export async function GET(request: NextRequest) {
     try {
         const nativeAuthCleanup = await cleanupDeliveryNativeAuth();
         const cleanup = await cleanupInactiveTemporaryAccounts();
+
+        // Account cleanup can invalidate public garden membership.
+        try {
+            await warmPublicGardenCache();
+        } catch {
+            console.warn('Failed to warm the public garden cache');
+        }
 
         return Response.json({
             success: true,
