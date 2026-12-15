@@ -39,15 +39,15 @@ A later forecast cannot reliably reconstruct it.
 1. Deploy the application changes with `WEATHER_HISTORY_SOURCE=postgres`
    or unset on both Vercel projects. Check the serving revisions, cron and
    the current history range. Leave preview projects on PostgreSQL.
-2. In a separate reviewed infrastructure change, confirm availability of
-   `grediceweather` in North Europe and set `weather_enabled = true` in
-   [weather.tf](../infra/azure/weather.tf). Review the [Azure plan](../infra/README.md#local-workflow)
+2. The separate [infrastructure change](../infra/azure/weather.tf) enables
+   `grediceweather` in North Europe. Review the [Azure plan](../infra/README.md#local-workflow)
    before an authorized operator provisions the account, table and grants.
    Expect the account, one table, three identities, three federations and
    three table grants. Investigate unrelated changes. Shared keys remain
    disabled. Never use the Terraform state account or identity.
 3. Set production-only `WEATHER_AZURE_TENANT_ID` and the following managed
-   identity **client IDs**. Verify Vercel OIDC and allow time for role propagation.
+   identity **client IDs**. Verify both projects have Vercel OIDC enabled
+   with the team issuer and allow time for role propagation.
 
    | Vercel project | WEATHER_AZURE_READER_ID | WEATHER_AZURE_WRITER_ID |
    | --- | --- | --- |

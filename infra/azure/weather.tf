@@ -1,7 +1,5 @@
-# Stage the Table Storage migration separately from adopting existing email.
-# Enable through a reviewed change once the application identity is ready.
 locals {
-  weather_enabled = false
+  weather_enabled = true
   weather_tables  = toset(["WeatherHistory"])
 }
 
