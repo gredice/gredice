@@ -27,6 +27,7 @@ import {
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import {
     getBlockPlacementDropAnimationForBlockId,
+    isStagedScene,
     useGameState,
     useGameStateStore,
 } from '../useGameState';
@@ -132,15 +133,14 @@ export function WinterAnimalMesh({
     );
     const interaction = useContext(WinterAnimalInteractionContext);
     const preview = useContext(EntityPreviewContext);
-    const local = useGameState(
-        (state) => state.localSandboxStorageKey !== null,
-    );
+    // Catalogue covers and other staged scenes hold still.
+    const staged = useGameState(isStagedScene);
     const world = useGameState((state) => state.faunaWorld);
     const store = useGameStateStore();
     const reduced = useWeatherReducedMotion();
     const visible = useSceneRuntimeVisible();
     const fixed = useSceneFixedTimeSeconds();
-    const active = local && !preview;
+    const active = !staged && !preview;
     const animate = active && visible && !reduced && fixed === undefined;
     const barkContacts = useRef<WoodpeckerContacts>({});
     useEffect(() => {

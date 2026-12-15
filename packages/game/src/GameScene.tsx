@@ -142,6 +142,7 @@ import type { Block } from './types/Block';
 import type { Stack } from './types/Stack';
 import {
     type GameState,
+    isStagedScene,
     type MockGardenProfile,
     useGameState,
     type WinterMode,
@@ -435,6 +436,7 @@ const GameSceneContent = memo(function GameSceneContent({
         (state) => state.localSandboxStorageKey !== null,
     );
     const isMock = useGameState((state) => state.isMock);
+    const isStaged = useGameState(isStagedScene);
     const authenticatedGardenQueriesEnabled = useGameState(
         (state) => state.authenticatedGardenQueriesEnabled,
     );
@@ -1008,7 +1010,7 @@ const GameSceneContent = memo(function GameSceneContent({
                                     sharedControllerEnabled
                                     stacks={retainedScene.stacks}
                                 />
-                                {isLocalSandbox &&
+                                {!isStaged &&
                                     sceneDetailsRendered &&
                                     blockData && (
                                         <GardenInitialAssetBoundary>

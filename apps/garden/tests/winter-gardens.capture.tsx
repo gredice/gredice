@@ -64,7 +64,7 @@ for (const [id, light] of [
     ['woodland', 'night'],
     ['woodland', 'dawn'],
 ] as const) {
-    test(`motion ${id} ${light} follows its shadow and visitor schedule`, async ({
+    test(`${id} ${light} moves in the garden of a player with its shadow, prints and guest`, async ({
         page,
         mount,
     }, info) => {

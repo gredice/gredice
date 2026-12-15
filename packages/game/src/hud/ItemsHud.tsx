@@ -25,7 +25,7 @@ import { pumpkinLanternNames } from '@gredice/js/pumpkinLanterns';
 import { seasonalMaple } from '@gredice/js/seasonalMaple';
 import { seedDryingRack } from '@gredice/js/seedDryingRack';
 import { stackedFirewood } from '@gredice/js/stackedFirewood';
-import { getWinterPreview } from '@gredice/js/winterCollection';
+import { winterCollectionNames } from '@gredice/js/winterCollection';
 import { woodlandArrangementNames } from '@gredice/js/woodlandArrangements';
 import { woodlandMushrooms } from '@gredice/js/woodlandMushrooms';
 import { getBlockImageUrl } from '@gredice/ui/BlockImage';
@@ -99,6 +99,10 @@ import {
     usePendingHudPlacementSupported,
 } from './pendingHudPlacement';
 import { useBeginPendingHudPlacement } from './useBeginPendingHudPlacement';
+import {
+    getWinterItemCollections,
+    isWinterTrayMonth,
+} from './winterItemCollections';
 
 type HudItemEntity = {
     type: 'entity';
@@ -879,6 +883,7 @@ function collectEntityNames(hudItems: HudItem[], names = new Set<string>()) {
 const defaultHudEntityNames = new Set([
     ...collectEntityNames(items),
     ...harvestPumpkinNames,
+    ...winterCollectionNames,
 ]);
 
 function getSandboxExtraItemsByPicker(
@@ -1023,20 +1028,7 @@ function getDecorationItemsWithSandboxExtras({
         extraItems: giftBoxItems,
     });
 
-    const winterItems = decorationExtraItems.filter(({ name }) =>
-        getWinterPreview(name),
-    );
-    const itemsWithWinter = addItemsToNestedPicker({
-        hudItems: itemsWithGiftBoxes,
-        label: 'Zima',
-        imageSrc: getBlockImageUrl('WinterSled'),
-        extraItems: winterItems,
-    });
-
-    return [
-        ...itemsWithWinter,
-        ...decorationExtraItems.filter(({ name }) => !getWinterPreview(name)),
-    ];
+    return [...itemsWithGiftBoxes, ...decorationExtraItems];
 }
 
 function filterUserPlaceableHudItems(hudItems: HudItem[]): HudItem[] {
@@ -1084,51 +1076,88 @@ function getSandboxHudItems(hudItems: HudItem[]): HudItem[] {
     });
 }
 
+function getCollectionEntityItem(
+    name: string,
+    blockData: BlockData[] | null | undefined,
+): HudItemEntity {
+    const block = blockData?.find((block) => block.information.name === name);
+    const width = block?.attributes.spanWidth ?? 1;
+    const depth = block?.attributes.spanDepth ?? 1;
+    return {
+        type: 'entity',
+        name,
+        ...(width > 1 || depth > 1
+            ? { footprintLabel: `${width} × ${depth}` }
+            : {}),
+    };
+}
+
 function getHudItems({
     blockData,
     isSandbox,
+    winterTray,
 }: {
     blockData: BlockData[] | null | undefined;
     isSandbox: boolean;
+    winterTray: boolean;
 }) {
-    const autumnCollections = getAutumnItemCollections({
+    const autumnPickers: HudItemPicker[] = getAutumnItemCollections({
         blockData,
         isSandbox,
-    });
-    const autumnPickers: HudItemPicker[] = autumnCollections.map(
-        (collection) => ({
-            type: 'picker',
-            label: collection.label,
-            autumnCollectionId: collection.id,
-            imageSrc: getBlockImageUrl(collection.entityNames[0]),
-            items: collection.entityNames.map((name) => {
-                const block = blockData?.find(
-                    (block) => block.information.name === name,
-                );
-                const width = block?.attributes.spanWidth ?? 1;
-                const depth = block?.attributes.spanDepth ?? 1;
-                return {
-                    type: 'entity',
-                    name,
-                    ...(width > 1 || depth > 1
-                        ? { footprintLabel: `${width} × ${depth}` }
-                        : {}),
-                };
+    }).map((collection) => ({
+        type: 'picker',
+        label: collection.label,
+        autumnCollectionId: collection.id,
+        imageSrc: getBlockImageUrl(collection.entityNames[0]),
+        items: collection.entityNames.map((name) =>
+            getCollectionEntityItem(name, blockData),
+        ),
+    }));
+    const winterPickers: HudItemPicker[] = getWinterItemCollections({
+        blockData,
+        isSandbox,
+    }).map(({ label, entityNames }) => ({
+        type: 'picker',
+        label,
+        imageSrc: getBlockImageUrl(entityNames[0]),
+        items: entityNames.map((name) =>
+            getCollectionEntityItem(name, blockData),
+        ),
+    }));
+    // A phone has room for one season in its tray. The other one is a group
+    // among the decorations, beside the summer.
+    const [traySeason, otherSeason] = [
+        { label: 'Jesen', items: autumnPickers },
+        { label: 'Zima', items: winterPickers },
+    ]
+        .filter((season) => season.items.length > 0)
+        .map(
+            (season): HudItemPicker => ({
+                ...season,
+                type: 'picker',
+                imageSrc: season.items[0].imageSrc,
             }),
-        }),
-    );
+        )
+        .sort((a, b) =>
+            winterTray
+                ? Number(b.label === 'Zima') - Number(a.label === 'Zima')
+                : 0,
+        );
     const seasonalItems = items.flatMap<HudItem>((item) =>
-        item.type === 'picker' &&
-        item.label === 'Dekoracija' &&
-        autumnPickers.length > 0
+        item.type === 'picker' && item.label === 'Dekoracija' && traySeason
             ? [
-                  item,
-                  {
-                      type: 'picker',
-                      label: 'Jesen',
-                      imageSrc: autumnPickers[0].imageSrc,
-                      items: autumnPickers,
-                  },
+                  otherSeason
+                      ? {
+                            ...item,
+                            items: item.items.flatMap((group) =>
+                                group.type === 'picker' &&
+                                group.label === 'Ljeto'
+                                    ? [group, otherSeason]
+                                    : [group],
+                            ),
+                        }
+                      : item,
+                  traySeason,
               ]
             : [item],
     );
@@ -1922,8 +1951,9 @@ function PickerItem({
     sheetAnchorRef,
 }: PickerItemProps) {
     const [open, setOpen] = useState(false);
-    const [activeSubPicker, setActiveSubPicker] =
-        useState<HudItemPicker | null>(null);
+    // The open group, and for a season among the decorations the group in it.
+    const [subPickerPath, setSubPickerPath] = useState<HudItemPicker[]>([]);
+    const activeSubPicker = subPickerPath.at(-1) ?? null;
     const [hiddenForHudDrag, setHiddenForHudDrag] = useState(false);
     const [pickerCloseController, setPickerCloseController] = useState(
         () => new AbortController(),
@@ -1993,7 +2023,7 @@ function PickerItem({
 
     const resetClosedSubPicker = useCallback(() => {
         resetSubPickerAfterCloseRef.current = false;
-        setActiveSubPicker(null);
+        setSubPickerPath([]);
     }, []);
 
     const scheduleClosedSubPickerReset = useCallback(() => {
@@ -2096,9 +2126,9 @@ function PickerItem({
     );
 
     // A newly picked group starts at the top of its list.
-    const showSubPicker = (picker: HudItemPicker | null) => {
+    const showSubPicker = (path: HudItemPicker[]) => {
         scrollRef.current?.scrollTo({ top: 0 });
-        setActiveSubPicker(picker);
+        setSubPickerPath(path);
     };
 
     // On a phone the sheet steps aside once an item is bought with a tap,
@@ -2221,7 +2251,9 @@ function PickerItem({
                         }
                         label="Natrag"
                         size="sm"
-                        onClick={() => showSubPicker(null)}
+                        onClick={() =>
+                            showSubPicker(subPickerPath.slice(0, -1))
+                        }
                     />
                 )}
                 <GameMedallion tone="grass" size="sm">
@@ -2271,12 +2303,12 @@ function PickerItem({
                         <SubPickerChip
                             key={`chip:${picker.label}`}
                             picker={picker}
-                            pressed={activeSubPicker?.label === picker.label}
+                            pressed={subPickerPath[0]?.label === picker.label}
                             onToggle={() =>
                                 showSubPicker(
-                                    activeSubPicker?.label === picker.label
-                                        ? null
-                                        : picker,
+                                    subPickerPath[0]?.label === picker.label
+                                        ? []
+                                        : [picker],
                                 )
                             }
                         />
@@ -2333,7 +2365,9 @@ function PickerItem({
                             <SubPickerSocket
                                 key={`picker:${item.label}`}
                                 picker={item}
-                                onOpen={() => showSubPicker(item)}
+                                onOpen={() =>
+                                    showSubPicker([...subPickerPath, item])
+                                }
                             />
                         );
                     }
@@ -2373,9 +2407,12 @@ export function ItemsHud({
     const dropTargetActive = useGameState(
         (state) => state.itemsHudDropTargetActive,
     );
+    const winterTray = useGameState((state) =>
+        isWinterTrayMonth(state.freezeTime ?? new Date()),
+    );
     const hudItems = useMemo(
-        () => getHudItems({ blockData, isSandbox }),
-        [blockData, isSandbox],
+        () => getHudItems({ blockData, isSandbox, winterTray }),
+        [blockData, isSandbox, winterTray],
     );
     const initialImagePreloads = useMemo(
         () => getNextLevelHudImagePreloads(hudItems),

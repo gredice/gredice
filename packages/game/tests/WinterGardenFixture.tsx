@@ -13,6 +13,8 @@ import { StaticContactShadows } from '../src/entities/helpers/StaticContactShado
 import { RetainedEntitySceneContext } from '../src/entities/retainedEntitySceneContext';
 import { WinterVisitors } from '../src/entities/WinterVisitors';
 import { currentGardenKeys } from '../src/hooks/currentGardenData';
+import { gardenAccountGroupsKeys } from '../src/hooks/useGardenAccountGroups';
+import { useGardensKeys } from '../src/hooks/useGardens';
 import { getLocalSandboxBlockData } from '../src/localSandboxBlockData';
 import { createDefaultLocalSandboxGarden } from '../src/localSandboxGarden';
 import { Environment } from '../src/scene/Environment';
@@ -113,7 +115,7 @@ function MotionProbe({
         if (start.current.distanceTo(animal.position) < 0.48) return;
         if (sliding && animal.rotation.x < 1) return;
         if (!sliding) {
-            const guest = scene.getObjectByName(`sandbox-visitor:${visitor}`);
+            const guest = scene.getObjectByName(`winter-visitor:${visitor}`);
             if (
                 !guest?.visible ||
                 guest.scale.x < 0.45 ||
@@ -128,6 +130,13 @@ function MotionProbe({
             shadows.getMatrixAt(i, matrix);
             const [sx, sy, sz] = matrix.elements.slice(12, 15);
             if (Math.hypot(sx - x, sz - z) < 0.02 && sy >= 0.4 && sy < 0.45) {
+                // The fox leaves prints behind; the slope's penguin does not.
+                const prints = scene.getObjectByName('SnowFootprints');
+                if (
+                    !sliding &&
+                    !(prints instanceof InstancedMesh && prints.count > 0)
+                )
+                    return;
                 done.current = true;
                 onVerified();
                 return;
@@ -154,6 +163,7 @@ export function WinterGardenFixture({
     id: WinterGardenId;
     light: WinterLightMode;
     small: boolean;
+    /** Moves, in the garden of a signed-in player instead of the sandbox. */
     live?: boolean;
 }) {
     const cameraPosition = useMemo(() => new Vector3(-100, 100, -100), []);
@@ -163,16 +173,22 @@ export function WinterGardenFixture({
     const [verified, setVerified] = useState(false);
     const stacks = useMemo(() => createWinterGarden(id), [id]);
     const data = useMemo(() => getLocalSandboxBlockData(), []);
-    const key = `winter-review:${id}`;
+    const key = live ? undefined : `winter-review:${id}`;
     const client = useMemo(() => {
         const queries = new QueryClient({
             defaultOptions: { queries: { retry: false, staleTime: Infinity } },
         });
-        queries.setQueryData(['blocks', 'local'], data);
+        const garden = createDefaultLocalSandboxGarden({ stacks });
+        queries.setQueryData(key ? ['blocks', 'local'] : ['blocks'], data);
         queries.setQueryData(
-            currentGardenKeys('winter', 0, undefined, key),
-            createDefaultLocalSandboxGarden({ stacks }),
+            currentGardenKeys('winter', garden.id, undefined, key),
+            garden,
         );
+        queries.setQueryData(useGardensKeys, [garden]);
+        queries.setQueryData(gardenAccountGroupsKeys, [
+            { accountId: 'test', isCurrent: true, gardens: [garden] },
+        ]);
+        queries.setQueryData(['weather', 'now', null], null);
         queries.setQueryData(['sorts'], []);
         queries.setQueryData(['operations'], []);
         queries.setQueryData(['currentUser'], null);
@@ -185,7 +201,7 @@ export function WinterGardenFixture({
             isMock: false,
             localSandboxStorageKey: key,
             localSandboxInitialStacks: stacks,
-            authenticatedGardenQueriesEnabled: false,
+            authenticatedGardenQueriesEnabled: live,
             winterMode: 'winter',
             freezeTime: createDateForGameTimeOfDay(
                 date,
@@ -199,7 +215,7 @@ export function WinterGardenFixture({
             ),
             dayNightCycleDisabled: false,
         });
-    }, [key, stacks, light]);
+    }, [key, stacks, light, live]);
     useDisposeGameStateStore(store);
     const quality = gameQualityProfiles[small ? 'low' : 'high'];
     const snow = light === 'snow' || light === 'mobile';

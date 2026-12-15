@@ -180,125 +180,139 @@ async function expectMarkerAtCell(
         .toBeLessThan(0.03);
 }
 
-test('a fox away from home lifts and opens its menu where it stands, then carries to a new cell', async ({
-    page,
-    mount,
-}) => {
-    const home = grass(-2, 0);
-    home.blocks.push({ id: foxId, name: 'WinterFox', rotation: 1 });
-    const blocked = grass(-1, 2);
-    blocked.blocks.push({ id: 'blocked-cell', name: 'Bush', rotation: 0 });
-    const recycler = grass(1, 2);
-    recycler.blocks.push({
-        id: 'recycler-cell',
-        name: 'BeachBall',
-        rotation: 0,
-    });
-    const stacks = [
-        home,
-        grass(-1, 0),
-        grass(0, 0),
-        grass(1, 0),
-        grass(0, 2),
-        blocked,
-        recycler,
-    ];
-    const blockData = getLocalSandboxBlockData().map((entry) =>
-        entry.information.name === 'BeachBall'
-            ? { ...entry, functions: { ...entry.functions, recycler: true } }
-            : entry,
-    );
-    const errors = collectPageErrors(page);
-    await observeScene(page);
-    await installBlockOptionsBackend(page, {
-        garden: createBlockOptionsFixtureGarden({ sandbox: true, stacks }),
-    });
-    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
-    await mount(
-        <BlockOptionsFixture
-            localSandbox
-            sandbox
-            stacks={stacks}
-            blockData={blockData}
-            hud={false}
-        />,
-    );
-
-    await expect
-        .poll(() => foxPosition(page), { timeout: 8000 })
-        .not.toBeNull();
-    await expect
-        .poll(async () => (await foxPosition(page))?.x ?? -2)
-        .toBeCloseTo(1, 2);
-    const atRest = await foxPosition(page);
-    if (!atRest?.pointer)
-        throw new Error('The rendered fox could not be projected');
-    await page.mouse.move(atRest.pointer.x, atRest.pointer.y);
-    await page.mouse.down();
-    await expect.poll(() => pickupBlockId(page)).toBe(foxId);
-    expect((await foxPosition(page))?.x).toBeCloseTo(1, 2);
-    await page.mouse.up();
-
-    const menuAnchor = () =>
-        page.evaluate(() => {
-            const editing = window.__blockOptionsProbe?.blockEditing;
-            return editing?.mode === 'menu' ? editing.visualAnchor?.x : null;
+// The winter animals are as alive in a player's garden as in the sandbox.
+for (const [place, localSandbox] of [
+    ['the garden of a player', false],
+    ['the local sandbox', true],
+] as const) {
+    test(`a fox away from home lifts and opens its menu where it stands in ${place}, then carries to a new cell`, async ({
+        page,
+        mount,
+    }) => {
+        const home = grass(-2, 0);
+        home.blocks.push({ id: foxId, name: 'WinterFox', rotation: 1 });
+        const blocked = grass(-1, 2);
+        blocked.blocks.push({ id: 'blocked-cell', name: 'Bush', rotation: 0 });
+        const recycler = grass(1, 2);
+        recycler.blocks.push({
+            id: 'recycler-cell',
+            name: 'BeachBall',
+            rotation: 0,
         });
-    await expect.poll(menuAnchor).toBeCloseTo(1, 2);
-    await expectOverlayAtAnchor(page, 'menu');
-    await startKeyboardCarry(page);
-    const carryAnchor = () =>
-        page.evaluate(() => {
-            const editing = window.__blockOptionsProbe?.blockEditing;
-            return editing?.mode === 'carry'
-                ? [editing.visualAnchor?.x, editing.visualAnchor?.z]
-                : null;
+        const stacks = [
+            home,
+            grass(-1, 0),
+            grass(0, 0),
+            grass(1, 0),
+            grass(0, 2),
+            blocked,
+            recycler,
+        ];
+        const blockData = getLocalSandboxBlockData().map((entry) =>
+            entry.information.name === 'BeachBall'
+                ? {
+                      ...entry,
+                      functions: { ...entry.functions, recycler: true },
+                  }
+                : entry,
+        );
+        const errors = collectPageErrors(page);
+        await observeScene(page);
+        await installBlockOptionsBackend(page, {
+            garden: createBlockOptionsFixtureGarden({
+                sandbox: localSandbox,
+                stacks,
+            }),
         });
-    await expect.poll(carryAnchor).toEqual([expect.closeTo(1, 2), 0]);
-    await expectOverlayAtAnchor(page, 'carry');
-
-    const candidatePoint = async (x: number, name: string) => {
-        const block = blockData.find(
-            (entry) => entry.information.name === name,
+        await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+        await mount(
+            <BlockOptionsFixture
+                localSandbox={localSandbox}
+                sandbox={localSandbox}
+                stacks={stacks}
+                blockData={blockData}
+                hud={false}
+            />,
         );
-        if (!block) throw new Error(`Missing catalogue data for ${name}`);
-        const point = await page.evaluate(
-            ({ x, y }) => window.__blockOptionsProbe?.projectWorld(x, y, 2),
-            { x, y: 0.5 + block.attributes.height },
-        );
-        if (!point) throw new Error(`Could not project ${name}`);
-        return point;
-    };
-    const blockedPoint = await candidatePoint(-1, 'Bush');
-    await page.mouse.move(blockedPoint.x, blockedPoint.y);
-    await expect.poll(carryAnchor, { timeout: 8000 }).toEqual([-1, 2]);
-    await expectMarkerAtCell(page, 'Blocked', -1, 2);
-    const recyclerPoint = await candidatePoint(1, 'BeachBall');
-    await page.mouse.move(recyclerPoint.x, recyclerPoint.y);
-    await expect.poll(carryAnchor, { timeout: 8000 }).toEqual([1, 2]);
-    await expectMarkerAtCell(page, 'Recycler', 1, 2);
 
-    const drop = await page.evaluate(() =>
-        window.__blockOptionsProbe?.projectWorld(0, 0.4, 2),
-    );
-    if (!drop) throw new Error('The destination could not be projected');
-    await page.mouse.move(drop.x, drop.y);
-    await expect.poll(carryAnchor).toEqual([0, 2]);
-    await expectOverlayAtAnchor(page, 'carry');
-    await page.mouse.click(drop.x, drop.y);
-    await expect
-        .poll(() =>
-            page.evaluate(
-                (id) =>
-                    window.__blockOptionsProbe?.garden?.blocks.find(
-                        (block) => block.id === id,
-                    ),
-                foxId,
-            ),
-        )
-        .toMatchObject({ x: 0, z: 2 });
-    expect(errors).toEqual([]);
-});
+        await expect
+            .poll(() => foxPosition(page), { timeout: 8000 })
+            .not.toBeNull();
+        await expect
+            .poll(async () => (await foxPosition(page))?.x ?? -2)
+            .toBeCloseTo(1, 2);
+        const atRest = await foxPosition(page);
+        if (!atRest?.pointer)
+            throw new Error('The rendered fox could not be projected');
+        await page.mouse.move(atRest.pointer.x, atRest.pointer.y);
+        await page.mouse.down();
+        await expect.poll(() => pickupBlockId(page)).toBe(foxId);
+        expect((await foxPosition(page))?.x).toBeCloseTo(1, 2);
+        await page.mouse.up();
+
+        const menuAnchor = () =>
+            page.evaluate(() => {
+                const editing = window.__blockOptionsProbe?.blockEditing;
+                return editing?.mode === 'menu'
+                    ? editing.visualAnchor?.x
+                    : null;
+            });
+        await expect.poll(menuAnchor).toBeCloseTo(1, 2);
+        await expectOverlayAtAnchor(page, 'menu');
+        await startKeyboardCarry(page);
+        const carryAnchor = () =>
+            page.evaluate(() => {
+                const editing = window.__blockOptionsProbe?.blockEditing;
+                return editing?.mode === 'carry'
+                    ? [editing.visualAnchor?.x, editing.visualAnchor?.z]
+                    : null;
+            });
+        await expect.poll(carryAnchor).toEqual([expect.closeTo(1, 2), 0]);
+        await expectOverlayAtAnchor(page, 'carry');
+
+        const candidatePoint = async (x: number, name: string) => {
+            const block = blockData.find(
+                (entry) => entry.information.name === name,
+            );
+            if (!block) throw new Error(`Missing catalogue data for ${name}`);
+            const point = await page.evaluate(
+                ({ x, y }) => window.__blockOptionsProbe?.projectWorld(x, y, 2),
+                { x, y: 0.5 + block.attributes.height },
+            );
+            if (!point) throw new Error(`Could not project ${name}`);
+            return point;
+        };
+        const blockedPoint = await candidatePoint(-1, 'Bush');
+        await page.mouse.move(blockedPoint.x, blockedPoint.y);
+        await expect.poll(carryAnchor, { timeout: 8000 }).toEqual([-1, 2]);
+        await expectMarkerAtCell(page, 'Blocked', -1, 2);
+        const recyclerPoint = await candidatePoint(1, 'BeachBall');
+        await page.mouse.move(recyclerPoint.x, recyclerPoint.y);
+        await expect.poll(carryAnchor, { timeout: 8000 }).toEqual([1, 2]);
+        await expectMarkerAtCell(page, 'Recycler', 1, 2);
+
+        const drop = await page.evaluate(() =>
+            window.__blockOptionsProbe?.projectWorld(0, 0.4, 2),
+        );
+        if (!drop) throw new Error('The destination could not be projected');
+        await page.mouse.move(drop.x, drop.y);
+        await expect.poll(carryAnchor).toEqual([0, 2]);
+        await expectOverlayAtAnchor(page, 'carry');
+        await page.mouse.click(drop.x, drop.y);
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    (id) =>
+                        window.__blockOptionsProbe?.garden?.blocks.find(
+                            (block) => block.id === id,
+                        ),
+                    foxId,
+                ),
+            )
+            .toMatchObject({ x: 0, z: 2 });
+        expect(errors).toEqual([]);
+    });
+}
 
 test('a carried robin frees the only perch for a second robin and returns home on cancellation', async ({
     page,
@@ -314,14 +328,13 @@ test('a carried robin frees the only perch for a second robin and returns home o
     const errors = collectPageErrors(page);
     await observeScene(page);
     await installBlockOptionsBackend(page, {
-        garden: createBlockOptionsFixtureGarden({ sandbox: true, stacks }),
+        garden: createBlockOptionsFixtureGarden({ stacks }),
     });
     await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
     await mount(
         <BlockOptionsFixture
-            localSandbox
-            sandbox
             stacks={stacks}
+            blockData={getLocalSandboxBlockData()}
             hud={false}
         />,
     );
