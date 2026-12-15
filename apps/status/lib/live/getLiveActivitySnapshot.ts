@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto';
 import { unstable_cache } from 'next/cache';
 import type pg from 'pg';
 import { configuredActivityBuffer } from './activityBuffer';
-import { createLiveActivityPool } from './createLiveActivityPool';
+import {
+    createLiveActivityPool,
+    recordLiveDatabaseAttempt,
+} from './createLiveActivityPool';
 import { domainLiveEventTypeEntries, liveEventCatalog } from './eventCatalog';
 import {
     HOUR_MS,
@@ -238,6 +241,7 @@ async function queryLiveActivitySnapshot(): Promise<LiveActivitySnapshot> {
         return unavailableSnapshot();
     }
 
+    recordLiveDatabaseAttempt('snapshot');
     const [domainResult, systemResult] = await Promise.allSettled([
         queryDomainEvents(database),
         querySystemEvents(database),

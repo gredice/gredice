@@ -56,3 +56,16 @@ export function createLiveActivityPool(
     });
     return pool;
 }
+
+// Vercel supplies the request path and time. Count attempts at the DB
+// boundary, so an idle pressure check or cache hit never looks like a wakeup.
+export function recordLiveDatabaseAttempt(
+    operation: 'snapshot' | 'direct' | 'batch' | 'retention',
+) {
+    if (process.env.STATUS_LIVE_DB_ATTRIBUTION !== '1') return;
+    try {
+        console.info('status.live.database', { operation });
+    } catch {
+        // Diagnostics must not change delivery or snapshot semantics.
+    }
+}

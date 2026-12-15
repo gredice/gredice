@@ -200,6 +200,19 @@ domain events become visible after the next hourly read. A Redis outage leaves
 the last database checkpoint available. Direct mode keeps the existing
 PostgreSQL-backed 30-second snapshot.
 
+### Live database attribution
+
+For a short capture only, set `STATUS_LIVE_DB_ATTRIBUTION=1` and group
+`status.live.database` log lines by the Vercel request path and UTC minute.
+Each line contains just the operation. A `snapshot` precedes the pair of
+domain and system queries on a cache miss. A `direct` or `batch` marks a
+nonempty persistence attempt, including replays. A `retention` marks cleanup.
+Count `batch` on the pressure route separately from hourly flushes. Empty,
+leased and deferred queues emit no persistence attempt. Compare off-hour
+snapshots on public routes with hourly warming and deployment timing.
+An attempt can fail or share an already running database. Check actual
+suspensions separately. Disable the flag after the capture.
+
 ### Cost and acceptance
 
 The production burst on 2026-10-02 reached 1,393 pending records in roughly
