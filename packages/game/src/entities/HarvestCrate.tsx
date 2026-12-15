@@ -3,7 +3,7 @@ import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 export function HarvestCrate({ stack, block, rotation }: EntityInstanceProps) {
@@ -11,7 +11,7 @@ export function HarvestCrate({ stack, block, rotation }: EntityInstanceProps) {
     const asset = config?.name ?? 'HarvestCrate';
     const { nodes } = useGameGLTF(asset);
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     if (!config) return null;
     const parts = [
         nodes[`${asset}_Timber`],
@@ -25,7 +25,7 @@ export function HarvestCrate({ stack, block, rotation }: EntityInstanceProps) {
         <animated.group
             name={`HarvestCrate:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {parts.map((node) => (
                 <WeatheredEntityPart

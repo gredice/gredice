@@ -5,7 +5,7 @@ import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 export function FallenLog({
@@ -16,7 +16,7 @@ export function FallenLog({
 }: EntityInstanceProps) {
     const { nodes } = useGameGLTF('FallenLog');
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const globallyDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -30,7 +30,7 @@ export function FallenLog({
         <animated.group
             name={`FallenLog:${block.id}`}
             position={position}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {/* Baked vertex colours share one immutable GLTF material across bark, cut ends and moss. */}
             <WeatheredEntityPart

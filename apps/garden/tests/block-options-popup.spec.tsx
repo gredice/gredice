@@ -1211,6 +1211,55 @@ test.describe('reduced motion', () => {
 test.describe('phone', () => {
     test.use({ hasTouch: true });
 
+    test('Okreni turns the rendered snow border by 90 degrees each time without reloading', async ({
+        mount,
+        page,
+    }) => {
+        const errors = await setUp(page);
+        const stacks = [-1, 0, 1].map((x) => ({
+            position: { x, y: 0, z: 0 },
+            blocks: [
+                { id: `snow-${x}`, name: 'Block_Snow', rotation: 0 },
+                { id: `border-${x}`, name: 'WinterSnowBorder', rotation: 0 },
+            ],
+        }));
+        await installBlockOptionsBackend(page, {
+            garden: createBlockOptionsFixtureGarden({ sandbox: true, stacks }),
+        });
+        await page.setViewportSize(blockOptionsFixtureStageSizes.phone);
+        await mount(
+            <BlockOptionsFixture
+                viewport="phone"
+                localSandbox
+                sandbox
+                stacks={stacks}
+            />,
+        );
+        const blockId = 'border-0';
+        await waitForBlockOptionsFixture(page, { blockId });
+        const placement = () =>
+            page.evaluate(
+                (id) => window.__blockOptionsProbe?.readPlacement(id),
+                blockId,
+            );
+        const initial = await placement();
+        expect(initial?.yaw).toBe(0);
+        await openBlockOptions(page, blockId, 'touch');
+        // The fifth tap saves 1 again. It should keep turning forward by 90°.
+        for (const turn of [1, 2, 3, 4, 5]) {
+            await tile(page, 'rotate').tap();
+            await expect.poll(placement).toMatchObject({
+                uuid: initial?.uuid,
+                yaw: turn * (Math.PI / 2),
+            });
+        }
+        const garden = (await readBlockOptionsProbe(page))?.garden;
+        expect(
+            garden?.blocks.find((block) => block.id === blockId)?.rotation,
+        ).toBe(1);
+        expect(errors).toEqual([]);
+    });
+
     test('the toolbar fits a 360 px canvas, labels do not overflow and a tap on an unavailable tile explains it', async ({
         mount,
         page,

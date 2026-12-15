@@ -15,7 +15,7 @@ import { useGameState } from '../useGameState';
 import { getStackHeight, useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { EntityNeighborStacksContext } from './helpers/EntityNeighborStacksContext';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { StaticProp } from './StaticProp';
 import { WinterAnimal } from './WinterAnimal';
@@ -47,7 +47,7 @@ function WinterColdFrame({
 }: EntityInstanceProps) {
     const { nodes } = useGameGLTF('WinterColdFrame');
     const height = useStackHeight(stack, block);
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -55,7 +55,7 @@ function WinterColdFrame({
         <animated.group
             name={`WinterColdFrame:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {getWinterPropParts('WinterColdFrame', nodes).map(
                 ({ node, snow }) => (
@@ -96,7 +96,7 @@ function WinterSnowBorder({
 }: EntityInstanceProps & { name: WinterSnowBorderName }) {
     const { nodes } = useGameGLTF(name);
     const height = useStackHeight(stack, block);
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -118,7 +118,7 @@ function WinterSnowBorder({
         <animated.group
             name={`${name}:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {getWinterPropParts(name, nodes).map(({ node, snow }) => (
                 <WeatheredEntityPart

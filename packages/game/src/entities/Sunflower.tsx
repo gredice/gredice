@@ -15,7 +15,7 @@ import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 
 type SunflowerNodeName = Extract<
     keyof GLTFResult['nodes'],
@@ -99,7 +99,7 @@ export function SunflowerHeadModel({
 
 export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
     const { nodes } = usePlantModel('Sunflower');
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     const timeOfDay = useGameState((state) => state.timeOfDay);
     const target = getHeadRotation(timeOfDay);
@@ -138,7 +138,7 @@ export function Sunflower({ stack, block, rotation }: EntityInstanceProps) {
     return (
         <animated.group
             position={stack.position.clone().setY(currentStackHeight)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
             scale={sunflowerScale}
         >
             <SunflowerParts nodes={nodes} />

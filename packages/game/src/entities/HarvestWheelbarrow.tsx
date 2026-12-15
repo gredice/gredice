@@ -4,7 +4,7 @@ import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 export function HarvestWheelbarrow({
@@ -14,7 +14,7 @@ export function HarvestWheelbarrow({
 }: EntityInstanceProps) {
     const { nodes } = useGameGLTF('HarvestWheelbarrow');
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const span = getGardenBlockSpan(harvestWheelbarrow, rotation);
     const position = stack.position.clone().setY(height);
     // Footprints grow in positive grid coordinates; the authored model is centered.
@@ -32,7 +32,7 @@ export function HarvestWheelbarrow({
         <animated.group
             name={`HarvestWheelbarrow:${block.id}`}
             position={position}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {parts.map((node) => (
                 <WeatheredEntityPart
