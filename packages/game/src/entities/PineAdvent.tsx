@@ -109,8 +109,7 @@ function decorationRadius(y: number, clustered: boolean) {
 }
 
 /**
- * Generate decoration positions on a cone-shaped tree
- * Positions are distributed in a spiral pattern from bottom to top
+ * Distribute decorations along the tree profile in a spiral from bottom to top.
  * Note: The tree group has scale [0.09, 1, 0.09], so X/Z need to be ~11x larger
  */
 function generateDecorationPositions(
@@ -129,7 +128,10 @@ function generateDecorationPositions(
         const t = (i + 0.5) / count;
         const y = TREE_BASE_Y + t * totalHeight;
 
-        const radius = decorationRadius(y, clustered);
+        // The lower skirts have longer, drooping sprays. Give the balls
+        // enough clearance there and taper the offset to zero at the tip.
+        const clearance = clustered ? 1 + 0.12 * (1 - t) : 1;
+        const radius = decorationRadius(y, clustered) * clearance;
 
         // Spiral around the tree using golden angle
         const angle = i * goldenAngle * SPIRAL_MULTIPLIER;
