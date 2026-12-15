@@ -42,7 +42,8 @@ function poseStoatPaw(
     side: number,
     bodyY: number,
 ) {
-    const { legLength, soleForward, soleHalfLength } = stoatBound;
+    const { legLength, soleForward, soleHalfLength, rimHalfLength, rimHeight } =
+        stoatBound;
     const sine = Math.sin(paw.yaw);
     const cosine = Math.cos(paw.yaw);
     const pitchSine = Math.sin(paw.pitch);
@@ -52,17 +53,18 @@ function poseStoatPaw(
     // the sole never tips into the ground.
     const rollForward =
         Math.sign(pitchSine) * soleHalfLength * (1 - pitchCosine);
-    const rollLift = soleHalfLength * Math.abs(pitchSine);
+    const tilt = Math.abs(pitchSine);
+    const lift = Math.max(
+        paw.lift,
+        soleHalfLength * tilt,
+        rimHalfLength * tilt - rimHeight * pitchCosine,
+    );
     const soleZ =
         soleForward * pitchCosine - legLength * pitchSine - rollForward;
     leg.rotation.set(paw.pitch, paw.yaw, 0, 'YXZ');
     leg.position.set(
         paw.x + side * cosine - soleZ * sine,
-        paw.lift -
-            bodyY +
-            rollLift +
-            legLength * pitchCosine +
-            soleForward * pitchSine,
+        lift - bodyY + legLength * pitchCosine + soleForward * pitchSine,
         paw.z - side * sine - soleZ * cosine,
     );
 }

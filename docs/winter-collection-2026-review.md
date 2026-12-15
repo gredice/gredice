@@ -45,7 +45,7 @@ Branch `fix/winter-model-corrections` (after #6279) re-judged every finding agai
 ## Last-items round
 
 - **Fox after a camera cut**: the garden camera cuts between quarter turns, so the sleeping fox now takes its new side with the cut, one frame later at most; before, it showed its back for about 0.4 s while it turned over. It reads the rendered camera instead of `worldRotation`, which a reset to a saved view does not always update. It still turns over in its sleep when the camera sweeps round, as into a close-up.
-- **Stoat paws**: a paw rolls over the heel and toe ends of its flat sole, so no part of it dips below the ground (it was up to 0.009), and the legs overlap the body by at least 0.03 in every pose.
+- **Stoat paws**: a paw rolls over the heel and toe ends of its flat sole, so no part of it dips below the ground (it was up to 0.009). The swing is also lower: the stub legs cannot fold, and at mid-swing their tops showed through the shoulder and rump.
 - **Ground snow on the low tier**: the cliff, snow steps and snow borders took snow at any depth while the snow tiles wait for the tier's cutoff, so light snow left them a greyer white than the tiles. They now share the cutoff. The phone-size run below found this; the mobile winter capture checks it.
 - **Phone size on a real GPU**: all seven gardens by day, at night and in snow, at 390 px wide and three device pixels per pixel on the low tier, drawn by Metal on an Apple M4 Pro in Chromium. Silhouettes and contact shadows read well. The images match the software renderer, except for edge smoothing and the snow shards below.
 

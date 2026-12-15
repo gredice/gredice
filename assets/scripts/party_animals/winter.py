@@ -343,6 +343,8 @@ def stripe(kit, part, role, surface, at, normal, along, half_length, half_width,
 STOAT_STRIDE, STOAT_STANCE = 0.25, 0.33  # a bound's length, and the share of it a pair stays planted
 STOAT_LEG, STOAT_SOLE = 0.083, 0.012  # hip height, and how far the sole's middle is ahead of the hip
 STOAT_SOLE_HALF = 0.0204  # half the length of the flat sole, whose ends the paw rolls over
+STOAT_RIM_HALF, STOAT_RIM_HEIGHT = 0.031, 0.0058  # the rounded rim above the flat sole reaches further out
+STOAT_SWING_LIFT = 0.018  # how high a paw swings; the stub legs cannot fold, so more shows their tops through the back
 STOAT_FRONT_CONTACT_OFFSET = -0.014  # forepaw contact sits back under the chest in motion
 STOAT_SETTLE = (0.024, 0.03)  # how far its body sinks and slides forward when it tucks in
 PENGUIN_DIVE_FEET = 0.045  # how far the penguin trails its feet back at full dive
@@ -400,7 +402,9 @@ def stoat_bound(prefix, phase, sway=1.0):
         pitch = lean + 0.45 * math.sin(2 * math.pi * swing) * arc
         roll = math.copysign(STOAT_SOLE_HALF * (1.0 - math.cos(pitch)), pitch)
         sole = STOAT_SOLE * math.cos(pitch) - STOAT_LEG * math.sin(pitch) - roll
-        lift = 0.03 * arc + flight_lift + STOAT_SOLE_HALF * abs(math.sin(pitch))
+        tilt = abs(math.sin(pitch))
+        lift = max(STOAT_SWING_LIFT * arc + flight_lift, STOAT_SOLE_HALF * tilt,
+                   STOAT_RIM_HALF * tilt - STOAT_RIM_HEIGHT * math.cos(pitch))
         hip = STOAT_LEG * (math.cos(pitch) - 1) + STOAT_SOLE * math.sin(pitch)
         return {"pos": (0.0,
                         lift - body + hip,
