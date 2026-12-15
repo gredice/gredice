@@ -47,7 +47,7 @@
         "test:local": "pnpm run test:prepare && pnpm run test:run",
         "test:llms": "node --experimental-strip-types --test ./app/llms-routes.spec.ts",
         "test:agent-discovery": "node --experimental-strip-types --experimental-test-module-mocks --test ./app/llms-routes.spec.ts ./app/public-api-routes.node.spec.ts",
-        "test:public-profile": "node --import tsx --test ./tests/publicProfile.node.spec.ts ./app/postignuca/achievementAvailability.node.spec.ts && playwright test --config playwright.profile.config.ts",
+        "test:public-profile": "node --experimental-test-module-mocks --import tsx --test ./app/vrtovi/publicGardenData.node.spec.ts ./app/vrtovi/publicGardenFormatting.node.spec.ts ./tests/publicProfile.node.spec.ts ./app/postignuca/achievementAvailability.node.spec.ts && playwright test --config playwright.profile.config.ts",
         "faq-categories:sync-images": "node --import tsx --conditions=react-server --env-file=../../packages/storage/.env ./generate/sync-faq-category-images.ts",
         "test:plant-catalogue": "node --import tsx --test ./app/biljke/plantCatalogue.node.spec.ts ./app/biljke/plantSeason.node.spec.ts",
         "test:public-html": "playwright test --config playwright.public-html.config.ts",
