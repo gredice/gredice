@@ -218,6 +218,20 @@ async function compare(
     }
     if (!apply) return { status: 'incomplete', ...summary };
     const writer = liveTables('writer').system;
+    // A replay between passes must never increment a restored hour. Finish
+    // all create-only marker batches first, including across bounded runs.
+    let inserted = 0;
+    let batches = 0;
+    for (const [time, ids] of missing) {
+        for (let i = 0; i < ids.length; i += FLUSH_BATCH_SIZE) {
+            if (batches >= 200 || Date.now() - now >= 35000)
+                return { status: 'bounded', inserted, ...summary };
+            const batch = ids.slice(i, i + FLUSH_BATCH_SIZE);
+            await transact(writer, markerActions(batch, time), signal);
+            batches++;
+            inserted += batch.length;
+        }
+    }
     // Absolute replacement under the observed ETag also preserves the
     // mirrored part of a split hour. A lost response is safe to rescan.
     const actions: TransactionAction[] = [];
@@ -233,18 +247,6 @@ async function compare(
         );
     }
     if (actions.length) await transact(writer, actions, signal);
-    let inserted = 0;
-    let batches = 0;
-    for (const [time, ids] of missing) {
-        for (let i = 0; i < ids.length; i += FLUSH_BATCH_SIZE) {
-            if (batches >= 200 || Date.now() - now >= 35000)
-                return { status: 'bounded', inserted, ...summary };
-            const batch = ids.slice(i, i + FLUSH_BATCH_SIZE);
-            await transact(writer, markerActions(batch, time), signal);
-            batches++;
-            inserted += batch.length;
-        }
-    }
     return { status: 'recheck', inserted, ...summary };
 }
 

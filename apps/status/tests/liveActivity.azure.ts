@@ -474,9 +474,19 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
             );
             assert.equal((await call(true)).status, 503);
             lost.mock.restore();
+            // The marker committed before the lost response. A flush between
+            // passes cannot increment a restored bucket or block recovery.
+            assert.deepEqual(
+                await readAzureSystem(isolated.system, Date.now()),
+                [],
+            );
+            assert.equal(
+                (await storeAzureBatch(isolated.system, [old])).deliveries,
+                0,
+            );
             const applied = await (await call(true)).json();
-            assert.equal(applied.inserted, 1);
-            assert.equal(applied.deficits, 0);
+            assert.equal(applied.inserted, 0);
+            assert.equal(applied.deficits, 1);
             const checked = await (await call(true)).json();
             assert.equal(checked.status, 'matched');
             assert.equal(checked.markers, 1);
