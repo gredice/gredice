@@ -706,7 +706,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
-                "sha256": "f5ed6fe3210284ea65c4cef6b9c7e91ecae6514a85fdc4ec1bcb7c099d10b92f"
+                "sha256": "4684dc02b2c2fdcac07435328a39c3d1b2087f6fe840d7a5051d69d05747b0fc"
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
@@ -790,7 +790,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
+                "sha256": "6c2578ac604c88eb8ccab050cccce6210cb21c645ab7f2bc151a8c330df1ced0"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -1694,7 +1694,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
-                "sha256": "f5ed6fe3210284ea65c4cef6b9c7e91ecae6514a85fdc4ec1bcb7c099d10b92f"
+                "sha256": "4684dc02b2c2fdcac07435328a39c3d1b2087f6fe840d7a5051d69d05747b0fc"
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
@@ -1778,7 +1778,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
+                "sha256": "6c2578ac604c88eb8ccab050cccce6210cb21c645ab7f2bc151a8c330df1ced0"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
@@ -2679,7 +2679,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
-                "sha256": "f5ed6fe3210284ea65c4cef6b9c7e91ecae6514a85fdc4ec1bcb7c099d10b92f"
+                "sha256": "4684dc02b2c2fdcac07435328a39c3d1b2087f6fe840d7a5051d69d05747b0fc"
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
@@ -2763,7 +2763,7 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590"
+                "sha256": "6c2578ac604c88eb8ccab050cccce6210cb21c645ab7f2bc151a8c330df1ced0"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
