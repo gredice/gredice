@@ -5,7 +5,6 @@ import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
     type CommunityContributor,
     getCommunityEntityContributors,
-    publicReadCached,
 } from '@gredice/storage';
 import { cache } from 'react';
 import {
@@ -46,15 +45,7 @@ function toContributorView(
 export const getEntityContributors = cache(
     async (entityId: number): Promise<CommunityEntityContributorsView> => {
         try {
-            const result = await publicReadCached(
-                `community-contributors:${entityId}`,
-                () => getCommunityEntityContributors(entityId),
-                [
-                    'community_edit_requests',
-                    'community_edit_request_changes',
-                    'users',
-                ],
-            );
+            const result = await getCommunityEntityContributors(entityId);
             return {
                 contributors: result.contributors.flatMap(toContributorView),
                 sections: Object.fromEntries(

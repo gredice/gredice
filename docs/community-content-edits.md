@@ -106,6 +106,8 @@ The notification links to `https://www.gredice.com/moji-prijedlozi`. The garden 
 - `getCommunityContributionSummaryForUser(userId)` returns the accepted count and the pages most recently improved (one row per public path). The public profile route returns it as `contributions`.
 - `getCommunityEditorLeaderboard()` ranks registered users by accepted requests, with the achievement leaderboard's tie-break. The leaderboard route returns the top five as `editors`.
 
+The contributor cache groups 1,024 consecutive entity IDs under one versioned key. One query loads applied edits for the range, so a missing ID in a complete result means no credits. The repository caches a split marker when the query exceeds 1,024 request-section rows or the encoded index exceeds the public cache limits. It then narrows to 32 IDs and finally a single entity if necessary. Changes to requests, change rows or users invalidate the results. A reader waiting for another fill checks both Redis stores again before using it.
+
 These reads select explicit columns and do not touch `submitter_message`, because `www` renders contributors while it builds and that can happen before the migration has run.
 
 ## Disease and pest suggestions
@@ -146,7 +148,8 @@ group the user started from.
 
 Run automated checks first:
 
-- `pnpm --filter @gredice/storage test:node ./tests/communityEditRequestsRepo.node.spec.ts ./tests/communityEditContributionsRepo.node.spec.ts`
+- `pnpm --filter @gredice/storage test:node ./tests/communityEditRequestsRepo.node.spec.ts ./tests/communityEditContributionsRepo.node.spec.ts ./tests/communityContributorCache.node.spec.ts`
+- `pnpm --filter www test:static-data`
 - `pnpm --filter api exec node --experimental-test-module-mocks --import tsx --test --conditions=react-server ./lib/communityEdits/communityEditPresentation.node.spec.ts`
 - `pnpm --filter @gredice/storage lint`
 - `pnpm --filter api lint`
