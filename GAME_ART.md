@@ -997,12 +997,15 @@ first target's fat teardrops.
   see-through and grows its thickness between about 2.9 and 3.5 cm
   (`snowCoverRules.settleThicknessFrom`), so tile joints draw no light lines
   and the ground snow takes over without a step. It settles on faces that
-  look up (normal from 0.22 to 0.62), keeps a light floor of 0.62 so it
+  look up (normal from 0.22 to 0.62: walls, trunks and cut ends stay bare),
+  keeps a light floor of 0.62 so it
   stays clean blue-white, folds over the terrain rim as a rounded lip on
   the rim geometry (never a band at a fixed world height) and shows no green
   rim line. On a ramp or corner it folds down onto the toe the same way,
   with no band or line along it. Crops keep most of their green (0.15 to
-  0.3 cover). A
+  0.3 cover), and flowers their colour: at most a see-through dusting of about
+  a third (`snowPresets.flower`). Mulch stays in sight through light snow and
+  is covered by about 8 cm. A
   canopy's lighter cap is covered completely, so no green crescent shows.
   About 14 small four-ray sparkles twinkle on full cover (2.6 s each).
   They hold no render lease. They twinkle only on frames another lease
@@ -1025,6 +1028,13 @@ first target's fat teardrops.
   (`contactShadowCubeSnowCrest`). Local cover is deeper toward its patch, so
   the 8×8 chunks it reaches keep their tiles; they still share their draw
   with the rest of the ground.
+- **Snow on a prop** is a thin shell over its model, drawn 0.004 units toward
+  the camera (`snowCoverRules.shellDepthBias`), never with a GPU depth offset:
+  that moves with the zoom, the pixel density and the GPU, and let snow break
+  through walls as hard-edged patches. Where a face takes no snow the shell is
+  not drawn. Where a snowy top ends, its slab shows a shaded side; where two
+  faces of one top meet, the snow runs on. Give parts that meet in one top the
+  same snow, so no step shows between them.
 - **Local cover**: the magic snow block keeps snow lying on its patch
   whatever the weather (`snow/localSnowCover.ts`). The cover is full over
   the patch (the bounding rectangle of the snow blocks joined to the magic

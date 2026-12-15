@@ -47,12 +47,24 @@ Branch `fix/winter-model-corrections` (after #6279) re-judged every finding agai
 - **Fox after a camera cut**: the garden camera cuts between quarter turns, so the sleeping fox now takes its new side with the cut, one frame later at most; before, it showed its back for about 0.4 s while it turned over. It reads the rendered camera instead of `worldRotation`, which a reset to a saved view does not always update. It still turns over in its sleep when the camera sweeps round, as into a close-up.
 - **Stoat paws**: a paw rolls over the heel and toe ends of its flat sole, so no part of it dips below the ground (it was up to 0.009). The swing is also lower: the stub legs cannot fold, and at mid-swing their tops showed through the shoulder and rump.
 - **Ground snow on the low tier**: the cliff, snow steps and snow borders took snow at any depth while the snow tiles wait for the tier's cutoff, so light snow left them a greyer white than the tiles. They now share the cutoff. The phone-size run below found this; the mobile winter capture checks it.
-- **Phone size on a real GPU**: all seven gardens by day, at night and in snow, at 390 px wide and three device pixels per pixel on the low tier, drawn by Metal on an Apple M4 Pro in Chromium. Silhouettes and contact shadows read well. The images match the software renderer, except for edge smoothing and the snow shards below.
+- **Phone size on a real GPU**: all seven gardens by day, at night and in snow, at 390 px wide and three device pixels per pixel on the low tier, drawn by Metal on an Apple M4 Pro in Chromium. Silhouettes and contact shadows read well. The images match the software renderer, except for edge smoothing and the snow patches that the snow round fixed.
 
 Still open after this round:
 
-- **Snow shards on steep slopes**: in snow, hard-edged pale patches show on the fronts of the pines and on the hollow tree's trunk, larger on a real GPU than in software. The snow shell is pushed behind the surface (`polygonOffset` in `snow/SnowOverlay.tsx`) to hide it on walls, where it has no thickness; on a steep slope it is just thick enough to break through in places, and how far it is pushed depends on the GPU. Flipping the offset whitens whole props. Cutting the shell off below a thickness in the shader would fix it, but that changes the snow on every prop in every garden, so it needs its own look review.
 - A look at the collection on a physical phone, for its own browser, frame rate and screen.
+
+## Snow round
+
+Hard-edged pale patches showed on the fronts of the pines and on the hollow tree's trunk, and they changed with the zoom and the GPU. Every prop shared the cause: the snow shell also covered walls, and a depth offset (`polygonOffset` in `snow/SnowOverlay.tsx`) was meant to hide it there. Fixed for all props, on WebGL and WebGPU:
+
+- Walls, trunks and cut ends take no snow. The shell sits a fixed 0.004 units toward the camera, so it looks the same at every zoom, pixel density and GPU.
+- The sides of a snow slab were built inside out and never showed. They now close it against the prop.
+- Some props were tuned while the offset hid part of their snow, so they were set again: flowers keep their colour, mulch stays in sight through light snow, the snow hare takes no extra snow (like the snowman), and the advent wreath and the pool rings take it only on top. The cliff and the snow steps carry one even sheet.
+- The opt-in WebGPU renderer tone mapped see-through surfaces as if their colour already held their alpha, which drew light snow too dark (`scene/webgpu/nativeGardenToneMapping.ts`).
+
+Still open after this round:
+
+- **Green line on grass rims in middling snow**: a narrow green band shows along the edge of a grass tile at 6 and 7 cm, just after the light dusting turns into full cover. It is gone by 10 cm. It was there before this round and comes from the ground material (`scene/weatherSurfaceMaterial.ts`), not from the snow on props.
 
 ## Verdicts
 
@@ -148,5 +160,5 @@ The renders and audit lived in a temporary folder and are not kept. To re-create
 
 ## Continue
 
-1. Work through "Still open after this round" in [Last-items round](#last-items-round). The phone-size run there used a desktop GPU.
+1. Work through "Still open after this round" in [Last-items round](#last-items-round) and [Snow round](#snow-round). The phone-size run used a desktop GPU.
 2. Keep the collection in the sandbox until visual and release review.
