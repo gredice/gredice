@@ -2,6 +2,7 @@ import { calculatePlantsPerField } from '@gredice/js/plants';
 import { useMemo, useRef } from 'react';
 import type { Group } from 'three';
 import { usePlantLodState } from '../../generators/plant/hooks/usePlantLod';
+import { usePlantStyle } from '../../generators/plant/hooks/usePlantStyle';
 import {
     calculateInGamePlantGeneration,
     getInGamePlantDefinition,
@@ -66,6 +67,7 @@ export function RaisedBedPlantField({
     );
     const sortData = visuals?.[0];
     const isMock = useGameState((state) => state.isMock);
+    const plantStyle = usePlantStyle();
     const isSandbox = useIsSandboxGarden();
     const currentTime = useSnapshotTime();
     const offsetX =
@@ -151,6 +153,7 @@ export function RaisedBedPlantField({
         ? getInGamePlantDefinition(
               resolvedPlantPreset,
               supportedVisual === true,
+              plantStyle,
           )
         : null;
     const plantVisualStage = plantDefinition

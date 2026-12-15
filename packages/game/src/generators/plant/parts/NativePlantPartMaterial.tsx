@@ -3,6 +3,7 @@ import type { ColorRepresentation, Side } from 'three';
 import {
     attribute,
     cameraViewMatrix,
+    float,
     materialColor,
     modelWorldMatrix,
     normalViewGeometry,
@@ -52,7 +53,9 @@ fn grediceStemPosition(p: vec3f, taper: vec2f, instance: mat4x4f, model: mat4x4f
     let worldRadius = max(length((model * vec4f(instance[0].xyz, 0)).xyz), 0.0001);
     let radius = mix(taper.x, taper.y, clamp(p.y, 0.0, 1.0));
     let r = select(0.0, max(radius, ${PLANT_STEM_MIN_WORLD_RADIUS.toFixed(4)} / worldRadius), radius > 0.0);
-    return p * vec3f(r, 1, r);
+    let aspect = max(length(instance[1].xyz), 0.0001) / max(length(instance[0].xyz), 0.0001);
+    let capLift = max(p.y - 1.0, 0.0) * r / aspect;
+    return vec3f(p.x * r, min(p.y, 1.0) + capLift, p.z * r);
 }`);
 const stemColor = wgslFn(`
 fn grediceStemColor(p: vec3f, base: vec3f, detail: vec3f, scale: f32, strength: f32) -> vec4f {
@@ -62,8 +65,8 @@ fn grediceStemColor(p: vec3f, base: vec3f, detail: vec3f, scale: f32, strength: 
     return vec4f(mix(base, detail, mask * strength), 1.0);
 }`);
 const leafNormal = wgslFn(`
-fn gredicePlantLeafNormal(normal: vec3f, view: mat4x4f) -> vec3f {
-    return normalize(normal + normalize(view[1].xyz) * ${PLANT_FOLIAGE_UP_BEND.toFixed(3)});
+fn gredicePlantLeafNormal(normal: vec3f, view: mat4x4f, bend: f32) -> vec3f {
+    return normalize(normal + normalize(view[1].xyz) * bend);
 }`);
 
 type PlantPartOptions = {
@@ -71,6 +74,8 @@ type PlantPartOptions = {
     roughness: number;
     side?: Side;
     foliage?: boolean;
+    /** Shading normal bend toward world up; see `PLANT_FOLIAGE_UP_BEND`. */
+    foliageUpBend?: number;
     produce?: boolean;
     stem?: ReturnType<typeof createStemSurfaceUniforms>;
     uniforms: ReturnType<typeof usePlantSway>;
@@ -81,6 +86,7 @@ function createPlantPart({
     roughness,
     side,
     foliage,
+    foliageUpBend = PLANT_FOLIAGE_UP_BEND,
     produce,
     stem,
     uniforms: u,
@@ -148,7 +154,11 @@ function createPlantPart({
             1,
         );
         material.normalNode = new ConvertNode<'vec3'>(
-            leafNormal({ normal: normalViewGeometry, view: cameraViewMatrix }),
+            leafNormal({
+                bend: float(foliageUpBend),
+                normal: normalViewGeometry,
+                view: cameraViewMatrix,
+            }),
             'vec3',
         );
     } else if (produce) {
@@ -178,6 +188,7 @@ export function NativePlantPartMaterial({
     roughness,
     stem,
     foliage,
+    foliageUpBend,
     uniforms,
 }: PlantPartOptions) {
     const material = useMemo(
@@ -189,9 +200,19 @@ export function NativePlantPartMaterial({
                 roughness,
                 stem,
                 foliage,
+                foliageUpBend,
                 uniforms,
             }),
-        [color, side, produce, roughness, stem, foliage, uniforms],
+        [
+            color,
+            side,
+            produce,
+            roughness,
+            stem,
+            foliage,
+            foliageUpBend,
+            uniforms,
+        ],
     );
     useLayoutEffect(() => () => material.dispose(), [material]);
     return <primitive attach="material" object={material} />;

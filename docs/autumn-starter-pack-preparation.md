@@ -416,6 +416,13 @@ applies only to winter items. All 75 images were byte-identical to the
 archive. Only Git provenance changed in the six capture records. Review and
 publication status are unchanged.
 
+The [chunky crops comparison](autumn-starter-pack-review-2026/chunky-crops-input-check-2026-12-15.json)
+verified the raised-bed plant batches and game state after the chunky crop
+prototype. Both changes stay inactive unless the `enableGardenChunkyPlants`
+flag or its Debug HUD override is on. All 75 images were byte-identical to the
+archive. Only Git provenance changed in the six capture records. Review and
+publication status are unchanged.
+
 The [winter remaining-items comparison](autumn-starter-pack-review-2026/winter-remaining-items-input-check-2026-12-15.json)
 verified the scene and weather surface material after the winter
 remaining-items round. The scene shares one block face index with

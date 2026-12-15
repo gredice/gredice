@@ -128,6 +128,7 @@ describe('resolveGameProfileFlags', () => {
         enableGardenSandDetailsFlag: false,
         enableGardenSoilDetailsFlag: false,
         enableGardenStoneDetailsFlag: false,
+        enableGardenChunkyPlantsFlag: false,
     };
     it('opts into each terrain surface independently using only 1', () => {
         for (const [key, flag] of [
@@ -198,6 +199,38 @@ describe('resolveGameProfileFlags', () => {
             ...terrainOff,
             enableIntegratedWeatherSurfacesFlag: true,
         });
+    });
+});
+
+describe('resolveGameProfileFlags chunky plants', () => {
+    it('keeps chunky crops behind an exact profiler opt-in', () => {
+        for (const value of [undefined, '0', 'true']) {
+            assert.equal(
+                resolveGameProfileFlags(
+                    undefined,
+                    undefined,
+                    true,
+                    undefined,
+                    {},
+                    value,
+                ).enableGardenChunkyPlantsFlag,
+                false,
+            );
+        }
+        assert.deepEqual(
+            resolveGameProfileFlags(
+                undefined,
+                undefined,
+                true,
+                undefined,
+                {},
+                '1',
+            ),
+            {
+                ...resolveGameProfileFlags(undefined),
+                enableGardenChunkyPlantsFlag: true,
+            },
+        );
     });
 });
 

@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
+import {
+    getChunkyFrondStalkLength,
+    isChunkyFrondLeafType,
+} from './chunkyPlantDefinition';
 import {
     getPlantLeafGeometry,
     getPlantLeafGeometryTriangleCount,
@@ -143,6 +148,112 @@ test('compound fronds read as tapering leaflets, not a thin saw', () => {
         assert.ok(
             getPlantLeafGeometryTriangleCount(leafType, 'full') >= 24,
             `${leafType} should be built from multiple leaflets`,
+        );
+    }
+});
+
+function getSignedVolume(geometry: ReturnType<typeof getPlantLeafGeometry>) {
+    const positions = geometry.getAttribute('position');
+    const index = geometry.index;
+    assert.ok(index);
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    let volume = 0;
+    for (let triangle = 0; triangle < index.count; triangle += 3) {
+        a.fromBufferAttribute(positions, index.getX(triangle));
+        b.fromBufferAttribute(positions, index.getX(triangle + 1));
+        c.fromBufferAttribute(positions, index.getX(triangle + 2));
+        volume += a.dot(b.cross(c)) / 6;
+    }
+    return volume;
+}
+
+function getOpenEdgeCount(geometry: ReturnType<typeof getPlantLeafGeometry>) {
+    const index = geometry.index;
+    assert.ok(index);
+    const edges = new Set<string>();
+    for (let triangle = 0; triangle < index.count; triangle += 3) {
+        const corners = [0, 1, 2].map((corner) =>
+            index.getX(triangle + corner),
+        );
+        corners.forEach((from, corner) => {
+            edges.add(`${from}:${corners[(corner + 1) % 3]}`);
+        });
+    }
+    let open = 0;
+    for (const edge of edges) {
+        const [from, to] = edge.split(':');
+        if (!edges.has(`${to}:${from}`)) {
+            open += 1;
+        }
+    }
+    return open;
+}
+
+test('chunky leaves are closed lenses wound outward', () => {
+    for (const leafType of leafTypes) {
+        for (const detail of ['compact', 'full'] as const) {
+            const geometry = getPlantLeafGeometry(leafType, detail, 'chunky');
+            const positions = geometry.getAttribute('position');
+
+            assert.notEqual(geometry, getPlantLeafGeometry(leafType, detail));
+            assert.equal(
+                geometry,
+                getPlantLeafGeometry(leafType, detail, 'chunky'),
+                `${leafType} ${detail} chunky geometry should be shared`,
+            );
+            assert.ok(
+                Array.from(positions.array).every(Number.isFinite),
+                `${leafType} ${detail} chunky positions should be finite`,
+            );
+            assert.equal(
+                getOpenEdgeCount(geometry),
+                0,
+                `${leafType} ${detail} chunky leaf should be closed`,
+            );
+            assert.ok(
+                getSignedVolume(geometry) > 0,
+                `${leafType} ${detail} chunky leaf should wind outward`,
+            );
+        }
+    }
+});
+
+test('chunky leaves grow out from their origin and gain real thickness', () => {
+    for (const leafType of leafTypes) {
+        for (const detail of ['compact', 'full'] as const) {
+            const chunky = getPlantLeafGeometry(leafType, detail, 'chunky');
+            chunky.computeBoundingBox();
+            const bounds = chunky.boundingBox;
+            assert.ok(bounds);
+            const frond = isChunkyFrondLeafType(leafType);
+
+            // Blades start just behind the petiole end; fronds run back
+            // along the stalk the petiole draws, and never past its base.
+            assert.ok(
+                bounds.min.y >=
+                    (frond ? -getChunkyFrondStalkLength(leafType) : -0.25),
+                `${leafType} ${detail} chunky leaf should start at its origin`,
+            );
+            assert.ok(
+                bounds.max.y >= (frond ? 0.5 : 0.9),
+                `${leafType} ${detail} chunky leaf should grow forward`,
+            );
+            assert.ok(
+                bounds.max.z - bounds.min.z >= 0.09,
+                `${leafType} ${detail} chunky leaf should be thick`,
+            );
+        }
+    }
+});
+
+test('compact chunky leaves cost fewer triangles than full ones', () => {
+    for (const leafType of leafTypes) {
+        assert.ok(
+            getPlantLeafGeometryTriangleCount(leafType, 'compact', 'chunky') <
+                getPlantLeafGeometryTriangleCount(leafType, 'full', 'chunky'),
+            `${leafType} compact chunky geometry should be cheaper`,
         );
     }
 });

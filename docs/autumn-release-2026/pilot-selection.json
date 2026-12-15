@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "02516cf4922c3b57b324f92c731f67aa5a2272c660933e33b6526d6134a8e465"
+      "sha256": "8d86fe031d9dbed6b153883ae8bb423899b03ec6d05b7e78e3e51d6dd546539f"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -350,7 +350,7 @@
     },
     {
       "path": "packages/game/src/entities/raisedBed/RaisedBedGeneratedPlantFieldBatches.tsx",
-      "sha256": "f9a3d2cd1d7cb8ca39cb93a0e7439e5efaae5ae30df0fece827e63ecd63fd1ae"
+      "sha256": "112850d387d287f29dbb38e9033c0955665d618207bb688cf75efd08f71a60b8"
     },
     {
       "path": "packages/game/src/entities/entityNameMap.ts",
@@ -526,7 +526,7 @@
     },
     {
       "path": "packages/game/src/useGameState.ts",
-      "sha256": "b8d24ea5c3269a0e94e403826dcceda493d79c973896b9eb3c827d0476df11ea"
+      "sha256": "1ad35eeafed7d4f9d93f893ca021ab27a4a1de78c01386472dfaef71fae30ab6"
     },
     {
       "path": "packages/game/src/controls/cameraSnapshots.ts",

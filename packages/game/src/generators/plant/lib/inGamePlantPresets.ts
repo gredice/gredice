@@ -1,6 +1,8 @@
+import { applyPlantStyle } from './chunkyPlantDefinition';
 import {
     MAX_PLANT_GENERATION,
     type PlantDefinition,
+    type PlantStyle,
 } from './plant-definition-types';
 import { plantTypes } from './plant-presets';
 import { getNominalMaturePlantHeight } from './plantLodSummary';
@@ -304,7 +306,23 @@ const supportedPlantDefinitionCache = new WeakMap<
     PlantDefinition
 >();
 
+/**
+ * The definition a raised-bed crop is drawn from: staked or caged crops grow
+ * straighter, and the chunky style (prototype flag) swaps in fewer, bigger,
+ * inflated leaves. Both variants are cached, so the result is stable.
+ */
 export function getInGamePlantDefinition(
+    preset: ResolvedInGamePlantPreset,
+    supported: boolean,
+    style: PlantStyle = 'default',
+) {
+    return applyPlantStyle(
+        getSupportedPlantDefinition(preset, supported),
+        style,
+    );
+}
+
+function getSupportedPlantDefinition(
     preset: ResolvedInGamePlantPreset,
     supported: boolean,
 ) {

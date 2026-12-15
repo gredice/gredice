@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import type { PlantStyle } from './plant-definition-types';
 import type { PlantDefinition } from './plant-definitions';
+import { getChunkyPlantLeafGeometry } from './plantChunkyLeafGeometry';
 import type { PlantGeometryDetail } from './plantPartRendering';
 
 export type PlantLeafType = PlantDefinition['leaf']['type'];
@@ -545,10 +547,19 @@ const compactLeafGeometries: Record<PlantLeafType, THREE.BufferGeometry> =
         ]),
     });
 
+/**
+ * Shared leaf geometry of one silhouette. The default style draws flat,
+ * double-sided cards; the chunky style (prototype) draws closed, rounded
+ * leaves that are only built once a chunky plant asks for them.
+ */
 export function getPlantLeafGeometry(
     type: PlantLeafType,
     detail: PlantGeometryDetail,
+    style: PlantStyle = 'default',
 ) {
+    if (style === 'chunky') {
+        return getChunkyPlantLeafGeometry(type, detail);
+    }
     return detail === 'compact'
         ? compactLeafGeometries[type]
         : fullLeafGeometries[type];
@@ -557,8 +568,9 @@ export function getPlantLeafGeometry(
 export function getPlantLeafGeometryTriangleCount(
     type: PlantLeafType,
     detail: PlantGeometryDetail,
+    style: PlantStyle = 'default',
 ) {
-    const geometry = getPlantLeafGeometry(type, detail);
+    const geometry = getPlantLeafGeometry(type, detail, style);
     return geometry.index
         ? geometry.index.count / 3
         : geometry.getAttribute('position').count / 3;
