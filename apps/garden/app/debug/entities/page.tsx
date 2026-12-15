@@ -1,9 +1,8 @@
-import { DebugScenePage } from '../DebugScenePage';
 import {
     resolveGameProfileDate,
     serializeGameProfileDate,
 } from '../profile/game/profileDate';
-import { SandboxDebugActions } from '../sandbox/SandboxDebugActions';
+import { EntityDebugScenePage } from './EntityDebugScenePage';
 import { EntityGridViewerDynamic } from './EntityGridViewerDynamic';
 import { entityGridSandboxStorageKey } from './entitySandboxStorage';
 
@@ -19,16 +18,11 @@ export default async function DebugEntitiesPage({
         Array.isArray(query.date) ? query.date[0] : query.date,
     );
     return (
-        <DebugScenePage
-            title="Svi blokovi"
-            actions={
-                <SandboxDebugActions storageKey={entityGridSandboxStorageKey} />
-            }
-        >
+        <EntityDebugScenePage storageKey={entityGridSandboxStorageKey}>
             <EntityGridViewerDynamic
                 freezeTime={serializeGameProfileDate(freezeTime)}
                 storageKey={entityGridSandboxStorageKey}
             />
-        </DebugScenePage>
+        </EntityDebugScenePage>
     );
 }
