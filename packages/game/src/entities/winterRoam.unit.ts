@@ -105,6 +105,13 @@ function place(
         };
     };
     const garden = read(stacks, home);
+    // The component puts the actor back on its home tile before every frame,
+    // so a roam has to remember by itself where its animal is.
+    const goHome = () => {
+        actor.position.copy(garden.home);
+        actor.rotation.set(0, garden.heading, 0, 'YXZ');
+        return actor;
+    };
     if (!isWinterBird(species)) {
         const roam = createWinterGroundRoam(species, id);
         roam.update(garden);
@@ -115,7 +122,7 @@ function place(
             garden,
             release: roam.release,
             sample: (age: number, moment?: WinterMoment) =>
-                roam.sample(actor, age, moment),
+                roam.sample(goHome(), age, moment),
             edit: (next: Stack[], at = home, without?: string) =>
                 roam.update(read(next, at, without)),
         };
@@ -141,7 +148,7 @@ function place(
         garden,
         release: roam.release,
         sample: (age: number, moment?: WinterMoment) =>
-            roam.sample(actor, age, moment),
+            roam.sample(goHome(), age, moment),
         edit: (next: Stack[], at = home, without?: string) =>
             roam.update(bird(next, at, without)),
     };

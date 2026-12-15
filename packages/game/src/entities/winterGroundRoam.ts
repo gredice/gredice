@@ -119,6 +119,8 @@ export function createWinterGroundRoam(
     let reactAt = 0;
     let forced: WinterActName | undefined;
     const spot = new Vector3();
+    // Where the last sample left it. The actor itself is back home by the next.
+    const stood = new Vector3();
 
     const free = (key: string) => claims.isFree(key, id);
     const standsOn = (cells: Set<string>, point: Vector3) =>
@@ -126,6 +128,7 @@ export function createWinterGroundRoam(
 
     function settle(point: Vector3, yaw: number) {
         at = point.clone();
+        stood.copy(at);
         heading = yaw;
         claims.claim(id, [winterCellKey(at)]);
     }
@@ -553,7 +556,7 @@ export function createWinterGroundRoam(
                 age >= reactAt &&
                 queue[0] &&
                 !(queue[0].kind === 'act' && queue[0].name === 'sleep') &&
-                gap(actor.position, visitor) < reaction.distance)
+                gap(stood, visitor) < reaction.distance)
         )
             interrupt(age - start);
         for (let i = 0; i < 4; i++) {
@@ -582,8 +585,12 @@ export function createWinterGroundRoam(
             return { behavior: 'idle' };
         }
         const time = Math.max(0, age - start);
-        if (current.kind === 'walk') return walking(actor, current, time);
-        return acting(actor, current, time);
+        const result =
+            current.kind === 'walk'
+                ? walking(actor, current, time)
+                : acting(actor, current, time);
+        stood.copy(actor.position);
+        return result;
     }
 
     function walking(actor: Group, leg: Leg, time: number): WinterRoamSample {
