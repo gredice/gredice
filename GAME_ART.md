@@ -1001,8 +1001,9 @@ first target's fat teardrops.
   keeps a light floor of 0.62 so it
   stays clean blue-white, folds over the terrain rim as a rounded lip on
   the rim geometry (never a band at a fixed world height) and shows no green
-  rim line. On a ramp or corner it folds down onto the toe the same way,
-  with no band or line along it. Crops keep most of their green (0.15 to
+  rim line: a rim that full cover is not yet deep enough to fold over keeps
+  the dusting it had, on every kind of ground. On a ramp or corner it folds
+  down onto the toe the same way, with no band or line along it. Crops keep most of their green (0.15 to
   0.3 cover), and flowers their colour: at most a see-through dusting of about
   a third (`snowPresets.flower`). Mulch stays in sight through light snow and
   is covered by about 8 cm. A

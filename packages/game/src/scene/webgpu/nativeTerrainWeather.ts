@@ -101,15 +101,18 @@ fn grediceTerrainSnowCover(snow: vec4f, surface: f32, world: vec2f, normalY: f32
     }
     let strength = smoothstep(0.05, 0.85, coverage);
     let dusting = amounts.y < ${localSnowCoverStyle.thinBelow} && (amounts.y > amounts.x || noise.z < 0.5);
+    let lying = smoothstep(${snowCoverRules.lyingSlope[0]}, ${snowCoverRules.lyingSlope[1]}, normalY);
     if (dusting) {
-        let up = max(max(smoothstep(0.22, 0.62, normalY), step(0.5, surface)), clamp(snow.x, 0.0, 1.0));
+        let up = max(max(lying, step(0.5, surface)), clamp(snow.x, 0.0, 1.0));
         let local = smoothstep(${snowCoverRules.ramp[0]}, ${snowCoverRules.ramp[1]}, amounts.y * up);
         let sparse = smoothstep(${snowCoverRules.ramp[0]}, ${snowCoverRules.ramp[1]}, amounts.z * up) *
             clamp((amounts.z - settle.x) / max(settle.y - settle.x, 0.0001), 0.0, 1.0);
         return vec2f(max(local, sparse), strength);
     }
-    let solid = select(0.0, 1.0, depth > 0.001 && (strength >= 0.01 || surface > 0.5));
-    return vec2f(solid, strength);
+    if (depth <= 0.001) { return vec2f(0.0, strength); }
+    // Full cover keeps the dusting on a rim it is not yet deep enough to fold over.
+    let rim = smoothstep(${snowCoverRules.ramp[0]}, ${snowCoverRules.ramp[1]}, depth * lying);
+    return vec2f(select(rim, 1.0, strength >= 0.01 || surface > 0.5), strength);
 }`,
     [snowNoise],
 );

@@ -558,23 +558,20 @@ bool grediceWeatherSnowDusting =
     );
 // The share of this pixel that is snow.
 float grediceWeatherSnowShare = 0.0;
+// Snow settles on faces that look up (GAME_ART.md "Weather > Snow"), bevels
+// and rounded rims included.
+float grediceWeatherSnowLying = smoothstep(
+    ${snowCoverRules.lyingSlope[0].toFixed(3)},
+    ${snowCoverRules.lyingSlope[1].toFixed(3)},
+    dot(${earlyNormal}, normalize(viewMatrix[1].xyz))
+);
 if (grediceWeatherSnowDusting) {
-    // It settles on faces that look up (GAME_ART.md "Weather > Snow":
-    // normal from 0.22 to 0.62), bevels included, so a tile joint draws no
-    // line through it. A face that deep snow would cover (the side of a
-    // tile within the snow's depth, the snow's own thin edge) takes the
-    // share of the top it belongs to, so neither a dark nor a white line
-    // runs through the dusting and the rule meets the deep one without a
-    // step.
+    // A face that deep snow would cover (the side of a tile within the
+    // snow's depth, the snow's own thin edge) takes the share of the top it
+    // belongs to, so neither a dark nor a white line runs through the
+    // dusting and the rule meets the deep one without a step.
     float grediceWeatherSnowUp = max(
-        max(
-            smoothstep(
-                0.22,
-                0.62,
-                dot(${earlyNormal}, normalize(viewMatrix[1].xyz))
-            ),
-            step(0.5, vGrediceSnowSurface)
-        ),
+        max(grediceWeatherSnowLying, step(0.5, vGrediceSnowSurface)),
         clamp(vGrediceSnowShape, 0.0, 1.0)
     );
     grediceWeatherSnowShare = smoothstep(
@@ -604,13 +601,19 @@ if (grediceWeatherSnowDusting) {
 } else if (
     // No snow lies here at all: the noise a neighbouring vertex carries
     // must not paint any (the cover's amount varies across a tile).
-    grediceWeatherSnowAmount > 0.001 &&
-    (
-        grediceWeatherEarlySnowStrength >= 0.01 ||
-        vGrediceSnowSurface > 0.5
-    )
+    grediceWeatherSnowAmount > 0.001
 ) {
-    grediceWeatherSnowShare = 1.0;
+    // Full cover never uncovers what the dusting before it covered. Until it
+    // is deep enough to fold over a tile's rounded rim, the rim keeps the
+    // dusting, or it would show as a line of bare ground.
+    grediceWeatherSnowShare =
+        grediceWeatherEarlySnowStrength >= 0.01 || vGrediceSnowSurface > 0.5
+            ? 1.0
+            : smoothstep(
+                ${snowCoverRules.ramp[0].toFixed(3)},
+                ${snowCoverRules.ramp[1].toFixed(3)},
+                grediceWeatherSnowAmount * grediceWeatherSnowLying
+            );
 }
 vec3 grediceWeatherSnowLit = vec3(0.0);
 if (grediceWeatherSnowShare > 0.001) {

@@ -1,0 +1,45 @@
+{
+  "recordedAt": "2026-12-15T15:26:38.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the snow rim fix. Full snow cover on the ground no longer leaves a line of bare ground along a tile's rim. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-snow-round-input-check-2026-12-15.json"
+    },
+    "candidate": {
+      "commit": "0046f5b3a1e37d3662ac2d208827d9b3210ce050",
+      "tree": "d6324a6410330eee6a5b31e4594489549cad7692",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter snow check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
+      "previousSha256": "bed5aa1f5d1dbc042118c7a96049f37e69b2a17b1b5a643b62c371cc45b7f34c",
+      "currentSha256": "7a27fdf90442a952b6ab0de55606c5d7462858d4ad7ff05ff8933994decfb340",
+      "note": "Full snow cover keeps the light snow on a tile's rounded rim. Without snow nothing changes."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "b2110569726f0bf3a8756f85c311ebd59c789dc9d8b7c6e1bd697501b8bd62ae",
+      "currentSha256": "65b73946dc8b9c759ffc853150631c8d5c8ce623bc5925566a19cace084236f4",
+      "note": "Only the source hash of the file above changed in the arrangements that pin it."
+    }
+  ]
+}

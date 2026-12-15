@@ -49,9 +49,7 @@ Branch `fix/winter-model-corrections` (after #6279) re-judged every finding agai
 - **Ground snow on the low tier**: the cliff, snow steps and snow borders took snow at any depth while the snow tiles wait for the tier's cutoff, so light snow left them a greyer white than the tiles. They now share the cutoff. The phone-size run below found this; the mobile winter capture checks it.
 - **Phone size on a real GPU**: all seven gardens by day, at night and in snow, at 390 px wide and three device pixels per pixel on the low tier, drawn by Metal on an Apple M4 Pro in Chromium. Silhouettes and contact shadows read well. The images match the software renderer, except for edge smoothing and the snow patches that the snow round fixed.
 
-Still open after this round:
-
-- A look at the collection on a physical phone, for its own browser, frame rate and screen.
+Not done: a look at the collection on a physical phone. It was dropped on 15 December 2026.
 
 ## Snow round
 
@@ -62,9 +60,13 @@ Hard-edged pale patches showed on the fronts of the pines and on the hollow tree
 - Some props were tuned while the offset hid part of their snow, so they were set again: flowers keep their colour, mulch stays in sight through light snow, the snow hare takes no extra snow (like the snowman), and the advent wreath and the pool rings take it only on top. The cliff and the snow steps carry one even sheet.
 - The opt-in WebGPU renderer tone mapped see-through surfaces as if their colour already held their alpha, which drew light snow too dark (`scene/webgpu/nativeGardenToneMapping.ts`).
 
-Still open after this round:
+Nothing from this round is still open. The [rim line round](#rim-line-round) fixed its last item.
 
-- **Green line on grass rims in middling snow**: a narrow green band shows along the edge of a grass tile at 6 and 7 cm, just after the light dusting turns into full cover. It is gone by 10 cm. It was there before this round and comes from the ground material (`scene/weatherSurfaceMaterial.ts`), not from the snow on props.
+## Rim line round
+
+A narrow line of bare ground showed along the rim of a snowed tile just after light snow turned into full cover: green on grass at 6 to 8 cm, yellow or brown on sand, dry ground and dirt at about 10 to 14 cm. A sand ramp also showed a large bare patch at 10 cm. It was older than the winter collection.
+
+Light snow lies on every face that looks up, so it covered the rounded rim. Full cover reached the rim only once it was deep enough to fold over it, so the rim went bare again in between. Full cover now keeps the snow that the light dusting laid on the rim, in the WebGL material (`scene/weatherSurfaceMaterial.ts`) and in the WebGPU one (`scene/webgpu/nativeTerrainWeather.ts`). Checked on 12 kinds of ground at 7, 10 and 14 cm and on grass at 5 to 20 cm.
 
 ## Verdicts
 
@@ -160,5 +162,4 @@ The renders and audit lived in a temporary folder and are not kept. To re-create
 
 ## Continue
 
-1. Work through "Still open after this round" in [Last-items round](#last-items-round) and [Snow round](#snow-round). The phone-size run used a desktop GPU.
-2. Keep the collection in the sandbox until visual and release review.
+- Keep the collection in the sandbox until visual and release review.
