@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { useSwiftShader, webglLaunchOptions } from '../playwright/webgl';
 
+test.describe.configure({ timeout: useSwiftShader ? 150_000 : 60_000 });
+
 test.use({
     launchOptions: webglLaunchOptions,
     timezoneId: 'Europe/Zagreb',
@@ -17,7 +19,6 @@ declare global {
 test('the all-blocks sandbox displays ready models while a different model is still in flight', async ({
     page,
 }) => {
-    test.setTimeout(useSwiftShader ? 150_000 : 60_000);
     // Include night lighting while lamps and the Advent pine stream in.
     await page.clock.setFixedTime(new Date('2026-12-15T00:15:00Z'));
     await page.addInitScript(() => {

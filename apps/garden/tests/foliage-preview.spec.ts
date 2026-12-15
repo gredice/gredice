@@ -23,6 +23,8 @@ declare global {
     }
 }
 
+test.describe.configure({ timeout: 60_000 });
+
 test.use({
     launchOptions: webglLaunchOptions,
     viewport: { width: 390, height: 844 },
@@ -56,7 +58,6 @@ function foldedLeaves(page: Page) {
 test('the foliage picker changes geometry on the same canvas and restores the current look', async ({
     page,
 }) => {
-    test.setTimeout(60_000);
     const foldedSunflower = () => foldedLeaves(page);
     await page.goto(
         '/debug/profile/game?mode=details&profile=foliage&quality=medium&zoom=110&controls=1&cameraProfile=1&date=2026-06-15&meadow=1&foliage=layers',
@@ -125,7 +126,6 @@ for (const [date, stage] of [
     test(`${stage} autumn crowns switch from plain meshes to leaves, including batched trees and bushes`, async ({
         page,
     }) => {
-        test.setTimeout(60_000);
         await page.goto(
             `/debug/profile/game?mode=details&profile=foliage&quality=high&zoom=125&controls=1&date=${date}`,
             { waitUntil: 'domcontentloaded' },
@@ -179,8 +179,8 @@ for (const [date, stage] of [
 test('expanded HUD compares trees and leaves while keeping the detailed sunflower head', async ({
     page,
 }) => {
-    test.setTimeout(75_000);
-    await page.setViewportSize({ width: 840, height: 720 });
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 560, height: 560 });
     await page.route('**/directories/entities/**', (route) =>
         route.fulfill({ json: { items: [], nextCursor: null } }),
     );

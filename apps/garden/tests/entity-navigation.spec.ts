@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { webglLaunchOptions } from '../playwright/webgl';
 
+test.describe.configure({ timeout: 60_000 });
+
 test.use({
     launchOptions: webglLaunchOptions,
     viewport: { width: 650, height: 830 },
@@ -9,7 +11,6 @@ test.use({
 test('reviewing blocks follows the grid order and retains the preview options', async ({
     page,
 }) => {
-    test.setTimeout(60_000);
     const settings = '?date=2026-06-15&rotation=1&variant=2';
     const grid = '/debug/entities';
     const picker = page
@@ -70,7 +71,6 @@ test('reviewing blocks follows the grid order and retains the preview options', 
 test('UIer feedback is opt-in and stays active when stepping between blocks', async ({
     page,
 }) => {
-    test.setTimeout(60_000);
     let requests = 0;
     await page.route('https://uier.io/toolbar.js', (route) => {
         requests++;

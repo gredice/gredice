@@ -283,7 +283,9 @@ The path filters in `.github/workflows/ci.yml` and `scripts/ci-select.mjs`
 select app and package jobs. A single lint job runs the selected app scripts.
 The public site builds once per group for accessibility and other browser tests.
 Garden runs the Outlet project together, with separate servers for the two
-seasonal routes. The WebGL groups use observed spec durations and a catch-all
+seasonal routes. The WebGL routes that need a built Garden server run in a
+separate Chromium job. The two ordinary Chromium shards share the remaining
+tests. The WebGL component groups use observed spec durations and a catch-all
 group so new component specs stay covered.
 
 Changes limited to Garden profiling tools run lint and the unit suite, including
