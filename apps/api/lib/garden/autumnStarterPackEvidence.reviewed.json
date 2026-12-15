@@ -738,7 +738,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "17b09836cbe7e37f3daec25417be63af4b0b9628ffcb9b676f36b5d10212ee84"
+                "sha256": "48fd32434e16285a06c4cd9e4121c965afd17fbf330ab82347b61e73ea5e950a"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -746,7 +746,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "ab14bbc49730e4b286cdb5ce47b6a58a4abb2933e8d279317fd48aa240b5f89c"
+                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -802,7 +802,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "852ddfc7da45c13ace73e7fd9ce65c0212c0f28a28d79d25d71b904ae6a1aba6"
+                "sha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",
@@ -1726,7 +1726,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "17b09836cbe7e37f3daec25417be63af4b0b9628ffcb9b676f36b5d10212ee84"
+                "sha256": "48fd32434e16285a06c4cd9e4121c965afd17fbf330ab82347b61e73ea5e950a"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -1734,7 +1734,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "ab14bbc49730e4b286cdb5ce47b6a58a4abb2933e8d279317fd48aa240b5f89c"
+                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -1790,7 +1790,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "852ddfc7da45c13ace73e7fd9ce65c0212c0f28a28d79d25d71b904ae6a1aba6"
+                "sha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",
@@ -2711,7 +2711,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "17b09836cbe7e37f3daec25417be63af4b0b9628ffcb9b676f36b5d10212ee84"
+                "sha256": "48fd32434e16285a06c4cd9e4121c965afd17fbf330ab82347b61e73ea5e950a"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -2719,7 +2719,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "ab14bbc49730e4b286cdb5ce47b6a58a4abb2933e8d279317fd48aa240b5f89c"
+                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -2775,7 +2775,7 @@
             },
             {
                 "path": "packages/game/src/useGameState.ts",
-                "sha256": "852ddfc7da45c13ace73e7fd9ce65c0212c0f28a28d79d25d71b904ae6a1aba6"
+                "sha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb"
             },
             {
                 "path": "packages/game/src/controls/cameraSnapshots.ts",

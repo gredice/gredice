@@ -1,6 +1,6 @@
 import { getGardenBlockSpan } from '@gredice/js/gardenBlocks';
 import {
-    getWinterPreview,
+    getWinterItem,
     winterCollectionNames,
 } from '@gredice/js/winterCollection';
 import { useContext } from 'react';
@@ -163,7 +163,7 @@ export function WinterCollection(props: EntityInstanceProps) {
         />
     );
     if (name !== 'WinterWheelbarrow') return entity;
-    const span = getGardenBlockSpan(getWinterPreview(name), props.rotation);
+    const span = getGardenBlockSpan(getWinterItem(name), props.rotation);
     return (
         <group position={[(span.width - 1) / 2, 0, (span.depth - 1) / 2]}>
             {entity}

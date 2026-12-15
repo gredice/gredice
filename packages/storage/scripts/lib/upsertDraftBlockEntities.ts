@@ -1,25 +1,15 @@
 import { imageAttributeValueFromUrl } from '../../src/helpers/generatedAttributeValues';
 
-type DraftBlock = {
+export type DraftBlock = {
     name: string;
     information: Record<string, string>;
     attributes: Record<string, string | number | boolean>;
     sunflowers: number;
 };
 
-export async function upsertDraftBlockEntities(blocks: DraftBlock[]) {
-    // Offline plan by default. This command has no publication mode: #5000 owns
-    // publication after the exact models and images have been deployed/read back.
-    const args = process.argv.slice(2);
-    if (
-        args.some((arg) => !['--apply-drafts', '--dry-run'].includes(arg)) ||
-        args.length > 1
-    ) {
-        throw new Error(
-            'Use no arguments for an offline plan, --dry-run to compare the database, or --apply-drafts.',
-        );
-    }
-    const specs = blocks.map((item) => ({
+/** The exact CMS values a draft of each block holds. */
+export function getDraftBlockSpecs(blocks: DraftBlock[]) {
+    return blocks.map((item) => ({
         name: item.name,
         state: 'draft',
         attributes: {
@@ -44,6 +34,21 @@ export async function upsertDraftBlockEntities(blocks: DraftBlock[]) {
             ),
         },
     }));
+}
+
+export async function upsertDraftBlockEntities(blocks: DraftBlock[]) {
+    // Offline plan by default. This command has no publication mode: #5000 owns
+    // publication after the exact models and images have been deployed/read back.
+    const args = process.argv.slice(2);
+    if (
+        args.some((arg) => !['--apply-drafts', '--dry-run'].includes(arg)) ||
+        args.length > 1
+    ) {
+        throw new Error(
+            'Use no arguments for an offline plan, --dry-run to compare the database, or --apply-drafts.',
+        );
+    }
+    const specs = getDraftBlockSpecs(blocks);
 
     async function main() {
         if (args.length === 0) {

@@ -27,7 +27,7 @@ import { SnowFootprints } from '../snow/SnowFootprints';
 import { lyingSnowFullCoverageCm } from '../snow/snowShader';
 import { hasSnowTrackSurface } from '../snow/snowTrackState';
 import type { Stack } from '../types/Stack';
-import { type GameState, useGameState } from '../useGameState';
+import { type GameState, isStagedScene, useGameState } from '../useGameState';
 import { WarmProps } from '../warmProps/WarmProps';
 import { AutumnLeaves } from './AutumnLeaves';
 import { AutumnPropWindEnvironment } from './AutumnPropWindEnvironment';
@@ -711,12 +711,11 @@ export function Environment({
     );
     const weatherDisabled = noWeather || weatherVisualizationDisabled;
     const sandbox = useGameState((state) => state.localSandboxStorageKey);
+    const staged = useGameState(isStagedScene);
     const hasSnowTiles = useMemo(
         () =>
-            sandbox !== null &&
-            displayedStacks &&
-            hasSnowTrackSurface(displayedStacks),
-        [sandbox, displayedStacks],
+            !staged && displayedStacks && hasSnowTrackSurface(displayedStacks),
+        [staged, displayedStacks],
     );
     const autumn = useAutumnState();
 
@@ -1090,7 +1089,7 @@ export function Environment({
                 snow={snowParticles}
             />
             <SceneBlockDataBoundary>
-                {sandbox !== null &&
+                {!staged &&
                     displayedStacks &&
                     !weatherVisualizationDisabled &&
                     (snowCoverage > 0 || hasSnowTiles) && (

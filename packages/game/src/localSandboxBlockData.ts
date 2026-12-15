@@ -43,7 +43,7 @@ import { seasonalMaple } from '@gredice/js/seasonalMaple';
 import { seedDryingRack } from '@gredice/js/seedDryingRack';
 import { stackedFirewood } from '@gredice/js/stackedFirewood';
 import {
-    getWinterPreview,
+    getWinterItem,
     winterCollectionNames,
 } from '@gredice/js/winterCollection';
 import {
@@ -966,7 +966,7 @@ function createLocalSandboxBlockData(
     const isRaisedBed = name === 'Raised_Bed';
     const isOutletDisplayTable = name === 'OutletDisplayTable';
     const decoration =
-        getWinterPreview(name) ??
+        getWinterItem(name) ??
         getAutumnEntrance(name) ??
         getHedgehogShelter(name) ??
         getHalloweenAccent(name) ??

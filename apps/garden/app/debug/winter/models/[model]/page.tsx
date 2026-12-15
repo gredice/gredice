@@ -1,4 +1,4 @@
-import { getWinterPreview } from '@gredice/js/winterCollection';
+import { getWinterItem } from '@gredice/js/winterCollection';
 import { notFound } from 'next/navigation';
 import {
     SandboxGarden,
@@ -15,7 +15,7 @@ export default async function WinterModelPage({
     searchParams: Promise<SandboxQuery>;
 }) {
     const [{ model }, query] = await Promise.all([params, searchParams]);
-    const entry = getWinterPreview(model);
+    const entry = getWinterItem(model);
     if (!entry) notFound();
     return <SandboxGarden query={query} model={entry.name} />;
 }

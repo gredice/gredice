@@ -2,7 +2,7 @@
 
 [Collection tracker](https://github.com/gredice/gredice/issues/6199) · 13 December 2026
 
-All 46 ideas have a local sandbox implementation for review. The collection covers 25 decorations, seven building or habitat blocks, eight animals and six gameplay features. The curved border and the bend and ramp for the sled run bring the model count to 43. The live catalogue, prices, rewards and saved player gardens are unchanged.
+All 46 ideas are built and reviewed. The [release notes](winter-release-2026.md) list the proposed prices and the steps to publish; until then only the local sandbox offers the pieces. The collection covers 25 decorations, seven building or habitat blocks, eight animals and six gameplay features. The curved border and the bend and ramp for the sled run bring the model count to 43. The live catalogue, rewards and saved player gardens are unchanged.
 
 ## Try a garden
 
@@ -45,11 +45,11 @@ Some acts need a place: a pounce and a tunnel need snow, a slide and a spin need
 
 ## Gameplay outcomes
 
-| Issue | Sandbox behaviour |
+| Issue | Behaviour |
 | --- | --- |
 | [#6243](https://github.com/gredice/gredice/issues/6243) | Avatar boots and fox paws leave temporary oriented prints on supported snow. Lifting a supporting tile removes the marks. A single instanced batch holds 64 prints, or 20 on low and constrained tiers. |
 | [#6244](https://github.com/gredice/gredice/issues/6244) | Adjacent lake and magical ice at the same height share a shoreline. Gaps, islands, diagonals and other elevations retain exposed edges. Ordinary water stays separate. |
-| [#6245](https://github.com/gredice/gredice/issues/6245) | One automatic visitor can use a clear approach to pines at dawn, a feeder or holly by day, or a hollow tree at night. Fences extend visits. Placed animals roam by themselves (see the table above). Ground routes use supported level cells. |
+| [#6245](https://github.com/gredice/gredice/issues/6245) | In a garden with a winter piece, one automatic visitor can use a clear approach to pines at dawn, a feeder or holly by day, or a hollow tree at night. Fences extend visits. Placed animals roam by themselves (see the table above). Ground routes use supported level cells. |
 | [#6246](https://github.com/gredice/gredice/issues/6246) | The stoat alone changes coat with the calendar, preserving its eyes and black tail tip. Local snowfall has no effect on the coat. |
 | [#6247](https://github.com/gredice/gredice/issues/6247) | Release movement on ice to coast. Crouch to brake. Reduced motion restores ordinary traction. The penguin slides along the longest clear straight stretch of level ice near it and replans after edits. It can start on snow beside two consecutive ice tiles. |
 | [#6248](https://github.com/gredice/gredice/issues/6248) | A print lasts up to 22 seconds in clear weather and five seconds under sustained full snowfall. Magic and garden snowfall use the stronger local rate. Permanent runner grooves stay visible. |
@@ -118,7 +118,7 @@ pnpm --filter @gredice/game --filter garden --filter www typecheck
 pnpm --filter garden exec playwright test --config playwright.winter-gardens.config.ts --output /tmp/gredice-winter-review --workers=2
 ```
 
-The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. A separate capture (`playwright.winter-fox-sleep.config.ts`) holds the fox asleep for every heading and camera rotation and checks that its face shows. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
+The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. A separate capture (`playwright.winter-fox-sleep.config.ts`) holds the fox asleep for every heading and camera rotation and checks that its face shows. The picker tests cover the sandbox, the shop before and after publication and the tray in each season. The asset checks cover all model versions, bounds and named parts.
 
 Render the covers and picker images from the 43 items in ignored `apps/www/generate/test-cases.json`, with `BLOCK_SNAPSHOT_FREEZE_TIME=2026-12-28T12:00:00+01:00` (`blocks-snapshots.specgen.tsx`, then `blocks-top-down-snapshots.specgen.tsx`, from `apps/www`). Before 21 December the game is in autumn and the stoat would show its brown coat.
 
@@ -130,4 +130,4 @@ The [model review](winter-collection-2026-review.md) of 14 December 2026 gives a
 
 - Review the silhouettes and contact shadows on a physical phone, especially the owl on a fence and the penguin turning at an edge. Browser viewport checks do not measure device frame time.
 - Try touch movement, braking and edits in a busy player-built garden. Confirm the desired visitor density and whether penguins should follow bends.
-- Keep the collection in the sandbox until visual and release review. No shop entries or Advent rewards are created by this workflow.
+- Publish with the [release steps](winter-release-2026.md#publishing) once the release owner approves the prices. No Advent rewards are created.

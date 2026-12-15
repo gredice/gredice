@@ -1,0 +1,69 @@
+{
+  "recordedAt": "2026-12-15T21:17:45.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the winter collection left the local sandbox. Winter animals, guests and snow footprints now run in player gardens and stay off in staged scenes. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/block-rotation-input-check-2026-12-15.json"
+    },
+    "candidate": {
+      "commit": "404ca9f95a770b9aa338ed12edbb8937d284342c",
+      "tree": "868df4fe5f9ca4af16d890d6646b04dd0088ad81",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the block rotation check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "pilotOnly": {
+    "files": [
+      "ItemsHud.tsx"
+    ],
+    "review": "The item picker is outside the arrangement captures. Autumn keeps its groups and items; from December to February its tray slot goes to winter once winter items are on sale, and the autumn group moves into the decorations. The picker suites (items-hud, autumn-collections, items-hud-tap-placement) passed, 235 tests."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/hud/ItemsHud.tsx",
+      "previousSha256": "4ee2fb111d45938c4f672011338a29f741a7fc74942b850475a52aafe0659aac",
+      "currentSha256": "a96119d88ec87b5092e3ee6851d5bb3495faf874cbd9ab3c9225c9bd35679876",
+      "note": "Pinned in the pilot selection only."
+    },
+    {
+      "path": "packages/game/src/localSandboxBlockData.ts",
+      "previousSha256": "17b09836cbe7e37f3daec25417be63af4b0b9628ffcb9b676f36b5d10212ee84",
+      "currentSha256": "48fd32434e16285a06c4cd9e4121c965afd17fbf330ab82347b61e73ea5e950a",
+      "note": "Renames the imported winter lookup. The catalogue rows of the arrangement pieces are unchanged."
+    },
+    {
+      "path": "packages/game/src/scene/Environment.tsx",
+      "previousSha256": "ab14bbc49730e4b286cdb5ce47b6a58a4abb2933e8d279317fd48aa240b5f89c",
+      "currentSha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3",
+      "note": "Snow footprints and the snow tile check are skipped in staged scenes (a made-up garden outside the local sandbox) instead of outside the sandbox. No snow lies in the arrangements."
+    },
+    {
+      "path": "packages/game/src/useGameState.ts",
+      "previousSha256": "852ddfc7da45c13ace73e7fd9ce65c0212c0f28a28d79d25d71b904ae6a1aba6",
+      "currentSha256": "a56b7455c2985c8451dc817ee1b2824f193e291e1daa20905491647a1ef010cb",
+      "note": "Adds the `isStagedScene` helper. The store itself is unchanged."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "244161aea21b44ae44edba4bdd3be7c6fc8dde09f7eedb26dcb6804404a7f85f",
+      "currentSha256": "cddbffcd18dbec6cedf65e504591798ae73996bb437fadb71a892bad4f521f28",
+      "note": "Only the source hashes of the three files above changed in each arrangement."
+    }
+  ]
+}

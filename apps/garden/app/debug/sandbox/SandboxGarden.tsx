@@ -6,7 +6,7 @@ import {
     winterGardens,
 } from '@gredice/game';
 import { getSeasonDebugDates } from '@gredice/game/seasonal-debug';
-import { getWinterPreview } from '@gredice/js/winterCollection';
+import { getWinterItem } from '@gredice/js/winterCollection';
 import { getGardenGameFlags } from '../../getGardenGameFlags';
 import { DebugScenePage } from '../DebugScenePage';
 import {
@@ -50,9 +50,7 @@ export async function SandboxGarden({
         : garden
           ? { href: '/debug/winter', label: 'Zimski vrtovi' }
           : undefined;
-    const title = model
-        ? getWinterPreview(model)?.information.label
-        : undefined;
+    const title = model ? getWinterItem(model)?.information.label : undefined;
     return (
         <DebugScenePage
             title={title ?? 'Lokalni vrt'}

@@ -41,6 +41,7 @@ import {
     LowSunflowerBalanceItemsHudStory,
     SandboxItemsHudDropTargetStory,
     SandboxItemsHudStory,
+    WinterItemsHudStory,
 } from './ItemsHudStory';
 
 const TABLET_VIEWPORT = { width: 820, height: 1180 };
@@ -2310,15 +2311,21 @@ test('harvest pumpkin picker stays hidden before catalogue publication', async (
     ).toHaveCount(0);
 });
 
-test('winter previews stay out of the shop', async ({ mount, page }) => {
+test('winter items stay out of the shop until they are published', async ({
+    mount,
+    page,
+}) => {
     await mount(<ItemsHudAlignmentStory />);
-    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    const winter = page.getByRole('button', { name: 'Zima', exact: true });
     await expect(
-        page.getByRole('button', { name: 'Zima', exact: true }),
-    ).toHaveCount(0);
+        page.getByRole('button', { name: 'Jesen', exact: true }),
+    ).toBeVisible();
+    await expect(winter).toHaveCount(0);
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    await expect(winter).toHaveCount(0);
 });
 
-test('winter previews appear once inside the local sandbox picker', async ({
+test('winter items appear once inside the local sandbox picker', async ({
     mount,
     page,
 }) => {
@@ -2328,20 +2335,115 @@ test('winter previews appear once inside the local sandbox picker', async ({
     await expect(
         page.getByRole('button', { name: 'Drvene sanjke' }),
     ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Zima', exact: true }).click();
-    for (const { information, name } of winterCollection) {
-        const button = page.getByRole('button', {
-            name: information.label,
-            exact: true,
-        });
-        await expect(button).toHaveCount(1);
-        // The same isometric cover every other item shows.
-        const src = decodeURIComponent(
-            (await button.locator('img').getAttribute('src')) ?? '',
-        );
-        expect(src).toContain(`/assets/blocks/${name}.webp`);
-        expect(src).not.toContain('/top-down/');
+    const picker = page.locator('[data-items-picker-content]');
+    await picker.getByRole('button', { name: 'Zima', exact: true }).click();
+    const groups = picker.locator(
+        '[data-items-picker-scroll] [data-items-picker-group-label]',
+    );
+    const labels = await groups.allTextContents();
+    const seen: string[] = [];
+    for (const label of labels) {
+        await picker
+            .locator('[data-items-picker-scroll]')
+            .getByRole('button', { name: label, exact: true })
+            .click();
+        const entities = picker.locator('[data-items-hud-entity^="Winter"]');
+        await expect(entities.first()).toBeVisible();
+        for (const button of await entities.all()) {
+            const name = await button.getAttribute('data-items-hud-entity');
+            // The same isometric cover every other item shows.
+            const src = decodeURIComponent(
+                (await button.locator('img').first().getAttribute('src')) ?? '',
+            );
+            expect(src).toContain(`/assets/blocks/${name}.webp`);
+            seen.push(name ?? '');
+        }
+        await picker.getByRole('button', { name: 'Natrag' }).click();
     }
+    expect(seen.toSorted()).toEqual(
+        winterCollection.map(({ name }) => name).toSorted(),
+    );
+});
+
+for (const { freezeTime, tray, other } of [
+    {
+        freezeTime: '2026-12-16T12:00:00.000Z',
+        tray: { label: 'Zima', group: 'Zimske životinje' },
+        other: { label: 'Jesen', group: 'Jesenska berba' },
+    },
+    {
+        freezeTime: '2026-10-16T12:00:00.000Z',
+        tray: { label: 'Jesen', group: 'Jesenska berba' },
+        other: { label: 'Zima', group: 'Zimske životinje' },
+    },
+]) {
+    test(`the tray holds ${tray.label} on a phone and ${other.label} waits among the decorations`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await mount(<WinterItemsHudStory freezeTime={freezeTime} />);
+        const trayRow = page.locator('[data-items-hud] > div').last();
+        expect(
+            await trayRow.evaluate(
+                (node) => node.scrollWidth <= node.clientWidth,
+            ),
+        ).toBe(true);
+        await expect(
+            page.getByRole('button', { name: other.label, exact: true }),
+        ).toHaveCount(0);
+        await page
+            .getByRole('button', { name: tray.label, exact: true })
+            .click();
+        await page
+            .getByRole('button', { name: tray.group, exact: true })
+            .click();
+        await expect(
+            page.locator(`[data-active-items-picker="${tray.group}"]`),
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+
+        await page
+            .getByRole('button', { name: 'Dekoracija', exact: true })
+            .click();
+        await page
+            .getByRole('button', { name: other.label, exact: true })
+            .click();
+        await page
+            .getByRole('button', { name: other.group, exact: true })
+            .click();
+        // Back goes up one group at a time. The first sheet may still be
+        // closing, so each button is looked up in its own group.
+        for (const label of [other.group, other.label]) {
+            const group = page.locator(`[data-active-items-picker="${label}"]`);
+            await expect(group).toBeVisible();
+            await group.getByRole('button', { name: 'Natrag' }).click();
+        }
+        await expect(
+            page.locator('[data-active-items-picker="Dekoracija"]'),
+        ).toBeVisible();
+    });
+}
+
+test('a winter animal is sold at its own price', async ({ mount, page }) => {
+    await page.setViewportSize(TABLET_VIEWPORT);
+    await mount(<WinterItemsHudStory freezeTime="2026-12-16T12:00:00.000Z" />);
+    await page.getByRole('button', { name: 'Zima', exact: true }).click();
+    await page
+        .getByRole('button', { name: 'Zimske životinje', exact: true })
+        .click();
+    await page.locator('[data-items-hud-entity="WinterPenguin"]').click();
+    const price = winterCollection.find(
+        ({ name }) => name === 'WinterPenguin',
+    )?.sunflowers;
+    await expect(
+        page.getByRole('button', {
+            name: new RegExp(`Postavi.*${price}`, 'u'),
+        }),
+    ).toBeDisabled();
+    await expect(
+        page.getByText('Nedovoljno suncokreta.', { exact: true }),
+    ).toBeVisible();
 });
 
 test('harvest pumpkin sandbox items appear only inside their picker', async ({

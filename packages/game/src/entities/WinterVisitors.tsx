@@ -1,4 +1,5 @@
 import type { BlockData } from '@gredice/client';
+import { getWinterItem } from '@gredice/js/winterCollection';
 import { useMemo } from 'react';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
@@ -10,6 +11,8 @@ import { winterFlightObstacles, winterPerches } from './winterWildlife';
 
 // A shared visitor slot favours a dawn encounter by the pines. Fences extend
 // a route but never attract a bird alone. Placed actors own their own visits.
+// Guests come only to a garden with a piece of the winter collection in it:
+// pines are common, and no garden changes before its owner decorates it.
 export function WinterVisitors({
     stacks,
     blockData,
@@ -22,8 +25,14 @@ export function WinterVisitors({
     const world = useGameState((state) => state.faunaWorld);
     const lifted = useGameState((state) => state.pickupBlock?.id);
     const species = night ? 'WinterOwl' : 'WinterRobin';
-    const id = `sandbox-visitor:${species}`;
+    const id = `winter-visitor:${species}`;
     const visit = useMemo(() => {
+        if (
+            !stacks.some(({ blocks }) =>
+                blocks.some(({ name }) => getWinterItem(name)),
+            )
+        )
+            return;
         const present = new Set(
             stacks.map((stack) => stack.blocks.at(-1)?.name),
         );
@@ -58,7 +67,7 @@ export function WinterVisitors({
         return (
             <WinterAnimalMesh
                 key="deer"
-                id="sandbox-visitor:WinterRoeDeer"
+                id="winter-visitor:WinterRoeDeer"
                 species="WinterRoeDeer"
                 walk={visit.walk}
                 home={visit.walk.points[0]}
