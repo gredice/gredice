@@ -195,8 +195,9 @@ buckets. Separate seven-day delivery markers prevent a retry from adding the
 same pulse to the public view after a successful flush. Once a record has
 left pending storage, the same marker also skips requeueing across a store
 change. The ACK refreshes the marker for seven days. Buffered Vercel intake
-normalizes the optional `sha1=` prefix and also checks the previous prefixed
-delivery or chunk ID in Redis. Redis, PostgreSQL and
+keeps the original header hash for compatibility with older handlers. It
+also checks the alternate delivery or chunk ID with the optional `sha1=`
+prefix added or removed. Redis, PostgreSQL and
 Azure use the same bucket identities. At most four UTC hour
 hashes cover the rolling three-hour feed. Each hash expires once its newest
 minute is outside the feed. Acknowledged pending work has its own durable keys.

@@ -370,17 +370,14 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
     const body = JSON.stringify([
         { source: 'lambda', timestamp: Date.now(), message: 'private' },
     ]);
+    const signature = createHmac('sha1', 'fixture').update(body).digest('hex');
     const vercel = (prefix = '') =>
         POST(
             new Request('http://localhost/', {
                 method: 'POST',
                 body,
                 headers: {
-                    'x-vercel-signature':
-                        prefix +
-                        createHmac('sha1', 'fixture')
-                            .update(body)
-                            .digest('hex'),
+                    'x-vercel-signature': prefix + signature,
                 },
             }),
             { params: Promise.resolve({ source: 'vercel' }) },
@@ -392,8 +389,12 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
     assert.equal((await (await checkpoint(cron)).json()).status, 'disabled');
     assert.equal((await github('private-first')).status, 202);
     process.env.GREDICE_LIVE_STORAGE = 'mirror';
-    assert.equal((await vercel()).status, 202);
     assert.equal((await vercel('sha1=')).status, 202);
+    // A previous deployment checks only the literal header hash on retry.
+    // It must see the pending record even when the new handler ran first.
+    const previousId = activityDelivery('vercel', `sha1=${signature}`, []).id;
+    assert.equal(redis('HEXISTS', 'fixture:test:v1:pending', previousId), 1);
+    assert.equal((await vercel()).status, 202);
     const pending = () => redis('HLEN', 'fixture:test:v1:pending');
     assert.equal(pending(), 2);
     assert.equal(acquisitions, 0);
@@ -413,6 +414,18 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
         2,
     );
     assert.equal((await (await flush(cron)).json()).deliveries, 2);
+    assert.equal(pending(), 0);
+    assert.equal(redis('EXISTS', `fixture:test:v1:live-seen:${previousId}`), 1);
+    assert.equal(
+        (
+            await admin.query(
+                'select 1 from status_live_ingest_deliveries where id = $1',
+                [previousId],
+            )
+        ).rowCount,
+        1,
+    );
+    assert.equal((await vercel()).status, 202);
     assert.equal(pending(), 0);
     assert.equal(
         (

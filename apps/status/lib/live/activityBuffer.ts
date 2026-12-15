@@ -29,7 +29,7 @@ if cursor then
         return redis.error_reply('Activity admission cursor is out of order')
     end
 end
--- The optional last key and argument identify the legacy Vercel signature form.
+-- The optional last key and argument identify the alternate Vercel signature form.
 if ARGV[8] and (redis.call('HEXISTS', KEYS[1], ARGV[8]) == 1 or redis.call('EXISTS', KEYS[#KEYS]) == 1) then
     remember()
     return 'duplicate'
@@ -163,7 +163,7 @@ export function createActivityBuffer(
     }
 
     return {
-        async enqueue(delivery: ActivityDelivery, legacyId?: string) {
+        async enqueue(delivery: ActivityDelivery, alternateId?: string) {
             const raw = JSON.stringify(delivery);
             // Enforce both byte and semantic bounds before the durable write.
             decodeActivityDelivery(raw);
@@ -181,9 +181,9 @@ export function createActivityBuffer(
             );
             for (const { hour } of groups)
                 admissionKeys.push(`${credentials.prefix}:live:${hour}`);
-            if (legacyId)
+            if (alternateId)
                 admissionKeys.push(
-                    `${credentials.prefix}:live-seen:${legacyId}`,
+                    `${credentials.prefix}:live-seen:${alternateId}`,
                 );
             const result = await evaluate(
                 enqueueActivityScript,
@@ -196,7 +196,7 @@ export function createActivityBuffer(
                     MAX_PENDING_AGE_MS,
                     delivery.admission?.index ?? -1,
                     JSON.stringify(groups),
-                    ...(legacyId ? [legacyId] : []),
+                    ...(alternateId ? [alternateId] : []),
                 ],
             );
             if (result === 'buffered' || result === 'duplicate') return result;

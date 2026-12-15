@@ -33,22 +33,23 @@ export async function acceptSystemActivity(
     const buffer = configuredActivityBuffer();
     if (!buffer) return 'unavailable';
     let accepted = false;
-    // Earlier v1 workers hashed the literal header, including the optional
-    // sha1= prefix. Check that ID as well when admitting a canonical retry.
-    const canonical =
+    // Keep the literal v1 delivery and chunk IDs. Older handlers only check
+    // those IDs. New handlers also recognize retries with the other spelling.
+    const alternate =
         source === 'vercel'
-            ? normalizeSignature(deliveryId.trim(), 'sha1')
-            : deliveryId;
-    const legacy =
-        source === 'vercel'
-            ? privateDeliveryId(source, `sha1=${canonical}`)
+            ? privateDeliveryId(
+                  source,
+                  deliveryId.startsWith('sha1=')
+                      ? normalizeSignature(deliveryId, 'sha1')
+                      : `sha1=${deliveryId}`,
+              )
             : undefined;
-    for (const delivery of activityDeliveryChunks(source, canonical, events)) {
-        const legacyId =
-            legacy && delivery.admission
-                ? deliveryChunkId(legacy, delivery.admission.index)
-                : legacy;
-        const result = await buffer.enqueue(delivery, legacyId);
+    for (const delivery of activityDeliveryChunks(source, deliveryId, events)) {
+        const alternateId =
+            alternate && delivery.admission
+                ? deliveryChunkId(alternate, delivery.admission.index)
+                : alternate;
+        const result = await buffer.enqueue(delivery, alternateId);
         if (result === 'full' || result === 'stale') return 'unavailable';
         if (result === 'buffered') accepted = true;
     }
