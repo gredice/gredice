@@ -7,6 +7,12 @@
                 "STATUS_AZURE_TENANT_ID",
                 "STATUS_AZURE_READER_ID",
                 "STATUS_AZURE_WRITER_ID",
+                "STATUS_LIVE_AZURE_READER_ID",
+                "STATUS_LIVE_AZURE_WRITER_ID",
+                "STATUS_LIVE_AZURE_CHECKPOINT_ID",
+                "GREDICE_LIVE_STORAGE",
+                "GREDICE_LIVE_INGEST_MODE",
+                "GREDICE_LIVE_BUFFER_PREFIX",
                 "GREDICE_LIVE_DATABASE_URL",
                 "GREDICE_LIVE_GITHUB_WEBHOOK_SECRET",
                 "GREDICE_LIVE_VERCEL_DRAIN_SECRET"
@@ -16,8 +22,7 @@
                 "CRON_SECRET",
                 "GREDICE_LIVE_BUFFER_REST_API_TOKEN",
                 "GREDICE_LIVE_BUFFER_REST_API_URL",
-                "GREDICE_LIVE_INGEST_DATABASE_URL",
-                "GREDICE_LIVE_INGEST_MODE"
+                "GREDICE_LIVE_INGEST_DATABASE_URL"
             ]
         }
     }

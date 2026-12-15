@@ -34,6 +34,7 @@ export function createLiveActivityPool(
     const pool = new pg.Pool({
         connectionString: url.toString(),
         max: 2,
+        ...(role === 'read' && { query_timeout: 20_000 }),
         idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 5_000,
     });
