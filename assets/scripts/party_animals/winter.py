@@ -489,13 +489,29 @@ def woodland_poses(prefix, kind):
     }
     if kind == "fox":
         # asleep: the face tipped up with a cheek on the white brush tip,
-        # which bends in under the chin at the colour seam
-        poses["curl"] = _merge(fold, {
-            n + "Head": {"pos": (0.01, -0.135, -0.02), "rot": yxz(-0.8 + 0.043, 1.45, 0.4)},
-            n + "Tail": {"rot": yxz(0.0, -0.84, -0.68)},
-            n + "TailTip": (0, -0.72, 0),
-            n + "EarL": (0, 0, -0.08 + 0.25), n + "EarR": (0, 0, 0.08 + 0.1),
-        })
+        # which bends in under the chin at the colour seam. The fox curls
+        # to the side the camera looks from: `side` is 1 for its left, -1
+        # for its right and 0 halfway through turning over, with its head
+        # lifted and the brush over its back. The brush sweeps left at
+        # rest, so the right curl has its own brush angles: they are not
+        # the left ones with the signs turned.
+        def curl(side):
+            right, settled = (1.0 - side) / 2.0, side * side
+
+            def mix(left, other):
+                return left + (other - left) * right
+
+            return _merge(fold, {
+                n + "Head": {"pos": (0.01 * side, -0.135 * (0.35 + 0.65 * settled), -0.02),
+                             "rot": yxz(-0.8 * settled + 0.043, 1.45 * side, 0.4 * side)},
+                n + "Tail": {"rot": yxz(mix(0.0, -0.65), mix(-0.84, 0.725), mix(-0.68, 2.8))},
+                n + "TailTip": {"rot": yxz(mix(0.0, 0.66), mix(-0.72, -0.15), mix(0.0, 0.17))},
+                n + "EarL": (0, 0, -0.08 + 0.25), n + "EarR": (0, 0, 0.08 + 0.1),
+            })
+
+        poses["curl"] = curl(1.0)
+        poses["curl right"] = curl(-1.0)
+        poses["turning over"] = curl(0.0)
     elif kind == "roe":
         poses["alert"] = {n + "Head": (-0.19 - 0.043, 0.19, 0), n + "EarL": (0, 0, 0.49 + 0.25),
                           n + "EarR": (0, 0, -0.49 - 0.1)}
