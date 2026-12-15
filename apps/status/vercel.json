@@ -21,6 +21,12 @@
             "requestMethod": "GET",
             "jitter": 1
         },
+        "live-checkpoint": {
+            "path": "/api/live/checkpoint",
+            "schedule": "0 * * * *",
+            "requestMethod": "GET",
+            "jitter": 1
+        },
         "live-retention": {
             "path": "/api/live/retention",
             "schedule": "0 * * * *",
