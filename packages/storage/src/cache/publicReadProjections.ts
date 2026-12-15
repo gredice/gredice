@@ -130,6 +130,16 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
         ]),
         ['outlet-public-inventory:v1'],
     ],
+    [
+        publicReadDependencies(['events:price-list']),
+        [
+            'published-price-list:v1:latest',
+            // Canonical serial IDs, split at 2 billion to cap at 2,147,483,647.
+            /^published-price-list:v1:(?:[1-9]\d{0,8}|1\d{9})$/u,
+            /^published-price-list:v1:2(?:0\d{8}|1[0-3]\d{7}|14[0-6]\d{6}|147[0-3]\d{5}|1474[0-7]\d{4}|14748[0-2]\d{3}|147483[0-5]\d{2}|1474836[0-3]\d|14748364[0-7])$/u,
+            /^published-price-list-archive:v2:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T00:00:00\.000Z$/u,
+        ],
+    ],
 ]);
 
 export function isSharedPublicProjection(key: string, deps: string) {
