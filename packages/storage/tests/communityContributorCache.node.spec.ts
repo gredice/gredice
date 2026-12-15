@@ -24,6 +24,7 @@ function enableCache(t: TestContext) {
     const state = {
         unavailable: false,
         beforeFill: async () => {},
+        afterProbe: async () => {},
     };
     for (const store of ['gredice', 'plants'] as const) {
         const prefix = store.toUpperCase();
@@ -59,7 +60,9 @@ function enableCache(t: TestContext) {
                     return 1;
                 }
                 const cached = payloads.get(key);
-                return cached?.[0] === version() ? cached : [version()];
+                const result = cached?.[0] === version() ? cached : [version()];
+                if (store === 'gredice') await state.afterProbe();
+                return result;
             },
         );
     }
@@ -119,7 +122,18 @@ test('a single contributor fill serves distinct pages, tracks writes and recover
             .where(eq(attributeDefinitions.name, editor));
     });
     const queries = t.mock.method(db._.session, 'prepareQuery');
-    const [one, two, three] = await Promise.all([read(a), read(b), read(c)]);
+    // Hold one Redis miss until the other requests have finished filling
+    // the range. A slow probe must not start a second SQL query.
+    const lateProbe = Promise.withResolvers<void>();
+    let probes = 0;
+    state.afterProbe = async () => {
+        if (++probes === 2) await lateProbe.promise;
+    };
+    const cold = read(a);
+    const delayed = read(b);
+    const [one, three] = await Promise.all([cold, read(c)]);
+    lateProbe.resolve();
+    const two = await delayed;
     assert.equal(one.contributors[0].userId, editor);
     assert.equal(one.contributors[0].displayName, null);
     assert.deepEqual(two, empty);

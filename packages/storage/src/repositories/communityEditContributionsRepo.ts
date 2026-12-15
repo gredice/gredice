@@ -207,36 +207,37 @@ async function readContributorRange(entityId: number, size: number) {
     const readOne = async () => ({
         [entityId]: await loadSingleEntity(entityId),
     });
-    let release: (() => void) | undefined;
-    try {
-        const index = await publicReadCached(
+    const read = () =>
+        publicReadCached(key, load, contributorTables, undefined, readOne);
+
+    // Register before probing. A concurrent miss can arrive after this
+    // request has already filled Redis and released its completion signal.
+    const pending = pendingFills.get(key);
+    if (pending) {
+        // Warm hits can finish immediately. A miss waits and probes again
+        // because a write may have intervened. Undefined is never cached.
+        const index = await publicReadCached<
+            ContributorIndex | 'split' | undefined
+        >(
             key,
             async () => {
-                const pending = pendingFills.get(key);
-                if (pending) {
-                    // A write may have intervened. Wait for the fill, then
-                    // check both witnesses again instead of sharing its data.
-                    await pending;
-                    return undefined;
-                }
-                const { promise, resolve } = Promise.withResolvers<void>();
-                pendingFills.set(key, promise);
-                release = resolve;
-                return load();
+                await pending;
+                return undefined;
             },
             contributorTables,
             undefined,
             readOne,
         );
-        return (
-            index ??
-            publicReadCached(key, load, contributorTables, undefined, readOne)
-        );
+        return index ?? read();
+    }
+
+    const { promise, resolve } = Promise.withResolvers<void>();
+    pendingFills.set(key, promise);
+    try {
+        return await read();
     } finally {
-        if (release) {
-            pendingFills.delete(key);
-            release();
-        }
+        pendingFills.delete(key);
+        resolve();
     }
 }
 
