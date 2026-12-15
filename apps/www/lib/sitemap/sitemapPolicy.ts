@@ -37,6 +37,8 @@ export const excludedSitemapRoutes = [
     // HUD artwork proxied from Garden for the homepage garden.
     '/assets/hud/*',
     // Machine-readable resources stay crawlable but are not pages.
+    '/ads.txt',
+    '/app-ads.txt',
     '/index.md',
     '/index.md/negotiated',
     '/llms.txt',

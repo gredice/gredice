@@ -676,20 +676,59 @@ export function getCmsPageBySlug(slug: string) {
     );
 }
 
+function publishedCmsPageFilter() {
+    return and(
+        eq(cmsPages.state, 'published'),
+        eq(cmsPages.isDeleted, false),
+        isNotNull(cmsPages.publishedAt),
+    );
+}
+
+const publishedSlugLimit = 4096;
+
+async function readPublishedCmsSlugs() {
+    const rows = await storage()
+        .select({ slug: cmsPages.slug })
+        .from(cmsPages)
+        .where(publishedCmsPageFilter())
+        .limit(publishedSlugLimit + 1);
+    // Cache an overflow marker instead of trusting a partial index or
+    // repeatedly trying to fill a payload over the shared cache's 512 KiB cap.
+    if (rows.length > publishedSlugLimit) return false;
+    const slugs = rows.map((row) => row.slug);
+    return Buffer.byteLength(JSON.stringify(slugs)) <= 480 * 1024
+        ? slugs
+        : false;
+}
+
 export function getPublishedCmsPageBySlug(slug: string) {
     const normalizedSlug = normalizeCmsPageSlug(slug);
+    const readPage = async () =>
+        (await storage().query.cmsPages.findFirst({
+            where: and(
+                eq(cmsPages.slug, normalizedSlug),
+                publishedCmsPageFilter(),
+            ),
+        })) ?? null;
+
+    // Warm pages still need just one probe. On a miss, share one revisioned
+    // index across arbitrary paths. publicReadCached never stores a null page.
     return publicReadCached(
         `cms:published:${normalizedSlug}`,
-        async () =>
-            (await storage().query.cmsPages.findFirst({
-                where: and(
-                    eq(cmsPages.slug, normalizedSlug),
-                    eq(cmsPages.state, 'published'),
-                    eq(cmsPages.isDeleted, false),
-                    isNotNull(cmsPages.publishedAt),
-                ),
-            })) ?? null,
+        async () => {
+            const slugs = await publicReadCached(
+                'cms:published-slugs:v1',
+                readPublishedCmsSlugs,
+                ['cms_pages'],
+            );
+            if (Array.isArray(slugs) && !slugs.includes(normalizedSlug)) {
+                return null;
+            }
+            return readPage();
+        },
         ['cms_pages'],
+        86_400,
+        readPage,
     );
 }
 
