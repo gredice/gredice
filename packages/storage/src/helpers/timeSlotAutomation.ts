@@ -56,24 +56,28 @@ export async function autoCloseUpcomingSlots(
     const now = referenceDate;
     const cutoffTime = getAutoCloseThreshold(now);
 
-    await storage()
+    const due = and(
+        inArray(timeSlots.type, [DeliveryModes.DELIVERY, DeliveryModes.PICKUP]),
+        eq(timeSlots.status, TimeSlotStatuses.SCHEDULED),
+        gte(timeSlots.startAt, now),
+        or(
+            lte(timeSlots.closesAt, now),
+            and(isNull(timeSlots.closesAt), lt(timeSlots.startAt, cutoffTime)),
+        ),
+    );
+
+    // Even a zero-row UPDATE fences the public calendar. Probe live rows,
+    // then recheck the full predicate in case a deadline or status changed.
+    const db = storage();
+    const [candidate] = await db
+        .select({ id: timeSlots.id })
+        .from(timeSlots)
+        .where(due)
+        .limit(1);
+    if (!candidate) return;
+
+    await db
         .update(timeSlots)
         .set({ status: TimeSlotStatuses.CLOSED })
-        .where(
-            and(
-                inArray(timeSlots.type, [
-                    DeliveryModes.DELIVERY,
-                    DeliveryModes.PICKUP,
-                ]),
-                eq(timeSlots.status, TimeSlotStatuses.SCHEDULED),
-                gte(timeSlots.startAt, now),
-                or(
-                    lte(timeSlots.closesAt, now),
-                    and(
-                        isNull(timeSlots.closesAt),
-                        lt(timeSlots.startAt, cutoffTime),
-                    ),
-                ),
-            ),
-        );
+        .where(due);
 }

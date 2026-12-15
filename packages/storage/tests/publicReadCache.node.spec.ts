@@ -30,7 +30,10 @@ import {
     publicReadCached,
     publicWriteFence,
 } from '../src/cache/publicReadCache';
-import { publicGardenTables } from '../src/cache/publicReadTables';
+import {
+    publicGardenTables,
+    publicProfileTables,
+} from '../src/cache/publicReadTables';
 import { publicMutationTables } from '../src/cache/publicWriteFence';
 import { createTestGarden, ensureFarmId } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
@@ -407,6 +410,45 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     assert.equal(await sitemapContainsGarden(), true);
     await deleteGarden(gardenId);
     assert.equal(await sitemapContainsGarden(), false);
+
+    await t.test(
+        'both public user projections follow every reviewed revision across builds',
+        async () => {
+            const keys = [
+                `profile:v1:${randomUUID()}`,
+                'users:public-leaderboard:v1',
+            ];
+            const readUsers = (value: string) =>
+                Promise.all(
+                    keys.map((key) =>
+                        publicReadCached(
+                            key,
+                            async () => value,
+                            publicProfileTables,
+                        ),
+                    ),
+                );
+            await readUsers('initial');
+            for (const table of publicProfileTables) {
+                // Even a zero-row statement must fence this dependency in both builds.
+                await db.execute(
+                    sql`delete from ${sql.identifier(table)} where false`,
+                );
+                deploy('a');
+                assert.deepEqual(await readUsers(table), [table, table]);
+                deploy('b');
+                assert.deepEqual(await readUsers('stale'), [table, table]);
+            }
+            for (const failed of stores) {
+                failed.state.unavailable = true;
+                try {
+                    assert.deepEqual(await readUsers('live'), ['live', 'live']);
+                } finally {
+                    failed.state.unavailable = false;
+                }
+            }
+        },
+    );
 
     const slug = `novosti/dual-witness-${randomUUID()}`;
     const pageId = await createCmsPage({

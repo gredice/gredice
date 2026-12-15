@@ -53,14 +53,21 @@ Reservation states:
 
 Price, sowing date, and initial plant status are copied from the offer into the reservation when the hold is created. Later offer edits do not change the paid conversion snapshot.
 
-## Public offer list cache
+## Public inventory cache
 
-`GET /api/outlet/offers` uses Gredice Redis for two public list snapshots, one
-for each `includeSoldOut` value. The nominal TTL is 15 seconds (13–17 seconds
-with jitter). Publishing a new offer or editing an existing one evicts both
-variants after the database write. The list checks offer end times on each
-request. Displayed quantities can lag until the snapshot expires. Offer details,
-reservation, and checkout read current availability from PostgreSQL.
+The list and detail routes use one anonymous inventory for both values of
+`includeSoldOut`. With the [public read cache](./infrastructure-cost-verification.md#activating-the-versioned-public-read-cache)
+enabled, compatible production deployments can reuse `outlet-public-inventory:v1`
+for up to 24 hours. Previews stay separate. Gredice Redis stores published
+offer fields, sold totals and anonymous hold quantities and deadlines. Admin
+notes, cart and account identifiers, and Stripe snapshots stay private.
+
+Each request checks the offer window, counts unexpired holds and applies the
+sold-out filter. A hold covered by an active Stripe attempt still counts after
+its deadline. Offer edits, reservation changes (including conversion and
+cancellation) and Stripe attempt events invalidate the inventory. Reads fall
+back to PostgreSQL when either Redis witness cannot confirm freshness.
+Reservation and checkout always validate against PostgreSQL under lock.
 
 ## Happy path
 

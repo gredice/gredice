@@ -1,5 +1,9 @@
 import { cacheKeys } from './directoriesCached';
-import { publicCatalogTables, publicGardenTables } from './publicReadTables';
+import {
+    publicCatalogTables,
+    publicGardenTables,
+    publicProfileTables,
+} from './publicReadTables';
 
 export function publicReadDependencies(tables: readonly string[]) {
     return JSON.stringify([...new Set(tables)].sort());
@@ -20,6 +24,13 @@ const cards = [
 // key version. Bump that key for incompatible data or visibility changes.
 // See docs/infrastructure-cost-verification.md for review and rollback rules.
 const sharedProjections = new Map<string, (string | RegExp)[]>([
+    [
+        publicReadDependencies(['time_slots', 'pickup_locations']),
+        [
+            // UTC start day, 1–33 envelope days, mode, location and public statuses.
+            /^delivery-slots:v1:\[-?\d+,(?:[1-9]|[12]\d|3[0-3]),(?:null|"delivery"|"pickup"),(?:null|[1-9]\d*),\["scheduled"(?:,"closed")?(?:,"archived")?\]\]$/u,
+        ],
+    ],
     [
         publicReadDependencies(publicCatalogTables),
         [
@@ -47,6 +58,16 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
             'events:plant-placements',
         ]),
         ['statistics:plants:v1'],
+    ],
+    [
+        publicReadDependencies(publicProfileTables),
+        [
+            // Both public users routes ignore viewer identity. Bump both keys
+            // when the recognized achievement keys used for scoring change.
+            'users:public-leaderboard:v1',
+            // publicIdToUserId returns a canonical lowercase UUID.
+            /^profile:v1:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+        ],
     ],
     [
         publicReadDependencies([
@@ -87,9 +108,11 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
         ]),
         ['garden:public-sitemap:v1'],
     ],
+    [publicReadDependencies(['gardens']), ['garden:public-ids:v1']],
     [
         publicReadDependencies(cards),
         [
+            'garden:public-card-index:v1',
             /^garden:public-card:v1:[1-9]\d*$/u,
             // Only the unfiltered first page or full public list.
             /^garden:public-cards:v1:\[(?:null|[1-9]\d*),null,null,null\]$/u,
@@ -98,6 +121,14 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
     [
         publicReadDependencies(counts),
         [/^garden:public-counts:v1:[1-9]\d*(?:,[1-9]\d*)*$/u],
+    ],
+    [
+        publicReadDependencies([
+            'outlet_offers',
+            'outlet_offer_reservations',
+            'events:outlet',
+        ]),
+        ['outlet-public-inventory:v1'],
     ],
 ]);
 

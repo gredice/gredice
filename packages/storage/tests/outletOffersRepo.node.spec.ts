@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import {
     advancedSowingCartAuthorizationKind,
     buildAdvancedSowingCartConfigurationV1,
@@ -23,6 +23,7 @@ import {
     getOutletOfferReservationForCartItem,
     getOutletOfferReservationsForCartItems,
     getOutletOffers,
+    getPublicOutletOffers,
     getShoppingCart,
     OutletCartTargetUnavailableError,
     OutletOfferIdentityImmutableError,
@@ -48,6 +49,8 @@ import {
     verifyStripeCheckoutAttemptLiveCart,
 } from '@gredice/storage';
 import { and, eq } from 'drizzle-orm';
+import { redisFailFastClient } from '../src/cache/redisCache';
+import { decodeRedisCacheValue } from '../src/cache/redisCacheCodec';
 import {
     events,
     outletOfferReservations,
@@ -1921,4 +1924,172 @@ test('outlet conversion rolls back with a failed planting transaction and remain
         ),
     );
     assert.equal(retriedReservation.status, 'converted');
+});
+
+function enableOutletCache(t: TestContext) {
+    // Substitute only the two Redis transports. Keep the real repository,
+    // cache key, codec and transaction fences even on CI without Redis.
+    const env = process.env;
+    t.after(() => {
+        process.env = env;
+    });
+    process.env = {
+        ...env,
+        GREDICE_TEST_PUBLIC_CACHE: '1',
+        VERCEL_ENV: 'production',
+        VERCEL_DEPLOYMENT_ID: 'outlet-a',
+    };
+    const payloads = new Map<string, string[]>();
+    const state: { unavailable?: string; ttl?: number } = {};
+    for (const store of ['gredice', 'plants'] as const) {
+        const prefix = store.toUpperCase();
+        process.env[`${prefix}_SILO_KV_REST_API_URL`] = 'http://127.0.0.1:1';
+        process.env[`${prefix}_SILO_KV_REST_API_TOKEN`] = 'test';
+        const client = redisFailFastClient(store, { timeoutMs: 2000 });
+        assert.ok(client);
+        delete process.env[`${prefix}_SILO_KV_REST_API_URL`];
+        const revisions = new Map<string, string>();
+        t.mock.method(
+            client,
+            'eval',
+            async (script: string, [, key]: string[], args: string[]) => {
+                if (store === state.unavailable) throw new Error('Offline');
+                const tables: string[] = JSON.parse(args[0]);
+                if (args.length === 2) {
+                    if (script.includes('HSETNX')) {
+                        for (const table of tables)
+                            revisions.set(table, args[1]);
+                    }
+                    return ['epoch'];
+                }
+                const version = [
+                    'epoch',
+                    ...tables.map((table) => revisions.get(table) ?? '-'),
+                ].join('/');
+                if (args.length === 5) {
+                    state.ttl = Number(args[4]);
+                    payloads.set(key, args.slice(1, 4));
+                    return 1;
+                }
+                const hit = payloads.get(key);
+                return hit?.[0] === version ? hit : [version];
+            },
+        );
+    }
+    return { payloads, state };
+}
+
+test('production builds share anonymous inventory and recheck time, reservations and checkout events', async (t) => {
+    const db = createTestDb();
+    const now = new Date('2099-05-01T10:00:00Z');
+    const plantSortId = await createTestPlantSort();
+    const offerId = await createPublishedOffer({ plantSortId, now });
+    const scheduledId = await createPublishedOffer({
+        plantSortId,
+        now: addMinutes(now, 65),
+    });
+    const deletedId = await createPublishedOffer({ plantSortId, now });
+    await db
+        .update(outletOffers)
+        .set({ isDeleted: true })
+        .where(eq(outletOffers.id, deletedId));
+    const draftId = await createPublishedOffer({ plantSortId, now });
+    await updateOutletOffer(draftId, { status: 'draft' });
+    await updateOutletOffer(offerId, { adminNotes: 'private-note' });
+    const accountId = await createTestAccount();
+    const { cart, cartItemId } = await createCartItem(accountId, plantSortId);
+    const reserve = () =>
+        reserveOutletOffer({ accountId, cartId: cart.id, cartItemId, offerId });
+    t.mock.timers.enable({ apis: ['Date'], now });
+    const first = await reserve();
+
+    const { payloads, state } = enableOutletCache(t);
+    const read = async (id = offerId, includeSoldOut = true) =>
+        (await getPublicOutletOffers({ includeSoldOut })).find(
+            (o) => o.id === id,
+        );
+    const queries = t.mock.method(db._.session, 'prepareQuery');
+    const cold = await read();
+    assert.ok(cold && !('adminNotes' in cold));
+    assert.equal(cold.reservedQuantity, 1);
+    const coldQueries = queries.mock.callCount();
+    assert.ok(coldQueries > 0);
+    queries.mock.resetCalls();
+    process.env.VERCEL_DEPLOYMENT_ID = 'outlet-b';
+    assert.deepEqual(await read(), cold);
+    assert.equal(await read(offerId, false), undefined);
+    assert.equal(await read(scheduledId), undefined);
+    t.mock.timers.setTime(addMinutes(now, 5).getTime());
+    assert.equal((await read(scheduledId))?.remainingQuantity, 1);
+    t.mock.timers.setTime(first.holdExpiresAt.getTime());
+    assert.equal((await read(offerId, false))?.remainingQuantity, 1);
+    assert.equal(queries.mock.callCount(), 0);
+    assert.equal(payloads.size, 1);
+    assert.equal(state.ttl, 86_400);
+    t.diagnostic(
+        JSON.stringify({ coldQueries, warmQueries: queries.mock.callCount() }),
+    );
+
+    const reservation = await reserve();
+    assert.equal((await read())?.reservedQuantity, 1);
+    const snapshot = outletAttemptSnapshot({
+        cartId: cart.id,
+        cartItemId,
+        entityId: String(plantSortId),
+        reservation,
+    });
+    // Creating the attempt writes only an event. A stale ordinary deadline
+    // would incorrectly release stock on the next build.
+    await createStripeCheckoutAttempt(snapshot, { accountId, now: new Date() });
+    assert.equal((await read())?.reservedQuantity, 1);
+    const [, , data] = [...payloads.values()][0];
+    const decoded = decodeRedisCacheValue(JSON.parse(data));
+    assert.ok(decoded.hit && Array.isArray(decoded.value));
+    assert.ok(
+        !decoded.value.some(
+            ({ offer }) => offer.id === deletedId || offer.id === draftId,
+        ),
+    );
+    const item = decoded.value.find(({ offer }) => offer.id === offerId);
+    assert.deepEqual(item.holds, [{ quantity: 1, expiresAt: null }]);
+    assert.doesNotMatch(
+        JSON.stringify(decoded.value),
+        /adminNotes|private-note|accountId|cartId|cartItemId|reservationId|heldOutletPrice|attemptId|stripeSession/,
+    );
+    queries.mock.resetCalls();
+    process.env.VERCEL_DEPLOYMENT_ID = 'outlet-c';
+    t.mock.timers.setTime(reservation.holdExpiresAt.getTime());
+    assert.equal((await read())?.remainingQuantity, 0);
+    assert.equal(queries.mock.callCount(), 0);
+
+    await releaseStripeCheckoutAttempt({
+        attemptId: snapshot.attemptId,
+        cartId: cart.id,
+        reason: 'cancelled',
+        sessionId: null,
+    });
+    assert.equal((await read())?.remainingQuantity, 1);
+    await reserve();
+    assert.equal((await read())?.reservedQuantity, 1);
+    state.unavailable = 'gredice';
+    await convertOutletReservationForCartItem(cartItemId);
+    state.unavailable = undefined;
+    assert.equal((await read())?.soldQuantity, 1);
+    assert.equal((await read())?.reservedQuantity, 0);
+    queries.mock.resetCalls();
+    state.unavailable = 'plants';
+    assert.equal((await read())?.soldQuantity, 1);
+    assert.ok(queries.mock.callCount() > 0);
+    state.unavailable = undefined;
+    queries.mock.resetCalls();
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal((await read())?.soldQuantity, 1);
+    assert.ok(queries.mock.callCount() > 0);
+    await updateOutletOffer(scheduledId, { status: 'paused' });
+    process.env.VERCEL_ENV = 'production';
+    assert.equal(await read(scheduledId), undefined);
+    queries.mock.resetCalls();
+    t.mock.timers.setTime(cold.endAt.getTime());
+    assert.equal(await read(), undefined);
+    assert.equal(queries.mock.callCount(), 0);
 });

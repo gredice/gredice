@@ -48,6 +48,11 @@ test('only compatible production projections share payloads across builds', asyn
     );
 
     const key = cacheKeys.entityTypeName('plant');
+    const outlet = [
+        'outlet_offers',
+        'outlet_offer_reservations',
+        'events:outlet',
+    ];
     const contributors = [
         'community_edit_requests',
         'community_edit_request_changes',
@@ -69,13 +74,49 @@ test('only compatible production projections share payloads across builds', asyn
         'garden_previews',
     ];
     type Projection = [string, readonly string[]];
+    const userId = 'b8af4fa0-88e1-433c-8e89-4b237b6fa2f2';
+    const profile = `profile:v1:${userId}`;
+    const leaderboard = 'users:public-leaderboard:v1';
+    // Pin the reviewed set independently of future changes to publicProfileTables.
+    const reviewedProfileTables = [
+        'accounts',
+        'users',
+        'account_users',
+        'account_achievements',
+        'gardens',
+        'garden_previews',
+        'community_edit_requests',
+        'community_edit_request_changes',
+        'entities',
+        'entity_types',
+        'entity_type_categories',
+        'attribute_values',
+        'attribute_definitions',
+        'attribute_definition_categories',
+        'entity_search_documents',
+    ];
     const shared: Projection[] = [
         [key, publicCatalogTables],
+        [
+            'delivery-slots:v1:[20802,31,null,null,["scheduled","closed","archived"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,33,"delivery",42,["scheduled"]]',
+            ['pickup_locations', 'time_slots'],
+        ],
+        [
+            'delivery-slots:v1:[20802,1,"pickup",7,["scheduled","archived"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
         [cacheKeys.entityTypeName('plantSort'), publicCatalogTables],
         ['cms:published-slugs:v1', ['cms_pages']],
+        ['outlet-public-inventory:v1', outlet],
         ['community-contributors:v2:1024:0', contributors],
         ['community-contributors:v2:32:64', contributors],
         ['community-contributors:v2:entity:65', contributors],
+        ['garden:public-ids:v1', ['gardens']],
+        ['garden:public-card-index:v1', cards],
         ['garden:public-card:v1:42', cards],
         ['garden:public-cards:v1:[24,null,null,null]', cards],
         ['garden:public-counts:v1:5,42', counts],
@@ -95,19 +136,73 @@ test('only compatible production projections share payloads across builds', asyn
             'statistics:plants:v1',
             ['entities', 'entity_types', 'events:plant-placements'],
         ],
+        [profile, reviewedProfileTables],
+        [leaderboard, reviewedProfileTables],
     ];
     const isolated: Projection[] = [
         [key, ['entities']],
+        [
+            'delivery-slots:v1:[20802,33,"delivery",42,["scheduled"]]',
+            ['time_slots'],
+        ],
+        [
+            'delivery-slots:v2:[20802,33,"delivery",42,["scheduled"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,34,"delivery",42,["scheduled"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,1,"pickup",7,["archived"]]',
+            ['time_slots', 'pickup_locations'],
+        ],
+        [
+            'delivery-slots:v1:[20802,1,"pickup",7,["scheduled"],"private"]',
+            ['time_slots', 'pickup_locations'],
+        ],
         [cacheKeys.entityTypeName('unreviewed'), publicCatalogTables],
         ['cms:published-slugs:v2', ['cms_pages']],
         [cacheKeys.cmsPagesList('draft'), ['cms_pages']],
+        ['outlet-public-inventory', outlet],
+        ['outlet-public-inventory:v2', outlet],
+        ['outlet-public-inventory:v1', outlet.slice(0, 2)],
+        ['outlet-public-inventory:v1', [...outlet, 'accounts']],
         ['community-contributors:v2:entity:65:private', contributors],
         ['community-contributors:v2:16:0', contributors],
+        ['garden:public-ids:v1', cards],
+        ['garden:public-card-index:v1', counts],
+        ['garden:public-card-index:v2', cards],
         ['garden:public-card:v1:42', counts],
         ['garden:public-cards:v1:[24,null,null,42]', cards],
         ['garden:public-counts:v1:5,42,private', counts],
         ['garden:public-scene:v1:42', publicGardenTables],
         ['profile:v1:42', publicProfileTables],
+        [`profile:v1:${userId.toUpperCase()}`, publicProfileTables],
+        [
+            `profile:v1:${userId.replace('-433c-', '-733c-')}`,
+            publicProfileTables,
+        ],
+        [
+            `profile:v1:${userId.replace('-8e89-', '-ce89-')}`,
+            publicProfileTables,
+        ],
+        [`profile:v2:${userId}`, publicProfileTables],
+        [`${profile}:private`, publicProfileTables],
+        ['users:public-leaderboard:v2', publicProfileTables],
+        [`${leaderboard}:viewer`, publicProfileTables],
+        [
+            profile,
+            publicProfileTables.filter((table) => table !== 'garden_previews'),
+        ],
+        [
+            leaderboard,
+            publicProfileTables.filter(
+                (table) => table !== 'account_achievements',
+            ),
+        ],
+        [profile, [...publicProfileTables, 'garden_likes']],
+        [leaderboard, [...publicProfileTables, 'garden_likes']],
     ];
     const load = (
         value: string,
