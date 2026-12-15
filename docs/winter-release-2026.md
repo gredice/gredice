@@ -2,9 +2,16 @@
 
 [Collection tracker](https://github.com/gredice/gredice/issues/6199) · [Collection notes](./winter-collection-2026.md) · [Model review](./winter-collection-2026-review.md) · 15 December 2026
 
-**Status: ready to publish, not published.** The release review found nothing that blocks the 43 models. The prices, the publication and the announcement wait for the release owner.
+**Status: published on 15 December 2026.** All 43 items are on sale under IDs 882–924, and the [announcement](https://www.gredice.com/novosti/sto-je-novo/2026-12-15-zimska-kolekcija-35-ukrasa-i-8-zivotinja) is live. The release owner approved the prices below. The [receipt](winter-release-2026/receipt.json) lists every ID, price and page.
 
-An item is on sale only once its published catalogue row has a price, so deploying this code shows nothing new in the shop.
+An item is on sale only once its published catalogue row has a price. Deploying code alone never changes the shop.
+
+## What was observed in production
+
+- The public directory grew from 169 to 212 rows, and all 43 new rows match the source. All 43 detail pages return 200 with their cover and canonical URL, and the gallery shows each card with its link and price.
+- The deployed Garden was opened with a simulated account on a desktop and a 390 × 844 screen. **Zima** holds the season slot, **Jesen** is under Dekoracija, and a fox was bought and placed for 500 sunflowers. Every write was intercepted, so no real account changed. There were no runtime errors.
+- The next website deploy refreshed the gallery. The news list keeps its earlier copy until News is deployed, a news page is saved in the admin, or a day passes.
+- The CMS history names Codex for the 43 items, because the import scripts record that name. Claude ran them.
 
 ## What the review changed
 
@@ -12,19 +19,19 @@ An item is on sale only once its published catalogue row has a price, so deployi
 | --- | --- |
 | Animals, guests and snow footprints moved only in the local sandbox. A player who bought the fox would have got a statue. | They move in every player's garden and in visited public gardens. Covers, previews and captures stay still (`isStagedScene`). |
 | The shop had no winter group outside the sandbox. | Seven groups under **Zima** (`hud/winterItemCollections.ts`). |
-| No prices; the short and full descriptions were the same sentence. | Proposed prices and a full Croatian description for each item (`packages/js/src/winterCollection`). |
+| No prices; the short and full descriptions were the same sentence. | A price and a full Croatian description for each item (`packages/js/src/winterCollection`). |
 | The covers of the small animals filled about a quarter of the shop card. | Fox, owl, penguin, robin, stoat and woodpecker are rendered closer, at all four rotations. |
 | There was no way to create or publish the catalogue rows. | Two commands, described below. |
 
-## Rules to know before release
+## Rules to know
 
-- **Season slot**: the shop tray has room for one season. Once winter is on sale, **Zima** holds that slot from December to February and Jesen moves to **Dekoracija → Jesen**. Jesen returns to the tray in March, and Zima moves to Dekoracija.
+- **Season slot**: the shop tray has room for one season. **Zima** holds that slot from December to February and Jesen moves to **Dekoracija → Jesen**. Jesen returns to the tray in March, and Zima moves to Dekoracija.
 - **Guests**: the robin, the roe deer and the owl visit only gardens that hold at least one winter piece. Other gardens do not change.
 - **Footprints**: boots leave prints on lying snow and snow tiles in every garden, including those without winter pieces.
 - **Stoat**: its coat turns white on 21 December, when the game's winter starts. Until then it is brown, although its cover is white.
 - **Bird feeder**: it is not on sale, so no winter text mentions it.
 
-## Proposed prices
+## Prices
 
 All 43 items together cost 5,675 sunflowers. The autumn decorations cost 25–120, existing pet houses 350–500 and the cow shelter 850.
 
@@ -67,7 +74,9 @@ One finding stays open and does not block: in snowfall a cloud's shadow darkens 
 
 ## Publishing
 
-Run the commands from `packages/storage` with the production database in the environment. Steps 2 and 4 write to production.
+These steps were used for this release. Run the commands from `packages/storage`. Steps 2 and 4 write to production.
+
+The environment needs `POSTGRES_URL` and the URLs and write tokens of both cache stores (`GREDICE_SILO_KV_REST_API_*` and `PLANTS_SILO_KV_REST_API_*`). While the [public read cache](infrastructure-cost-verification.md#activation-and-recovery) is on, the database refuses catalogue and CMS writes without them.
 
 1. Merge and deploy Garden and WWW, so the models and the new covers are live.
 2. Create the drafts. Without an argument the command prints the plan, and `--dry-run` compares it with the database.
@@ -86,12 +95,12 @@ Run the commands from `packages/storage` with the production database in the env
    ```sh
    pnpm exec tsx --conditions=react-server scripts/publishWinterCollection.ts --verify
    ```
-6. Refresh the `block` pages on WWW (`/api/revalidate/directories`), then open the gallery and a few detail pages.
-7. Publish the announcement below. In the [autumn announcement](https://www.gredice.com/novosti/sto-je-novo/2026-12-12-25-novih-ukrasa-za-jesenski-vrt) change "U vrtu otvori **Jesen**" to "U vrtu otvori **Dekoracija → Jesen**".
+6. Refresh the `block` pages on WWW, then open the gallery and a few detail pages. Saving any block in the admin refreshes them, and so does a WWW deploy. The refresh secrets are write-only in Vercel, so a local script cannot read them.
+7. Publish the announcement below, then save it once in the admin to refresh the news list. In the [autumn announcement](https://www.gredice.com/novosti/sto-je-novo/2026-12-12-25-novih-ukrasa-za-jesenski-vrt) change "U vrtu otvori **Jesen**" to "U vrtu otvori **Dekoracija → Jesen**".
 
 If an item is wrong after publication, stop its sale and keep its ID, its assets and the copies players own. Then refresh the directory, the gallery and the search.
 
-## Announcement draft
+## Announcement
 
 > **Zimska kolekcija: 35 ukrasa i 8 životinja**
 >

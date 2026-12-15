@@ -2,7 +2,7 @@
 
 [Collection tracker](https://github.com/gredice/gredice/issues/6199) · 13 December 2026
 
-All 46 ideas are built and reviewed. The [release notes](winter-release-2026.md) list the proposed prices and the steps to publish; until then only the local sandbox offers the pieces. The collection covers 25 decorations, seven building or habitat blocks, eight animals and six gameplay features. The curved border and the bend and ramp for the sled run bring the model count to 43. The live catalogue, rewards and saved player gardens are unchanged.
+All 46 ideas are built and reviewed, and the 43 pieces have been on sale since 15 December 2026. The [release notes](winter-release-2026.md) list the prices and the production checks. The collection covers 25 decorations, seven building or habitat blocks, eight animals and six gameplay features. The curved border and the bend and ramp for the sled run bring the model count to 43. Rewards and saved player gardens are unchanged.
 
 ## Try a garden
 
@@ -130,4 +130,3 @@ The [model review](winter-collection-2026-review.md) of 14 December 2026 gives a
 
 - Review the silhouettes and contact shadows on a physical phone, especially the owl on a fence and the penguin turning at an edge. Browser viewport checks do not measure device frame time.
 - Try touch movement, braking and edits in a busy player-built garden. Confirm the desired visitor density and whether penguins should follow bends.
-- Publish with the [release steps](winter-release-2026.md#publishing) once the release owner approves the prices. No Advent rewards are created.

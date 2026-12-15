@@ -162,4 +162,4 @@ The renders and audit lived in a temporary folder and are not kept. To re-create
 
 ## Continue
 
-- The visual and release review is done: see the [release notes](winter-release-2026.md).
+- The visual and release review is done, and the collection is published: see the [release notes](winter-release-2026.md).
