@@ -1,15 +1,18 @@
 import { publicReadCached } from '../cache/publicReadCache';
+import { recordWeatherAccess } from '../weather/attribution';
 import {
     userAchievementCount,
     userAchievementExtras,
 } from './userAchievementProgress';
 import 'server-only';
 
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
     farms,
     farmUsers,
     type InsertFarm,
+    SettingsKeys,
+    settings,
     storage,
     type UpdateFarm,
     users,
@@ -41,12 +44,13 @@ export async function getFarms(db: DatabaseClient = storage()) {
     });
 }
 
-export async function getWeatherForecastFarm(farmId: string | undefined) {
-    // Keep a single small projection even when clients request unknown farm IDs.
-    const projections = await publicReadCached(
+// The hourly cron and both public endpoints use the same fenced projection.
+export function getWeatherForecastFarms({ warmOnly = false } = {}) {
+    return publicReadCached(
         'weather:farms:v1',
-        () =>
-            storage()
+        () => {
+            recordWeatherAccess(warmOnly ? 'refill' : 'farms');
+            return storage()
                 .select({
                     id: farms.id,
                     latitude: farms.latitude,
@@ -54,9 +58,16 @@ export async function getWeatherForecastFarm(farmId: string | undefined) {
                     snowAccumulation: farms.snowAccumulation,
                 })
                 .from(farms)
-                .orderBy(desc(farms.createdAt), desc(farms.id)),
+                .orderBy(desc(farms.createdAt), desc(farms.id));
+        },
         ['farms'],
+        undefined,
+        warmOnly ? async () => [] : undefined,
     );
+}
+
+export async function getWeatherForecastFarm(farmId: string | undefined) {
+    const projections = await getWeatherForecastFarms();
     const farm =
         projections.find((row) => String(row.id) === farmId) ?? projections[0];
     if (!farm) return undefined;
@@ -65,6 +76,46 @@ export async function getWeatherForecastFarm(farmId: string | undefined) {
         longitude: farm.longitude,
         snowAccumulation: farm.snowAccumulation,
     };
+}
+
+// Record a changed hour and its farm mutations in one transaction. No
+// marker or database call for a no-op. Retrying history after an outage
+// must not apply another hour of snow accumulation or melt.
+export async function applyFarmSnow(
+    now: Date,
+    changes: { farmId: number; previousSnow: number; newSnow: number }[],
+) {
+    if (!changes.length) return [];
+    recordWeatherAccess('snow');
+    const hour = now.toISOString().slice(0, 13);
+    return storage().transaction(async (tx) => {
+        const [claim] = await tx
+            .insert(settings)
+            .values({ key: SettingsKeys.FarmSnowHour, value: { hour } })
+            .onConflictDoUpdate({
+                target: settings.key,
+                set: { value: { hour } },
+                setWhere: sql`${settings.value}->>'hour' < ${hour}`,
+            })
+            .returning({ key: settings.key });
+        if (!claim) return [];
+
+        for (const { farmId, previousSnow, newSnow } of changes) {
+            const [updated] = await tx
+                .update(farms)
+                .set({ snowAccumulation: newSnow })
+                .where(
+                    and(
+                        eq(farms.id, farmId),
+                        eq(farms.snowAccumulation, sql`${previousSnow}::real`),
+                    ),
+                )
+                .returning({ id: farms.id });
+            if (!updated)
+                throw new Error('Farm snow changed during weather update');
+        }
+        return changes.map(({ farmId, newSnow }) => ({ farmId, newSnow }));
+    });
 }
 
 export async function getFarmsForUser(userId: string) {

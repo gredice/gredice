@@ -1789,6 +1789,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1184.0
         version: 3.1184.0
+      '@azure/data-tables':
+        specifier: 13.3.2
+        version: 13.3.2(supports-color@10.2.2)
       '@biomejs/biome':
         specifier: 2.6.9
         version: 2.6.9
@@ -1816,6 +1819,9 @@ importers:
       '@vercel/blob':
         specifier: 2.9.0
         version: 2.9.0
+      '@vercel/oidc':
+        specifier: 5.0.0
+        version: 5.0.0
       ai:
         specifier: 7.0.187
         version: 7.0.187(zod@4.6.7)

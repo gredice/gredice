@@ -8,13 +8,19 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import {
+    applyFarmSnow,
     createAccount,
     createCmsPage,
+    createFarm,
     deleteGarden,
+    deleteSetting,
     getCmsPages,
     getPublicGardenSitemapSources,
     getPublicGardensPage,
     getPublishedCmsPageBySlug,
+    getWeatherForecastFarm,
+    getWeatherForecastFarms,
+    SettingsKeys,
     updateCmsPageState,
     updateGarden,
 } from '@gredice/storage';
@@ -231,6 +237,42 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     const enabled = await managePublicReadCache('enable');
     assert.ok(enabled.enabled);
     assert.ok(enabled.writerProtection);
+    t.after(() => deleteSetting(SettingsKeys.FarmSnowHour));
+    const farmId = await createFarm({
+        name: 'Weather projection',
+        latitude: 46,
+        longitude: 17,
+    });
+    const prepares = t.mock.method(db._.session, 'prepareQuery');
+    await getWeatherForecastFarms();
+    assert.equal(prepares.mock.callCount(), 1);
+    assert.equal(
+        (await getWeatherForecastFarm(String(farmId)))?.snowAccumulation,
+        0,
+    );
+    await getWeatherForecastFarm('unknown');
+    await getWeatherForecastFarms();
+    assert.equal(
+        prepares.mock.callCount(),
+        1,
+        'one cold farm read shared by cron, now and alerts',
+    );
+    await applyFarmSnow(new Date('2026-01-01T00:00Z'), [
+        { farmId, previousSnow: 0, newSnow: 1 },
+    ]);
+    prepares.mock.resetCalls();
+    await getWeatherForecastFarms({ warmOnly: true });
+    assert.equal(
+        (await getWeatherForecastFarm(String(farmId)))?.snowAccumulation,
+        1,
+    );
+    assert.equal(
+        prepares.mock.callCount(),
+        1,
+        'one refill after the snow write fence closes',
+    );
+    prepares.mock.restore();
+
     const stores = [main, witness];
     const commandCounts = () =>
         stores.map((store) => store.cacheCommandCount());

@@ -462,7 +462,7 @@ export async function getDhmzWeatherAlerts(
     return { alerts, complete };
 }
 
-function configuredRegionCode() {
+export function configuredRegionCode() {
     const configured = process.env.GREDICE_WEATHER_ALERT_REGION_CODE?.trim();
     if (!configured) return null;
     return configured.toUpperCase();

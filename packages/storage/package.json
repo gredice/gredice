@@ -37,6 +37,7 @@
         "test:db:start": "bash ./tests/startTestDb.sh",
         "test:db:migrate": "bash ./tests/migrateTestDb.sh",
         "test:db:stop": "bash ./tests/stopTestDb.sh",
+        "weather-history": "tsx --conditions=react-server ./scripts/weatherHistory.ts",
         "public-cache": "tsx --conditions=react-server ./scripts/managePublicReadCache.ts",
         "test:node": "bash ./tests/runNodeTests.sh",
         "stripe-payment-processing:drain-preflight": "tsx --conditions=react-server ./scripts/checkStripePaymentProcessingDrain.ts",
@@ -83,6 +84,7 @@
     },
     "devDependencies": {
         "@aws-sdk/client-s3": "3.1184.0",
+        "@azure/data-tables": "13.3.2",
         "@biomejs/biome": "2.6.9",
         "@electric-sql/pglite": "0.6.1",
         "@gredice/directory-types": "workspace:*",
@@ -92,6 +94,7 @@
         "@types/ws": "8.18.2",
         "@upstash/redis": "1.41.1",
         "@vercel/blob": "2.9.0",
+        "@vercel/oidc": "5.0.0",
         "ai": "7.0.187",
         "csv-parse": "7.0.2",
         "dotenv": "18.0.10",

@@ -2,7 +2,10 @@ import 'server-only';
 
 import type pg from 'pg';
 import { type ActivityDelivery, activityDelivery } from './activityDelivery';
-import { createLiveActivityPool } from './createLiveActivityPool';
+import {
+    createLiveActivityPool,
+    recordLiveDatabaseAttempt,
+} from './createLiveActivityPool';
 import type { SystemActivityInput } from './ingestParsers';
 
 let pool: pg.Pool | undefined;
@@ -79,6 +82,7 @@ export async function storeActivityBatch(
     const database = getPool();
     if (!database) return null;
 
+    recordLiveDatabaseAttempt(cleanup ? 'direct' : 'batch');
     const client = await database.connect();
     let discardClient = false;
     const onConnectionError = () => {
@@ -118,6 +122,7 @@ export async function storeActivityBatch(
 export async function pruneSystemActivity() {
     const database = getPool();
     if (!database) return null;
+    recordLiveDatabaseAttempt('retention');
     const result = await database.query<{ deliveries: number; events: number }>(
         activityRetentionSql,
     );

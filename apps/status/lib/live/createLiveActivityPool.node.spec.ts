@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createLiveActivityPool } from './createLiveActivityPool';
+import {
+    createLiveActivityPool,
+    recordLiveDatabaseAttempt,
+} from './createLiveActivityPool';
 
 test('both roles install bounded, sanitized diagnostics before connecting', async (t) => {
     const logs = t.mock.method(console, 'error', () => undefined);
@@ -95,4 +98,27 @@ test('pool normalization preserves explicit TLS modes and separate credentials',
         ingest.options.connectionString,
         'postgresql://writer:write@localhost/test?sslmode=verify-full',
     );
+});
+
+test('database attribution is opt-in and carries only the operation', (t) => {
+    const previous = process.env.STATUS_LIVE_DB_ATTRIBUTION;
+    t.after(() => {
+        if (previous === undefined)
+            delete process.env.STATUS_LIVE_DB_ATTRIBUTION;
+        else process.env.STATUS_LIVE_DB_ATTRIBUTION = previous;
+    });
+    const output = t.mock.method(console, 'info', () => {});
+    delete process.env.STATUS_LIVE_DB_ATTRIBUTION;
+    recordLiveDatabaseAttempt('direct');
+    assert.equal(output.mock.callCount(), 0);
+    process.env.STATUS_LIVE_DB_ATTRIBUTION = '1';
+    recordLiveDatabaseAttempt('domain');
+    assert.deepEqual(output.mock.calls[0].arguments, [
+        'status.live.database',
+        { operation: 'domain' },
+    ]);
+    output.mock.mockImplementation(() => {
+        throw new Error('logging unavailable');
+    });
+    assert.doesNotThrow(() => recordLiveDatabaseAttempt('batch'));
 });

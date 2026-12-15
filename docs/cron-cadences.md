@@ -25,6 +25,12 @@ Status checkpoints its activity buffer and runs retention at minute zero. Betwee
 checkpoints, its five-minute pressure check reads Redis and drains the buffer
 early only when needed. See [Status buffering](../apps/status/README.md#buffered-ingestion-and-rollout).
 
+The [farm weather cron](weather-history.md) shares minute zero and the
+public farm projection with the current weather and alert endpoints.
+Weather history has a separate, opt-in Azure cutover. Farm snow changes and
+notification state stay in PostgreSQL. See [live database attribution](../apps/status/README.md#live-database-attribution)
+to distinguish actual Status database attempts from idle pressure checks.
+
 New production schedules start active; new Preview schedules start inactive.
 Keep previews inactive unless explicitly testing their isolated environment.
 Enabled/disabled state persists across deployments. Keep schedule names stable

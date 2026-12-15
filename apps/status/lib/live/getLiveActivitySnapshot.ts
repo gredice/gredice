@@ -5,7 +5,10 @@ import type pg from 'pg';
 import { configuredActivityBuffer } from './activityBuffer';
 import { EVENTS_PER_CATEGORY, readAzureDomain } from './azureDomainActivity';
 import { readAzureSystem } from './azureSystemActivity';
-import { createLiveActivityPool } from './createLiveActivityPool';
+import {
+    createLiveActivityPool,
+    recordLiveDatabaseAttempt,
+} from './createLiveActivityPool';
 import { domainLiveEventTypeEntries } from './eventCatalog';
 import { liveStorage } from './liveStorage';
 import { liveTables } from './liveTables';
@@ -92,6 +95,7 @@ export async function queryDomainEvents(): Promise<LiveEventRow[]> {
     const sourceCategories = domainLiveEventTypeEntries.map(
         (entry) => entry.category,
     );
+    recordLiveDatabaseAttempt('domain');
     const result = await database.query<DomainEventRow>(
         `
             with typed_events(type, category) as (
@@ -147,6 +151,7 @@ function configuredSystemSources(): Array<'vercel' | 'github'> {
 }
 
 async function querySystemEvents(database: pg.Pool): Promise<LiveEventRow[]> {
+    recordLiveDatabaseAttempt('system');
     const result = await database.query<SystemEventRow>(
         `
             select id, source, type, occurred_at, event_count
