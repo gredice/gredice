@@ -21,6 +21,13 @@ const cards = [
 // See docs/infrastructure-cost-verification.md for review and rollback rules.
 const sharedProjections = new Map<string, (string | RegExp)[]>([
     [
+        publicReadDependencies(['time_slots', 'pickup_locations']),
+        [
+            // UTC start day, 1–33 envelope days, mode, location and public statuses.
+            /^delivery-slots:v1:\[-?\d+,(?:[1-9]|[12]\d|3[0-3]),(?:null|"delivery"|"pickup"),(?:null|[1-9]\d*),\["scheduled"(?:,"closed")?(?:,"archived")?\]\]$/u,
+        ],
+    ],
+    [
         publicReadDependencies(publicCatalogTables),
         [
             'plant',
