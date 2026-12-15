@@ -99,6 +99,14 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
         publicReadDependencies(counts),
         [/^garden:public-counts:v1:[1-9]\d*(?:,[1-9]\d*)*$/u],
     ],
+    [
+        publicReadDependencies([
+            'outlet_offers',
+            'outlet_offer_reservations',
+            'events:outlet',
+        ]),
+        ['outlet-public-inventory:v1'],
+    ],
 ]);
 
 export function isSharedPublicProjection(key: string, deps: string) {

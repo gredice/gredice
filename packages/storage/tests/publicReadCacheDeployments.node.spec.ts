@@ -48,6 +48,11 @@ test('only compatible production projections share payloads across builds', asyn
     );
 
     const key = cacheKeys.entityTypeName('plant');
+    const outlet = [
+        'outlet_offers',
+        'outlet_offer_reservations',
+        'events:outlet',
+    ];
     const contributors = [
         'community_edit_requests',
         'community_edit_request_changes',
@@ -73,6 +78,7 @@ test('only compatible production projections share payloads across builds', asyn
         [key, publicCatalogTables],
         [cacheKeys.entityTypeName('plantSort'), publicCatalogTables],
         ['cms:published-slugs:v1', ['cms_pages']],
+        ['outlet-public-inventory:v1', outlet],
         ['community-contributors:v2:1024:0', contributors],
         ['community-contributors:v2:32:64', contributors],
         ['community-contributors:v2:entity:65', contributors],
@@ -101,6 +107,10 @@ test('only compatible production projections share payloads across builds', asyn
         [cacheKeys.entityTypeName('unreviewed'), publicCatalogTables],
         ['cms:published-slugs:v2', ['cms_pages']],
         [cacheKeys.cmsPagesList('draft'), ['cms_pages']],
+        ['outlet-public-inventory', outlet],
+        ['outlet-public-inventory:v2', outlet],
+        ['outlet-public-inventory:v1', outlet.slice(0, 2)],
+        ['outlet-public-inventory:v1', [...outlet, 'accounts']],
         ['community-contributors:v2:entity:65:private', contributors],
         ['community-contributors:v2:16:0', contributors],
         ['garden:public-card:v1:42', counts],
