@@ -116,7 +116,7 @@ export function StaticPropInstances({
                 (weatherDisabled || disableWeather)
             );
         return (
-            <GardenInitialAssetBoundary key={model.name}>
+            <GardenInitialAssetBoundary key={model.name} blockName={model.name}>
                 <StaticPropModelInstances
                     model={model}
                     renderSnow={renderSnow}

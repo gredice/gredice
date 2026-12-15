@@ -354,7 +354,7 @@ function EntityInstancesAssetBlock(props: EntityInstancesAssetBlockProps) {
     }
 
     return (
-        <GardenInitialAssetBoundary>
+        <GardenInitialAssetBoundary blockName={props.name}>
             <LoadedEntityInstancesAssetBlock {...props} />
         </GardenInitialAssetBoundary>
     );
@@ -495,7 +495,7 @@ export function EntityInstances({
             />
             <StaticRenderPacketBatchProvider terrainEdit={terrainEdit}>
                 <TerrainRimInstances stacks={stacks} {...commonSnowProps} />
-                <GardenInitialAssetBoundary>
+                <GardenInitialAssetBoundary blockName="Block_Grass">
                     <TerrainVergeInstances {...commonSnowProps} />
                 </GardenInitialAssetBoundary>
                 <EntityInstancesAssetBlock

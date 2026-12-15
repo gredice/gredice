@@ -3,7 +3,7 @@ import { clear, suspend } from 'suspend-react';
 import { BufferGeometry, Material, type Object3D, Texture } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { updateGameProfileMetadata } from '../gameProfileMetadata';
 import { GameResourceCache } from './gameResourceCache';
 import { registerResidentGardenMaterial } from './gardenMaterialOrigins';
@@ -208,7 +208,12 @@ export function buildGameGLTFGraph(scene: Object3D) {
 
 let gameGLTFLoader: GLTFLoader | undefined;
 
-function loadGLTFWithDecoders(url: string) {
+type GameModelLoader = (
+    url: string,
+    loader: GLTFLoader,
+) => Promise<Pick<GLTF, 'scene' | 'scenes' | 'animations'>>;
+
+async function loadGLTFWithDecoders(url: string, load?: GameModelLoader) {
     if (!gameGLTFLoader) {
         const draco = new DRACOLoader().setDecoderPath(
             'https://www.gstatic.com/draco/versioned/decoders/1.5.5/',
@@ -217,24 +222,25 @@ function loadGLTFWithDecoders(url: string) {
             .setDRACOLoader(draco)
             .setMeshoptDecoder(MeshoptDecoder);
     }
-    return gameGLTFLoader
-        .loadAsync(url)
-        .then((gltf) => Object.assign(gltf, buildGameGLTFGraph(gltf.scene)));
+    const gltf = load
+        ? await load(url, gameGLTFLoader)
+        : await gameGLTFLoader.loadAsync(url);
+    return Object.assign(gltf, buildGameGLTFGraph(gltf.scene));
 }
 
 /** A shared suspense read usable both in React and during imperative prefetch. */
-export function readGameGLTF(url: string) {
-    return suspend(() => loadGLTFWithDecoders(url), [GLTFLoader, url]);
+export function readGameGLTF(url: string, load?: GameModelLoader) {
+    return suspend(() => loadGLTFWithDecoders(url, load), [GLTFLoader, url]);
 }
 
 /**
  * Loads through the same suspense cache `useGameGLTF` reads, so a prefetch
  * and a mounted renderer share one fetch and one decoded GLTF.
  */
-export async function loadGameGLTF(url: string) {
+export async function loadGameGLTF(url: string, load?: GameModelLoader) {
     for (;;) {
         try {
-            const gltf = readGameGLTF(url);
+            const gltf = readGameGLTF(url, load);
             trackGameGLTF(url, gltf);
             return gltf;
         } catch (thrown) {

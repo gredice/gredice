@@ -7,6 +7,7 @@ import {
     memo,
     Suspense,
     useCallback,
+    useContext,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -124,6 +125,7 @@ import {
 } from './scene/gameQuality';
 import { GardenInitialReveal } from './scene/gardenInitialReveal';
 import { ModelLodGroup } from './scene/modelLod/ModelLodGroup';
+import { EntityGridStreamContext } from './scene/resources/EntityGridStreamContext';
 import { GardenSceneResourceController } from './scene/resources/GardenSceneResourceController';
 import { preloadGardenStarterTerrain } from './scene/resources/preloadGardenStarterTerrain';
 import { useGardenSceneManifests } from './scene/resources/useGardenSceneManifests';
@@ -605,10 +607,12 @@ const GameSceneContent = memo(function GameSceneContent({
         incomingGarden: gardenData,
         retainedScene,
     });
-    preloadGardenStarterTerrain(
-        appBaseUrl,
-        sceneManifests.next ?? sceneManifests.current,
-    );
+    const gridStream = useContext(EntityGridStreamContext);
+    if (!gridStream)
+        preloadGardenStarterTerrain(
+            appBaseUrl,
+            sceneManifests.next ?? sceneManifests.current,
+        );
     const sceneFamilies = useMemo(
         () => new Set(sceneManifests.current?.families),
         [sceneManifests.current],

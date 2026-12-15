@@ -8,13 +8,7 @@ import {
     useMemo,
     useRef,
 } from 'react';
-import {
-    type Material,
-    type PointLight,
-    Sphere,
-    type Sprite,
-    Vector3,
-} from 'three';
+import { type Material, PointLight, Sphere, type Sprite, Vector3 } from 'three';
 import {
     getNightGardenGlowAmount,
     resolveNightGardenLightFrame,
@@ -29,6 +23,7 @@ import {
     selectSubmittedGardenLightKeys,
 } from './gardenLightBudget';
 import { GardenLightRegistryStore } from './gardenLightRegistry';
+import { EntityGridStreamContext } from './resources/EntityGridStreamContext';
 import { useSceneFrame } from './SceneFrameProvider';
 
 export type GardenEmissiveMaterial = Material & {
@@ -82,6 +77,21 @@ export function GardenLightProvider({
     const worldPosition = useMemo(() => new Vector3(), []);
     const readCameraFrame = useCameraFrame();
     const budget = resolveGardenLightBudget(qualityTier);
+    // WebGL includes the number of point lights in every lit shader's key.
+    // In the streaming catalog, reserve the night budget up front and swap
+    // out zero-intensity slots as lamps arrive. Keep real light selection intact.
+    const grid = useContext(EntityGridStreamContext);
+    const slots = useMemo(
+        () =>
+            grid
+                ? Array.from({ length: budget }, () => {
+                      const light = new PointLight(0, 0);
+                      light.visible = false;
+                      return light;
+                  })
+                : null,
+        [grid, budget],
+    );
     const timeOfDay = useOptionalGameState((state) => state.timeOfDay, 0.5);
     const registry = useMemo<GardenLightRegistry>(
         () => ({
@@ -104,7 +114,7 @@ export function GardenLightProvider({
 
     useSceneFrame(() => {
         const registrations = registrationsRef.current.getEntries();
-        if (!registrations.length) return;
+        if (!registrations.length && !slots) return;
         const nightAmount = getNightGardenGlowAmount(timeOfDay);
         const cameraFrame =
             nightAmount > 0 ||
@@ -156,6 +166,12 @@ export function GardenLightProvider({
             activeKeys,
         );
 
+        if (slots) {
+            const unused =
+                nightAmount > 0.001 ? budget - submittedKeys.size : 0;
+            for (let index = 0; index < slots.length; index++)
+                slots[index].visible = index < unused;
+        }
         for (const { instanceKey, registration } of registrations) {
             const frame = resolveNightGardenLightFrame({
                 glowAmountOverride: registration.glowAmountOverride,
@@ -193,6 +209,9 @@ export function GardenLightProvider({
 
     return (
         <GardenLightRegistryContext.Provider value={registry}>
+            {slots?.map((slot) => (
+                <primitive key={slot.uuid} object={slot} />
+            ))}
             {children}
         </GardenLightRegistryContext.Provider>
     );

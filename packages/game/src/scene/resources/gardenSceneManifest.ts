@@ -466,6 +466,10 @@ function isEntityName(name: string): name is EntityName {
     return Object.hasOwn(blockAssetRequirements, name);
 }
 
+export function getRequiredBlockAssets(name: string): readonly GameAssetName[] {
+    return isEntityName(name) ? blockAssetRequirements[name].assets : [];
+}
+
 export function collectGardenBlockNames(
     stacks:
         | readonly { readonly blocks: readonly { readonly name: string }[] }[]

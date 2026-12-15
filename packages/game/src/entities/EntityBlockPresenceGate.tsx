@@ -20,9 +20,16 @@ export function EntityBlockPresenceGate({
     stacks: Stack[] | undefined;
 }>) {
     const instanceIndex = useEntityBlockInstanceIndex(stacks);
-    if (!names.some((name) => hasIndexedEntityBlocks(instanceIndex, name))) {
+    const present = names.find((name) =>
+        hasIndexedEntityBlocks(instanceIndex, name),
+    );
+    if (!present) {
         return null;
     }
 
-    return <GardenInitialAssetBoundary>{children}</GardenInitialAssetBoundary>;
+    return (
+        <GardenInitialAssetBoundary blockName={present}>
+            {children}
+        </GardenInitialAssetBoundary>
+    );
 }

@@ -427,7 +427,7 @@ function AssetBlock(props: AssetBlockProps) {
     }
 
     return (
-        <GardenInitialAssetBoundary>
+        <GardenInitialAssetBoundary blockName={props.name}>
             <LoadedAssetBlock {...props} />
         </GardenInitialAssetBoundary>
     );
@@ -1792,7 +1792,7 @@ function WhiteFenceInstances({
     }
 
     return (
-        <GardenInitialAssetBoundary>
+        <GardenInitialAssetBoundary blockName="WhiteFence">
             <LoadedWhiteFenceInstances stacks={stacks} {...commonSnowProps} />
         </GardenInitialAssetBoundary>
     );
@@ -1884,7 +1884,7 @@ function StoneFenceInstances({
     }
 
     return (
-        <GardenInitialAssetBoundary>
+        <GardenInitialAssetBoundary blockName="StoneFence">
             <LoadedStoneFenceInstances stacks={stacks} {...commonSnowProps} />
         </GardenInitialAssetBoundary>
     );
@@ -1976,7 +1976,7 @@ function PolishedStoneFenceInstances({
     }
 
     return (
-        <GardenInitialAssetBoundary>
+        <GardenInitialAssetBoundary blockName="PolishedStoneFence">
             <LoadedPolishedStoneFenceInstances
                 stacks={stacks}
                 {...commonSnowProps}
@@ -2215,7 +2215,10 @@ function PotInstances({
                     hasIndexedEntityBlocks(instanceIndex, config.name),
                 )
                 .map((config) => (
-                    <GardenInitialAssetBoundary key={config.name}>
+                    <GardenInitialAssetBoundary
+                        key={config.name}
+                        blockName={config.name}
+                    >
                         <LoadedPotVariant
                             config={config}
                             stacks={stacks}
@@ -2389,7 +2392,7 @@ function CactusVariantInstances({
     }
 
     return (
-        <GardenInitialAssetBoundary>
+        <GardenInitialAssetBoundary blockName={name}>
             <LoadedCactusVariant
                 config={config}
                 instances={instances}

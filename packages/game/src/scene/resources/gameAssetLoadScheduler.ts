@@ -10,6 +10,8 @@ type TimerHandle = unknown;
 export type GameAssetLoadSchedulerOptions<Key extends string> = {
     /** Parallel fetch/decode slots shared by all priorities. */
     concurrency: number;
+    /** Optional tie breaker within the same load priority. */
+    compare?: (left: Key, right: Key) => number;
     load: (key: Key) => Promise<unknown>;
     /** True when the asset is already decoded and resident. */
     isLoaded: (key: Key) => boolean;
@@ -109,7 +111,9 @@ export class GameAssetLoadScheduler<Key extends string> {
                     compareGardenSceneAssetPriority(
                         left.priority,
                         right.priority,
-                    ) || left.name.localeCompare(right.name),
+                    ) ||
+                    this.options.compare?.(left.name, right.name) ||
+                    left.name.localeCompare(right.name),
             );
         const kept = new Set(nextQueue.map((request) => request.name));
         for (const request of this.queue) {
