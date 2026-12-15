@@ -7,7 +7,7 @@ import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 export function WoodlandArrangement({
@@ -26,7 +26,7 @@ export function WoodlandArrangement({
               ? nodes.WoodlandConkers_Arrangement
               : nodes.WoodlandMushroomBasket_Arrangement;
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const globallyDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -35,7 +35,7 @@ export function WoodlandArrangement({
         <animated.group
             name={`WoodlandArrangement:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             <group
                 name={`WoodlandArrangement:observation:${block.id}`}

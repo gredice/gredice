@@ -26,7 +26,10 @@ function nestedRecord(record: Record<string, unknown>, key: string) {
     return isRecord(value) ? value : null;
 }
 
-function normalizeSignature(signature: string, algorithm: 'sha1' | 'sha256') {
+export function normalizeSignature(
+    signature: string,
+    algorithm: 'sha1' | 'sha256',
+) {
     const prefix = `${algorithm}=`;
     return signature.startsWith(prefix)
         ? signature.slice(prefix.length)
@@ -44,7 +47,7 @@ export function verifyWebhookSignature(
         .update(rawBody)
         .digest('hex');
 
-    if (supplied.length !== expected.length) {
+    if (Buffer.byteLength(supplied) !== expected.length) {
         return false;
     }
 

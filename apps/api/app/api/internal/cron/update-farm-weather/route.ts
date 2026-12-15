@@ -1,4 +1,8 @@
-import { getFarms, insertWeatherHistory, updateFarm } from '@gredice/storage';
+import {
+    applyFarmSnow,
+    getWeatherForecastFarms,
+    insertWeatherHistory,
+} from '@gredice/storage';
 import type { NextRequest } from 'next/server';
 import { notifyWeatherRiskAlerts } from '../../../../../lib/weather/alertNotifications';
 import { getFarmWeatherForecastEntry } from '../../../../../lib/weather/farmWeatherForecast';
@@ -50,9 +54,39 @@ function calculateSnowChange(
     return Math.round(newSnow * 10) / 10; // Round to 1 decimal place
 }
 
+async function updateSnow(now: Date, temperature: number, snowy: number) {
+    const farms = await getWeatherForecastFarms();
+    const changes = farms.flatMap((farm) => {
+        const newSnow = calculateSnowChange(
+            farm.snowAccumulation,
+            temperature,
+            snowy,
+        );
+        return newSnow === farm.snowAccumulation
+            ? []
+            : [
+                  {
+                      farmId: farm.id,
+                      previousSnow: farm.snowAccumulation,
+                      newSnow,
+                  },
+              ];
+    });
+    const updates = await applyFarmSnow(now, changes);
+    if (updates.length) {
+        // Warm the new revision at minute zero, after the write fence
+        // closes. Never publish the pre-update array as a fresh result.
+        await getWeatherForecastFarms({ warmOnly: true }).catch(() => {
+            console.warn('Weather farm cache refresh unavailable');
+        });
+    }
+    return updates;
+}
+
 export async function GET(request: NextRequest) {
     const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    const secret = process.env.CRON_SECRET?.trim();
+    if (!secret || authHeader !== `Bearer ${secret}`) {
         return new Response('Unauthorized', {
             status: 401,
         });
@@ -71,49 +105,33 @@ export async function GET(request: NextRequest) {
     try {
         const { entry: closestEntry, source: forecastSource } =
             await getFarmWeatherForecastEntry(now);
-        const farms = await getFarms();
         const weather = populateWeatherFromSymbol(closestEntry.symbol);
         const temperature = closestEntry.temperature;
 
-        await insertWeatherHistory({
-            symbol: closestEntry.symbol,
-            temperature,
-            rain: closestEntry.rain,
-            windDirection: closestEntry.windDirection,
-            windSpeed: closestEntry.windStrength,
-            rainy: weather.rainy,
-            snowy: weather.snowy,
-            cloudy: weather.cloudy,
-            foggy: weather.foggy,
-            thundery: weather.thundery,
-        });
+        // The farm state and notifications must progress even during an
+        // Azure outage. Return an error so this hour can be replayed.
+        const [history, snow] = await Promise.allSettled([
+            insertWeatherHistory(
+                {
+                    symbol: closestEntry.symbol,
+                    temperature,
+                    rain: closestEntry.rain,
+                    windDirection: closestEntry.windDirection,
+                    windSpeed: closestEntry.windStrength,
+                    rainy: weather.rainy,
+                    snowy: weather.snowy,
+                    cloudy: weather.cloudy,
+                    foggy: weather.foggy,
+                    thundery: weather.thundery,
+                },
+                now,
+            ),
+            updateSnow(now, temperature, weather.snowy),
+        ]);
 
-        const updates: Array<{ farmId: number; newSnow: number }> = [];
-
-        // Update each farm
-        for (const farm of farms) {
-            const newSnowAccumulation = calculateSnowChange(
-                farm.snowAccumulation,
-                temperature,
-                weather.snowy,
-            );
-
-            if (newSnowAccumulation !== farm.snowAccumulation) {
-                await updateFarm({
-                    id: farm.id,
-                    snowAccumulation: newSnowAccumulation,
-                });
-
-                updates.push({
-                    farmId: farm.id,
-                    newSnow: newSnowAccumulation,
-                });
-
-                console.info(
-                    `Updated farm ${farm.id} snow accumulation: ${farm.snowAccumulation} cm → ${newSnowAccumulation} cm (temp: ${temperature}°C, snowy: ${weather.snowy})`,
-                );
-            }
-        }
+        if (snow.status === 'rejected') throw snow.reason;
+        if (history.status === 'rejected') throw history.reason;
+        const updates = snow.value;
 
         return Response.json({
             success: true,

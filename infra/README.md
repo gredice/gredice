@@ -8,7 +8,7 @@ Terraform 1.17.3 manages production from independent roots. [Declarative imports
 | --- | --- | --- |
 | [access](access/) | Reviewed infrastructure environment, Azure identity, federation and grants, GitHub main ruleset, status webhook, Storybook and Google Play release environments, branch policies, deployment mode and Android certificate fingerprints | Operator only. Signing material, webhook secret, Play version counter and auto-created deployment environments stay with their owners. |
 | [backend](backend/) | Dedicated state resource group, storage account, Blob service, container and operator role | Operator only. Bootstrap and disaster recovery require independent Azure access. |
-| [azure](azure/) | Existing shared resource group, Communication Services, Email Communication Services, two domains and four senders, dedicated status Table Storage, identities, grants, timers and alerts | Weather storage stays disabled. |
+| [azure](azure/) | Existing shared resource group, Communication Services, Email Communication Services, two domains and four senders, dedicated status and weather Table Storage, identities, grants, timers and alerts | Weather data and the active history source stay with the application. |
 | [vercel](vercel/) | Nine projects, ten custom domains, retention, analytics, delivery firewall, three Blob stores, six Blob links, two Edge Config stores, seven Garden flag definitions and their rollout configurations, Neon installation, 14 Marketplace links, Storybook OIDC and live log drain | Deployments, generated Hypertune content, app secrets, preview resources, cron schedules in app configuration and unrelated Arbi projects stay with their owners. |
 | [neon](neon/) | The storage project, root branch, compute settings, default database and role | Vercel owns preview branches. Database schema and migrations remain in packages/storage. |
 | [cloudflare](cloudflare/) | gredice.com, gredice.hr and gredice.link, 54 DNS records at adoption, both Croatian redirects in one ruleset, EU R2 bucket and CDN domain | R2 owns the CDN DNS record. Arbi, other provider-managed records and stored objects are excluded. |
@@ -141,7 +141,13 @@ for settings, retention, verification and rollback.
 
 ## Weather migration
 
-[weather.tf](azure/weather.tf) keeps the proposed `WeatherHistory` table in a dedicated storage account with shared keys disabled. Before enabling it, confirm the region and account name, define application identity and table-scoped data access, and plan the data backfill and cutover independently. Terraform owns the account and table definition. Rows and the current PostgreSQL schema stay with the application.
+[weather.tf](azure/weather.tf) defines the dedicated North Europe
+`grediceweather/WeatherHistory` table with shared keys disabled and separate
+production Vercel OIDC identities for API reads, API writes and Admin reads.
+Keep `weather_enabled = true` through application rollbacks. Follow the
+[weather runbook](../docs/weather-history.md) for the bounded copy,
+verification, application cutover and rollback. Terraform never manages
+observation rows.
 
 ### Availability alerts
 

@@ -10,16 +10,17 @@ import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { animated } from '../scene/sceneSpring';
+import { GroundSnowMinCoverageContext } from '../snow/useGroundSnowSurface';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { getStackHeight, useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { EntityNeighborStacksContext } from './helpers/EntityNeighborStacksContext';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { StaticProp } from './StaticProp';
 import { WinterAnimal } from './WinterAnimal';
-import { WinterTerrain } from './WinterTerrain';
+import { WinterTerrain, WinterTrack } from './WinterTerrain';
 import { getWinterPropParts } from './winterPropParts';
 import {
     getWinterSnowBorderVariant,
@@ -47,7 +48,7 @@ function WinterColdFrame({
 }: EntityInstanceProps) {
     const { nodes } = usePlantModel('WinterColdFrame');
     const height = useStackHeight(stack, block);
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -55,7 +56,7 @@ function WinterColdFrame({
         <animated.group
             name={`WinterColdFrame:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {getWinterPropParts('WinterColdFrame', nodes).map(
                 ({ node, snow }) => (
@@ -96,11 +97,12 @@ function WinterSnowBorder({
 }: EntityInstanceProps & { name: WinterSnowBorderName }) {
     const { nodes } = useGameGLTF(name);
     const height = useStackHeight(stack, block);
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
     const { data: garden } = useCurrentGarden();
+    const snowMinCoverage = useContext(GroundSnowMinCoverageContext);
     const neighborStacks = useContext(EntityNeighborStacksContext);
     const { data: blockData } = useBlockData();
     const variant = getWinterSnowBorderVariant(
@@ -117,7 +119,7 @@ function WinterSnowBorder({
         <animated.group
             name={`${name}:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {getWinterPropParts(name, nodes).map(({ node, snow }) => (
                 <WeatheredEntityPart
@@ -125,6 +127,7 @@ function WinterSnowBorder({
                     node={nodes[`${name}_${variant}`]}
                     material={nodes[node].material}
                     snow={weatherDisabled || disabled ? false : snow}
+                    snowMinCoverage={snowMinCoverage}
                 />
             ))}
         </animated.group>
@@ -133,8 +136,15 @@ function WinterSnowBorder({
 
 export function WinterCollection(props: EntityInstanceProps) {
     const { name } = props.block;
+    const groundSnowMinCoverage = useContext(GroundSnowMinCoverageContext);
     if (name === 'WinterCliff' || name === 'WinterLakeIce')
         return <WinterTerrain {...props} name={name} />;
+    if (
+        name === 'WinterSledTrack' ||
+        name === 'WinterSledTrackCurve' ||
+        name === 'WinterSledTrack_Angle'
+    )
+        return <WinterTrack {...props} name={name} />;
     if (name === 'WinterColdFrame') return <WinterColdFrame {...props} />;
     if (isWinterSnowBorder(name))
         return <WinterSnowBorder {...props} name={name} />;
@@ -142,7 +152,17 @@ export function WinterCollection(props: EntityInstanceProps) {
     if (species) return <WinterAnimal {...props} species={species} />;
     const model = models.find((entry) => entry.name === name);
     if (!model) return null;
-    const entity = <StaticProp {...props} model={model} />;
+    const entity = (
+        <StaticProp
+            {...props}
+            model={model}
+            // The treads are ground: their snow comes and goes with the snow
+            // tiles around them.
+            snowMinCoverage={
+                name === 'WinterSnowSteps' ? groundSnowMinCoverage : undefined
+            }
+        />
+    );
     if (name !== 'WinterWheelbarrow') return entity;
     const span = getGardenBlockSpan(getWinterPreview(name), props.rotation);
     return (

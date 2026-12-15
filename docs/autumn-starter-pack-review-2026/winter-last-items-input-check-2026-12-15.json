@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-12-15T12:43:56.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the winter last-items round. Weathered parts gain an optional snow cover cutoff that only winter ground pieces set, and the snow shell's depth offset gets a corrected comment. No arrangement, public preview or publication settings change.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-remaining-items-input-check-2026-12-15.json"
+    },
+    "candidate": {
+      "commit": "b564066c30a3f0dda5e85eaecb0479ebdd6243a8",
+      "tree": "162f1e9f4379d6fd6d394f3af2ebdc9d7510d085",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32887 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Only the candidate was captured; the base is the archive the winter remaining-items check matched."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
+      "previousSha256": "f5ed6fe3210284ea65c4cef6b9c7e91ecae6514a85fdc4ec1bcb7c099d10b92f",
+      "currentSha256": "4684dc02b2c2fdcac07435328a39c3d1b2087f6fe840d7a5051d69d05747b0fc",
+      "note": "Adds an optional `snowMinCoverage`. Without it a part keeps the snow overlay's own cutoff, as before; only winter cliffs, snow steps and snow borders set it."
+    },
+    {
+      "path": "packages/game/src/snow/SnowOverlay.tsx",
+      "previousSha256": "ab08e6cc2b4c61079c6b396cb0b63b5e762f1f85e85e850251705d1e9e1c8590",
+      "currentSha256": "6c2578ac604c88eb8ccab050cccce6210cb21c645ab7f2bc151a8c330df1ced0",
+      "note": "Comment only: the snow shell's depth offset pushes it away from the camera, not toward it."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "ff13c94784278ab60e4efa57a23380c34282de79f79bab3fb45bbfd90350884f",
+      "currentSha256": "464f38e2e4ae36099c82428b61f770c40daf900da549a7550fc09c2f07f19962",
+      "note": "Only the source hashes of the two files above changed in each arrangement."
+    }
+  ]
+}

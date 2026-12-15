@@ -57,7 +57,7 @@ All of it lives in `apps/www/components/community-edits`.
 - **Dialogs**: the edit dialog and the suggestion dialog share `CommunityDialogFrame` (context line with entity and section, one review-promise sentence, sticky footer, one `role="alert"` error style). The edit dialog keeps a draft while the visitor stays on the page, marks changed fields with “Izmijenjeno” and “Vrati”, lists the changes beside “Pošalji prijedlog”, validates ranges, and shows the next community-editing badge from `@gredice/js/achievements`. Fields the dialog cannot edit safely (references without options, raw JSON) show a notice instead of an input.
 - **After sending**: the success state shows the three steps (Poslano, Pregled, Objava) and links to `/moji-prijedlozi`.
 - **Moji prijedlozi** (`apps/www/app/moji-prijedlozi`): client-rendered, `noindex`, outside the sitemap. Lists the visitor's requests with status, dates, the moderator's reply, a link to the published page, and “Predloži ponovno” for conflicted requests. Linked from the footer, the leaderboard and the dialog success state.
-- **Contributor data on static pages**: `apps/www/lib/community/getEntityContributors.ts` renders contributor names and avatars per request. Shared storage caches the approved contributions and user information with write invalidation. An approved edit, profile rename or avatar update is reflected on the next visit.
+- **Contributor data on static pages**. The first visit generates each directory detail page. Directory edits invalidate route patterns through `/api/revalidate/directories`, including old aliases and cached misses. A daily refresh covers missed notifications. After hydration, `DirectoryContributors` makes one anonymous, uncached request to `/api/directory-contributors` for the whole page. It checks publication before reading `getEntityContributors`. Varieties inherit tip, disease and pest credits from their published parent plant. A rename or avatar change appears on the next visit without regenerating HTML. The edit controls remain usable if credit loading fails.
 - **Profile and leaderboard**: `/korisnici/{publicId}` shows a “Doprinosi” count and “Poboljšane stranice”; `/korisnici` lists “Urednici”. Both read the new API fields defensively, so a `www` deployment that is ahead of the API hides those parts instead of failing.
 
 ## Review reply and submitter status
@@ -106,6 +106,8 @@ The notification links to `https://www.gredice.com/moji-prijedlozi`. The garden 
 - `getCommunityContributionSummaryForUser(userId)` returns the accepted count and the pages most recently improved (one row per public path). The public profile route returns it as `contributions`.
 - `getCommunityEditorLeaderboard()` ranks registered users by accepted requests, with the achievement leaderboard's tie-break. The leaderboard route returns the top five as `editors`.
 
+The contributor cache groups 1,024 consecutive entity IDs under one versioned key. One query loads applied edits for the range, so a missing ID in a complete result means no credits. The repository caches a split marker when the query exceeds 1,024 request-section rows or the encoded index exceeds the public cache limits. It then narrows to 32 IDs and finally a single entity if necessary. Changes to requests, change rows or users invalidate the results. A reader waiting for another fill checks both Redis stores again before using it.
+
 These reads select explicit columns and do not touch `submitter_message`, because `www` renders contributors while it builds and that can happen before the migration has run.
 
 ## Disease and pest suggestions
@@ -146,7 +148,8 @@ group the user started from.
 
 Run automated checks first:
 
-- `pnpm --filter @gredice/storage test:node ./tests/communityEditRequestsRepo.node.spec.ts ./tests/communityEditContributionsRepo.node.spec.ts`
+- `pnpm --filter @gredice/storage test:node ./tests/communityEditRequestsRepo.node.spec.ts ./tests/communityEditContributionsRepo.node.spec.ts ./tests/communityContributorCache.node.spec.ts`
+- `pnpm --filter www test:static-data`
 - `pnpm --filter api exec node --experimental-test-module-mocks --import tsx --test --conditions=react-server ./lib/communityEdits/communityEditPresentation.node.spec.ts`
 - `pnpm --filter @gredice/storage lint`
 - `pnpm --filter api lint`

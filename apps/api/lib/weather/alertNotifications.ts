@@ -219,15 +219,14 @@ export async function notifyWeatherRiskAlerts({
     now?: Date;
 } = {}): Promise<WeatherAlertNotificationResult> {
     const { alerts: sourceAlerts } = await getDhmzWeatherAlerts();
-    const gardenRows =
-        sourceAlerts.length === 0
-            ? []
-            : await storage().query.gardens.findMany({
-                  where: eq(gardens.isDeleted, false),
-                  with: {
-                      farm: true,
-                  },
-              });
+    const gardenRows = !sourceAlerts.some(isWeatherWarningAlert)
+        ? []
+        : await storage().query.gardens.findMany({
+              where: eq(gardens.isDeleted, false),
+              with: {
+                  farm: true,
+              },
+          });
 
     let alertsMatched = 0;
     let notificationsCreated = 0;
@@ -240,18 +239,23 @@ export async function notifyWeatherRiskAlerts({
         gardenIds.push(garden.id);
         accountGardenIds.set(garden.accountId, gardenIds);
     }
-    const optInRecipientsByAccount = await loadWeatherAlertOptInRecipients(
-        Array.from(accountGardenIds.keys()),
-    );
+    const matches = gardenRows
+        .map((garden) => ({
+            garden,
+            alerts: filterWeatherAlertsForNotifications({
+                farm: garden.farm,
+                now,
+                sourceAlerts,
+            }),
+        }))
+        .filter(({ alerts }) => alerts.length > 0);
+    const optInRecipientsByAccount = await loadWeatherAlertOptInRecipients([
+        ...new Set(matches.map(({ garden }) => garden.accountId)),
+    ]);
     let optInRecipientsMatched = 0;
     let optInSkipped = 0;
 
-    for (const garden of gardenRows) {
-        const alerts = filterWeatherAlertsForNotifications({
-            farm: garden.farm,
-            now,
-            sourceAlerts,
-        });
+    for (const { garden, alerts } of matches) {
         alertsMatched += alerts.length;
         const optInUserIds =
             optInRecipientsByAccount.get(garden.accountId) ?? [];

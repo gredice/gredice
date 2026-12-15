@@ -16,6 +16,13 @@ const warningXml = `<alert>
 </alert>`;
 
 test('weather routes serve no-store during an alert outage and revalidate before a recovered warning expires', async (t) => {
+    const previousRegion = process.env.GREDICE_WEATHER_ALERT_REGION_CODE;
+    delete process.env.GREDICE_WEATHER_ALERT_REGION_CODE;
+    t.after(() => {
+        if (previousRegion === undefined)
+            delete process.env.GREDICE_WEATHER_ALERT_REGION_CODE;
+        else process.env.GREDICE_WEATHER_ALERT_REGION_CODE = previousRegion;
+    });
     let farmReads = 0;
     t.mock.module('@gredice/storage', {
         exports: {
@@ -108,6 +115,21 @@ test('weather routes serve no-store during an alert outage and revalidate before
             'public, max-age=0, s-maxage=0, must-revalidate',
         );
     }
+
+    const readsBeforeOverride = farmReads;
+    process.env.GREDICE_WEATHER_ALERT_REGION_CODE = 'hr002';
+    const regional = await (
+        await weatherRoutes.request('/alerts?farmId=3')
+    ).json();
+    assert.equal(regional.regionCode, 'HR002');
+    assert.equal(regional.items.length, 1);
+    assert.equal(farmReads, readsBeforeOverride);
+    await weatherRoutes.request('/now?farmId=3');
+    assert.equal(
+        farmReads,
+        readsBeforeOverride + 1,
+        'snow still needs the farm',
+    );
 
     t.mock.timers.setTime(Date.parse('2026-12-01T10:01:00Z'));
     const expired = await weatherRoutes.request('/alerts');

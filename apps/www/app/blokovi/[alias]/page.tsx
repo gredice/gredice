@@ -8,6 +8,7 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DirectoryContributors } from '../../../components/community-edits/DirectoryContributors';
 import { PageContributors } from '../../../components/community-edits/PageContributors';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
@@ -19,11 +20,9 @@ import {
 } from '../../../lib/blocks/blockPagePresentation';
 import {
     getBlockRouteAlias,
-    getBlockStaticParams,
     resolveBlockRoute,
 } from '../../../lib/blocks/blockRoute';
 import { getBlocksData } from '../../../lib/blocks/getBlocksData';
-import { getEntityContributors } from '../../../lib/community/getEntityContributors';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { BlockAttributeCards } from './BlockAttributeCards';
@@ -31,8 +30,12 @@ import { BlocksList } from './BlocksList';
 
 const pageCategory = 'Vrtni blok';
 
-// Contributor names and avatars can change outside the directory editor.
-export const dynamic = 'force-dynamic';
+export const revalidate = 86400;
+
+// Generate only visited aliases. Directory edits invalidate the whole route pattern.
+export function generateStaticParams() {
+    return [];
+}
 
 export async function generateMetadata(
     props: PageProps<'/blokovi/[alias]'>,
@@ -68,7 +71,6 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
         notFound();
     }
     const blockPath = KnownPages.Block(getBlockRouteAlias(entity));
-    const contributors = await getEntityContributors(entity.id);
     const editTarget = {
         entityTypeName: 'block',
         entityId: entity.id,
@@ -77,7 +79,7 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
     } as const;
     const feedbackData = { blockName: entity.information.name };
 
-    return (
+    const content = (
         <div className="border-b">
             <SplitView>
                 <Stack spacing={2} className="md:p-4 py-2 md:py-10">
@@ -107,7 +109,6 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
                             sectionKey: 'overview',
                             sectionLabel: 'Pregled',
                         }}
-                        contributors={contributors.sections.overview}
                     />
                     <Typography level="body1" className="text-muted-foreground">
                         {blockVirtualItemNote}
@@ -126,7 +127,6 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
                                 sectionKey: 'description',
                                 sectionLabel: 'Opis',
                             }}
-                            contributors={contributors.sections.description}
                         />
                     </Stack>
                     <Stack spacing={3}>
@@ -144,13 +144,9 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
                                 sectionKey: 'attributes',
                                 sectionLabel: 'Svojstva',
                             }}
-                            contributors={contributors.sections.attributes}
                         />
                     </Stack>
-                    <PageContributors
-                        contributors={contributors}
-                        edit={editTarget}
-                    />
+                    <PageContributors edit={editTarget} />
                     <Row spacing={4}>
                         <Typography level="body1">
                             Jesu li ti informacije korisne?
@@ -163,5 +159,10 @@ export default async function BlockPage(props: PageProps<'/blokovi/[alias]'>) {
                 </Stack>
             </SplitView>
         </div>
+    );
+    return (
+        <DirectoryContributors entityTypeName="block" entityId={entity.id}>
+            {content}
+        </DirectoryContributors>
     );
 }

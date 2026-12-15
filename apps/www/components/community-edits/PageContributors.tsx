@@ -1,3 +1,5 @@
+'use client';
+
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useId } from 'react';
@@ -8,10 +10,11 @@ import {
     describePageContributors,
     formatCommunityEditDate,
 } from './communityContributorsText';
+import { useDirectoryContributors } from './DirectoryContributors';
 import { SectionContributors } from './SectionContributors';
 
 export type PageContributorsProps = {
-    contributors: Pick<
+    contributors?: Pick<
         CommunityEntityContributorsView,
         'contributors' | 'lastEditedAt'
     >;
@@ -28,11 +31,13 @@ export type PageContributorsProps = {
  * inviting the next suggestion.
  */
 export function PageContributors({
-    contributors,
+    contributors: suppliedContributors,
     edit,
     className,
 }: PageContributorsProps) {
     const headingId = useId();
+    const directoryContributors = useDirectoryContributors();
+    const contributors = suppliedContributors ?? directoryContributors;
     const editors = contributors.contributors;
     const lastEditedAt = formatCommunityEditDate(contributors.lastEditedAt);
     const sentence = describePageContributors(

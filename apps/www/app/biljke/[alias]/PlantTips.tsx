@@ -5,17 +5,13 @@ import { Markdown } from '@gredice/ui/Markdown';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { CommunityEntitySuggestionButton } from '../../../components/community-edits/CommunityEntitySuggestionButton';
-import type { CommunityContributorView } from '../../../components/community-edits/communityContributors';
 import { SectionContributors } from '../../../components/community-edits/SectionContributors';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 
 export function PlantTips({
-    contributors = [],
     plant,
     publicPath,
 }: {
-    /** Gardeners whose suggested tips were accepted, newest first. */
-    contributors?: readonly CommunityContributorView[];
     plant: {
         id: number;
         information: { name: string; tip?: PlantData['information']['tip'] };
@@ -32,7 +28,7 @@ export function PlantTips({
                 >
                     Savjeti
                 </Typography>
-                <SectionContributors contributors={contributors} />
+                <SectionContributors sectionKey="new-plant-tip" />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {plant.information?.tip?.map((tip) => (

@@ -15,7 +15,6 @@ import { migrate as nodeMigrate } from 'drizzle-orm/node-postgres/migrator';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import type { PgQueryResultHKT } from 'drizzle-orm/pg-core/session';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
-// @ts-expect-error Type definitions for 'pg' ESM entry may not be resolved under NodeNext; runtime is fine for tests
 import { Pool as PgPool } from 'pg';
 import WebSocket from 'ws';
 import { publicWriteFence } from './cache/publicReadCache';

@@ -1,31 +1,17 @@
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { RelatedFaq } from '../../../components/faq/RelatedFaq';
 import { Card } from '../../../components/shared/Card';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { KnownPages } from '../../../src/KnownPages';
-import { PublicGardenExplorer } from '../PublicGardenExplorer';
+import { PublicGardenDetails } from '../PublicGardenDetails';
 import { PublicGardenMembers } from '../PublicGardenMembers';
-import { PublicGardenStatsAccordion } from '../PublicGardenStatsAccordion';
 import { PublicGardenSummary } from '../PublicGardenSummary';
-import {
-    getPublicGardenBlockDataForWww,
-    getPublicGardenForWww,
-} from '../publicGardenData';
-import {
-    calculatePublicGardenStats,
-    countActivePlantsFromPublicGarden,
-} from '../publicGardenFormatting';
+import { getPublicGardenForWww } from '../publicGardenData';
 import { getPublicGardenCardViewTransitionName } from '../publicGardenViewTransition';
 
 export const dynamic = 'force-dynamic';
-
-function parseGardenId(value: string) {
-    const gardenId = Number.parseInt(value, 10);
-    return Number.isFinite(gardenId) ? gardenId : null;
-}
 
 type PublicGardenPageParams = {
     gardenId: string;
@@ -36,12 +22,7 @@ export async function generateMetadata({
 }: {
     params: Promise<PublicGardenPageParams>;
 }): Promise<Metadata> {
-    const { gardenId: rawGardenId } = await params;
-    const gardenId = parseGardenId(rawGardenId);
-    if (!gardenId) {
-        notFound();
-    }
-
+    const { gardenId } = await params;
     const garden = await getPublicGardenForWww(gardenId);
     const title = garden.name;
     const description = `Zaviri u Gredice vrt ${garden.name}: prošetaj među gredicama, biljkama i malim vrtnim detaljima.`;
@@ -85,18 +66,8 @@ export default async function PublicGardenPage({
 }: {
     params: Promise<PublicGardenPageParams>;
 }) {
-    const { gardenId: rawGardenId } = await params;
-    const gardenId = parseGardenId(rawGardenId);
-    if (!gardenId) {
-        notFound();
-    }
-
-    const [garden, blockData] = await Promise.all([
-        getPublicGardenForWww(gardenId),
-        getPublicGardenBlockDataForWww(),
-    ]);
-    const gardenStats = calculatePublicGardenStats(garden, blockData);
-
+    const { gardenId } = await params;
+    const garden = await getPublicGardenForWww(gardenId);
     return (
         <Stack spacing={2} className="py-6">
             <PublicBreadcrumbs
@@ -114,12 +85,7 @@ export default async function PublicGardenPage({
                     ),
                 }}
             >
-                <PublicGardenExplorer
-                    framed={false}
-                    garden={garden}
-                    size="card"
-                />
-                <div className="border-t bg-card">
+                <PublicGardenDetails key={garden.id} garden={garden}>
                     <div className="space-y-3 px-4 py-4 sm:px-5">
                         <div>
                             <Typography level="h2" component="h1">
@@ -141,12 +107,9 @@ export default async function PublicGardenPage({
                     </div>
                     <PublicGardenSummary
                         garden={garden}
-                        activePlantCount={countActivePlantsFromPublicGarden(
-                            garden,
-                        )}
+                        activePlantCount={garden.activePlantCount}
                     />
-                    <PublicGardenStatsAccordion stats={gardenStats} />
-                </div>
+                </PublicGardenDetails>
             </Card>
             <RelatedFaq placement="publicGardens" />
         </Stack>

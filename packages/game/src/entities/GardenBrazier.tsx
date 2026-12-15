@@ -7,7 +7,7 @@ import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { useRegisterWarmProp } from '../warmProps/WarmPropSources';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 export function GardenBrazier({
@@ -19,7 +19,7 @@ export function GardenBrazier({
     const { nodes, materials } = useGameGLTF('GardenBrazier');
     const emberMaterial = materials['Material.GardenBrazier.Embers'];
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const globallyDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -39,7 +39,7 @@ export function GardenBrazier({
             ref={rootRef}
             name={`GardenBrazier:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {gardenBrazierEffectAnchors.map((anchor) => (
                 <group

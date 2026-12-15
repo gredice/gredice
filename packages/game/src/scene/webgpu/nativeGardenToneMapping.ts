@@ -28,6 +28,11 @@ export function configureNativeGardenToneMapping(renderer: WebGPURenderer) {
                 gameToneMapping,
                 LinearSRGBColorSpace,
             );
+            // The curve works on the surface's own colour. Read as already
+            // multiplied by its alpha, a see-through surface blends in at the
+            // square of its alpha and darkens what is behind it.
+            mapped.premultipliedAlpha =
+                builder.material.premultipliedAlpha === true;
             return lit ? applyNativeGroundMist(renderer, mapped) : mapped;
         },
     });

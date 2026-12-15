@@ -98,6 +98,28 @@ describe('Hedgehog safe bounded visits', () => {
                 }
             }
         });
+    it('stops for two acts each visit and none of the last visit again', () => {
+        const [h] = createHedgehogHabitats({
+            stacks: garden(),
+            blockData,
+            gardenSeed: 'test',
+        });
+        const seen = new Set<string>();
+        let last: string[] = [];
+        for (let seq = 0; seq < 4; seq++) {
+            const plan = planHedgehogVisit(h, seq);
+            const stops = plan.filter((segment) => segment.act);
+            const acts = stops.flatMap(({ act }) => (act ? [act] : []));
+            assert.equal(new Set(acts).size, 2);
+            assert.ok(acts.every((act) => !last.includes(act)));
+            for (const act of acts) seen.add(act);
+            last = acts;
+            // The second stop is on the way back, out on the open ground.
+            assert.ok(stops[1].from.distanceTo(stops[0].from) > 0.3);
+            assert.ok(stops[1].from.distanceTo(h.portal) > 0.9);
+        }
+        assert.equal(seen.size, 4);
+    });
     it('rejects water, occupied and raised entrances instead of spawning or retrying forever', () => {
         for (const obstacle of ['Water', 'GardenBrazier', 'Block_Stone']) {
             const stacks = garden();

@@ -5,7 +5,7 @@ import { useGameState } from '../useGameState';
 import { isBirdNight } from './birds/birdBehavior';
 import { WinterAnimalMesh } from './WinterAnimal';
 import { createWinterFlight } from './winterFlight';
-import { isWinterDawn, planWinterWalk } from './winterWalk';
+import { isWinterDawn, planWinterVisit } from './winterWalk';
 import { winterFlightObstacles, winterPerches } from './winterWildlife';
 
 // A shared visitor slot favours a dawn encounter by the pines. Fences extend
@@ -32,14 +32,7 @@ export function WinterVisitors({
             !present.has('WinterRoeDeer') &&
             (present.has('Pine') || present.has('PineAdvent'))
         ) {
-            const walk = planWinterWalk(
-                'WinterRoeDeer',
-                stacks,
-                blockData,
-                undefined,
-                0,
-                lifted,
-            );
+            const walk = planWinterVisit(stacks, blockData, lifted);
             if (walk) return { walk };
         }
         if (present.has(species)) return;

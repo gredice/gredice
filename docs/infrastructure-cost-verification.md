@@ -103,8 +103,57 @@ in the Gredice and Plants Redis stores. Its payload lives only in Gredice Redis.
 Garden unpublish, deletion, preview replacement and other relevant writes mark
 at least one store before changing PostgreSQL. Readers use live data whenever a
 store is unavailable, revisions differ from the stored payload, or a relevant
-transaction is pending. Build and environment are part of the payload key.
-The invalidation namespace follows the physical database across deployments.
+transaction is pending. The invalidation namespace follows the physical
+database across deployments, environments and payload versions.
+
+#### Reusing a projection across deployments
+
+Only production builds with a Vercel marker, deployment ID or commit SHA share
+reviewed entries. The [allowlist](../packages/storage/src/cache/publicReadProjections.ts)
+matches both a versioned key and its exact set of tracked tables. It covers
+published directory data, published CMS lists and slug indexes, plant statistics,
+applied contributor summaries, selected public garden projections and the public
+user routes. Only `profile:v1:<decoded lowercase UUID>` and
+`users:public-leaderboard:v1` share user data with the exact `publicProfileTables`
+dependencies. Both responses are independent of the viewer and keep HTTP
+`no-store`. Private user reads bypass this cache. Bump both keys when changing
+the recognized achievement keys used for scoring. Full garden scenes, arbitrary
+CMS slug lookups and unknown keys stay build-specific.
+Preview and local reads use separate namespaces even against the same database.
+Build-specific reads without a deployment ID or SHA share only within one
+module instance. All payloads include the effective TTL and sorted dependencies
+in their identity. A hit never extends the original expiry.
+
+1. Keep calling `publicReadCached(key, read, tables, ttlSeconds, whilePaused)`.
+   Before adding a key, review the anonymous result, publication filters,
+   membership and revocation rules, and every contributing table, cascade and
+   event family. Exclude request-specific or secret data. Include every input
+   in the key. Register the exact key or an anchored match for its version and
+   parameters under `sharedProjections`. A `:v1` suffix alone grants no reuse.
+2. Bump the caller key and its allowlist match together (for example
+   `cms:published-slugs:v1` to `cms:published-slugs:v2`) whenever either build
+   could misinterpret the other's fields, dates, ordering, filters, visibility,
+   derived values or empty/overflow markers. For directory and CMS list keys
+   update the corresponding `cacheKeys` helper. A dependency change also needs
+   a fresh review. Different sets cannot share an entry.
+3. For incompatible envelope, serialization, compression or Redis layout changes,
+   increment `payloadFormat` in [publicReadCache.ts](../packages/storage/src/cache/publicReadCache.ts)
+   and update codec tests. Never recycle a version. Leave the database control
+   key and both write fences intact. Legacy SHA keys and different payload
+   formats expire independently. The first read of a new format is cold.
+4. A rollback to a compatible writer can reuse its own version only while both
+   witnesses still validate it. A version bump cannot fix unsafe logic in an
+   older running reader. Retire that reader before tightening visibility, and
+   follow the pause procedure below for incompatible writers or bulk SQL.
+
+Run `pnpm --filter @gredice/storage test:node publicReadCacheDeployments.node.spec.ts publicReadCache.node.spec.ts`
+with disposable PostgreSQL and local `redis-server` and `redis-cli`. The first
+suite exercises key isolation with mocks. Check that the second ran without
+skips, reported `originReadsAcrossTwoBuilds: 1` and asserted zero prepared
+queries on warm cross-build sitemap and CMS list reads. These checks verify
+avoided reads in fixtures. Measure production impact separately.
+
+#### Activation and recovery
 
 Use a trusted environment with the target `POSTGRES_URL`, `GREDICE_SILO_KV_REST_API_URL`,
 `GREDICE_SILO_KV_REST_API_TOKEN`, `PLANTS_SILO_KV_REST_API_URL` and
@@ -152,6 +201,26 @@ pnpm --filter @gredice/storage public-cache enable
 
 Compare matched provider billing windows after activation. Count both Redis
 probes per warm read along with Neon CU-hours and Vercel function execution.
+
+### Public delivery calendar
+
+Production builds can reuse `delivery-slots:v1` for date ranges of up to
+32 days. The key records the first UTC day, the number of whole days covering
+both endpoints (up to 33), mode, location and requested statuses. Only the
+public combinations of scheduled slots with optional closed and archived
+slots qualify. Wider and open-ended pages stay build-specific. Each page
+applies its exact bounds and the PostgreSQL microsecond timestamp and ID
+cursor to the cached rows. Booking still checks the current slot in PostgreSQL.
+
+Both `time_slots` and `pickup_locations` fence this payload. The close and
+archive jobs probe for one eligible row before issuing a fenced update with
+the same predicate. This avoids advancing revisions on idle runs. A concurrent
+change after a positive probe can still cause a conservative invalidation.
+
+Run `pnpm --filter @gredice/storage test:node deliveryCalendarCache.node.spec.ts timeSlotAutomation.node.spec.ts publicReadCacheDeployments.node.spec.ts publicReadCache.node.spec.ts`
+with disposable PostgreSQL and local Redis. Check for zero calendar queries
+on warm reads across production builds and after idle close runs, then a
+refill after a real close or location edit.
 
 ## CI infrastructure isolation
 

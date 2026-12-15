@@ -14,15 +14,34 @@ Edits stay in the current browser. Each garden and each model orientation has a 
 
 | Garden | Route | What to try |
 | --- | --- | --- |
-| Zaleđeno jezero | `/debug/winter/lake` | Skate across the five-tile ice run at dusk. Remove a tile, watch the penguin turn and restore the shoreline. |
+| Zaleđeno jezero | `/debug/winter/lake` | Skate across the five-tile ice run at dusk. Remove a tile, watch the penguin replan and restore the shoreline. |
 | Snježne igre | `/debug/winter/snow` | Rotate the curved snowbank and reconnect both ends. Walk around the hare, fort and sled. |
 | Zimski ulaz | `/debug/winter/doorstep` | Walk the stepping stones, open the gate and check the lantern at dusk. Swap the wheat on the table for snowdrops. |
-| Sanjkalište i jezero | `/debug/winter/slope` | Climb the stairs and follow the runner grooves downhill. Break the pond, then watch the penguin choose a shorter run. |
-| Šumski gosti | `/debug/winter/woodland` | Change **Doba dana**. Look for a roe deer at dawn, a robin on the feeder by day and an owl at the hollow after dusk. Look for fox tracks along the edge. |
-| Adventski sajam | `/debug/winter/market` | Move the gift and watch the reindeer approach it. Check the glow around the Advent wreath and lantern at night. |
-| Životinje u šumarku | `/debug/winter/grove` | Watch the woodpecker climb and the stoat dart between snow and timber. Rotate the two-cell wheelbarrow into a free space. |
+| Sanjkalište i jezero | `/debug/winter/slope` | Climb the stairs and follow the runner grooves downhill. Break the pond, then watch the penguin choose a shorter slide. |
+| Šumski gosti | `/debug/winter/woodland` | Change **Doba dana**. Look for a roe deer at dawn, a robin on the feeder by day and an owl at the hollow after dusk. Follow the fox: it sniffs along the edge, pounces into the snow and naps in a corner. |
+| Adventski sajam | `/debug/winter/market` | Move the gift and watch the reindeer come to nudge it. Walk up to the reindeer for a bow. Check the glow around the Advent wreath and lantern at night. |
+| Životinje u šumarku | `/debug/winter/grove` | Five animals share this garden. Watch the stoat dance and tunnel, the roe deer spring and browse at the pines, and the owl open one eye when the woodpecker drums on its tree. Rotate the two-cell wheelbarrow into a free space. |
 
 The gardens start on the winter solstice. The woodland opens at dawn, the lake and market at dusk, the entrance at night and the remaining gardens at noon. Open `/debug/winter/grove?date=2026-07-01` to see the same stoat with its warm-season coat. Fixed snapshots and reduced motion keep posed animals still. Use an animated garden for movement review.
+
+## What the animals do
+
+Every animal works through its own list in a shuffled order and walks or flies somewhere else between two of them. It roams up to eight tiles from where it was placed. Route reservations keep two animals on foot from meeting or shutting each other in.
+
+| Animal | On its own | With the player |
+| --- | --- | --- |
+| Fox | Pounces head first into the snow, sniffs along the edge of the garden, sits with a tilted head, naps in a corner and stretches when it wakes | Sits down and tilts its head |
+| Roe deer | Grazes, browses at a pine, listens with a raised foreleg, springs on stiff legs, lies down to chew | Bounds away, then looks back |
+| Reindeer | Scrapes the snow away and eats, nudges a gift, shakes its head, rears up, lies down | Bows |
+| Stoat | Stands bolt upright, dances in a ring, peeks over a log or snowbank, tunnels through the snow and pops out elsewhere | Dives into the snow |
+| Penguin | Slides on its belly, spins on the ice, flaps, preens, trips and paddles | Waddles over and waves |
+| Robin | Pecks, sings, fluffs up, hops in a ring; only short naps at night | Follows the gardener and pecks close by |
+| Owl | At night it hunts, bobs its head, stretches each wing, hoots and preens. By day it sleeps in a hollow tree, its house | Opens one eye |
+| Woodpecker | Climbs and drums on a trunk, listens for an answer, preens, pecks on the ground. At night it sleeps on a trunk | Flies off |
+
+Some acts need a place: a pounce and a tunnel need snow, a slide and a spin need ice, and nudging, browsing and drumming need a gift, a pine or a trunk. An animal skips what its garden cannot offer. The debug panel lists the animals with a button for each act.
+
+`entities/winterRoutine.ts` holds the lists, `winterGroundRoam.ts` and `winterBirdRoam.ts` decide where and when, and `winterActPoses.ts` poses the joints. `playwright.winter-behaviours.config.ts` captures every act at six moments.
 
 ## Gameplay outcomes
 
@@ -30,9 +49,9 @@ The gardens start on the winter solstice. The woodland opens at dawn, the lake a
 | --- | --- |
 | [#6243](https://github.com/gredice/gredice/issues/6243) | Avatar boots and fox paws leave temporary oriented prints on supported snow. Lifting a supporting tile removes the marks. A single instanced batch holds 64 prints, or 20 on low and constrained tiers. |
 | [#6244](https://github.com/gredice/gredice/issues/6244) | Adjacent lake and magical ice at the same height share a shoreline. Gaps, islands, diagonals and other elevations retain exposed edges. Ordinary water stays separate. |
-| [#6245](https://github.com/gredice/gredice/issues/6245) | One automatic visitor can use a clear approach to pines at dawn, a feeder or holly by day, or a hollow tree at night. Fences extend visits. Placed animals can also be added directly. Ground routes use supported level cells. |
+| [#6245](https://github.com/gredice/gredice/issues/6245) | One automatic visitor can use a clear approach to pines at dawn, a feeder or holly by day, or a hollow tree at night. Fences extend visits. Placed animals roam by themselves (see the table above). Ground routes use supported level cells. |
 | [#6246](https://github.com/gredice/gredice/issues/6246) | The stoat alone changes coat with the calendar, preserving its eyes and black tail tip. Local snowfall has no effect on the coat. |
-| [#6247](https://github.com/gredice/gredice/issues/6247) | Release movement on ice to coast. Crouch to brake. Reduced motion restores ordinary traction. The penguin uses the longest clear straight stretch of level ice, stands to turn and replans after edits. It can start on snow beside two consecutive ice tiles. |
+| [#6247](https://github.com/gredice/gredice/issues/6247) | Release movement on ice to coast. Crouch to brake. Reduced motion restores ordinary traction. The penguin slides along the longest clear straight stretch of level ice near it and replans after edits. It can start on snow beside two consecutive ice tiles. |
 | [#6248](https://github.com/gredice/gredice/issues/6248) | A print lasts up to 22 seconds in clear weather and five seconds under sustained full snowfall. Magic and garden snowfall use the stronger local rate. Permanent runner grooves stay visible. |
 
 ## Model costs and previews
@@ -94,12 +113,12 @@ Use the repository's Node and pnpm versions. Set `BLENDER_BINARY` to the Blender
 ```sh
 "$BLENDER_BINARY" -b --factory-startup --python-exit-code 1 --python assets/scripts/generate-winter.py
 pnpm generate:game-assets
-pnpm --filter @gredice/game unit src/data/winterCollectionAssets.unit.ts src/arrangements/winterGardens.unit.ts src/localSandboxGarden.unit.ts src/entities/avatar/winterIce.unit.ts src/entities/winterTerrainLayout.unit.ts src/entities/winterWildlife.unit.ts src/entities/winterLighting.unit.ts src/snow/snowTrackState.unit.ts
+pnpm --filter @gredice/game unit src/data/winterCollectionAssets.unit.ts src/arrangements/winterGardens.unit.ts src/localSandboxGarden.unit.ts src/entities/avatar/winterIce.unit.ts src/entities/winterTerrainLayout.unit.ts src/entities/winterWildlife.unit.ts src/entities/winterRoam.unit.ts src/entities/winterLighting.unit.ts src/snow/snowTrackState.unit.ts
 pnpm --filter @gredice/game --filter garden --filter www typecheck
 pnpm --filter garden exec playwright test --config playwright.winter-gardens.config.ts --output /tmp/gredice-winter-review --workers=2
 ```
 
-The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
+The Chromium capture suite renders seven gardens at dawn, midday, dusk, night, in snowfall and with a 390 × 420 low-quality canvas and reduced motion. Four live checks compare the moving penguin or fox with the shadow batch and check the woodland visitor schedule. A separate capture (`playwright.winter-fox-sleep.config.ts`) holds the fox asleep for every heading and camera rotation and checks that its face shows. The picker tests cover sandbox visibility and shop exclusion. The asset checks cover all model versions, bounds and named parts.
 
 Render the covers and picker images from the 43 items in ignored `apps/www/generate/test-cases.json`, with `BLOCK_SNAPSHOT_FREEZE_TIME=2026-12-28T12:00:00+01:00` (`blocks-snapshots.specgen.tsx`, then `blocks-top-down-snapshots.specgen.tsx`, from `apps/www`). Before 21 December the game is in autumn and the stoat would show its brown coat.
 

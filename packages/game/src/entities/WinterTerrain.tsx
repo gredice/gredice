@@ -4,6 +4,7 @@ import { useBlockData } from '../hooks/useBlockData';
 import { animated } from '../scene/sceneSpring';
 import { seasonalRoles } from '../scene/seasonalRoles';
 import { snowPresets } from '../snow/snowPresets';
+import { GroundSnowMinCoverageContext } from '../snow/useGroundSnowSurface';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
@@ -14,9 +15,10 @@ import {
     groundSurfaceColors,
     useGroundPatchStandardMaterial,
 } from './helpers/groundPatchMaterial';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { RetainedEntitySceneContext } from './retainedEntitySceneContext';
+import { SnowTerrainMesh } from './SnowTerrainMesh';
 import {
     createSharedTerrainRimResources,
     useSharedTerrainRimResource,
@@ -24,6 +26,7 @@ import {
 import { getWinterPropParts } from './winterPropParts';
 import {
     createWinterShoreGeometry,
+    getSnowTileHiddenSides,
     getWinterTerrainLayout,
     icicleScale,
 } from './winterTerrainLayout';
@@ -58,6 +61,12 @@ function Shore({ mask }: { mask: number }) {
 const cliffOpenSide = 0.03;
 const cliffRockReach = 0.42;
 
+// The cap carries the snow of the tiles beside it, closed on every side by a
+// lip or by the next tile, and the lips carry the same even depth down over the
+// edge. Drifts or a square side would draw a line along it.
+const cliffCapSnow = { ...snowPresets.snowTile, hiddenTerrainSides: 0b1111 };
+const cliffLipSnow = { ...snowPresets.snow, noiseAmplitude: 0 };
+
 function SnowCliff({
     clearance,
     weatherDisabled,
@@ -83,7 +92,8 @@ function SnowCliff({
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
-    const snow = weatherDisabled || disabled ? false : snowPresets.snow;
+    const snowLies = !(weatherDisabled || disabled);
+    const snowMinCoverage = useContext(GroundSnowMinCoverageContext);
     // The rock stands back under the snow on an open side, behind the
     // icicles, and runs on to the tile edge where the cliff continues, so
     // a terrace shows one unbroken face.
@@ -104,7 +114,8 @@ function SnowCliff({
                             key={node}
                             node={nodes[node]}
                             material={nodes[node].material}
-                            snow={snow && lying}
+                            snow={snowLies && lying}
+                            snowMinCoverage={snowMinCoverage}
                         />
                     ),
                 )}
@@ -112,7 +123,8 @@ function SnowCliff({
             <WeatheredEntityPart
                 node={nodes.WinterCliff_Cap}
                 material={cap}
-                snow={snow}
+                snow={snowLies && cliffCapSnow}
+                snowMinCoverage={snowMinCoverage}
             />
             {cliffSides.map((side) => {
                 if (clearance[side] <= cliffOpenSide) return null;
@@ -122,7 +134,8 @@ function SnowCliff({
                         <WeatheredEntityPart
                             node={nodes.WinterCliff_Lip}
                             material={cap}
-                            snow={snow}
+                            snow={snowLies && cliffLipSnow}
+                            snowMinCoverage={snowMinCoverage}
                         />
                         {scale > 0 && (
                             <group
@@ -158,7 +171,7 @@ export function WinterTerrain({
     const scene = useContext(RetainedEntitySceneContext);
     const preview = useContext(EntityPreviewContext);
     const { data } = useBlockData();
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const height = getStackHeight(data, stack, block);
     const neighbours = preview
         ? empty
@@ -178,7 +191,7 @@ export function WinterTerrain({
         <animated.group
             name={`${name}:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {name === 'WinterCliff' ? (
                 <SnowCliff
@@ -209,6 +222,78 @@ export function WinterTerrain({
                     </group>
                 </>
             )}
+        </animated.group>
+    );
+}
+
+export type WinterTrackName =
+    | 'WinterSledTrack'
+    | 'WinterSledTrackCurve'
+    | 'WinterSledTrack_Angle';
+
+export function WinterTrack({
+    name,
+    block,
+    rotation,
+    stack,
+    stacks,
+    weatherDisabled,
+}: EntityInstanceProps & { name: WinterTrackName }) {
+    const { nodes } = useGameGLTF(name);
+    const { data } = useBlockData();
+    const scene = useContext(RetainedEntitySceneContext);
+    const preview = useContext(EntityPreviewContext);
+    const disabled = useGameState(
+        (state) => state.weatherVisualizationDisabled,
+    );
+    const yaw = useAnimatedEntityYaw(rotation);
+    const height = getStackHeight(data, stack, block);
+    const ramp = name === 'WinterSledTrack_Angle';
+    const neighbours = preview
+        ? empty
+        : scene.length
+          ? scene
+          : (stacks ?? empty);
+    const buried = getSnowTileHiddenSides(
+        neighbours,
+        data,
+        stack.position,
+        height,
+        rotation,
+    );
+    // Only the crest is at the full tile height of the ramp.
+    const hiddenSides = ramp ? buried & 1 : buried;
+    return (
+        <animated.group
+            name={`${name}:${block.id}`}
+            position={stack.position.clone().setY(height)}
+            rotation-y={yaw}
+        >
+            {getWinterPropParts(name, nodes).map(({ node: nodeName }) => {
+                const node = nodes[nodeName];
+                return (
+                    <SnowTerrainMesh
+                        key={nodeName}
+                        geometry={node.geometry}
+                        blockId={block.id}
+                        terrainOrigin={[
+                            stack.position.x,
+                            height,
+                            stack.position.z,
+                        ]}
+                        terrainRotation={rotation}
+                        material={node.material}
+                        name={node.name}
+                        position={node.position}
+                        rotation={node.rotation}
+                        scale={node.scale}
+                        visible={node.visible}
+                        weatherDisabled={weatherDisabled || disabled}
+                        track={ramp ? 'ramp' : 'flat'}
+                        hiddenSides={hiddenSides}
+                    />
+                );
+            })}
         </animated.group>
     );
 }

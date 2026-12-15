@@ -152,7 +152,19 @@ async function getReservationsForOfferIds(
     }
 
     return db.query.outletOfferReservations.findMany({
-        where: inArray(outletOfferReservations.outletOfferId, offerIds),
+        columns: {
+            id: true,
+            cartId: true,
+            cartItemId: true,
+            outletOfferId: true,
+            quantity: true,
+            holdExpiresAt: true,
+            status: true,
+        },
+        where: and(
+            inArray(outletOfferReservations.outletOfferId, offerIds),
+            inArray(outletOfferReservations.status, ['held', 'converted']),
+        ),
     });
 }
 
@@ -377,10 +389,7 @@ export async function getOutletOffers({
     );
     const protectedReservationIds =
         await getActiveAttemptProtectedReservationIds(reservations, now, db);
-    const reservationsByOfferId = new Map<
-        number,
-        SelectOutletOfferReservation[]
-    >();
+    const reservationsByOfferId = new Map<number, AvailabilityReservation[]>();
     for (const reservation of reservations) {
         const offerReservations =
             reservationsByOfferId.get(reservation.outletOfferId) ?? [];
@@ -407,7 +416,22 @@ export async function getOutletOffers({
 async function readPublicOutletInventory() {
     const db = storage();
     const offers = await db.query.outletOffers.findMany({
-        columns: { adminNotes: false },
+        columns: {
+            id: true,
+            plantSortId: true,
+            sowingDate: true,
+            initialPlantStatus: true,
+            imageUrls: true,
+            outletPriceCents: true,
+            comparePriceCents: true,
+            quantity: true,
+            startAt: true,
+            endAt: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+            isDeleted: true,
+        },
         where: and(
             eq(outletOffers.isDeleted, false),
             eq(outletOffers.status, 'published'),
@@ -452,7 +476,13 @@ export function publicOutletOffersAt(
     includeSoldOut: boolean,
 ) {
     return inventory.flatMap(({ offer, soldQuantity, holds }) => {
-        if (offer.startAt > now || offer.endAt <= now) return [];
+        if (
+            offer.isDeleted ||
+            offer.status !== 'published' ||
+            offer.startAt > now ||
+            offer.endAt <= now
+        )
+            return [];
         const reservedQuantity = holds.reduce(
             (sum, hold) =>
                 sum +
@@ -473,7 +503,7 @@ export function publicOutletOffersAt(
 
 export async function getPublicOutletOffers({ includeSoldOut = false } = {}) {
     const inventory = await publicReadCached(
-        'outlet-public-inventory',
+        'outlet-public-inventory:v1',
         readPublicOutletInventory,
         ['outlet_offers', 'outlet_offer_reservations', 'events:outlet'],
     );

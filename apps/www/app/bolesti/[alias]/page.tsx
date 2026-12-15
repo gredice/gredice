@@ -1,20 +1,24 @@
 import { decodeRouteParam } from '@gredice/js/uri';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DirectoryContributors } from '../../../components/community-edits/DirectoryContributors';
 import { PlantHealthIssueDetail } from '../../../components/plant-health/PlantHealthIssueDetail';
 import {
     plantHealthIssueShortDescription,
     plantHealthIssueTitle,
 } from '../../../components/plant-health/plantHealthIssueContent';
 import { StructuredDataScript } from '../../../components/shared/seo/StructuredDataScript';
-import { getEntityContributors } from '../../../lib/community/getEntityContributors';
 import { getPlantDiseasesData } from '../../../lib/plants/getPlantHealthIssuesData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
 import { matchesPageAlias } from '../../../src/pageAliases';
 
-// Contributor names and avatars can change outside the directory editor.
-export const dynamic = 'force-dynamic';
+export const revalidate = 86400;
+
+// Generate only visited aliases. Directory edits invalidate the whole route pattern.
+export function generateStaticParams() {
+    return [];
+}
 
 export async function generateMetadata(
     props: PageProps<'/bolesti/[alias]'>,
@@ -22,7 +26,11 @@ export async function generateMetadata(
     const { alias: aliasUnescaped } = await props.params;
     const alias = aliasUnescaped ? decodeRouteParam(aliasUnescaped) : null;
     const issue = (await getPlantDiseasesData()).find((candidate) =>
-        matchesPageAlias(plantHealthIssueTitle(candidate), alias),
+        matchesPageAlias(
+            plantHealthIssueTitle(candidate),
+            alias,
+            candidate.slug,
+        ),
     );
 
     if (!issue) {
@@ -46,7 +54,11 @@ export default async function PlantDiseasePage(
     const { alias: aliasUnescaped } = await props.params;
     const alias = decodeRouteParam(aliasUnescaped);
     const issue = (await getPlantDiseasesData()).find((candidate) =>
-        matchesPageAlias(plantHealthIssueTitle(candidate), alias),
+        matchesPageAlias(
+            plantHealthIssueTitle(candidate),
+            alias,
+            candidate.slug,
+        ),
     );
 
     if (!issue) {
@@ -56,7 +68,7 @@ export default async function PlantDiseasePage(
     const title = plantHealthIssueTitle(issue);
     const path = KnownPages.PlantDisease(issue.slug || title);
 
-    return (
+    const content = (
         <>
             <StructuredDataScript
                 data={{
@@ -70,12 +82,15 @@ export default async function PlantDiseasePage(
                     mainEntityOfPage: `https://www.gredice.com${path}`,
                 }}
             />
-            <PlantHealthIssueDetail
-                contributors={await getEntityContributors(issue.id)}
-                issue={issue}
-                kind="disease"
-                path={path}
-            />
+            <PlantHealthIssueDetail issue={issue} kind="disease" path={path} />
         </>
+    );
+    return (
+        <DirectoryContributors
+            entityTypeName="plantDisease"
+            entityId={issue.id}
+        >
+            {content}
+        </DirectoryContributors>
     );
 }

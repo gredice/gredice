@@ -429,6 +429,39 @@ All 72 desktop and mobile images and three public previews matched the
 archive byte for byte. Only Git provenance differed in the six capture
 records. The original captures and publication settings remain unchanged.
 
+The [winter remaining-items comparison](autumn-starter-pack-review-2026/winter-remaining-items-input-check-2026-12-15.json)
+verified the scene and weather surface material after the winter
+remaining-items round. The scene shares one block face index with
+individually drawn snow tiles, and the material's new snow mode is opt-in for
+the winter sled track. All 75 images were byte-identical to the archive.
+Only Git provenance changed in the six capture records. Review and
+publication status are unchanged.
+
+The [winter last-items comparison](autumn-starter-pack-review-2026/winter-last-items-input-check-2026-12-15.json)
+verified the weathered prop part and the snow overlay after the winter
+last-items round. The part's new snow cutoff is set only by winter ground
+pieces, and the overlay change is a comment. All 75 images were
+byte-identical to the archive. Only Git provenance changed in the six capture
+records. Review and publication status are unchanged.
+
+The [winter snow comparison](autumn-starter-pack-review-2026/winter-snow-round-input-check-2026-12-15.json)
+covers the new snow on props. No snow lies in the arrangements, and all 75
+images are byte-identical to the archive. `AutumnAsterPot.tsx`,
+`WeatheredEntityPart.tsx`, `SnowOverlay.tsx` and `snowPresets.ts` changed, so
+their hashes were updated in the evidence and the pilot selection.
+
+The [snow rim comparison](autumn-starter-pack-review-2026/winter-rim-line-input-check-2026-12-15.json)
+covers the ground snow on tile rims. The arrangements have no lying snow, and
+all 75 images are byte-identical to the archive. `weatherSurfaceMaterial.ts`
+changed, so its hash was updated in the evidence and the pilot selection.
+
+The [block rotation comparison](autumn-starter-pack-review-2026/block-rotation-input-check-2026-12-15.json)
+verified that the new rotation animation preserves the final orientation of
+the arranged blocks. All 72 scene images and three public previews matched
+the archive byte for byte. Only Git provenance changed in the six capture
+records. The evidence and pilot selection now reference the updated source
+hashes. The original captures, approvals and publication settings are unchanged.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

@@ -8,7 +8,7 @@ import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { WindWeatheredEntityPart } from './helpers/WindWeatheredEntityPart';
 
@@ -29,7 +29,7 @@ export function AutumnGrass({
             ? nodes.AutumnGrassTuft_Base
             : nodes.AutumnSeedHeads_Base;
     const height = useStackHeight(stack, block);
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const globallyDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -38,7 +38,7 @@ export function AutumnGrass({
         <animated.group
             name={`AutumnGrass:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             <group
                 name={`AutumnGrass:selection:${block.id}`}

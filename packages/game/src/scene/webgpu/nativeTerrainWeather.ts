@@ -56,21 +56,23 @@ const referenceMatrix = Fn((builder) =>
 
 const terrainSnow = wgslFn(`
 fn grediceTerrainSnow(normal: vec3f, matrix: mat4x4f, amount: f32, topDistance: f32,
-    thickness: f32, slope: f32) -> vec4f {
+    thickness: f32, slope: f32, verticalTop: f32) -> vec4f {
     let model = mat3x3f(matrix[0].xyz, matrix[1].xyz, matrix[2].xyz);
     let alignment = clamp(normalize(model * normal).y, 0.0, 1.0);
-    let side = 1.0 - smoothstep(0.4, 0.85, alignment);
+    let onTop = verticalTop > 0.5 && alignment > 0.5;
+    let side = select(1.0 - smoothstep(0.4, 0.85, alignment), 0.0, onTop);
     let depth = mix(topDistance, 0.0, side);
     let band = clamp(1.0 - depth / max(thickness, 0.0001), 0.0, 1.0);
-    let shape = mix(pow(alignment, slope), band, side);
+    let shape = select(mix(pow(alignment, slope), band, side), 1.0, onTop);
     let cover = clamp(amount * shape, 0.0, 1.0);
     return vec4f(shape, depth, side, cover * thickness);
 }`);
 const terrainLift = wgslFn(`
 fn grediceTerrainLift(p: vec3f, normal: vec3f, matrix: mat4x4f, instance: mat4x4f, snow: vec4f,
-    amount: f32, layer: f32, lift: f32) -> vec3f {
+    amount: f32, layer: f32, lift: f32, verticalTop: f32) -> vec3f {
     let up = normalize(vec3f(matrix[0].y, matrix[1].y, matrix[2].y));
-    let direction = normalize(mix(normal, up, snow.z));
+    let onTop = verticalTop > 0.5 && normalize(mat3x3f(matrix[0].xyz, matrix[1].xyz, matrix[2].xyz) * normal).y > 0.5;
+    let direction = normalize(mix(normal, up, select(snow.z, 1.0, onTop)));
     let sideDisplacement = clamp(snow.w - snow.y, 0.0, snow.w);
     let displacement = (mix(snow.w, sideDisplacement, snow.z) + lift * smoothstep(0.001, 0.04, amount * snow.x)) * clamp(layer, 0.0, 1.0);
     return (instance * vec4f(p + direction * displacement, 1)).xyz;
@@ -99,15 +101,18 @@ fn grediceTerrainSnowCover(snow: vec4f, surface: f32, world: vec2f, normalY: f32
     }
     let strength = smoothstep(0.05, 0.85, coverage);
     let dusting = amounts.y < ${localSnowCoverStyle.thinBelow} && (amounts.y > amounts.x || noise.z < 0.5);
+    let lying = smoothstep(${snowCoverRules.lyingSlope[0]}, ${snowCoverRules.lyingSlope[1]}, normalY);
     if (dusting) {
-        let up = max(max(smoothstep(0.22, 0.62, normalY), step(0.5, surface)), clamp(snow.x, 0.0, 1.0));
+        let up = max(max(lying, step(0.5, surface)), clamp(snow.x, 0.0, 1.0));
         let local = smoothstep(${snowCoverRules.ramp[0]}, ${snowCoverRules.ramp[1]}, amounts.y * up);
         let sparse = smoothstep(${snowCoverRules.ramp[0]}, ${snowCoverRules.ramp[1]}, amounts.z * up) *
             clamp((amounts.z - settle.x) / max(settle.y - settle.x, 0.0001), 0.0, 1.0);
         return vec2f(max(local, sparse), strength);
     }
-    let solid = select(0.0, 1.0, depth > 0.001 && (strength >= 0.01 || surface > 0.5));
-    return vec2f(solid, strength);
+    if (depth <= 0.001) { return vec2f(0.0, strength); }
+    // Full cover keeps the dusting on a rim it is not yet deep enough to fold over.
+    let rim = smoothstep(${snowCoverRules.ramp[0]}, ${snowCoverRules.ramp[1]}, depth * lying);
+    return vec2f(select(rim, 1.0, strength >= 0.01 || surface > 0.5), strength);
 }`,
     [snowNoise],
 );
@@ -175,6 +180,7 @@ export function createNativeTerrainWeather(
                 topDistance: attribute('aSnowTopDistance', 'float'),
                 thickness: snow.maxThickness,
                 slope: snow.slopeExponent,
+                verticalTop: snow.verticalTop ? 1 : 0,
             }),
             'vec4',
         );
@@ -188,6 +194,7 @@ export function createNativeTerrainWeather(
                 amount: depth,
                 layer: attribute('aSnowLayer', 'float'),
                 lift: snow.lift,
+                verticalTop: snow.verticalTop ? 1 : 0,
             }),
             'vec3',
         );
@@ -221,7 +228,12 @@ export function createNativeTerrainWeather(
             vec3(0, 1, 0),
             normalWorldGeometry.y.smoothstep(0.35, 0.8),
         ).normalize();
-        const snowLit = nativeGardenSnowLight(normal, snowAlbedo);
+        const snowLit = nativeGardenSnowLight(
+            normal,
+            snow.verticalTop
+                ? snowAlbedo.mul(varying(attribute('aSnowTerrainTint', 'vec3')))
+                : snowAlbedo,
+        );
         material.outputNode = vec4(
             mix(output.rgb, snowLit, snowShare.x),
             output.a,

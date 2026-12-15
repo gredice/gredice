@@ -31,16 +31,42 @@ Branch `fix/winter-model-corrections` (after #6279) re-judged every finding agai
 ## Open-items round
 
 - **Hollow tree**: the rim was a separate ring standing off the trunk over a shallow dip, so one cover angle saw bark through it. Trunk, rim and a deep dark hollow are now one welded skin, with bark furrows and tapered roots.
-- **Sleeping fox**: the white brush tip is its own joint (`WinterFox_TailTip`). Asleep, the fox lays its brush along its flank, tucks the tip under its chin and tips its face up. Two rotations show the whole sleeping face; the other two show the snout, nose and one closed eye, where before they showed only the back of the head.
+- **Sleeping fox**: the white brush tip is its own joint (`WinterFox_TailTip`). Asleep, the fox lays its brush along its flank, tucks the tip under its chin and tips its face up. Two rotations show the whole sleeping face; the other two show the snout, nose and one closed eye, where before they showed only the back of the head (see the next round for all four).
 - **Snow seams**: individually drawn snow tiles drew coincident walls at each shared edge, which showed as dotted lines in every light. Buried walls are now dropped, as the batched snow path already did. The sled track's snow was lower than the plain tiles' (0.09 × 0.8 against 0.15); track and plain tiles now share one snow cap.
 - **Stoat**: its gait and prints are derived from the rebuilt model: a low paired bound of 0.25 units per cycle at 1.5 units/s, with small paired prints where its soles land.
 - **Picker**: winter items show the isometric covers, like every other item.
 
-Still open after this round:
+## Remaining-items round
 
-- In close-ups, a faint edge remains where batched and individually drawn snow tiles meet. On low quality, light snowfall can cover the sled track a little before the batched snow tiles, because they use different coverage thresholds.
-- From rotation 1 (front and right side), the sleeping fox shows mostly its back; a full face from there would need it to face the sky, which stops reading as sleep.
-- The stoat's module check flags LEG GAP in three bound poses: in flight its body rises 0.018 above the leg pivots, so the legs sink only 0.00 to 0.01 into it, under the check's 0.02. No gap shows at garden size. A wider leg top makes it worse (it pokes out of the flat belly); the fix is deeper leg pivots in `winterstoat.py` with the gait re-measured, or a smaller flight rise.
+- **Sleeping fox faces the viewer**: a real fox curls either way, so the fox now curls to the side the camera is on, and all four rotations show its sleeping face. The fox is not quite symmetric (its brush sweeps left at rest), so the right curl has its own tail angles rather than mirrored signs. If the camera changes side while it sleeps, it turns over in its sleep over 1.4 s, its brush rising over its back; it never snaps. `apps/garden/tests/winter-fox-sleep.capture.tsx` holds a sleeping fox for every heading and camera.
+- **Stoat legs through the bound**: in flight the legs now ride up with the body and pitch toward the hips around their sole anchors, as in a real bound. Every stoat pose passes the module check with at least 0.02 overlap.
+- **Snow edges**: batched and individually drawn snow tiles share one face-neighbour index and the batch's Float32 face coordinates, so the faint edge where they met is gone. The sled track draws with the ground snow shader at the quality tier's coverage cutoff, so it gains and loses snow with the tiles around it on every tier.
+
+## Last-items round
+
+- **Fox after a camera cut**: the garden camera cuts between quarter turns, so the sleeping fox now takes its new side with the cut, one frame later at most; before, it showed its back for about 0.4 s while it turned over. It reads the rendered camera instead of `worldRotation`, which a reset to a saved view does not always update. It still turns over in its sleep when the camera sweeps round, as into a close-up.
+- **Stoat paws**: a paw rolls over the heel and toe ends of its flat sole, so no part of it dips below the ground (it was up to 0.009). The swing is also lower: the stub legs cannot fold, and at mid-swing their tops showed through the shoulder and rump.
+- **Ground snow on the low tier**: the cliff, snow steps and snow borders took snow at any depth while the snow tiles wait for the tier's cutoff, so light snow left them a greyer white than the tiles. They now share the cutoff. The phone-size run below found this; the mobile winter capture checks it.
+- **Phone size on a real GPU**: all seven gardens by day, at night and in snow, at 390 px wide and three device pixels per pixel on the low tier, drawn by Metal on an Apple M4 Pro in Chromium. Silhouettes and contact shadows read well. The images match the software renderer, except for edge smoothing and the snow patches that the snow round fixed.
+
+Not done: a look at the collection on a physical phone. It was dropped on 15 December 2026.
+
+## Snow round
+
+Hard-edged pale patches showed on the fronts of the pines and on the hollow tree's trunk, and they changed with the zoom and the GPU. Every prop shared the cause: the snow shell also covered walls, and a depth offset (`polygonOffset` in `snow/SnowOverlay.tsx`) was meant to hide it there. Fixed for all props, on WebGL and WebGPU:
+
+- Walls, trunks and cut ends take no snow. The shell sits a fixed 0.004 units toward the camera, so it looks the same at every zoom, pixel density and GPU.
+- The sides of a snow slab were built inside out and never showed. They now close it against the prop.
+- Some props were tuned while the offset hid part of their snow, so they were set again: flowers keep their colour, mulch stays in sight through light snow, the snow hare takes no extra snow (like the snowman), and the advent wreath and the pool rings take it only on top. The cliff and the snow steps carry one even sheet.
+- The opt-in WebGPU renderer tone mapped see-through surfaces as if their colour already held their alpha, which drew light snow too dark (`scene/webgpu/nativeGardenToneMapping.ts`).
+
+Nothing from this round is still open. The [rim line round](#rim-line-round) fixed its last item.
+
+## Rim line round
+
+A narrow line of bare ground showed along the rim of a snowed tile just after light snow turned into full cover: green on grass at 6 to 8 cm, yellow or brown on sand, dry ground and dirt at about 10 to 14 cm. A sand ramp also showed a large bare patch at 10 cm. It was older than the winter collection.
+
+Light snow lies on every face that looks up, so it covered the rounded rim. Full cover reached the rim only once it was deep enough to fold over it, so the rim went bare again in between. Full cover now keeps the snow that the light dusting laid on the rim, in the WebGL material (`scene/weatherSurfaceMaterial.ts`) and in the WebGPU one (`scene/webgpu/nativeTerrainWeather.ts`). Checked on 12 kinds of ground at 7, 10 and 14 cm and on grass at 5 to 20 cm.
 
 ## Verdicts
 
@@ -128,7 +154,7 @@ Several labels promise something the model lacks: the stepping stones say stone 
 
 Not checked:
 
-- The captures are software-rendered; there was no GPU or physical phone run.
+- The review's captures are software-rendered; there was no GPU or physical phone run. The last-items round added a GPU run at phone size.
 - The stale shadow was seen in the test fixture and traced in code, not reproduced in the full game.
 - Triangle budgets assume size classes the guide does not name for winter species. After the rebuild, only the stoat is over its budget (2,118 of 2,000; cap 2,300).
 
@@ -136,6 +162,4 @@ The renders and audit lived in a temporary folder and are not kept. To re-create
 
 ## Continue
 
-1. Work through "Still open after this round" in [Open-items round](#open-items-round).
-2. Review the silhouettes and contact shadows on a physical phone; every capture so far is software-rendered.
-3. Keep the collection in the sandbox until visual and release review.
+- Keep the collection in the sandbox until visual and release review.

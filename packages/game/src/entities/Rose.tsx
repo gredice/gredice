@@ -2,9 +2,10 @@ import { usePlantModel } from '../hooks/usePlantModel';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
+import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 
 const roseNodeNames = [
     'Rose_Stems',
@@ -16,14 +17,14 @@ const roseNodeNames = [
 
 export function Rose({ stack, block, rotation }: EntityInstanceProps) {
     const { nodes } = usePlantModel('Rose');
-    const [animatedRotation] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const height = useStackHeight(stack, block);
 
     return (
         <animated.group
             name={`Rose:${block.id}`}
             position={stack.position.clone().setY(height)}
-            rotation-y={animatedRotation?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {roseNodeNames.map((nodeName) => {
                 const node = nodes[nodeName];
@@ -41,8 +42,7 @@ export function Rose({ stack, block, rotation }: EntityInstanceProps) {
                     >
                         <SnowOverlay
                             geometry={node.geometry}
-                            maxThickness={0.012}
-                            coverageMultiplier={0.25}
+                            {...snowPresets.flower}
                         />
                         <RainWetOverlay
                             geometry={node.geometry}

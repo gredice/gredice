@@ -18,6 +18,7 @@ import { useIdleBreathingBlockMaterial } from '../scene/IdleBreathingMotion';
 import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
 import { useSnowOverlayVisible } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
+import { groundSnowLift } from '../snow/useGroundSnowSurface';
 import {
     useLocalSnowCoverCapsAny,
     useLocalSnowCoverPresent,
@@ -341,7 +342,7 @@ function TulipInstances({
     const capped = useLocalSnowCoverCapsAny(instances);
     const localSnow = useLocalSnowCoverReachesAny(instances);
     const weatherSnow = useSnowOverlayVisible({
-        ...snowPresets.tulip,
+        ...snowPresets.flower,
         minCoverage: snow.snowOverlayMinCoverage,
     });
     const petals = nodes.Tulip;
@@ -393,7 +394,7 @@ function TulipInstances({
                     localPosition={stem.position}
                     localRotation={stem.rotation}
                     scale={stem.scale}
-                    snow={snowPresets.tulip}
+                    snow={snowPresets.flower}
                     snowLift={0.002}
                     {...snow}
                 />
@@ -782,7 +783,9 @@ export function EntityInstances({
                         geometry={(gltf) => gltf.nodes.Block_Sand_1.geometry}
                         material={() => snowMaterial}
                         snow={snowPresets.snow}
-                        snowLift={0.003}
+                        snowLift={groundSnowLift}
+                        // A closed flat tile's walls rise with the top.
+                        snowSkirts={false}
                         {...mergedTerrainChunkProps}
                         {...commonSnowProps}
                     />

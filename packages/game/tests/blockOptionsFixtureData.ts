@@ -338,6 +338,7 @@ export type BlockOptionsProbeApi = BlockOptionsProbeSnapshot & {
         interactiveGroups: number;
         height: number;
         scale: number;
+        yaw: number | undefined;
     } | null;
     /**
      * Opens the options pop-up on a placed block, as a hold-release does.

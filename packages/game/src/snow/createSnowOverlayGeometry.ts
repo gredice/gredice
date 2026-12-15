@@ -46,6 +46,55 @@ function getAttributeClone<T extends BufferAttribute>(
     return attr;
 }
 
+const sharedPlace = 1e4;
+const sameFacing = 0.98;
+
+/**
+ * Whether the snow runs on over an open edge: another face of the mesh meets
+ * it there and faces the same way, as at a texture seam or between two parts
+ * of one flat top. The snow stands equally high on both, so a side there
+ * would only draw a line across it.
+ */
+function createContinuedEdgeTest(
+    edges: ReadonlyMap<string, EdgeInfo>,
+    positions: BufferAttribute,
+    normals: BufferAttribute,
+) {
+    const place = (vertex: number) =>
+        [positions.getX(vertex), positions.getY(vertex), positions.getZ(vertex)]
+            .map((value) => Math.round(value * sharedPlace))
+            .join(',');
+    const placed = new Map<string, EdgeInfo[]>();
+    const ordered = (edge: EdgeInfo) => {
+        const start = place(edge.start);
+        const end = place(edge.end);
+        return start < end
+            ? { key: `${start}|${end}`, first: edge.start, last: edge.end }
+            : { key: `${end}|${start}`, first: edge.end, last: edge.start };
+    };
+    for (const edge of edges.values()) {
+        if (edge.count !== 1) continue;
+        const { key } = ordered(edge);
+        const group = placed.get(key);
+        if (group) group.push(edge);
+        else placed.set(key, [edge]);
+    }
+    const facesAlike = (a: number, b: number) =>
+        scratchA
+            .fromBufferAttribute(normals, a)
+            .dot(scratchB.fromBufferAttribute(normals, b)) > sameFacing;
+    return (edge: EdgeInfo) => {
+        const { key, first, last } = ordered(edge);
+        return (placed.get(key) ?? []).some((other) => {
+            if (other === edge) return false;
+            const match = ordered(other);
+            return (
+                facesAlike(first, match.first) && facesAlike(last, match.last)
+            );
+        });
+    };
+}
+
 export function createSnowOverlayGeometry(
     source: BufferGeometry,
     hiddenTerrainSides?: number,
@@ -88,6 +137,7 @@ export function createSnowOverlayGeometry(
     const positions: number[] = Array.from(positionAttr.array);
     const normals: number[] = Array.from(normalAttr.array);
     const snowLayers: number[] = new Array(vertexCount).fill(1);
+    const skirts: number[] = new Array(vertexCount).fill(0);
     const terrainTint =
         hiddenTerrainSides === undefined
             ? undefined
@@ -155,6 +205,7 @@ export function createSnowOverlayGeometry(
         positions.push(position.x, position.y, position.z);
         normals.push(normal.x, normal.y, normal.z);
         snowLayers.push(layer);
+        skirts.push(1);
         terrainTint?.push(1, 1, 1);
         if (uvs) {
             uvs.push(0, 0);
@@ -162,8 +213,12 @@ export function createSnowOverlayGeometry(
         return nextVertexIndex++;
     };
 
+    const continues =
+        hiddenTerrainSides === undefined
+            ? createContinuedEdgeTest(edges, positionAttr, normalAttr)
+            : undefined;
     edges.forEach((edge) => {
-        if (edge.count !== 1) {
+        if (edge.count !== 1 || continues?.(edge)) {
             return;
         }
 
@@ -177,6 +232,20 @@ export function createSnowOverlayGeometry(
 
         scratchEdge.subVectors(vertexB, vertexA);
         if (scratchEdge.lengthSq() < 1e-8) {
+            return;
+        }
+
+        if (hiddenTerrainSides === undefined) {
+            // The side of the slab rises from the edge with the snow on the
+            // face inside it, so it takes that face's normals and closes
+            // against its top at any depth. It shows from outside.
+            const normalA = scratchOut.fromBufferAttribute(normalAttr, start);
+            const normalB = scratchMid.fromBufferAttribute(normalAttr, end);
+            const topA = pushVertex(vertexA, normalA, 1);
+            const topB = pushVertex(vertexB, normalB, 1);
+            const baseB = pushVertex(vertexB, normalB, 0);
+            const baseA = pushVertex(vertexA, normalA, 0);
+            indices.push(topA, baseB, topB, topA, baseA, baseB);
             return;
         }
 
@@ -196,12 +265,8 @@ export function createSnowOverlayGeometry(
         const baseB = pushVertex(vertexB, scratchOut, 0);
         const baseA = pushVertex(vertexA, scratchOut, 0);
 
-        if (hiddenTerrainSides === undefined) {
-            indices.push(topA, topB, baseB, topA, baseB, baseA);
-        } else {
-            // Only the outside of a terrain skirt should be seen.
-            indices.push(topA, baseB, topB, topA, baseA, baseB);
-        }
+        // Only the outside of a terrain skirt should be seen.
+        indices.push(topA, baseB, topB, topA, baseA, baseB);
     });
 
     const result = new BufferGeometry();
@@ -211,6 +276,7 @@ export function createSnowOverlayGeometry(
         'aSnowLayer',
         new Float32BufferAttribute(snowLayers, 1),
     );
+    result.setAttribute('aSnowSkirt', new Float32BufferAttribute(skirts, 1));
     if (uvs) {
         result.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
     }

@@ -65,7 +65,6 @@ import {
     useIntegratedWeatherSurfaceAvailable,
     useRainSurfacePuddleStrengthUniform,
     useRainSurfaceWetnessUniform,
-    useSnowSurfaceIntegrationState,
 } from '../scene/WeatherSurfaceUniformProvider';
 import {
     countGeometryTriangles,
@@ -89,11 +88,13 @@ import { localSnowCoverReaches } from '../snow/localSnowCover';
 import {
     type SnowMaterialOptions,
     SnowOverlay,
-    snowCoverColor,
     useSnowMaterial,
     useSnowOverlayVisible,
 } from '../snow/SnowOverlay';
-import { resolveSnowSettleAmountRange } from '../snow/snowShader';
+import {
+    groundSnowLift,
+    useGroundSnowSurface,
+} from '../snow/useGroundSnowSurface';
 import {
     LocalSnowCoverBoundary,
     useLocalSnowCoverCapsAny,
@@ -101,7 +102,6 @@ import {
     useLocalSnowCoverPresent,
     useLocalSnowCoverReach,
     useLocalSnowCoverReachesAny,
-    useLocalSnowCoverUniforms,
 } from '../snow/useLocalSnowCover';
 import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
@@ -151,6 +151,7 @@ export type EntityInstancesBlockBaseProps = {
     localRotation?: [number, number, number];
     yOffset?: number;
     snowLift?: number;
+    snowSkirts?: boolean;
     snowOverlayMinCoverage?: number;
     scale?: number | [number, number, number];
     geometry: BufferGeometry;
@@ -488,7 +489,8 @@ export function EntityInstancesBlock(
         localPosition,
         localRotation,
         yOffset,
-        snowLift = 0.003,
+        snowLift = groundSnowLift,
+        snowSkirts,
         snowOverlayMinCoverage,
         scale,
         geometry,
@@ -536,6 +538,7 @@ export function EntityInstancesBlock(
         scale,
         snow,
         snowLift,
+        snowSkirts,
         snowOverlayMinCoverage,
         staticOpaqueCacheGroup,
         weatherSurface,
@@ -619,7 +622,8 @@ function IntegratedWeatherEntityInstancesGeometry({
         renderRainWetOverlay = false,
         renderSnow = true,
         snow,
-        snowLift = 0.003,
+        snowLift = groundSnowLift,
+        snowSkirts = true,
         snowOverlayMinCoverage,
     } = props;
     const native = useThree((state) => isWebGpuRenderer(state.renderer));
@@ -633,32 +637,15 @@ function IntegratedWeatherEntityInstancesGeometry({
     const puddleStrengthUniform = useRainSurfacePuddleStrengthUniform();
     const rainWetVisible = useRainWetOverlayVisible();
     const rainSurfaceActive = renderRainWetOverlay && rainWetVisible;
-    const snowOverlayVisible = useSnowOverlayVisible({
-        coverageMultiplier: snow?.coverageMultiplier,
-        minCoverage: snowOverlayMinCoverage,
-        overrideSnow: snow?.overrideSnow,
-    });
-    const snowSurfaceActive = Boolean(snow && renderSnow && snowOverlayVisible);
-    const snowNoiseInfluence = snow?.noiseInfluence ?? 0.15;
-    const { amountUniform: snowAmountUniform, ready: snowIntegrationReady } =
-        useSnowSurfaceIntegrationState({
-            coverageMultiplier: snow?.coverageMultiplier ?? 1,
-            noiseInfluence: snowNoiseInfluence,
-            overrideSnow: snow?.overrideSnow,
-        });
-    const integratesWeatherSnow = snowSurfaceActive && snowIntegrationReady;
-    // Local snow cover (the magic snow block) is drawn by this material
-    // whatever the weather: thick over its patch and a dusting that fades
-    // out per pixel past it, which an overlay cannot draw on flat ground.
-    const localSnowCoverUniforms = useLocalSnowCoverUniforms();
     const localSnowCoverPresent = useLocalSnowCoverPresent();
-    // Weather snow too, from the first dusting the quality tier draws: while
-    // it is sparse this material draws it as the dusting the overlay would,
-    // then as full cover. The ground takes no overlay shells, and its tiles
-    // merge into larger faces (greedyBlockGeometry.ts).
-    const integratesSnow =
-        snowSurfaceActive ||
-        Boolean(snow && renderSnow && localSnowCoverPresent);
+    const snowSurface = useGroundSnowSurface({
+        snow,
+        enabled: renderSnow,
+        minCoverage: snowOverlayMinCoverage,
+        localCoverReached: localSnowCoverPresent,
+        lift: snowLift,
+    });
+    const integratesSnow = snowSurface.enabled;
     const integratesRain = rainSurfaceActive || frostActive;
     const hasIntegratedWeather = integratesRain || integratesSnow;
     const pluginVariantKey = hasIntegratedWeather
@@ -686,10 +673,10 @@ function IntegratedWeatherEntityInstancesGeometry({
         () =>
             integratesSnow
                 ? createWeatherSurfaceGeometry(geometry, {
-                      includeSnowSkirts: true,
+                      includeSnowSkirts: snowSkirts,
                   })
                 : geometry,
-        [geometry, integratesSnow],
+        [geometry, integratesSnow, snowSkirts],
     );
     const integratedMaterial = useMemo(() => {
         if (!hasIntegratedWeather) return undefined;
@@ -709,31 +696,7 @@ function IntegratedWeatherEntityInstancesGeometry({
                     ? wetnessUniform
                     : { value: 0 },
             },
-            snow: {
-                // Below the tier's snow threshold the surface shows no
-                // weather snow, so the material is given none to dust with.
-                amountUniform: snowSurfaceActive
-                    ? snowAmountUniform
-                    : noWeatherSnowAmountUniform,
-                color: snow?.color ?? snowCoverColor,
-                enabled: integratesSnow,
-                lift: snowLift,
-                localCover: {
-                    multiplier: snow?.coverageMultiplier ?? 1,
-                    uniforms: localSnowCoverUniforms,
-                },
-                maxThickness: snow?.maxThickness ?? 0.18,
-                noiseInfluence: snowNoiseInfluence,
-                noiseScale: snow?.noiseScale ?? 2.5,
-                slopeExponent: snow?.slopeExponent ?? 2.4,
-                settleRange: snow?.settleCm
-                    ? resolveSnowSettleAmountRange(
-                          snow.settleCm,
-                          snow.coverageMultiplier ?? 1,
-                      )
-                    : undefined,
-                weather: integratesWeatherSnow,
-            },
+            snow: snowSurface,
         });
     }, [
         frostUniforms,
@@ -742,15 +705,8 @@ function IntegratedWeatherEntityInstancesGeometry({
         rainBounds,
         renderRainWetOverlay,
         integratesRain,
-        integratesSnow,
-        integratesWeatherSnow,
-        localSnowCoverUniforms,
         native,
-        snow,
-        snowAmountUniform,
-        snowLift,
-        snowNoiseInfluence,
-        snowSurfaceActive,
+        snowSurface,
         sourceMaterial,
         wetnessUniform,
     ]);
@@ -822,7 +778,7 @@ function EntityInstancesGeometryRenderer(
         scale,
         geometry,
         snow,
-        snowLift = 0.003,
+        snowLift = groundSnowLift,
         snowOverlayMinCoverage,
         renderRainWetOverlay = false,
         renderStableChunksAsMergedGeometry = false,
@@ -1242,9 +1198,9 @@ function EntityInstancesGeometryRenderer(
             const metadata = getWeatherSurfaceGeometryMetadata(
                 integratedStableWeather.geometry,
             );
-            if (!metadata?.includesSnowSkirts) {
+            if (!metadata) {
                 throw new Error(
-                    'Integrated snow surface is missing its prepared boundary skirts.',
+                    'Integrated snow surface geometry was not prepared.',
                 );
             }
             return metadata.preparedTriangleCount;
@@ -1889,8 +1845,6 @@ const ChunkedMergedMesh = memo(function ChunkedMergedMesh({
 
 const noBlockInstances: EntityBlockInstance[] = [];
 const noBlockInstanceChunks: MeshInstanceChunk<EntityBlockInstance>[] = [];
-// One object for every material, so equal ground materials still share.
-const noWeatherSnowAmountUniform = { value: 0 };
 
 function InstancedSnowOverlays({
     chunks,
@@ -1920,23 +1874,9 @@ function InstancedSnowOverlays({
         () => createSnowOverlayGeometry(geometry),
         [geometry],
     );
-    const bounds = useMemo(() => {
-        if (!overlayGeometry.boundingBox) {
-            overlayGeometry.computeBoundingBox();
-        }
-        const box = overlayGeometry.boundingBox;
-        if (!box) {
-            return snow.bounds;
-        }
-        return {
-            min: [box.min.x, box.min.y, box.min.z] as [number, number, number],
-            max: [box.max.x, box.max.y, box.max.z] as [number, number, number],
-        };
-    }, [overlayGeometry, snow.bounds]);
     const material = useSnowMaterial({
         ...snow,
         instanced: true,
-        bounds: snow.bounds ?? bounds,
         weatherSnow: visible,
     });
     // Without weather snow, only the chunks local snow cover (the magic

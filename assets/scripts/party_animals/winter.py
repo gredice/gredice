@@ -342,6 +342,10 @@ def stripe(kit, part, role, surface, at, normal, along, half_length, half_width,
 # The stoat's bound: `stoatBound` and `stoatPairPose` in entities/winterWalk.ts.
 STOAT_STRIDE, STOAT_STANCE = 0.25, 0.33  # a bound's length, and the share of it a pair stays planted
 STOAT_LEG, STOAT_SOLE = 0.083, 0.012  # hip height, and how far the sole's middle is ahead of the hip
+STOAT_SOLE_HALF = 0.0204  # half the length of the flat sole, whose ends the paw rolls over
+STOAT_RIM_HALF, STOAT_RIM_HEIGHT = 0.031, 0.0058  # the rounded rim above the flat sole reaches further out
+STOAT_SWING_LIFT = 0.018  # how high a paw swings; the stub legs cannot fold, so more shows their tops through the back
+STOAT_FRONT_CONTACT_OFFSET = -0.014  # forepaw contact sits back under the chest in motion
 STOAT_SETTLE = (0.024, 0.03)  # how far its body sinks and slides forward when it tucks in
 PENGUIN_DIVE_FEET = 0.045  # how far the penguin trails its feet back at full dive
 
@@ -377,30 +381,38 @@ def stoat_bound(prefix, phase, sway=1.0):
     """The stoat at `phase` (0 to 1) of a bound on a straight run at full
     strength, as `walkStoat` and `poseStoatPaw` place it: the front pair
     lands at phase 0 and the hind pair half a bound later. A planted pair
-    stays where it landed while the body passes over it; a swinging pair
-    lifts, pitches and reaches for its next print. The body sinks over a
-    planted pair and rises in the flight between the two. `sway` is the
-    sign of the head's nod and the tail's flick."""
+    stays where it landed while the body passes over it, rolling from heel
+    to toe over the ends of its sole; both pairs lean toward their hips and
+    follow the body's rise between contacts. `sway`
+    is the sign of the head's nod and the tail's flick."""
     n = prefix
     beat = phase % 0.5
     if beat < STOAT_STANCE:
         body = -0.008 * math.sin(math.pi * beat / STOAT_STANCE) ** 2
     else:
         body = 0.018 * math.sin(math.pi * (beat - STOAT_STANCE) / (0.5 - STOAT_STANCE)) ** 2
+    flight_lift = max(0.0, body)
 
-    def pair(cycle):
+    def pair(cycle, contact_offset):
         swing = max(0.0, (cycle - STOAT_STANCE) / (1.0 - STOAT_STANCE))
         arc = math.sin(math.pi * swing) ** 2
-        # how far the sole is ahead of where it stands at rest
+        # fore-aft reach relative to the center of the pair's stance
         ahead = STOAT_STRIDE * (_ease(swing) - (cycle - STOAT_STANCE / 2))
-        pitch = 0.45 * math.sin(2 * math.pi * swing) * arc
-        sole = STOAT_SOLE * math.cos(pitch) - STOAT_LEG * math.sin(pitch)
+        lean = -math.atan2(ahead, STOAT_LEG)
+        pitch = lean + 0.45 * math.sin(2 * math.pi * swing) * arc
+        roll = math.copysign(STOAT_SOLE_HALF * (1.0 - math.cos(pitch)), pitch)
+        sole = STOAT_SOLE * math.cos(pitch) - STOAT_LEG * math.sin(pitch) - roll
+        tilt = abs(math.sin(pitch))
+        lift = max(STOAT_SWING_LIFT * arc + flight_lift, STOAT_SOLE_HALF * tilt,
+                   STOAT_RIM_HALF * tilt - STOAT_RIM_HEIGHT * math.cos(pitch))
+        hip = STOAT_LEG * (math.cos(pitch) - 1) + STOAT_SOLE * math.sin(pitch)
         return {"pos": (0.0,
-                        0.03 * arc - body + STOAT_LEG * (math.cos(pitch) - 1) + STOAT_SOLE * math.sin(pitch),
-                        ahead - (sole - STOAT_SOLE)),
+                        lift - body + hip,
+                        ahead + contact_offset - (sole - STOAT_SOLE)),
                 "rot": (pitch, 0, 0)}
 
-    front, hind = pair(phase % 1.0), pair((phase + 0.5) % 1.0)
+    front = pair(phase % 1.0, STOAT_FRONT_CONTACT_OFFSET)
+    hind = pair((phase + 0.5) % 1.0, 0.0)
     return {n + "Body": {"pos": (0.0, body, 0.0)},
             n + "LegFL": front, n + "LegFR": front, n + "LegBL": hind, n + "LegBR": hind,
             n + "Head": (0.05 + 0.06 * sway + 0.043, 0.035, 0),
@@ -441,6 +453,19 @@ def stoat_poses(prefix):
             ("flight to hind", flight, -1.0), ("hind lands", 0.5, 1.0), ("hind planted", 0.5 + half, -1.0),
             ("hind pushes off", 0.5 + STOAT_STANCE, 1.0), ("flight to front", 0.5 + flight, -1.0)):
         poses["bound: " + label] = stoat_bound(n, phase, sway)
+
+    def limbs(front, hind):
+        return {n + "LegFL": (front, 0, 0), n + "LegFR": (front, 0, 0), n + "LegBL": (hind, 0, 0),
+                n + "LegBR": (hind, 0, 0)}
+
+    # The acts of winterActPoses.ts. The whole body tips on a carrier there,
+    # so only what turns against the body is an extreme here.
+    for label, turn in (("+", 0.94), ("-", -0.94)):
+        poses["upright " + label] = _merge(limbs(0.55, 1.12), {
+            n + "Head": {"rot": yxz(0.95, turn, 0)}, n + "Tail": (1.02, 0, 0)})
+        poses["war dance " + label] = _merge(limbs(-0.7, 0.7), {
+            n + "Head": {"rot": yxz(-0.45, 0.63 * turn, 0)}, n + "Tail": (0.7, 0, 0)})
+    poses["burrow"] = limbs(0.5, 0.5)
     return poses
 
 
@@ -448,7 +473,9 @@ def woodland_poses(prefix, kind):
     """Extremes of `createWinterRig().pose` for the four-legged species, as
     three.js node-local offsets on the rest pose (`kit.apply_pose`). `kind`
     is "fox", "stoat", "roe" or "reindeer". Keep in step with winterRig.ts
-    (and, for the stoat, the bound in winterWalk.ts)."""
+    and winterActPoses.ts (and, for the stoat, the bound in winterWalk.ts).
+    The acts tip the whole body on a carrier, so only what turns against the
+    body is an extreme here."""
     n = prefix
     if kind == "stoat":
         return stoat_poses(n)
@@ -484,24 +511,62 @@ def woodland_poses(prefix, kind):
     }
     if kind == "fox":
         # asleep: the face tipped up with a cheek on the white brush tip,
-        # which bends in under the chin at the colour seam
-        poses["curl"] = _merge(fold, {
-            n + "Head": {"pos": (0.01, -0.135, -0.02), "rot": yxz(-0.8 + 0.043, 1.45, 0.4)},
-            n + "Tail": {"rot": yxz(0.0, -0.84, -0.68)},
-            n + "TailTip": (0, -0.72, 0),
-            n + "EarL": (0, 0, -0.08 + 0.25), n + "EarR": (0, 0, 0.08 + 0.1),
-        })
+        # which bends in under the chin at the colour seam. The fox curls
+        # to the side the camera looks from: `side` is 1 for its left, -1
+        # for its right and 0 halfway through turning over, with its head
+        # lifted and the brush over its back. The brush sweeps left at
+        # rest, so the right curl has its own brush angles: they are not
+        # the left ones with the signs turned.
+        def curl(side):
+            right, settled = (1.0 - side) / 2.0, side * side
+
+            def mix(left, other):
+                return left + (other - left) * right
+
+            return _merge(fold, {
+                n + "Head": {"pos": (0.01 * side, -0.135 * (0.35 + 0.65 * settled), -0.02),
+                             "rot": yxz(-0.8 * settled + 0.043, 1.45 * side, 0.4 * side)},
+                n + "Tail": {"rot": yxz(mix(0.0, -0.65), mix(-0.84, 0.725), mix(-0.68, 2.8))},
+                n + "TailTip": {"rot": yxz(mix(0.0, 0.66), mix(-0.72, -0.15), mix(0.0, 0.17))},
+                n + "EarL": (0, 0, -0.08 + 0.25), n + "EarR": (0, 0, 0.08 + 0.1),
+            })
+
+        poses["sit +"] = _merge(legs(0.36, 0.36, -0.95, -0.95), {n + "Head": (0.34, 0, 0.36), n + "Tail": (0, 0.4, 0)})
+        poses["sit -"] = _merge(legs(0.36, 0.36, -0.95, -0.95), {n + "Head": (0.34, 0, -0.36), n + "Tail": (0, -0.36, 0)})
+        poses["stretch"] = _merge(legs(-1.52, -1.52, -0.3, -0.3), {n + "Head": (-0.54, 0, 0), n + "Tail": (0.5, 0, 0)})
+        poses["crouch"] = legs(1.0, 1.0, -1.0, -1.0, -0.05)
+        poses["leap"] = _merge(legs(-0.75, -0.75, 0.88, 0.32), {n + "Tail": (0.35, 0.49, 0)})
+        poses["trail +"] = {n + "Head": {"rot": yxz(0.66, 0.34, 0)}}
+        poses["trail -"] = {n + "Head": {"rot": yxz(0.66, -0.34, 0)}}
+        poses["curl"] = curl(1.0)
+        poses["curl right"] = curl(-1.0)
+        poses["turning over"] = curl(0.0)
     elif kind == "roe":
         poses["alert"] = {n + "Head": (-0.19 - 0.043, 0.19, 0), n + "EarL": (0, 0, 0.49 + 0.25),
                           n + "EarR": (0, 0, -0.49 - 0.1)}
+        for label, turn in (("+", 1.0), ("-", -1.0)):
+            poses["listen " + label] = {
+                n + "Head": {"rot": yxz(-0.24, 0.5 * turn, 0)}, n + "LegFR": {"pos": (0.0, 0.05, 0.0), "rot": (-0.62, 0, 0)},
+                n + "EarL": {"rot": yxz(0, 0.45 * turn, 0.67)}, n + "EarR": {"rot": yxz(0, 0.45 * turn, -0.52)}}
+        poses["pronk"] = _merge(legs(-0.3, -0.3, 0.34, 0.34), {n + "Head": (-0.18, 0, 0), n + "Tail": (0.75, 0, 0)})
     else:
         poses["bow"] = {n + "Head": (0.62 + 0.09 + 0.043, 0, 0)}
+        poses["scrape"] = {n + "Head": (0.54, 0, 0), n + "LegFR": {"pos": (0.0, 0.06, 0.0), "rot": (-0.82, 0, 0)}}
+        poses["rear up"] = _merge(legs(-0.85, -0.25, 0.46, 0.46), {n + "Head": (0.24, 0, 0), n + "Tail": (0.4, 0, 0)})
+        for label, turn in (("+", 1.0), ("-", -1.0)):
+            poses["shake " + label] = {n + "Head": {"rot": yxz(0.16, 0.29 * turn, 0.3 * turn)},
+                                       n + "EarL": (0, 0, 0.1 + 0.55 * turn), n + "EarR": (0, 0, 0.54 * turn)}
+    if deer:
+        poses["graze"] = _merge(legs(-1.3, 0.6, -0.35, -0.35), {
+            n + "Head": {"pos": (0.0, 0.0, 0.02), "rot": (1.07, 0, 0)}, n + "EarL": (0, 0, 0.37), n + "EarR": (0, 0, -0.29)})
+        poses["lie"] = _merge(legs(1.22, 1.22, -1.22, -1.22, 0.0), {n + "Head": (0.36, 0.08, 0.04)})
     return poses
 
 
 def bird_poses(prefix, kind):
     """Extremes of `createWinterRig().pose` for the birds: "robin", "owl",
-    "woodpecker" or "penguin". Keep in step with winterRig.ts."""
+    "woodpecker" or "penguin". Keep in step with winterRig.ts and
+    winterActPoses.ts."""
     n = prefix
     flutter = 1.5 if kind == "owl" else 1.82
     poses = {
@@ -532,6 +597,31 @@ def bird_poses(prefix, kind):
     else:
         poses["tilt +"] = {n + "Head": (0.043, 0.19, 0.21), n + "Tail": (0.17, 0, 0)}
         poses["tilt -"] = {n + "Head": (-0.043, -0.19, -0.21), n + "Tail": (-0.17, 0, 0)}
+
+    def wings(left, right):
+        return {n + "WingL": (0, 0, left), n + "WingR": (0, 0, -right)}
+
+    # The acts of winterActPoses.ts.
+    feet = {n + "LegFL": (-0.52, 0, 0), n + "LegFR": (-0.52, 0, 0)}
+    if kind != "robin":
+        poses["preen"] = _merge(wings(0.68 if kind == "penguin" else 0.25, 0.05),
+                                {n + "Head": {"rot": yxz(0.5, 1.15, 0)}})
+    if kind in ("robin", "woodpecker"):
+        poses["peck"] = _merge(feet, {n + "Head": (0.69, 0, 0), n + "Tail": (0.42 if kind == "robin" else 0.3, 0, 0)})
+    if kind == "robin":
+        poses["sing"] = {n + "Head": (-0.6, 0.1, 0.28), n + "Tail": (0.38, 0, 0)}
+        poses["fluff"] = _merge(wings(0.29, 0.29), {n + "Head": {"pos": (0.0, -0.02, 0.0), "rot": (0, 0, 0.37)}})
+    elif kind == "owl":
+        poses["hunt"] = _merge(wings(0.9, 0.9), {n + "LegFL": (-0.16, 0, 0), n + "LegFR": (-0.16, 0, 0),
+                                                 n + "Head": {"rot": yxz(0.54, 0.83, 0)}})
+        poses["stretch L"] = _merge(wings(1.61, 0.0), {n + "Head": (0, -0.55, 0)})
+        poses["stretch R"] = _merge(wings(0.0, 1.61), {n + "Head": (0, 0.55, 0)})
+        poses["bob"] = {n + "Head": {"pos": (0.045, -0.03, 0.0)}}
+    elif kind == "woodpecker":
+        poses["listen"] = {n + "Head": {"rot": yxz(-0.14, 0.49, 0.42)}}
+    else:
+        poses["flap"] = _merge(wings(1.99, 1.99), {n + "Head": (-0.36, 0, 0)})
+        poses["wave"] = _merge(wings(2.81, 0.44), {n + "Head": (-0.08, 0, -0.14)})
     return poses
 
 

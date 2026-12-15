@@ -46,7 +46,8 @@ export function BlockFaceNeighborsProvider({
     children: ReactNode;
     terrainEdit?: readonly Stack[];
 }) {
-    const [store] = useState(() => new BlockFaceNeighbors());
+    const parent = useContext(Context);
+    const [store] = useState(() => parent?.store ?? new BlockFaceNeighbors());
     const value = useMemo(() => ({ store, terrainEdit }), [store, terrainEdit]);
     return <Context.Provider value={value}>{children}</Context.Provider>;
 }

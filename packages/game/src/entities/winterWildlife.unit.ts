@@ -18,7 +18,7 @@ import {
 } from '../scene/modelLod/modelLod';
 import type { Stack } from '../types/Stack';
 import { createFaunaWorld } from './animals/faunaWorld';
-import { penguinRun, slidePenguin } from './penguinSlide';
+import { slidePenguin } from './penguinSlide';
 import { treeEntityScale } from './treeEntityScale';
 import {
     createWinterFlight,
@@ -29,14 +29,15 @@ import {
 import { createWinterRig } from './winterRig';
 import {
     isWinterDawn,
-    planWinterWalk,
+    planWinterLeg,
+    planWinterVisit,
     stoatBound,
+    stoatPawPair,
+    stoatStanceCenter,
     walkWinterAnimal,
 } from './winterWalk';
 import {
     chooseWinterPerch,
-    getWinterSpecies,
-    poseWinterAnimal,
     winterAnimalGeometry,
     winterAnimalModelScales,
     winterPerches,
@@ -273,99 +274,6 @@ test('the exported stoat moults without altering shared geometry, eye shine, nos
     );
 });
 
-test('the fox takes a short circuit then rests, the robin hops, and only ice lets the penguin slide', () => {
-    assert.equal(getWinterSpecies('WinterLogReindeer'), undefined);
-    const actor = new Group();
-    actor.scale.setScalar(winterAnimalModelScales.WinterFox);
-    poseWinterAnimal(actor, 'WinterFox', 0, false);
-    const start = actor.position.clone();
-    poseWinterAnimal(actor, 'WinterFox', 1.9, false);
-    assert.ok(actor.position.distanceTo(start) > 0.22);
-    poseWinterAnimal(actor, 'WinterFox', 5, false);
-    assert.ok(actor.position.distanceTo(start) < 0.001);
-    assert.equal(actor.scale.x, winterAnimalModelScales.WinterFox);
-    poseWinterAnimal(actor, 'WinterRobin', 0.19, false);
-    assert.ok(actor.position.y > 0);
-    poseWinterAnimal(actor, 'WinterPenguin', 1, false);
-    assert.equal(actor.position.x, 0);
-    poseWinterAnimal(actor, 'WinterPenguin', 1, true);
-    assert.ok(actor.position.x > 0.1);
-});
-
-test('a raised penguin run excludes ice or a snow bank whose foundation is lifted', () => {
-    const home = stack(0, 0, 'Block_Grass', 'WinterLakeIce', 'WinterPenguin');
-    const bank = stack(0, 0, 'Block_Grass', 'Block_Snow', 'WinterPenguin');
-    const first = stack(1, 0, 'Block_Grass', 'WinterLakeIce');
-    const middle = stack(2, 0, 'Block_Grass', 'WinterLakeIce');
-    const last = stack(3, 0, 'Block_Grass', 'WinterLakeIce');
-    const lane = [home, first, middle, last];
-    assert.equal(penguinRun(lane, blocks, home, 1)?.length, 3);
-    assert.equal(
-        penguinRun(lane, blocks, home, 1, home.blocks[0].id),
-        undefined,
-    );
-    assert.equal(
-        penguinRun(lane, blocks, home, 1, first.blocks[0].id),
-        undefined,
-    );
-    assert.equal(
-        penguinRun(lane, blocks, home, 1, middle.blocks[0].id)?.length,
-        1,
-    );
-    const bankRun = [bank, first, middle, last];
-    assert.equal(penguinRun(bankRun, blocks, bank, 1)?.length, 3);
-    assert.equal(
-        penguinRun(bankRun, blocks, bank, 1, middle.blocks[0].id),
-        undefined,
-    );
-    assert.equal(
-        penguinRun(bankRun, blocks, bank, 1, bank.blocks[0].id),
-        undefined,
-    );
-});
-
-test('penguins dive across contiguous level ice and turn before a gap, step, or obstacle', () => {
-    const home = stack(0, 0, 'WinterLakeIce', 'WinterPenguin');
-    const first = stack(1, 0, 'WinterLakeIce');
-    const second = stack(2, 0, 'WinterMagicIce');
-    const third = stack(3, 0, 'WinterLakeIce');
-    const route = penguinRun([home, first, second, third], blocks, home, 0);
-    assert.deepEqual(route, { turn: 1, length: 3, snowStart: false });
-    assert.ok(route);
-    const actor = new Group();
-    let farthest = 0;
-    for (let i = 0; i < 500; i++) {
-        slidePenguin(actor, route, i / 40);
-        assert.ok(Math.abs(actor.position.z) < 1e-5);
-        assert.ok(actor.position.x >= -0.01 && actor.position.x <= 3.01);
-        farthest = Math.max(farthest, actor.position.x);
-        if (Math.abs(actor.position.x - 1.5) < 0.2)
-            assert.ok(actor.rotation.x > 1);
-    }
-    assert.equal(farthest, 3);
-    for (const obstacle of [
-        stack(2, 0, 'Block_Water'),
-        stack(2, 0, 'WinterLakeIce', 'WinterFox'),
-        stack(2, 0, 'Block_Grass', 'WinterLakeIce'),
-    ]) {
-        assert.equal(
-            penguinRun([home, first, obstacle, third], blocks, home, 0)?.length,
-            1,
-        );
-    }
-    assert.equal(
-        penguinRun([home, first, second], blocks, home, 0, first.blocks[0].id),
-        undefined,
-    );
-    const bank = stack(0, 0, 'Block_Snow', 'WinterPenguin');
-    assert.equal(penguinRun([bank, first], blocks, bank, 1), undefined);
-    assert.deepEqual(penguinRun([bank, first, second], blocks, bank, 1), {
-        turn: 0,
-        length: 2,
-        snowStart: true,
-    });
-});
-
 test('the exported penguin stays inside both ends and skims the ice through its dive', async () => {
     const rig = createWinterRig(
         await loadRig('WinterPenguin'),
@@ -375,10 +283,11 @@ test('the exported penguin stays inside both ends and skims the ice through its 
     const actor = new Group();
     actor.add(rig.scene);
     const bounds = new Box3();
-    const run = { turn: 0, length: 1, snowStart: false };
-    for (let i = 0; i < 200; i++) {
-        slidePenguin(actor, run, i / 30);
-        rig.pose(i / 30, { dive: actor.rotation.x / 1.22 });
+    const from = new Vector3();
+    const to = new Vector3(0, 0, 1);
+    for (let i = 0; i <= 60; i++) {
+        const { dive } = slidePenguin(actor, from, to, i / 60);
+        rig.pose(i / 30, { dive });
         bounds.setFromObject(actor, true);
         const bottom = bounds.min.y;
         assert.ok(
@@ -394,18 +303,15 @@ test('the exported penguin stays inside both ends and skims the ice through its 
     }
 });
 
-test('a fox follows supported border cells, curls with its chin on the brush and stops at a removed step', async () => {
-    const home = stack(0, 0, 'Block_Snow', 'WinterFox');
-    const trail = [
-        home,
-        stack(0, 1, 'Block_Snow'),
-        stack(0, 2, 'Block_Snow'),
-        stack(1, 2, 'Block_Snow'),
-        stack(2, 2, 'Block_Snow'),
-    ];
-    const walk = planWinterWalk('WinterFox', trail, blocks, home, 0);
-    assert.ok(walk);
-    assert.equal(walk.points.length, 5);
+test('a fox walks its route on opposite feet and curls up with its chin on the brush', async () => {
+    const points = [
+        [0, 0],
+        [0, 1],
+        [0, 2],
+        [1, 2],
+        [2, 2],
+    ].map(([x, z]) => new Vector3(x, 0.4, z));
+    const walk = { ...planWinterLeg('WinterFox', points, 0), pause: 6 };
     const actor = new Group();
     const rig = createWinterRig(
         await loadRig('WinterFox'),
@@ -414,16 +320,16 @@ test('a fox follows supported border cells, curls with its chin on the brush and
     );
     actor.add(rig.scene);
     const leg = mesh(rig.scene, 'WinterFox_LegFL');
+    let asleep = 0;
     for (let i = 0; i < 200; i++) {
         const age = i * 0.1;
         const motion = walkWinterAnimal(actor, walk, age);
         rig.pose(age, motion);
         const { x, z } = actor.position;
         assert.ok(
-            trail.some(
-                (tile) =>
-                    tile.position.x === Math.round(x) &&
-                    tile.position.z === Math.round(z),
+            points.some(
+                (point) =>
+                    point.x === Math.round(x) && point.z === Math.round(z),
             ),
         );
         if (motion.moving)
@@ -432,6 +338,7 @@ test('a fox follows supported border cells, curls with its chin on the brush and
                 -mesh(rig.scene, 'WinterFox_LegFR').rotation.x,
             );
         if (motion.rest === 1) {
+            asleep++;
             assert.equal(motion.moving, false);
             // Asleep, the chin lies on the end of the brush and the nose
             // points up, so the mask shows from every side.
@@ -452,146 +359,20 @@ test('a fox follows supported border cells, curls with its chin on the brush and
             assert.ok(Math.abs(bottom - 0.4) < 0.012, `bottom ${bottom}`);
         }
     }
-    for (const obstacle of [
-        stack(0, 2, 'Block_Snow', 'FenceGate'),
-        stack(0, 2, 'Block_Water'),
-        stack(0, 2, 'Block_Snow', 'Block_Snow'),
-    ]) {
-        assert.equal(
-            planWinterWalk(
-                'WinterFox',
-                [home, trail[1], obstacle, ...trail.slice(3)],
-                blocks,
-                home,
-                0,
-            )?.points.length,
-            2,
-        );
-    }
-    assert.equal(
-        planWinterWalk(
-            'WinterFox',
-            trail,
-            blocks,
-            home,
-            0,
-            trail[1].blocks[0].id,
-        ),
-        undefined,
-    );
+    assert.ok(asleep > 10);
 });
 
-test('placed foxes stay apart on one strip even when their patrols launch at different times', () => {
-    const left = stack(0, 0, 'Block_Snow', 'WinterFox');
-    const right = stack(6, 0, 'Block_Snow', 'WinterFox');
-    const lane = [
-        left,
-        ...[1, 2, 3, 4, 5].map((x) => stack(x, 0, 'Block_Snow')),
-        right,
-    ];
-    const first = new Group();
-    const second = new Group();
-    for (const stagger of [0, 2.8]) {
-        const leftWalk = planWinterWalk('WinterFox', lane, blocks, left, 1);
-        const rightWalk = planWinterWalk(
-            'WinterFox',
-            [...lane].reverse(),
-            blocks,
-            right,
-            3,
-        );
-        assert.ok(leftWalk || rightWalk, 'the strip stays in use');
-        for (let frame = 0; frame < 440; frame++) {
-            const age = frame / 20;
-            if (leftWalk) walkWinterAnimal(first, leftWalk, age);
-            else poseWinterAnimal(first, 'WinterFox', age, false);
-            const rightAge = Math.max(0, age - stagger);
-            if (rightWalk) walkWinterAnimal(second, rightWalk, rightAge);
-            else {
-                poseWinterAnimal(second, 'WinterFox', rightAge, false);
-                second.position.add(right.position);
-            }
-            assert.ok(first.position.distanceTo(second.position) >= 0.85);
-        }
-    }
-});
-
-test('gift approaches use a clear adjacent tile, ignore the log figure and leave the box unchanged', () => {
-    for (const colour of [
-        'BlueWhite',
-        'GoldRed',
-        'PurpleSilver',
-        'GreenGold',
-        'RedWhite',
-        'WhiteGreen',
-    ]) {
-        const home = stack(0, 0, 'Block_Snow', 'WinterReindeer');
-        const gift = stack(3, 0, 'Block_Snow', `GiftBox_${colour}`);
-        const garden = [
-            home,
-            stack(1, 0, 'Block_Snow'),
-            stack(2, 0, 'Block_Snow'),
-            gift,
-            stack(0, 1, 'Block_Snow', 'WinterLogReindeer'),
-        ];
-        const before = JSON.stringify(garden);
-        const walk = planWinterWalk('WinterReindeer', garden, blocks, home, 0);
-        assert.ok(walk);
-        assert.equal(walk.points.at(-1)?.x, 2);
-        assert.equal(walk.look, Math.PI / 2);
-        assert.equal(JSON.stringify(garden), before);
-        assert.equal(
-            planWinterWalk(
-                'WinterReindeer',
-                garden,
-                blocks,
-                home,
-                0,
-                gift.blocks[1].id,
-            ),
-            undefined,
-        );
-    }
-});
-
-test('a rotated log changes the stoat cover while blocked timber remains out of the route', () => {
-    const home = stack(0, 0, 'Block_Snow', 'WinterStoat');
-    const log = stack(3, 1, 'Block_Snow', 'FallenLog');
-    const garden = [
-        home,
-        stack(-1, 0, 'Block_Snow', 'WinterSnowBorder'),
-        stack(1, 0, 'Block_Snow'),
-        stack(2, 0, 'Block_Snow'),
-        stack(3, 0, 'Block_Snow'),
-        stack(4, 0, 'Block_Snow'),
-        log,
-    ];
-    const run = planWinterWalk('WinterStoat', garden, blocks, home, 0);
-    assert.equal(run?.points.at(-1)?.x, 3);
-    home.position.x = 5;
-    log.blocks[1].rotation = 1;
-    const turn = planWinterWalk('WinterStoat', garden, blocks, home, 0);
-    assert.equal(turn?.points.at(-1)?.x, 3);
-    log.blocks[1].rotation = 0;
-    assert.equal(
-        planWinterWalk('WinterStoat', garden, blocks, home, 0)?.points.at(-1)
-            ?.x,
-        4,
-    );
-});
-
-test('a stoat bound covers a quarter tile and the paired soles stay planted through a turn', async () => {
-    const home = stack(0, 0, 'Block_Snow', 'WinterStoat');
-    const garden = [
-        home,
-        stack(0, 1, 'Block_Snow'),
-        stack(0, 2, 'Block_Snow'),
-        stack(1, 2, 'Block_Snow'),
-        stack(2, 2, 'Block_Snow', 'WinterSnowBorder'),
-    ];
-    const walk = planWinterWalk('WinterStoat', garden, blocks, home, 0);
-    assert.ok(walk);
-    assert.equal(walk.points.length, 4);
+test('a stoat bounds a quarter tile, tucks its soles in flight and rolls them over the print anchors', async () => {
+    const points = [
+        [0, 0],
+        [0, 1],
+        [0, 2],
+        [1, 2],
+    ].map(([x, z]) => new Vector3(x, 0.4, z));
+    const walk = {
+        ...planWinterLeg('WinterStoat', points, 0),
+        pause: stoatBound.pause,
+    };
     const actor = new Group();
     const rig = createWinterRig(
         await loadRig('WinterStoat'),
@@ -602,6 +383,7 @@ test('a stoat bound covers a quarter tile and the paired soles stay planted thro
     const feet = ['LegFL', 'LegFR', 'LegBL', 'LegBR'].map((name) =>
         mesh(rig.scene, `WinterStoat_${name}`),
     );
+    const sides = feet.map((foot) => Math.sign(foot.position.x));
     const time = stoatBound.lead + 0.4;
     const first = walkWinterAnimal(actor, walk, time);
     const start = actor.position.clone();
@@ -613,31 +395,90 @@ test('a stoat bound covers a quarter tile and the paired soles stay planted thro
         stoatBound.lead + walk.duration + walk.pause + walk.returnDuration;
     let plantedFrames = 0;
     let plantedAtTurn = false;
+    let roundedTurn = false;
+    let flightFrames = 0;
+    let lowest = 0;
     for (let t = stoatBound.lead; t < end; t += 0.002) {
         const motion = walkWinterAnimal(actor, walk, t);
         rig.pose(t, motion);
         const { stoat } = motion;
+        actor.updateMatrixWorld(true);
+        for (const foot of feet)
+            lowest = Math.min(
+                lowest,
+                new Box3().setFromObject(foot, true).min.y - actor.position.y,
+            );
+        if (stoat && !stoat.returning && Math.abs(stoat.distance - 2) < 0.003) {
+            assert.ok(actor.position.x > 0.09 && actor.position.z < 1.91);
+            roundedTurn = true;
+        }
         feet.forEach((foot, index) => {
-            const pair = index < 2 ? stoat?.front : stoat?.hind;
-            if (!stoat || !pair || pair.lift > 0 || stoat.distance === 0) {
+            if (!stoat || stoat.distance === 0) {
                 anchors[index] = undefined;
                 return;
             }
+            const front = index < 2;
+            const pair = front ? stoat.front : stoat.hind;
             const sole = foot.localToWorld(
                 new Vector3(0, -stoatBound.legLength, stoatBound.soleForward),
             );
+            if (stoat.bodyLift > 0.015) {
+                assert.ok(sole.y - actor.position.y >= stoat.bodyLift - 1e-8);
+                flightFrames++;
+            }
+            if (pair.lift > 0) {
+                anchors[index] = undefined;
+                return;
+            }
+            const step = Math.round(
+                (stoat.distance - stoatStanceCenter(0, front)) /
+                    stoatBound.stride,
+            );
+            const print = stoatPawPair(
+                walk,
+                stoat.returning,
+                stoatStanceCenter(step, front),
+                front,
+            );
+            const side = (sides[index] * stoatBound.pawSpacing) / 2;
+            // The paw rolls over the heel or the toe of its sole, and that
+            // end stays put on the print.
+            const rolled = Math.sign(pair.pitch) * stoatBound.soleHalfLength;
+            const edge = foot.localToWorld(
+                new Vector3(
+                    0,
+                    -stoatBound.legLength,
+                    stoatBound.soleForward + rolled,
+                ),
+            );
+            const contact = new Vector3(
+                print.x + side * Math.cos(print.yaw),
+                print.y,
+                print.z - side * Math.sin(print.yaw),
+            );
+            assert.ok(
+                edge.distanceTo(
+                    new Vector3(
+                        contact.x + rolled * Math.sin(print.yaw),
+                        contact.y,
+                        contact.z + rolled * Math.cos(print.yaw),
+                    ),
+                ) < 1e-8,
+            );
             const anchor = anchors[index];
-            assert.ok(Math.abs(sole.y - actor.position.y) < 1e-8);
             if (anchor) {
-                assert.ok(sole.distanceTo(anchor) < 1e-8);
+                assert.ok(contact.distanceTo(anchor) < 1e-8);
                 plantedFrames++;
                 if (!stoat.returning && Math.abs(stoat.distance - 2) < 0.15)
                     plantedAtTurn = true;
             }
-            anchors[index] = sole;
+            anchors[index] = contact;
         });
     }
-    assert.ok(plantedAtTurn && plantedFrames > 100);
+    // No part of a paw tips into the ground, landing or pushing off.
+    assert.ok(lowest > -0.001, `lowest paw point ${lowest}`);
+    assert.ok(roundedTurn && plantedAtTurn);
+    assert.ok(plantedFrames > 100 && flightFrames > 100);
 });
 
 test('the dawn visitor approaches from pines and bounds back on the same supported cells', () => {
@@ -650,7 +491,7 @@ test('the dawn visitor approaches from pines and bounds back on the same support
         stack(2, 0, 'Block_Grass'),
         stack(3, 0, 'Block_Grass'),
     ];
-    const walk = planWinterWalk('WinterRoeDeer', garden, blocks, undefined, 0);
+    const walk = planWinterVisit(garden, blocks);
     assert.ok(walk);
     const actor = new Group();
     const motion = walkWinterAnimal(
@@ -659,11 +500,12 @@ test('the dawn visitor approaches from pines and bounds back on the same support
         0.85 + walk.duration + walk.pause + walk.returnDuration / 4,
     );
     assert.ok(motion.bound > 0.95 && actor.position.y > 0.6);
-    garden[2].blocks.push({ name: 'Fence', rotation: 0, id: 'blocker' });
     assert.equal(
-        planWinterWalk('WinterRoeDeer', garden, blocks, undefined, 0),
+        planWinterVisit(garden, blocks, garden[2].blocks[0].id),
         undefined,
     );
+    garden[2].blocks.push({ name: 'Fence', rotation: 0, id: 'blocker' });
+    assert.equal(planWinterVisit(garden, blocks), undefined);
 });
 
 test('robin visits three separate supports and releases each, while an owl only turns its head toward a passing gardener', async () => {
@@ -1068,40 +910,6 @@ test('all four walking rigs stay grounded through changes of stride, crouching a
             );
         }
     }
-});
-
-test('the dawn visitor avoids a fox patrol before either actor leaves home', () => {
-    const fox = stack(-2, -2, 'Block_Snow', 'WinterFox');
-    const lane = (x: number) => [
-        stack(x, 2, 'Block_Snow', 'Pine'),
-        stack(x, 1, 'Block_Snow'),
-        stack(x, 0, 'Block_Snow'),
-        stack(x, -1, 'Block_Snow'),
-    ];
-    const shared = [fox, ...lane(-2)];
-    assert.equal(
-        planWinterWalk('WinterFox', shared, blocks, fox, 0)?.points.length,
-        4,
-    );
-    assert.equal(
-        planWinterWalk('WinterRoeDeer', shared, blocks, undefined, 0),
-        undefined,
-    );
-    const open = [...shared, ...lane(0)];
-    const deer = planWinterWalk('WinterRoeDeer', open, blocks, undefined, 0);
-    assert.deepEqual(
-        deer?.points.map((point) => point.x),
-        [0, 0, 0],
-    );
-    const moved = planWinterWalk(
-        'WinterRoeDeer',
-        shared,
-        blocks,
-        undefined,
-        0,
-        fox.blocks[1].id,
-    );
-    assert.ok(moved?.points.every((point) => point.x === -2));
 });
 
 test('the hollow frames an evening peek then the owl lands on the cut branch through every rotation', async () => {

@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
+    applyFarmSnow,
     assignUserToFarm,
     createFarm,
+    deleteSetting,
     farms,
+    getFarm,
     getFarmsForUser,
+    SettingsKeys,
     storage,
     users,
 } from '@gredice/storage';
@@ -59,4 +63,34 @@ test('getFarmsForUser returns only assigned active farms', async () => {
         visibleFarms.map((farm) => farm.id),
         [assignedFarmId],
     );
+});
+
+test('snow is applied once per changed hour and a stale farm rolls back the claim', async (t) => {
+    createTestDb();
+    t.after(() => deleteSetting(SettingsKeys.FarmSnowHour));
+    const farmId = await createFarm({
+        name: 'Snow',
+        latitude: 45,
+        longitude: 16,
+    });
+    const now = new Date('2026-12-15T16:00Z');
+    const changes = [{ farmId, previousSnow: 0, newSnow: 0.7 }];
+    assert.deepEqual(await applyFarmSnow(now, []), []);
+    await assert.rejects(
+        applyFarmSnow(now, [
+            ...changes,
+            { farmId, previousSnow: 0, newSnow: 1 },
+        ]),
+        /snow changed/,
+    );
+    assert.equal((await getFarm(farmId))?.snowAccumulation, 0);
+    assert.deepEqual(await applyFarmSnow(now, changes), [
+        { farmId, newSnow: 0.7 },
+    ]);
+    const melt = [{ farmId, previousSnow: 0.7, newSnow: 0.5 }];
+    assert.deepEqual(await applyFarmSnow(now, melt), []);
+    assert.deepEqual(await applyFarmSnow(new Date('2026-12-15T17:00Z'), melt), [
+        { farmId, newSnow: 0.5 },
+    ]);
+    assert.equal((await getFarm(farmId))?.snowAccumulation, 0.5);
 });

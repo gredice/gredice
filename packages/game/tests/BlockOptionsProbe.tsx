@@ -384,6 +384,9 @@ export function BlockOptionsProbe({
                     interactiveGroups,
                     height: placed.getWorldPosition(new Vector3()).y,
                     scale: placed.getWorldScale(new Vector3()).x,
+                    yaw: placed.getObjectByName(
+                        `${target.block.name}:${blockId}`,
+                    )?.rotation.y,
                 };
             },
             startBlockExpand: (blockId) => {

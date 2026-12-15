@@ -13,10 +13,12 @@
         "test": "pnpm run test:node",
         "test:node": "node --import tsx --test --conditions=react-server ./lib/**/*.node.spec.ts",
         "test:disconnect": "node --import tsx --test --experimental-test-module-mocks --conditions=react-server --test-timeout=60000 ./tests/livePools.disconnect.ts",
+        "test:azure": "node --import tsx --test --experimental-test-module-mocks --conditions=react-server --test-timeout=90000 ./tests/liveActivity.azure.ts",
         "test:buffer": "node --import tsx --test --conditions=react-server --test-timeout=60000 ./tests/activityBuffer.redis.ts",
         "typecheck": "next typegen && tsc --noEmit --pretty false"
     },
     "dependencies": {
+        "@azure/data-tables": "13.3.2",
         "@vercel/oidc": "5.0.0",
         "next": "16.5.0",
         "pg": "8.23.1",

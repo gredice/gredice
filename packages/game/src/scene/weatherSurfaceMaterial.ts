@@ -105,6 +105,8 @@ export type WeatherSurfaceMaterialOptions = {
         noiseInfluence: number;
         noiseScale: number;
         slopeExponent: number;
+        /** Lay snow at an even vertical depth across a sculpted terrain top. */
+        verticalTop?: boolean;
     };
 };
 
@@ -193,7 +195,10 @@ vGrediceWeatherWorldNormalY = normalize(
 ).y;
 `;
 
-function weatherSnowVertexDisplacement(useBuiltInViewNormal: boolean) {
+function weatherSnowVertexDisplacement(
+    useBuiltInViewNormal: boolean,
+    verticalTop: boolean,
+) {
     const worldNormalSetup = useBuiltInViewNormal
         ? ''
         : `
@@ -271,7 +276,8 @@ if (grediceSnowAmount > 0.001) {
         0.0,
         1.0
     );
-    float grediceSnowSlopeCoverage = pow(
+    ${verticalTop ? 'bool grediceSnowOnTop = grediceSnowSlopeAlignment > 0.5;' : ''}
+    float grediceSnowSlopeCoverage = ${verticalTop ? 'grediceSnowOnTop ? 1.0 : ' : ''}pow(
         grediceSnowSlopeAlignment,
         uGrediceSnowSlopeExponent
     );
@@ -285,7 +291,7 @@ if (grediceSnowAmount > 0.001) {
         grediceSnowBaseThickness,
         0.0001
     );
-    grediceSnowSideFactor = 1.0 - smoothstep(
+    grediceSnowSideFactor = ${verticalTop ? 'grediceSnowOnTop ? 0.0 : ' : ''}1.0 - smoothstep(
         0.4,
         0.85,
         grediceSnowSlopeAlignment
@@ -333,7 +339,7 @@ if (grediceSnowAmount > 0.001) {
         mix(
             objectNormal,
             grediceWeatherLocalUp,
-            grediceSnowSideFactor
+            ${verticalTop ? 'grediceSnowOnTop ? 1.0 : ' : ''}grediceSnowSideFactor
         )
     );
     transformed +=
@@ -346,6 +352,7 @@ vGrediceSnowSideDepth = grediceSnowDistanceForSide;
 vGrediceSnowSideFactor = grediceSnowSideFactor;
 vGrediceSnowSurface = aWeatherSurface;
 vGrediceSnowThickness = grediceSnowThickness;
+${verticalTop ? 'vGrediceSnowTerrainTint = aSnowTerrainTint;' : ''}
 ${worldNormalAssignment}
 `;
 }
@@ -498,7 +505,10 @@ export const weatherSnowLightTint = 0.6;
  */
 export const weatherSnowLightFloor = 0.62;
 
-function weatherFastSnowFragment(useBuiltInViewNormal: boolean) {
+function weatherFastSnowFragment(
+    useBuiltInViewNormal: boolean,
+    terrainTint: boolean,
+) {
     const earlyNormal = useBuiltInViewNormal
         ? `normalize(vNormal)`
         : `normalize(
@@ -548,23 +558,20 @@ bool grediceWeatherSnowDusting =
     );
 // The share of this pixel that is snow.
 float grediceWeatherSnowShare = 0.0;
+// Snow settles on faces that look up (GAME_ART.md "Weather > Snow"), bevels
+// and rounded rims included.
+float grediceWeatherSnowLying = smoothstep(
+    ${snowCoverRules.lyingSlope[0].toFixed(3)},
+    ${snowCoverRules.lyingSlope[1].toFixed(3)},
+    dot(${earlyNormal}, normalize(viewMatrix[1].xyz))
+);
 if (grediceWeatherSnowDusting) {
-    // It settles on faces that look up (GAME_ART.md "Weather > Snow":
-    // normal from 0.22 to 0.62), bevels included, so a tile joint draws no
-    // line through it. A face that deep snow would cover (the side of a
-    // tile within the snow's depth, the snow's own thin edge) takes the
-    // share of the top it belongs to, so neither a dark nor a white line
-    // runs through the dusting and the rule meets the deep one without a
-    // step.
+    // A face that deep snow would cover (the side of a tile within the
+    // snow's depth, the snow's own thin edge) takes the share of the top it
+    // belongs to, so neither a dark nor a white line runs through the
+    // dusting and the rule meets the deep one without a step.
     float grediceWeatherSnowUp = max(
-        max(
-            smoothstep(
-                0.22,
-                0.62,
-                dot(${earlyNormal}, normalize(viewMatrix[1].xyz))
-            ),
-            step(0.5, vGrediceSnowSurface)
-        ),
+        max(grediceWeatherSnowLying, step(0.5, vGrediceSnowSurface)),
         clamp(vGrediceSnowShape, 0.0, 1.0)
     );
     grediceWeatherSnowShare = smoothstep(
@@ -594,13 +601,19 @@ if (grediceWeatherSnowDusting) {
 } else if (
     // No snow lies here at all: the noise a neighbouring vertex carries
     // must not paint any (the cover's amount varies across a tile).
-    grediceWeatherSnowAmount > 0.001 &&
-    (
-        grediceWeatherEarlySnowStrength >= 0.01 ||
-        vGrediceSnowSurface > 0.5
-    )
+    grediceWeatherSnowAmount > 0.001
 ) {
-    grediceWeatherSnowShare = 1.0;
+    // Full cover never uncovers what the dusting before it covered. Until it
+    // is deep enough to fold over a tile's rounded rim, the rim keeps the
+    // dusting, or it would show as a line of bare ground.
+    grediceWeatherSnowShare =
+        grediceWeatherEarlySnowStrength >= 0.01 || vGrediceSnowSurface > 0.5
+            ? 1.0
+            : smoothstep(
+                ${snowCoverRules.ramp[0].toFixed(3)},
+                ${snowCoverRules.ramp[1].toFixed(3)},
+                grediceWeatherSnowAmount * grediceWeatherSnowLying
+            );
 }
 vec3 grediceWeatherSnowLit = vec3(0.0);
 if (grediceWeatherSnowShare > 0.001) {
@@ -655,7 +668,7 @@ if (grediceWeatherSnowShare > 0.001) {
         uGrediceSnowColor * 0.85,
         uGrediceSnowColor,
         grediceWeatherEarlySnowStrength
-    );
+    )${terrainTint ? ' * vGrediceSnowTerrainTint' : ''};
     grediceWeatherSnowLit = max(
         grediceWeatherEarlySnowColor *
             grediceWeatherEarlyLight *
@@ -835,6 +848,10 @@ function injectWeatherSurfaceShader(
     const includesRain = modeIncludesRain(mode);
     const includesSnow = modeIncludesSnow(mode);
     const usesBuiltInSnowViewNormal = mode === 'snow-only' && !flatShaded;
+    const trackSnow = includesSnow && options.snow.verticalTop === true;
+    const trackTintVarying = trackSnow
+        ? 'varying vec3 vGrediceSnowTerrainTint;'
+        : '';
 
     if (includesRain) {
         bindFrostSurfaceUniforms(
@@ -890,14 +907,19 @@ function injectWeatherSurfaceShader(
                 : usesBuiltInSnowViewNormal
                   ? ''
                   : weatherWorldNormalVertexPars
-        }${includesSnow ? weatherSnowVertexPars : ''}`,
+        }${includesSnow ? weatherSnowVertexPars : ''}
+        ${trackTintVarying}
+        ${trackSnow ? 'attribute vec3 aSnowTerrainTint;' : ''}`,
     );
     shader.vertexShader = replaceShaderChunk(
         shader.vertexShader,
         '#include <project_vertex>',
         `${
             includesSnow
-                ? weatherSnowVertexDisplacement(usesBuiltInSnowViewNormal)
+                ? weatherSnowVertexDisplacement(
+                      usesBuiltInSnowViewNormal,
+                      trackSnow,
+                  )
                 : mode === 'rain-only'
                   ? weatherRainOnlyNormalVertex
                   : weatherWorldNormalVertex
@@ -919,7 +941,8 @@ function injectWeatherSurfaceShader(
                   : weatherWorldNormalFragmentPars
         }${
             includesRain ? weatherRainFragmentPars : ''
-        }${includesSnow ? weatherSnowFragmentPars : ''}`,
+        }${includesSnow ? weatherSnowFragmentPars : ''}
+        ${trackTintVarying}`,
     );
     if (includesSnow) {
         shader.fragmentShader = replaceShaderChunk(
@@ -927,6 +950,7 @@ function injectWeatherSurfaceShader(
             '#include <map_fragment>',
             `${weatherFastSnowFragment(
                 usesBuiltInSnowViewNormal,
+                trackSnow,
             )}\n#include <map_fragment>`,
         );
     }
@@ -1016,7 +1040,7 @@ export function createIntegratedWeatherSurfaceMaterial(
         originalOnBeforeCompile.call(material, shader, renderer);
     };
     material.customProgramCacheKey = () =>
-        `${originalCustomProgramCacheKey.call(material)}|${pluginVariantKey}`;
+        `${originalCustomProgramCacheKey.call(material)}|${pluginVariantKey}${options.snow.verticalTop ? ':vertical-top' : ''}`;
     material.userData = {
         ...material.userData,
         grediceWeatherSurface: true,

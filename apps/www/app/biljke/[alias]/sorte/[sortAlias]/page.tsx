@@ -4,12 +4,12 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DirectoryContributors } from '../../../../../components/community-edits/DirectoryContributors';
 import { PageContributors } from '../../../../../components/community-edits/PageContributors';
 import { RelatedFaq } from '../../../../../components/faq/RelatedFaq';
 import { FeedbackModal } from '../../../../../components/shared/feedback/FeedbackModal';
 import { PublicBreadcrumbs } from '../../../../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../../../../components/shared/seo/StructuredDataScript';
-import { getEntityContributors } from '../../../../../lib/community/getEntityContributors';
 import { getOperationsData } from '../../../../../lib/plants/getOperationsData';
 import { getPlantSortsData } from '../../../../../lib/plants/getPlantSortsData';
 import { getPlantsData } from '../../../../../lib/plants/getPlantsData';
@@ -35,8 +35,12 @@ import { getPlantSowingOffer } from '../../plantSowingOfferData';
 import { SowingAttributeCards } from '../../SowingAttributeCards';
 import { WateringAttributeCards } from '../../WateringAttributeCards';
 
-// Contributor names and avatars can change outside the directory editor.
-export const dynamic = 'force-dynamic';
+export const revalidate = 86400;
+
+// Generate only visited aliases. Directory edits invalidate the whole route pattern.
+export function generateStaticParams() {
+    return [];
+}
 
 export async function generateMetadata(
     props: PageProps<'/biljke/[alias]/sorte/[sortAlias]'>,
@@ -160,15 +164,9 @@ export default async function PlantSortPage(
         ? sortData.relationships
         : basePlantData.relationships;
     const health = basePlantData.health;
-    // Tips and health records belong to the plant, so their authors come from
-    // the plant's record.
-    const [contributors, plantContributors] = await Promise.all([
-        getEntityContributors(sortData.id),
-        getEntityContributors(basePlantData.id),
-    ]);
     const sowingOffer = getPlantSowingOffer(basePlantData, sortData);
 
-    return (
+    const content = (
         <div className="py-8">
             <StructuredDataScript
                 data={
@@ -240,7 +238,6 @@ export default async function PlantSortPage(
                     plant={basePlantData}
                     sort={sortData}
                     sowingOffer={sowingOffer}
-                    overviewContributors={contributors.sections.overview}
                     overviewEditTarget={{
                         entityTypeName: 'plantSort',
                         entityId: sortData.id,
@@ -266,19 +263,10 @@ export default async function PlantSortPage(
                             editPublicPath={sortPath}
                             editSectionKey={section.id}
                             editEntityName={sortData.information.name}
-                            contributors={contributors.sections[section.id]}
                         />
                     ))}
-                <PlantTips
-                    contributors={plantContributors.sections['new-plant-tip']}
-                    plant={basePlantData}
-                    publicPath={sortPath}
-                />
+                <PlantTips plant={basePlantData} publicPath={sortPath} />
                 <PlantHealthSection
-                    diseaseContributors={
-                        plantContributors.sections['new-disease']
-                    }
-                    pestContributors={plantContributors.sections['new-pest']}
                     health={health}
                     plantId={basePlantData.id}
                     plantName={basePlantData.information.name}
@@ -297,7 +285,6 @@ export default async function PlantSortPage(
                 <PlantFurtherReading />
                 <RelatedFaq placement="plant" />
                 <PageContributors
-                    contributors={contributors}
                     edit={{
                         entityTypeName: 'plantSort',
                         entityId: sortData.id,
@@ -326,5 +313,13 @@ export default async function PlantSortPage(
                 plantName={sortData.information.name}
             />
         </div>
+    );
+    return (
+        <DirectoryContributors
+            entityTypeName="plantSort"
+            entityId={sortData.id}
+        >
+            {content}
+        </DirectoryContributors>
     );
 }

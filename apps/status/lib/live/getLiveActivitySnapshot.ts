@@ -1,11 +1,18 @@
 import 'server-only';
 
-import { createHash } from 'node:crypto';
 import { unstable_cache } from 'next/cache';
 import type pg from 'pg';
 import { configuredActivityBuffer } from './activityBuffer';
-import { createLiveActivityPool } from './createLiveActivityPool';
-import { domainLiveEventTypeEntries, liveEventCatalog } from './eventCatalog';
+import { EVENTS_PER_CATEGORY, readAzureDomain } from './azureDomainActivity';
+import { readAzureSystem } from './azureSystemActivity';
+import {
+    createLiveActivityPool,
+    recordLiveDatabaseAttempt,
+} from './createLiveActivityPool';
+import { domainLiveEventTypeEntries } from './eventCatalog';
+import { liveStorage } from './liveStorage';
+import { liveTables } from './liveTables';
+import { type LiveEventRow, toPublicEvent } from './publicEvent';
 import {
     HOUR_MS,
     LIVE_WINDOW_HOURS,
@@ -19,7 +26,6 @@ import {
     liveActivitySources,
 } from './types';
 
-const EVENTS_PER_CATEGORY = 96;
 const CACHE_SECONDS = 30;
 
 type DomainEventRow = {
@@ -34,14 +40,6 @@ type SystemEventRow = {
     type: string;
     occurred_at: Date;
     event_count: number;
-};
-
-type LiveEventRow = {
-    id: string;
-    source: LiveActivitySource;
-    type: string;
-    occurredAt: Date;
-    eventCount: number;
 };
 
 let pool: pg.Pool | undefined;
@@ -90,57 +88,14 @@ function getPool() {
     return pool;
 }
 
-function publicEventId(row: LiveEventRow) {
-    return createHash('sha256')
-        .update(
-            `${row.source}:${row.id}:${row.type}:${row.occurredAt.toISOString()}`,
-        )
-        .digest('base64url')
-        .slice(0, 12);
-}
-
-function visualValue(row: LiveEventRow, divisor: number) {
-    const hash = createHash('sha256')
-        .update(`${row.source}:${row.id}`)
-        .digest();
-    return (hash[0] ?? 0) % divisor;
-}
-
-function visualIntensity(row: LiveEventRow) {
-    if (row.source === 'vercel') {
-        return Math.min(
-            3,
-            Math.max(1, Math.floor(Math.log10(row.eventCount)) + 1),
-        );
-    }
-
-    return visualValue(row, 3) + 1;
-}
-
-function toPublicEvent(row: LiveEventRow): LiveActivityEvent | null {
-    const definition = liveEventCatalog[row.type];
-    if (!definition || definition.source !== row.source) {
-        return null;
-    }
-
-    return {
-        id: publicEventId(row),
-        source: definition.source,
-        category: definition.category,
-        label: definition.label,
-        title: definition.title,
-        detail: definition.detail,
-        occurredAt: row.occurredAt.toISOString(),
-        lane: visualValue(row, 12),
-        intensity: visualIntensity(row),
-    };
-}
-
-async function queryDomainEvents(database: pg.Pool): Promise<LiveEventRow[]> {
+export async function queryDomainEvents(): Promise<LiveEventRow[]> {
+    const database = getPool();
+    if (!database) throw new Error('Missing live domain reader.');
     const sourceTypes = domainLiveEventTypeEntries.map((entry) => entry.type);
     const sourceCategories = domainLiveEventTypeEntries.map(
         (entry) => entry.category,
     );
+    recordLiveDatabaseAttempt('domain');
     const result = await database.query<DomainEventRow>(
         `
             with typed_events(type, category) as (
@@ -158,6 +113,7 @@ async function queryDomainEvents(database: pg.Pool): Promise<LiveEventRow[]> {
                 from events
                 inner join typed_events on typed_events.type = events.type
                 where events.created_at >= now() - ($1 * interval '1 hour')
+                    and events.created_at <= now()
             )
             select id, type, created_at
             from ranked_events
@@ -195,6 +151,7 @@ function configuredSystemSources(): Array<'vercel' | 'github'> {
 }
 
 async function querySystemEvents(database: pg.Pool): Promise<LiveEventRow[]> {
+    recordLiveDatabaseAttempt('system');
     const result = await database.query<SystemEventRow>(
         `
             select id, source, type, occurred_at, event_count
@@ -202,6 +159,7 @@ async function querySystemEvents(database: pg.Pool): Promise<LiveEventRow[]> {
                 select id, source, type, occurred_at, event_count
                 from status_live_events
                 where occurred_at >= now() - ($1 * interval '1 hour')
+                    and occurred_at <= now()
                 order by occurred_at desc, id desc
                 limit $2
             ) as recent_system_events
@@ -239,7 +197,7 @@ async function queryLiveActivitySnapshot(): Promise<LiveActivitySnapshot> {
     }
 
     const [domainResult, systemResult] = await Promise.allSettled([
-        queryDomainEvents(database),
+        queryDomainEvents(),
         querySystemEvents(database),
     ]);
     const connectedSources: LiveActivitySource[] = [];
@@ -362,10 +320,37 @@ const getRecentActivity = unstable_cache(
     { revalidate: CACHE_SECONDS },
 );
 
-async function getBufferedSnapshot() {
+const getAzureCheckpoint = unstable_cache(
+    async () => {
+        const { system, domain } = liveTables('reader');
+        const now = Date.now();
+        const [snapshot, pulses] = await Promise.allSettled([
+            readAzureDomain(domain, now),
+            readAzureSystem(system, now),
+        ]);
+        const sources: LiveActivitySource[] = [];
+        const events: LiveActivityEvent[] = [];
+        if (snapshot.status === 'fulfilled') {
+            sources.push('gredice');
+            events.push(...snapshot.value);
+        } else reportSourceFailure('gredice', snapshot.reason);
+        if (pulses.status === 'fulfilled') {
+            sources.push(...configuredSystemSources());
+            for (const pulse of pulses.value) {
+                const event = toPublicEvent(pulse);
+                if (event) events.push(event);
+            }
+        } else reportSourceFailure('vercel', pulses.reason);
+        return buildSnapshot(sources, events);
+    },
+    ['status-live-azure-v1'],
+    { revalidate: CACHE_SECONDS },
+);
+
+async function getBufferedSnapshot(azure: boolean) {
     const now = Date.now();
     const [checkpoint, recent] = await Promise.allSettled([
-        getActivityCheckpoint(),
+        azure ? getAzureCheckpoint() : getActivityCheckpoint(),
         getRecentActivity(),
     ]);
     if (checkpoint.status === 'rejected')
@@ -389,7 +374,12 @@ const getCachedLiveActivitySnapshot = unstable_cache(
 );
 
 export async function getLiveActivitySnapshot() {
-    return process.env.GREDICE_LIVE_INGEST_MODE?.trim() === 'buffered'
-        ? getBufferedSnapshot()
-        : getCachedLiveActivitySnapshot();
+    try {
+        const storage = liveStorage();
+        return storage.buffered
+            ? getBufferedSnapshot(storage.readAzure)
+            : getCachedLiveActivitySnapshot();
+    } catch {
+        return unavailableSnapshot();
+    }
 }

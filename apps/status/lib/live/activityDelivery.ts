@@ -68,6 +68,12 @@ export function activityDelivery(
     };
 }
 
+export function deliveryChunkId(parentId: string, index: number) {
+    return createHash('sha256')
+        .update(`${parentId}:buffer-part:${index}`)
+        .digest('base64url');
+}
+
 /** Stable partitions let a signed large delivery retry after partial admission. */
 export function activityDeliveryChunks(
     source: SystemActivityInput['source'],
@@ -90,9 +96,7 @@ export function activityDeliveryChunks(
         events: [],
     };
     const finish = () => {
-        current.id = createHash('sha256')
-            .update(`${delivery.id}:buffer-part:${chunks.length}`)
-            .digest('base64url');
+        current.id = deliveryChunkId(delivery.id, chunks.length);
         decodeActivityDelivery(JSON.stringify(current));
         chunks.push(current);
         current = {

@@ -29,7 +29,19 @@ if cursor then
         return redis.error_reply('Activity admission cursor is out of order')
     end
 end
+-- The optional last key and argument identify the alternate Vercel signature form.
+if ARGV[8] and (redis.call('HEXISTS', KEYS[1], ARGV[8]) == 1 or redis.call('EXISTS', KEYS[#KEYS]) == 1) then
+    remember()
+    return 'duplicate'
+end
 if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 1 then
+    remember()
+    return 'duplicate'
+end
+-- Pending is checked first. A remaining view marker after ACK also covers
+-- a replay first committed by the other store during a rolling cutover.
+local offset = cursor and 3 or 2
+if #KEYS > offset and redis.call('EXISTS', KEYS[offset+1]) == 1 then
     remember()
     return 'duplicate'
 end
@@ -47,7 +59,6 @@ end
 remember()
 -- Only the public projection expires. Keep its replay marker through the
 -- delivery replay horizon: GitHub assigns a new receipt minute on redelivery.
-local offset = cursor and 3 or 2
 if #KEYS > offset and redis.call('SET', KEYS[offset+1], '1', 'NX', 'EX', 604800) then
     for index, group in ipairs(cjson.decode(ARGV[7])) do
         local counts = KEYS[offset+1+index]
@@ -152,7 +163,7 @@ export function createActivityBuffer(
     }
 
     return {
-        async enqueue(delivery: ActivityDelivery) {
+        async enqueue(delivery: ActivityDelivery, alternateId?: string) {
             const raw = JSON.stringify(delivery);
             // Enforce both byte and semantic bounds before the durable write.
             decodeActivityDelivery(raw);
@@ -165,12 +176,15 @@ export function createActivityBuffer(
                 admissionKeys.push(
                     `${credentials.prefix}:admission:${delivery.admission.parentId}`,
                 );
-            if (groups.length)
-                admissionKeys.push(
-                    `${credentials.prefix}:live-seen:${delivery.id}`,
-                );
+            admissionKeys.push(
+                `${credentials.prefix}:live-seen:${delivery.id}`,
+            );
             for (const { hour } of groups)
                 admissionKeys.push(`${credentials.prefix}:live:${hour}`);
+            if (alternateId)
+                admissionKeys.push(
+                    `${credentials.prefix}:live-seen:${alternateId}`,
+                );
             const result = await evaluate(
                 enqueueActivityScript,
                 admissionKeys,
@@ -182,6 +196,7 @@ export function createActivityBuffer(
                     MAX_PENDING_AGE_MS,
                     delivery.admission?.index ?? -1,
                     JSON.stringify(groups),
+                    ...(alternateId ? [alternateId] : []),
                 ],
             );
             if (result === 'buffered' || result === 'duplicate') return result;

@@ -1,11 +1,6 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
-import type {
-    BufferGeometry,
-    ColorRepresentation,
-    Mesh,
-    Vector3Tuple,
-} from 'three';
+import type { BufferGeometry, ColorRepresentation, Mesh } from 'three';
 import {
     Color,
     ShaderMaterial,
@@ -50,10 +45,6 @@ export const snowCoverColor = new Color(
     seasonalRoles.snow.albedo,
 ).multiplyScalar(weatherSnowSunlitGain);
 const defaultColor = snowCoverColor;
-const fallbackBounds = {
-    min: [-0.5, -0.5, -0.5] as Vector3Tuple,
-    max: [0.5, 0.5, 0.5] as Vector3Tuple,
-};
 
 export type SnowMaterialOptions = {
     bakedTileSpace?: boolean;
@@ -67,10 +58,6 @@ export type SnowMaterialOptions = {
     noiseAmplitude?: number;
     noiseInfluence?: number;
     color?: string | number | Color;
-    bounds?: {
-        min: Vector3Tuple;
-        max: Vector3Tuple;
-    };
     overrideSnow?: number;
     /**
      * Cover every face whose world normal's up component is in this range
@@ -155,7 +142,6 @@ export function useSnowMaterial({
     noiseAmplitude = 0.35,
     noiseInfluence = 0.15,
     color,
-    bounds,
     overrideSnow,
     slopeRange,
     settleCm,
@@ -169,7 +155,6 @@ export function useSnowMaterial({
     const localSnowCoverUniforms = useLocalSnowCoverUniforms();
     const colorKey = resolveColorKey(color);
     const snowColor = useMemo(() => new Color(colorKey), [colorKey]);
-    const resolvedBounds = bounds ?? fallbackBounds;
     const slopeRangeFrom = slopeRange?.[0] ?? 0;
     const slopeRangeTo = slopeRange?.[1] ?? 1;
     const slopeRangeEnabled = slopeRange ? 1 : 0;
@@ -189,12 +174,6 @@ export function useSnowMaterial({
             uSnowColor: { value: snowColor.clone() },
             uNoiseInfluence: { value: noiseInfluence },
             uSnowBlend: { value: 1 },
-            uBoundsMin: {
-                value: new Vector3(...resolvedBounds.min),
-            },
-            uBoundsMax: {
-                value: new Vector3(...resolvedBounds.max),
-            },
             uSlopeRange: {
                 value: new Vector3(
                     slopeRangeFrom,
@@ -236,9 +215,6 @@ export function useSnowMaterial({
         mat.uniforms.uSnowAmount = snowAmountUniform;
         // The scene's local snow cover, shared like the amount: no copies.
         Object.assign(mat.uniforms, localSnowCoverUniforms);
-        mat.polygonOffset = true;
-        mat.polygonOffsetFactor = 1; // push towards camera
-        mat.polygonOffsetUnits = 1;
         return mat;
     }, [
         bakedTileSpace,
@@ -254,8 +230,6 @@ export function useSnowMaterial({
         slopeExponent,
         snowColor,
         snowAmountUniform,
-        resolvedBounds.max,
-        resolvedBounds.min,
         slopeRangeEnabled,
         slopeRangeFrom,
         slopeRangeTo,
@@ -266,12 +240,6 @@ export function useSnowMaterial({
     useEffect(() => {
         material.uniforms.uSnowColor.value.copy(snowColor);
     }, [material, snowColor]);
-
-    useEffect(() => {
-        const targetBounds = bounds ?? fallbackBounds;
-        material.uniforms.uBoundsMin.value.set(...targetBounds.min);
-        material.uniforms.uBoundsMax.value.set(...targetBounds.max);
-    }, [bounds, material]);
 
     useEffect(() => {
         material.uniforms.uSnowWeather.value = weatherSnow ? 1 : 0;
@@ -352,22 +320,8 @@ function SnowOverlayMesh({
         [geometry, hiddenTerrainSides, options.terrainOverlay],
     );
     useAutumnPropWindOverlayGeometry(overlayGeometry);
-    const bounds = useMemo(() => {
-        if (!overlayGeometry.boundingBox) {
-            overlayGeometry.computeBoundingBox();
-        }
-        const box = overlayGeometry.boundingBox;
-        if (!box) {
-            return fallbackBounds;
-        }
-        return {
-            min: [box.min.x, box.min.y, box.min.z] as Vector3Tuple,
-            max: [box.max.x, box.max.y, box.max.z] as Vector3Tuple,
-        };
-    }, [overlayGeometry]);
     const material = useSnowMaterial({
         ...options,
-        bounds: options.bounds ?? bounds,
         overrideSnow: overrideSnow,
     });
     return (

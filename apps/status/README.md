@@ -10,6 +10,10 @@ The status page and `/api/status` require all six observations for an all-operat
 STATUS_AZURE_TENANT_ID=
 STATUS_AZURE_READER_ID=
 STATUS_AZURE_WRITER_ID=
+STATUS_LIVE_AZURE_READER_ID=
+STATUS_LIVE_AZURE_WRITER_ID=
+STATUS_LIVE_AZURE_CHECKPOINT_ID=
+GREDICE_LIVE_STORAGE=postgres
 GREDICE_LIVE_DATABASE_URL=
 GREDICE_LIVE_INGEST_DATABASE_URL=
 GREDICE_LIVE_VERCEL_DRAIN_SECRET=
@@ -21,20 +25,21 @@ GREDICE_LIVE_BUFFER_PREFIX=status-live
 CRON_SECRET=
 ```
 
-`GREDICE_LIVE_DATABASE_URL` is a read-only PostgreSQL connection used by
-`/live` and `/api/live`. Its database role must only have column-level `SELECT`
-access to `events.id`, `events.type`, and `events.created_at`, plus `SELECT` on
-`status_live_events`. The public feed maps allowlisted Gredice, Vercel, and
+`GREDICE_LIVE_DATABASE_URL` is a read-only PostgreSQL connection. Give it
+column-level `SELECT` on `events.id`, `events.type` and `events.created_at`.
+Only the `postgres` and `mirror` read paths also need `SELECT` on
+`status_live_events`. See the [Azure rollout](#azure-live-activity-rollout)
+before changing these grants. The public feed maps allowlisted Gredice, Vercel, and
 GitHub event types to privacy-safe Croatian descriptions. It never reads domain
 event payloads or aggregate identifiers, and it never stores or renders Vercel
 log text, request paths, hostnames, commit messages, branch names, repository
 metadata, or actor details.
 
-`GREDICE_LIVE_INGEST_DATABASE_URL` is a separate integration connection. Its
-role is limited to idempotent writes and retention cleanup in
+`GREDICE_LIVE_INGEST_DATABASE_URL` is a separate integration connection
+used only while writing to PostgreSQL. Its role is limited to idempotent writes and retention cleanup in
 `status_live_events` and `status_live_ingest_deliveries`. Vercel log batches and GitHub webhook
 deliveries are reduced to allowlisted source/type/minute/count pulses before
-storage. PostgreSQL delivery markers prevent retry/replay double counting. Raw bodies are discarded
+storage. Each store deduplicates hashed delivery IDs. Raw bodies are discarded
 after HMAC verification. `GREDICE_LIVE_VERCEL_DRAIN_SECRET` verifies
 `x-vercel-signature` with HMAC-SHA1, and
 `GREDICE_LIVE_GITHUB_WEBHOOK_SECRET` verifies `x-hub-signature-256` with
@@ -176,9 +181,10 @@ A fast burst can still fill the buffer between checks. New deliveries then get
 
 Each worker reads up to 50 oldest deliveries per batch, starts no more than 40
 batches (2,000 records) and checks its 40-second time budget before each batch.
-Empty or leased queues return before opening Postgres. A 60-second lease
-coordinates workers. A single transaction commits new delivery markers and
-updates the corresponding source/type/minute buckets, with counts capped at the
+Empty or leased queues return before opening Postgres or exchanging an Azure
+token. A 60-second lease coordinates workers. In PostgreSQL, a single transaction
+commits new delivery markers and updates the corresponding source/type/minute
+buckets, with counts capped at the
 PostgreSQL integer maximum. An ambiguous commit or a failed Redis ACK leaves
 the deliveries eligible for replay. PostgreSQL deduplicates them for seven days
 after persistence. The hourly retention statement removes at most 10,000 rows
@@ -186,19 +192,38 @@ per table and keeps 24 hours of event buckets and seven days of delivery markers
 
 Buffered admission also updates Redis counts for recent allowlisted type/minute
 buckets. Separate seven-day delivery markers prevent a retry from adding the
-same pulse to the public view after a successful flush. Both the counts and the
-public view use the same event identities as PostgreSQL. At most four UTC hour
+same pulse to the public view after a successful flush. Once a record has
+left pending storage, the same marker also skips requeueing across a store
+change. The ACK refreshes the marker for seven days. Buffered Vercel intake
+keeps the original header hash for compatibility with older handlers. It
+also checks the alternate delivery or chunk ID with the optional `sha1=`
+prefix added or removed. Redis, PostgreSQL and
+Azure use the same bucket identities. At most four UTC hour
 hashes cover the rolling three-hour feed. Each hash expires once its newest
 minute is outside the feed. Acknowledged pending work has its own durable keys.
 
-The live page keeps its 30-second polling interval. The server combines recent
-Redis buckets with an hourly read of durable history and domain events, matches
-identical buckets, and drops expired events. The retention schedule warms the
+The live page keeps its 30-second polling interval. In `postgres` and `mirror`
+the server combines recent Redis buckets with an hourly read of durable history
+and domain events, matches identical buckets, and drops expired events. The retention schedule warms the
 hourly read. An empty cache can also be populated by the first reader in that
 UTC hour. System pulses become visible within polling and cache delays. New
 domain events become visible after the next hourly read. A Redis outage leaves
 the last database checkpoint available. Direct mode keeps the existing
 PostgreSQL-backed 30-second snapshot.
+
+### Live database attribution
+
+For a short capture only, set `STATUS_LIVE_DB_ATTRIBUTION=1` and group
+`status.live.database` log lines by the Vercel request path and UTC minute.
+Each line contains just the operation. A PostgreSQL snapshot cache miss
+emits `domain` and `system`. The Azure checkpoint emits only `domain` when
+it reads events. Public Azure snapshots emit neither. A `direct` or `batch` marks a
+nonempty persistence attempt, including replays. A `retention` marks cleanup.
+Count `batch` on the pressure route separately from hourly flushes. Empty,
+leased and deferred queues emit no persistence attempt. Compare off-hour
+snapshots on public routes with hourly warming and deployment timing.
+An attempt can fail or share an already running database. Check actual
+suspensions separately. Disable the flag after the capture.
 
 ### Cost and acceptance
 
@@ -211,20 +236,20 @@ flushes or a backlog exceeding one checkpoint interval. Compare a matched
 replays and feed freshness. The schedules allow 72 routine checkpoint windows
 in 72 hours. High traffic can trigger additional flushes between those windows.
 
-Rollout: land validated code, configure Redis URL/token and `CRON_SECRET`, and
-check Redis connectivity/queue contents. In direct mode, an authenticated flush
+For the initial PostgreSQL buffer rollout, configure the Redis URL, token and
+`CRON_SECRET`. Check connectivity and queue contents. In direct mode, an authenticated flush
 returns `disabled`. Set `GREDICE_LIVE_INGEST_MODE=buffered`, redeploy the merge SHA,
 and verify an authenticated empty flush. Check signed ingestion, successful persistence,
 duplicate replay, queue age/depth, and the live page. Compare a matched 72-hour
 window of provider command costs, Postgres writes/retention/compute wakeups, and
 visualization latency before accepting the cost target in #5084/#5089.
 
-Rollback: stop incoming deliveries at the source, flush existing pending work,
-confirm both queue structures are empty, then switch to direct mode and redeploy
-before resuming sources. Never turn off the worker with acknowledged work still
+To leave buffered mode after returning to `postgres`, stop incoming deliveries
+at the source and flush existing pending work. Confirm both queue structures
+are empty, switch to direct mode and redeploy before resuming sources. Never turn off the worker with acknowledged work still
 pending; direct mode alone does not drain it.
 
-Validation: `pnpm --filter status test:node`, `pnpm typecheck --filter status`,
+Run `pnpm --filter status test:node`, `pnpm typecheck --filter status`,
 `pnpm --filter status test:buffer` (disposable Redis), and
 `pnpm --filter status test:disconnect` (disposable PostgreSQL). The latter also
 checks 50-delivery bulk coalescing, mixed replay, integer saturation, and bounded
@@ -233,4 +258,126 @@ remove their local Docker containers afterward.
 
 Large signed source batches are split into deterministic records within both the 16 KiB and 128-event limits. Buffer capacity counts these records. A partial admission returns 503; retrying the same provider delivery resumes its remaining records, while admitted or already persisted chunk IDs deduplicate. No raw identifiers are stored.
 
-Oversized batches additionally retain a hashed parent admission cursor for seven days. The cursor advances atomically with durable admission; it survives successful PG commit/Redis ACK. A retry therefore skips a flushed prefix and can admit its suffix with only partial queue headroom. Cursor expiry matches the PG replay horizon. The cursor count is bounded by admitted parent deliveries in that horizon, including initially pending work. Each new oversized chunk uses one GET and one SET for its cursor.
+Oversized batches additionally retain a hashed parent admission cursor for seven days. The cursor advances atomically with durable admission; it survives durable commit and Redis ACK. A retry therefore skips a flushed prefix and can admit its suffix with only partial queue headroom. Cursor expiry matches the delivery replay horizon. The cursor count is bounded by admitted parent deliveries in that horizon, including initially pending work. Each new oversized chunk uses one GET and one SET for its cursor.
+
+## Azure live activity rollout
+
+The default remains `GREDICE_LIVE_STORAGE=postgres`. Other stages require
+`GREDICE_LIVE_INGEST_MODE=buffered`, the existing persistent Redis v1 namespace,
+both integration secrets and `CRON_SECRET`. Unknown stages and incompatible
+modes fail closed. Keep direct PostgreSQL ingestion disabled throughout the
+migration. Neither public route triggers a checkpoint in the Azure read stages.
+
+| Storage stage | System stores required before Redis ACK | Public history alongside Redis | Domain checkpoint                     |
+| ------------- | --------------------------------------- | ------------------------------ | ------------------------------------- |
+| `postgres`    | PostgreSQL                              | PostgreSQL                     | Existing hourly cache                 |
+| `mirror`      | PostgreSQL then Azure                   | PostgreSQL                     | Existing cache plus Azure publication |
+| `verify`      | PostgreSQL then Azure                   | Azure                          | Azure publication                     |
+| `azure`       | Azure                                   | Azure                          | Azure publication                     |
+
+### Data and recovery
+
+[Status live Terraform](../../infra/azure/status-live.tf) adds two tables in
+`gredicestatus`. It reuses the production Status project OIDC subject and
+`STATUS_AZURE_TENANT_ID`. Provision the following **client IDs** only in production.
+The identities share the production project trust boundary. Keep account keys,
+Terraform state access and the availability identities out of this path.
+
+| Variable                          | Managed identity                 | Table grant                              |
+| --------------------------------- | -------------------------------- | ---------------------------------------- |
+| `STATUS_LIVE_AZURE_READER_ID`     | `gredice-status-live-reader`     | Data Reader on both live tables          |
+| `STATUS_LIVE_AZURE_WRITER_ID`     | `gredice-status-live-writer`     | Data Contributor on `LiveSystemActivity` |
+| `STATUS_LIVE_AZURE_CHECKPOINT_ID` | `gredice-status-live-checkpoint` | Data Contributor on `LiveDomainActivity` |
+
+**System activity.** Each [Azure entity group transaction](https://learn.microsoft.com/en-us/rest/api/storageservices/performing-entity-group-transactions)
+uses the `system` partition. It inserts up to 50 hashed delivery keys, a
+time-ordered expiry index for exactly those keys, and at most 25 UTC hour
+rows of minute counts across the last 24 hours. Updates require the observed
+ETag. A collision rolls back the batch. The worker reloads conflicting keys,
+recomputes counts and tries at most four times within a 12-second batch budget.
+Future pulses and pulses outside history contribute no counts. A lost commit
+response, one-sided mirror write or failed ACK leaves the immutable delivery
+retryable. A duplicate in PostgreSQL still proceeds to Azure in dual-write
+stages. Keep the queue intact during recovery.
+
+Hourly retention deletes up to 48 fully expired hour rows and 200 expired
+batch indexes (at most 10,000 delivery markers) per pass. The oldest partial
+hour is kept until its last minute expires. Each seven-day index and its
+markers are removed together. Investigate `bounded: true` and repeat the
+authenticated run if cleanup falls behind. Neither retention nor flushing
+touches the transactional `events` table in Azure mode.
+
+**Domain activity.** The hourly `live-checkpoint` schedule calls
+`GET /api/live/checkpoint` at minute zero, alongside existing API maintenance.
+All live jobs require the `CRON_SECRET` bearer token. A claim for the UTC
+hour precedes any SQL. A healthy hour performs **one read of PostgreSQL**
+even when the domain window is empty. The Redis system queue cannot establish
+whether domain activity occurred. The query selects only the three permitted
+columns for allowlisted types over the last three hours, newest 96 per category.
+PostgreSQL remains authoritative. Azure receives only the short public ID,
+type, timestamp, lane and intensity. Text is rebuilt from the local catalog.
+
+An ETag-conditional replace publishes all pages in a single row, including a
+valid empty snapshot. Duplicate runs return `busy` or `complete` without SQL.
+On a failed run, retry after 90 seconds to reclaim the hour. A recovery attempt
+can repeat that read. A later hourly run rechecks the entire rolling window.
+Each pass removes up to 24 older checkpoints outside the four relevant UTC hours.
+Check scheduled receipts for `published`, event counts and repeated failures.
+
+Both `/live` and `/api/live` use the newest complete snapshot and up to four
+Azure system hours, cached for 30 seconds. They merge the Redis view by public
+bucket ID, exclude future and expired data and cap system events at 384.
+A missed publication leaves the preceding snapshot usable within the window.
+During outages the feed serves surviving sources or reports unavailable.
+There is no SQL fallback on a cold public cache or provider failure.
+
+### Activation and rollback
+
+1. Review the [Azure plan](../../infra/README.md#local-workflow) separately.
+   Confirm the two live tables, three identities, three federations and four
+   table grants, with no change to `ServiceObservations`, alerts or probe access.
+   Apply only after approval. Verify production OIDC and grants after propagation.
+2. Deploy the compatibility code in `postgres` with buffering enabled. Check the
+   existing v1 queue, cursor and ACK markers, pressure, flush and retention.
+   The new schedule must return `disabled`. Confirm old direct writers have
+   stopped and old buffer workers have released their leases. Drain pre-upgrade
+   pending work with the existing worker. Never delete or rename queue keys.
+3. Set `mirror` and redeploy. Verify both signed sources, backlog recovery,
+   duplicate replay, domain publication and retention in both stores. Allow
+   **seven full days after the last PostgreSQL-only worker** for existing
+   history and replay markers to age out while new deliveries populate Azure.
+   Restart this interval if a PostgreSQL-only worker runs again. This avoids
+   copying old payloads or changing the database schema. Compare matching
+   completed minutes, source totals and allowlisted domain events at the same
+   cutoff. Resolve any mismatch or backlog before proceeding.
+4. Set `verify` and redeploy. Check the actual public page and JSON, a fresh
+   domain hour, signed deliveries and duplicate suppression with both writers
+   active. Check production schedule paths, active state and receipts. Keep
+   previews isolated. Roll back to `mirror` while both stores are current.
+5. After verification, set `azure` and redeploy. Confirm the last dual writer
+   has stopped. Remove the ingest URL and narrow the reader to the three
+   domain columns. Keep rollback credentials recoverable outside the deployment.
+   Legacy rows stop aging out automatically. After the replay window, arrange
+   a separate approved cleanup using the existing bounded `activityRetentionSql`
+   until both legacy tables report zero expired rows. Keep the tables and
+   transactional domain records intact.
+6. To reverse after Azure-only writes, restore the restricted PostgreSQL grants
+   and connection settings, return to `verify` and warm PostgreSQL for the
+   same full replay window after the final Azure-only worker. Compare both
+   stores before returning through `mirror` to `postgres`. During an Azure
+   outage, preserve pending work and the Redis view. Switching straight to a
+   stale database loses coverage. Recover the store or reconcile the gap first.
+
+Run `pnpm --filter status test:azure` for disposable Azurite, PostgreSQL and
+Redis integration checks. They use local credentials and no provider endpoints.
+The route fixture bypasses Next caching and counts application pool acquisitions
+across pressure, lost ACKs, public polling, retention and repeated checkpoints.
+The Azure-stage domain reader has no payload or system-table grants.
+
+For [#5105](https://github.com/gredice/gredice/issues/5105), compare settled,
+traffic-matched 72-hour windows after the last dual writer. Record SQL counts,
+primary suspension, Neon CU-hours and transfer, Vercel invocations, Azure
+operations, Redis commands, backlog, 503s, retries and freshness. The December
+12–14 UTC project baseline of 17.90 CU-hours and about 33 minutes suspended
+includes other workloads and probes. A reduction in Status queries alone
+cannot establish autosuspend or billing savings.

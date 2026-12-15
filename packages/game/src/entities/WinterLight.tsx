@@ -26,7 +26,7 @@ import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { EntityPreviewContext } from './helpers/EntityPreviewContext';
 import { GardenNightLight } from './helpers/GardenNightLight';
-import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import {
     createSharedTerrainRimResources,
@@ -193,7 +193,7 @@ function WinterLamp({
     const { nodes } = usePlantModel(name);
     const glow = nodes[`${name}_Glow`];
     const height = useStackHeight(stack, block);
-    const [turn] = useAnimatedEntityRotation(rotation);
+    const yaw = useAnimatedEntityYaw(rotation);
     const disabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
@@ -202,7 +202,7 @@ function WinterLamp({
         <animated.group
             name={lightKey}
             position={stack.position.clone().setY(height)}
-            rotation-y={turn?.to((_, y) => y)}
+            rotation-y={yaw}
         >
             {getWinterPropParts(name, nodes).map(({ node, snow }) => (
                 <WeatheredEntityPart

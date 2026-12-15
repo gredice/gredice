@@ -4,12 +4,12 @@ import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DirectoryContributors } from '../../../components/community-edits/DirectoryContributors';
 import { PageContributors } from '../../../components/community-edits/PageContributors';
 import { RelatedFaq } from '../../../components/faq/RelatedFaq';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../../components/shared/seo/StructuredDataScript';
-import { getEntityContributors } from '../../../lib/community/getEntityContributors';
 import { getOperationsData } from '../../../lib/plants/getOperationsData';
 import { getPlantsData } from '../../../lib/plants/getPlantsData';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
@@ -31,15 +31,20 @@ import { getPlantSowingOffer } from './plantSowingOfferData';
 import { SowingAttributeCards } from './SowingAttributeCards';
 import { WateringAttributeCards } from './WateringAttributeCards';
 
-// Contributor names and avatars can change outside the directory editor.
-export const dynamic = 'force-dynamic';
+export const revalidate = 86400;
+
+// Generate only visited aliases. Directory edits invalidate the whole route pattern.
+export function generateStaticParams() {
+    return [];
+}
+
 export async function generateMetadata(
     props: PageProps<'/biljke/[alias]'>,
 ): Promise<Metadata> {
     const { alias: aliasUnescaped } = await props.params;
     const alias = aliasUnescaped ? decodeRouteParam(aliasUnescaped) : null;
     const plant = (await getPlantsData())?.find((plant) =>
-        matchesPageAlias(plant.information.name, alias),
+        matchesPageAlias(plant.information.name, alias, plant.slug),
     );
     if (!plant) {
         notFound();
@@ -62,16 +67,13 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
     }
 
     const plant = (await getPlantsData())?.find((plant) =>
-        matchesPageAlias(plant.information.name, alias),
+        matchesPageAlias(plant.information.name, alias, plant.slug),
     );
     if (!plant) {
         notFound();
     }
 
-    const [operations, contributors] = await Promise.all([
-        getOperationsData(),
-        getEntityContributors(plant.id),
-    ]);
+    const operations = await getOperationsData();
     const informationSections = getPlantInforationSections(
         plant,
         undefined,
@@ -107,7 +109,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
         }
     };
 
-    return (
+    const content = (
         <div className="py-8">
             <StructuredDataScript
                 data={
@@ -164,7 +166,6 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                     operations={operations}
                     plant={plant}
                     sowingOffer={sowingOffer}
-                    overviewContributors={contributors.sections.overview}
                     overviewEditTarget={{
                         entityTypeName: 'plant',
                         entityId: plant.id,
@@ -193,17 +194,10 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                             editPublicPath={plantPath}
                             editSectionKey={section.id}
                             editEntityName={plant.information.name}
-                            contributors={contributors.sections[section.id]}
                         />
                     ))}
-                <PlantTips
-                    contributors={contributors.sections['new-plant-tip']}
-                    plant={plant}
-                    publicPath={plantPath}
-                />
+                <PlantTips plant={plant} publicPath={plantPath} />
                 <PlantHealthSection
-                    diseaseContributors={contributors.sections['new-disease']}
-                    pestContributors={contributors.sections['new-pest']}
                     health={plant.health}
                     plantId={plant.id}
                     plantName={plant.information.name}
@@ -221,7 +215,6 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                 <PlantFurtherReading />
                 <RelatedFaq placement="plant" />
                 <PageContributors
-                    contributors={contributors}
                     edit={{
                         entityTypeName: 'plant',
                         entityId: plant.id,
@@ -248,5 +241,10 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                 plantName={plant.information.name}
             />
         </div>
+    );
+    return (
+        <DirectoryContributors entityTypeName="plant" entityId={plant.id}>
+            {content}
+        </DirectoryContributors>
     );
 }

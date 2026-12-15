@@ -1,5 +1,10 @@
+import { pruneAzureSystem } from '../../../../lib/live/azureSystemActivity';
 import { getActivityCheckpoint } from '../../../../lib/live/getLiveActivitySnapshot';
+import { liveStorage } from '../../../../lib/live/liveStorage';
+import { liveTables } from '../../../../lib/live/liveTables';
 import { pruneSystemActivity } from '../../../../lib/live/storeSystemActivity';
+
+export const maxDuration = 60;
 
 export async function GET(request: Request) {
     const secret = process.env.CRON_SECRET?.trim();
@@ -10,17 +15,23 @@ export async function GET(request: Request) {
     ) {
         return new Response('Unauthorized', { status: 401, headers });
     }
-    if (process.env.GREDICE_LIVE_INGEST_MODE?.trim() !== 'buffered') {
-        return Response.json({ status: 'disabled' }, { headers });
-    }
     try {
-        const [result] = await Promise.all([
-            pruneSystemActivity(),
-            getActivityCheckpoint(),
+        const storage = liveStorage();
+        if (!storage.buffered)
+            return Response.json({ status: 'disabled' }, { headers });
+        const [postgres, azure] = await Promise.all([
+            storage.writePostgres ? pruneSystemActivity() : null,
+            storage.writeAzure
+                ? pruneAzureSystem(liveTables('writer').system)
+                : null,
+            storage.readAzure ? null : getActivityCheckpoint(),
         ]);
-        return result
-            ? Response.json(result, { headers })
-            : new Response('Source unavailable', { status: 503, headers });
+        if (storage.writePostgres && !postgres)
+            return new Response('Source unavailable', { status: 503, headers });
+        return Response.json(
+            azure && postgres ? { azure, postgres } : (azure ?? postgres),
+            { headers },
+        );
     } catch {
         console.error('Unable to prune status activity history.');
         return new Response('Unable to prune activity', {

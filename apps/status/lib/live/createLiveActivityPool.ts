@@ -34,6 +34,7 @@ export function createLiveActivityPool(
     const pool = new pg.Pool({
         connectionString: url.toString(),
         max: 2,
+        ...(role === 'read' && { query_timeout: 20_000 }),
         idleTimeoutMillis: 10_000,
         connectionTimeoutMillis: 5_000,
     });
@@ -55,4 +56,17 @@ export function createLiveActivityPool(
         });
     });
     return pool;
+}
+
+// Vercel supplies the request path and time. Count attempts at the DB
+// boundary, so an idle pressure check or cache hit never looks like a wakeup.
+export function recordLiveDatabaseAttempt(
+    operation: 'domain' | 'system' | 'direct' | 'batch' | 'retention',
+) {
+    if (process.env.STATUS_LIVE_DB_ATTRIBUTION !== '1') return;
+    try {
+        console.info('status.live.database', { operation });
+    } catch {
+        // Diagnostics must not change delivery or snapshot semantics.
+    }
 }

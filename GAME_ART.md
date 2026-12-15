@@ -997,12 +997,16 @@ first target's fat teardrops.
   see-through and grows its thickness between about 2.9 and 3.5 cm
   (`snowCoverRules.settleThicknessFrom`), so tile joints draw no light lines
   and the ground snow takes over without a step. It settles on faces that
-  look up (normal from 0.22 to 0.62), keeps a light floor of 0.62 so it
+  look up (normal from 0.22 to 0.62: walls, trunks and cut ends stay bare),
+  keeps a light floor of 0.62 so it
   stays clean blue-white, folds over the terrain rim as a rounded lip on
   the rim geometry (never a band at a fixed world height) and shows no green
-  rim line. On a ramp or corner it folds down onto the toe the same way,
-  with no band or line along it. Crops keep most of their green (0.15 to
-  0.3 cover). A
+  rim line: a rim that full cover is not yet deep enough to fold over keeps
+  the dusting it had, on every kind of ground. On a ramp or corner it folds
+  down onto the toe the same way, with no band or line along it. Crops keep most of their green (0.15 to
+  0.3 cover), and flowers their colour: at most a see-through dusting of about
+  a third (`snowPresets.flower`). Mulch stays in sight through light snow and
+  is covered by about 8 cm. A
   canopy's lighter cap is covered completely, so no green crescent shows.
   About 14 small four-ray sparkles twinkle on full cover (2.6 s each).
   They hold no render lease. They twinkle only on frames another lease
@@ -1025,6 +1029,13 @@ first target's fat teardrops.
   (`contactShadowCubeSnowCrest`). Local cover is deeper toward its patch, so
   the 8×8 chunks it reaches keep their tiles; they still share their draw
   with the rest of the ground.
+- **Snow on a prop** is a thin shell over its model, drawn 0.004 units toward
+  the camera (`snowCoverRules.shellDepthBias`), never with a GPU depth offset:
+  that moves with the zoom, the pixel density and the GPU, and let snow break
+  through walls as hard-edged patches. Where a face takes no snow the shell is
+  not drawn. Where a snowy top ends, its slab shows a shaded side; where two
+  faces of one top meet, the snow runs on. Give parts that meet in one top the
+  same snow, so no step shows between them.
 - **Local cover**: the magic snow block keeps snow lying on its patch
   whatever the weather (`snow/localSnowCover.ts`). The cover is full over
   the patch (the bounding rectangle of the snow blocks joined to the magic
@@ -1286,6 +1297,10 @@ while the scene renders continuously (`useSceneContinuousRenderReader`).
 - Living things breathe at rest: 2% to 3.5% at about one cycle every four
   seconds, each with its own phase. Canopies, crops, flowers and animals
   qualify. Props do not.
+- An animal has several things to do, at least four of its own, and one
+  answer to a player who comes close. One without a house moves on after
+  each act; one with a house may stay in it. Two of a kind never move in
+  step.
 - Use `sceneSpring` and scene-time invalidation, and keep idle motion in the
   vertex shader for batched geometry. Never add a free-running frame loop.
 - Honour `prefers-reduced-motion` with an instant change or a fade.
@@ -1377,19 +1392,26 @@ afterwards: each must give a byte-identical GLB.
 - The eight winter animals (`WinterFox`, `WinterStoat`, `WinterRoeDeer`,
   `WinterReindeer`, `WinterRobin`, `WinterOwl`, `WinterWoodpecker`,
   `WinterPenguin`) have no clips: `entities/winterRig.ts` finds their nodes
-  by name and poses them. Every mesh node is a joint with its origin on its
+  by name and poses them, and `entities/winterActPoses.ts` adds what they do
+  between walks and flights (grazing, pouncing, preening). Those acts tip
+  the whole body on a carrier and turn the legs back against it, so feet
+  stay planted. Every mesh node is a joint with its origin on its
   pivot. `<Name>_Body` is the root; `_Head`, the legs (`_LegFL`, `_LegFR`,
   and `_LegBL`, `_LegBR` on the four walkers), `_WingL`, `_WingR` and
   `_Tail` are its children; `_EarL`, `_EarR`, `_EyeL` and `_EyeR` are the
   head's; each `_GlintL` or `_GlintR` is its eye's only child. The fox
   alone has `WinterFox_TailTip`, the white brush tip, as its tail's only
-  child, so the sleeping fox can tuck the tip under its chin. A blink
+  child, so the sleeping fox can tuck the tip under its chin. It curls
+  to whichever side faces the camera (`entities/winterFoxCurl.ts`). A blink
   squashes the eye nodes, the glints with them, and hides the glints while
   the eyes are shut. Each animal's module (`party_animals/winterfox.py` and
   so on) builds the whole rig in an empty file (`FROM_SCRATCH`);
   `party_animals/winter.py` holds the rig builder, the code poses
-  (`woodland_poses`, `bird_poses`: keep them in step with `winterRig.ts`)
-  and the checks. Three things in the game depend on the models and change
+  (`woodland_poses`, `stoat_poses`, `bird_poses`: keep them in step with
+  `winterRig.ts` and `winterActPoses.ts`) and the checks. Run the checks
+  after a new act: a joint that has only ever turned a little may open.
+  `playwright.winter-behaviours.config.ts` in `apps/garden` captures every
+  act at six moments. Three things in the game depend on the models and change
   with them: the stoat's white fur vertex colour, which
   `winterAnimalGeometry` swaps for brown outside winter; the three outline
   points `penguinSlide.ts` tips the penguin over; and the fox's nose and
@@ -1574,7 +1596,10 @@ picks the glints out by their vertex colour, holding them to 0.02 and every
 other head island to 0.03. `hedgehogModel.unit.ts` bounds each mesh's box
 turned with its node, so the crown tufts stand at most 26° either side of
 the top, with the ears just outside them, keeping the sniffing head inside
-0.25 wide.
+0.25 wide. Its clips are idle, walk and sniff; code poses the rest
+(`hedgehogActs.ts`). To roll up, the body turns its smooth front down to the
+ground, so spines come round to where the face was, and the head shrinks
+inside.
 
 ### Face kit
 

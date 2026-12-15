@@ -74,6 +74,8 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
         ).sort(),
         ['buffered', 'duplicate'],
     );
+    const normalized = activityDelivery('vercel', 'normalized', [event]);
+    assert.equal(await buffer.enqueue(normalized, first.id), 'duplicate');
     assert.equal(redis(['HLEN', 'test:pending']), 1);
     assert.equal(redis(['TTL', 'test:pending']), -1);
     const batch = await buffer.read('worker-1');
@@ -99,8 +101,8 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
     const [persistedPulse] = await buffer.recent(received);
     assert.equal(persistedPulse?.id, first.events[0]?.id);
     assert.equal(persistedPulse?.eventCount, 1);
-    // A replay after SQL commit and Redis ACK can be queued again. GitHub
-    // redeliveries even receive a new occurrence minute on intake.
+    // The ACK marker also fences cross-store replay through a cutover,
+    // even if intake assigns GitHub a new occurrence minute.
     const later = new Date(received + 3_600_000);
     const replay = activityDelivery(
         'vercel',
@@ -108,10 +110,10 @@ test('durable buffer scripts preserve concurrent replay, capacity, age, and work
         [{ ...event, occurredAt: later }],
         later,
     );
-    assert.equal(await buffer.enqueue(replay), 'buffered');
+    assert.equal(await buffer.enqueue(replay), 'duplicate');
+    assert.equal(await buffer.enqueue(normalized, first.id), 'duplicate');
     assert.deepEqual(await buffer.recent(later.getTime()), [persistedPulse]);
-    await buffer.read('worker-2');
-    await buffer.acknowledge('worker-2', [first.id]);
+    assert.equal((await buffer.read('worker-2')).status, 'empty');
     await buffer.release('worker-2');
     const distinct = activityDelivery('vercel', 'separate-delivery', [event]);
     await buffer.enqueue(distinct);

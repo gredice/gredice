@@ -196,7 +196,7 @@ test('admin account list filters inclusively and returns only displayed fields f
         { accountId: boundaryId, userId: secondId, createdAt: from },
     ]);
 
-    const ids = new Set([beforeId, boundaryId, emptyId]);
+    const ids = new Set<string>([beforeId, boundaryId, emptyId]);
     const rows = (await getAdminAccountList(from)).filter(({ id }) =>
         ids.has(id),
     );

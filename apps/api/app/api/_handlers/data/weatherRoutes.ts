@@ -22,6 +22,7 @@ import {
 } from '../../../../lib/http/pagination';
 import {
     alertSortKey,
+    configuredRegionCode,
     filterWeatherAlertsForFarm,
     getDhmzWeatherAlerts,
     resolveWeatherAlertRegionCode,
@@ -219,7 +220,9 @@ const app = {
         async (context) => {
             const { farmId, cursor, limit } = context.req.valid('query');
             const [farm, source] = await Promise.all([
-                getWeatherForecastFarm(farmId),
+                configuredRegionCode()
+                    ? undefined
+                    : getWeatherForecastFarm(farmId),
                 getDhmzWeatherAlerts(),
             ]);
             const alerts = filterWeatherAlertsForFarm(source.alerts, farm);
