@@ -8,6 +8,7 @@ import {
     updateSocialPostStatus,
 } from '../src/repositories/socialPostsRepo';
 import {
+    type EmailStatus,
     emailMessages,
     notificationDeliveryAttempts,
     notifications,
@@ -132,7 +133,12 @@ test('outbox due projections safely validate metadata timestamps and retain miss
     const now = new Date('2026-10-02T12:00:00.000Z');
     const queuedAt = new Date(now.getTime() - 3_600_000);
     const updatedAt = new Date(now.getTime() - 120_000);
-    const cases = [
+    const cases: {
+        field: string;
+        status: EmailStatus;
+        providerStatus: string | null;
+        fallback: Date;
+    }[] = [
         {
             field: 'nextAttemptAt',
             status: 'queued',

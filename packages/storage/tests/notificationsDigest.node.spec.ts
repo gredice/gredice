@@ -23,7 +23,7 @@ test('batches direct and shared digest notifications per eligible recipient', as
         { length: 5 },
         () => randomUUID(),
     );
-    const userIds = [first, second, optedOut, elsewhere, noAccount];
+    const userIds: string[] = [first, second, optedOut, elsewhere, noAccount];
     const shared = randomUUID();
     const other = randomUUID();
     await db.insert(users).values(

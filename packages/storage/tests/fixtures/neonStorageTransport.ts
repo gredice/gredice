@@ -173,7 +173,16 @@ test('real WebSocket transport distinguishes pool teardown from failures', async
             const clients = await Promise.all(
                 Array.from({ length: 7 }, () => pool.connect()),
             );
-            const ended = clients.map((client) => once(client, 'end'));
+            const ended = clients.map(
+                (client) =>
+                    new Promise<void>((resolve, reject) => {
+                        client.once('error', reject);
+                        client.once('end', () => {
+                            client.off('error', reject);
+                            resolve();
+                        });
+                    }),
+            );
             for (const client of clients) client.release();
             await Promise.all(ended);
             assert.equal(terminations - initialTerminations, 7);
@@ -187,7 +196,9 @@ test('real WebSocket transport distinguishes pool teardown from failures', async
         'unexpected idle peer loss still produces sanitized diagnostics',
         async () => {
             const client = await pool.connect();
-            const error = once(pool, 'error');
+            const error = new Promise<void>((resolve) =>
+                pool.once('error', resolve),
+            );
             const ended = new Promise<void>((resolve) =>
                 client.once('end', resolve),
             );

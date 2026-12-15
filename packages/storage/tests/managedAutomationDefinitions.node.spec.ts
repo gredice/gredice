@@ -50,15 +50,13 @@ async function auditDefinitionWrites() {
 }
 
 async function definitionWriteCounts() {
-    const result = await storage().execute<{
-        inserts: number;
-        updates: number;
-    }>(sql`
-        select count(*) filter (where operation = 'INSERT')::int as inserts,
-               count(*) filter (where operation = 'UPDATE')::int as updates
-        from managed_sync_audit
-    `);
-    return result.rows[0];
+    const [counts] = await storage()
+        .select({
+            inserts: sql<number>`count(*) filter (where operation = 'INSERT')::int`,
+            updates: sql<number>`count(*) filter (where operation = 'UPDATE')::int`,
+        })
+        .from(sql`managed_sync_audit`);
+    return counts;
 }
 
 test('idle schedule, event and combined scans leave managed definitions untouched', async () => {

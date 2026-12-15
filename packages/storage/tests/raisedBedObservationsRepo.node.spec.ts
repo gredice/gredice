@@ -413,7 +413,7 @@ test('selected multi-field plants can be observed before sowing and cannot be co
                 target: {
                     ...target,
                     expectedLifecycleVersionEventId:
-                        planting.lifecycleVersionEventId + 1,
+                        target.expectedLifecycleVersionEventId + 1,
                 },
             }),
         /promijenila/,
@@ -430,6 +430,7 @@ test('legacy field observations keep the exact cycle; stale plants are rejected 
     const cycle = await createEvent(
         knownEvents.raisedBedFields.plantPlaceV1(aggregateId, {
             plantSortId: '101',
+            scheduledDate: undefined,
         }),
     );
     const target = {
@@ -466,6 +467,7 @@ test('legacy field observations keep the exact cycle; stale plants are rejected 
     await createEvent(
         knownEvents.raisedBedFields.plantPlaceV1(aggregateId, {
             plantSortId: '102',
+            scheduledDate: undefined,
         }),
     );
     assert.deepEqual(await submitRaisedBedObservation(input), first);

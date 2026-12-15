@@ -36,7 +36,6 @@ import {
 } from '@gredice/storage';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
-// @ts-expect-error Type definitions for the pg ESM entry are not resolved under NodeNext
 import { Pool } from 'pg';
 import * as schema from '../src/schema';
 import { createTestAccount } from './helpers/testHelpers';

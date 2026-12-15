@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { Pool as NeonPool } from '@neondatabase/serverless';
-// @ts-expect-error Type definitions for the pg ESM entry are not resolved under NodeNext
 import { Pool as NodePostgresPool } from 'pg';
 import {
     createStripePaymentMigrationPool,
