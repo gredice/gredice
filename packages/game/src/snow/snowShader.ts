@@ -72,9 +72,10 @@ attribute float aSnowLayer;
     attribute vec3 aSnowTerrainTint;
     varying vec3 vSnowTerrainTint;
 #endif
+// 1 on the side of a snow slab, 0 on its top ('createSnowOverlayGeometry').
+attribute float aSnowSkirt;
 #ifdef SNOW_BAKED_TILE_SPACE
     attribute vec3 snowTilePosition;
-    attribute float snowTileDistanceFromTop;
 #endif
 
 uniform float uSnowAmount;
@@ -87,8 +88,6 @@ uniform float uMaxThickness;
 uniform float uSlopeExponent;
 uniform float uNoiseScale;
 uniform float uNoiseAmplitude;
-uniform vec3 uBoundsMin;
-uniform vec3 uBoundsMax;
 // x, y: the up-facing range that takes full cover; z: 1 when set.
 uniform vec3 uSlopeRange;
 // The settle range (see the fragment); y > 0 marks a slow-settling surface.
@@ -96,9 +95,8 @@ uniform vec2 uSnowSettle;
 ${localSnowCoverShaderPars}
 varying float vNoise;
 varying vec3 vNormal;
-varying float vThickness;
-varying float vSideDepth;
-varying float vSideFactor;
+varying vec3 vSnowViewPosition;
+varying float vSnowSkirt;
 varying float vSnowShape;
 varying vec2 vSnowWorldXZ;
 
@@ -155,51 +153,34 @@ void main() {
         )
     );
 
-    float slopeAlignment = clamp(dot(worldNormal, worldUp), 0.0, 1.0);
-    float slopeCoverage = pow(slopeAlignment, uSlopeExponent);
+    // How much of the snow that lies here this vertex takes: less on a
+    // steeper face, none on a wall.
+    float facingUp = dot(worldNormal, worldUp);
+    float slopeCoverage = pow(clamp(facingUp, 0.0, 1.0), uSlopeExponent) *
+        smoothstep(
+            ${snowCoverRules.lyingSlope[0].toFixed(3)},
+            ${snowCoverRules.lyingSlope[1].toFixed(3)},
+            facingUp
+        );
     // A lighter canopy cap is covered all over (GAME_ART.md "Weather >
-    // Snow"): every face down to a steep underside takes the cover and the
-    // shell grows along its normals, so no green crescent shows below it.
-    float slopeRangeCover = uSlopeRange.z * smoothstep(
-        uSlopeRange.x,
-        uSlopeRange.y,
-        dot(worldNormal, worldUp)
-    );
-    slopeCoverage = mix(slopeCoverage, slopeRangeCover, uSlopeRange.z);
+    // Snow"): every face down to a steep underside takes the cover, so no
+    // green crescent shows below it.
+    float slopeRangeCover = smoothstep(uSlopeRange.x, uSlopeRange.y, facingUp);
+    float snowShape = mix(slopeCoverage, slopeRangeCover, uSlopeRange.z);
+    #ifdef SNOW_TERRAIN_OVERLAY
+        // A tile's side faces out and always reaches its cap.
+        snowShape = mix(snowShape, 1.0, aSnowSkirt);
+    #endif
 
     #ifdef SNOW_BAKED_TILE_SPACE
         float n = noise(snowTilePosition * uNoiseScale);
-        float distanceFromTop = snowTileDistanceFromTop;
     #else
         float n = noise(transformed * uNoiseScale);
-        vec3 boundsCenter = 0.5 * (uBoundsMax + uBoundsMin);
-        vec3 boundsHalfSize = 0.5 * (uBoundsMax - uBoundsMin);
-        vec3 worldCenter = (snowObjectMatrix * vec4(boundsCenter, 1.0)).xyz;
-        float worldCenterHeight = dot(worldUp, worldCenter);
-        vec3 axisX = modelRot[0];
-        vec3 axisY = modelRot[1];
-        vec3 axisZ = modelRot[2];
-        float projectionX = abs(dot(worldUp, axisX)) * boundsHalfSize.x;
-        float projectionY = abs(dot(worldUp, axisY)) * boundsHalfSize.y;
-        float projectionZ = abs(dot(worldUp, axisZ)) * boundsHalfSize.z;
-        float worldTop = worldCenterHeight + projectionX + projectionY + projectionZ;
-        float distanceFromTop = max(worldTop - dot(worldUp, worldPos), 0.0);
     #endif
     float baseThickness = uMaxThickness * (1.0 + n * uNoiseAmplitude);
-    float safeThickness = max(baseThickness, 0.0001);
-
-    float sideFactor =
-        (1.0 - smoothstep(0.4, 0.85, slopeAlignment)) * (1.0 - uSlopeRange.z);
-    float distanceForSide = mix(distanceFromTop, 0.0, sideFactor);
-    float sideBand = clamp(1.0 - distanceForSide / safeThickness, 0.0, 1.0);
-    // How much of the snow that lies here this vertex takes, by its slope.
-    float snowShape = mix(slopeCoverage, sideBand, sideFactor);
     float coverage = clamp(snowAmount * snowShape, 0.0, 1.0);
-
-    float thickness = coverage * baseThickness;
-    float sideDisplacement = clamp(thickness - distanceForSide, 0.0, thickness);
     float vertexLayer = clamp(aSnowLayer, 0.0, 1.0);
-    float displacementAmount = mix(thickness, sideDisplacement, sideFactor) * vertexLayer;
+    float displacementAmount = coverage * baseThickness * vertexLayer;
     // A slow-settling surface's see-through dusting lies flat on it: no
     // thickness, so its edge skirts close to nothing and draw no light line
     // along tile joints. Over the last part of its settle range it grows
@@ -216,7 +197,6 @@ void main() {
             snowAmount
         );
     }
-    vec3 displacementDir = normalize(mix(normalDir, up, sideFactor));
 
     #ifdef SNOW_TERRAIN_OVERLAY
         // Match the flat integrated ground cap. The track still shades
@@ -227,7 +207,7 @@ void main() {
         );
         vSnowTerrainTint = aSnowTerrainTint;
     #else
-        transformed += displacementDir * displacementAmount;
+        transformed += normalDir * displacementAmount;
     #endif
 
     vSnowShape = snowShape;
@@ -238,15 +218,17 @@ void main() {
         transformedNormal = normalize(mat3(instanceMatrix) * transformedNormal);
     #endif
     vNormal = normalize(normalMatrix * transformedNormal);
-    vThickness = thickness;
-    vSideDepth = distanceForSide;
-    vSideFactor = sideFactor;
+    vSnowSkirt = aSnowSkirt;
 
     vec4 transformedPosition = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
         transformedPosition = instanceMatrix * transformedPosition;
     #endif
     vec4 mvPosition = modelViewMatrix * transformedPosition;
+    vSnowViewPosition = mvPosition.xyz;
+    // Straight toward the garden's orthographic camera, so it moves nothing
+    // on screen.
+    mvPosition.z += ${snowCoverRules.shellDepthBias.toFixed(4)};
     gl_Position = projectionMatrix * mvPosition;
 
     #include <fog_vertex>
@@ -275,9 +257,8 @@ uniform vec2 uSnowSettle;
 ${localSnowCoverShaderPars}
 varying float vNoise;
 varying vec3 vNormal;
-varying float vThickness;
-varying float vSideDepth;
-varying float vSideFactor;
+varying vec3 vSnowViewPosition;
+varying float vSnowSkirt;
 varying float vSnowShape;
 varying vec2 vSnowWorldXZ;
 
@@ -294,14 +275,13 @@ void main() {
         )
     );
     float cover = clamp(snowAmount * vSnowShape, 0.0, 1.0);
-    float coverage = clamp(cover + vNoise * uNoiseInfluence, 0.0, 1.0);
-
-    if (vSideFactor > 0.001 && vThickness > 0.0001) {
-        float normalizedSide = clamp((vThickness - vSideDepth) / vThickness, 0.0, 1.0);
-        float sideShare = mix(1.0, normalizedSide, clamp(vSideFactor, 0.0, 1.0));
-        coverage *= sideShare;
-        cover *= sideShare;
-    }
+    // The noise ruffles the snow that lies here. It adds none to a face too
+    // steep to take any.
+    float coverage = clamp(
+        cover + vNoise * uNoiseInfluence * smoothstep(0.0, 0.1, vSnowShape),
+        0.0,
+        1.0
+    );
     float strength = smoothstep(0.05, 0.85, coverage);
     // A partial dusting fades in evenly; full cover keeps its noisy edge.
     float alpha = smoothstep(
@@ -337,7 +317,11 @@ void main() {
         discard;
     }
 
-    vec3 normal = normalize(vNormal);
+    // The side of a slab carries its top's normal, for the cover. Light it
+    // as the upright face it is.
+    vec3 normal = vSnowSkirt > 0.5
+        ? normalize(cross(dFdx(vSnowViewPosition), dFdy(vSnowViewPosition)))
+        : normalize(vNormal);
 
     // Lit like the covered path of the integrated weather surface: the scene
     // lights, scaled so uSnowColor is what a sunlit top shows at midday, then

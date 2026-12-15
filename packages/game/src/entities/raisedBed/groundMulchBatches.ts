@@ -181,22 +181,9 @@ export function createGroundMulchBatchGeometry(
                     throw new Error(
                         'Mulch patch geometry is missing positions.',
                     );
-                if (snow) {
-                    const top = geometry.boundingBox?.max.y ?? 0;
-                    const vertices = geometry.getAttribute('position');
-                    source.attributes.snowTilePosition = position;
-                    source.attributes.snowTileDistanceFromTop = {
-                        ...position,
-                        itemSize: 1,
-                        array: Float32Array.from(
-                            { length: vertices.count },
-                            (_, index) =>
-                                Math.max(top - vertices.getY(index), 0),
-                        ),
-                    };
-                } else {
-                    source.attributes.mulchTilePosition = position;
-                }
+                source.attributes[
+                    snow ? 'snowTilePosition' : 'mulchTilePosition'
+                ] = position;
                 const localInstances = instances.map(
                     ({ position: [x, y, z], rotation }) => ({
                         position: [

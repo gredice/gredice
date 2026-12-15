@@ -22,4 +22,16 @@ export const snowCoverRules = {
      * step.
      */
     settleThicknessFrom: 0.8,
+    /**
+     * How far up a face must look (its normal's up component) for snow to
+     * lie on it: none below the first value, so walls and trunks stay bare,
+     * and as much as the surface's `slopeExponent` gives from the second.
+     */
+    lyingSlope: [0.22, 0.62],
+    /**
+     * How far the shell is drawn toward the camera, in world units, so the
+     * surface under it never shows through where the snow is thin. A fixed
+     * distance, the same at every zoom, pixel density and GPU.
+     */
+    shellDepthBias: 0.004,
 } as const;

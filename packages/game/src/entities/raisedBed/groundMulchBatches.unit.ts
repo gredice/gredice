@@ -165,14 +165,9 @@ test('merged base and snow preserve transformed vertices and tile-space shader i
                         point,
                     );
                     if (snow) {
-                        const distance =
-                            (source.boundingBox?.max.y ?? 0) - point.y;
-                        assert.ok(
-                            Math.abs(
-                                merged
-                                    .getAttribute('snowTileDistanceFromTop')
-                                    .getX(vertex) - distance,
-                            ) < 1e-6,
+                        assert.equal(
+                            merged.getAttribute('aSnowSkirt').getX(vertex),
+                            source.getAttribute('aSnowSkirt').getX(i),
                         );
                     }
                     const world = new Vector3()
