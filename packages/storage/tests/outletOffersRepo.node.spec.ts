@@ -2093,3 +2093,97 @@ test('production builds share anonymous inventory and recheck time, reservations
     assert.equal(await read(), undefined);
     assert.equal(queries.mock.callCount(), 0);
 });
+
+test('outlet inventory logs one production lookup and its own SQL attempts', async (t) => {
+    const db = createTestDb();
+    const now = new Date('2199-05-01T10:00:00Z');
+    t.mock.timers.enable({ apis: ['Date'], now });
+    const plantSortId = await createTestPlantSort();
+    const offerId = await createPublishedOffer({
+        plantSortId,
+        quantity: 2,
+        now,
+    });
+    const accountId = await createTestAccount();
+    const first = await createCartItem(accountId, plantSortId);
+    const second = await createCartItem(accountId, plantSortId, true);
+    const { state, payloads } = enableOutletCache(t);
+    const logs = t.mock.method(console, 'info', () => {});
+    const queries = t.mock.method(db._.session, 'prepareQuery');
+    type Outcome = 'hit' | 'miss' | 'fallback';
+    const record = (cache: Outcome, neonQueries: number, success = true) => [
+        'outlet.inventory',
+        JSON.stringify({ cache, neonQueries, success }),
+    ];
+    const check = async (cache: Outcome, neonQueries: number) => {
+        logs.mock.resetCalls();
+        queries.mock.resetCalls();
+        const offers = await getPublicOutletOffers({ includeSoldOut: true });
+        assert.equal(queries.mock.callCount(), neonQueries);
+        assert.equal(logs.mock.callCount(), 1);
+        assert.deepEqual(
+            logs.mock.calls[0].arguments,
+            record(cache, neonQueries),
+        );
+        return offers;
+    };
+
+    const cold = await check('miss', 2);
+    process.env.VERCEL_DEPLOYMENT_ID = 'outlet-b';
+    assert.deepEqual(await check('hit', 0), cold);
+    for (const { cart, cartItemId } of [first, second]) {
+        await reserveOutletOffer({
+            accountId,
+            cartId: cart.id,
+            cartItemId,
+            offerId,
+        });
+    }
+    await check('miss', 4);
+    await check('hit', 0);
+
+    // A corrupt envelope and a lost witness both force the live path.
+    const [payload] = payloads.values();
+    payload[2] = 'invalid JSON';
+    await check('fallback', 4);
+    await check('hit', 0);
+    state.unavailable = 'plants';
+    await check('fallback', 4);
+    logs.mock.resetCalls();
+    queries.mock.resetCalls();
+    await Promise.all([getPublicOutletOffers(), getPublicOutletOffers()]);
+    assert.equal(queries.mock.callCount(), 8);
+    assert.deepEqual(
+        logs.mock.calls.map((call) => call.arguments),
+        [record('fallback', 4), record('fallback', 4)],
+    );
+    state.unavailable = undefined;
+
+    // A failed read must count only attempted statements, preserve the
+    // original error and never log its contents, even if logging also fails.
+    payloads.clear();
+    queries.mock.resetCalls();
+    logs.mock.resetCalls();
+    const failure = new Error('private database details');
+    queries.mock.mockImplementationOnce(() => {
+        throw failure;
+    }, 1);
+    logs.mock.mockImplementationOnce(() => {
+        throw new Error('logger failed');
+    });
+    await assert.rejects(getPublicOutletOffers(), (error) => error === failure);
+    assert.equal(queries.mock.callCount(), 2);
+    assert.equal(logs.mock.callCount(), 1);
+    assert.deepEqual(logs.mock.calls[0].arguments, record('miss', 2, false));
+
+    t.mock.timers.setTime(addMinutes(now, 60).getTime());
+    assert.deepEqual(await check('miss', 1), []);
+    logs.mock.mockImplementation(() => {
+        throw new Error('logger failed');
+    });
+    assert.deepEqual(await check('hit', 0), []);
+    process.env.VERCEL_ENV = 'preview';
+    logs.mock.resetCalls();
+    await getPublicOutletOffers();
+    assert.equal(logs.mock.callCount(), 0);
+});

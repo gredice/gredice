@@ -104,6 +104,31 @@ Reservation and checkout always validate against PostgreSQL under lock.
 
 ## Observability
 
+Filter production API runtime logs for `outlet.inventory`. Each public
+inventory read emits one info line, for example
+`outlet.inventory {"cache":"hit","neonQueries":0,"success":true}`.
+Vercel supplies the request path and deployment. The record contains no
+identifiers, SQL, inventory data or exception text.
+
+| `cache` | What happened |
+| --- | --- |
+| `hit` | Both witnesses validated the decoded inventory. This includes an empty inventory. |
+| `miss` | Both witnesses were usable, but the payload was absent or stale. A later fill failure still counts as a miss. |
+| `fallback` | The cache was disabled, paused, pending a write, unavailable or unable to validate or decode the inventory. |
+
+`neonQueries` counts attempted inventory SELECTs. A live read queries offers
+once, reservations once if there are candidate offers, and checkout events
+once per distinct cart with a held reservation. This excludes catalogue
+hydration, checkout writes and transport retries. `success` describes the
+inventory read, including request-time filtering. Failed reads retain the
+count up to the failure.
+
+Group records by deployment and `cache`. Every hit should have zero queries.
+A hit on the first inventory read of a new deployment is evidence of reuse
+across builds. Compare average `neonQueries` per read across matched windows
+and report failures separately. The HTTP cache status describes a separate
+layer. Query counts alone cannot establish Neon billing savings.
+
 - Outlet lifecycle cron returns released reservation and closed offer counts.
 - Payment conversion emits a PostHog `outlet_reservation_converted` event.
 - The 3D browser records scene readiness duration, renderer failures, list
