@@ -163,9 +163,12 @@ const CLOSEUP_ENTITIES = new Set<string>([
     'WoodenHandLantern',
     'MoonRainBarrel',
     'Sheep',
-    // The small winter birds are drawn at about half scale everywhere.
-    'WinterRobin',
+    // Small winter animals would otherwise fill a quarter of their shop card.
+    'WinterFox',
     'WinterOwl',
+    'WinterPenguin',
+    'WinterRobin',
+    'WinterStoat',
     'WinterWoodpecker',
 ]);
 const CLOSEUP_ENTITY_ZOOM = new Map<string, number>([
@@ -184,6 +187,12 @@ const CLOSEUP_ENTITY_ZOOM = new Map<string, number>([
     ['MoonRainBarrel', 120],
     ['Rose', 120],
     ['Sheep', 128],
+    ['WinterFox', 175],
+    ['WinterOwl', 210],
+    ['WinterPenguin', 150],
+    ['WinterRobin', 300],
+    ['WinterStoat', 215],
+    ['WinterWoodpecker', 290],
 ]);
 const NORMAL_ENTITY_ZOOM = new Map<string, number>([
     ['ChestnutRoastingCart', 78],
@@ -283,16 +292,23 @@ function getViewOptions(
                 label: 'zoomed out',
             };
             break;
-        case 'closeup':
+        case 'closeup': {
+            const zoom =
+                CLOSEUP_ENTITY_ZOOM.get(entity.information.name) ?? 130;
+            // The default position sits below the middle of the frame. Past
+            // this zoom a small item would be cut off at the bottom.
+            const closeupItemPosition: [number, number, number] | undefined =
+                zoom > 180 ? [0, -entity.attributes.height / 2, 0] : undefined;
             options = {
-                zoom: CLOSEUP_ENTITY_ZOOM.get(entity.information.name) ?? 130,
+                zoom,
                 itemPosition: hasMultiBlockFootprint
                     ? centeredItemPosition
-                    : undefined,
+                    : closeupItemPosition,
                 cameraTarget: hasMultiBlockFootprint ? target : undefined,
                 label: 'zoomed in',
             };
             break;
+        }
         default:
             options = hasMultiBlockFootprint
                 ? {
