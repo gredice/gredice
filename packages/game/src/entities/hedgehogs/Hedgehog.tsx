@@ -3,11 +3,15 @@ import { AnimationMixer, type Group } from 'three';
 import { useSceneFrame } from '../../scene/SceneFrameProvider';
 import {
     useSceneFixedTimeSeconds,
+    useSceneFrameElapsedTimeReader,
     useSceneRuntimeVisible,
     useSceneTimeInvalidation,
 } from '../../scene/SceneTime';
+import { useGameStateStore } from '../../useGameState';
 import { useGameGLTF } from '../../utils/useGameGLTF';
 import { useActorGroundingShadow } from '../animals/ActorGroundingShadows';
+import { isFreshGardenAvatarPresence } from '../animals/animalAvatarFollowing';
+import { createHedgehogFright, createHedgehogPoser } from './hedgehogActs';
 import type { HedgehogHabitat } from './hedgehogHabitat';
 import { cloneHedgehogModel } from './hedgehogModel';
 import { planHedgehogVisit, sampleHedgehogVisit } from './hedgehogVisit';
@@ -36,6 +40,10 @@ export function Hedgehog({
     const gltf = useGameGLTF('Hedgehog');
     const model = useMemo(() => cloneHedgehogModel(gltf.scene), [gltf.scene]);
     const mixer = useMemo(() => new AnimationMixer(model), [model]);
+    const poser = useMemo(() => createHedgehogPoser(model), [model]);
+    const fright = useMemo(createHedgehogFright, []);
+    const store = useGameStateStore();
+    const readSceneTime = useSceneFrameElapsedTimeReader();
     const actions = useMemo(
         () =>
             new Map(
@@ -117,12 +125,33 @@ export function Hedgehog({
         // Visit duration follows visible wall time, independent of the capped
         // render delta used for springs on slow software-rendered frames.
         const now = performance.now() / 1000;
+        let rolled = 0;
         if (fixed !== undefined) state.current.elapsed = fixed;
         else {
-            if (state.current.last !== null)
-                // The route is sampled analytically, so slow frames must not
-                // extend the visit. Visibility changes reset last separately.
-                state.current.elapsed += Math.max(0, now - state.current.last);
+            const delta =
+                state.current.last === null
+                    ? 0
+                    : Math.max(0, now - state.current.last);
+            const player = store.getState().gardenAvatarPresence;
+            const doing = sampleHedgehogVisit(route, state.current.elapsed);
+            rolled = fright.update(
+                now,
+                delta,
+                // Indoors it is safe, and a ball cannot roll up any further.
+                !reducedMotion &&
+                    doing.act !== 'curl' &&
+                    doing.position.distanceTo(habitat.portal) > 0.6 &&
+                    isFreshGardenAvatarPresence(player, readSceneTime())
+                    ? Math.hypot(
+                          player.position.x - doing.position.x,
+                          player.position.z - doing.position.z,
+                      )
+                    : Infinity,
+            );
+            // The route is sampled analytically, so slow frames must not
+            // extend the visit. Visibility changes reset last separately. It
+            // only waits while the hedgehog is rolled up.
+            if (rolled === 0) state.current.elapsed += delta;
             state.current.last = now;
         }
         const sample = sampleHedgehogVisit(route, state.current.elapsed);
@@ -141,19 +170,25 @@ export function Hedgehog({
         root.position.copy(reducedMotion ? habitat.approach : sample.position);
         root.rotation.y = sample.yaw;
         const clip = reducedMotion ? 'HedgehogIdle' : sample.clip;
-        if (state.current.clip !== clip) {
+        const act = reducedMotion ? undefined : sample.act;
+        const posed = act !== undefined || rolled > 0;
+        const playing = posed ? 'pose' : clip;
+        if (state.current.clip !== playing) {
             mixer.stopAllAction();
-            actions.get(clip)?.reset().play();
-            state.current.clip = clip;
+            poser.reset();
+            if (!posed) actions.get(clip)?.reset().play();
+            state.current.clip = playing;
         }
         const action = actions.get(clip);
-        if (action) {
+        if (posed) poser.pose(act, sample.clipTime, rolled);
+        else if (action) {
             action.time = reducedMotion
                 ? 0
                 : sample.clipTime % action.getClip().duration;
             mixer.update(0);
         }
         root.userData.clip = clip;
+        root.userData.act = rolled > 0 ? 'fright' : act;
         root.userData.elapsed = state.current.elapsed;
         root.userData.sequence = sequence;
         updateShadow?.({

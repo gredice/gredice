@@ -20,6 +20,13 @@ import {
 import { trackModelLodGroup } from '../../scene/modelLod/modelLodGraph';
 import { getModelLodGeometries } from '../../scene/modelLodGeometries';
 import { CameraFrame } from '../../spatial/cameraFrame';
+import {
+    createHedgehogFright,
+    createHedgehogPoser,
+    type HedgehogAct,
+    hedgehogActSeconds,
+    hedgehogFright,
+} from './hedgehogActs';
 import { cloneHedgehogModel } from './hedgehogModel';
 
 async function model(name: string) {
@@ -90,6 +97,77 @@ it('exports readable independent idle/walk/sniff clips within the bounded actor 
         mixer.stopAllAction();
         mixer.uncacheRoot(root);
     }
+});
+it('keeps its feet on the ground through every act and leaves no pose behind', async () => {
+    const gltf = await model('Hedgehog');
+    const root = cloneHedgehogModel(gltf.scene);
+    const poser = createHedgehogPoser(root);
+    const bounds = new Box3();
+    const measure = () => {
+        root.updateMatrixWorld(true);
+        return bounds.setFromObject(root, true);
+    };
+    const rest = measure().clone();
+    const acts: HedgehogAct[] = ['rummage', 'rear', 'scratch', 'curl'];
+    for (const act of acts) {
+        const duration = hedgehogActSeconds[act];
+        let moved = 0;
+        for (let t = 0; t <= duration; t += 1 / 24) {
+            poser.pose(act, t);
+            const { min, max } = measure();
+            assert.ok(
+                min.y > -0.05 && min.y < 0.02,
+                `${act} at ${t}: ${min.y}`,
+            );
+            assert.ok(
+                max.x - min.x < 0.42 && max.z - min.z < 0.48 && max.y < 0.37,
+                `${act} at ${t}`,
+            );
+            moved = Math.max(moved, max.distanceTo(rest.max));
+        }
+        assert.ok(moved > 0.01, act);
+        // Both ends meet the clips around it.
+        for (const t of [0, duration]) {
+            poser.pose(act, t);
+            assert.ok(measure().max.distanceTo(rest.max) < 1e-6, act);
+        }
+    }
+    poser.pose('rear', 1.8, 1);
+    const ball = measure().clone();
+    assert.ok(ball.max.z - ball.min.z < 0.32, 'rolls up');
+    const face = root.getObjectByName('Hedgehog_Head');
+    const coat = root.getObjectByName('Hedgehog_Body');
+    assert.ok(face && coat);
+    const head = new Box3().setFromObject(face, true);
+    const body = new Box3().setFromObject(coat, true);
+    assert.ok(
+        head.min.z > body.min.z && head.max.y < body.max.y,
+        'hides its face',
+    );
+    poser.reset();
+    assert.deepEqual(measure(), rest);
+});
+it('rolls up when the player comes close, peeks out in the end and stays calm for a while', () => {
+    const fright = createHedgehogFright();
+    const step = 1 / 24;
+    let now = 0;
+    const wait = (seconds: number, distance: number) => {
+        let amount = 0;
+        for (let t = 0; t < seconds; t += step) {
+            now += step;
+            amount = fright.update(now, step, distance);
+        }
+        return amount;
+    };
+    assert.equal(wait(2, 1.2), 0);
+    assert.equal(wait(0.5, 0.8), 1);
+    assert.equal(wait(2, 1.2), 1, 'waits until the player is well away');
+    assert.equal(wait(1.2, 2), 0);
+    assert.equal(wait(2, 0.5), 0, 'calm for now');
+    wait(hedgehogFright.calm, Infinity);
+    assert.equal(wait(1, 0.5), 1);
+    // A player who stays cannot hold it there.
+    assert.equal(wait(hedgehogFright.longest + 1, 0.5), 0);
 });
 it('keeps every visitor at its authored geometry, so LOD never sinks the face details', async () => {
     const gltf = await model('Hedgehog');
