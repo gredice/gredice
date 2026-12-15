@@ -15,6 +15,7 @@ export async function POST(request: Request) {
     const now = Date.now();
     if (
         process.env.VERCEL_ENV !== 'production' ||
+        request.headers.get('host') !== 'status.gredice.com' ||
         !bearer ||
         !/^\d{13}$/.test(boundary) ||
         !/^\d{13}$/.test(expires) ||

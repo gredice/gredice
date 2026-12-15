@@ -402,11 +402,12 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
             const bearer = randomBytes(32).toString('hex');
             const boundary = Date.now() - 60000;
             const configuration = `${boundary}.${Date.now() + 60000}.${createHash('sha256').update(bearer).digest('hex')}`;
-            const call = (apply = false) =>
+            const call = (apply = false, host = 'status.gredice.com') =>
                 reconcile(
                     new Request('https://fixture/', {
                         method: 'POST',
                         headers: {
+                            host,
                             authorization: `Bearer ${bearer}`,
                             'x-status-reconcile': apply ? 'backfill' : 'check',
                         },
@@ -416,6 +417,10 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
             assert.equal((await call()).status, 401);
             process.env.VERCEL_ENV = 'production';
             assert.equal((await reconcile(cron)).status, 401);
+            assert.equal(
+                (await call(true, 'old-deployment.vercel.app')).status,
+                401,
+            );
             process.env.STATUS_LIVE_RECONCILE = configuration.replace(
                 String(boundary),
                 String(Date.now() + 60000),

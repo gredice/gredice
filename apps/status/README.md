@@ -383,7 +383,8 @@ cutoff before parity can pass.
    Unix milliseconds, expiry in Unix milliseconds (within four hours), and
    lowercase hex SHA-256 of the token text. Deploy the reviewed main commit.
    Keep the token out of logs, command arguments, URLs and project variables.
-2. Invoke the existing authenticated flush. POST to `/api/live/reconcile`
+2. Invoke the existing authenticated flush. POST to
+   `https://status.gredice.com/api/live/reconcile`
    with the token as bearer. The check acquires the flush lease only with both
    pending indexes empty. Intake continues. A busy response requires a fresh
    drain and retry. Never clear the queue. A scan is limited to 100,000
@@ -401,7 +402,7 @@ cutoff before parity can pass.
    current complete public domain projection at its original query cutoff.
    Check backlog and worker receipts again. Restart verification on any return
    to PostgreSQL-only writes. Remove the temporary setting before Azure-only
-   deployment and discard the token. The endpoint rejects previews, expired
+   deployment and discard the token. The endpoint rejects deployment URLs, previews, expired
    credentials and writes outside mirror. It cannot reconcile a reverse migration.
 
 Run `pnpm --filter status test:azure` for disposable Azurite, PostgreSQL and
