@@ -49,7 +49,12 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
     ],
     [
         publicReadDependencies(['cms_pages']),
-        [cacheKeys.cmsPagesList('published'), 'cms:published-slugs:v1'],
+        [
+            cacheKeys.cmsPagesList('published'),
+            'cms:published-slugs:v1',
+            'cms:news-list:v1',
+            /^cms:news-article:v1:(?=.{1,200}$)novosti\/(?!(?:sto-je-novo|archive-filter)$)(?:sto-je-novo\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/u,
+        ],
     ],
     [
         publicReadDependencies([

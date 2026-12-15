@@ -3,6 +3,20 @@ import { createHash, randomUUID } from 'node:crypto';
 export const maxNewsRevalidationSlugs = 8;
 const maxPendingSlugs = 512;
 
+/** Only canonical single-segment article routes have matching path and tag invalidation. */
+export function newsArticleKind(slug: string) {
+    const match = /^novosti\/(sto-je-novo\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/u.exec(
+        slug,
+    );
+    if (
+        !match ||
+        slug === 'novosti/sto-je-novo' ||
+        slug === 'novosti/archive-filter'
+    )
+        return null;
+    return match[1] ? 'changelog' : 'blog';
+}
+
 export function isPublicNewsSlug(value: unknown): value is string {
     return (
         typeof value === 'string' &&

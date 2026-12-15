@@ -4,6 +4,7 @@ import {
     getPublishedCmsNewsPageBySlug,
     getPublishedCmsNewsSourcePages,
 } from '@gredice/storage';
+import { newsArticleKind } from '@gredice/storage/cmsNewsRevalidation';
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { NEWS_PUBLISHED_TAG, newsArticleTag } from './newsCache';
@@ -41,7 +42,7 @@ async function readPublishedNewsSourceEntries() {
 const getPublishedNewsSourceEntries = cache(
     unstable_cache(
         readPublishedNewsSourceEntries,
-        ['news-published-summaries-v3'],
+        ['news-published-summaries-v4'],
         { revalidate: 3600, tags: [NEWS_PUBLISHED_TAG] },
     ),
 );
@@ -49,7 +50,7 @@ const getPublishedNewsSourceEntries = cache(
 const getDailyPublishedNewsSourceEntries = cache(
     unstable_cache(
         readPublishedNewsSourceEntries,
-        ['news-published-summaries-daily-v2'],
+        ['news-published-summaries-daily-v3'],
         { revalidate: 86_400, tags: [NEWS_PUBLISHED_TAG] },
     ),
 );
@@ -105,6 +106,8 @@ const getNewsEntry = cache((contentKind: CmsNewsContentKind, slug: string) => {
     const prefix =
         contentKind === 'changelog' ? 'novosti/sto-je-novo/' : 'novosti/';
     const cmsSlug = `${prefix}${slug}`;
+    if (newsArticleKind(cmsSlug) !== contentKind) return null;
+    const tag = newsArticleTag(cmsSlug);
     // Cache one public article, so driver fetches stay within Next's cache boundary.
     // Publication invalidation expires only this slug rather than every article.
     return unstable_cache(
@@ -114,10 +117,10 @@ const getNewsEntry = cache((contentKind: CmsNewsContentKind, slug: string) => {
                 ? newsPageDetail(newsPageSourceEntry(page))
                 : null;
         },
-        ['news-published-article-v1', contentKind, slug],
+        ['news-published-article-v2', tag],
         {
-            revalidate: 3600,
-            tags: [newsArticleTag(cmsSlug)],
+            revalidate: 86_400,
+            tags: [tag],
         },
     )();
 });

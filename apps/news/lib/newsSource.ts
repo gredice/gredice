@@ -3,11 +3,18 @@ import {
     type CmsNewsContentKind,
     type CmsPageContentDocument,
     cmsPagePublicPath,
+    type getPublishedCmsNewsPageBySlug,
+    type getPublishedCmsNewsSourcePages,
     parseCmsPageContent,
-    type SelectCmsPage,
 } from '@gredice/storage';
 
-type SelectCmsNewsPage = Omit<SelectCmsPage, 'contentKind' | 'publishedAt'> & {
+type NewsCard = Awaited<
+    ReturnType<typeof getPublishedCmsNewsSourcePages>
+>[number];
+type NewsArticle = NonNullable<
+    Awaited<ReturnType<typeof getPublishedCmsNewsPageBySlug>>
+>;
+type Published<T> = T & {
     contentKind: CmsNewsContentKind;
     publishedAt: Date;
 };
@@ -15,7 +22,7 @@ type SelectCmsNewsPage = Omit<SelectCmsPage, 'contentKind' | 'publishedAt'> & {
 const blogSlugPrefix = 'novosti/';
 const changelogSlugPrefix = 'novosti/sto-je-novo/';
 
-function newsEntrySlug(page: Pick<SelectCmsPage, 'contentKind' | 'slug'>) {
+function newsEntrySlug(page: NewsCard) {
     if (page.contentKind === 'changelog') {
         return page.slug.startsWith(changelogSlugPrefix)
             ? page.slug.slice(changelogSlugPrefix.length)
@@ -59,7 +66,7 @@ function sectionExcerpt(section: Record<string, unknown>) {
     return null;
 }
 
-function pageExcerpt(page: SelectCmsPage) {
+function pageExcerpt(page: NewsCard) {
     if (page.metaDescription) {
         return textExcerpt(page.metaDescription);
     }
@@ -79,7 +86,7 @@ function pageExcerpt(page: SelectCmsPage) {
     return null;
 }
 
-function pageContent(page: SelectCmsPage): CmsPageContentDocument {
+function pageContent(page: NewsArticle): CmsPageContentDocument {
     try {
         return parseCmsPageContent(page.content);
     } catch {
@@ -91,31 +98,37 @@ function pageContent(page: SelectCmsPage): CmsPageContentDocument {
     }
 }
 
-function newsPageSummary(page: SelectCmsNewsPage) {
+function newsCard(page: Published<NewsCard>) {
     return {
         id: page.id,
         contentKind: page.contentKind,
         slug: newsEntrySlug(page),
-        cmsSlug: page.slug,
-        path: cmsPagePublicPath(page),
         title: page.title,
         excerpt: pageExcerpt(page),
         category: page.category,
         tags: page.tags,
         publishedAt: page.publishedAt.toISOString(),
-        updatedAt: page.updatedAt.toISOString(),
-        metaTitle: page.metaTitle,
-        metaDescription: page.metaDescription,
         metaImageUrl: page.metaImageUrl,
         metaImagePoiX: page.metaImagePoiX,
         metaImagePoiY: page.metaImagePoiY,
+    };
+}
+
+function newsPageSummary(page: Published<NewsArticle>) {
+    return {
+        ...newsCard(page),
+        cmsSlug: page.slug,
+        path: cmsPagePublicPath(page),
+        updatedAt: page.updatedAt.toISOString(),
+        metaTitle: page.metaTitle,
+        metaDescription: page.metaDescription,
         seoImageUrl: page.seoImageUrl,
         canonicalPath: page.canonicalPath,
         noIndex: page.noIndex,
     };
 }
 
-export function newsPageSourceEntry(page: SelectCmsNewsPage) {
+export function newsPageSourceEntry(page: Published<NewsArticle>) {
     const content = pageContent(page);
     return {
         summary: newsPageSummary(page),
@@ -136,56 +149,33 @@ export function newsPageDetail(entry: NewsPageSourceEntry) {
     };
 }
 
-function publishedTime(page: SelectCmsPage) {
-    return page.publishedAt?.getTime() ?? 0;
-}
-
-export function isPublishedNewsPage(
-    page: SelectCmsPage,
+export function isPublishedNewsPage<T extends NewsCard>(
+    page: T,
     contentKind: CmsNewsContentKind,
-): page is SelectCmsNewsPage {
+): page is Published<T> {
     return (
         page.contentKind === contentKind &&
-        page.state === 'published' &&
-        !page.isDeleted &&
-        page.publishedAt !== null
+        // Audit callers can also pass complete CMS rows.
+        (!('state' in page) || page.state === 'published') &&
+        (!('isDeleted' in page) || page.isDeleted === false) &&
+        page.publishedAt !== null &&
+        page.publishedAt.getTime() <= Date.now()
     );
 }
 
-function sortedPublishedNewsPages(pages: SelectCmsPage[]) {
-    return pages
-        .filter(
-            (page) =>
-                isPublishedNewsPage(page, 'blog') ||
-                isPublishedNewsPage(page, 'changelog'),
-        )
-        .sort(
-            (left, right) =>
-                publishedTime(right) - publishedTime(left) ||
-                right.id - left.id,
-        );
+function publishedNewsPages<T extends NewsCard>(pages: T[]) {
+    return pages.filter(
+        (page) =>
+            isPublishedNewsPage(page, 'blog') ||
+            isPublishedNewsPage(page, 'changelog'),
+    );
 }
 
-export function buildPublishedNewsSourceEntries(pages: SelectCmsPage[]) {
-    return sortedPublishedNewsPages(pages).map(newsPageSourceEntry);
+export function buildPublishedNewsSourceEntries(pages: NewsArticle[]) {
+    return publishedNewsPages(pages).map(newsPageSourceEntry);
 }
 
 /** Card and taxonomy data only; article metadata/content is read per slug. */
-export function buildPublishedNewsSummaries(pages: SelectCmsPage[]) {
-    return sortedPublishedNewsPages(pages).map((page) => {
-        const summary = newsPageSummary(page);
-        return {
-            id: summary.id,
-            contentKind: summary.contentKind,
-            slug: summary.slug,
-            title: summary.title,
-            excerpt: summary.excerpt,
-            category: summary.category,
-            tags: summary.tags,
-            publishedAt: summary.publishedAt,
-            metaImageUrl: summary.metaImageUrl,
-            metaImagePoiX: summary.metaImagePoiX,
-            metaImagePoiY: summary.metaImagePoiY,
-        };
-    });
+export function buildPublishedNewsSummaries(pages: NewsCard[]) {
+    return publishedNewsPages(pages).map(newsCard);
 }
