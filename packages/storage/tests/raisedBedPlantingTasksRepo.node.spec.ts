@@ -55,7 +55,7 @@ import {
     verifyOperationTaskCompletion,
     verifySelectedRaisedBedPlantingTask,
 } from '@gredice/storage';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { operationTaskAdminSchema } from '../src/operationTaskAdministration';
 import {
     createTestBlock,
@@ -790,6 +790,10 @@ async function createSproutedOperationFixture({
                 parentId: null,
             },
         });
+    // Keep the generated IDs of later specs clear of the two fixed ones.
+    await storage().execute(
+        sql`SELECT setval(pg_get_serial_sequence('entities', 'id'), max(id)) FROM entities`,
+    );
     await upsertAttributeValue({
         attributeDefinitionId: definitionId,
         entityTypeName: 'operation',

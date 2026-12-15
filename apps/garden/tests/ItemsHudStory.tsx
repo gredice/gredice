@@ -43,6 +43,10 @@ import { seasonalMaple } from '@gredice/js/seasonalMaple';
 import { seedDryingRack } from '@gredice/js/seedDryingRack';
 import { stackedFirewood } from '@gredice/js/stackedFirewood';
 import {
+    getWinterItem,
+    winterCollectionNames,
+} from '@gredice/js/winterCollection';
+import {
     getWoodlandArrangement,
     woodlandArrangementNames,
 } from '@gredice/js/woodlandArrangements';
@@ -512,6 +516,7 @@ const blockFixtures: Record<
 
 function createBlockData(name: string, index: number) {
     const decoration =
+        getWinterItem(name) ??
         getAutumnEntrance(name) ??
         getHedgehogShelter(name) ??
         getHalloweenAccent(name) ??
@@ -614,6 +619,7 @@ function createMockGameCamera(
 }
 
 const blockNames = [
+    ...winterCollectionNames,
     ...harvestPumpkinNames,
     ...autumnAsterPotNames,
     gardenScarecrow.name,
@@ -794,6 +800,9 @@ type ItemsHudStoryOptions = {
     includePumpkinLanterns?: boolean;
     includeHalloweenAccents?: boolean;
     includeAutumnEntrances?: boolean;
+    /** Publishes the winter collection; a sandbox has it in any case. */
+    includeWinterCollection?: boolean;
+    freezeTime?: string;
     accountSunflowers?: number;
     cameraTarget?: [x: number, y: number, z: number];
     closeup?: boolean;
@@ -831,6 +840,7 @@ function createItemsHudQueryClient({
     includePumpkinLanterns = true,
     includeHalloweenAccents = true,
     includeAutumnEntrances = true,
+    includeWinterCollection = false,
     isSandbox = false,
     switchable = false,
     occupiedCells = [],
@@ -844,6 +854,7 @@ function createItemsHudQueryClient({
     queryClient.setQueryData(
         ['blocks'],
         blockNames
+            .filter((name) => includeWinterCollection || !getWinterItem(name))
             .filter(
                 (name) => includeHedgehogShelter || !getHedgehogShelter(name),
             )
@@ -988,6 +999,8 @@ function ItemsHudTestProviders({
     includePumpkinLanterns = true,
     includeHalloweenAccents = true,
     includeAutumnEntrances = true,
+    includeWinterCollection = false,
+    freezeTime = '2026-05-13T12:00:00.000Z',
     children,
     accountSunflowers,
     cameraTarget,
@@ -1030,6 +1043,7 @@ function ItemsHudTestProviders({
                 includePumpkinLanterns,
                 includeHalloweenAccents,
                 includeAutumnEntrances,
+                includeWinterCollection,
             }),
         [
             accountSunflowers,
@@ -1059,13 +1073,14 @@ function ItemsHudTestProviders({
             includePumpkinLanterns,
             includeHalloweenAccents,
             includeAutumnEntrances,
+            includeWinterCollection,
             occupiedCells,
         ],
     );
     const gameStore = useMemo(() => {
         const store = createGameState({
             appBaseUrl,
-            freezeTime: new Date('2026-05-13T12:00:00.000Z'),
+            freezeTime: new Date(freezeTime),
             isMock: false,
             localSandboxStorageKey,
             winterMode: 'summer',
@@ -1093,6 +1108,7 @@ function ItemsHudTestProviders({
         appBaseUrl,
         cameraTarget,
         closeup,
+        freezeTime,
         localSandboxStorageKey,
         pickupBlock,
         pickupHudDropTargetActive,
@@ -1601,6 +1617,26 @@ export function SandboxItemsHudStory() {
 export function SandboxItemsHudDropTargetStory() {
     return (
         <ItemsHudTestProviders isSandbox pickupBlock>
+            <div className="relative h-screen w-screen overflow-hidden">
+                <div
+                    data-testid="bottom-hud"
+                    className={gameHudBottomBarClassName}
+                >
+                    <BottomControlsTestFrame />
+                    <ItemsHudTestFrame />
+                </div>
+            </div>
+        </ItemsHudTestProviders>
+    );
+}
+
+export function WinterItemsHudStory({ freezeTime }: { freezeTime: string }) {
+    return (
+        <ItemsHudTestProviders
+            accountSunflowers={100}
+            freezeTime={freezeTime}
+            includeWinterCollection
+        >
             <div className="relative h-screen w-screen overflow-hidden">
                 <div
                     data-testid="bottom-hud"

@@ -8,6 +8,7 @@ import {
     createGameState,
     getBlockPlacementDropAnimationRenderIdForBlockId,
     isInPlaceBlockAnimation,
+    isStagedScene,
     resolveBlockPlacementDropAnimationRenderIdentity,
 } from './useGameState';
 import {
@@ -38,6 +39,16 @@ function createPreview(): ActiveDragPreview {
         isOverRecycler: false,
     };
 }
+
+test('only a made-up garden outside the sandbox is a staged scene', () => {
+    for (const [isMock, localSandboxStorageKey, staged] of [
+        [false, null, false],
+        [true, 'sandbox', false],
+        [true, null, true],
+    ] as const) {
+        assert.equal(isStagedScene({ isMock, localSandboxStorageKey }), staged);
+    }
+});
 
 test('authenticated garden queries stay enabled by default and allow explicit isolation', () => {
     const defaultStore = createGameState({

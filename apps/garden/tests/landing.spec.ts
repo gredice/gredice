@@ -1,3 +1,4 @@
+import { winterCollectionNames } from '@gredice/js/winterCollection';
 import { type ConsoleMessage, expect, type Page, test } from '@playwright/test';
 import { encryptOverrides } from 'flags';
 import type { AdventReceipt } from '../../../packages/game/src/hooks/adventCampaignRequests';
@@ -1073,30 +1074,15 @@ test('opens the React-only garden page from the existing HUD', async ({
     await expect(page.locator('canvas')).toHaveCount(0);
 });
 
-test('2D overview loads every autumn pilot piece at all four rotations', async ({
-    page,
-}) => {
-    test.setTimeout(30_000);
-    const failures = collectRuntimeFailures(page);
-    const fixture = createAutumnLaunchFixture('small');
-    const stacks: Record<
-        number,
-        Record<number, (typeof fixture.stacks)[number]['blocks']>
-    > = {};
-    for (const { x, y, blocks } of fixture.stacks) {
-        stacks[x] ??= {};
-        stacks[x][y] = blocks;
-    }
-    const names = new Set([
-        ...autumnLaunchFirstWaveNames,
-        'StoneMedium',
-        'EnamelGardenLamp',
-    ]);
-    const pieces = fixture.stacks.flatMap(({ blocks }) =>
-        blocks.filter(({ name }) => names.has(name)),
-    );
-    expect(pieces).toHaveLength(26);
-    expect(new Set(pieces.map(({ name }) => name))).toEqual(names);
+type OverviewPiece = { id: string; name: string; rotation: number };
+
+/** Opens the 2D overview and waits for each piece's image at every turn. */
+async function expectOverviewPieces(
+    page: Page,
+    stacks: Record<number, Record<number, OverviewPiece[]>>,
+    pieces: OverviewPiece[],
+    twoCells: ReadonlySet<string>,
+) {
     await mockGardenApi(page, true, { withGarden: true, withBlockData: true });
     await page.route(/\/api\/gardens\/1(?:\?.*)?$/u, (route) =>
         route.fulfill({
@@ -1105,11 +1091,6 @@ test('2D overview loads every autumn pilot piece at all four rotations', async (
     );
     await page.goto('/pregled-vrta?vrt=1');
     const grid = page.getByRole('region', { name: 'Tlocrt vrta Testni vrt' });
-    const twoCells = new Set([
-        'HarvestWheelbarrow',
-        'FallenLog',
-        'AutumnBlanketBench',
-    ]);
     for (const turn of [0, 1, 2, 3]) {
         if (turn) await page.getByTitle('Okreni desno').click();
         await expect(grid).toHaveAttribute('data-world-rotation', String(turn));
@@ -1151,6 +1132,68 @@ test('2D overview loads every autumn pilot piece at all four rotations', async (
             .toEqual(expect.arrayContaining(expected));
     }
     await expect(page.locator('canvas')).toHaveCount(0);
+}
+
+test('2D overview loads every autumn pilot piece at all four rotations', async ({
+    page,
+}) => {
+    test.setTimeout(30_000);
+    const failures = collectRuntimeFailures(page);
+    const fixture = createAutumnLaunchFixture('small');
+    const stacks: Record<
+        number,
+        Record<number, (typeof fixture.stacks)[number]['blocks']>
+    > = {};
+    for (const { x, y, blocks } of fixture.stacks) {
+        stacks[x] ??= {};
+        stacks[x][y] = blocks;
+    }
+    const names = new Set([
+        ...autumnLaunchFirstWaveNames,
+        'StoneMedium',
+        'EnamelGardenLamp',
+    ]);
+    const pieces = fixture.stacks.flatMap(({ blocks }) =>
+        blocks.filter(({ name }) => names.has(name)),
+    );
+    expect(pieces).toHaveLength(26);
+    expect(new Set(pieces.map(({ name }) => name))).toEqual(names);
+    await expectOverviewPieces(
+        page,
+        stacks,
+        pieces,
+        new Set(['HarvestWheelbarrow', 'FallenLog', 'AutumnBlanketBench']),
+    );
+    expect(failures).toEqual([]);
+});
+
+test('2D overview loads every winter piece at all four rotations', async ({
+    page,
+}) => {
+    test.setTimeout(60_000);
+    const failures = collectRuntimeFailures(page);
+    const stacks: Record<number, Record<number, OverviewPiece[]>> = {};
+    const pieces = winterCollectionNames.map((name, index) => ({
+        id: `winter-${index}`,
+        name,
+        rotation: index % 4,
+    }));
+    for (const [index, piece] of pieces.entries()) {
+        // A free field between the pieces leaves room for the wheelbarrow.
+        const x = (index % 7) * 2 - 6;
+        const y = Math.floor(index / 7) * 2 - 6;
+        stacks[x] ??= {};
+        stacks[x][y] = [
+            { id: `grass-${index}`, name: 'Block_Grass', rotation: 0 },
+            piece,
+        ];
+    }
+    await expectOverviewPieces(
+        page,
+        stacks,
+        pieces,
+        new Set(['WinterWheelbarrow']),
+    );
     expect(failures).toEqual([]);
 });
 

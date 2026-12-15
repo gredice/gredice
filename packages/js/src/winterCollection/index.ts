@@ -1,4 +1,5 @@
-// Sandbox catalogue only. These names do not add offers to the public shop.
+// Proposed catalogue rows. An item is on sale once its published directory row
+// has a price; until then only the local sandbox offers it.
 export function isWinterIce(name: string | undefined) {
     return name === 'WinterLakeIce' || name === 'WinterMagicIce';
 }
@@ -13,11 +14,13 @@ export const winterTerrainNames = [
     'WinterMagicIce',
 ];
 
-function preview<Name extends string>(
+function winterItem<Name extends string>(
     name: Name,
     label: string,
+    sunflowers: number,
     height: number,
-    description: string,
+    shortDescription: string,
+    fullDescription: string,
 ) {
     const isTile =
         winterTerrainNames.includes(name) || name === 'WinterIceBricks';
@@ -25,11 +28,7 @@ function preview<Name extends string>(
     const barrow = name === 'WinterWheelbarrow';
     return {
         name,
-        information: {
-            label,
-            shortDescription: description,
-            fullDescription: description,
-        },
+        information: { label, shortDescription, fullDescription },
         attributes: {
             type: 'decoration',
             height,
@@ -42,264 +41,356 @@ function preview<Name extends string>(
             placeableOnWater: false,
             nightOnlyPurchase: false,
         },
+        sunflowers,
     };
 }
 
 export const winterCollection = [
-    preview(
+    winterItem(
         'WinterSled',
         'Drvene sanjke',
+        60,
         0.37,
         'Drvene letvice, crveni klizači i složena plava deka.',
+        'Drvene sanjke s crvenim klizačima i složenom plavom dekom. Postavi ih na dno sanjkaške staze ili uz snježnu utvrdu. Zauzimaju jedno polje i služe samo kao ukras: na njima se ne može voziti.',
     ),
-    preview(
+    winterItem(
         'WinterSnowHare',
         'Snježni zec',
+        60,
         1.04,
         'Zec od snijega sa šalom i nosom od mrkve.',
+        'Zec od snijega s dugim ušima, šalom i nosom od mrkve. Ne topi se ni kad zima prođe. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterSnowFort',
         'Snježna utvrda',
+        80,
         0.88,
         'Dvije snježne kule s lučnim ulazom i zastavicom.',
+        'Niska utvrda od snijega s dvije kule, lučnim ulazom i zastavicom. Oko nje složi ledene opeke i hrpu gruda. Zauzima jedno polje, a kroz ulaz se ne može proći.',
     ),
-    preview(
+    winterItem(
         'WinterSkis',
         'Skije na stalku',
+        55,
         1.25,
         'Plave skije naslonjene na drveni stalak.',
+        'Plave skije s crvenim vezovima naslonjene na drveni stalak. Lijepo stoje uz ogradu ili zimska vrata. Skije i stalak čine jedan ukras koji zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterSnowballs',
         'Hrpa gruda',
+        35,
         0.48,
         'Snježne grude složene uz prevrnutu kanticu.',
+        'Grude složene u malu piramidu pokraj prevrnute crvene kantice. Postavi ih uz snježnu utvrdu. Zauzimaju jedno polje i služe samo kao ukras: grude se ne mogu bacati.',
     ),
-    preview(
+    winterItem(
         'WinterHollyPot',
         'Božikovina u tegli',
+        45,
         0.69,
         'Božikovina s crvenim bobicama u glinenoj tegli.',
+        'Božikovina sjajnih listova i crvenih bobica u glinenoj tegli. Danju na nju rado sleti crvendać. Ukras zauzima jedno polje, ne raste i nije kupnja stvarne biljke.',
     ),
-    preview(
+    winterItem(
         'WinterSnowdrops',
         'Visibabe',
+        35,
         0.5,
         'Bijele visibabe proviruju iz snijega.',
+        'Visibabe se probijaju kroz snijeg i najavljuju proljeće. Ukras zauzima jedno polje, ne raste i nije kupnja stvarne biljke.',
     ),
-    preview(
+    winterItem(
         'WinterColdFrame',
         'Zimsko klijalište',
+        80,
         0.71,
         'Drveno klijalište s mladim sadnicama.',
+        'Malo drveno klijalište s nagnutim staklenim poklopcem i mladim sadnicama. Zauzima jedno polje i služi samo kao ukras: u njega se ne sije i iz njega se ne bere.',
     ),
-    preview(
+    winterItem(
         'WinterBerryShrub',
         'Grm sa zimskim bobicama',
+        55,
         0.76,
         'Gole grančice s narančastim bobicama.',
+        'Gole grančice pune narančastih bobica unose boju u zimski vrt. Postavi ga uz ogradu ili stazu. Ukras zauzima jedno polje, ne raste i nije kupnja stvarne biljke.',
     ),
-    preview(
+    winterItem(
         'WinterWheelbarrow',
         'Vrtna kolica s grančicama',
+        120,
         0.9,
-        'Kolica s grančicama jele, češerima i klupkom špage. Postavi ih na dva susjedna polja iste visine.',
+        'Kolica s grančicama jele, češerima i klupkom špage.',
+        'Plava vrtna kolica puna jelovih grančica, češera i špage. Zauzimaju dva susjedna polja iste visine, a okretanjem mijenjaju smjer. Služe samo kao ukras i ne mogu se voziti.',
     ),
-    preview(
+    winterItem(
         'WinterIceLantern',
         'Ledeni fenjer',
+        60,
         0.5,
         'Svijeća u ledenom fenjeru.',
+        'Svijeća u debeloj ljusci od leda, s božikovinom u podnožju. U sumrak se upali i toplo osvijetli tlo oko sebe. Zauzima jedno polje.',
     ),
     // Walkways keep the 0.1 metadata height that walkwayPlacement.ts corrects
     // against; the slabs themselves are 0.08 tall.
-    preview(
+    winterItem(
         'WinterSteppingStones',
         'Ledena staza',
+        50,
         0.1,
         'Kamene ploče s ledenim rubovima.',
+        'Dvije kamene ploče s ledenim rubovima. Poredaj nekoliko komada u stazu i prošetaj po njima do vrata ili gredice. Postavljaju se na tlo i zauzimaju jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterSkates',
         'Klizaljke na panju',
+        50,
         0.61,
         'Bijele klizaljke s crvenim vezicama.',
+        'Bijele klizaljke vezane crvenim vezicama vise preko panja. Postavi ih uz rub leda. Zauzimaju jedno polje i služe samo kao ukras: po ledu se kliže i bez njih.',
     ),
-    preview('WinterIceSwan', 'Ledeni labud', 0.72, 'Labud isklesan od leda.'),
-    preview(
+    winterItem(
+        'WinterIceSwan',
+        'Ledeni labud',
+        80,
+        0.72,
+        'Labud isklesan od leda.',
+        'Labud isklesan od leda, povijena vrata i podignutih krila, na ledenom postolju. Ne topi se ni kad zima prođe. Zauzima jedno polje.',
+    ),
+    winterItem(
         'WinterSnowBorder',
         'Snježni rubnjak',
+        10,
         0.2,
         'Nizak nanos snijega za rub gredice.',
+        'Nizak nanos snijega za rub staze ili gredice. Susjedni komadi spajaju se u neprekinut rub, a krajevi se zaoble. Za skretanje dodaj snježni rubnjak u zavoju. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterSnowBorderCurve',
         'Snježni rubnjak u zavoju',
+        10,
         0.2,
         'Zavoj od snijega uz puteljak ili gredicu.',
+        'Zavoj za snježni rubnjak. Okreni ga tako da spoji dva ravna dijela i snježni rub nastavit će se iza ugla. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterFir',
         'Okićena jela u tegli',
+        70,
         1.16,
         'Mala jela sa zlatnom zvijezdom i kuglicama u plavoj tegli.',
+        'Mala jela u plavoj tegli, okićena kuglicama i zlatnom zvijezdom. Postavi je uz ulaz ili uz kućicu s fritulama. Ukras zauzima jedno polje, ne raste i nije kupnja stvarne biljke.',
     ),
-    preview(
+    winterItem(
         'WinterWheat',
         'Božićna pšenica',
+        40,
         0.59,
         'Zelena pšenica povezana trobojnom vrpcom, s jabukom u sredini.',
+        'Zdjelica zelene pšenice povezana trobojnom vrpcom, s jabukom u sredini. Postavi je na drveni izložbeni stol ili uz ulaz. Ukras zauzima jedno polje, ne raste i nije kupnja stvarne biljke.',
     ),
-    preview(
+    winterItem(
         'WinterAdventWreath',
         'Adventski vijenac',
+        60,
         0.51,
         'Četiri svijeće među grančicama i češerima.',
+        'Četiri debele svijeće u vijencu od grančica, češera i bobica. Upale se u sumrak i osvijetle prostor oko sebe. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterGate',
         'Zimska vrtna vrata',
+        20,
         0.66,
         'Drvena vrata s vijencem od grančica i zvončićima.',
+        'Drvena vrata ukrašena vijencem i zvončićima. Uklapaju se u drvenu ogradu i mogu se otvoriti. Zauzimaju jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterLogReindeer',
         'Drveni sob',
+        80,
         1.03,
         'Sob od drvenih oblica s crvenom mašnom.',
+        'Sob složen od oblica i grana, s crvenim nosom i mašnom. Za razliku od živog soba, ovaj uvijek stoji na svojem mjestu. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterFrituleStall',
         'Kućica s fritulama',
+        140,
         1.12,
         'Drvena kućica s papirnatim tuljcima punim fritula.',
+        'Drvena kućica s prugastom tendom i papirnatim tuljcima punim fritula. Postavi je u središte malog adventskog sajma. Zauzima jedno polje i služi samo kao ukras: fritule se ne mogu uzeti.',
     ),
-    preview(
+    winterItem(
         'WinterLicitarStand',
         'Stalak s licitarima',
+        70,
         0.91,
         'Crvena licitarska srca s bijelim ukrasima.',
+        'Crvena licitarska srca s bijelim ukrasima vise na malom drvenom stalku. Postavi ga uz kućicu s fritulama. Stalak i srca čine jedan ukras koji zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterCocoaTable',
         'Stol s vrućom čokoladom',
+        80,
         0.88,
         'Plavi lončić, dvije šalice i tanjurić keksa.',
+        'Okrugli stolić s plavim lončićem, dvije šalice vruće čokolade i tanjurićem keksa. Stolić i posuđe čine jedan ukras koji zauzima jedno polje. Na njega se ne mogu slagati drugi predmeti.',
     ),
-    preview(
+    winterItem(
         'WinterMandarins',
         'Košara s mandarinama',
+        50,
         0.58,
         'Pletena košara s mandarinama i cimetom.',
+        'Pletena košara puna mandarina, s listićima i štapićima cimeta. Postavi je na tlo ili na drveni izložbeni stol. Zauzima jedno polje i služi samo kao ukras: mandarine se ne mogu uzeti.',
     ),
-    preview(
+    winterItem(
         'WinterPostbox',
         'Poštanski sandučić za pisma',
+        70,
         1.09,
         'Crveni sandučić s kuvertom ispod snježne kape.',
+        'Crveni sandučić pod snježnom kapom, s kuvertom koja viri iz otvora. Zauzima jedno polje i služi samo kao ukras: ne prima i ne šalje poruke.',
     ),
-    preview(
+    winterItem(
         'WinterLakeIce',
         'Jezerski led',
+        10,
         0.4,
         'Spoji ledene ploče u klizalište. Čučni da usporiš.',
+        'Gladak led s mjehurićima ispod površine. Spoji nekoliko ploča u klizalište i zakliži se: kad staneš, još malo kližeš, a čučnjem usporiš. Zauzima jedno polje i na njega se mogu slagati drugi predmeti.',
     ),
-    preview(
+    winterItem(
         'WinterSledTrack',
         'Sanjkaška staza',
+        10,
         0.4,
         'Tragovi sanjki na utabanom snijegu.',
+        'Utaban snijeg s dva traga klizača. Spoji ravne dijelove, zavoje i padine u stazu niz brijeg. Zauzima jedno polje. Tragovi su ukras: sanjke po njima ne voze.',
     ),
-    preview(
+    winterItem(
         'WinterSledTrackCurve',
         'Zavoj za sanjke',
+        10,
         0.4,
         'Zaobljeni tragovi sanjki na snijegu.',
+        'Zavoj sanjkaške staze. Okreni ga tako da se tragovi poklope sa susjednim dijelovima. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterSledTrack_Angle',
         'Padina za sanjke',
+        10,
         0.4,
         'Snježna nizbrdica s tragovima sanjki.',
+        'Snježna padina s tragovima klizača spaja gornji i donji dio sanjkaške staze. Po njoj se može hodati gore i dolje. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterSnowSteps',
         'Snježne stube',
+        10,
         0.4,
         'Široke stube od utabanog snijega.',
+        'Široke stube od utabanog snijega vode s nižeg na viši dio vrta. Visoke su kao jedan blok tla i zauzimaju jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterIceBricks',
         'Ledene opeke',
+        10,
         0.4,
         'Plave opeke s ledenim rubovima.',
+        'Blok od plavih ledenih opeka. Slaži ih jedne na druge za zid, kulu ili rub klizališta. Zauzimaju jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterCliff',
         'Snježna litica',
+        10,
         0.4,
         'Snježni pokrov sa sigama na rubu litice.',
+        'Snježni blok za rub terase. Na otvorenim stranama vise ledene sige, a nestanu tamo gdje se teren nastavlja. Zauzima jedno polje i na njega se mogu slagati drugi predmeti.',
     ),
-    preview(
+    winterItem(
         'WinterMagicIce',
         'Čarobni led',
+        20,
         0.4,
         'Led tirkiznih i ljubičastih tonova spaja se s jezerskim ledom.',
+        'Ispod površine vijuga tirkizni i ljubičasti trag koji noću zasvijetli. Spaja se s jezerskim ledom i jednako je sklizak. Zauzima jedno polje i na njega se mogu slagati drugi predmeti.',
     ),
-    preview(
+    winterItem(
         'WinterHollowTree',
         'Stablo s dupljom',
+        120,
         1.32,
         'Stablo s kratkom granom i dupljom.',
+        'Staro stablo s velikom dupljom, kratkom granom i snježnom kapom. Noću ga može posjetiti sova. Šumska sova koju postaviš u vrt danju spava u duplji, a veliki djetlić rado kucka po kori. Zauzima jedno polje.',
     ),
-    preview(
+    winterItem(
         'WinterFox',
         'Lisica',
+        500,
         0.46,
         'Lisica ostavlja otiske šapa u snijegu i sklupča se uz rub vrta.',
+        'Lisica šeće vrtom i ostavlja otiske šapa u snijegu. Njuška uz rub vrta, skače glavom u snijeg i sklupča se u kutu. Kad joj se približiš, sjedne i nagne glavu. Ne treba kućicu: ostavi joj nekoliko slobodnih polja. Ne dira gredice.',
     ),
-    preview(
+    winterItem(
         'WinterRobin',
         'Crvendać',
+        350,
         0.27,
-        'Ptičica narančastih prsa rado slijeće na hranilicu i božikovinu.',
+        'Ptičica narančastih prsa rado slijeće na ogradu i božikovinu.',
+        'Crvendać leti po vrtu, kljuca, pjeva i skakuće u krug. Rado sleti na ogradu i božikovinu, a kad šećeš vrtom, prati te i kljuca u blizini. Ne treba kućicu. Ne dira gredice.',
     ),
-    preview(
+    winterItem(
         'WinterOwl',
         'Šumska sova',
+        500,
         0.36,
-        'U sumrak potraži sovu na grani stabla s dupljom.',
+        'Noću lovi po vrtu, a danju spava u stablu s dupljom.',
+        'Šumska sova noću lovi, huče i rasteže krila, a danju spava u stablu s dupljom. Kad joj se tada približiš, otvori jedno oko. Postavi je u vrt sa stablom s dupljom. Ne dira gredice.',
     ),
-    preview(
+    winterItem(
         'WinterRoeDeer',
         'Srna',
+        500,
         0.84,
-        'Ostavi slobodan prolaz uz borove za jutarnji posjet srne.',
+        'Srna pase po vrtu i brsti uz borove.',
+        'Srna pase, brsti uz borove i osluškuje s podignutom nogom. Kad joj se previše približiš, odskoči pa se osvrne. Ne treba kućicu: ostavi joj nekoliko slobodnih polja. Ne dira gredice.',
     ),
-    preview(
+    winterItem(
         'WinterStoat',
         'Hermelin',
+        350,
         0.22,
         'Hermelin zimi pobijeli, a vrh repa ostaje taman. Voli se skrivati uz nanose snijega i palo deblo.',
+        'Hermelin se uspravi na stražnje noge, pleše u krug i kopa tunele kroz snijeg. Kad mu priđeš, zaroni u snijeg. Zimi pobijeli, a vrh repa ostaje taman. Ne treba kućicu: ostavi mu nekoliko slobodnih polja. Ne dira gredice.',
     ),
-    preview(
+    winterItem(
         'WinterWoodpecker',
         'Veliki djetlić',
+        350,
         0.29,
         'Djetlić crvene kape skakuće po deblu i kucka kljunom po kori.',
+        'Veliki djetlić penje se po deblu, kucka po kori i osluškuje odgovor, a noću na deblu spava. Postavi ga blizu drveta ili stabla s dupljom. Kad mu se približiš, odleti. Ne dira gredice.',
     ),
-    preview(
+    winterItem(
         'WinterReindeer',
         'Sob',
+        850,
         1.22,
         'Znatiželjni sob sa zvoncem na ogrlici njuška poklone.',
+        'Sob sa zvoncem na ogrlici raskopava snijeg, njuška poklone i trese glavom. Kad mu se približiš, nakloni se. Ne treba staju: ostavi mu nekoliko slobodnih polja. Ne dira gredice.',
     ),
-    preview(
+    winterItem(
         'WinterPenguin',
         'Pingvin',
+        500,
         0.67,
         'Spoji nekoliko ledenih ploča u ravnu stazu da pingvin može kliziti na trbuhu.',
+        'Pingvin se gega po vrtu, a na ledu se vrti i kliže na trbuhu. Spoji nekoliko ledenih ploča u ravnu stazu da dobije zalet. Kad mu se približiš, dođe i mahne. Ne treba kućicu. Ne dira gredice.',
     ),
 ];
 
@@ -316,10 +407,10 @@ export const winterAnimalNames = [
     'WinterPenguin',
 ] as const satisfies readonly (typeof winterCollectionNames)[number][];
 
-const previewsByName = new Map<string, (typeof winterCollection)[number]>(
+const itemsByName = new Map<string, (typeof winterCollection)[number]>(
     winterCollection.map((item) => [item.name, item]),
 );
 
-export function getWinterPreview(name: string) {
-    return previewsByName.get(name);
+export function getWinterItem(name: string) {
+    return itemsByName.get(name);
 }

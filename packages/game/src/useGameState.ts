@@ -236,6 +236,17 @@ export function getBlockPlacementDropAnimationByRenderId(
     );
 }
 
+/**
+ * Catalogue covers, previews and profiles show a made-up garden, where nothing
+ * of the winter collection moves. A player's garden and the local sandbox are
+ * both played in.
+ */
+export function isStagedScene(
+    state: Pick<GameState, 'isMock' | 'localSandboxStorageKey'>,
+) {
+    return state.isMock && state.localSandboxStorageKey === null;
+}
+
 export function getBlockPlacementDropAnimationForBlockId(
     animations: Readonly<Record<string, BlockPlacementDropAnimation>>,
     blockId: string,

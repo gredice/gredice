@@ -55,6 +55,7 @@ import { RetainedEntityChunks } from '../entities/RetainedEntityChunks';
 import { RaisedBedMulchOverlays } from '../entities/raisedBed/RaisedBedMulchOverlays';
 import { Slugs } from '../entities/slugs/Slugs';
 import { Squirrels } from '../entities/squirrels/Squirrels';
+import { WinterVisitors } from '../entities/WinterVisitors';
 import { GameSceneDetailContext } from '../GameSceneDetailContext';
 import { useBlockData } from '../hooks/useBlockData';
 import { currentGardenKeys } from '../hooks/useCurrentGarden';
@@ -720,6 +721,19 @@ function PublicGardenScene({
                                                     />
                                                 </Suspense>
                                             )}
+                                            {renderTransientDetails &&
+                                                blockDataQuery.data && (
+                                                    <Suspense fallback={null}>
+                                                        <WinterVisitors
+                                                            stacks={
+                                                                retainedScene.stacks
+                                                            }
+                                                            blockData={
+                                                                blockDataQuery.data
+                                                            }
+                                                        />
+                                                    </Suspense>
+                                                )}
                                             {renderTransientDetails && (
                                                 <Suspense fallback={null}>
                                                     <Squirrels
