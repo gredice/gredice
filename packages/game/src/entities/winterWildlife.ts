@@ -1,7 +1,7 @@
 import type { BlockData } from '@gredice/client';
 import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
 import { winterAnimalNames } from '@gredice/js/winterCollection';
-import { type BufferGeometry, Color, type Group, Vector3 } from 'three';
+import { type BufferGeometry, Color, Vector3 } from 'three';
 import { inheritModelLodRadius } from '../scene/modelLod/modelLod';
 import type { Season } from '../scene/seasonState';
 import type { Stack } from '../types/Stack';
@@ -55,7 +55,15 @@ const perches = new Map<
     ],
 ]);
 const up = new Vector3(0, 1, 0);
-type WinterBird = 'WinterRobin' | 'WinterOwl' | 'WinterWoodpecker';
+export type WinterBird = 'WinterRobin' | 'WinterOwl' | 'WinterWoodpecker';
+
+export function isWinterBird(species: WinterSpecies): species is WinterBird {
+    return (
+        species === 'WinterRobin' ||
+        species === 'WinterOwl' ||
+        species === 'WinterWoodpecker'
+    );
+}
 
 // Starting side and height in local scene axes. The contact against the
 // actual surface is measured from the loaded bark and foot meshes.
@@ -101,12 +109,9 @@ function getPerch(
 }
 
 // Unlike an open-air flight, the low approach also has to clear terraces
-// and each occupied tile of wide decorations. Exclude the airborne actor.
-export function winterFlightObstacles(
-    stacks: Stack[],
-    data: BlockData[],
-    owner?: string,
-) {
+// and each occupied tile of wide decorations. Winter animals are seldom on
+// the tile they were placed on, so none of them counts.
+export function winterFlightObstacles(stacks: Stack[], data: BlockData[]) {
     const definitions = new Map(
         data.map((block) => [block.information.name, block]),
     );
@@ -114,7 +119,7 @@ export function winterFlightObstacles(
     for (const stack of stacks) {
         const top = stack.blocks.at(-1);
         if (!top) continue;
-        const support = top.id === owner ? stack.blocks.at(-2) : top;
+        const support = getWinterSpecies(top.name) ? stack.blocks.at(-2) : top;
         if (!support) continue;
         const topY = getStackHeight(
             data,
@@ -144,7 +149,6 @@ export function winterPerches(
     night: boolean,
     species: WinterBird = night ? 'WinterOwl' : 'WinterRobin',
     lifted?: string,
-    owner?: string,
 ) {
     if (night !== (species === 'WinterOwl')) return [];
 
@@ -184,7 +188,7 @@ export function winterPerches(
         ];
     });
     if (!candidates.length) return [];
-    const obstacles = winterFlightObstacles(stacks, blockData, owner);
+    const obstacles = winterFlightObstacles(stacks, blockData);
     return candidates
         .sort((a, b) => Number(b.primary) - Number(a.primary))
         .filter(({ approach, position, blockId }) =>
@@ -199,12 +203,10 @@ export function winterPerches(
 
 export type WinterPerch = ReturnType<typeof winterPerches>[number];
 
-export function chooseWinterPerch(
-    perches: WinterPerch[],
-    cycle: number,
+export function isWinterPerchTaken(
+    target: WinterPerch,
     world: FaunaWorld,
     id: string,
-    previous?: WinterPerch,
 ) {
     // Older birds report their intended landing via debug entries, while newer
     // species publish their position in the shared spatial index.
@@ -212,16 +214,36 @@ export function chooseWinterPerch(
         world
             .queryPresences({ center, radius: 0.28 })
             .some((entry) => entry.id !== id);
-    const occupied = (target: WinterPerch) =>
+    // A hollow tree has room for two: the owl lives behind the opening and
+    // the woodpecker climbs the back of the trunk.
+    const neighbour = target.trunk
+        ? 'WinterOwl'
+        : target.lookout
+          ? 'WinterWoodpecker'
+          : undefined;
+    return (
         world
             .getDebugEntries()
             .some(
                 (entry) =>
                     entry.id !== id &&
+                    entry.species !== neighbour &&
                     entry.targetId === `entity-${target.blockId}`,
             ) ||
         nearby(target.position) ||
-        (target.lookout && nearby(target.lookout));
+        (target.lookout !== undefined && nearby(target.lookout))
+    );
+}
+
+export function chooseWinterPerch(
+    perches: WinterPerch[],
+    cycle: number,
+    world: FaunaWorld,
+    id: string,
+    previous?: WinterPerch,
+) {
+    const occupied = (target: WinterPerch) =>
+        isWinterPerchTaken(target, world, id);
     if (previous && perches.includes(previous) && !occupied(previous))
         return previous;
     for (let offset = 0; offset < perches.length; offset++) {
@@ -276,43 +298,4 @@ export function winterAnimalGeometry(
     };
     source.addEventListener('dispose', dispose);
     return geometry;
-}
-
-// Small motions stay inside the supporting tile. All ages are in scene seconds.
-export function poseWinterAnimal(
-    group: Group,
-    species: WinterSpecies,
-    age: number,
-    ice: boolean,
-) {
-    const t = age % 6;
-    group.position.set(0, 0, 0);
-    group.rotation.set(0, 0, 0);
-    switch (species) {
-        case 'WinterFox': {
-            const phase = Math.min(1, t / 3.8) * 2 * Math.PI;
-            group.position.set(
-                -0.135 * Math.cos(phase),
-                0,
-                0.135 * Math.sin(phase),
-            );
-            group.rotation.y = phase;
-            break;
-        }
-        case 'WinterRobin':
-            group.position.y =
-                t < 0.76 ? 0.085 * Math.abs(Math.sin((Math.PI * t) / 0.38)) : 0;
-            group.rotation.y = 0.39 * Math.sin(age * 2);
-            break;
-        case 'WinterStoat':
-            group.rotation.y = 0.23 * Math.sin(age * 2);
-            break;
-        case 'WinterPenguin': {
-            const sway = Math.sin(4 * age);
-            group.rotation.z = 0.16 * sway;
-            group.position.y = Math.abs(sway) * 0.017;
-            if (ice) group.position.x = 0.15 * Math.sin(1.5 * age);
-            break;
-        }
-    }
 }

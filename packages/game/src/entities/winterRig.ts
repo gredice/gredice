@@ -6,7 +6,13 @@ import {
 } from '../scene/idleBreathing';
 import type { Season } from '../scene/seasonState';
 import { configureActorMeshShadows } from './animals/actorMeshShadows';
+import {
+    poseBirdAct,
+    poseWalkerAct,
+    type WinterJoints,
+} from './winterActPoses';
 import { easeFoxCurl, turnFoxCurl } from './winterFoxCurl';
+import type { WinterAct } from './winterRoutine';
 import { type StoatMotion, type StoatPawPose, stoatBound } from './winterWalk';
 import {
     type WinterSpecies,
@@ -34,6 +40,14 @@ export type WinterMotion = {
     curl?: number;
     cut?: boolean;
     stoat?: StoatMotion;
+    /** What it does between two walks or flights. */
+    act?: WinterAct;
+    /** How far through a hop it is off the ground, 0 to 1. */
+    air?: number;
+    /** Nose down on a trail while it walks. */
+    trail?: number;
+    /** Opens one eye of a sleeping owl. */
+    peek?: number;
 };
 
 function poseStoatPaw(
@@ -143,8 +157,31 @@ export function createWinterRig(
         node,
         position: node.position.clone(),
     }));
+    function shut(eye: Mesh, glint: Mesh | undefined, amount: number) {
+        eye.scale.y = 1 - 0.94 * MathUtils.clamp(amount, 0, 1);
+        if (glint) glint.visible = amount < 0.5;
+    }
+    let closed = 0;
+    /** Shuts both eyes by this share, unless something holds them shut more. */
+    function close(amount: number) {
+        closed = Math.max(closed, amount);
+        shut(eyeL, glintL, closed);
+        shut(eyeR, glintR, closed);
+    }
+    const joints: WinterJoints = {
+        body: bodyJoint,
+        shell: body,
+        head,
+        legs: { left, right, backL, backR },
+        wings: wingL && wingR && { left: wingL, right: wingR },
+        ears: earL && earR && { left: earL, right: earR },
+        tail,
+        close,
+    };
     function reset() {
         bodyJoint.position.set(0, 0, 0);
+        bodyJoint.rotation.set(0, 0, 0);
+        closed = 0;
         if (glintL && glintR) glintL.visible = glintR.visible = true;
         for (const { node, position } of rest) {
             node.rotation.set(0, 0, 0);
@@ -166,6 +203,10 @@ export function createWinterRig(
             curl: curlSide,
             cut = false,
             stoat: stoatMotion,
+            act,
+            air = 0,
+            trail = 0,
+            peek = 0,
         }: WinterMotion,
         breathSeed = 0,
     ) {
@@ -189,9 +230,7 @@ export function createWinterRig(
             0,
             1 - Math.abs((t % (owl ? 3.3 : 4.7)) - 2.4) / 0.115,
         );
-        const closed = Math.max(sleep, blink);
-        eyeL.scale.y = eyeR.scale.y = 1 - 0.94 * closed;
-        if (glintL && glintR) glintL.visible = glintR.visible = closed < 0.5;
+        close(Math.max(sleep, blink));
         const swing = moving ? Math.sin(stride) : 0;
         const sniff = Math.sin(3 * t) * 0.043;
         head.rotation.x = sniff;
@@ -227,6 +266,7 @@ export function createWinterRig(
                     tail.rotation.y = 0.11 * Math.sin(t * 2.2) + 0.42 * rest;
                 }
             }
+            if (act) poseWalkerAct(joints, species, act, air);
             return;
         }
         if (backL && backR && earL && earR) {
@@ -306,6 +346,17 @@ export function createWinterRig(
                 head.rotation.x += rest * (0.62 + 0.09 * Math.sin(t * 6));
                 head.rotation.y *= 1 - rest;
             }
+            if (trail > 0) {
+                head.rotation.x += 0.56 * trail;
+                head.rotation.y = 0.26 * trail * Math.sin(t * 5);
+            }
+            if (
+                act &&
+                (species === 'WinterFox' ||
+                    species === 'WinterRoeDeer' ||
+                    species === 'WinterReindeer')
+            )
+                poseWalkerAct(joints, species, act, air);
         }
         if (wingL && wingR) {
             const flutter = owl
@@ -323,12 +374,12 @@ export function createWinterRig(
                     ) *
                     (1 - flight);
             } else if (species === 'WinterWoodpecker') {
-                const tap = t % 2.6;
-                const hit =
-                    tap < 0.92 ? Math.sin((tap * Math.PI) / 0.305) ** 6 : 0;
-                head.rotation.x = -0.42 + 0.53 * hit;
-                head.rotation.y = 0;
                 if (climb) {
+                    const tap = act ? 1 : t % 2.6;
+                    const hit =
+                        tap < 0.92 ? Math.sin((tap * Math.PI) / 0.305) ** 6 : 0;
+                    head.rotation.x = -0.42 + 0.53 * hit;
+                    head.rotation.y = 0;
                     head.position.z -= 0.04 * (1 - hit);
                     left.rotation.x = right.rotation.x =
                         woodpeckerClimbingFootPitch;
@@ -338,10 +389,10 @@ export function createWinterRig(
                 wingL.rotation.z = 0.28 + 0.78 * dive + 0.16 * Math.sin(4 * t);
                 wingR.rotation.z = -wingL.rotation.z;
                 if (moving) {
-                    left.position.y +=
-                        Math.max(0, Math.sin(t * 10)) * 0.038 * (1 - dive);
-                    right.position.y +=
-                        Math.max(0, -Math.sin(t * 10)) * 0.038 * (1 - dive);
+                    // The foot on the side it sways up from leaves the ground.
+                    const step = Math.sin(stride || t * 10);
+                    left.position.y += Math.max(0, step) * 0.038 * (1 - dive);
+                    right.position.y += Math.max(0, -step) * 0.038 * (1 - dive);
                 }
                 // Diving, it lifts its head to look along the ice, not into it.
                 head.rotation.x = -0.9 * dive;
@@ -352,6 +403,9 @@ export function createWinterRig(
                 head.rotation.z = 0.21 * Math.sin(t * 4.5) * (1 - flight);
                 if (tail) tail.rotation.x = 0.17 * Math.sin(t * 5);
             }
+            if (act) poseBirdAct(joints, act);
+            // A sleeping owl keeps one eye on whoever comes by.
+            if (peek > 0) shut(eyeL, glintL, closed * (1 - peek));
         }
     }
     return {

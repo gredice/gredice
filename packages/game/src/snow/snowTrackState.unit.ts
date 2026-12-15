@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Group } from 'three';
-import { poseWinterAnimal } from '../entities/winterWildlife';
+import { Group, Vector3 } from 'three';
+import { planWinterLeg, walkWinterAnimal } from '../entities/winterWalk';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import type { GardenStack } from '../types/Stack';
 import { LocalSnowCoverField } from './localSnowCover';
@@ -104,7 +104,7 @@ test('a print on snow steps stays on one tread and never bridges the riser', () 
     assert.ok(tracks.marks[0].top < tracks.marks[1].top);
 });
 
-test('a fox on packed snow leaves paw prints during its circuit and stops stamping at rest', () => {
+test('a fox on packed snow leaves paw prints as it walks and stops stamping at rest', () => {
     const stack = tile('WinterSledTrack');
     stack.blocks.push({ name: 'WinterFox', rotation: 0, id: 'fox' });
     assert.ok(hasSnowTrackSurface([stack]));
@@ -115,10 +115,15 @@ test('a fox on packed snow leaves paw prints during its circuit and stops stampi
         tracks.place(contact, cells, clear),
     );
     const actor = new Group();
+    const walk = planWinterLeg(
+        'WinterFox',
+        [new Vector3(0, 0.4, -0.4), new Vector3(0, 0.4, 0.4)],
+        0,
+    );
     let walking = 0;
     for (let frame = 0; frame < 180; frame++) {
         const time = frame / 30;
-        poseWinterAnimal(actor, 'WinterFox', time, false);
+        walkWinterAnimal(actor, walk, time);
         step({
             x: actor.position.x,
             y: 0.4,
