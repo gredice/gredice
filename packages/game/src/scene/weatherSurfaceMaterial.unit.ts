@@ -847,7 +847,7 @@ test('integrated snow takes the larger of the weather snow and the local cover',
     // paints none.
     assert.match(
         shader.fragmentShader,
-        /grediceWeatherSnowAmount > 0\.001 &&\s*\(\s*grediceWeatherEarlySnowStrength >= 0\.01 \|\|\s*vGrediceSnowSurface > 0\.5\s*\)/,
+        /\} else if \([^{}]*grediceWeatherSnowAmount > 0\.001\s*\) \{/,
     );
     assert.match(
         shader.fragmentShader,
@@ -888,6 +888,43 @@ test('integrated snow takes the larger of the weather snow and the local cover',
             options,
         ).customProgramCacheKey(),
     );
+});
+
+test('full cover keeps the snow that the dusting before it laid on a rim', () => {
+    const material = createIntegratedWeatherSurfaceMaterial(
+        new MeshStandardMaterial(),
+        options,
+    );
+    const shader = shaderFixture();
+    Reflect.apply(material.onBeforeCompile, material, [shader, undefined]);
+    const [from, to] = snowCoverRules.lyingSlope.map((value) =>
+        value.toFixed(3),
+    );
+    const [thin, full] = snowCoverRules.ramp.map((value) => value.toFixed(3));
+
+    // Light snow and full cover lie on the same faces that look up, rounded
+    // rims included.
+    assert.match(
+        shader.fragmentShader,
+        new RegExp(
+            `float grediceWeatherSnowLying = smoothstep\\(\\s*${from},\\s*${to},`,
+        ),
+    );
+    assert.match(
+        shader.fragmentShader,
+        /float grediceWeatherSnowUp = max\(\s*max\(grediceWeatherSnowLying,/,
+    );
+    // A rim the full cover is not yet deep enough to fold over keeps the
+    // dusting's share instead of showing as a line of bare ground.
+    assert.match(
+        shader.fragmentShader,
+        new RegExp(
+            `grediceWeatherEarlySnowStrength >= 0\\.01 \\|\\| vGrediceSnowSurface > 0\\.5\\s*\\? 1\\.0\\s*: smoothstep\\(\\s*${thin},\\s*${full},\\s*grediceWeatherSnowAmount \\* grediceWeatherSnowLying\\s*\\);`,
+        ),
+    );
+    // Grass reaches the full share before full cover takes over, so the
+    // rim is as white as the top beside it.
+    assert.ok(snowCoverRules.ramp[1] < snowCoverRules.opaqueFrom);
 });
 
 test('a weather surface outside a scene has no local cover', () => {
