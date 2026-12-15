@@ -1,16 +1,16 @@
 import type { OperationData, PlantData } from '@gredice/client';
+import { timeZoneDayKey } from '@gredice/js/dates';
 import { calculatePlantsPerField, FIELD_SIZE_LABEL } from '@gredice/js/plants';
 import { slug } from '@gredice/js/slug';
 import { Chip } from '@gredice/ui/Chip';
 import { GameLocationIcon } from '@gredice/ui/GameIcons';
 import { PlantGridIcon } from '@gredice/ui/GridIcons';
 import { PageHeader } from '@gredice/ui/PageHeader';
-import { PlantOrSortImage, SeedTimeInformationBadge } from '@gredice/ui/plants';
+import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { AttributeCard } from '../../../components/attributes/DetailCard';
-import type { CommunityContributorView } from '../../../components/community-edits/communityContributors';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
 import type { PlantSortDataWithRelationships } from '../../../lib/plants/getPlantSortsData';
 import { KnownPages } from '../../../src/KnownPages';
@@ -18,6 +18,7 @@ import { getPlantImageViewTransitionName } from '../plantViewTransition';
 import { getPlantInforationSections } from './getPlantInforationSections';
 import { PlantCalendarPicker } from './PlantCalendarPicker';
 import { PlantSowingOffer } from './PlantSowingOffer';
+import { PlantSowingTimeBadge } from './PlantSowingTimeBadge';
 import { plantHealthSectionId } from './plantPageSections';
 import type { PlantSowingOfferData } from './plantSowingOfferData';
 import { VerifiedInformationBadge } from './VerifiedInformationBadge';
@@ -61,15 +62,12 @@ function formatAlternativeNames(
 
 export function PlantPageHeader({
     operations,
-    overviewContributors,
     overviewEditTarget,
     plant,
     sort,
     sowingOffer,
 }: {
     operations?: readonly OperationData[];
-    /** Gardeners whose accepted suggestions shaped the overview. */
-    overviewContributors?: readonly CommunityContributorView[];
     overviewEditTarget?: OverviewEditTarget;
     plant: PlantData & { isRecommended: boolean | null | undefined };
     sort?: PlantSortDataWithRelationships;
@@ -202,7 +200,10 @@ export function PlantPageHeader({
                         {plant.information.verified && (
                             <VerifiedInformationBadge />
                         )}
-                        {plant.isRecommended && <SeedTimeInformationBadge />}
+                        <PlantSowingTimeBadge
+                            calendar={plant.calendar}
+                            initiallyRecommended={Boolean(plant.isRecommended)}
+                        />
                     </Row>
                     {contentLinks.length > 0 && (
                         <Stack spacing={2}>
@@ -224,7 +225,17 @@ export function PlantPageHeader({
             }
         >
             <Stack>
-                <PlantCalendarPicker plant={plant} sort={sort} />
+                <PlantCalendarPicker
+                    initialDay={timeZoneDayKey(new Date(), 'Europe/Zagreb')}
+                    calendar={plant.calendar}
+                    windows={plant.attributes}
+                    feedbackData={{
+                        plantId: plant.id,
+                        plantAlias: plant.information.name,
+                        sortId: sort?.id,
+                        sortAlias: sort?.information.name,
+                    }}
+                />
                 <Stack spacing={2} className="group">
                     <Typography level="h5" component="h2">
                         Informacije
@@ -264,7 +275,6 @@ export function PlantPageHeader({
                                   }
                                 : null
                         }
-                        contributors={overviewContributors}
                     />
                 </Stack>
             </Stack>

@@ -27,12 +27,12 @@ export type SectionContributionBarProps = {
 export function SectionContributionBar({
     feedback,
     edit,
-    contributors = [],
+    contributors,
     className,
 }: SectionContributionBarProps) {
     const questionId = useId();
 
-    if (!feedback && !edit && contributors.length === 0) {
+    if (!feedback && !edit && !contributors?.length) {
         return null;
     }
 
@@ -72,6 +72,7 @@ export function SectionContributionBar({
             ) : null}
             <SectionContributors
                 contributors={contributors}
+                sectionKey={edit?.sectionKey}
                 className="ml-auto"
             />
         </div>

@@ -60,7 +60,7 @@ test('catalogue pages declare a daily revalidation interval', () => {
     assert.match(nextConfig, /expireTime: 97200,/u);
 });
 
-test('HTML with contributor names and avatars observes profile edits on the next visit', () => {
+test('directory details generate on demand without embedding contributor profiles', () => {
     for (const route of [
         'biljke/[alias]',
         'biljke/[alias]/sorte/[sortAlias]',
@@ -73,9 +73,18 @@ test('HTML with contributor names and avatars observes profile edits on the next
             new URL(`../app/${route}/page.tsx`, import.meta.url),
             'utf8',
         );
-        assert.match(source, /getEntityContributors\(/u, route);
-        assert.match(source, /export const dynamic = 'force-dynamic';/u, route);
-        assert.doesNotMatch(source, /generateStaticParams/u, route);
+        assert.match(source, /<DirectoryContributors\s/u, route);
+        assert.doesNotMatch(
+            source,
+            /getEntityContributors|force-dynamic/u,
+            route,
+        );
+        assert.match(source, /export const revalidate = 86400;/u, route);
+        assert.match(
+            source,
+            /generateStaticParams\(\) \{\s*return \[\];\s*\}/u,
+            route,
+        );
     }
 });
 
