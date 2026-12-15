@@ -1,5 +1,8 @@
 import 'server-only';
-import { and, asc, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { safeUserDisplayName } from '@gredice/js/userDisplayName';
+import { and, asc, between, count, desc, eq, lt, sql } from 'drizzle-orm';
+import { publicReadCached } from '../cache/publicReadCache';
+import { encodeRedisCacheValue } from '../cache/redisCacheCodec';
 import {
     communityEditRequestChanges,
     communityEditRequests,
@@ -50,7 +53,13 @@ const defaultEditorLeaderboardLimit = 5;
 const maxEditorLeaderboardLimit = 25;
 
 /** When an accepted edit went live; older rows may lack `applied_at`. */
-const contributionAppliedAt = sql<Date>`coalesce(${communityEditRequests.appliedAt}, ${communityEditRequests.reviewedAt}, ${communityEditRequests.createdAt})`;
+const contributionAppliedAt =
+    sql<Date>`coalesce(${communityEditRequests.appliedAt}, ${communityEditRequests.reviewedAt}, ${communityEditRequests.createdAt})`.mapWith(
+        communityEditRequests.createdAt,
+    );
+const contributionSection = sql<
+    string | null
+>`coalesce(${communityEditRequestChanges.sectionKey}, ${communityEditRequests.sectionKey})`;
 
 function resolveAppliedAt(request: {
     appliedAt: Date | null;
@@ -69,12 +78,7 @@ function clampLimit(value: number | undefined, fallback: number, max: number) {
 
 function addContribution(
     contributorsByUserId: Map<string, CommunityContributor>,
-    request: {
-        submitterUserId: string;
-        displayName: string | null;
-        avatarUrl: string | null;
-    },
-    appliedAt: Date,
+    request: ContributorRows[number],
 ) {
     const existing = contributorsByUserId.get(request.submitterUserId);
     if (existing) {
@@ -85,97 +89,73 @@ function addContribution(
 
     contributorsByUserId.set(request.submitterUserId, {
         userId: request.submitterUserId,
-        displayName: request.displayName,
+        displayName: safeUserDisplayName(request.displayName, '') || null,
         avatarUrl: request.avatarUrl,
-        lastAppliedAt: appliedAt,
+        lastAppliedAt: request.appliedAt,
         editCount: 1,
     });
 }
 
-/**
- * Who improved a directory entity, for the whole page and per section.
- *
- * A request counts for each distinct section its changes touch. A change
- * without a section falls back to the request's section, and a request with
- * no changes (an accepted entity suggestion such as a new plant tip) counts
- * for the request's section, for example `new-plant-tip`.
- */
-export async function getCommunityEntityContributors(
-    entityId: number,
-): Promise<CommunityEntityContributors> {
-    const requests = await storage()
-        .select({
+const contributorTables = [
+    'community_edit_requests',
+    'community_edit_request_changes',
+    'users',
+];
+const maxContributorRows = 1024;
+type ContributorIndex = Partial<Record<number, CommunityEntityContributors>>;
+
+// One snapshot, including suggestions without changes. DISTINCT counts multiple
+// changes to the same effective section of a request only once.
+function contributorRows(first: number, last: number) {
+    return storage()
+        .selectDistinct({
+            entityId: communityEditRequests.entityId,
             id: communityEditRequests.id,
-            sectionKey: communityEditRequests.sectionKey,
+            sectionKey: contributionSection,
             submitterUserId: communityEditRequests.submitterUserId,
-            appliedAt: communityEditRequests.appliedAt,
-            reviewedAt: communityEditRequests.reviewedAt,
-            createdAt: communityEditRequests.createdAt,
+            appliedAt: contributionAppliedAt,
             displayName: users.displayName,
             avatarUrl: users.avatarUrl,
         })
         .from(communityEditRequests)
         .innerJoin(users, eq(users.id, communityEditRequests.submitterUserId))
+        .leftJoin(
+            communityEditRequestChanges,
+            eq(communityEditRequestChanges.requestId, communityEditRequests.id),
+        )
         .where(
             and(
-                eq(communityEditRequests.entityId, entityId),
+                between(communityEditRequests.entityId, first, last),
                 eq(communityEditRequests.status, 'applied'),
                 eq(users.isTemporary, false),
             ),
         )
         .orderBy(desc(contributionAppliedAt), desc(communityEditRequests.id));
+}
 
-    if (requests.length === 0) {
-        return { contributors: [], sections: {}, lastAppliedAt: null };
-    }
+type ContributorRows = Awaited<ReturnType<typeof contributorRows>>;
 
-    const changes = await storage()
-        .selectDistinct({
-            requestId: communityEditRequestChanges.requestId,
-            sectionKey: communityEditRequestChanges.sectionKey,
-        })
-        .from(communityEditRequestChanges)
-        .where(
-            inArray(
-                communityEditRequestChanges.requestId,
-                requests.map((request) => request.id),
-            ),
-        );
-
-    const changeSectionKeysByRequestId = new Map<number, (string | null)[]>();
-    for (const change of changes) {
-        const sectionKeys =
-            changeSectionKeysByRequestId.get(change.requestId) ?? [];
-        sectionKeys.push(change.sectionKey);
-        changeSectionKeysByRequestId.set(change.requestId, sectionKeys);
-    }
-
+function summarizeContributors(
+    rows: ContributorRows,
+): CommunityEntityContributors {
     const entityContributors = new Map<string, CommunityContributor>();
     const sectionContributors = new Map<
         string,
         Map<string, CommunityContributor>
     >();
-    for (const request of requests) {
-        const appliedAt = resolveAppliedAt(request);
-        addContribution(entityContributors, request, appliedAt);
-
-        const changeSectionKeys = changeSectionKeysByRequestId.get(
-            request.id,
-        ) ?? [null];
-        const sectionKeys = new Set<string>();
-        for (const changeSectionKey of changeSectionKeys) {
-            const sectionKey = changeSectionKey ?? request.sectionKey;
-            if (sectionKey) {
-                sectionKeys.add(sectionKey);
-            }
+    let previousRequestId: number | undefined;
+    for (const row of rows) {
+        // Sections of the same request are consecutive, even on a date tie.
+        if (row.id !== previousRequestId) {
+            addContribution(entityContributors, row);
+            previousRequestId = row.id;
         }
-
-        for (const sectionKey of sectionKeys) {
-            const contributorsByUserId =
-                sectionContributors.get(sectionKey) ??
+        if (row.sectionKey) {
+            const contributors =
+                sectionContributors.get(row.sectionKey) ??
                 new Map<string, CommunityContributor>();
-            addContribution(contributorsByUserId, request, appliedAt);
-            sectionContributors.set(sectionKey, contributorsByUserId);
+            addContribution(contributors, row);
+            sectionContributors.set(row.sectionKey, contributors);
         }
     }
 
@@ -187,8 +167,98 @@ export async function getCommunityEntityContributors(
                 [...contributors.values()],
             ]),
         ),
-        lastAppliedAt: resolveAppliedAt(requests[0]),
+        lastAppliedAt: rows[0]?.appliedAt ?? null,
     };
+}
+
+// A missing ID means no contributions only in a complete range. Cache a
+// split marker instead of a partial result or an uncacheable large payload.
+async function loadContributorRange(
+    first: number,
+    size: number,
+): Promise<ContributorIndex | 'split'> {
+    const rows = await contributorRows(first, first + size - 1).limit(
+        maxContributorRows + 1,
+    );
+    if (rows.length > maxContributorRows) return 'split';
+
+    const index: ContributorIndex = {};
+    for (const [id, edits] of Map.groupBy(rows, (row) => row.entityId)) {
+        index[id] = summarizeContributors(edits);
+    }
+    const { cacheValue } = encodeRedisCacheValue(index, {
+        maxStoredBytes: 512 * 1024,
+    });
+    return cacheValue ? index : 'split';
+}
+
+async function loadSingleEntity(entityId: number) {
+    return summarizeContributors(await contributorRows(entityId, entityId));
+}
+
+// This process only shares completion signals. Every reader still needs its
+// own cache validation, including during pending writes or a Redis outage.
+const pendingFills = new Map<string, Promise<void>>();
+
+async function readContributorRange(entityId: number, size: number) {
+    const first = Math.floor(entityId / size) * size;
+    const key = `community-contributors:v2:${size}:${first}`;
+    const load = () => loadContributorRange(first, size);
+    const readOne = async () => ({
+        [entityId]: await loadSingleEntity(entityId),
+    });
+    let release: (() => void) | undefined;
+    try {
+        const index = await publicReadCached(
+            key,
+            async () => {
+                const pending = pendingFills.get(key);
+                if (pending) {
+                    // A write may have intervened. Wait for the fill, then
+                    // check both witnesses again instead of sharing its data.
+                    await pending;
+                    return undefined;
+                }
+                const { promise, resolve } = Promise.withResolvers<void>();
+                pendingFills.set(key, promise);
+                release = resolve;
+                return load();
+            },
+            contributorTables,
+            undefined,
+            readOne,
+        );
+        return (
+            index ??
+            publicReadCached(key, load, contributorTables, undefined, readOne)
+        );
+    } finally {
+        if (release) {
+            pendingFills.delete(key);
+            release();
+        }
+    }
+}
+
+/**
+ * Who improved a directory entity, for the whole page and per section.
+ * Sparse ranges also cover untouched entities. Dense ranges narrow before
+ * falling back to an exact read, which must never truncate a busy entity.
+ */
+export async function getCommunityEntityContributors(
+    entityId: number,
+): Promise<CommunityEntityContributors> {
+    for (const size of [1024, 32]) {
+        const index = await readContributorRange(entityId, size);
+        if (index !== 'split') {
+            return index[entityId] ?? summarizeContributors([]);
+        }
+    }
+    return publicReadCached(
+        `community-contributors:v2:entity:${entityId}`,
+        () => loadSingleEntity(entityId),
+        contributorTables,
+    );
 }
 
 /** How many of a user's suggestions were accepted and applied. */
