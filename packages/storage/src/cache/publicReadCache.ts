@@ -116,13 +116,20 @@ redis.call('HSET', KEYS[2], 'version', ARGV[2], 'witness', ARGV[3], 'data', ARGV
 return redis.call('EXPIRE', KEYS[2], ARGV[5])
 `;
 
+/** One per call. This describes the lookup, independent of any later fill. */
+export type PublicReadCacheObservation = {
+    outcome: 'hit' | 'miss' | 'fallback';
+};
+
 export async function publicReadCached<T>(
     key: string,
     read: () => Promise<T>,
     tables: readonly string[],
     ttlSeconds = daySeconds,
     whilePaused = read,
+    observation?: PublicReadCacheObservation,
 ): Promise<T> {
+    if (observation) observation.outcome = 'fallback';
     const redis = client('gredice');
     const witness = client('plants');
     const control = controlKey();
@@ -161,7 +168,13 @@ export async function publicReadCached<T>(
                         ? JSON.parse(result[2])
                         : result[2],
                 );
-                if (decoded.hit) return decoded.value as T;
+                if (decoded.hit) {
+                    if (observation) observation.outcome = 'hit';
+                    return decoded.value as T;
+                }
+            } else if (observation) {
+                // Both witnesses are current, but the payload is absent or stale.
+                observation.outcome = 'miss';
             }
         }
     } catch {

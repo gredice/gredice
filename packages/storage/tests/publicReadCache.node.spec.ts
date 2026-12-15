@@ -27,6 +27,7 @@ import {
 import { sql } from 'drizzle-orm';
 import {
     managePublicReadCache,
+    type PublicReadCacheObservation,
     publicReadCached,
     publicWriteFence,
 } from '../src/cache/publicReadCache';
@@ -281,9 +282,18 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         stores.map((store) => store.cacheCommandCount());
     const beforeCold = commandCounts();
     let count = 0;
+    const observation: PublicReadCacheObservation = { outcome: 'fallback' };
     const read = (origin = async () => ++count) =>
-        publicReadCached('garden:featured-ids:v1', origin, publicGardenTables);
+        publicReadCached(
+            'garden:featured-ids:v1',
+            origin,
+            publicGardenTables,
+            undefined,
+            undefined,
+            observation,
+        );
     assert.equal(await read(), 1);
+    assert.equal(observation.outcome, 'miss');
     const afterCold = commandCounts();
     deploy('b');
     assert.equal(
@@ -292,6 +302,7 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         'a compatible build must reuse the warm entry',
     );
     const afterWarm = commandCounts();
+    assert.equal(observation.outcome, 'hit');
     const cold = afterCold.map((calls, i) => calls - beforeCold[i]);
     const warm = afterWarm.map((calls, i) => calls - afterCold[i]);
     assert.deepEqual(cold, [8, 3]);
@@ -326,6 +337,7 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
     await db.transaction(async (tx) => {
         await tx.execute(sql`update gardens set is_public = false where false`);
         assert.equal(await read(async () => 99), 99);
+        assert.equal(observation.outcome, 'fallback');
     });
     resumed.resolve();
     await fill;
@@ -372,9 +384,12 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         );
         await db.execute(sql`update gardens set is_public = false where false`);
         assert.equal(await read(), before + 1);
+        assert.equal(observation.outcome, 'fallback');
         failed.state.unavailable = false;
         assert.equal(await read(), before + 2);
+        assert.equal(observation.outcome, 'miss');
         assert.equal(await read(), before + 2);
+        assert.equal(observation.outcome, 'hit');
     }
     const accountId = await createAccount();
     const gardenId = await createTestGarden({
@@ -614,6 +629,8 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         'a delayed enable cannot overtake the partial pause',
     );
     const bothPaused = await managePublicReadCache('pause');
+    assert.equal(await read(async () => 42), 42);
+    assert.equal(observation.outcome, 'fallback');
     assert.ok(
         bothPaused.witnesses.every(
             (w) => w.hasEpoch === false && w.pendingWriters?.cms_pages === 1,

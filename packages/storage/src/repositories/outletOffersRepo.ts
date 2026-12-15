@@ -1,7 +1,10 @@
 import { and, asc, desc, eq, gt, inArray, lte, ne, or } from 'drizzle-orm';
 import { advent2026OutletCouponDiscountPercent } from '../adventCampaignContract';
 import { bustPublicOutletOffersCache } from '../cache/grediceCached';
-import { publicReadCached } from '../cache/publicReadCache';
+import {
+    type PublicReadCacheObservation,
+    publicReadCached,
+} from '../cache/publicReadCache';
 import {
     type InsertOutletOffer,
     type OutletOfferReservationStatus,
@@ -143,14 +146,20 @@ function withAvailability(
     };
 }
 
+type InventoryObservation = PublicReadCacheObservation & {
+    neonQueries: number;
+};
+
 async function getReservationsForOfferIds(
     offerIds: number[],
     db: DatabaseClient = storage(),
+    observation?: InventoryObservation,
 ) {
     if (offerIds.length === 0) {
         return [];
     }
 
+    if (observation) observation.neonQueries++;
     return db.query.outletOfferReservations.findMany({
         columns: {
             id: true,
@@ -172,6 +181,7 @@ async function getActiveAttemptProtectedReservationIds(
     reservations: readonly AvailabilityReservation[],
     now: Date | undefined,
     db: DatabaseClient,
+    observation?: InventoryObservation,
 ) {
     const expiredHeldReservationsByCartId = new Map<
         number,
@@ -200,6 +210,8 @@ async function getActiveAttemptProtectedReservationIds(
         (left, right) => left - right,
     );
     for (const cartId of cartIds) {
+        // One checkout event SELECT per distinct cart with a held reservation.
+        if (observation) observation.neonQueries++;
         const activeAttempt = await getActiveStripeCheckoutAttempt(cartId, db);
         if (!activeAttempt) {
             continue;
@@ -413,8 +425,9 @@ export async function getOutletOffers({
 
 // Keep only public offer fields and anonymous quantity/deadline pairs in Redis.
 // Stripe protects a held reservation until an explicit checkout event releases it.
-async function readPublicOutletInventory() {
+async function readPublicOutletInventory(observation?: InventoryObservation) {
     const db = storage();
+    if (observation) observation.neonQueries++;
     const offers = await db.query.outletOffers.findMany({
         columns: {
             id: true,
@@ -442,11 +455,13 @@ async function readPublicOutletInventory() {
     const reservations = await getReservationsForOfferIds(
         offers.map((offer) => offer.id),
         db,
+        observation,
     );
     const protectedIds = await getActiveAttemptProtectedReservationIds(
         reservations,
         undefined,
         db,
+        observation,
     );
     const inventory = offers.map((offer) => ({
         offer,
@@ -501,13 +516,45 @@ export function publicOutletOffersAt(
     });
 }
 
+function recordInventoryRead(
+    { outcome: cache, neonQueries }: InventoryObservation,
+    success: boolean,
+) {
+    try {
+        console.info(
+            'outlet.inventory',
+            JSON.stringify({ cache, neonQueries, success }),
+        );
+    } catch {
+        // Logging must not change availability or mask a failed read.
+    }
+}
+
 export async function getPublicOutletOffers({ includeSoldOut = false } = {}) {
-    const inventory = await publicReadCached(
-        'outlet-public-inventory:v1',
-        readPublicOutletInventory,
-        ['outlet_offers', 'outlet_offer_reservations', 'events:outlet'],
-    );
-    return publicOutletOffersAt(inventory, new Date(), includeSoldOut);
+    const observation: InventoryObservation | undefined =
+        process.env.VERCEL_ENV === 'production'
+            ? { outcome: 'fallback', neonQueries: 0 }
+            : undefined;
+    let success = false;
+    try {
+        const inventory = await publicReadCached(
+            'outlet-public-inventory:v1',
+            () => readPublicOutletInventory(observation),
+            ['outlet_offers', 'outlet_offer_reservations', 'events:outlet'],
+            undefined,
+            undefined,
+            observation,
+        );
+        const offers = publicOutletOffersAt(
+            inventory,
+            new Date(),
+            includeSoldOut,
+        );
+        success = true;
+        return offers;
+    } finally {
+        if (observation) recordInventoryRead(observation, success);
+    }
 }
 
 async function lockOutletOffers(
