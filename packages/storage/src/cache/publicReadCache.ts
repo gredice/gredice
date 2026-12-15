@@ -4,6 +4,10 @@ import { SettingsKeys, settings } from '../schema/settingsSchema';
 import type { storage } from '../storage';
 import { installPublicLegacyWriterGuard } from './publicLegacyWriterGuard';
 import { publicReadCacheActivationLock } from './publicReadMaintenance';
+import {
+    isSharedPublicProjection,
+    publicReadDependencies,
+} from './publicReadProjections';
 import { trackedPublicTables } from './publicReadTables';
 import { redisFailFastClient } from './redisCache';
 import {
@@ -40,6 +44,35 @@ export function publicReadDatabaseIdentity() {
 function controlKey() {
     const database = publicReadDatabaseIdentity();
     return database ? `public-read:v2:{${database}}` : null;
+}
+
+// Bump for incompatible codec/Redis payload changes. Never split the control
+// hash by format: writers must invalidate old builds and rollbacks too.
+const payloadFormat = 1;
+
+// Missing deployment metadata must not turn every unknown build into the
+// same "local" build. Limit those hits to this module instance.
+let localBuild: string | undefined;
+function buildIdentity(deployment?: string, commit?: string) {
+    if (deployment || commit) return [deployment, commit];
+    localBuild ??= randomUUID();
+    return localBuild;
+}
+
+function payloadKey(control: string, key: string, deps: string, ttl: number) {
+    const environment = process.env.VERCEL_ENV || 'local';
+    const deployment = process.env.VERCEL_DEPLOYMENT_ID;
+    const commit = process.env.VERCEL_GIT_COMMIT_SHA;
+    // WWW static builds can have the Vercel marker without Git metadata.
+    const shared =
+        environment === 'production' &&
+        (deployment || commit || process.env.VERCEL === '1') &&
+        isSharedPublicProjection(key, deps);
+    const scope = shared ? 'shared' : buildIdentity(deployment, commit);
+    const hash = createHash('sha256')
+        .update(JSON.stringify([environment, scope, key, deps, ttl]))
+        .digest('hex');
+    return `${control}:payload:v${payloadFormat}:${hash}`;
 }
 
 const version = `
@@ -102,26 +135,9 @@ export async function publicReadCached<T>(
         tables.some((table) => !trackedPublicTables.has(table))
     )
         return read();
-    const deps = JSON.stringify([...new Set(tables)].sort());
-    // Even if Preview points at production data it never supplies a production
-    // payload. The shared write fence still follows the physical database.
-    const build =
-        process.env.VERCEL_GIT_COMMIT_SHA ||
-        process.env.VERCEL_DEPLOYMENT_ID ||
-        'local';
-    const payload =
-        control +
-        ':' +
-        createHash('sha256')
-            .update(
-                JSON.stringify([
-                    process.env.VERCEL_ENV || 'local',
-                    build,
-                    key,
-                    deps,
-                ]),
-            )
-            .digest('hex');
+    const deps = publicReadDependencies(tables);
+    const ttl = Math.min(daySeconds, Math.floor(ttlSeconds));
+    const payload = payloadKey(control, key, deps, ttl);
     let revision: string | undefined;
     let witnessRevision: string | undefined;
     try {
@@ -166,7 +182,7 @@ export async function publicReadCached<T>(
                         revision,
                         witnessRevision,
                         JSON.stringify(data),
-                        Math.min(daySeconds, Math.floor(ttlSeconds)),
+                        ttl,
                     ],
                 );
         } catch {

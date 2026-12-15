@@ -1,0 +1,112 @@
+import { cacheKeys } from './directoriesCached';
+import { publicCatalogTables, publicGardenTables } from './publicReadTables';
+
+export function publicReadDependencies(tables: readonly string[]) {
+    return JSON.stringify([...new Set(tables)].sort());
+}
+
+const counts = ['gardens', 'raised_beds', 'raised_bed_fields', 'events:garden'];
+const cards = [
+    'gardens',
+    'accounts',
+    'users',
+    'account_users',
+    'account_achievements',
+    'garden_likes',
+    'garden_previews',
+];
+
+// Pin each reviewed public projection to its exact dependency set and caller
+// key version. Bump that key for incompatible data or visibility changes.
+// See docs/infrastructure-cost-verification.md for review and rollback rules.
+const sharedProjections = new Map<string, (string | RegExp)[]>([
+    [
+        publicReadDependencies(publicCatalogTables),
+        [
+            'plant',
+            'plantSort',
+            'plantDisease',
+            'plantPest',
+            'seed',
+            'brand',
+            'operation',
+            'block',
+            'faq',
+            'occasions',
+            'hqLocations',
+        ].map(cacheKeys.entityTypeName),
+    ],
+    [
+        publicReadDependencies(['cms_pages']),
+        [cacheKeys.cmsPagesList('published'), 'cms:published-slugs:v1'],
+    ],
+    [
+        publicReadDependencies([
+            'entities',
+            'entity_types',
+            'events:plant-placements',
+        ]),
+        ['statistics:plants:v1'],
+    ],
+    [
+        publicReadDependencies([
+            'community_edit_requests',
+            'community_edit_request_changes',
+            'users',
+        ]),
+        [
+            /^community-contributors:v2:(?:1024|32):(?:0|[1-9]\d*)$/u,
+            /^community-contributors:v2:entity:[1-9]\d*$/u,
+        ],
+    ],
+    // Both the original and narrowed garden dependencies are safe, but
+    // their revisions and payloads are never interchangeable.
+    [
+        publicReadDependencies(publicGardenTables),
+        [
+            'garden:featured-ids:v1',
+            'garden:featured-summaries:v1',
+            'garden:public-sitemap:v1',
+        ],
+    ],
+    [
+        publicReadDependencies([...counts, 'users', 'garden_likes']),
+        ['garden:featured-ids:v1'],
+    ],
+    [
+        publicReadDependencies([...counts, ...cards]),
+        ['garden:featured-summaries:v1'],
+    ],
+    [
+        publicReadDependencies([
+            'gardens',
+            'garden_blocks',
+            'garden_stacks',
+            'raised_beds',
+            'raised_bed_plantings',
+        ]),
+        ['garden:public-sitemap:v1'],
+    ],
+    [
+        publicReadDependencies(cards),
+        [
+            /^garden:public-card:v1:[1-9]\d*$/u,
+            // Only the unfiltered first page or full public list.
+            /^garden:public-cards:v1:\[(?:null|[1-9]\d*),null,null,null\]$/u,
+        ],
+    ],
+    [
+        publicReadDependencies(counts),
+        [/^garden:public-counts:v1:[1-9]\d*(?:,[1-9]\d*)*$/u],
+    ],
+]);
+
+export function isSharedPublicProjection(key: string, deps: string) {
+    return (
+        sharedProjections
+            .get(deps)
+            ?.some((match) =>
+                typeof match === 'string' ? match === key : match.test(key),
+            ) ?? false
+    );
+}
