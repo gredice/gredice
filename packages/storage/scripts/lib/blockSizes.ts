@@ -101,6 +101,7 @@ export const blockHitboxes = {
     Tulip: { width: 0.24, height: 0.4, depth: 0.24 },
     WaterWell: { width: 1.22, height: 1.36, depth: 0.95 },
     WateringCan: { width: 1, height: 0.56, depth: 0.45 },
+    WoodenHandLantern: { width: 0.44, height: 0.75, depth: 0.4 },
 } satisfies Record<string, HitboxSize>;
 
 export const blockVisualHeights = {
@@ -134,6 +135,7 @@ export const blockVisualHeights = {
     DesertStoneMedium: 0.37,
     DesertStoneLarge: 0.64,
     SandcastleSmallA: 0.58,
+    WoodenHandLantern: 0.75,
 } satisfies Record<string, number>;
 
 /** The size attributes of each listed block, as stored in the CMS. */

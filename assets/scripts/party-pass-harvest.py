@@ -70,6 +70,7 @@ from mathutils.interpolate import poly_3d_calc
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import autumn_props  # noqa: E402
 import party_style  # noqa: E402
+import touchup_batch4  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS_DIR = ROOT / "assets" / "game-assets"
@@ -194,7 +195,10 @@ PART_ROLES = {
 
 # The woodland cluster in touchup_garden.py and the props in autumn_props.py
 # keep their own role colours and only take the glow below.
-REDESIGNED = {"WoodlandMushrooms", "WoodlandAcorns", "WoodlandConkers", "GardenBrazier", "HedgehogShelter"}
+REDESIGNED = {
+    "HarvestCrate", "HarvestCrateOrchard", "HarvestWheelbarrow",
+    "WoodlandMushrooms", "WoodlandAcorns", "WoodlandConkers", "GardenBrazier", "HedgehogShelter",
+}
 
 # Glowing materials take the emissive colour of their glow role.
 EMISSIVE_ROLES = {
@@ -1411,53 +1415,18 @@ def restyle_lantern(asset):
 
 # -------------------------------------------------------------------- crates
 CRATE_PUMPKINS = [
-    # (radius, height, x, y, cream) from generate-harvest-crates.py.
-    (0.19, 0.34, -0.175, 0.06, False),
-    (0.165, 0.30, 0.185, 0.105, True),
-    (0.14, 0.265, 0.09, -0.19, False),
+    # (radius, height, x, y, cream) fitted between the inner battens.
+    (0.183, 0.34, -0.166, 0.06, False),
+    (0.160, 0.30, 0.185, 0.105, True),
+    (0.133, 0.265, 0.078, -0.155, False),
 ]
-ORCHARD_FRUIT = [
-    # (x, y, radius, height, pear) from generate-harvest-crates.py.
-    (-0.205, -0.145, 0.135, 0.27, False),
-    (0.065, -0.16, 0.14, 0.28, False),
-    (0.22, 0.095, 0.125, 0.255, False),
-    (-0.17, 0.135, 0.14, 0.385, True),
-    (0.07, 0.085, 0.115, 0.36, True),
-]
-PEAR_PROFILE = [(0, 0.38), (0.10, 0.80), (0.28, 1), (0.48, 0.93), (0.66, 0.64), (0.83, 0.37), (0.96, 0.26), (1, 0.12)]
-APPLE_PROFILE = [(0, 0.30), (0.10, 0.69), (0.30, 0.94), (0.57, 1), (0.80, 0.93), (0.96, 0.66), (0.90, 0.18)]
 CRATE_FLOOR = 0.06
-
-
-def orchard_fruit(bm, x, y, radius, height, pear, sides=16, rings=9):
-    control = PEAR_PROFILE if pear else APPLE_PROFILE
-    resampled = catmull_rom(control, rings)
-    profile = [(0.0, 0.0)] + [(t * height, r * radius) for t, r in resampled]
-    top = control[-1][0] * height
-    profile.append((top + (0.004 if pear else -0.012), 0.0))
-
-    def lobes(angle, _height):
-        return 1 + 0.04 * math.cos(5 * angle)
-
-    def bend(h):
-        return (0.025 * (h / height) ** 2, 0.0, 0.0) if pear else (0.0, 0.0, 0.0)
-
-    return revolve(bm, profile, sides, origin=(x, y, CRATE_FLOOR), radial=lobes, offset=bend)
-
-
-def restyle_crate_timber(asset):
-    for role in ("Timber", "Frame"):
-        rebuilder = Rebuilder(bpy.data.objects[f"{asset}_{role}"])
-        # Slats and handle strips get chunkier toward the inside, so the
-        # crate keeps its footprint.
-        rebuilder.rebox(rebuilder.parts, thicken=1.4, thin=0.059, min_thickness=0.035, grow="inward")
-        rebuilder.finish()
-        set_roughness(f"Material.{asset}.{role}", SATIN)
 
 
 def restyle_harvest_crate():
     asset = "HarvestCrate"
-    restyle_crate_timber(asset)
+    detail = touchup_batch4.crate(asset)
+    touchup_batch4.packing_straw(detail)
 
     def produce(cream):
         def build(bm):
@@ -1468,15 +1437,12 @@ def restyle_harvest_crate():
             return faces
         return build
 
-    def stems(bm):
-        faces = []
-        for radius, height, x, y, _ in CRATE_PUMPKINS:
-            faces += pumpkin_stem(bm, radius, height, x, y, z=CRATE_FLOOR)
-        return faces
+    for radius, height, x, y, _ in CRATE_PUMPKINS:
+        touchup_batch4.crate_stem(detail, pumpkin_stem(detail.bm, radius, height, x, y, z=CRATE_FLOOR))
+    touchup_batch4.finish_crate(asset, detail)
 
     rebuild_material_object(bpy.data.objects[f"{asset}_ProducePrimary"], produce(False))
     rebuild_material_object(bpy.data.objects[f"{asset}_ProduceSecondary"], produce(True))
-    rebuild_material_object(bpy.data.objects[f"{asset}_Stems"], stems)
     set_roughness(f"Material.{asset}.ProducePrimary", GLOSS)
     set_roughness(f"Material.{asset}.ProduceSecondary", GLOSS)
     set_roughness(f"Material.{asset}.Stems", SATIN)
@@ -1484,26 +1450,7 @@ def restyle_harvest_crate():
 
 def restyle_orchard_crate():
     asset = "HarvestCrateOrchard"
-    restyle_crate_timber(asset)
-
-    def produce(pear):
-        def build(bm):
-            faces = []
-            for x, y, radius, height, is_pear in ORCHARD_FRUIT:
-                if is_pear == pear:
-                    faces += orchard_fruit(bm, x, y, radius, height, pear)
-            return faces
-        return build
-
-    rebuild_material_object(bpy.data.objects[f"{asset}_ProducePrimary"], produce(False))
-    rebuild_material_object(bpy.data.objects[f"{asset}_ProduceSecondary"], produce(True))
-    stems = Rebuilder(bpy.data.objects[f"{asset}_Stems"])
-    rods = [part for part in stems.parts if len(part.verts) > 8]
-    leaves = [part for part in stems.parts if len(part.verts) <= 8]
-    stems.retube(rods, min_radius=0.016, sides=6, caps=("flat", "round"))
-    # Paper-thin leaves become small soft lozenges.
-    stems.reblob(leaves, sides=8, rings=4, min_radius=0.015)
-    stems.finish()
+    touchup_batch4.orchard_crate(revolve, rebuild_material_object, CRATE_FLOOR)
     set_roughness(f"Material.{asset}.ProducePrimary", GLOSS)
     set_roughness(f"Material.{asset}.ProduceSecondary", GLOSS)
     set_roughness(f"Material.{asset}.Stems", SATIN)
@@ -1521,6 +1468,8 @@ WHEEL_X, WHEEL_Z, WHEEL_RADIUS = -0.69, 0.24, 0.24
 
 
 def restyle_wheelbarrow():
+    from touchup_batch3 import order_bevel_faces
+
     name = "HarvestWheelbarrow"
     objects = {role: bpy.data.objects[f"{name}_{role}"] for role in ("Timber", "Frame", "Hardware", "Pumpkins", "Cream", "Stems")}
 
@@ -1528,12 +1477,15 @@ def restyle_wheelbarrow():
     hub = [part for part in timber.parts if len(part.verts) > 30 and len(part.verts) != 24]
     timber.retube(hub, min_radius=0.0, sides=16, caps=("flat", "flat"))
     timber.rebox([part for part in timber.parts if part not in hub], thicken=1.35, thin=0.06, min_thickness=0.035, grow="inward")
+    order_bevel_faces(timber.out)
+    detail = touchup_batch4.barrow_slats(timber.out, WHEELBARROW_TILT)
     timber.finish()
 
     frame = Rebuilder(objects["Frame"])
     spokes = [part for part in frame.parts if len(part.verts) not in (8, 24)]
     frame.retube(spokes, min_radius=0.03, sides=8, caps=("flat", "flat"))
     frame.rebox([part for part in frame.parts if part not in spokes], thicken=1.25, thin=0.09, min_thickness=0.035, grow="inward")
+    order_bevel_faces(frame.out)
     frame.finish()
 
     hardware = Rebuilder(objects["Hardware"])
@@ -1561,19 +1513,18 @@ def restyle_wheelbarrow():
             return faces
         return build
 
-    def stems(bm):
-        faces = []
-        for x, y, radius, height, _ in WHEELBARROW_PUMPKINS:
-            faces += pumpkin_stem(bm, radius, height, x, y, z=0.055)
-        verts = list({vert for face in faces for vert in face.verts})
-        bmesh.ops.transform(bm, matrix=WHEELBARROW_TILT, verts=verts)
-        return faces
+    for x, y, radius, height, _ in WHEELBARROW_PUMPKINS:
+        stalk = pumpkin_stem(detail.bm, radius, height, x, y, z=0.055)
+        touchup_batch4.crate_stem(detail, stalk)
+        verts = autumn_props.unique(v for face in stalk if face.is_valid for v in face.verts)
+        bmesh.ops.transform(detail.bm, matrix=WHEELBARROW_TILT, verts=verts)
+    touchup_batch4.finish_crate(name, detail)
+    touchup_batch4.barrow_hardware(objects["Hardware"])
 
     rebuild_material_object(objects["Pumpkins"], load(False))
     rebuild_material_object(objects["Cream"], load(True))
-    rebuild_material_object(objects["Stems"], stems)
     for role, roughness in (
-        ("Timber", SATIN), ("Frame", SATIN), ("Hardware", STEEL),
+        ("Timber", SATIN), ("Frame", SATIN),
         ("Pumpkins", GLOSS), ("Cream", GLOSS), ("Stems", SATIN),
     ):
         set_roughness(f"Material.{name}.{role}", roughness)
@@ -1833,21 +1784,9 @@ def restyle_shelter():
 
 
 # ----------------------------------------------------------------- scarecrow
-def hat_ring(cx, z, rx, ry, curl, sides, shift):
-    """One tilted elliptical ring, as hat_ring in generate-garden-scarecrow.py."""
-    if rx < 1e-6:
-        return [Vector((cx, 0, z - shift))]
-    return [
-        Vector((
-            cx + rx * math.cos(math.tau * i / sides),
-            ry * math.sin(math.tau * i / sides),
-            z + 0.035 * math.cos(math.tau * i / sides) + curl * max(0.0, math.cos(math.tau * i / sides)) - shift,
-        ))
-        for i in range(sides)
-    ]
-
-
 def restyle_scarecrow():
+    from touchup_batch3 import order_bevel_faces, scarecrow_hat_ring as hat_ring, scarecrow_straw
+
     objects = {role: bpy.data.objects[f"GardenScarecrow_{role}"] for role in ("Timber", "Straw", "Linen", "Shirt", "Patch", "Face")}
     linen = Rebuilder(objects["Linen"])
     head = max(linen.parts, key=lambda part: (lambda b: (b[1] - b[0]).length)(linen.bounds([part])))
@@ -1873,8 +1812,7 @@ def restyle_scarecrow():
 
     straw = Rebuilder(objects["Straw"])
     straws = [part for part in straw.parts if len(part.verts) == 30]
-    # Thin straws need one cap ring; this keeps the prop near the 1x1 budget.
-    straw.retube(straws, min_radius=0.016, sides=6, taper=False, cap_rings=1)
+    scarecrow_straw(straw, straws, tube, shift)
     brim = [part for part in straw.parts if len(part.verts) == 24]
     crown = [part for part in straw.parts if len(part.verts) == 36]
     straw.remove(brim + crown)
@@ -1908,6 +1846,7 @@ def restyle_scarecrow():
     body = [part for part in shirt.parts if len(part.verts) == 16]
     shirt.round_kept(body, 0.035, segments=2, angle=30)
     shirt.rebox([part for part in shirt.parts if part not in body], radius=0.04)
+    order_bevel_faces(shirt.out)
     shirt.finish()
 
     face = Rebuilder(objects["Face"])

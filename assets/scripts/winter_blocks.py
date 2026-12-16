@@ -149,6 +149,8 @@ def hollow_trunk(m):
     columns of the grid, deep over its own part of the height and swaying a
     little on the way up.
     """
+    from touchup_batch3 import hollow_tree_bark
+
     centre_z, bore = 0.85, 0.248  # the owl looks out at this height
     half_w, half_h = 0.15, 0.2  # the mouth, along the bark and up
     window_u, window_v = 0.235, 0.3
@@ -289,6 +291,7 @@ def hollow_trunk(m):
     bmesh.ops.recalc_face_normals(m.bm, faces=trunk + bark + dark)
     m.part("Trunk", "trunk", trunk)
     m.part("Bark", "trunk", bark)
+    hollow_tree_bark(m, grid, columns, rings, radius)
     m.part("Hollow", "timber_deep", dark)
 
 
@@ -438,6 +441,7 @@ def build(i, m):
                 0.009,
             )
     elif i == 32:
+        from touchup_batch3 import hollow_tree_snow, order_bevel_faces
         from winter_decorations import stem
 
         hollow_trunk(m)
@@ -475,18 +479,9 @@ def build(i, m):
         )
         ball("Perch", "trunk", (0.378, -0.257, 0.564), 0.064)
         rod("Cut", "end_grain", (0, 0, 1.14), (0, 0, 1.185), 0.235)
-        m.part(
-            "Crown",
-            "snow",
-            style.add_lobed_blob(
-                m.bm,
-                (0, 0.02, 1.2),
-                (0.272, 0.262, 0.112),
-                [((-0.75, 0.4, 0.25), 0.13), ((0.62, 0.42, 0.25), 0.1), ((0.3, -0.8, 0.25), 0.11)],
-                subdivisions=3,
-            ),
-        )
+        hollow_tree_snow(m)
         # One cushion of moss hugging the bark.
-        ball("Moss", "moss", (-0.158, -0.188, 0.42), (0.14, 0.04, 0.085), (0, 0, -0.7))
+        ball("Moss", "moss", (-0.158, -0.188, 0.42), (0.14, 0.04, 0.085), (0, 0, -0.7), detail=False)
+        order_bevel_faces(m.bm)
     else:
         raise ValueError(i)

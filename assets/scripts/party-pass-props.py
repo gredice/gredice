@@ -1545,7 +1545,7 @@ BASKET_FLOOR = 0.19  # inner floor the produce slots sit on
 
 
 def weave_profile():
-    points = [(0.0, 0.02), (0.2, 0.02), (0.232, 0.026), (0.25, 0.045)]
+    points = [(0.0, 0.0), (0.2, 0.0), (0.232, 0.012), (0.25, 0.045)]
     bands = 4
     bottom, top = 0.045, 0.245
     for band in range(bands):
@@ -1559,6 +1559,8 @@ def weave_profile():
 
 
 def restyle_harvest_basket():
+    from touchup_batch3 import basket_handle, basket_lugs, basket_pins
+
     paint("Material.BasketWeave", "hay_shade")
     paint("Material.BasketRim", "timber_dark")
     paint("Material.BasketInner", "hay_shade")
@@ -1580,7 +1582,8 @@ def restyle_harvest_basket():
 
     part(
         "HarvestBasket_Weave",
-        lambda bm: add_lathe(bm, weave_profile(), 24, scale=(1.0, BASKET_Y)),
+        lambda bm: add_lathe(bm, weave_profile(), 24, scale=(1.0, BASKET_Y))
+        + basket_lugs(bm, add_box),
         weighted=True,
     )
     part(
@@ -1598,24 +1601,17 @@ def restyle_harvest_basket():
         weighted=True,
     )
 
-    def handle(bm):
-        path = []
-        for step in range(17):
-            angle = math.pi * step / 16
-            path.append((math.cos(angle) * 0.3, 0.0, 0.135 + math.sin(angle) * 0.42))
-        return add_sweep(bm, path, rounded_rect_profile(0.042, 0.062, 0.016, 2), up=(0, 1, 0))
+    part(
+        "HarvestBasket_Handle",
+        lambda bm: basket_handle(bm, add_sweep, rounded_rect_profile),
+        weighted=True,
+    )
 
-    part("HarvestBasket_Handle", handle, weighted=True)
-
-    def pins(bm):
-        faces = []
-        for side in (-1, 1):
-            faces += add_cylinder(
-                bm, (side * 0.322, 0.0, 0.2), (side, 0, 0), 0.026, 0.03, 10, 0.012, 1
-            )
-        return faces
-
-    part("HarvestBasket_Pin", pins, weighted=True)
+    part(
+        "HarvestBasket_Pin",
+        lambda bm: basket_pins(bm, add_lathe, frame_for),
+        weighted=True,
+    )
 
     # Produce: origins at the resting bottom, about 1.25 times larger.
     part("HarvestBasket_Tomato", lambda bm: add_blob(bm, (0, 0, 0.053), (0.06, 0.06, 0.053), 2))

@@ -3199,7 +3199,7 @@ export type GLTFResult = GLTF & {
         'Material.CowShelter.Enamel': THREE.MeshStandardMaterial;
         'Material.CowShelter.Limewash': THREE.MeshStandardMaterial;
         'Material.CowShelter.Roof': THREE.MeshStandardMaterial;
-        'Material.CowShelter.Stone': THREE.MeshStandardMaterial;
+        'Material.CowShelter.Straw': THREE.MeshStandardMaterial;
         'Material.CowShelter.Timber': THREE.MeshStandardMaterial;
         'Material.CowShelter.Water': THREE.MeshStandardMaterial;
         'Material.DeadTree.Bark': THREE.MeshStandardMaterial;
@@ -3407,6 +3407,7 @@ export type GLTFResult = GLTF & {
         'Material.GoatShelter.Roof': THREE.MeshStandardMaterial;
         'Material.GoatShelter.Salt': THREE.MeshStandardMaterial;
         'Material.GoatShelter.Stone': THREE.MeshStandardMaterial;
+        'Material.GoatShelter.Straw': THREE.MeshStandardMaterial;
         'Material.GoatShelter.Timber': THREE.MeshStandardMaterial;
         'Material.GrandmaGardenerAvatar.Boots': THREE.MeshStandardMaterial;
         'Material.GrandmaGardenerAvatar.BootSoles': THREE.MeshStandardMaterial;
@@ -3492,7 +3493,6 @@ export type GLTFResult = GLTF & {
         'Material.HorseStable.Oak': THREE.MeshStandardMaterial;
         'Material.HorseStable.Planks': THREE.MeshStandardMaterial;
         'Material.HorseStable.Roof': THREE.MeshStandardMaterial;
-        'Material.HorseStable.Stone': THREE.MeshStandardMaterial;
         'Material.HorseStable.Straw': THREE.MeshStandardMaterial;
         'Material.Ladybug.Charcoal': THREE.MeshStandardMaterial;
         'Material.Ladybug.PronotumCream': THREE.MeshStandardMaterial;
@@ -3615,7 +3615,6 @@ export type GLTFResult = GLTF & {
         'Material.PigletPen.Mud': THREE.MeshStandardMaterial;
         'Material.PigletPen.Oak': THREE.MeshStandardMaterial;
         'Material.PigletPen.Roof': THREE.MeshStandardMaterial;
-        'Material.PigletPen.Stone': THREE.MeshStandardMaterial;
         'Material.PigletPen.Straw': THREE.MeshStandardMaterial;
         'Material.Planks': THREE.MeshStandardMaterial;
         'Material.PolishedStoneFence.Surface': THREE.MeshStandardMaterial;
@@ -3680,7 +3679,6 @@ export type GLTFResult = GLTF & {
         'Material.Sheep.WoolShadow': THREE.MeshStandardMaterial;
         'Material.SheepFold.Hazel': THREE.MeshStandardMaterial;
         'Material.SheepFold.Roof': THREE.MeshStandardMaterial;
-        'Material.SheepFold.Stone': THREE.MeshStandardMaterial;
         'Material.SheepFold.Straw': THREE.MeshStandardMaterial;
         'Material.SheepFold.Timber': THREE.MeshStandardMaterial;
         'Material.Slug.Body': THREE.MeshStandardMaterial;

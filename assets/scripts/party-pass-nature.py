@@ -67,7 +67,6 @@ ROLES = {
 ONE_OFF = {
     "rose_outer": "#ee3a5c",
     "rose_inner": "#f25f77",
-    "rose_centre": "#c8243c",
     "petal_yellow": "#f0c21d",
     "petal_amber": "#eda514",
     "flower_seeds": "#a8622f",
@@ -847,9 +846,9 @@ def rose_stem_path(index):
 def restyle_rose():
     paint("Rose_Stem_Material", "canopy", 0.55)
     paint("Rose_Leaf_Material", "leaf", 0.5)
-    paint("Rose_Petal_Outer_Material", "rose_outer", 0.45)
-    paint("Rose_Petal_Inner_Material", "rose_inner", 0.45)
-    paint("Rose_Center_Material", "rose_centre", 0.45)
+    paint("Rose_Petal_Outer_Material", "rose_outer", 0.6)
+    paint("Rose_Petal_Inner_Material", "rose_inner", 0.6)
+    paint("Rose_Center_Material", "rose_outer", 0.6)
 
     stems = bmesh.new()
     paths = []
@@ -857,6 +856,8 @@ def restyle_rose():
         path = rose_stem_path(index)
         paths.append(path)
         core.add_limb(stems, path, [0.024, 0.023, 0.022, 0.021, 0.02], sides=6, tip=False)
+    for vert in stems.verts:
+        vert.co.z = max(0, vert.co.z)
     write_world(bpy.data.objects["Rose_Stems"], stems)
 
     leaves = bmesh.new()
@@ -881,44 +882,9 @@ def restyle_rose():
         )
     write_world(bpy.data.objects["Rose_Leaves"], leaves)
 
-    outer, inner, centres = bmesh.new(), bmesh.new(), bmesh.new()
-    rim = [0.0, 0.0, 0.3, 0.7, 1.0, 1.0, 0.6, 0.0]
-    for index, head in enumerate(ROSE_HEADS):
-        x, y, z = head
-        phase = index * 0.9
+    import touchup_batch3
 
-        def petals(theta, i, r, height, phase=phase):
-            wave = math.cos(5 * theta + phase)
-            return r * (1 + 0.13 * rim[i] * wave), height + 0.022 * rim[i] * wave
-
-        revolve(
-            outer,
-            [
-                (0.0, z - 0.07),
-                (0.06, z - 0.066),
-                (0.115, z - 0.04),
-                (0.15, z - 0.005),
-                (0.162, z + 0.025),
-                (0.145, z + 0.045),
-                (0.1, z + 0.04),
-                (0.0, z + 0.03),
-            ],
-            20,
-            centre=(x, y, 0.0),
-            modulate=petals,
-        )
-        # The bud: a soft three-lobed swirl, lighter than the outer petals.
-        core.add_lobed_blob(
-            inner,
-            (x, y, z + 0.045),
-            (0.092, 0.092, 0.055),
-            [
-                ((math.cos(phase + k * 2.1), math.sin(phase + k * 2.1), 0.5), 0.22)
-                for k in range(3)
-            ],
-            subdivisions=2,
-        )
-        core.add_blob(centres, (x, y, z + 0.088), (0.042, 0.042, 0.028), subdivisions=2)
+    outer, inner, centres = touchup_batch3.rose_blooms(ROSE_HEADS, core)
     write_world(bpy.data.objects["Rose_Petals_Outer"], outer)
     write_world(bpy.data.objects["Rose_Petals_Inner"], inner)
     write_world(bpy.data.objects["Rose_Centers"], centres)

@@ -47,6 +47,9 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style as ps  # noqa: E402
+import touchup_batch4  # noqa: E402
+from autumn_props import ROLES  # noqa: E402
+from touchup_batch3 import order_bevel_faces  # noqa: E402
 from touchup_fixes import jar_fireflies, jar_grass, remove_lamp_foot  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
@@ -101,7 +104,7 @@ SCREEN = {
     "vanilla": "#f5d27a",
     "strawberry": "#f2607e",
     "chalkboard": "#3f8c70",
-    "tire": "#7d7f99",
+    "tire": ROLES["plate_grey"][0],
     "stone": ps.SCREEN_ROLES["stone"][0],
     "rope": "#e9c78f",
     "net": "#4fbf8f",
@@ -815,50 +818,15 @@ def wicker_garden_lantern():
 
 
 def wooden_hand_lantern():
+    from touchup_batch3 import hand_lantern
+
     prefix = "WoodenHandLantern"
     # Glass and glow are drawn by WoodenHandLantern.tsx.
     paint(f"Material.{prefix}.DarkMetal", "steel", "gloss")
     paint(f"Material.{prefix}.Glass", "glass_warm", "wet")
     zero_metal(f"Material.{prefix}.Glow")
 
-    def frame(bm):
-        faces = add_box(bm, (-0.19, -0.16, 0), (0.19, 0.16, 0.09), 0.035, segments=2)
-        for x in (-0.155, 0.155):
-            for y in (-0.125, 0.125):
-                faces += add_box(bm, (x - 0.0325, y - 0.0325, 0.07), (x + 0.0325, y + 0.0325, 0.35), 0.022, segments=2)
-        faces += add_box(bm, (-0.185, -0.155, 0.33), (0.185, 0.155, 0.4), 0.03, segments=2)
-        faces += add_frustum(bm, (-0.195, -0.165, 0.385), (0.195, 0.165, 0.47), (0.36, 0.3), 0.028, segments=2)
-        return faces
-
-    def handle(bm):
-        path = [
-            (0.13 * math.cos(math.pi * i / 16), 0, 0.43 + 0.15 * math.sin(math.pi * i / 16))
-            for i in range(17)
-        ]
-        return add_tube(bm, path, 0.03, sides=10, caps=("flat", "flat"))
-
-    def metal(bm):
-        faces = []
-        for x in (-0.13, 0.13):
-            faces += add_ellipsoid(bm, (x, 0, 0.45), (0.042, 0.045, 0.04), segments=14, rings=8)
-        faces += add_box(bm, (0.12, -0.2, 0.17), (0.17, -0.165, 0.25), 0.012, segments=2)
-        return faces
-
-    def glass(bm):
-        return add_box(bm, (-0.14, -0.11, 0.08), (0.14, 0.11, 0.34), 0.03, segments=2)
-
-    def glow(bm):
-        return add_lathe(
-            bm,
-            [(0, 0.09, 0), (0.07, 0.095, 0.015), (0.072, 0.25, 0.03), (0.05, 0.3, 0.02), (0, 0.315, 0)],
-            segments=16,
-        )
-
-    rebuild(f"{prefix}_Frame", frame)
-    rebuild(f"{prefix}_Handle", handle)
-    rebuild(f"{prefix}_Metal", metal)
-    rebuild(f"{prefix}_Glass", glass)
-    rebuild(f"{prefix}_Glow", glow)
+    hand_lantern(rebuild, add_box, add_frustum, add_tube, add_lathe)
 
 
 def firefly_jar():
@@ -1454,11 +1422,11 @@ def stand_part(obj, scale=STAND_SCALE):
     big = game_min >= 0.07 and game_max >= 0.5 and min(sorted(size)[1] * scale, 1) >= 0.5
     bm = bmesh.new()
     kind = shape["kind"]
-    if "mint_chip" in obj.name:
-        # A soft chocolate chip instead of a cube, 0.03 across its flats.
-        widen = 1 / math.cos(math.pi / 6)
-        add_ellipsoid(bm, centre, (size.x / 2 * widen, size.y / 2 * widen, size.z / 2), segments=6, rings=3)
-    elif kind == "box" and any(rod in obj.name for rod in STAND_RODS):
+    if touchup_batch4.stand_piece(bm, obj, add_lathe, add_ellipsoid, add_prism):
+        order_bevel_faces(bm)
+        finish(obj, bm)
+        return
+    if kind == "box" and any(rod in obj.name for rod in STAND_RODS):
         add_rod(bm, low, high, sides=6)
     elif kind == "box":
         add_box(bm, low, high, radius, segments=2 if big else 1)
@@ -1522,6 +1490,9 @@ def stand_part(obj, scale=STAND_SCALE):
         place_verts(bm, faces, Matrix.Translation(start) @ axis_rotation(axis, 1))
     for face in bm.faces:
         face.material_index = 0
+    if "_emblem_" in obj.name:
+        touchup_batch4.fit_badge(bm, obj)
+    order_bevel_faces(bm)
     finish(obj, bm, local=True)
 
 
@@ -1606,6 +1577,7 @@ def menu_lines(name, scale=STAND_SCALE):
             bm = bmesh.new()
             faces = add_box(bm, (x0, -thickness / 2, -thickness / 2), (x1, thickness / 2, thickness / 2), radius, segments=1)
             place_verts(bm, faces, Matrix.Translation((0, y, z)) @ rotation)
+            order_bevel_faces(bm)
             finish(obj, bm)
 
 

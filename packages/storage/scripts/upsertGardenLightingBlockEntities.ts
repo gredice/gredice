@@ -190,9 +190,9 @@ const blockSpecs = [
     {
         name: 'WoodenHandLantern',
         attributes: {
-            'attributes.height': '0.66',
+            'attributes.height': '0.75',
             'attributes.hitboxDepth': '0.4',
-            'attributes.hitboxHeight': '0.66',
+            'attributes.hitboxHeight': '0.75',
             'attributes.hitboxWidth': '0.44',
             'attributes.nightOnlyPurchase': 'false',
             'attributes.placeableOnWater': 'false',

@@ -583,7 +583,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         HazelLightArch: 1.65,
         RoofTileLantern: 0.4,
         WickerGardenLantern: 0.7,
-        WoodenHandLantern: 0.66,
+        WoodenHandLantern: 0.75,
         MoonRainBarrel: 1,
         ChickenCoop: 0.86,
         RabbitHutch: 0.971,
@@ -602,7 +602,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         Raised_Bed: 0.35,
         Snowman: 0.5,
         Sunflower: 1,
-        Rose: 1,
+        Rose: 1.16,
     };
 
 type LocalSandboxHitboxAttributes = Partial<
@@ -703,7 +703,7 @@ const localSandboxHitboxAttributes: LocalSandboxHitboxAttributes = {
     },
     WoodenHandLantern: {
         hitboxDepth: 0.4,
-        hitboxHeight: 0.66,
+        hitboxHeight: 0.75,
         hitboxWidth: 0.44,
     },
     MoonRainBarrel: {

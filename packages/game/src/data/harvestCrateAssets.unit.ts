@@ -150,7 +150,7 @@ describe('Harvest crate release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, asset === 'HarvestCrate' ? 2940 : 2904);
+            assert.equal(triangles, asset === 'HarvestCrate' ? 3750 : 3180);
             assert.ok(bytes.length < 250_000);
             for (const material of document.materials) {
                 assert.equal(material.pbrMetallicRoughness.metallicFactor, 0);

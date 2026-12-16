@@ -333,7 +333,7 @@
             "name": "HarvestWheelbarrow",
             "source": "HarvestWheelbarrow.blend",
             "output": "HarvestWheelbarrow.glb",
-            "version": "d03c44a680a4",
+            "version": "d73b0a1b7635",
             "preload": "lazy",
             "objects": [
                 "HarvestWheelbarrow_Timber",
@@ -348,7 +348,7 @@
             "name": "HarvestCrate",
             "source": "HarvestCrate.blend",
             "output": "HarvestCrate.glb",
-            "version": "a0acd3005f74",
+            "version": "25a5fc6ef819",
             "preload": "lazy",
             "objects": [
                 "HarvestCrate_Timber",
@@ -362,7 +362,7 @@
             "name": "HarvestCrateOrchard",
             "source": "HarvestCrateOrchard.blend",
             "output": "HarvestCrateOrchard.glb",
-            "version": "12ba7e872d1c",
+            "version": "b104604b5732",
             "preload": "lazy",
             "objects": [
                 "HarvestCrateOrchard_Timber",
@@ -376,7 +376,7 @@
             "name": "GardenScarecrow",
             "source": "GardenScarecrow.blend",
             "output": "GardenScarecrow.glb",
-            "version": "d861cd1580e9",
+            "version": "d3f418bf3e23",
             "preload": "lazy",
             "objects": [
                 "GardenScarecrow_Timber",
@@ -1466,7 +1466,7 @@
             "source": "Horse.blend",
             "output": "Horse.glb",
             "preload": "lazy",
-            "version": "410bc4e97cbd",
+            "version": "8c2d4b8d18a2",
             "objects": [
                 "Horse_Root",
                 "Horse_BodyPivot",
@@ -4114,7 +4114,7 @@
             "name": "BirdHouse",
             "source": "BirdHouse.blend",
             "output": "BirdHouse.glb",
-            "version": "3ad0b53bbfcf",
+            "version": "e8ab7e4b2b13",
             "preload": "lazy",
             "objects": [
                 "Birdhouse_Angled_Supports",
@@ -4158,7 +4158,7 @@
             "name": "DogHouse",
             "source": "DogHouse.blend",
             "output": "DogHouse.glb",
-            "version": "9fee5b6341d0",
+            "version": "5f93227deca8",
             "preload": "lazy",
             "objects": [
                 "DogHouse_Root",
@@ -4182,7 +4182,7 @@
             "name": "ChickenCoop",
             "source": "ChickenCoop.blend",
             "output": "ChickenCoop.glb",
-            "version": "532cc62efe1c",
+            "version": "a4e1061547f8",
             "preload": "lazy",
             "objects": [
                 "ChickenCoop_WoodDark",
@@ -4199,7 +4199,7 @@
             "name": "PigletPen",
             "source": "PigletPen.blend",
             "output": "PigletPen.glb",
-            "version": "bb7a759275ef",
+            "version": "5fc4f9610880",
             "preload": "lazy",
             "objects": [
                 "PigletPen_Wood",
@@ -4216,7 +4216,7 @@
             "name": "RabbitHutch",
             "source": "RabbitHutch.blend",
             "output": "RabbitHutch.glb",
-            "version": "f3b47cc49ffd",
+            "version": "d1e27826be72",
             "preload": "lazy",
             "objects": [
                 "RabbitHutch_Oak",
@@ -4230,7 +4230,7 @@
             "name": "HorseStable",
             "source": "HorseStable.blend",
             "output": "HorseStable.glb",
-            "version": "799c00161248",
+            "version": "f14be7c73b75",
             "preload": "lazy",
             "objects": [
                 "HorseStable_Stone",
@@ -4245,7 +4245,7 @@
             "name": "CowShelter",
             "source": "CowShelter.blend",
             "output": "CowShelter.glb",
-            "version": "6787374f7cf7",
+            "version": "3f381b058999",
             "preload": "lazy",
             "objects": [
                 "CowShelter_Stone",
@@ -4259,7 +4259,7 @@
             "name": "GoatShelter",
             "source": "GoatShelter.blend",
             "output": "GoatShelter.glb",
-            "version": "c1369d2e56c0",
+            "version": "5b0976168651",
             "preload": "lazy",
             "objects": [
                 "GoatShelter_Stone",
@@ -4273,7 +4273,7 @@
             "name": "SheepFold",
             "source": "SheepFold.blend",
             "output": "SheepFold.glb",
-            "version": "85ea05fe8523",
+            "version": "a4b65284d1a1",
             "preload": "lazy",
             "objects": [
                 "SheepFold_Stone",
@@ -4390,7 +4390,7 @@
             "name": "WoodenHandLantern",
             "source": "WoodenHandLantern.blend",
             "output": "WoodenHandLantern.glb",
-            "version": "7669f8707b32",
+            "version": "9c93774c8afc",
             "preload": "lazy",
             "objects": [
                 "WoodenHandLantern_Frame",
@@ -4716,7 +4716,7 @@
             "name": "Rose",
             "source": "Rose.blend",
             "output": "Rose.glb",
-            "version": "758251b67771",
+            "version": "d6795f1c3b29",
             "preload": "lazy",
             "objects": [
                 "Rose_Stems",
@@ -4906,7 +4906,7 @@
             "name": "HarvestBasket",
             "source": "HarvestBasket.blend",
             "output": "HarvestBasket.glb",
-            "version": "c124a20fcfb4",
+            "version": "1b2d65b63224",
             "preload": "lazy",
             "objects": [
                 "HarvestBasket_Weave",
@@ -5307,7 +5307,7 @@
             "name": "WinterHollowTree",
             "source": "WinterHollowTree.blend",
             "output": "WinterHollowTree.glb",
-            "version": "6fa71aa9556f",
+            "version": "b8166ca87907",
             "preload": "lazy",
             "objects": [
                 "WinterHollowTree_Model",

@@ -4,33 +4,33 @@
   "sources": [
     {
       "path": "assets/game-assets/HarvestCrate.blend",
-      "bytes": 130563,
-      "sha256": "91c2c33fb503217c6b35914eceb078db02a5eb9362cbb1de10876244fe458271"
+      "bytes": 145084,
+      "sha256": "96351e40e0fd207b8e02db2e27a951961f2db1591e2f90096eeb2f16455e89a2"
     },
     {
       "path": "assets/game-assets/HarvestCrateOrchard.blend",
-      "bytes": 128755,
-      "sha256": "dd2a99ed4bd10734df8f95c51b9960f139ac2f377de456aa6fefcbbd05fac811"
+      "bytes": 135328,
+      "sha256": "f4eefb1b45305b406e957667f5b4fe8be8be100d91171cde7e5de9ae0f4effc2"
     }
   ],
   "models": [
     {
       "name": "HarvestCrate",
       "path": "apps/garden/public/assets/models/HarvestCrate.glb",
-      "bytes": 63296,
-      "sha256": "a0acd3005f74ac3b20decd1ac53ce2064482a5c137984639fe57cff8b3dcf49b",
-      "url": "https://vrt.gredice.com/assets/models/HarvestCrate.glb?v=a0acd3005f74",
-      "triangles": 2940,
+      "bytes": 95488,
+      "sha256": "25a5fc6ef81993cda7450904edcb45ec7c53239da982a66901201df8a6da3a9c",
+      "url": "https://vrt.gredice.com/assets/models/HarvestCrate.glb?v=25a5fc6ef819",
+      "triangles": 3750,
       "meshCount": 5,
       "materialCount": 5
     },
     {
       "name": "HarvestCrateOrchard",
       "path": "apps/garden/public/assets/models/HarvestCrateOrchard.glb",
-      "bytes": 65656,
-      "sha256": "12ba7e872d1c2b9376a818be4038118399eb1a43bb53843e479cad6808341347",
-      "url": "https://vrt.gredice.com/assets/models/HarvestCrateOrchard.glb?v=12ba7e872d1c",
-      "triangles": 2904,
+      "bytes": 84004,
+      "sha256": "b104604b5732cd5efae10faae32daa0711e7924f3c9e1ae39c6b688f7d5ee26b",
+      "url": "https://vrt.gredice.com/assets/models/HarvestCrateOrchard.glb?v=b104604b5732",
+      "triangles": 3180,
       "meshCount": 5,
       "materialCount": 5
     }
@@ -62,53 +62,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/HarvestCrate.webp",
-          "bytes": 17536,
-          "sha256": "df6f1b83359e3041206fc9bdd5101436ec9156528101619bdf0b244bad7019b2"
+          "bytes": 18862,
+          "sha256": "a3739815b2882ed7d91e4d7354a31381d3236674258f208873d825983bc0e414"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrate_1.webp",
-          "bytes": 17536,
-          "sha256": "df6f1b83359e3041206fc9bdd5101436ec9156528101619bdf0b244bad7019b2"
+          "bytes": 18862,
+          "sha256": "a3739815b2882ed7d91e4d7354a31381d3236674258f208873d825983bc0e414"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrate_2.webp",
-          "bytes": 17540,
-          "sha256": "452ee521334f3d601a17bd55474c8408cae4077557773237195ff8cb81b8c66c"
+          "bytes": 19536,
+          "sha256": "caae7049ed6f2f3f68b792b0e24cec8bb0ed9f57e11f4445f8f6695f52aad3c2"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrate_3.webp",
-          "bytes": 17698,
-          "sha256": "bd5ac275e840837331d3c41ca08d6f5c4a466fd89c24c13e2022555fe2c95d26"
+          "bytes": 19254,
+          "sha256": "e4bb07506bf39dc210598143849e44e1ba8256c34acf38aa88c1ca2899d0ff75"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrate_4.webp",
-          "bytes": 17284,
-          "sha256": "13cf98f159f83cfa3d4ddd10f21005f1c97b4583726076bf65853a58838b9be7"
+          "bytes": 19244,
+          "sha256": "fda85e88cbf5467f1e938e5cb26ce2cc00c620b427090e3f17e4386a5dac9f83"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrate.webp",
-          "bytes": 6492,
-          "sha256": "8a8ec6cc66fb44230963630a49f3cbb14800933deabb047476aa2b15a0fb91f5"
+          "bytes": 7606,
+          "sha256": "58045af529853e48a081cee1e5f5c2e1203e72b82b63bb47c29c70a0a5b88192"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrate_1.webp",
-          "bytes": 6492,
-          "sha256": "8a8ec6cc66fb44230963630a49f3cbb14800933deabb047476aa2b15a0fb91f5"
+          "bytes": 7606,
+          "sha256": "58045af529853e48a081cee1e5f5c2e1203e72b82b63bb47c29c70a0a5b88192"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrate_2.webp",
-          "bytes": 6836,
-          "sha256": "d081d300eaaf4c641166e7df67132c64948a067d274b4594e055dc89f9da8715"
+          "bytes": 7860,
+          "sha256": "530a936be3b07135fe158b0a81f07fab9f0920dc1af0e7ad07bb076f9e271779"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrate_3.webp",
-          "bytes": 6688,
-          "sha256": "72af77d1fbb142a6199f1519cbe1040ee2cf870686c26e44fd9904228b85aa31"
+          "bytes": 7662,
+          "sha256": "3d8bacc7717b9fa679a1440302dcdb5ce010ebc65ef82bcf0c5617b74910d02c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrate_4.webp",
-          "bytes": 6794,
-          "sha256": "443b9be68ced97a89be89c9935040ece09ec3266e98f8e1874a1a2491f09ed4a"
+          "bytes": 7276,
+          "sha256": "919fb8931d2f54e0ffb0bb2d4171dd5175a8b147e017265d1d50d89f59a0ae46"
         }
       ]
     },
@@ -138,53 +138,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/HarvestCrateOrchard.webp",
-          "bytes": 18584,
-          "sha256": "aae7adb78273dc6824c155f5fdc9c9c504d7855e9e6c5a1d9f582424260a2a0f"
+          "bytes": 19664,
+          "sha256": "47db0e4371885965d36056605d327d50126586a92947723640405eecbc4aa589"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrateOrchard_1.webp",
-          "bytes": 18584,
-          "sha256": "aae7adb78273dc6824c155f5fdc9c9c504d7855e9e6c5a1d9f582424260a2a0f"
+          "bytes": 19664,
+          "sha256": "47db0e4371885965d36056605d327d50126586a92947723640405eecbc4aa589"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrateOrchard_2.webp",
-          "bytes": 18972,
-          "sha256": "f2bb53b79a502e1e107463d0111b0febe83198664812d448d01db55cb824ebfc"
+          "bytes": 20182,
+          "sha256": "e6c2cb6dc3a39b6a2bae17e1ded49f377b48f559b04356cf46e85bf3189fe748"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrateOrchard_3.webp",
-          "bytes": 18902,
-          "sha256": "aaad9c7c255e63bc6607f520d4f244c2e87794bf4b61d6c0ed3f6c1ab2664326"
+          "bytes": 19914,
+          "sha256": "2fc6209c47daffaa89e8865cc2c2d1016027b2002b80508e31ab894d37e405a2"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestCrateOrchard_4.webp",
-          "bytes": 19716,
-          "sha256": "42aa87c7b22dc5bacd3c7d96b73997cf85dbfb23dbade9d463b29f8cee729f02"
+          "bytes": 20012,
+          "sha256": "57c02e4d242f27ac4c84ed0301e4a8b1761aa3d743a34ebfeb2aa8183fec0637"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrateOrchard.webp",
-          "bytes": 7630,
-          "sha256": "44652dcad37a6f229f699637a8104bc63071b721483e9b5223dad382b0f9f7cc"
+          "bytes": 8308,
+          "sha256": "9367bd5101fb02355d526f65b2e381bd42a3135381a602b8c9432b659a849e4c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrateOrchard_1.webp",
-          "bytes": 7630,
-          "sha256": "44652dcad37a6f229f699637a8104bc63071b721483e9b5223dad382b0f9f7cc"
+          "bytes": 8308,
+          "sha256": "9367bd5101fb02355d526f65b2e381bd42a3135381a602b8c9432b659a849e4c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrateOrchard_2.webp",
-          "bytes": 7256,
-          "sha256": "d873a8df683b256919031b21ad311ebad823335893ef1629cedb4b8c58ec7825"
+          "bytes": 8026,
+          "sha256": "b68f1993f5e43b2f99a77958a436d79c0cdef0f3717513c9f55c6a97e6046061"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrateOrchard_3.webp",
-          "bytes": 7656,
-          "sha256": "f5b8171b9a7ac0b79b7f12a2aa8886b3feb623ffb4825ebeb148b19bee1e84b1"
+          "bytes": 7810,
+          "sha256": "d4a2f9a1b9a038a88dce3c31775752b67f3849c3a5d52ba8528b0413ad6cee2c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestCrateOrchard_4.webp",
-          "bytes": 7140,
-          "sha256": "09dc0baf7e4cd9a1bc62ab27b5a12ef21d94470659c8da58f1395ed9628d5d30"
+          "bytes": 8106,
+          "sha256": "3b282ab913af8c8cc2faab2246336270143378fc3ad578277e63e7b938601152"
         }
       ]
     }

@@ -23,6 +23,7 @@ import {
     createSharedTerrainRimResources,
     useSharedTerrainRimResource,
 } from './terrainRim/terrainRimSharedResources';
+import { getWinterCliffCap, getWinterCliffRun } from './winterCliffGeometry';
 import { getWinterPropParts } from './winterPropParts';
 import {
     createWinterShoreGeometry,
@@ -57,9 +58,7 @@ function Shore({ mask }: { mask: number }) {
     return <mesh geometry={geometry} material={material} receiveShadow />;
 }
 
-// A side counts as open once the neighbour is clearly lower. The rock is
-// modelled 0.42 from the centre and the tile edge is at 0.5.
-const cliffOpenSide = 0.03;
+// The rock is modelled 0.42 from the centre and the tile edge is at 0.5.
 const cliffRockReach = 0.42;
 
 // The cap carries the snow of the tiles beside it, closed on every side by a
@@ -69,10 +68,10 @@ const cliffCapSnow = { ...snowPresets.snowTile, hiddenTerrainSides: 0b1111 };
 const cliffLipSnow = { ...snowPresets.snow, noiseAmplitude: 0 };
 
 function SnowCliff({
-    clearance,
+    layout,
     weatherDisabled,
 }: {
-    clearance: number[];
+    layout: ReturnType<typeof getWinterTerrainLayout>;
     weatherDisabled?: boolean;
 }) {
     const { nodes } = useGameGLTF('WinterCliff');
@@ -98,8 +97,9 @@ function SnowCliff({
     // The rock stands back under the snow on an open side, behind the
     // icicles, and runs on to the tile edge where the cliff continues, so
     // a terrace shows one unbroken face.
-    const [east, north, west, south] = clearance.map((gap) =>
-        gap > cliffOpenSide ? cliffRockReach : 0.5,
+    const { open, clearance } = layout;
+    const [east, north, west, south] = cliffSides.map((side) =>
+        open & (1 << side) ? cliffRockReach : 0.5,
     );
     return (
         <>
@@ -122,32 +122,36 @@ function SnowCliff({
                 )}
             </group>
             <WeatheredEntityPart
-                node={nodes.WinterCliff_Cap}
+                node={getWinterCliffCap(nodes.WinterCliff_Cap, open)}
                 material={cap}
                 snow={snowLies && cliffCapSnow}
                 snowMinCoverage={snowMinCoverage}
             />
             {cliffSides.map((side) => {
-                if (clearance[side] <= cliffOpenSide) return null;
+                if (!(open & (1 << side))) return null;
                 const scale = icicleScale(clearance[side]);
                 return (
                     <group key={side} rotation-y={(side * Math.PI) / 2}>
                         <WeatheredEntityPart
-                            node={nodes.WinterCliff_Lip}
+                            node={getWinterCliffRun(
+                                nodes.WinterCliff_Lip,
+                                layout,
+                                side,
+                            )}
                             material={cap}
                             snow={snowLies && cliffLipSnow}
                             snowMinCoverage={snowMinCoverage}
                         />
                         {scale > 0 && (
-                            <group
-                                scale-y={scale}
-                                position-y={0.319 * (1 - scale)}
-                            >
-                                <WeatheredEntityPart
-                                    node={nodes.WinterCliff_Edges}
-                                    material={ice}
-                                />
-                            </group>
+                            <WeatheredEntityPart
+                                node={getWinterCliffRun(
+                                    nodes.WinterCliff_Edges,
+                                    layout,
+                                    side,
+                                    scale,
+                                )}
+                                material={ice}
+                            />
                         )}
                     </group>
                 );
@@ -179,13 +183,15 @@ export function WinterTerrain({
         : scene.length
           ? scene
           : (stacks ?? empty);
-    const { shore, clearance, glints, detailTurn } = getWinterTerrainLayout(
+    const layout = getWinterTerrainLayout(
         neighbours,
         data,
         stack.position,
         height,
         rotation,
+        name === 'WinterCliff',
     );
+    const { shore, glints, detailTurn } = layout;
     const bubbles =
         name === 'WinterCliff' ? undefined : nodes[`${name}_Glints`];
     return (
@@ -195,10 +201,7 @@ export function WinterTerrain({
             rotation-y={yaw}
         >
             {name === 'WinterCliff' ? (
-                <SnowCliff
-                    clearance={clearance}
-                    weatherDisabled={weatherDisabled}
-                />
+                <SnowCliff layout={layout} weatherDisabled={weatherDisabled} />
             ) : (
                 <>
                     {getWinterPropParts(name, nodes).map(({ node }) => (

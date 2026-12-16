@@ -2,12 +2,16 @@
 
 Rebuilds the chicken coop, cow shelter, dog house, goat shelter, horse stable,
 piglet pen, rabbit hutch and sheep fold as chunky rounded timber structures:
-thicker posts and plank walls with modelled gaps, rounded roofs and ridges in
-the bird house's roof red, shared by every home, soft straw mounds instead of
-loose stalks, and real basins in troughs and bowls. Every edge the camera sees
-is rounded, and every part is shaded smooth with weighted normals. Colours
-are party_style roles; the roof and doorway colours are read from the
+thicker posts and plank walls with modelled gaps, shingled roofs and round
+ridges in the bird house's roof red, shared by every home, soft straw mounds
+instead of loose stalks, and real basins in troughs and bowls. Every edge the
+camera sees is rounded, and every part is shaded smooth with weighted normals.
+Colours are party_style roles; the roof and doorway colours are read from the
 palette modules in packages/game/src/entities, which code uses too.
+
+The shingles and the straw bedding come from redesign_homes.py. No home
+stands on a slab: posts, walls and troughs go straight into the ground, and
+the bedding lies on it.
 
 What stays the same, so the runtime keeps finding the same nodes:
 
@@ -43,6 +47,7 @@ from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style  # noqa: E402
+import redesign_homes  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 
@@ -107,7 +112,7 @@ MATERIAL_ROLES = {
         "Material.CowShelter.Enamel": "enamel",
         "Material.CowShelter.Limewash": "limewash",
         "Material.CowShelter.Roof": "roof",
-        "Material.CowShelter.Stone": "stone",
+        "Material.CowShelter.Straw": "straw",
         "Material.CowShelter.Water": "water",
     },
     "DogHouse": {
@@ -119,11 +124,11 @@ MATERIAL_ROLES = {
         "Material.GoatShelter.Roof": "roof",
         "Material.GoatShelter.Salt": "salt",
         "Material.GoatShelter.Stone": "stone",
+        "Material.GoatShelter.Straw": "straw",
     },
     "HorseStable": {
         "Material.HorseStable.Enamel": "enamel",
         "Material.HorseStable.Roof": "roof",
-        "Material.HorseStable.Stone": "stone",
         "Material.HorseStable.Straw": "straw",
     },
     "PigletPen": {
@@ -131,7 +136,6 @@ MATERIAL_ROLES = {
         "Material.PigletPen.Limewash": "limewash",
         "Material.PigletPen.Mud": "mud",
         "Material.PigletPen.Roof": "roof",
-        "Material.PigletPen.Stone": "stone",
         "Material.PigletPen.Straw": "straw",
     },
     "RabbitHutch": {
@@ -142,9 +146,20 @@ MATERIAL_ROLES = {
     },
     "SheepFold": {
         "Material.SheepFold.Roof": "roof",
-        "Material.SheepFold.Stone": "stone",
         "Material.SheepFold.Straw": "straw",
     },
+}
+
+# The stone slabs under five homes are gone: no model stands on a base. Their
+# objects keep their names, which code, tests and the manifest list, and now
+# hold the straw bedding, so their slot takes the home's straw material:
+# (object, old material, new material).
+BEDDING_SLOTS = {
+    "CowShelter": ("CowShelter_Stone", "Material.CowShelter.Stone", "Material.CowShelter.Straw"),
+    "GoatShelter": ("GoatShelter_Stone", "Material.GoatShelter.Stone", "Material.GoatShelter.Straw"),
+    "HorseStable": ("HorseStable_Stone", "Material.HorseStable.Stone", "Material.HorseStable.Straw"),
+    "PigletPen": ("PigletPen_Stone", "Material.PigletPen.Stone", "Material.PigletPen.Straw"),
+    "SheepFold": ("SheepFold_Stone", "Material.SheepFold.Stone", "Material.SheepFold.Straw"),
 }
 
 # Bounds pinned by animalHomeAssets.unit.ts, in Blender axes:
@@ -182,7 +197,25 @@ def role_values(role):
     return party_style.screen_to_albedo(hex_value), roughness
 
 
+def bedding_slot(asset):
+    """Gives the old slab object its straw material. Safe to run again."""
+    if asset not in BEDDING_SLOTS:
+        return
+    object_name, old_name, new_name = BEDDING_SLOTS[asset]
+    old = bpy.data.materials.get(old_name)
+    new = bpy.data.materials.get(new_name)
+    if new is None:
+        new = old.copy()
+        new.name = new_name
+    for slot in bpy.data.objects[object_name].material_slots:
+        if slot.material == old:
+            slot.material = new
+    if old is not None and old.users == 0:
+        bpy.data.materials.remove(old)
+
+
 def apply_palette(asset):
+    bedding_slot(asset)
     party_style.apply_timber_palette(asset)
     for material_name, role in MATERIAL_ROLES[asset].items():
         material = bpy.data.materials.get(material_name)
@@ -454,7 +487,8 @@ def arch_frame(outer, inner, bottom, spring, steps=8):
 
 
 class Gable:
-    """A gable roof whose ridge runs along Y, built as one rounded mass."""
+    """A gable roof whose ridge runs along Y: the slab that
+    `redesign_homes.gable_roof` fills with shingles."""
 
     def __init__(self, half_width, eave_top, pitch_deg, thickness, apex_radius):
         self.half_width = half_width
@@ -473,31 +507,6 @@ class Gable:
         centre = self.ridge - self.apex_radius / math.cos(self.pitch)
         return centre + self.apex_radius
 
-    def profile(self, steps=5):
-        w = self.half_width
-        top = self.ridge - self.slope * w
-        sin, cos = math.sin(self.pitch), math.cos(self.pitch)
-        eave_low = (w - self.thickness * sin, top - self.thickness * cos)
-        centre = (0.0, self.ridge - self.apex_radius / cos)
-        crown = arc(
-            centre,
-            self.apex_radius,
-            90 - math.degrees(self.pitch),
-            90 + math.degrees(self.pitch),
-            steps,
-        )
-        return [
-            eave_low,
-            (w, top),
-            *crown,
-            (-w, top),
-            (-eave_low[0], eave_low[1]),
-            (0.0, self.ridge - self.drop),
-        ]
-
-    def build(self, bm, y0, y1, radius=0.035):
-        return prism(bm, self.profile(), "y", y0, y1, radius, sharp_down=False)
-
     def house(self, half_width, bottom, clearance=0.006):
         """Outline of a wall that fills the gable under this roof."""
         side = self.underside(half_width) - clearance
@@ -512,17 +521,13 @@ class Gable:
 
 
 class Lean:
-    """A single-pitch roof slab tilted about X, lower at the front (+Y)."""
+    """A single-pitch roof slab tilted about X, lower at the front (+Y):
+    the slab that `redesign_homes.lean_roof` fills with shingles."""
 
     def __init__(self, center, size, tilt_deg):
         self.center = Vector(center)
         self.size = Vector(size)
         self.tilt = math.radians(-abs(tilt_deg))
-
-    def build(self, bm, radius=0.055):
-        return tilted_box(
-            bm, self.center, self.size, (self.tilt, 0.0, 0.0), radius, SEG
-        )
 
     def underside(self, y):
         """Height of the slab's underside above (any x, y)."""
@@ -541,49 +546,56 @@ def cylinder(
     round_end=0.0,
     bevel_segments=SEG,
 ):
-    """A round post or rail; `round_*` rounds that cap by a radius."""
+    """A round post or rail; `round_*` rounds that cap by a radius.
+
+    Built ring by ring: a bevel of the cap comes out with its vertices in a
+    different order from run to run, which changed the exported file.
+    """
     start, end = Vector(start), Vector(end)
     direction = end - start
-    result = bmesh.ops.create_cone(
-        bm,
-        cap_ends=True,
-        cap_tris=False,
-        segments=segments,
-        radius1=radius,
-        radius2=radius,
-        depth=direction.length,
-    )
-    verts = result["verts"]
+    length = direction.length
     rotation = Vector((0.0, 0.0, 1.0)).rotation_difference(direction.normalized())
-    matrix = Matrix.Translation((start + end) / 2) @ rotation.to_matrix().to_4x4()
-    bmesh.ops.transform(bm, matrix=matrix, verts=verts)
-    faces = ordered(bm, {face for vert in verts for face in vert.link_faces})
-    bm.normal_update()
-    caps = [face for face in faces if len(face.verts) == segments]
-    edges = []
-    for cap in caps:
-        at_start = (cap.calc_center_median() - start).length < (
-            cap.calc_center_median() - end
-        ).length
-        amount = round_start if at_start else round_end
-        if amount > 0:
-            edges.append((cap, amount))
-    for cap, amount in edges:
-        if not cap.is_valid:
-            continue
-        before = set(bm.faces)
-        bmesh.ops.bevel(
-            bm,
-            geom=list(cap.edges),
-            offset=min(amount, radius * 0.9),
-            offset_type="OFFSET",
-            segments=bevel_segments,
-            profile=0.5,
-            affect="EDGES",
-            clamp_overlap=True,
-        )
-        faces += ordered(bm, set(bm.faces) - before)
-    return [face for face in faces if face.is_valid]
+    matrix = Matrix.Translation(start) @ rotation.to_matrix().to_4x4()
+    # (radius, distance from the start) of each ring, cap to cap.
+    profile = []
+    for amount, at_start in ((round_start, True), (round_end, False)):
+        amount = min(amount, radius * 0.9)
+        # The cap keeps its edges `amount` in from the side, as a bevel does.
+        inner = radius - amount / math.cos(math.pi / segments)
+        arc_rings = [(inner, 0.0)] if amount > 0 else []
+        for step in range(1, bevel_segments + 1 if amount > 0 else 1):
+            angle = math.pi / 2 * step / bevel_segments
+            arc_rings.append((inner + (radius - inner) * math.sin(angle), amount * (1 - math.cos(angle))))
+        if amount <= 0:
+            arc_rings.append((radius, 0.0))
+        if at_start:
+            profile += arc_rings
+        else:
+            profile += [(reach, length - along) for reach, along in reversed(arc_rings)]
+    rings = [
+        [
+            bm.verts.new(
+                matrix
+                @ Vector(
+                    (
+                        reach * math.cos(math.tau * index / segments),
+                        reach * math.sin(math.tau * index / segments),
+                        along,
+                    )
+                )
+            )
+            for index in range(segments)
+        ]
+        for reach, along in profile
+    ]
+    faces = [bm.faces.new(list(reversed(rings[0]))), bm.faces.new(rings[-1])]
+    for lower, upper in zip(rings, rings[1:]):
+        for index in range(segments):
+            following = (index + 1) % segments
+            faces.append(
+                bm.faces.new((lower[index], lower[following], upper[following], upper[index]))
+            )
+    return faces
 
 
 def lathe(bm, center, profile, segments=16, cap_first=True, cap_last=True, closed=False):
@@ -710,6 +722,14 @@ class Home:
         missing = expected - set(self.meshes)
         if missing:
             raise RuntimeError(f"{self.asset}: no new mesh for {sorted(missing)}")
+        # Shingles and bedding carry tints in `Color`. Every mesh that shares
+        # a material with them gets the layer too, so the material reads it.
+        tinted = {
+            slot.material.name
+            for object_name, bm in self.meshes.items()
+            if bm.loops.layers.float_color.get("Color")
+            for slot in bpy.data.objects[object_name].material_slots
+        }
         for object_name, bm in self.meshes.items():
             obj = bpy.data.objects[object_name]
             # Nothing may sink below the ground the home stands on.
@@ -719,15 +739,27 @@ class Home:
             bmesh.ops.transform(bm, matrix=obj.matrix_world.inverted(), verts=bm.verts)
             for face in bm.faces:
                 face.smooth = True
-            party_style.replace_mesh(obj, bm)
+            has_tints = any(slot.material.name in tinted for slot in obj.material_slots)
+            if has_tints:
+                redesign_homes.tint_layer(bm)
+                redesign_homes.finish_tints(bm)
+            party_style.replace_mesh(obj, redesign_homes.canonical(bm))
             for layer in list(obj.data.uv_layers):
                 obj.data.uv_layers.remove(layer)
+            if has_tints:
+                redesign_homes.tint_object(obj)
 
 
 def part(home, object_name, material_name, builder, *args, **kwargs):
     faces = builder(home.bm(object_name), *args, **kwargs)
     home.add(object_name, material_name, faces)
     return faces
+
+
+def ridge_roll(home, object_name, material_name, *args):
+    """The round ridge over a shingled gable, a shade apart from the boards."""
+    faces = part(home, object_name, material_name, cylinder, *args)
+    return redesign_homes.ridge(home.bm(object_name), faces)
 
 
 # --------------------------------------------------------------- rabbit hutch
@@ -765,8 +797,8 @@ def build_rabbit_hutch():
     part(home, "RabbitHutch_EntranceRamp", m + "Timber", plank, (0.0, 0.215, floor_top), (0.0, 0.585, 0.045), 0.26, 0.055, 0.022)
     for t in (0.35, 0.68):
         part(home, "RabbitHutch_EntranceRamp", m + "Timber", cleat, (0.0, 0.215, floor_top), (0.0, 0.585, 0.045), t, 0.24)
-    part(home, "RabbitHutch_Roof", m + "Roof", roof.build, -0.4, 0.36)
-    part(home, "RabbitHutch_Roof", m + "Roof", cylinder, (0.0, -0.4, roof.apex_top - 0.035), (0.0, 0.36, roof.apex_top - 0.035), 0.055, 12, 0.03, 0.03)
+    part(home, "RabbitHutch_Roof", m + "Roof", redesign_homes.gable_roof, roof, -0.4, 0.36, 3, 3, 3)
+    ridge_roll(home, "RabbitHutch_Roof", m + "Roof", (0.0, -0.4, roof.apex_top - 0.035), (0.0, 0.36, roof.apex_top - 0.035), 0.055, 12, 0.03, 0.03)
     # Bedding spills out over the doorway sill.
     part(home, "RabbitHutch_Straw", m + "Straw", mound, (0.0, 0.17, floor_top), (0.115, 0.075, 0.07), 12, 3, 0.1, 1.3)
     home.finish()
@@ -776,24 +808,24 @@ def build_rabbit_hutch():
 def build_goat_shelter():
     home = Home("GoatShelter")
     m = "Material.GoatShelter."
-    base_top = 0.14
     roof = Lean((0.0, 0.0, 0.875), (0.9, 0.9, 0.12), 8)
-    part(home, "GoatShelter_Stone", m + "Stone", box, (-0.44, -0.43, 0.0), (0.44, 0.43, base_top), R_LARGE)
-    # Climbing step with a salt lick on top, and a board up to it.
-    part(home, "GoatShelter_Platform", m + "Stone", box, (0.06, 0.04, base_top), (0.36, 0.32, 0.3), 0.045)
-    part(home, "GoatShelter_Stone", m + "Salt", box, (0.13, 0.11, 0.3), (0.29, 0.25, 0.39), 0.035)
-    part(home, "GoatShelter_Platform", m + "LightWood", tilted_box, (-0.067, 0.18, 0.245), (0.37, 0.2, 0.055), (0.0, -math.atan2(0.16, 0.33), 0.0), 0.022)
+    # Straw bedding on the ground under the roof.
+    part(home, "GoatShelter_Stone", m + "Straw", redesign_homes.bedding, (-0.03, -0.06, 0.0), (0.35, 0.33), 0.045, 21)
+    # Climbing stone with a salt lick on top, and a board up to it.
+    part(home, "GoatShelter_Platform", m + "Stone", box, (0.06, 0.04, 0.0), (0.36, 0.32, 0.2), 0.045)
+    part(home, "GoatShelter_Stone", m + "Salt", box, (0.13, 0.11, 0.2), (0.29, 0.25, 0.29), 0.035)
+    part(home, "GoatShelter_Platform", m + "LightWood", tilted_box, (-0.105, 0.18, 0.105), (0.42, 0.2, 0.055), (0.0, -math.atan2(0.2, 0.33), 0.0), 0.022)
     # Posts carry a beam front and back; the roof rests on the beams.
     for y, beam_y in ((-0.33, (-0.4, -0.26)), (0.33, (0.26, 0.4))):
         beam_top = roof.underside(max(beam_y)) - 0.004
         beam_bottom = beam_top - 0.12
         for x in (-0.36, 0.36):
-            part(home, "GoatShelter_Frame", m + "Timber", box, (x - 0.06, y - 0.06, base_top), (x + 0.06, y + 0.06, beam_bottom + 0.02))
+            part(home, "GoatShelter_Frame", m + "Timber", box, (x - 0.06, y - 0.06, 0.0), (x + 0.06, y + 0.06, beam_bottom + 0.02))
         part(home, "GoatShelter_Frame", m + "Timber", box, (-0.43, beam_y[0], beam_bottom), (0.43, beam_y[1], beam_top), R_TIMBER, SEG, False)
     back_beam_bottom = roof.underside(-0.26) - 0.124
-    part(home, "GoatShelter_Walls", m + "LightWood", plank_stack, [(-0.3, base_top), (0.3, base_top), (0.3, back_beam_bottom - 0.01), (-0.3, back_beam_bottom - 0.01)], "y", -0.385, -0.285, bands_between(base_top, back_beam_bottom - 0.01, 3))
-    part(home, "GoatShelter_Walls", m + "LightWood", plank_stack, [(-0.27, base_top), (0.27, base_top), (0.27, 0.62), (-0.27, 0.62)], "x", -0.41, -0.31, bands_between(base_top, 0.62, 3))
-    part(home, "GoatShelter_Roof", m + "Roof", roof.build)
+    part(home, "GoatShelter_Walls", m + "LightWood", plank_stack, [(-0.3, 0.0), (0.3, 0.0), (0.3, back_beam_bottom - 0.01), (-0.3, back_beam_bottom - 0.01)], "y", -0.385, -0.285, bands_between(0.0, back_beam_bottom - 0.01, 3))
+    part(home, "GoatShelter_Walls", m + "LightWood", plank_stack, [(-0.27, 0.0), (0.27, 0.0), (0.27, 0.62), (-0.27, 0.62)], "x", -0.41, -0.31, bands_between(0.0, 0.62, 3))
+    part(home, "GoatShelter_Roof", m + "Roof", redesign_homes.lean_roof, roof, 4, 3, 2)
     home.finish()
 
 
@@ -801,23 +833,23 @@ def build_goat_shelter():
 def build_cow_shelter():
     home = Home("CowShelter")
     m = "Material.CowShelter."
-    base_top = 0.15
     roof = Lean((0.0, -0.04, 1.335), (1.88, 1.66, 0.14), 5)
-    part(home, "CowShelter_Stone", m + "Stone", box, (-0.88, -0.84, 0.0), (0.88, 0.68, base_top), R_LARGE)
+    # Straw bedding on the ground between the walls.
+    part(home, "CowShelter_Stone", m + "Straw", redesign_homes.bedding, (0.02, -0.08, 0.0), (0.66, 0.5), 0.05, 23, 3.4, 18)
     beams = {}
     for y, beam_y in ((-0.64, (-0.72, -0.56)), (0.58, (0.5, 0.66))):
         beam_top = roof.underside(max(beam_y)) - 0.004
         beams[y] = beam_top - 0.15
         for x in (-0.78, 0.78):
-            part(home, "CowShelter_Timber", m + "Timber", box, (x - 0.08, y - 0.08, base_top), (x + 0.08, y + 0.08, beams[y] + 0.02))
+            part(home, "CowShelter_Timber", m + "Timber", box, (x - 0.08, y - 0.08, 0.0), (x + 0.08, y + 0.08, beams[y] + 0.02))
         part(home, "CowShelter_Timber", m + "Timber", box, (-0.87, beam_y[0], beams[y]), (0.87, beam_y[1], beam_top), 0.045, SEG, False)
     # Limewashed walls on three sides, set back from the posts.
-    part(home, "CowShelter_Walls", m + "Limewash", box, (-0.7, -0.7, base_top), (0.7, -0.6, beams[-0.64] - 0.01), 0.04)
+    part(home, "CowShelter_Walls", m + "Limewash", box, (-0.7, -0.7, 0.0), (0.7, -0.6, beams[-0.64] - 0.01), 0.04)
     for sign in (-1, 1):
-        part(home, "CowShelter_Walls", m + "Limewash", box, (sorted((sign * 0.73, sign * 0.83))[0], -0.56, base_top), (sorted((sign * 0.73, sign * 0.83))[1], 0.3, 0.95), 0.04)
-    part(home, "CowShelter_Roof", m + "Roof", roof.build, 0.06)
-    part(home, "CowShelter_Trough", m + "Enamel", tub, (-0.8, 0.25, base_top), (-0.14, 0.57, 0.42), 0.055, 0.12, 0.024)
-    part(home, "CowShelter_Trough", m + "Water", box, (-0.74, 0.31, 0.33), (-0.2, 0.51, 0.355), 0.008, 1)
+        part(home, "CowShelter_Walls", m + "Limewash", box, (sorted((sign * 0.73, sign * 0.83))[0], -0.56, 0.0), (sorted((sign * 0.73, sign * 0.83))[1], 0.3, 0.95), 0.04)
+    part(home, "CowShelter_Roof", m + "Roof", redesign_homes.lean_roof, roof, 6, 3, 4, 0.06, 0.12, 0.024)
+    part(home, "CowShelter_Trough", m + "Enamel", tub, (-0.8, 0.25, 0.0), (-0.14, 0.57, 0.27), 0.055, 0.12, 0.024)
+    part(home, "CowShelter_Trough", m + "Water", box, (-0.74, 0.31, 0.18), (-0.2, 0.51, 0.205), 0.008, 1)
     home.finish()
 
 
@@ -825,34 +857,34 @@ def build_cow_shelter():
 def build_horse_stable():
     home = Home("HorseStable")
     m = "Material.HorseStable."
-    base_top = 0.14
     roof = Gable(half_width=0.94, eave_top=1.21, pitch_deg=22, thickness=0.13, apex_radius=0.16)
-    part(home, "HorseStable_Stone", m + "Stone", box, (-0.87, -0.86, 0.0), (0.87, 0.7, base_top), R_LARGE)
+    # Straw bedding on the ground through both stalls.
+    part(home, "HorseStable_Stone", m + "Straw", redesign_homes.bedding, (0.0, -0.08, 0.0), (0.66, 0.53), 0.05, 25, 3.4, 18)
     eave_top = roof.underside(0.86) - 0.004
     eave_bottom = eave_top - 0.14
     for x in (-0.78, 0.78):
         for y in (-0.7, 0.62):
-            part(home, "HorseStable_Frame", m + "Oak", box, (x - 0.08, y - 0.08, base_top), (x + 0.08, y + 0.08, eave_bottom + 0.02))
+            part(home, "HorseStable_Frame", m + "Oak", box, (x - 0.08, y - 0.08, 0.0), (x + 0.08, y + 0.08, eave_bottom + 0.02))
         # Eave beams carry the roof along both sides.
         part(home, "HorseStable_Frame", m + "Oak", box, (x - 0.08, -0.78, eave_bottom), (x + 0.08, 0.7, eave_top), 0.045, SEG, False)
     part(home, "HorseStable_Frame", m + "Oak", box, (-0.7, 0.54, eave_bottom), (0.7, 0.7, eave_top), 0.045, SEG, False)
     # A rounded partition between the two stalls.
-    part(home, "HorseStable_Frame", m + "Oak", prism, [(-0.62, base_top), (0.46, base_top), (0.46, 0.82), *arc((0.36, 0.82), 0.1, 0, 90, 3)[1:], (-0.62, 0.92)], "x", -0.06, 0.06, 0.035)
+    part(home, "HorseStable_Frame", m + "Oak", prism, [(-0.62, 0.0), (0.46, 0.0), (0.46, 0.82), *arc((0.36, 0.82), 0.1, 0, 90, 3)[1:], (-0.62, 0.92)], "x", -0.06, 0.06, 0.035)
     # Plank walls: the sides under the eave beams, a full gable at the back
     # and a small gable over the front beam.
     for sign in (-1, 1):
         low, high = sorted((sign * 0.73, sign * 0.83))
-        part(home, "HorseStable_Walls", m + "Planks", plank_stack, [(-0.62, base_top), (0.54, base_top), (0.54, eave_bottom - 0.01), (-0.62, eave_bottom - 0.01)], "x", low, high, bands_between(base_top, eave_bottom - 0.01, 3))
-    back = roof.house(0.7, base_top)
-    part(home, "HorseStable_Walls", m + "Planks", plank_stack, back, "y", -0.77, -0.67, bands_between(base_top, roof.underside(0.0), 5, 0.02))
+        part(home, "HorseStable_Walls", m + "Planks", plank_stack, [(-0.62, 0.0), (0.54, 0.0), (0.54, eave_bottom - 0.01), (-0.62, eave_bottom - 0.01)], "x", low, high, bands_between(0.0, eave_bottom - 0.01, 3))
+    back = roof.house(0.7, 0.0)
+    part(home, "HorseStable_Walls", m + "Planks", plank_stack, back, "y", -0.77, -0.67, bands_between(0.0, roof.underside(0.0), 5, 0.02))
     front = roof.house(0.7, eave_top)
     part(home, "HorseStable_Walls", m + "Planks", prism, front, "y", 0.56, 0.65, 0.03)
-    part(home, "HorseStable_Roof", m + "Roof", roof.build, -0.91, 0.81, 0.05)
-    part(home, "HorseStable_Roof", m + "Roof", cylinder, (0.0, -0.91, roof.apex_top - 0.045), (0.0, 0.81, roof.apex_top - 0.045), 0.075, 14, 0.04, 0.04)
+    part(home, "HorseStable_Roof", m + "Roof", redesign_homes.gable_roof, roof, -0.91, 0.81, 4, 4, 5, 0.055, 0.022)
+    ridge_roll(home, "HorseStable_Roof", m + "Roof", (0.0, -0.91, roof.apex_top - 0.045), (0.0, 0.81, roof.apex_top - 0.045), 0.075, 14, 0.04, 0.04)
     # Manger with hay, and a hay bed in the right stall.
-    part(home, "HorseStable_Trough", m + "Enamel", tub, (-0.72, 0.25, base_top), (-0.16, 0.53, 0.43), 0.05, 0.12, 0.024)
-    part(home, "HorseStable_Trough", m + "Straw", mound, (-0.44, 0.39, 0.31), (0.22, 0.08, 0.16), 12, 3, 0.06, 2.1)
-    part(home, "HorseStable_Straw", m + "Straw", mound, (0.4, -0.2, base_top), (0.27, 0.33, 0.12), seed=0.4)
+    part(home, "HorseStable_Trough", m + "Enamel", tub, (-0.72, 0.25, 0.0), (-0.16, 0.53, 0.29), 0.05, 0.12, 0.024)
+    part(home, "HorseStable_Trough", m + "Straw", mound, (-0.44, 0.39, 0.17), (0.22, 0.08, 0.16), 12, 3, 0.06, 2.1)
+    part(home, "HorseStable_Straw", m + "Straw", mound, (0.4, -0.2, 0.02), (0.27, 0.33, 0.14), seed=0.4)
     home.finish()
 
 
@@ -860,8 +892,8 @@ def build_horse_stable():
 def build_sheep_fold():
     home = Home("SheepFold")
     m = "Material.SheepFold."
-    base_top = 0.11
-    part(home, "SheepFold_Stone", m + "Stone", box, (-0.86, -0.8, 0.0), (0.86, 0.72, base_top), 0.05)
+    # Trodden straw on the ground of the fold, from the shelter to the gate.
+    part(home, "SheepFold_Stone", m + "Straw", redesign_homes.bedding, (-0.08, -0.06, 0.0), (0.6, 0.5), 0.04, 27, 2.6, 18)
     # Wattle: round stakes with three chunky woven rails per side.
     stakes = [
         (-0.78, -0.65), (0.78, -0.65), (-0.78, 0.65), (0.78, 0.65),
@@ -869,7 +901,7 @@ def build_sheep_fold():
         (-0.26, -0.65), (0.26, -0.65), (-0.4, 0.65), (0.4, 0.65),
     ]
     for x, y in stakes:
-        part(home, "SheepFold_Wattle", m + "Hazel", cylinder, (x, y, base_top), (x, y, 0.72), 0.058, 10, 0.0, 0.04)
+        part(home, "SheepFold_Wattle", m + "Hazel", cylinder, (x, y, 0.0), (x, y, 0.72), 0.058, 10, 0.0, 0.04)
     runs = [
         ("x", -0.78, (-0.69, 0.69)),
         ("x", 0.78, (-0.69, 0.69)),
@@ -892,14 +924,14 @@ def build_sheep_fold():
         beam_top = roof.underside(max(beam_y)) - 0.004
         beam_bottom = beam_top - 0.12
         for x in (-0.68, 0.1):
-            part(home, "SheepFold_ShelterFrame", m + "Timber", box, (x - 0.065, y - 0.065, base_top), (x + 0.065, y + 0.065, beam_bottom + 0.02))
+            part(home, "SheepFold_ShelterFrame", m + "Timber", box, (x - 0.065, y - 0.065, 0.0), (x + 0.065, y + 0.065, beam_bottom + 0.02))
         part(home, "SheepFold_ShelterFrame", m + "Timber", box, (-0.76, beam_y[0], beam_bottom), (0.18, beam_y[1], beam_top), R_TIMBER, SEG, False)
-    part(home, "SheepFold_Roof", m + "Roof", roof.build)
-    part(home, "SheepFold_Straw", m + "Straw", mound, (-0.29, -0.28, base_top), (0.33, 0.26, 0.15), seed=2.6)
+    part(home, "SheepFold_Roof", m + "Roof", redesign_homes.lean_roof, roof, 4, 3, 6)
+    part(home, "SheepFold_Straw", m + "Straw", mound, (-0.29, -0.28, 0.02), (0.33, 0.26, 0.15), seed=2.6)
     # An open gateway in the front fence, its posts at the 0.12 structural
     # minimum and wide enough to take the rail ends.
     for x in (-0.27, 0.27):
-        part(home, "SheepFold_Gate", m + "Timber", box, (x - 0.065, 0.585, base_top), (x + 0.065, 0.715, 0.72))
+        part(home, "SheepFold_Gate", m + "Timber", box, (x - 0.065, 0.585, 0.0), (x + 0.065, 0.715, 0.72))
     part(home, "SheepFold_Gate", m + "Timber", box, (-0.36, 0.58, 0.7), (0.36, 0.72, 0.8), 0.035, SEG, False)
     home.finish()
 
@@ -922,8 +954,8 @@ def build_chicken_coop():
     part(home, "ChickenCoop_WoodLight", m + "OakLight", plank_stack, roof.house(0.36, floor_top), "y", -0.33, 0.22, bands_between(floor_top, roof.underside(0.0), 4))
     part(home, "ChickenCoop_Trim", m + "Limewash", prism, arch_frame(0.2, 0.135, floor_top, 0.5), "y", 0.205, 0.28, 0.024)
     part(home, "ChickenCoop_Entrance", m + "Dark", prism, arch_outline(0.15, floor_top, 0.5), "y", 0.215, 0.25, 0.012)
-    part(home, "ChickenCoop_Roof", m + "Terracotta", roof.build, -0.44, 0.38)
-    part(home, "ChickenCoop_Roof", m + "Terracotta", cylinder, (0.0, -0.44, roof.apex_top - 0.035), (0.0, 0.38, roof.apex_top - 0.035), 0.06, 12, 0.032, 0.032)
+    part(home, "ChickenCoop_Roof", m + "Terracotta", redesign_homes.gable_roof, roof, -0.44, 0.38, 3, 3, 11)
+    ridge_roll(home, "ChickenCoop_Roof", m + "Terracotta", (0.0, -0.44, roof.apex_top - 0.035), (0.0, 0.38, roof.apex_top - 0.035), 0.06, 12, 0.032, 0.032)
     # Ramp down into the run, with cleats for little feet.
     ramp_top, ramp_end = (0.0, 0.25, floor_top), (0.0, 0.79, 0.055)
     part(home, "ChickenCoop_WoodLight", m + "OakLight", plank, ramp_top, ramp_end, 0.3, 0.055, 0.022)
@@ -955,16 +987,16 @@ def build_piglet_pen():
     """
     home = Home("PigletPen")
     m = "Material.PigletPen."
-    base_top = 0.14
     roof = Lean((-0.18, -0.185, 0.8), (0.8, 0.7, 0.12), 7)
-    part(home, "PigletPen_Stone", m + "Stone", box, (-0.52, -0.49, 0.0), (0.14, 0.1, base_top), 0.05)
+    # Straw bedding on the ground of the sty.
+    part(home, "PigletPen_Stone", m + "Straw", redesign_homes.bedding, (-0.16, -0.17, 0.0), (0.27, 0.25), 0.04, 29)
     wall_top = roof.underside(-0.04) - 0.006
     walls = [(-0.51, -0.48), (0.1, -0.48), (0.1, -0.38), (-0.41, -0.38), (-0.41, -0.04), (-0.51, -0.04)]
-    part(home, "PigletPen_Limewash", m + "Limewash", prism, walls, "z", base_top, wall_top, 0.035)
+    part(home, "PigletPen_Limewash", m + "Limewash", prism, walls, "z", 0.0, wall_top, 0.035)
     for x in (-0.45, 0.06):
         top = roof.underside(0.088) - 0.004
-        part(home, "PigletPen_Wood", m + "Oak", box, (x - 0.068, -0.048, base_top), (x + 0.068, 0.088, top))
-    part(home, "PigletPen_Roof", m + "Roof", roof.build, 0.05)
+        part(home, "PigletPen_Wood", m + "Oak", box, (x - 0.068, -0.048, 0.0), (x + 0.068, 0.088, top))
+    part(home, "PigletPen_Roof", m + "Roof", redesign_homes.lean_roof, roof, 3, 3, 8)
     # A rubbing post with a round head.
     part(home, "PigletPen_Wood", m + "Oak", cylinder, (0.26, -0.27, 0.0), (0.26, -0.27, 0.54), 0.07, 12, 0.0, 0.06)
     # Wattle around the front and right of the wallow. The front-left stays
@@ -983,7 +1015,7 @@ def build_piglet_pen():
     part(home, "PigletPen_Mud", m + "Mud", mound, (0.15, 0.12, 0.0), (0.25, 0.23, 0.06), 16, 3, 0.08, 0.5)
     part(home, "PigletPen_Trough", m + "Enamel", tub, (-0.47, 0.16, 0.0), (-0.07, 0.38, 0.18), 0.045, 0.08, 0.02)
     part(home, "PigletPen_Mud", m + "Mud", box, (-0.425, 0.205, 0.1), (-0.115, 0.335, 0.142), 0.012, 1)
-    part(home, "PigletPen_Straw", m + "Straw", mound, (-0.2, -0.22, base_top), (0.24, 0.17, 0.08), 12, 3, 0.1, 3.3)
+    part(home, "PigletPen_Straw", m + "Straw", mound, (-0.2, -0.22, 0.02), (0.24, 0.17, 0.09), 12, 3, 0.1, 3.3)
     home.finish()
 
 
@@ -997,7 +1029,8 @@ def build_dog_house():
     for name in ("DogHouse_Roof_Left", "DogHouse_Roof_Right"):
         obj = bpy.data.objects[name]
         slabs[name] = (obj.matrix_world.to_translation(), obj.matrix_world.to_euler())
-        part(home, name, m + "CharcoalRoof", tilted_box, slabs[name][0], slab_size, slabs[name][1], 0.042)
+        down = -1 if name.endswith("Left") else 1
+        part(home, name, m + "CharcoalRoof", redesign_homes.slab_roof, slabs[name][0], slabs[name][1], slab_size, down, 3, 3, 13 + down)
 
     def underside(x):
         center, rotation = slabs["DogHouse_Roof_Left" if x <= 0 else "DogHouse_Roof_Right"]

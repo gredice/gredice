@@ -3,6 +3,7 @@ import {
     type ActiveDragPreviewTransform,
     findActiveDragPreviewTargetOffset,
 } from '../../dragPreviewIdentity';
+import type { Block } from '../../types/Block';
 import type { GardenStack } from '../../types/Stack';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
 import { getStackHeight } from '../../utils/stackHeightCore';
@@ -44,6 +45,10 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     // The paving meets all four edges. The planks run along local Z.
     ['StoneWalkway', { halfWidth: 0.5, halfDepth: 0.5, lowCover: true }],
     ['WoodenWalkway', { halfWidth: 0.43, halfDepth: 0.489, lowCover: true }],
+    [
+        'FallenLog',
+        { halfWidth: 0.92, halfDepth: 0.24, offsetX: 0.5, lowCover: true },
+    ],
     [
         'WinterSteppingStones',
         {
@@ -116,6 +121,22 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ['DesertStoneMedium', { halfWidth: 0.31, halfDepth: 0.22 }],
     ['DesertStoneLarge', { halfWidth: 0.38, halfDepth: 0.29 }],
     ['StackedFirewood', { halfWidth: 0.39, halfDepth: 0.37 }],
+    ['HarvestCrate', { halfWidth: 0.42, halfDepth: 0.355, lowCover: true }],
+    [
+        'HarvestCrateOrchard',
+        { halfWidth: 0.42, halfDepth: 0.355, lowCover: true },
+    ],
+    [
+        'HarvestWheelbarrow',
+        {
+            // Narrow the clearing beyond the tray to the width of the wheel.
+            parts: [
+                { halfWidth: 0.52, halfDepth: 0.355, offsetX: 0.5 },
+                { halfWidth: 0.91, halfDepth: 0.09, offsetX: 0.5 },
+            ],
+            lowCover: true,
+        },
+    ],
     ['SeedDryingRack', { halfWidth: 0.43, halfDepth: 0.31 }],
     ['BirdFeeder', { radius: 0.33 }],
     ['HedgehogShelter', { halfWidth: 0.42, halfDepth: 0.4, offsetZ: -0.03 }],
@@ -175,6 +196,14 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
 const stem = { radius: 0.1 };
 const bush = { radius: 0.32 };
 const defaultProp = { radius: 0.18 };
+const sledTrackToe = { halfWidth: 0.095, halfDepth: 0.5, offsetX: -0.5 };
+
+function meadowPropRotation(block: Block) {
+    // Both span the next cell along +X or +Z even when flipped end for end.
+    if (block.name === 'FallenLog' || block.name === 'HarvestWheelbarrow')
+        return block.rotation % 2 ? 3 : 0;
+    return mod4(block.rotation);
+}
 
 function defaultFootprint(name?: string) {
     if (!name) return undefined;
@@ -251,7 +280,7 @@ export function meadowFlowerMask(
                 x,
                 z,
                 footprint,
-                propRotation: mod4(block.rotation),
+                propRotation: meadowPropRotation(block),
                 height: getStackHeight(blockData, stack, block),
             });
             break;
@@ -297,6 +326,7 @@ export function meadowChunks(
 ) {
     const tiles = new Map<string, MeadowTile>();
     const overhangs = new Map<string, NeighborFootprint & { height: number }>();
+    const ramps: Pick<MeadowTile, 'x' | 'z' | 'top'>[] = [];
     const beds = new Set<string>();
     const chunks = new Map<string, MeadowTile[]>();
     if (!blockData) return chunks;
@@ -314,9 +344,11 @@ export function meadowChunks(
             }
         }
         if (!top || top.height <= 0) continue;
+        if (top.block.name === 'WinterSledTrack_Angle')
+            ramps.push({ x, z, top });
         const prop = stack.blocks[top.blockIndex + 1];
         const footprint = prop && meadowFootprints.get(prop.name);
-        const propRotation = footprint ? mod4(prop.rotation) : 0;
+        const propRotation = footprint ? meadowPropRotation(prop) : 0;
         // A towel or pool can reach grass even from a neighbouring sand tile.
         if (footprint?.lowCover)
             overhangs.set(`${x}|${z}`, {
@@ -352,6 +384,22 @@ export function meadowChunks(
             edges: 0,
             verges: [],
             vergeOnly: false,
+        });
+    }
+    // The local -X toe is level with the base of the ramp. Only a meadow
+    // touching it needs room for leaning tips. Joined tracks have no meadow.
+    for (const { x, z, top } of ramps) {
+        const toe = sideOffsets[mod4(top.rotation + 2)];
+        const tile = tiles.get(`${x + toe.x}|${z + toe.z}`);
+        if (!tile || tile.lifted) continue;
+        const height = meadowHeight(tile, -toe.x / 2, -toe.z / 2);
+        if (Math.abs(height - top.base) >= 0.001) continue;
+        tile.neighbors ??= [];
+        tile.neighbors.push({
+            x,
+            z,
+            footprint: sledTrackToe,
+            propRotation: top.rotation,
         });
     }
     for (const verge of verges) {

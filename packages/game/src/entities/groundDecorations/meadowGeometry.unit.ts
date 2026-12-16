@@ -198,7 +198,7 @@ function checkClearance(
     distance: (x: number, z: number) => number,
 ) {
     const bare = createMeadowGeometry(
-        [{ ...tile, edges: 0, footprint: undefined }],
+        [{ ...tile, edges: 0, footprint: undefined, neighbors: undefined }],
         42,
     );
     const placed = createMeadowGeometry([{ ...tile, edges: 0 }], 42);
@@ -318,6 +318,34 @@ test('winter treads leave grass in the gap and rotate their staggered edges toge
     }
 });
 
+test('a flipped fallen log clears both cells in the positive grid direction', () => {
+    const owner = stack(-1, -1, grass, 'FallenLog');
+    for (const turn of [0, 1, 2, 3]) {
+        owner.blocks[1].rotation = turn;
+        const dx = turn % 2 ? 0 : 1;
+        const dz = 1 - dx;
+        const garden = [owner, stack(-1 + dx, -1 + dz)];
+        const pair = tiles(...garden);
+        assert.equal(pair.length, 2);
+        for (const tile of pair) {
+            checkClearance(tile, (x, z) => {
+                const [u, v] = rotateQuarter(
+                    [x + 1 - dx / 2, z + 1 - dz / 2],
+                    -turn,
+                );
+                return Math.hypot(
+                    Math.max(0, Math.abs(u) - 0.92),
+                    Math.max(0, Math.abs(v) - 0.24),
+                );
+            });
+        }
+        const covered = meadowFlowerMask(garden, blocks);
+        assert.ok(covered);
+        assert.ok(covered(-1 + dx, 0.4, -1 + dz));
+        assert.equal(covered(-1 - dx, 0.4, -1 - dz), false);
+    }
+});
+
 test('overhangs clear equal-height grass across chunks and invalidate the adjacent patch on rotation', () => {
     const towel = stack(7, 0, 'Block_Sand', 'BeachTowelStriped');
     const neighbor = stack(8, 0);
@@ -397,6 +425,22 @@ test('pollinators keep the same target IDs for every flower left between the tur
     assert.deepEqual(targets('WinterSteppingStones'), gap);
     assert.deepEqual(targets('StoneWalkway'), []);
     assert.deepEqual(targets('StoneWalkway', false), targets('Bucket', false));
+});
+
+test('only meadow level with the sled ramp toe retreats from the runners', () => {
+    const ramp = stack(0, 0, grass, 'WinterSledTrack_Angle');
+    for (const [turn, { x, z }] of sideOffsets.entries()) {
+        ramp.blocks[1].rotation = turn;
+        const [toe] = tiles(ramp, stack(-x, -z));
+        checkClearance(toe, (px, pz) => -(px * x + pz * z) - 0.595);
+        const [raised] = tiles(ramp, stack(-x, -z, grass, grass));
+        assert.equal(raised.neighbors, undefined);
+        const track = stack(-x, -z, 'WinterSledTrack');
+        track.blocks[0].rotation = (turn + 1) % 4;
+        const joined = tiles(ramp, track, stack(x, z), stack(z, -x));
+        assert.equal(joined.length, 2);
+        for (const tile of joined) assert.equal(tile.neighbors, undefined);
+    }
 });
 
 test('follows the actual local +X/-Z corner tops, rotated ramps and stacks', () => {

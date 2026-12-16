@@ -578,11 +578,11 @@
             },
             {
                 "path": "apps/garden/public/assets/models/GardenScarecrow.glb",
-                "sha256": "d861cd1580e98fe275d1537037666395a55438178e3f42afcf64c87d69826332"
+                "sha256": "d3f418bf3e23bf91cbaf5b0e392d85bba709d6ea6b8d52f81bb63dd7bedd9291"
             },
             {
                 "path": "apps/garden/public/assets/models/HarvestCrateOrchard.glb",
-                "sha256": "12ba7e872d1c2b9376a818be4038118399eb1a43bb53843e479cad6808341347"
+                "sha256": "b104604b5732cd5efae10faae32daa0711e7924f3c9e1ae39c6b688f7d5ee26b"
             },
             {
                 "path": "apps/garden/public/assets/models/HarvestPumpkinGroup.glb",
@@ -610,11 +610,11 @@
             },
             {
                 "path": "assets/game-assets/GardenScarecrow.blend",
-                "sha256": "5f2675b016237da4c550d28940b9a14f11b2f156d13453a48041032ef0f76084"
+                "sha256": "9e22d86c7008efc59f25732cd18ffa6fb00ae142625410a590c08948996eaf1c"
             },
             {
                 "path": "assets/game-assets/HarvestCrateOrchard.blend",
-                "sha256": "dd2a99ed4bd10734df8f95c51b9960f139ac2f377de456aa6fefcbbd05fac811"
+                "sha256": "f4eefb1b45305b406e957667f5b4fe8be8be100d91171cde7e5de9ae0f4effc2"
             },
             {
                 "path": "assets/game-assets/HarvestPumpkinGroup.blend",
@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
+                "sha256": "e09dc0fd716a5b2dee54f580653bf1cd776bde17ed99caf029472ef9c975ee9d"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -738,7 +738,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
+                "sha256": "25c87b64ebf3dc0389d84f2d013c86273d2278c65b71ec5d66a8c5b501c051d6"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
+                "sha256": "e09dc0fd716a5b2dee54f580653bf1cd776bde17ed99caf029472ef9c975ee9d"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1726,7 +1726,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
+                "sha256": "25c87b64ebf3dc0389d84f2d013c86273d2278c65b71ec5d66a8c5b501c051d6"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
+                "sha256": "e09dc0fd716a5b2dee54f580653bf1cd776bde17ed99caf029472ef9c975ee9d"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2711,7 +2711,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
+                "sha256": "25c87b64ebf3dc0389d84f2d013c86273d2278c65b71ec5d66a8c5b501c051d6"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",

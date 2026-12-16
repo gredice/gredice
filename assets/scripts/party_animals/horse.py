@@ -9,7 +9,7 @@ is scaled (0.96, 0.83, 0.9) in Blender, so every length here is in world
 0.03 design units.
 
 A short round barrel (length about 1.4 times its height) whose low belly
-hides the knees, a thick neck that flows from the withers into the back of
+hides the knees, an arched neck that flows from the withers into the back of
 the head under one soft crest of mane, a big long-faced head (narrower than
 the body) with a peach muzzle, tall ink eyes high on the face with a glint,
 blush on the cheeks, a cream blaze, leaf ears curled into a cup, a forelock
@@ -19,8 +19,8 @@ the hocks.
 
 Unlike the cow and cat the horse keeps a visible neck: Horse_Mane rides on
 Horse_NeckPivot, which Horse_Graze pitches 67 degrees, so the mane needs a
-neck under it. The neck is one smooth sweep, as wide as the head where it
-meets it and flaring into the withers, and its shading blends into head and
+neck under it. The neck is one smooth sweep, tapering toward the head
+and flaring into the withers, and its shading blends into head and
 body (`blend_normals`), so head, neck and body read as one soft form. Graze
 pitches the face down, so the eyes sit high on the face and the forelock,
 blaze and ears carry the crown.
@@ -43,11 +43,8 @@ carry the body's normals and vanish into it. There is no smile: the
 triangles went to smoother silhouettes.
 
 Triangles go where the camera sees an outline at the closest zoom (500 CSS
-px per game unit): head res 8, body (7, 9, 7), a 24-segment neck and a
-28-segment muzzle. Against a res-32 model the 95th percentile outline
-error, worst of eight views, is 1.5 px on the head silhouette, 1.8 where
-the head crosses the body or meets the neck, 0.5 on the muzzle, 0.9 on
-the neck and 2.3 on the body (4,240 triangles).
+px per game unit): head res 8, body (7, 9, 7), a 20-segment neck and a
+28-segment muzzle.
 
 Known exception, from the clip: Horse_Trot lifts all four hooves up to 0.06
 at the top of its bounce (the clip raises the body pivot 0.04).
@@ -59,6 +56,8 @@ import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
+
+import touchup_batch3
 
 PREFIX = "Horse_"
 SCALE = 1.0  # Horse.tsx draws the GLB unscaled; Horse_Root carries the rig's scale
@@ -116,11 +115,6 @@ EYE_H, EYE_W = 0.19, 0.135  # about 31% of the head height
 # and GLINT_SIDE of its width toward the viewer's left (kit.eye). At the kit's 0.24 and 0.2 the
 # left eye's glint touched the rim.
 GLINT, GLINT_RAISE, GLINT_SIDE = 0.062, 0.18, 0.12
-# neck: control points (y, z) from inside the withers into the back of the
-# head, with (side, depth) radii
-NECK = [((-0.373, 0.972), (0.235, 0.25)), ((-0.47, 1.06), (0.24, 0.255)), ((-0.55, 1.12), (0.26, 0.255)),
-        ((-0.61, 1.17), (0.285, 0.26))]
-NECK_SEGMENTS = 24
 # legs: a thigh from the hip into the knee dome, a round lower leg on the
 # knee pivot standing in a hoof puck
 LEG_INWARD = 0.07
@@ -485,7 +479,7 @@ def build(kit, party_style):
     parts = {o.name: kit.Part(o.name) for o in objects if o.type == "MESH"}
 
     # body: one soft barrel, the belly flat and low, the rump a little fuller
-    kit.blob(parts["Horse_Body"], M["coat"], BODY_C, **BODY)
+    kit.blob(parts["Horse_Body"], M["coat"], BODY_C, deform=touchup_batch3.horse_shoulders, **BODY)
     body = kit.Surface(parts["Horse_Body"])
     for name, offset in (("Horse_Belly", (0.0, 0.0, -0.1)), ("Horse_Chest", (0.0, -0.25, 0.0)),
                          ("Horse_Haunch", (0.0, 0.25, 0.0))):
@@ -537,12 +531,7 @@ def build(kit, party_style):
     kit.blob(parts["Horse_Head"], M["coat"], None, ry=(HEAD_BACK, reach + 0.04), frame=hf, deform=snout, **HEAD)
     head = kit.Surface(parts["Horse_Head"])
 
-    # neck: one smooth sweep from inside the withers into the back of the
-    # head, as wide as the head where it meets it
-    neck_pts = [Vector((0.0, y, z)) for (y, z), _ in NECK]
-    _, neck_curve = sweep_neck(kit, parts["Horse_Neck"], M["coat"], neck_pts, [r for _, r in NECK],
-                               segments=NECK_SEGMENTS)
-    neck = kit.Surface(parts["Horse_Neck"])
+    touchup_batch3.horse_neck(kit, parts["Horse_Neck"], M["coat"], sweep_neck)
 
     # muzzle: a wide soft peach bean over the end of the snout; the blush
     # pads share its node and colour
@@ -599,17 +588,8 @@ def build(kit, party_style):
     crest(kit, parts["Horse_Forelock"], M["mane"], head, CRANIUM, fl, [0.075, 0.08, 0.065, 0.03],
           [0.06, 0.065, 0.05, 0.025], segments=5, samples=2)
 
-    # mane: one chunky soft crest from the poll down the back of the neck
-    # into the withers, laid on the outer surface of head, neck and body
-    back = Vector((0.0, 0.75, 0.66)).normalized()
-    crest_pts = [CRANIUM + Vector((0.0, 0.12, 0.29))]
-    crest_pts += [neck_curve[i] + back * 0.2 for i in (len(neck_curve) * 3 // 4, len(neck_curve) // 2,
-                                                        len(neck_curve) // 4)]
-    crest_pts.append(Vector((0.0, -0.21, 0.99)))
     mane_surface = kit.Surface(_merged(kit, parts["Horse_Neck"], parts["Horse_Head"], parts["Horse_Body"]))
-    crest(kit, parts["Horse_Mane"], M["mane"], mane_surface, neck_curve[len(neck_curve) // 2], crest_pts,
-          [0.07, 0.09, 0.095, 0.08, 0.035], [0.07, 0.12, 0.125, 0.1, 0.025], segments=8, samples=2,
-          away=(0.0, 0.6, 0.8))
+    touchup_batch3.horse_mane(kit, parts["Horse_Mane"], M["mane"], mane_surface, crest)
 
     # tail: one soft teardrop plume from inside the rump through the three
     # pivots: a slim dock, full in the middle, a round end above the hocks
@@ -629,7 +609,7 @@ def build(kit, party_style):
     for name in ("Horse_PintoPatch_L", "Horse_PintoPatch_R"):
         adopt_normals(O[name], body, space)
     shared_normals([O["Horse_Tail_Base"], O["Horse_Tail_Mid"], O["Horse_Tail_Tip"]], kit.Surface(tail), space)
-    blend_normals(O["Horse_Neck"], space, [(head, 0.06)])
+    blend_normals(O["Horse_Neck"], space, [(body, 0.125), (head, 0.095)])
     kit.apply_colours(party_style, COLOURS)
 
 

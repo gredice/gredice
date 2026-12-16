@@ -21,11 +21,20 @@ const birdHouseWoodMaterial = {
     side: DoubleSide,
 };
 
+// The cabin's vertex colours tint the wood: the doorway shows the shadowed
+// inside and its frame is the lighter plank.
+const birdHouseCabinMaterial = {
+    ...birdHouseWoodMaterial,
+    vertexColors: true,
+};
+
+// The shingles carry their shades as vertex colours, board by board.
 const birdHouseRoofMaterial = {
     color: birdHouseRoofColor,
     metalness: 0,
     roughness: birdHouseRoofRoughness,
     side: DoubleSide,
+    vertexColors: true,
 };
 
 const birdHouseRidgeMaterial = {
@@ -99,7 +108,7 @@ export function BirdHouse({ stack, block, rotation }: EntityInstanceProps) {
                 receiveShadow
                 geometry={nodes.Birdhouse_Cabin_Walls.geometry}
             >
-                <meshStandardMaterial {...birdHouseWoodMaterial} />
+                <meshStandardMaterial {...birdHouseCabinMaterial} />
                 <SnowOverlay
                     geometry={nodes.Birdhouse_Cabin_Walls.geometry}
                     maxThickness={0.05}

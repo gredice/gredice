@@ -508,9 +508,9 @@ test('local sandbox exposes the new walkway and lighting blocks with catalog dim
         {
             name: 'WoodenHandLantern',
             label: 'Drveni ručni fenjer',
-            height: 0.66,
+            height: 0.75,
             hitboxDepth: 0.4,
-            hitboxHeight: 0.66,
+            hitboxHeight: 0.75,
             hitboxWidth: 0.44,
             placeableOnWater: false,
             spanDepth: 1,

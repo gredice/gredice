@@ -17,11 +17,13 @@ import {
     type Triangle3,
 } from './blockFaceCoverage';
 import {
+    cornerOffset,
     createTerrainColumnLookup,
     mod4,
     rotateQuarter,
     sideOffsets,
     terrainBlockSideHeights,
+    terrainColumnCornerHeight,
     terrainNeighbourSideHeights,
 } from './terrainRim/terrainShapes';
 
@@ -302,6 +304,7 @@ export function getWinterTerrainLayout(
     position: Pick<GardenStack['position'], 'x' | 'z'>,
     base: number,
     rotation: number,
+    cliff = false,
 ) {
     const columns = getTerrainColumns(stacks, data);
     const { x, z } = position;
@@ -326,18 +329,44 @@ export function getWinterTerrainLayout(
         );
         return Math.max(0, Math.min(winterTileHeight, top - highest));
     });
+    // A cliff side is exposed once the neighbour is clearly lower.
+    const open = clearance.reduce(
+        (mask, gap, side) => (gap > 0.03 ? mask | (1 << side) : mask),
+        0,
+    );
+    // An exposed run normally ends flush against the next run. Where the
+    // diagonal also reaches the cap it turns into an inside corner instead.
+    let inner = 0;
+    if (cliff) {
+        for (let corner = 0; corner < 4; corner++) {
+            const previous = mod4(corner - 1);
+            if (((open >> corner) & 1) === ((open >> previous) & 1)) continue;
+            const world = mod4(corner + rotation);
+            const offset = cornerOffset(world);
+            const diagonal = columns.columnAt(x + offset.x, z + offset.z);
+            if (terrainColumnCornerHeight(diagonal, world + 2) >= top - epsilon)
+                inner |= 1 << corner;
+        }
+    }
     const isolated = shore === 15;
     // Keep an isolated tile recognisable. On a pond the bubbles collect
     // sparsely along its banks, without repeating a highlight on each tile.
     const seed = Math.imul(x, 73856093) ^ Math.imul(z, 19349663);
     const glints = isolated || (shore !== 0 && Math.abs(seed) % 3 === 0);
-    return { shore, clearance, glints, detailTurn: isolated ? 0 : mod4(seed) };
+    return {
+        shore,
+        clearance,
+        open,
+        inner,
+        glints,
+        detailTurn: isolated ? 0 : mod4(seed),
+    };
 }
 
 export function icicleScale(clearance: number) {
-    // The exported edge hangs from y=.319 to y=.03. Leave a small gap
-    // above the next terrace and suppress tiny tips hidden by the shelf.
-    return clearance < 0.15 ? 0 : Math.min(1, (clearance - 0.095) / 0.289);
+    // The icicles hang from y=.29 to y=.03. Leave 0.015 above the next
+    // terrace and keep the blue ledge at the same height around the corner.
+    return clearance < 0.15 ? 0 : Math.min(1, (clearance - 0.125) / 0.26);
 }
 
 // A cut through the frosted bank that rims a pond, from the ice out to the

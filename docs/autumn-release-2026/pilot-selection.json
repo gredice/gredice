@@ -10,17 +10,17 @@
     {
       "issue": 4949,
       "manifest": "docs/garden-scarecrow-2026/release-manifest.json",
-      "sha256": "57bc0da084113aad8f87f17f2064e64c849801779d39616002b747801ce75200"
+      "sha256": "9b9b5bb6d4b82dac88ca2e605d4437fd4ef3dcb4be8ee1685075a3939cf74bca"
     },
     {
       "issue": 4950,
       "manifest": "docs/harvest-crates-2026/release-manifest.json",
-      "sha256": "a0d54f05eebbb602cd93ecb7bcaf70030381bf7e8828fa13fe71f20366ec8051"
+      "sha256": "30b2602eefa0db430a4ce478a2c168186b3787ec08a956d6824884fe14fc0542"
     },
     {
       "issue": 4951,
       "manifest": "docs/harvest-wheelbarrow-2026/release-manifest.json",
-      "sha256": "a889bb631a400f034268ff7d03a24b6931d80478aec12a7e86af191c22bd56c9"
+      "sha256": "f156194d789eeb7a77d3d4ca90569396187b7429fb7766a5ffb88672a9c91571"
     },
     {
       "issue": 4952,
@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "5efab316fc124e47f732ba0175353f8ed9d06a15f82b1799b23fdb94c8350d7b"
+      "sha256": "63078f71c22098df82d03bd8c6d1764f81fb04a3e5ad8522d7427b4abcee1a00"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "1dc44c888f61a38beecd66bbeaaae01fe3c785d7dd01308ab095762b53fd099b"
+      "sha256": "83f268f6d51d0c20cadacf2f9ee485c30b52fc8d58053d8b42a2a8fe6fd6c5b1"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -278,7 +278,7 @@
     },
     {
       "path": "docs/garden-scarecrow-2026/release-manifest.json",
-      "sha256": "57bc0da084113aad8f87f17f2064e64c849801779d39616002b747801ce75200"
+      "sha256": "9b9b5bb6d4b82dac88ca2e605d4437fd4ef3dcb4be8ee1685075a3939cf74bca"
     },
     {
       "path": "docs/garden-tea-table-2026/release-manifest.json",
@@ -286,7 +286,7 @@
     },
     {
       "path": "docs/harvest-crates-2026/release-manifest.json",
-      "sha256": "a0d54f05eebbb602cd93ecb7bcaf70030381bf7e8828fa13fe71f20366ec8051"
+      "sha256": "30b2602eefa0db430a4ce478a2c168186b3787ec08a956d6824884fe14fc0542"
     },
     {
       "path": "docs/harvest-pumpkins-2026/release-manifest.json",
@@ -294,7 +294,7 @@
     },
     {
       "path": "docs/harvest-wheelbarrow-2026/release-manifest.json",
-      "sha256": "a889bb631a400f034268ff7d03a24b6931d80478aec12a7e86af191c22bd56c9"
+      "sha256": "f156194d789eeb7a77d3d4ca90569396187b7429fb7766a5ffb88672a9c91571"
     },
     {
       "path": "docs/leaf-rake-2026/release-manifest.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
+      "sha256": "e09dc0fd716a5b2dee54f580653bf1cd776bde17ed99caf029472ef9c975ee9d"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -462,7 +462,7 @@
     },
     {
       "path": "packages/game/src/localSandboxBlockData.ts",
-      "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
+      "sha256": "25c87b64ebf3dc0389d84f2d013c86273d2278c65b71ec5d66a8c5b501c051d6"
     },
     {
       "path": "packages/game/src/rain/RainWetOverlay.tsx",

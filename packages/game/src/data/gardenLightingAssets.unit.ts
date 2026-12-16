@@ -143,7 +143,7 @@ const assetSpecs = [
         ],
         horizontalLimit: 0.5,
         depthLimit: 0.5,
-        heightRange: [0.6, 0.62],
+        heightRange: [0.74, 0.76],
         vertexLimit: 4_500,
     },
     {

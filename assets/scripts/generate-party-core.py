@@ -27,6 +27,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style  # noqa: E402
+import redesign_homes  # noqa: E402
 import redesign_stones  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
@@ -968,12 +969,10 @@ def restyle_fence():
 
 # ---------------------------------------------------------------- bird house
 # Bevel width per part, in metres. Thin parts get a smaller bevel.
+# redesign_homes.py builds the roof, the cabin and the supports rounded.
 BIRDHOUSE_BEVELS = {
-    "Birdhouse_Angled_Supports": 0.012,
-    "Birdhouse_Cabin_Walls": 0.022,
     "Birdhouse_Center_Post": 0.02,
     "Birdhouse_Ridge_Cap": 0.012,
-    "Birdhouse_Roof_Panels": 0.016,
     "Birdhouse_Upper_Platform": 0.02,
 }
 # Width of the centre post, in metres. The original is 0.075.
@@ -1027,6 +1026,7 @@ def restyle_birdhouse():
     roof.diffuse_color = roof_red
     roof.roughness = BIRDHOUSE_ROOF_ROUGHNESS
     roof.metallic = 0.0
+    redesign_homes.build_bird_house()
 
     for name, width in BIRDHOUSE_BEVELS.items():
         obj = bpy.data.objects[name]

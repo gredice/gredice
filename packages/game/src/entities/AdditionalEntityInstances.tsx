@@ -2952,6 +2952,20 @@ function BirdHouseInstances({
         ),
         [],
     );
+    // The cabin's doorway and frame and the roof's shingles are tints in
+    // their vertex colours, as in BirdHouse.tsx.
+    const cabinMaterial = useMemo(
+        () => (
+            <meshStandardMaterial
+                color={defaultGameWoodColor}
+                metalness={0}
+                roughness={gameWoodRoughness}
+                side={DoubleSide}
+                vertexColors
+            />
+        ),
+        [],
+    );
     const roofMaterial = useMemo(
         () => (
             <meshStandardMaterial
@@ -2959,6 +2973,7 @@ function BirdHouseInstances({
                 metalness={0}
                 roughness={birdHouseRoofRoughness}
                 side={DoubleSide}
+                vertexColors
             />
         ),
         [],
@@ -2983,7 +2998,11 @@ function BirdHouseInstances({
                     instanceKey={nodeName}
                     instances={instances}
                     geometry={nodes[nodeName].geometry}
-                    materialNode={woodMaterial}
+                    materialNode={
+                        nodeName === 'Birdhouse_Cabin_Walls'
+                            ? cabinMaterial
+                            : woodMaterial
+                    }
                     staticOpaqueCacheGroup="static-props"
                     renderRainWetOverlay
                     snow={{

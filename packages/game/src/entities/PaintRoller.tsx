@@ -1,17 +1,24 @@
-import type { ThreeEvent } from '@react-three/fiber';
-import { type ReactNode, useState } from 'react';
+import { type ThreeEvent, useThree } from '@react-three/fiber';
+import { type ReactNode, useLayoutEffect, useState } from 'react';
+import { MeshStandardMaterial } from 'three';
 import { areBlockInteractionsSuppressed } from '../controls/blockInteractionSuppression';
 import { useCycleGardenBackgroundPalette } from '../hooks/useCycleGardenBackgroundPalette';
 import type { GLTFResult } from '../models/GameAssets';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
+import { useSceneRenderRequest } from '../scene/SceneTime';
 import { animated } from '../scene/sceneSpring';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
+import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
 import { HoverOutline } from './helpers/HoverOutline';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import {
+    acquirePaintRollerMaterial,
+    setPaintRollerColor,
+} from './paintRollerMaterial';
 
 type PaintRollerNodeName = Extract<
     keyof GLTFResult['nodes'],
@@ -33,11 +40,34 @@ const allNodeNames = [
 
 const paintRollerScale = 0.352;
 
+function useRollerPaint(sleeve: MeshStandardMaterial) {
+    const scene = useThree((state) => state.scene);
+    const request = useSceneRenderRequest();
+    // This is the same optimistic selection the sky uses, including rollback.
+    const palette = useGameState((state) => state.backgroundPaletteIndex);
+    const [paint, setPaint] = useState<MeshStandardMaterial>();
+    useLayoutEffect(() => {
+        const lease = acquirePaintRollerMaterial(scene, sleeve);
+        if (lease.material instanceof MeshStandardMaterial) {
+            setPaint(lease.material);
+        }
+        return lease.release;
+    }, [scene, sleeve]);
+    useLayoutEffect(() => {
+        if (!paint) return;
+        setPaintRollerColor(paint.color, sleeve.color, palette);
+        request('paint-roller');
+    }, [paint, palette, request, sleeve]);
+    return paint;
+}
+
 function PaintRollerPart({
     children,
+    material,
     node,
 }: {
     children?: ReactNode;
+    material?: MeshStandardMaterial;
     node: PaintRollerNode;
 }) {
     return (
@@ -45,7 +75,7 @@ function PaintRollerPart({
             castShadow
             receiveShadow
             geometry={node.geometry}
-            material={node.material}
+            material={material ?? node.material}
             position={node.position}
             rotation={node.rotation}
             scale={node.scale}
@@ -56,7 +86,8 @@ function PaintRollerPart({
 }
 
 export function PaintRoller({ stack, block, rotation }: EntityInstanceProps) {
-    const { nodes } = useGameGLTF('PaintRoller');
+    const { nodes, materials } = useGameGLTF('PaintRoller');
+    const paint = useRollerPaint(materials['Material.PaintRoller.Sleeve']);
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
     const cycleBackgroundPalette = useCycleGardenBackgroundPalette();
@@ -97,7 +128,15 @@ export function PaintRoller({ stack, block, rotation }: EntityInstanceProps) {
                     const node = nodes[nodeName];
 
                     return (
-                        <PaintRollerPart key={nodeName} node={node}>
+                        <PaintRollerPart
+                            key={nodeName}
+                            node={node}
+                            material={
+                                nodeName === 'PaintRoller_Sleeve'
+                                    ? paint
+                                    : undefined
+                            }
+                        >
                             <SnowOverlay
                                 geometry={node.geometry}
                                 {...snowPresets.tool}
