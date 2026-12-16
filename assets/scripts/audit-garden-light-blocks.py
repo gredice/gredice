@@ -476,22 +476,39 @@ def audit_hazel() -> None:
         "HazelLightArch.one-tile-edge-envelope",
         f"bounds=({asset_min.x:.4f},{asset_min.y:.4f})..({asset_max.x:.4f},{asset_max.y:.4f})",
     )
-    ground_legs = [
+    # Six hazel rods, three from each foot, bend over and run on past the
+    # middle of the arch.
+    pole_mesh = objects["HazelLightArch_Poles"][0].data
+
+    def rod_places(component: Component, highest: float) -> list[Vector]:
+        return [
+            pole_mesh.vertices[index].co
+            for index in component.vertex_indexes
+            if pole_mesh.vertices[index].co.z <= highest
+        ]
+
+    rods = [
         component
         for component in poles
-        if component.bounds_min.z <= 0.002 and component.bounds_max.z >= 0.75
+        if component.bounds_min.z <= 0.002 and component.bounds_max.z >= 1.30
+    ]
+    feet = [
+        sum(place.y for place in rod_places(rod, 0.002)) / len(rod_places(rod, 0.002))
+        for rod in rods
     ]
     check(
-        len(ground_legs) == 2,
-        "HazelLightArch.two-ground-legs",
-        f"count={len(ground_legs)} y={[round(component.centroid.y, 3) for component in ground_legs]}",
+        len(poles) == 6
+        and len(rods) == 6
+        and sum(1 for foot in feet if foot < -0.3) == 3
+        and sum(1 for foot in feet if foot > 0.3) == 3,
+        "HazelLightArch.three-rods-from-each-foot",
+        f"parts={len(poles)} feet={[round(foot, 3) for foot in feet]}",
     )
-    top_rods = [
-        component
-        for component in poles
-        if component.dimensions.y >= 0.75 and component.bounds_min.z >= 1.30
-    ]
-    check(len(top_rods) == 2, "HazelLightArch.two-top-rods", f"count={len(top_rods)}")
+    check(
+        all(rod.bounds_min.y <= -0.05 and rod.bounds_max.y >= 0.05 for rod in rods),
+        "HazelLightArch.rods-pass-the-middle",
+        f"y={[(round(rod.bounds_min.y, 3), round(rod.bounds_max.y, 3)) for rod in rods]}",
+    )
     check(
         "HazelLightArch_LimestoneFootings" not in objects,
         "HazelLightArch.no-limestone-footings",
@@ -526,20 +543,25 @@ def audit_hazel() -> None:
         "HazelLightArch.even-lamp-spacing",
         f"centers={[round(value, 4) for value in bulb_centers]}",
     )
-    sorted_legs = sorted(ground_legs, key=lambda component: component.centroid.y)
+    # The legs are the rods below the bend.
+    leg_places = [place for rod in rods for place in rod_places(rod, 0.9)]
     left_shades = [component for component in shades if component.centroid.y < -0.1]
     right_shades = [component for component in shades if component.centroid.y > 0.1]
-    if len(sorted_legs) == 2 and left_shades and right_shades:
-        left_clearance = min(component.bounds_min.y for component in left_shades) - sorted_legs[0].bounds_max.y
-        right_clearance = sorted_legs[1].bounds_min.y - max(component.bounds_max.y for component in right_shades)
+    if leg_places and left_shades and right_shades:
+        left_clearance = min(component.bounds_min.y for component in left_shades) - max(
+            place.y for place in leg_places if place.y < 0
+        )
+        right_clearance = min(place.y for place in leg_places if place.y > 0) - max(
+            component.bounds_max.y for component in right_shades
+        )
         check(
             left_clearance >= 0.04 and right_clearance >= 0.04,
             "HazelLightArch.lamps-clear-poles",
             f"clearance=({left_clearance:.4f},{right_clearance:.4f})",
         )
         pole_lamp_overlaps = [
-            len(leg.bvh.overlap(lamp.bvh))
-            for leg in sorted_legs
+            len(rod.bvh.overlap(lamp.bvh))
+            for rod in rods
             for lamp in [*shades, *bulbs]
         ]
         check(

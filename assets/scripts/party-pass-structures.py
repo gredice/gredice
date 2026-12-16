@@ -1732,96 +1732,16 @@ def restyle_moon_rain_barrel():
 
 
 # -------------------------------------------------------- hazel light arch
-# Structural timber is at least 0.12 thick (GAME_ART.md); the posts were 0.1.
-HAZEL_POLE_WIDTH = 0.12
-
-
-def tube_axis(faces):
-    """Centre, unit axis and half length of a round pole part."""
-    verts = faces_verts(faces)
-    centre = sum((vert.co for vert in verts), Vector()) / len(verts)
-    size = aabb_size(faces)
-    axis = Vector((0.0, 0.0, 0.0))
-    axis[max(range(3), key=lambda index: size[index])] = 1.0
-    # Power iteration on the spread of the vertices finds the long axis.
-    for _ in range(32):
-        spread = Vector((0.0, 0.0, 0.0))
-        for vert in verts:
-            offset = vert.co - centre
-            spread += offset * offset.dot(axis)
-        axis = spread.normalized()
-    half = max(abs((vert.co - centre).dot(axis)) for vert in verts)
-    return centre, axis, half
-
-
-def distance_to_axis(point, tube):
-    centre, axis, half = tube
-    offset = point - centre
-    along = max(-half, min(half, offset.dot(axis)))
-    return (offset - axis * along).length
-
-
-def grow_about_axis(verts, tube, factor):
-    centre, axis, _ = tube
-    for vert in verts:
-        offset = vert.co - centre
-        along = axis * offset.dot(axis)
-        vert.co = centre + along + (offset - along) * factor
-
-
 def restyle_hazel_light_arch():
     paint("Material.HazelLightArch.Terracotta", "terracotta")
-    paint("Material.HazelLightArch.DarkCord", "rope")
     # Bulbs are drawn with their own emissive material at runtime.
     party_style.set_surface(material("Material.HazelLightArch.Glow"), 0.3)
-
-    # Every round pole grows by the same factor about its own axis, so the
-    # posts reach the 0.12 timber minimum and the beams and braces keep their
-    # proportion. The cord bindings around them grow with them. The whole
-    # frame then narrows and lowers slightly so the posts' outer faces and
-    # the top of the beam stay where they were.
-    poles = pristine(bpy.data.objects["HazelLightArch_Poles"])
-    bm = bmesh.new()
-    bm.from_mesh(poles.data)
-    pole_parts = split_components(list(bm.faces))
-    reach = max(abs(vert.co.y) for vert in bm.verts)
-    top = max(vert.co.z for vert in bm.verts)
-    factor = HAZEL_POLE_WIDTH / max(aabb_size(faces)[0] for faces in pole_parts)
-    tubes = [tube_axis(faces) for faces in pole_parts]
-    for faces, tube in zip(pole_parts, tubes):
-        grow_about_axis(faces_verts(faces), tube, factor)
-    narrow = reach / max(abs(vert.co.y) for vert in bm.verts)
-    lower = top / max(vert.co.z for vert in bm.verts)
-    for vert in bm.verts:
-        vert.co.y *= narrow
-        vert.co.z *= lower
-    for faces in pole_parts:
-        round_sharp_edges(bm, faces, 0.014, angle=70)
-    finish(poles, bm)
-
-    # Cords and the shade rims grow to the 0.03 minimum.
-    for name, target, follow_poles in (
-        ("HazelLightArch_Cords", 0.03, True),
-        ("HazelLightArch_TerracottaShades", 0.03, False),
-        ("HazelLightArch_Bulbs", 0.0, False),
-    ):
-        obj = pristine(bpy.data.objects[name])
-        bm = bmesh.new()
-        bm.from_mesh(obj.data)
-        for faces in split_components(list(bm.faces)):
-            if follow_poles:
-                verts = faces_verts(faces)
-                centre = sum((vert.co for vert in verts), Vector()) / len(verts)
-                nearest = min(tubes, key=lambda tube: distance_to_axis(centre, tube))
-                grow_about_axis(verts, nearest, factor)
-                for vert in verts:
-                    vert.co.y *= narrow
-                    vert.co.z *= lower
-            if target:
-                faces = inflate(bm, faces, target)
-            for face in faces:
-                face.smooth = True
-        finish(obj, bm)
+    redesign_round2.build_hazel_light_arch(
+        *(
+            bpy.data.objects[f"HazelLightArch_{part}"]
+            for part in ("Poles", "TerracottaShades", "Cords", "Bulbs")
+        )
+    )
 
 
 RESTYLERS = {

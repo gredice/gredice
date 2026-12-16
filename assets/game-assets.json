@@ -4352,7 +4352,7 @@
             "name": "HazelLightArch",
             "source": "HazelLightArch.blend",
             "output": "HazelLightArch.glb",
-            "version": "0a4786fcf0c9",
+            "version": "e2ad3e5e1840",
             "preload": "lazy",
             "objects": [
                 "HazelLightArch_Poles",

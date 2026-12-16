@@ -1741,3 +1741,183 @@ def build_cat_pillow(cushion, seam):
         for attribute in list(obj.data.color_attributes):
             obj.data.color_attributes.remove(attribute)
     return triangles
+
+
+# ---------------------------------------------------------- hazel light arch
+# Built by party-pass-structures.py. A gateway from edge to edge of one tile
+# that the gardener walks through, so everything stays within 0.11 of the
+# Y-Z plane and the lamps hang above 1.16. Three hazel rods rise from each
+# foot, bend over and run on past the top, where the six lie packed in two
+# layers and cord ties them.
+ARCH_HALF = 0.42  # The feet stand this far from the middle.
+ARCH_SPRING = 0.98  # The rods start to bend here.
+ARCH_RISE = 0.474
+ARCH_SQUARE = 2.6  # Exponent of the bend: the higher, the squarer the arch.
+ARCH_ROD = (0.026, 0.019)  # Radius at the foot and at the tip.
+ARCH_LANE = 0.034  # Rods lie this far apart across the arch.
+ARCH_LAYER = 0.046  # The outer layer of rods lies this far outside the inner.
+ARCH_THIN = 0.11
+ARCH_TOP = 1.55
+ARCH_LAMPS = [(-0.21, 1.28), (0.0, 1.275), (0.21, 1.28)]  # Where each shade's lip hangs.
+# From each foot: (lane across, layer, degrees round the bend where it ends, tone).
+ARCH_RODS = {
+    -1: [(-1, 0, 120, 1.0), (1, 0, 104, 0.84), (0, 1, 130, 0.92)],
+    1: [(0, 0, 112, 0.9), (-1, 1, 124, 1.0), (1, 1, 101, 0.82)],
+}
+ARCH_TIES = [(0.3, 2), (0.82, 2), (1 + math.radians(64.0), 2)]  # (place on a side, turns of cord)
+# Colour the structures pass calls "rope".
+ROPE = Vector(party_style.screen_to_albedo("#e2b46a"))
+HAZEL_LEAF = [albedo("crop_leaf"), albedo("crop_leaf"), albedo("canopy"), mix(albedo("crop_leaf_light"), albedo("autumn_gold"), 0.6)]
+CATKIN = mix(albedo("crop_leaf_light"), albedo("hay"), 0.75)
+
+
+def arch_line(side, place):
+    """The middle line of the arch from the foot on `side`: `place` runs 0
+    to 1 up the leg and then on in radians round the bend, past the top at
+    1 + pi/2. Returns the point and the direction out of the arch there."""
+    def at(value):
+        if value <= 1.0:
+            return Vector((0.0, side * ARCH_HALF, value * ARCH_SPRING))
+        turn = value - 1.0
+        cosine, sine = math.cos(turn), math.sin(turn)
+        power = 2.0 / ARCH_SQUARE
+        past = max(0.0, turn - math.pi / 2)
+        return Vector((
+            0.0,
+            side * ARCH_HALF * math.copysign(abs(cosine) ** power, cosine),
+            ARCH_SPRING + ARCH_RISE * max(0.0, sine) ** power + 0.16 * past * past,
+        ))
+
+    point = at(place)
+    tangent = (at(place + 0.01) - at(max(0.0, place - 0.01))).normalized()
+    return point, Vector((0.0, tangent.z, -tangent.y)) * side
+
+
+def arch_rod_point(side, place, lane, layer):
+    point, out = arch_line(side, place)
+    return point + Vector((lane * ARCH_LANE, 0.0, 0.0)) + out * layer * ARCH_LAYER
+
+
+def arch_tie(cord, side, place, turns):
+    """Cord wound round the rods at `place`: each turn one closed loop."""
+    point, out = arch_line(side, place)
+    ahead, _ = arch_line(side, place + 0.02)
+    along = (ahead - point).normalized()
+    # The cord beds into the rods: the feet and the top are at the edge of
+    # the tile and of the height the game allows.
+    centre = point + out * ARCH_LAYER / 2
+    for turn in range(turns):
+        middle = centre + along * (turn - (turns - 1) / 2) * 0.024
+        loop = [
+            middle
+            + Vector((1.0, 0.0, 0.0)) * math.cos(math.tau * step / 12) * (ARCH_LANE + ARCH_ROD[0])
+            + out * math.sin(math.tau * step / 12) * (ARCH_LAYER / 2 + ARCH_ROD[0])
+            for step in range(12)
+        ]
+        twisted(cord, loop, 0.011, ROPE, segments=5, closed=True, turns=0.5, across=along)
+
+
+def arch_lamp(shades, bulbs, cord, y, lip):
+    """A terracotta shade with a rolled rim on a string, and its bulb."""
+    white = Vector((1.0, 1.0, 1.0))
+    shades.lathe((0.0, y, lip), [
+        (0.0, 0.068), (0.016, 0.068), (0.03, 0.06), (0.064, 0.036), (0.088, 0.01), (0.092, 0.0),
+        (0.08, 0.005), (0.056, 0.028), (0.02, 0.05), (0.0, 0.052),
+    ], white, segments=12)
+    shades.lathe((0.0, y, lip + 0.004), [
+        (0.094, -0.012), (0.104, -0.006), (0.104, 0.006), (0.094, 0.012), (0.084, 0.006), (0.084, -0.006), (0.094, -0.012),
+    ], white, segments=12)
+    # The bulb hangs well below the lip, or the shade hides it from the camera.
+    bulbs.lathe((0.0, y, lip - 0.04), [
+        (0.0, -0.068), (0.037, -0.056), (0.06, -0.026), (0.066, 0.004), (0.055, 0.036), (0.033, 0.058), (0.0, 0.064),
+    ], white, segments=10)
+    # The string comes down from the rods straight above the shade.
+    turn = math.acos(min(1.0, abs(y) / ARCH_HALF) ** (ARCH_SQUARE / 2.0))
+    hang, _ = arch_line(1 if y > 0 else -1, 1.0 + turn)
+    faces = twisted(
+        cord, [Vector((0.0, y, hang.z)), Vector((0.0, y, lip + 0.064))], 0.012, ROPE, segments=5, turns=1.0,
+        across=(0.0, 1.0, 0.0),
+    )
+    cord.paint(faces[-2:], ROPE * 0.8)
+
+
+def catkin(cord, root, length, lean):
+    """One hazel catkin hanging from `root`."""
+    points = [root + Vector((lean[0] * t * t, lean[1] * t * t, -length * t)) for t in (0.0, 0.3, 0.65, 1.0)]
+    cord.tube(points[:2], 0.004, albedo("crop_leaf") * 0.8, segments=3, caps="flat")
+    faces = twisted(cord, points[1:], 0.014, CATKIN, segments=5, turns=1.0, across=(1.0, 0.0, 0.0))
+    cord.paint(faces[-2:], CATKIN * 0.85)
+
+
+def build_hazel_light_arch(poles, shades, cords, bulbs):
+    rng = Random(83)
+    wood, clay, cord, glass = Model(), Model(), Model(), Model()
+    tips = []
+    for side, rods in ARCH_RODS.items():
+        for lane, layer, end, tone in rods:
+            places = [0.0, 0.34, 0.68, 1.0]
+            last = 1.0 + math.radians(end)
+            steps = round(math.radians(end) / math.radians(9.0))
+            places += [1.0 + (last - 1.0) * step / steps for step in range(1, steps + 1)]
+            points = [arch_rod_point(side, place, lane, layer) for place in places]
+            radii = [mix(ARCH_ROD[0], ARCH_ROD[1], smooth(max(0.0, (place - 1.6) / (last - 1.6)))) for place in places]
+            faces = wood.tube(points, radii, PLANK * tone, segments=6, caps="flat")
+            wood.paint(faces[-1:], PLANK_END * 0.92)
+            tips.append((points[-1], (points[-1] - points[-2]).normalized(), side))
+        for place, turns in ARCH_TIES:
+            arch_tie(cord, side, place, turns)
+    arch_tie(cord, -1, 1.0 + math.pi / 2, 3)
+    for y, lip in ARCH_LAMPS:
+        arch_lamp(clay, glass, cord, y, lip)
+
+    def leaves(root, heading, count, length):
+        for index in range(count):
+            swing = (index - (count - 1) / 2) * 1.1 + rng.uniform(-0.2, 0.2)
+            along = Vector((
+                rng.uniform(-0.25, 0.25),
+                heading.y * math.cos(swing) - heading.z * math.sin(swing),
+                heading.y * math.sin(swing) + heading.z * math.cos(swing),
+            ))
+            face = Vector((1.0 if index % 2 == 0 else -1.0, 0.0, 0.25))
+            cord.leaf(
+                root, along, face, length * rng.uniform(0.85, 1.1), HAZEL_LEAF[rng.randrange(len(HAZEL_LEAF))],
+                half_width=0.42, fold=0.5, arch=-0.12, value=rng.uniform(0.92, 1.05),
+            )
+
+    # Leaves at four of the six tips, and catkins under the other two.
+    for index, (tip, heading, side) in enumerate(tips):
+        if index % 3 == 1:
+            for lean in (-1, 1):
+                catkin(cord, tip + Vector((lean * 0.012, 0.0, -0.01)), rng.uniform(0.07, 0.09), (lean * 0.02, -side * 0.01))
+        else:
+            # Drooping a little, to stay under the height the game allows.
+            leaves(tip - heading * 0.01, (heading - Vector((0.0, 0.0, 0.3))).normalized(), 2, 0.1)
+    # A sprig on each shoulder, where it shows against the garden: leaves
+    # that reach out and catkins that hang down the outside of the arch.
+    for side in (-1, 1):
+        point, out = arch_line(side, 1.0 + math.radians(48.0))
+        root = point + out * (ARCH_LAYER + ARCH_ROD[0] - 0.006)
+        leaves(root, Vector((0.0, side * 0.94, 0.34)), 3, 0.11)
+        for index, lean in enumerate((-1, 0, 1)):
+            catkin(
+                cord, root + Vector((lean * 0.024, side * (0.012 + 0.012 * index), -0.004)),
+                rng.uniform(0.1, 0.13), (lean * 0.02, side * 0.03),
+            )
+
+    low, high = wood.bounds()
+    if low.z < -1e-6 or high.z > ARCH_TOP or max(-low.y, high.y) > 0.5 or high.x - low.x > 0.125:
+        raise RuntimeError(f"HazelLightArch rods: {low} to {high}")
+    for model, name in ((clay, "shades"), (cord, "cords"), (glass, "bulbs")):
+        part_low, part_high = model.bounds()
+        if max(-part_low.x, part_high.x) > ARCH_THIN or max(-part_low.y, part_high.y) > 0.505 or part_high.z > ARCH_TOP:
+            raise RuntimeError(f"HazelLightArch {name}: {part_low} to {part_high}")
+    if glass.bounds()[0].z < 1.16:
+        raise RuntimeError(f"HazelLightArch: a bulb hangs at {glass.bounds()[0].z:.3f}")
+    triangles = wood.commit(poles) + clay.commit(shades) + cord.commit(cords) + glass.commit(bulbs)
+    vertex_colour(poles.data.materials[0], tint_name="HazelLightArch timber")
+    vertex_coloured(cords.data.materials[0], 0.8, double_sided=True)
+    # The shades keep their flat terracotta; the game gives the bulbs its own glass.
+    for obj in (shades, bulbs):
+        for attribute in list(obj.data.color_attributes):
+            obj.data.color_attributes.remove(attribute)
+    return triangles
