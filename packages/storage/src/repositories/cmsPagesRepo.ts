@@ -642,24 +642,27 @@ export async function getPublishedCmsNewsPageOfResults(
 }
 
 // Explicit public projection. Keep editorial fields and revision data out of Redis.
-const newsCardColumns = {
-    id: cmsPages.id,
-    slug: cmsPages.slug,
-    title: cmsPages.title,
-    contentKind: cmsPages.contentKind,
-    category: cmsPages.category,
-    tags: cmsPages.tags,
-    publishedAt: cmsPages.publishedAt,
-    metaDescription: cmsPages.metaDescription,
-    metaImageUrl: cmsPages.metaImageUrl,
-    metaImagePoiX: cmsPages.metaImagePoiX,
-    metaImagePoiY: cmsPages.metaImagePoiY,
-};
+// Resolve the schema after module initialization for consumers of the storage barrel.
+function newsCardColumns() {
+    return {
+        id: cmsPages.id,
+        slug: cmsPages.slug,
+        title: cmsPages.title,
+        contentKind: cmsPages.contentKind,
+        category: cmsPages.category,
+        tags: cmsPages.tags,
+        publishedAt: cmsPages.publishedAt,
+        metaDescription: cmsPages.metaDescription,
+        metaImageUrl: cmsPages.metaImageUrl,
+        metaImagePoiX: cmsPages.metaImagePoiX,
+        metaImagePoiY: cmsPages.metaImagePoiY,
+    };
+}
 
 async function readNewsCards() {
     const rows = await storage()
         .select({
-            ...newsCardColumns,
+            ...newsCardColumns(),
             // Only legacy cards without descriptions need a body for the excerpt.
             content: sql<
                 string | null
@@ -702,7 +705,7 @@ export async function getPublishedCmsNewsPageBySlug(slug: string) {
     const readPage = async () => {
         const [page] = await storage()
             .select({
-                ...newsCardColumns,
+                ...newsCardColumns(),
                 content: cmsPages.content,
                 updatedAt: cmsPages.updatedAt,
                 metaTitle: cmsPages.metaTitle,
