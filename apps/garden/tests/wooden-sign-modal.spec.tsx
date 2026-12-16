@@ -361,17 +361,17 @@ for (const { name, value } of widestInscriptions) {
     });
 }
 
-test('keeps the normal letter size for text that fits', async ({
-    mount,
-    page,
-}) => {
+test('shrinks only text that does not fit', async ({ mount, page }) => {
+    // Twelve W's are wider than the board here in any ordinary bold font,
+    // so this does not depend on the fonts of the machine.
+    await page.setViewportSize({ height: 568, width: 320 });
     await mount(<WoodenSignModalStory />);
     const { editor } = await openedSign(page);
-    await expect(editor).toHaveCSS('font-size', '30px');
-    await editor.fill('﷽'.repeat(12));
-    await expect(editor).not.toHaveCSS('font-size', '30px');
+    await expect(editor).toHaveCSS('font-size', '24px');
+    await editor.fill('W'.repeat(12));
+    await expect(editor).not.toHaveCSS('font-size', '24px');
     await editor.fill('VRT');
-    await expect(editor).toHaveCSS('font-size', '30px');
+    await expect(editor).toHaveCSS('font-size', '24px');
 });
 
 /** Selects from `start` to `end` in the field. */
