@@ -1,9 +1,5 @@
 import { SeededRNG } from '../../generators/plant/lib/rng';
-import {
-    rotateQuarter,
-    sideOffsets,
-    terrainTopY,
-} from '../terrainRim/terrainShapes';
+import { sideOffsets, terrainTopY } from '../terrainRim/terrainShapes';
 import type { DetailTile } from './terrainDetailTiles';
 
 export type DetailShape = {
@@ -24,7 +20,6 @@ const straw = ['#a5782c', '#ab802c', '#ad9039', '#917221'];
 const moss = ['#446a25', '#55772f', '#406322', '#56712b'];
 const dryClods = ['#724927', '#81542e', '#805833'];
 const clods = ['#805930', '#946c40', '#896038'];
-const bedClods = ['#71432c', '#603923', '#50301e'];
 const gravel = ['#756354', '#685442', '#867460', '#706669', '#9c8565'];
 
 // One rounded primitive with per-instance transforms and colour. A fan of
@@ -161,6 +156,8 @@ export function detailShapes(
             shape(x, 0.063, z, 0.034, 0.03, 0.034, '#f1a925');
         }
     } else if (surface === 'swampDirt') {
+        // About half the inland tiles stay open mud. Shores keep more clumps.
+        if (random() > (shore ? 0.75 : 0.46)) return parts;
         const { x, z } = edge(shore || edges, shore ? 0.24 : 0.19);
         cluster(x, z, moss, 0.123, full ? 4 : 2);
         if (shore || random() < 0.59) {
@@ -182,16 +179,6 @@ export function detailShapes(
                     );
                 }
             }
-        }
-        // A second clump is occasional, leaving stretches of visible mud.
-        if (full && random() < 0.4) {
-            const p = edge(edges, 0.26);
-            if (Math.hypot(p.x - x, p.z - z) < 0.34) {
-                p.x = -x;
-                p.z = -z;
-            }
-            cluster(p.x, p.z, moss, 0.095, 4);
-            if (shore || random() < 0.56) fan(p.x, p.z, 0.72, reeds, 5);
         }
     } else if (surface === 'sand') {
         const dryEdge = edges & ~shore;
@@ -243,31 +230,6 @@ export function detailShapes(
         for (let i = 0; i < (full ? 3 : 1); i++) {
             const p = edge(edges, 0.337);
             cluster(p.x, p.z, gravel, 0.07, mid ? 4 : 2);
-        }
-    } else if (surface === 'raisedBedSoil') {
-        // One broad, low clod between each pair of rows. Keep the crest
-        // below the 0.026 mulch surface and the roots clear of plant centres.
-        const row = random() < 0.5 ? -0.135 : 0.135;
-        for (let i = 0; i < (full ? 2 : 1); i++) {
-            const [x, z] = rotateQuarter(
-                [
-                    (random() < 0.5 ? -0.115 : 0.165) +
-                        rng.nextRange(-0.03, 0.03),
-                    (i ? -row : row) + rng.nextRange(-0.02, 0.02),
-                ],
-                top.rotation,
-            );
-            const radius = rng.nextRange(0.061, 0.087);
-            shape(
-                x,
-                0.003,
-                z,
-                radius,
-                0.022,
-                radius * 0.72,
-                pick(bedClods),
-                random() * tau,
-            );
         }
     } else {
         // Leave stretches of open earth between clumps. Only the exposed

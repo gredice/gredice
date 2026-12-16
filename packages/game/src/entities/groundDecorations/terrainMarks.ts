@@ -221,42 +221,25 @@ function markLayout({ x, z, surface }: DetailTile) {
             turn: 0,
             color: '#a48f60',
         };
-    if (
-        surface !== 'dirt' &&
-        surface !== 'dryDirt' &&
-        surface !== 'raisedBedSoil'
-    )
-        return null;
-    // Sample the same earth at a finer scale between the bed's narrow rails.
+    if (surface !== 'dirt' && surface !== 'dryDirt') return null;
     // Wrap only the origin. Adjacent tiles share the last UV at each seam.
-    const scale = surface === 'raisedBedSoil' ? 2 : 1;
     return {
         left:
             soilLeft +
-            MathUtils.euclideanModulo((x + soilWidth / 2) * scale, soilWidth) *
+            MathUtils.euclideanModulo(x + soilWidth / 2, soilWidth) *
                 pixelsPerTile,
         start:
             soilTop +
-            MathUtils.euclideanModulo((z + soilDepth / 2) * scale, soilDepth) *
+            MathUtils.euclideanModulo(z + soilDepth / 2, soilDepth) *
                 pixelsPerTile,
-        size: pixelsPerTile * scale,
+        size: pixelsPerTile,
         turn: 0,
-        color:
-            surface === 'dirt'
-                ? '#936f48'
-                : surface === 'dryDirt'
-                  ? '#825a3a'
-                  : '#523222',
+        color: surface === 'dirt' ? '#936f48' : '#825a3a',
     };
 }
 
 function markCorner(tile: DetailTile, u: number, v: number) {
     const { surface, top } = tile;
-    if (surface === 'raisedBedSoil') {
-        // Each U is shifted 0.05 toward its open end. Trim the overlap at
-        // the centre of the bed and stop at the three inner timber faces.
-        return rotateQuarter([u < 0 ? -0.33 : 0.5, v * 0.76], top.rotation);
-    }
     const scale =
         surface === 'polishedStone'
             ? 1 - 2 * terrainStoneBevel
@@ -287,10 +270,7 @@ export function createMarkGeometry(tiles: DetailTile[]) {
             [-0.5, -0.5],
         ] as const) {
             const [dx, dz] = markCorner(tile, corner[0], corner[1]);
-            const [s, t] =
-                surface === 'raisedBedSoil'
-                    ? [dx, dz]
-                    : rotateQuarter(corner, top.rotation + turn);
+            const [s, t] = rotateQuarter(corner, top.rotation + turn);
             if (surface === 'snow') color.set(t < 0 ? '#caddf8' : '#607195');
             positions.push(x + dx, terrainTopY(top, dx, dz) + 0.002, z + dz);
             colors.push(color.r, color.g, color.b);

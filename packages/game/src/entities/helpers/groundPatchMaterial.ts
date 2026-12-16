@@ -129,13 +129,14 @@ const groundPatchPresets = {
         mode: 2,
         roughness: 0.8,
     },
+    // One even substrate, without lighter or darker patches.
     raisedBedSoil: {
         baseColor: groundSurfaceColors.raisedBedSoil,
         roughness: 0.85,
-        darkColor: '#392215',
-        darkStrength: 0.8,
-        lightColor: '#71432c',
-        lightStrength: 0.55,
+        darkColor: groundSurfaceColors.raisedBedSoil,
+        darkStrength: 0,
+        lightColor: groundSurfaceColors.raisedBedSoil,
+        lightStrength: 0,
         mode: 3,
     },
     snow: {
@@ -348,21 +349,8 @@ vec2 groundPatchMasks(vec3 worldPosition) {
         return vec2(lightMask, darkMask);
     }
 
-    if (uGroundPatchMode < 3.5) {
-        vec2 flow = vec2(
-            groundPatchFbm(p * vec3(1.1, 0.16, 1.3) + vec3(2.2, 0.0, 6.4)),
-            groundPatchFbm(p * vec3(1.24, 0.16, 1.04) + vec3(8.1, 3.0, 1.7))
-        ) - 0.5;
-        vec3 soilP = p + vec3(flow.x * 0.22, 0.0, flow.y * 0.22);
-        float granules = groundPatchFbm(
-            soilP * vec3(6.0, 2.0, 6.0) + vec3(4.6, 1.3, 9.2)
-        );
-        float dampEarth = groundPatchFbm(
-            soilP * vec3(2.6, 0.9, 2.6) + vec3(6.0, 0.0, 12.0)
-        );
-        float damp = smoothstep(0.46, 0.56, dampEarth);
-        return vec2(smoothstep(0.53, 0.66, granules) * (1.0 - damp), damp);
-    }
+    // Raised-bed soil is even.
+    if (uGroundPatchMode < 3.5) return vec2(0.0);
 
     vec2 snowFlow = vec2(
         groundPatchFbm(p * vec3(0.54, 0.14, 0.62) + vec3(6.4, 2.0, 11.3)),

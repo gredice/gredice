@@ -5,7 +5,6 @@ import {
 } from '../../snow/localSnowCover';
 import type { Stack } from '../../types/Stack';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
-import { getStackHeight } from '../../utils/stackHeightCore';
 import { chunkInstanceKey } from '../chunkedMeshGeometry';
 import {
     isTerrainRimBlockName,
@@ -28,7 +27,6 @@ const surfaces = {
     snow: 'sand',
     dirt: 'soil',
     dryDirt: 'soil',
-    raisedBedSoil: 'soil',
     stone: 'stone',
     polishedStone: 'stone',
     gravel: 'stone',
@@ -60,7 +58,7 @@ export function terrainDetailChunks(
     snow: readonly LocalSnowCoverRect[],
     lifted: ReadonlySet<string>,
 ) {
-    const beds = new Map<string, DetailTile | undefined>();
+    const beds = new Set<string>();
     const water = new Map<string, number>();
     const tiles = new Map<string, DetailTile>();
     const chunks = new Map<string, DetailTile[]>();
@@ -68,47 +66,16 @@ export function terrainDetailChunks(
         const { x, z } = stack.position;
         const id = key(x, z);
         const block = stack.blocks.at(-1);
+        // Raised-bed soil is one even substrate. Keep the ground below both
+        // halves of the bed clear.
         for (const item of stack.blocks) {
             if (item.name !== 'Raised_Bed') continue;
-            const exposed =
-                settings.soil && item === block && !lifted.has(item.id);
-            const base = exposed ? getStackHeight(blockData, stack, item) : 0;
-            for (const {
-                offset,
-                shapeRotation,
-            } of getRaisedBedFootprintSegments(item.rotation)) {
-                const bx = x + Math.round(offset.x);
-                const bz = z + Math.round(offset.z);
-                const id = key(bx, bz);
-                // Both U halves use the owner's height, even across a chunk
-                // boundary. Always mask the ground below the second half.
-                if (
-                    !exposed ||
-                    snow.some(
-                        (area) => resolveLocalSnowCover(area, bx, bz) >= 0.12,
-                    )
-                ) {
-                    beds.set(id, undefined);
-                    continue;
-                }
-                beds.set(id, {
-                    x: bx,
-                    z: bz,
-                    surface: 'raisedBedSoil',
-                    feature: 'soil',
-                    top: {
-                        block: item,
-                        blockIndex: stack.blocks.length - 1,
-                        base,
-                        // Raised_Bed_U_1 has a +1 node offset and a -0.75 soil top.
-                        height: 0.25,
-                        shape: 'flat',
-                        rotation: shapeRotation,
-                    },
-                    shore: 0,
-                    edges: 0,
-                });
-            }
+            for (const { offset } of getRaisedBedFootprintSegments(
+                item.rotation,
+            ))
+                beds.add(
+                    key(x + Math.round(offset.x), z + Math.round(offset.z)),
+                );
         }
         // Leave the entire footprint clear under props, mulch and moving stacks.
         if (
@@ -165,10 +132,7 @@ export function terrainDetailChunks(
             edges: 0,
         });
     }
-    for (const [id, bed] of beds) {
-        if (bed) tiles.set(id, bed);
-        else tiles.delete(id);
-    }
+    for (const id of beds) tiles.delete(id);
     for (const tile of tiles.values()) {
         const { x, z, top } = tile;
         for (const [side, d] of sideOffsets.entries()) {

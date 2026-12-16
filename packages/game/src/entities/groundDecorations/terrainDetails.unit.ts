@@ -3,9 +3,6 @@ import test from 'node:test';
 import { Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../../localSandboxBlockData';
 import type { Stack } from '../../types/Stack';
-import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
-import { mulchPatchTopY } from '../raisedBed/mulchPatchGeometry';
-import { getRaisedBedFieldWorldPosition } from '../raisedBed/raisedBedFieldVisualLayout';
 import { terrainTopY } from '../terrainRim/terrainShapes';
 import { detailShapes } from './terrainDetailShapes';
 import { sameDetailTiles, terrainDetailChunks } from './terrainDetailTiles';
@@ -104,7 +101,7 @@ test('excludes props, ground below both bed halves, covered earth, local snow an
         tiles(stacks)
             .map((t) => t.surface)
             .sort(),
-        ['dryDirt', 'gravel', 'raisedBedSoil', 'raisedBedSoil'],
+        ['dryDirt', 'gravel'],
     );
     assert.equal(
         terrainDetailChunks([stacks[6]], blocks, all, [], new Set(['5:0:0']))
@@ -113,67 +110,13 @@ test('excludes props, ground below both bed halves, covered earth, local snow an
     );
 });
 
-test('both soil halves meet inside the frame and below mulch, clear of field centres across chunk seams', () => {
+test('raised-bed soil stays even, without marks or clods, and masks the ground below both halves', () => {
     for (const rotation of [0, 1, 2, 3]) {
         const bed = stack(7, 7, 'Block_Ground', 'Block_Sand', 'Raised_Bed');
         bed.blocks[2].rotation = rotation;
         const vertical = rotation % 2 === 1;
         const other = stack(vertical ? 8 : 7, vertical ? 7 : 8, 'Block_Sand');
-        assert.deepEqual(tiles([other, bed], { ...all, soil: false }), []);
-        const halves = tiles([bed, other]);
-        assert.equal(halves.length, 2);
-        const geometry = createMarkGeometry(halves);
-        assert.ok(geometry);
-        const points = geometry.getAttribute('position');
-        const seam = new Set<number>();
-        const segments = getRaisedBedFootprintSegments(rotation);
-        for (const [i, tile] of halves.entries()) {
-            assert.equal(tile.surface, 'raisedBedSoil');
-            const segment = segments[i];
-            const soil = terrainTopY(tile.top, 0, 0);
-            assert.equal(soil, 1.05);
-            for (let j = i * 4; j < i * 4 + 4; j++) {
-                assert.ok(Math.abs(points.getY(j) - soil - 0.002) < 1e-5);
-                const along = vertical ? points.getX(j) : points.getZ(j);
-                const across = vertical ? points.getZ(j) : points.getX(j);
-                assert.ok(Math.abs(Math.abs(across - 7) - 0.38) < 1e-5);
-                if (along === 7.5) seam.add(across);
-                else assert.ok(Math.abs(Math.abs(along - 7.5) - 0.83) < 1e-5);
-            }
-            const clods = detailShapes(tile, 99991, 1);
-            assert.equal(clods.length, 2);
-            assert.deepEqual(detailShapes(tile, 99991, 0.5), clods.slice(0, 1));
-            const samples = Array.from({ length: 64 }, (_, seed) =>
-                detailShapes(tile, seed, 1),
-            ).flat();
-            for (const part of samples) {
-                const across = vertical ? part.z : part.x;
-                const along = vertical ? part.x : part.z;
-                assert.ok(Math.abs(across - 7) + part.width < 0.38);
-                assert.ok(Math.abs(along - 7.5) + part.width < 0.83);
-                assert.ok(part.y - part.height < soil);
-                assert.ok(part.y + part.height < soil + mulchPatchTopY);
-            }
-            for (let positionIndex = 0; positionIndex < 9; positionIndex++) {
-                const [x, y, z] = getRaisedBedFieldWorldPosition({
-                    blockIndex: segment.blockIndex,
-                    blockPosition: [
-                        7 + segment.offset.x,
-                        1.8,
-                        7 + segment.offset.z,
-                    ],
-                    orientation: vertical ? 'vertical' : 'horizontal',
-                    positionIndex,
-                    y: -0.75,
-                });
-                assert.equal(y, soil);
-                for (const part of samples) {
-                    assert.ok(Math.hypot(part.x - x, part.z - z) > part.width);
-                }
-            }
-        }
-        assert.equal(seam.size, 2);
-        geometry.dispose();
+        assert.deepEqual(tiles([bed, other]), []);
     }
 });
 
