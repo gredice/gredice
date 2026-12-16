@@ -617,8 +617,8 @@ importers:
         specifier: 2.1.3
         version: 2.1.3
       '@vercel/firewall':
-        specifier: 1.2.6
-        version: 1.2.6
+        specifier: 2.0.0
+        version: 2.0.0
       '@vercel/oidc':
         specifier: 5.0.0
         version: 5.0.0
@@ -5919,9 +5919,9 @@ packages:
     resolution: {integrity: sha512-5d/Gqvz5BRtN+klLJ3vMeHHbCFZvJx7pkNaRlyIny5WcA/YEH/TzQTmtXyuQ/1tX2kXDWrr3zKoDbHtaOZtCpA==}
     engines: {node: '>=22.19.0'}
 
-  '@vercel/firewall@1.2.6':
-    resolution: {integrity: sha512-89ybsa2rnVNdw6RI3jGOVvqUJaBj6Umm4IagC1o3PKtr/MXxBKOLek+yyUgF0csA0O5W+dzcpdIhKxVXhgVVtA==}
-    engines: {node: '>= 20'}
+  '@vercel/firewall@2.0.0':
+    resolution: {integrity: sha512-iikaw68Iyc75viJSBh39dcwVSG1R8DkeeoFSCP6PnY6qoyDi2m2xNEQAVmqLW04GBjr8SxYvda3kBeOSLrRTNg==}
+    engines: {node: '>= 22'}
 
   '@vercel/flags-core@1.12.0':
     resolution: {integrity: sha512-loGyDFVOEjH3kXCDa/sJ7YINhFeF9y29jPTx1HLQiuPwBmLcmLXjf3v/aNAco2fVMi7UXzPVXpE9Z7guJQQH1w==}
@@ -14410,7 +14410,7 @@ snapshots:
       undici: 8.14.0
       zod: 4.6.7
 
-  '@vercel/firewall@1.2.6': {}
+  '@vercel/firewall@2.0.0': {}
 
   '@vercel/flags-core@1.12.0(@aws-sdk/credential-provider-web-identity@3.972.93)(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(ws@8.21.3)':
     dependencies:
