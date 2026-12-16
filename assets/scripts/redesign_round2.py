@@ -2,7 +2,8 @@
 
 The pass scripts call the builders here: `party-pass-nature.py` for the two
 dead trees, `party-pass-autumn.py` for the maple, `party-pass-harvest.py`
-for the mushroom basket, and the others as listed at each section.
+for the mushroom basket, `generate-winter.py` for the berry shrub, and the
+others as listed at each section.
 
 They use the pieces of `autumn_props.py` (the folded leaf, the grass blade,
 bark with ridges, end grain, moss cushions, bevelled boxes and tubes), so
@@ -970,3 +971,131 @@ def build_woodland_mushroom_basket(obj, material):
     if reach > BASKET_REACH or high.z > BASKET_HIGH:
         raise RuntimeError(f"WoodlandMushroomBasket: reaches {reach:.3f}, stands {high.z:.3f}")
     return model.commit(at_origin(obj))
+
+
+# -------------------------------------------------------- winter berry shrub
+# A bare winterberry: thin stems that rise from one spot in the ground, bow
+# out and fork into twigs, with small orange berries in tight clusters along
+# the twigs and a little snow lying in the forks.
+SHRUB_REACH = 0.44
+SHRUB_HIGH = 0.76
+# Stems: degrees round the shrub, how far out the tip ends, its height, and
+# the twigs on it as (share of the stem, side, length).
+SHRUB_STEMS = [
+    (15, 0.33, 0.68, [(0.5, 1, 0.19), (0.72, -1, 0.17)]),
+    (68, 0.25, 0.54, [(0.45, -1, 0.18), (0.7, 1, 0.15)]),
+    (118, 0.35, 0.62, [(0.42, 1, 0.2), (0.62, -1, 0.18), (0.82, 1, 0.13)]),
+    (170, 0.2, 0.72, [(0.5, -1, 0.19), (0.74, 1, 0.16)]),
+    (222, 0.34, 0.56, [(0.44, 1, 0.19), (0.68, -1, 0.17)]),
+    (275, 0.23, 0.66, [(0.48, -1, 0.2), (0.7, 1, 0.16), (0.86, -1, 0.12)]),
+    (325, 0.35, 0.5, [(0.46, 1, 0.18), (0.7, -1, 0.16)]),
+]
+SHRUB_FOOT = 0.065  # The stems stand this far from the middle in the ground.
+SHRUB_STEM_RADII = (0.023, 0.012)
+SHRUB_TWIG_RADII = (0.013, 0.009)
+SHRUB_BERRY = 0.027
+SHRUB_TWIG = mix(BARK, albedo("conker"), 0.35)
+BERRY = albedo("carrot_orange")
+BERRY_RIPE = mix(albedo("carrot_orange"), albedo("holiday_red"), 0.3)
+BERRY_PALE = mix(albedo("carrot_orange"), albedo("pumpkin_light"), 0.35)
+BERRY_EYE = albedo("timber_deep") * 0.8
+SNOW_TUFT = mix(albedo("snow"), Vector((1.0, 1.0, 1.0)), 0.35)
+
+
+def shrub_stem(index, t):
+    degrees, reach, height, _twigs = SHRUB_STEMS[index]
+    out = Vector(polar(degrees, 1.0, 0.0))
+    return curve(out * SHRUB_FOOT, out * (SHRUB_FOOT + reach * 0.3) + UP * height * 0.55, out * reach + UP * height, t)
+
+
+def shrub_twig(index, twig, t):
+    degrees, _reach, _height, twigs = SHRUB_STEMS[index]
+    share, side, length = twigs[twig]
+    start = shrub_stem(index, share)
+    heading = (shrub_stem(index, share + 0.05) - shrub_stem(index, share - 0.05)).normalized()
+    out = Vector(polar(degrees, 1.0, 0.0))
+    across = UP.cross(out) * side
+    aim = (heading * 0.55 + across * 0.75 + out * 0.3 + UP * 0.25).normalized()
+    # It leaves the stem sideways and turns up toward its tip.
+    return curve(start, start + aim * length * 0.55, start + aim * length * 0.8 + UP * length * 0.45, t)
+
+
+def berries(model, line, radius_at, shares, seed):
+    """Berries hugging a twig at the given shares of its line, each turned
+    a step round it from the last."""
+    rng = Random(seed)
+    turn = rng.uniform(0.0, math.tau)
+    for share in shares:
+        point = line(share)
+        heading = (line(min(1.0, share + 0.04)) - line(max(0.0, share - 0.04))).normalized()
+        side = heading.cross(UP)
+        side = side.normalized() if side.length > 1e-4 else Vector((1.0, 0.0, 0.0))
+        up = side.cross(heading)
+        turn += 2.2 + rng.uniform(-0.3, 0.3)
+        out = (side * math.cos(turn) + up * math.sin(turn) + UP * 0.25).normalized()
+        size = SHRUB_BERRY * rng.uniform(0.86, 1.1)
+        centre = point + out * (radius_at(share) + size * 0.72)
+        colour = (BERRY, BERRY, BERRY_RIPE, BERRY_PALE)[rng.randrange(4)]
+        faces = model.blob(
+            centre, (size, size, size), colour, segments=6, rings=4,
+            matrix=out.to_track_quat("Z", "Y").to_matrix(),
+        )
+        # The dark eye of the berry, on the side away from the twig.
+        eye = max({vert for face in faces for vert in face.verts}, key=lambda vert: (vert.co - centre).dot(out))
+        for loop in eye.link_loops:
+            loop[model.colour] = (*BERRY_EYE, 1.0)
+
+
+def build_winter_berry_shrub(wood, gloss):
+    """`wood` takes the stems, twigs and snow, `gloss` the berries."""
+    twigs = Model()
+    fruit = Model()
+    stem_wide, stem_thin = SHRUB_STEM_RADII
+    twig_wide, twig_thin = SHRUB_TWIG_RADII
+    for index, (_degrees, _reach, _height, forks) in enumerate(SHRUB_STEMS):
+        steps = 6
+        points = [shrub_stem(index, step / steps) for step in range(steps + 1)]
+        heading = (points[-1] - points[-2]).normalized()
+
+        def stem_radius(share):
+            return mix(stem_wide, stem_thin, share) * (1 + 0.3 * (1 - share) ** 6)
+
+        bark_skin(
+            twigs, points, lambda at, _angle: stem_radius(at / steps), 5, seed=300 + index,
+            bark=mix(BARK, SHRUB_TWIG, 0.4), ridge=0.0, pole=points[-1] + heading * stem_thin * 1.2,
+        )
+        berries(fruit, lambda share, index=index: shrub_stem(index, share), stem_radius, (0.84, 0.92, 0.99), seed=400 + index)
+        for twig, (share, _side, _length) in enumerate(forks):
+            steps = 4
+            points = [shrub_twig(index, twig, step / steps) for step in range(steps + 1)]
+            heading = (points[-1] - points[-2]).normalized()
+            # It starts inside the stem.
+            points[0] = points[0] - (points[1] - points[0]).normalized() * 0.004
+
+            def twig_radius(share):
+                return mix(twig_wide, twig_thin, share)
+
+            bark_skin(
+                twigs, points, lambda at, _angle: twig_radius(at / steps), 4, seed=500 + index * 4 + twig,
+                bark=SHRUB_TWIG, ridge=0.0, pole=points[-1] + heading * twig_thin * 1.2,
+            )
+            berries(
+                fruit, lambda share, index=index, twig=twig: shrub_twig(index, twig, share), twig_radius,
+                (0.5, 0.67, 0.83, 0.98), seed=600 + index * 4 + twig,
+            )
+            # Snow lies in every other fork, on top of where the twig leaves.
+            if (index + twig) % 2 == 0:
+                fork = shrub_stem(index, share)
+                along = (points[2] - points[0]).normalized()
+                twigs.blob(
+                    fork + along * 0.022 + UP * 0.02, (0.036, 0.03, 0.017), SNOW_TUFT, segments=6, rings=3,
+                    matrix=Vector((along.x, along.y, 0.0)).normalized().to_track_quat("X", "Z").to_matrix(),
+                )
+    twigs.settle()
+    low_w, high_w = twigs.bounds()
+    low_f, high_f = fruit.bounds()
+    reach = max(abs(v) for v in (low_w.x, low_w.y, high_w.x, high_w.y, low_f.x, low_f.y, high_f.x, high_f.y))
+    high = max(high_w.z, high_f.z)
+    if reach > SHRUB_REACH or high > SHRUB_HIGH:
+        raise RuntimeError(f"WinterBerryShrub: reaches {reach:.3f}, stands {high:.3f}")
+    return twigs.commit(wood) + fruit.commit(gloss)

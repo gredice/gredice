@@ -399,7 +399,7 @@ export const gameAssetModels = {
         url: '/assets/models/WinterColdFrame.glb?v=391e3ebb40df',
     },
     WinterBerryShrub: {
-        url: '/assets/models/WinterBerryShrub.glb?v=8e684c26e66f',
+        url: '/assets/models/WinterBerryShrub.glb?v=db100025f324',
     },
     WinterWheelbarrow: {
         url: '/assets/models/WinterWheelbarrow.glb?v=b8122a63ce53',

@@ -58,45 +58,45 @@ Some acts need a place: a pounce and a tunnel need snow, a slide and a spin need
 
 Open a model name for its cover. The same basename identifies the editable Blender file in `assets/game-assets`, the exported GLB in `apps/garden/public/assets/models` and the top-down camera views in `apps/garden/public/assets/blocks/top-down`. The in-game picker shows the isometric covers, as it does for every other item.
 
-The 43 lazy GLBs total **2,817,544 bytes** and **106,797 triangles** across 177 meshes. The largest model by triangle count is the fritule stall at 5,156. Each prop has one mesh per finish it uses (`_Model` satin, `_Gloss`, `_Wet`, `_Matte`), so a prop draws once per finish. The snow borders carry four end variants and draw one (502 triangles), picked by their neighbours. The counts are from the Blender 5.3 exports of 14 December 2026, after the open-items round. On 16 December 2026 six pieces lost their bases and were exported again: the snowdrops grow straight from the lawn (rebuilt with the meadow blades of `autumn_props.py`, so they need no swap for `enableGardenPlantDetails`), the berry shrub and the swan rest on the ground, and the posts of the ski rack, licitar stand and postbox go into it. The counts below are per file. Runtime instances, hidden pieces, repeated cliff edges, shared materials and shadow passes change the actual frame cost. Magical ice shares its glow material and adds no point lights. The four Advent candles share one light.
+The 43 lazy GLBs total **2,887,408 bytes** and **108,844 triangles** across 177 meshes. The largest model by triangle count is the fritule stall at 5,156. Each prop has one mesh per finish it uses (`_Model` satin, `_Gloss`, `_Wet`, `_Matte`), so a prop draws once per finish. The snow borders carry four end variants and draw one (502 triangles), picked by their neighbours. The counts are from the Blender 5.3 exports of 14 December 2026, after the open-items round. On 16 December 2026 six pieces lost their bases and were exported again: the snowdrops grow straight from the lawn (rebuilt with the meadow blades of `autumn_props.py`, so they need no swap for `enableGardenPlantDetails`), the berry shrub and the swan rest on the ground, and the posts of the ski rack, licitar stand and postbox go into it. Later that day the model review touched up more pieces and rebuilt the berry shrub as seven bare stems that fork into twigs, with clusters of orange berries and small snow tufts in the forks (`assets/scripts/redesign_round2.py`). The table and totals follow those exports. The counts below are per file. Runtime instances, hidden pieces, repeated cliff edges, shared materials and shadow passes change the actual frame cost. Magical ice shares its glow material and adds no point lights. The four Advent candles share one light.
 
 | Issue | Item | Preview | Triangles | Meshes | Materials | GLB KiB |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | [#6201](https://github.com/gredice/gredice/issues/6201) | Drvene sanjke | [WinterSled](../apps/www/public/assets/blocks/WinterSled.webp) | 2112 | 3 | 3 | 53.7 |
 | [#6202](https://github.com/gredice/gredice/issues/6202) | Snježni zec | [WinterSnowHare](../apps/www/public/assets/blocks/WinterSnowHare.webp) | 4084 | 1 | 1 | 98.2 |
 | [#6203](https://github.com/gredice/gredice/issues/6203) | Snježna utvrda | [WinterSnowFort](../apps/www/public/assets/blocks/WinterSnowFort.webp) | 3804 | 1 | 1 | 92.2 |
-| [#6205](https://github.com/gredice/gredice/issues/6205) | Skije na stalku | [WinterSkis](../apps/www/public/assets/blocks/WinterSkis.webp) | 1828 | 2 | 2 | 46.2 |
+| [#6205](https://github.com/gredice/gredice/issues/6205) | Skije na stalku | [WinterSkis](../apps/www/public/assets/blocks/WinterSkis.webp) | 1828 | 2 | 2 | 46.1 |
 | [#6206](https://github.com/gredice/gredice/issues/6206) | Hrpa gruda | [WinterSnowballs](../apps/www/public/assets/blocks/WinterSnowballs.webp) | 2112 | 2 | 2 | 52.2 |
 | [#6207](https://github.com/gredice/gredice/issues/6207) | Božikovina u tegli | [WinterHollyPot](../apps/www/public/assets/blocks/WinterHollyPot.webp) | 3244 | 2 | 2 | 79.3 |
 | [#6208](https://github.com/gredice/gredice/issues/6208) | Visibabe | [WinterSnowdrops](../apps/www/public/assets/blocks/WinterSnowdrops.webp) | 2904 | 1 | 1 | 83.4 |
 | [#6209](https://github.com/gredice/gredice/issues/6209) | Zimsko klijalište | [WinterColdFrame](../apps/www/public/assets/blocks/WinterColdFrame.webp) | 2924 | 3 | 3 | 74.0 |
-| [#6210](https://github.com/gredice/gredice/issues/6210) | Grm sa zimskim bobicama | [WinterBerryShrub](../apps/www/public/assets/blocks/WinterBerryShrub.webp) | 4100 | 2 | 2 | 100.9 |
-| [#6211](https://github.com/gredice/gredice/issues/6211) | Vrtna kolica s grančicama | [WinterWheelbarrow](../apps/www/public/assets/blocks/WinterWheelbarrow.webp) | 3748 | 2 | 2 | 92.5 |
-| [#6212](https://github.com/gredice/gredice/issues/6212) | Ledeni fenjer | [WinterIceLantern](../apps/www/public/assets/blocks/WinterIceLantern.webp) | 1984 | 4 | 4 | 51.2 |
+| [#6210](https://github.com/gredice/gredice/issues/6210) | Grm sa zimskim bobicama | [WinterBerryShrub](../apps/www/public/assets/blocks/WinterBerryShrub.webp) | 4283 | 2 | 2 | 111.6 |
+| [#6211](https://github.com/gredice/gredice/issues/6211) | Vrtna kolica s grančicama | [WinterWheelbarrow](../apps/www/public/assets/blocks/WinterWheelbarrow.webp) | 4588 | 2 | 2 | 112.6 |
+| [#6212](https://github.com/gredice/gredice/issues/6212) | Ledeni fenjer | [WinterIceLantern](../apps/www/public/assets/blocks/WinterIceLantern.webp) | 2288 | 4 | 4 | 58.5 |
 | [#6213](https://github.com/gredice/gredice/issues/6213) | Ledena staza | [WinterSteppingStones](../apps/www/public/assets/blocks/WinterSteppingStones.webp) | 1104 | 2 | 2 | 28.3 |
 | [#6214](https://github.com/gredice/gredice/issues/6214) | Klizaljke na panju | [WinterSkates](../apps/www/public/assets/blocks/WinterSkates.webp) | 3008 | 3 | 3 | 75.0 |
-| [#6215](https://github.com/gredice/gredice/issues/6215) | Ledeni labud | [WinterIceSwan](../apps/www/public/assets/blocks/WinterIceSwan.webp) | 1912 | 2 | 2 | 47.5 |
-| [#6216](https://github.com/gredice/gredice/issues/6216) | Snježni rubnjak | [WinterSnowBorder](../apps/www/public/assets/blocks/WinterSnowBorder.webp) | 2008 | 4 | 2 | 54.0 |
-| [#6216](https://github.com/gredice/gredice/issues/6216) | Snježni rubnjak u zavoju | [WinterSnowBorderCurve](../apps/www/public/assets/blocks/WinterSnowBorderCurve.webp) | 2008 | 4 | 2 | 47.9 |
+| [#6215](https://github.com/gredice/gredice/issues/6215) | Ledeni labud | [WinterIceSwan](../apps/www/public/assets/blocks/WinterIceSwan.webp) | 1912 | 2 | 2 | 47.4 |
+| [#6216](https://github.com/gredice/gredice/issues/6216) | Snježni rubnjak | [WinterSnowBorder](../apps/www/public/assets/blocks/WinterSnowBorder.webp) | 2008 | 4 | 2 | 60.5 |
+| [#6216](https://github.com/gredice/gredice/issues/6216) | Snježni rubnjak u zavoju | [WinterSnowBorderCurve](../apps/www/public/assets/blocks/WinterSnowBorderCurve.webp) | 2008 | 4 | 2 | 60.6 |
 | [#6217](https://github.com/gredice/gredice/issues/6217) | Okićena jela u tegli | [WinterFir](../apps/www/public/assets/blocks/WinterFir.webp) | 2480 | 2 | 2 | 61.3 |
 | [#6218](https://github.com/gredice/gredice/issues/6218) | Božićna pšenica | [WinterWheat](../apps/www/public/assets/blocks/WinterWheat.webp) | 3002 | 3 | 3 | 78.0 |
 | [#6219](https://github.com/gredice/gredice/issues/6219) | Adventski vijenac | [WinterAdventWreath](../apps/www/public/assets/blocks/WinterAdventWreath.webp) | 3944 | 3 | 3 | 100.3 |
 | [#6220](https://github.com/gredice/gredice/issues/6220) | Zimska vrtna vrata | [WinterGate](../apps/www/public/assets/blocks/WinterGate.webp) | 2516 | 2 | 2 | 63.6 |
 | [#6221](https://github.com/gredice/gredice/issues/6221) | Drveni sob | [WinterLogReindeer](../apps/www/public/assets/blocks/WinterLogReindeer.webp) | 4420 | 2 | 2 | 107.8 |
 | [#6222](https://github.com/gredice/gredice/issues/6222) | Kućica s fritulama | [WinterFrituleStall](../apps/www/public/assets/blocks/WinterFrituleStall.webp) | 5156 | 2 | 2 | 125.9 |
-| [#6223](https://github.com/gredice/gredice/issues/6223) | Stalak s licitarima | [WinterLicitarStand](../apps/www/public/assets/blocks/WinterLicitarStand.webp) | 3280 | 3 | 3 | 80.9 |
+| [#6223](https://github.com/gredice/gredice/issues/6223) | Stalak s licitarima | [WinterLicitarStand](../apps/www/public/assets/blocks/WinterLicitarStand.webp) | 3280 | 3 | 3 | 80.8 |
 | [#6224](https://github.com/gredice/gredice/issues/6224) | Stol s vrućom čokoladom | [WinterCocoaTable](../apps/www/public/assets/blocks/WinterCocoaTable.webp) | 4000 | 3 | 3 | 98.4 |
 | [#6225](https://github.com/gredice/gredice/issues/6225) | Košara s mandarinama | [WinterMandarins](../apps/www/public/assets/blocks/WinterMandarins.webp) | 4240 | 3 | 3 | 104.6 |
-| [#6226](https://github.com/gredice/gredice/issues/6226) | Poštanski sandučić za pisma | [WinterPostbox](../apps/www/public/assets/blocks/WinterPostbox.webp) | 2632 | 2 | 2 | 65.4 |
+| [#6226](https://github.com/gredice/gredice/issues/6226) | Poštanski sandučić za pisma | [WinterPostbox](../apps/www/public/assets/blocks/WinterPostbox.webp) | 2632 | 2 | 2 | 65.3 |
 | [#6227](https://github.com/gredice/gredice/issues/6227) | Jezerski led | [WinterLakeIce](../apps/www/public/assets/blocks/WinterLakeIce.webp) | 874 | 2 | 2 | 23.5 |
-| [#6228](https://github.com/gredice/gredice/issues/6228) | Sanjkaška staza | [WinterSledTrack](../apps/www/public/assets/blocks/WinterSledTrack.webp) | 62 | 1 | 1 | 4.6 |
-| [#6228](https://github.com/gredice/gredice/issues/6228) | Zavoj za sanjke | [WinterSledTrackCurve](../apps/www/public/assets/blocks/WinterSledTrackCurve.webp) | 296 | 1 | 1 | 14.2 |
-| [#6228](https://github.com/gredice/gredice/issues/6228) | Padina za sanjke | [WinterSledTrack_Angle](../apps/www/public/assets/blocks/WinterSledTrack_Angle.webp) | 58 | 1 | 1 | 4.3 |
+| [#6228](https://github.com/gredice/gredice/issues/6228) | Sanjkaška staza | [WinterSledTrack](../apps/www/public/assets/blocks/WinterSledTrack.webp) | 158 | 1 | 1 | 6.2 |
+| [#6228](https://github.com/gredice/gredice/issues/6228) | Zavoj za sanjke | [WinterSledTrackCurve](../apps/www/public/assets/blocks/WinterSledTrackCurve.webp) | 608 | 1 | 1 | 16.7 |
+| [#6228](https://github.com/gredice/gredice/issues/6228) | Padina za sanjke | [WinterSledTrack_Angle](../apps/www/public/assets/blocks/WinterSledTrack_Angle.webp) | 154 | 1 | 1 | 6.0 |
 | [#6229](https://github.com/gredice/gredice/issues/6229) | Snježne stube | [WinterSnowSteps](../apps/www/public/assets/blocks/WinterSnowSteps.webp) | 82 | 2 | 2 | 6.3 |
 | [#6230](https://github.com/gredice/gredice/issues/6230) | Ledene opeke | [WinterIceBricks](../apps/www/public/assets/blocks/WinterIceBricks.webp) | 1188 | 2 | 2 | 30.6 |
 | [#6231](https://github.com/gredice/gredice/issues/6231) | Snježna litica | [WinterCliff](../apps/www/public/assets/blocks/WinterCliff.webp) | 332 | 4 | 2 | 13.7 |
 | [#6232](https://github.com/gredice/gredice/issues/6232) | Čarobni led | [WinterMagicIce](../apps/www/public/assets/blocks/WinterMagicIce.webp) | 562 | 3 | 2 | 20.3 |
-| [#6233](https://github.com/gredice/gredice/issues/6233) | Stablo s dupljom | [WinterHollowTree](../apps/www/public/assets/blocks/WinterHollowTree.webp) | 3130 | 2 | 2 | 77.4 |
+| [#6233](https://github.com/gredice/gredice/issues/6233) | Stablo s dupljom | [WinterHollowTree](../apps/www/public/assets/blocks/WinterHollowTree.webp) | 3346 | 2 | 2 | 82.4 |
 | [#6234](https://github.com/gredice/gredice/issues/6234) | Lisica | [WinterFox](../apps/www/public/assets/blocks/WinterFox.webp) | 3698 | 14 | 2 | 97.8 |
 | [#6235](https://github.com/gredice/gredice/issues/6235) | Crvendać | [WinterRobin](../apps/www/public/assets/blocks/WinterRobin.webp) | 1916 | 11 | 2 | 54.5 |
 | [#6236](https://github.com/gredice/gredice/issues/6236) | Šumska sova | [WinterOwl](../apps/www/public/assets/blocks/WinterOwl.webp) | 2878 | 11 | 2 | 78.0 |

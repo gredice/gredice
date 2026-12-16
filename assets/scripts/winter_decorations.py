@@ -660,45 +660,6 @@ def build(i, m):
             )
             bead("Rivet", "iron", (0.376 * side, -0.341, 0.164), 0.019)
 
-    elif i == 9:
-        # Bare stems grow from the ground, bow outwards and fork into two
-        # drooping twigs.
-        for j in range(5):
-            a = 2 * pi * j / 5 + 0.3
-            out = Vector((cos(a), sin(a), 0))
-            side = Vector((-sin(a), cos(a), 0))
-            up = Vector((0, 0, 1))
-            h = (0.6, 0.71, 0.52, 0.47, 0.57)[j]
-            reach = (0.2, 0.15, 0.23, 0.21, 0.18)[j]
-            fork = out * reach + up * h * 0.8
-            path = smooth(
-                [
-                    (*(out * 0.035), 0.048),
-                    (*(out * (0.04 + reach * 0.2) + up * h * 0.3), 0.038),
-                    (*(out * (0.03 + reach * 0.62) + up * h * 0.58), 0.032),
-                    (*fork, 0.027),
-                ],
-                3,
-            )
-            stem(m, "Stem", "trunk", [p.xyz for p in path], [p.w for p in path], 8)
-            for sign in sides:
-                lift = h * (0.2 if sign > 0 else 0.1)
-                knee = fork + out * 0.05 + side * sign * 0.065 + up * lift * 0.7
-                tip = fork + out * 0.115 + side * sign * 0.105 + up * lift * 0.82
-                stem(m, "Twig", "trunk", smooth([fork, knee, tip], 2), [0.026, 0.024, 0.022, 0.02, 0.018], 6)
-                bead("Berry", "carrot_orange", tip, 0.058)
-                bead(
-                    "Berry",
-                    "carrot_orange",
-                    knee + up * 0.045 - side * sign * 0.012,
-                    0.047,
-                )
-            if j % 2 == 0:
-                bead("Berry", "carrot_orange", path[6].xyz + side * 0.068, 0.045)
-        # Cut the leaning stems level with the ground.
-        for v in m.bm.verts:
-            v.co.z = max(0, v.co.z)
-
     elif i == 10:
         # Match the harvest barrow's splay, axle, rear feet and six-degree pitch.
         ring("Wheel", "iron", (-0.69, 0, 0.24), 0.196, 0.044, upright)

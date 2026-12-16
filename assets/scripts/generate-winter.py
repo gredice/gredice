@@ -368,6 +368,19 @@ def build(i):
         winter_decorations.build_snowdrops(obj, material)
         save_source(name)
         return
+    if name == "WinterBerryShrub":
+        import redesign_round2
+
+        parts = []
+        for suffix, band in (("Model", "satin"), ("Gloss", "gloss")):
+            mesh = bpy.data.meshes.new(f"{name}_{suffix}")
+            obj = bpy.data.objects.new(mesh.name, mesh)
+            bpy.context.collection.objects.link(obj)
+            mesh.materials.append(Model.band_material(band))
+            parts.append(obj)
+        redesign_round2.build_winter_berry_shrub(*parts)
+        save_source(name)
+        return
     model = Model(name)
     if name.startswith("WinterSnowBorder"):
         import touchup_winter

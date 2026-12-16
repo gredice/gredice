@@ -5042,7 +5042,7 @@
             "name": "WinterBerryShrub",
             "source": "WinterBerryShrub.blend",
             "output": "WinterBerryShrub.glb",
-            "version": "8e684c26e66f",
+            "version": "db100025f324",
             "preload": "lazy",
             "objects": [
                 "WinterBerryShrub_Model",
