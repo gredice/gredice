@@ -1,106 +1,11 @@
 'use client';
 
-import {
-    countWoodenSignMessageGraphemes,
-    normalizeWoodenSignMessage,
-    sanitizeWoodenSignDraft,
-    woodenSignBlockName,
-} from '@gredice/js/woodenSign';
-import { Button } from '@gredice/ui/Button';
-import { Stack } from '@gredice/ui/Stack';
-import { Typography } from '@gredice/ui/Typography';
-import { type SubmitEvent, useEffect, useState } from 'react';
-import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
-import { useBlockMessage } from '../hooks/useBlockMessage';
+import { woodenSignBlockName } from '@gredice/js/woodenSign';
+import { useEffect, useState } from 'react';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { GameModal } from '../shared-ui/game-modal';
-import { gameCandyClassName } from '../shared-ui/game-pieces/GamePieces';
-import { WoodenSignPreview } from './WoodenSignPreview';
-
-function WoodenSignEditor({
-    blockId,
-    initialMessage,
-    onClose,
-}: {
-    blockId: string;
-    initialMessage: string;
-    onClose: () => void;
-}) {
-    const [draft, setDraft] = useState(initialMessage);
-    const updateMessage = useBlockMessage();
-    const { track } = useGameAnalytics();
-    const characterCount = countWoodenSignMessageGraphemes(draft);
-
-    const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const message = normalizeWoodenSignMessage(draft);
-        if ((initialMessage || null) === message) {
-            onClose();
-            return;
-        }
-
-        try {
-            await updateMessage.mutateAsync({ blockId, message: draft });
-            track('game_wooden_sign_message_saved', {
-                block_id: blockId,
-                character_count: characterCount,
-                line_count: message?.split('\n').length ?? 0,
-            });
-            onClose();
-        } catch (error) {
-            console.error('Failed to save wooden sign message', error);
-        }
-    };
-
-    const errorMessage =
-        updateMessage.error instanceof Error
-            ? updateMessage.error.message
-            : null;
-
-    return (
-        <form onSubmit={handleSubmit}>
-            <Stack spacing={4}>
-                <WoodenSignPreview
-                    value={draft}
-                    onChange={(event) => {
-                        setDraft(sanitizeWoodenSignDraft(event.target.value));
-                        updateMessage.reset();
-                    }}
-                />
-                {errorMessage ? (
-                    <Typography
-                        level="body2"
-                        className="text-red-600 dark:text-red-400"
-                        role="alert"
-                    >
-                        {errorMessage}
-                    </Typography>
-                ) : null}
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <Button
-                        type="button"
-                        variant="plain"
-                        className={gameCandyClassName('min-h-11 px-4')}
-                        data-tone="cream"
-                        onClick={onClose}
-                        disabled={updateMessage.isPending}
-                    >
-                        Odustani
-                    </Button>
-                    <Button
-                        type="submit"
-                        variant="plain"
-                        className={gameCandyClassName('min-h-11 px-5')}
-                        data-tone="grass"
-                        loading={updateMessage.isPending}
-                    >
-                        Spremi natpis
-                    </Button>
-                </div>
-            </Stack>
-        </form>
-    );
-}
+import { WoodenSignEditor } from './woodenSign/WoodenSignEditor';
+import { WoodenSignPlaceholder } from './woodenSign/WoodenSignPlaceholder';
 
 export function WoodenSignPanel({
     woodenSignParam,
@@ -110,10 +15,16 @@ export function WoodenSignPanel({
     onClose: () => void;
 }) {
     const { data: garden, isLoading } = useCurrentGarden();
+    // The sign keeps its inscription while the closed dialog fades out.
+    const [shownSignId, setShownSignId] = useState(woodenSignParam);
+    if (woodenSignParam && woodenSignParam !== shownSignId) {
+        setShownSignId(woodenSignParam);
+    }
     const block = garden?.stacks
         .flatMap((stack) => stack.blocks)
-        .find((candidate) => candidate.id === woodenSignParam);
+        .find((candidate) => candidate.id === shownSignId);
     const isOpen = Boolean(woodenSignParam);
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         if (
@@ -132,7 +43,9 @@ export function WoodenSignPanel({
             onOpenChange={(open) => !open && onClose()}
             title="Uredi drveni natpis"
             description="Upiši tekst koji će se prikazati na drvenom natpisu u vrtu."
-            className="md:max-w-xl"
+            // A save in flight keeps the sign open for its result.
+            dismissible={!saving}
+            frameless
         >
             {block?.name === woodenSignBlockName ? (
                 <WoodenSignEditor
@@ -140,9 +53,11 @@ export function WoodenSignPanel({
                     blockId={block.id}
                     initialMessage={block.message ?? ''}
                     onClose={onClose}
+                    onSavingChange={setSaving}
+                    saving={saving}
                 />
             ) : (
-                <div className="h-64 animate-pulse rounded-[1.125rem] bg-tertiary/30 motion-reduce:animate-none" />
+                <WoodenSignPlaceholder onCancel={onClose} />
             )}
         </GameModal>
     );

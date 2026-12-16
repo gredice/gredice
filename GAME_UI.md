@@ -348,6 +348,17 @@ These layouts were agreed in the 2026-11-29 review.
   `focus()` after opening; the referral code field in `ReferralsTab` still
   uses `autoFocus`. Left out, the desktop dialog focuses its first control
   and the phone sheet focuses itself, so no on-screen keyboard opens.
+- A game piece edited in place, like the wooden sign, opens in a `GameModal`
+  with `frameless`: no card, close button or header, only the piece over a
+  lightly dimmed garden. It brings its own round cancel and confirm
+  medallions right beside it, named for screen readers, and shows an error
+  as a `GameNotice` above the piece. On phones it stands near the top edge,
+  clear of the on-screen keyboard, and the keyboard waits for a tap. On a
+  phone on its side the sign's buttons stand beside the board.
+  While it saves it is not `dismissible`, so a failure is always seen. The
+  sign shrinks its letters until the widest row fits, and Enter does
+  nothing once both rows exist. Its colours are in
+  `packages/game/src/data/woodenSignColors.ts`.
 - On/off settings are `GameToggle` switches named by their row label.
   `GameCheckbox` is only for consent, such as "Razumijem posljedice
   brisanja".

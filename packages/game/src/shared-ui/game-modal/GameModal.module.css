@@ -166,3 +166,37 @@
         transform: none;
     }
 }
+
+/*
+ * A frameless modal floats over the garden without the card. Where the
+ * on-screen keyboard can open (narrow or very low screens) it stands near
+ * the top edge instead of the middle, clear of the keyboard.
+ */
+.frameless {
+    width: calc(100vw - 1rem);
+    max-width: 28rem;
+}
+
+@media (max-width: 767.98px), (max-height: 30rem) {
+    .frameless {
+        --frameless-top: calc(
+            max(env(safe-area-inset-top, 0px), var(--game-safe-area-top, 0px)) +
+            clamp(0.25rem, 7dvh, 4rem)
+        );
+
+        top: var(--frameless-top);
+        max-height: calc(100dvh - var(--frameless-top) - 0.5rem);
+        translate: -50% 0;
+    }
+}
+
+@media (max-height: 30rem) {
+    .frameless {
+        --frameless-top: max(
+            env(safe-area-inset-top, 0px),
+            var(--game-safe-area-top, 0px)
+        );
+
+        max-width: 34rem;
+    }
+}
