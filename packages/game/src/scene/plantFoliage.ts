@@ -23,6 +23,9 @@ export const plantLeafParts: Partial<Record<GameAssetName, string>> = {
     AutumnSeedHeads: 'AutumnSeedHeads_Foliage',
     WinterHollyPot: 'WinterHollyPot_Model',
     WinterFir: 'WinterFir_Model',
+    WinterAdventWreath: 'WinterAdventWreath_Model',
+    WinterGate: 'WinterGate_Leaf',
+    WinterColdFrame: 'WinterColdFrame_Model',
     WinterSnowdrops: 'WinterSnowdrops_Model',
     WinterWheat: 'WinterWheat_Model',
     LemonadeStand: 'LemonadeStand_plant_leaf_',
@@ -156,7 +159,12 @@ function buildLeaves(
     result.setAttribute('normal', new Float32BufferAttribute(normals, 3));
     result.setAttribute('color', new Float32BufferAttribute(colors, 3));
     result.setIndex(indices);
-    registerFoliageLod(result, new Vector3().setScalar(scale), leaves);
+    registerFoliageLod(
+        result,
+        new Vector3().setScalar(scale),
+        leaves,
+        name === 'WinterFir_Model' ? 'crown' : 'default',
+    );
     return result;
 }
 
@@ -347,6 +355,32 @@ export function createPlantFoliage(
         else if (name === 'WinterFir_Model' && tint.g > tint.r)
             rosette(blades, box, tint, true, detail);
         else if (
+            (name === 'WinterAdventWreath_Model' ||
+                name === 'WinterGate_Leaf') &&
+            tint.g > tint.r &&
+            tint.g > tint.b &&
+            // Only the sprigs. The continuous ring has the same evergreen tint.
+            Math.max(size.x, size.y, size.z) < 0.25
+        ) {
+            const { start, tip } = endpoints(points);
+            const length = start.distanceTo(tip);
+            blades.push({
+                start,
+                tip,
+                width: length * 0.34,
+                arch: length * 0.14,
+                roll: name === 'WinterGate_Leaf' ? Math.PI / 2 : 0,
+                color: tint,
+            });
+        } else if (
+            name === 'WinterColdFrame_Model' &&
+            tint.g > tint.r &&
+            tint.g > tint.b &&
+            // Seedling leaves start above the soil and share the stem tint.
+            box.min.y > 0.26
+        ) {
+            flower(blades, name, points, tint);
+        } else if (
             name === 'WinterHollyPot_Model' &&
             tint.g > tint.r &&
             size.x > 0.5

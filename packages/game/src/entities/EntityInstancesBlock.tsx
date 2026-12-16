@@ -107,10 +107,9 @@ import type { Block } from '../types/Block';
 import type { Stack } from '../types/Stack';
 import { type ActiveDragPreview, useGameState } from '../useGameState';
 import { getStackHeight } from '../utils/getStackHeight';
-import {
-    type MeshInstanceChunk,
-    type MeshInstanceLocalTransform,
-    writeMeshInstanceMatrices,
+import type {
+    MeshInstanceChunk,
+    MeshInstanceLocalTransform,
 } from './chunkedMeshGeometry';
 import {
     getIndexedEntityBlocks,
@@ -120,6 +119,10 @@ import { canMeshBlockMaterial, GreedyBlockMesh } from './GreedyBlockMesh';
 import { blockPickupOutlineStyle } from './helpers/blockPickupOutlineStyle';
 import { HoverOutline } from './helpers/HoverOutline';
 import { QueuedPlacementDropAnimation } from './helpers/PlacementDropAnimation';
+import {
+    type ModelInstancePart,
+    writeModelInstanceMatrices,
+} from './modelInstanceParts';
 import {
     addressPlacementAnimationChunks,
     createPlacementAnimationChunkCache,
@@ -183,6 +186,7 @@ export type EntityInstancesBlockMaterialProps =
       };
 
 export type EntityBlockInstance = {
+    part?: ModelInstancePart;
     block: Block;
     blockIndex: number;
     id: string;
@@ -237,6 +241,7 @@ function entityBlockInstancesEqual(
         return (
             Boolean(rightInstance) &&
             leftInstance.block === rightInstance.block &&
+            leftInstance.part === rightInstance.part &&
             leftInstance.blockIndex === rightInstance.blockIndex &&
             leftInstance.id === rightInstance.id &&
             leftInstance.pickupOutlineVisible ===
@@ -1005,6 +1010,7 @@ function EntityInstancesGeometryRenderer(
     // materials batch newly admitted props. Existing merged sources retain
     // their original material, weather, and JSX presentation ownership.
     const stockCompatible =
+        !instances?.[0]?.part &&
         !renderStableChunksAsMergedGeometry &&
         (batchStaticMaterial || staticOpaqueCacheGroup !== undefined) &&
         stockGeometrySupported &&
@@ -1315,9 +1321,13 @@ function EntityInstancesGeometryRenderer(
                     <mesh
                         geometry={geometry}
                         material={material}
-                        position={localTransform.position}
-                        rotation={localTransform.rotation}
-                        scale={stableScale}
+                        position={
+                            data.part?.position ?? localTransform.position
+                        }
+                        rotation={
+                            data.part?.rotation ?? localTransform.rotation
+                        }
+                        scale={data.part?.scale ?? stableScale}
                         receiveShadow={receiveShadow}
                         castShadow={false}
                         renderOrder={renderOrder}
@@ -1477,9 +1487,15 @@ function EntityInstancesGeometryRenderer(
                         >
                             <mesh
                                 geometry={geometry}
-                                position={localTransform.position}
-                                rotation={localTransform.rotation}
-                                scale={stableScale}
+                                position={
+                                    data.part?.position ??
+                                    localTransform.position
+                                }
+                                rotation={
+                                    data.part?.rotation ??
+                                    localTransform.rotation
+                                }
+                                scale={data.part?.scale ?? stableScale}
                                 raycast={() => null}
                             >
                                 <meshBasicMaterial visible={false} />
@@ -1646,7 +1662,7 @@ export const ChunkedInstancedMesh = memo(function ChunkedInstancedMesh({
             mesh?.geometry === geometry &&
             (material === undefined || mesh.material === material);
         if (mesh && meshUsesCurrentConstructorArguments) {
-            writeMeshInstanceMatrices(
+            writeModelInstanceMatrices(
                 chunk.instances,
                 localTransform,
                 scale,

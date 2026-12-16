@@ -1,12 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type BufferGeometry, type Material, Sphere, Vector3 } from 'three';
-import {
-    type MeshInstanceChunk,
-    type MeshInstanceLocalTransform,
-    type MeshInstanceScale,
-    writeMeshInstanceMatrices,
+import type {
+    MeshInstanceChunk,
+    MeshInstanceLocalTransform,
+    MeshInstanceScale,
 } from '../../entities/chunkedMeshGeometry';
 import type { EntityBlockInstance } from '../../entities/EntityInstancesBlock';
+import { writeModelInstanceMatrices } from '../../entities/modelInstanceParts';
 import { readReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../modelLodGeometries';
 import { useSceneRenderRequest } from '../SceneTime';
 import {
+    collectPartLodSamples,
     type InstancedLodPresentation,
     partitionModelLodChunks,
     reconcileModelLodChunks,
@@ -29,6 +30,7 @@ import {
     getModelLodRadius,
     getProceduralModelLod,
     type ModelLodLevel,
+    modelOverviewThreshold,
     projectedModelDiameter,
     selectModelLod,
 } from './modelLod';
@@ -172,7 +174,9 @@ export function useInstancedModelLod(
         let lastFrame: CameraFrame | undefined;
         let lastVersion = -1;
         let lastOrthoDiameter: number | undefined;
+        let lastThreshold: number | undefined;
         const bounds = new Sphere(undefined, radius);
+        let partSamples = collectPartLodSamples(chunks, current);
         let lastDetail = -1;
         let progress: { value: number } | undefined;
 
@@ -188,6 +192,8 @@ export function useInstancedModelLod(
                 fadeProgress,
             );
             current = partition.levels;
+            if (partSamples)
+                partSamples = collectPartLodSamples(chunks, current);
             progress = draws.fading.length ? fadeProgress : undefined;
             history.presentation = { partition, progress };
             setPresentation({ original, draws });
@@ -223,7 +229,7 @@ export function useInstancedModelLod(
                 if (!source.boundingSphere) source.computeBoundingSphere();
                 const center = source.boundingSphere?.center ?? origin;
                 for (const chunk of chunks) {
-                    writeMeshInstanceMatrices(
+                    writeModelInstanceMatrices(
                         chunk.instances,
                         transform,
                         scale,
@@ -272,10 +278,17 @@ export function useInstancedModelLod(
                     frame.zoom > 0
                         ? projectedModelDiameter(frame, origin, radius)
                         : undefined;
+                const threshold = modelOverviewThreshold(
+                    source,
+                    frame,
+                    detail.current,
+                );
                 const unchangedOverview =
                     orthoDiameter !== undefined &&
                     orthoDiameter === lastOrthoDiameter &&
+                    threshold === lastThreshold &&
                     detail.current === lastDetail;
+                lastThreshold = threshold;
                 lastFrame = frame;
                 lastVersion = frame.version;
                 lastOrthoDiameter = orthoDiameter;
@@ -286,22 +299,28 @@ export function useInstancedModelLod(
                 // Avatar views use the depth of each visible placement.
                 const positions =
                     orthoDiameter === undefined ? worldCenters() : undefined;
+                function overview(diameter: number, from: ModelLodLevel) {
+                    return selectModelLod(
+                        diameter,
+                        detail.current,
+                        from,
+                        threshold,
+                    );
+                }
                 function select(
                     instance: EntityBlockInstance,
                     from: ModelLodLevel,
                 ) {
+                    const partScale = instance.part?.maxScale ?? 1;
                     if (orthoDiameter !== undefined)
-                        return selectModelLod(
-                            orthoDiameter,
-                            detail.current,
-                            from,
-                        );
+                        return overview(orthoDiameter * partScale, from);
                     const center = positions?.get(instance);
                     if (!center) return from;
                     bounds.center.copy(center);
+                    bounds.radius = radius * partScale;
                     if (!frame.frustum.intersectsSphere(bounds)) return from;
                     return selectModelLod(
-                        projectedModelDiameter(frame, center, radius),
+                        projectedModelDiameter(frame, center, bounds.radius),
                         detail.current,
                         from,
                     );
@@ -310,23 +329,21 @@ export function useInstancedModelLod(
                 // moving camera frame unless at least one placement crosses a boundary.
                 const needsChange = () => {
                     if (orthoDiameter !== undefined) {
+                        if (partSamples)
+                            return partSamples.some(
+                                ({ scale, level }) =>
+                                    overview(orthoDiameter * scale, level) !==
+                                    level,
+                            );
                         // Every copy projects to the same diameter. Check only
                         // the tiers present (including mixed perspective chunks).
                         const groups = history.presentation?.partition.groups;
                         return groups
                             ? groups.some(
                                   ({ to }) =>
-                                      selectModelLod(
-                                          orthoDiameter,
-                                          detail.current,
-                                          to,
-                                      ) !== to,
+                                      overview(orthoDiameter, to) !== to,
                               )
-                            : selectModelLod(
-                                  orthoDiameter,
-                                  detail.current,
-                                  0,
-                              ) !== 0 &&
+                            : overview(orthoDiameter, 0) !== 0 &&
                                   chunks.some(
                                       (chunk) => chunk.instances.length > 0,
                                   );

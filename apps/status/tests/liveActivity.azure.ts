@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test, { type TestContext } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
@@ -254,7 +254,9 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
     t.after(async () => {
         process.env = previous;
         try {
-            await Promise.all(pools.map((pool) => pool.end()));
+            await Promise.all(
+                pools.filter((pool) => !pool.ended).map((pool) => pool.end()),
+            );
         } finally {
             docker('rm', '--force', postgres);
         }
@@ -312,13 +314,14 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
     t.mock.module('next/cache', {
         namedExports: { unstable_cache: (query: unknown) => query },
     });
+    let activeTables = tables;
     const roles: string[] = [];
     t.mock.module('../lib/live/liveTables.ts', {
         namedExports: {
             ...(await import('../lib/live/liveTables')),
             liveTables: (role: string) => {
                 roles.push(role);
-                return tables;
+                return activeTables;
             },
         },
     });
@@ -387,6 +390,144 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
         401,
     );
     assert.equal((await (await checkpoint(cron)).json()).status, 'disabled');
+    await t.test(
+        'reconcile only missing legacy keys under an empty queue lease, then independently compare both stores',
+        async (t) => {
+            const isolated = await emulator(t);
+            activeTables = isolated;
+            process.env.GREDICE_LIVE_STORAGE = 'mirror';
+            const { POST: reconcile } = await import(
+                '../app/api/live/reconcile/route'
+            );
+            const bearer = randomBytes(32).toString('hex');
+            const boundary = Date.now() - 60000;
+            const configuration = `${boundary}.${Date.now() + 60000}.${createHash('sha256').update(bearer).digest('hex')}`;
+            const call = (apply = false, host = 'status.gredice.com') =>
+                reconcile(
+                    new Request('https://fixture/', {
+                        method: 'POST',
+                        headers: {
+                            host,
+                            authorization: `Bearer ${bearer}`,
+                            'x-status-reconcile': apply ? 'backfill' : 'check',
+                        },
+                    }),
+                );
+            process.env.STATUS_LIVE_RECONCILE = configuration;
+            assert.equal((await call()).status, 401);
+            process.env.VERCEL_ENV = 'production';
+            assert.equal((await reconcile(cron)).status, 401);
+            assert.equal(
+                (await call(true, 'old-deployment.vercel.app')).status,
+                401,
+            );
+            process.env.STATUS_LIVE_RECONCILE = configuration.replace(
+                String(boundary),
+                String(Date.now() + 60000),
+            );
+            assert.equal((await call()).status, 401);
+            process.env.STATUS_LIVE_RECONCILE = configuration;
+            const prefix = 'fixture:production:v1';
+            redis('HSET', `${prefix}:pending`, 'fixture', 'orphan');
+            assert.equal((await (await call(true)).json()).status, 'busy');
+            redis('HDEL', `${prefix}:pending`, 'fixture');
+            redis('SET', `${prefix}:flush`, 'other');
+            assert.equal((await (await call(true)).json()).status, 'busy');
+            assert.equal(redis('GET', `${prefix}:flush`), 'other');
+            redis('DEL', `${prefix}:flush`);
+            const time = new Date(
+                Math.floor((Date.now() - 120000) / 60000) * 60000,
+            );
+            const old = activityDelivery(
+                'github',
+                'legacy',
+                [
+                    {
+                        source: 'github',
+                        type: 'github.push',
+                        occurredAt: time,
+                        eventCount: 5,
+                    },
+                ],
+                time,
+            );
+            await admin.query(
+                "insert into status_live_ingest_deliveries(id,source,received_at) values ($1,'github',$2)",
+                [old.id, time],
+            );
+            await admin.query(
+                "insert into status_live_events(id,source,type,occurred_at,event_count) values ($1,'github','github.push',$2,5)",
+                [old.events[0].id, time],
+            );
+            assert.equal((await (await call()).json()).status, 'incomplete');
+            assert.equal((await (await checkpoint(cron)).json()).published, 1);
+            const submit = isolated.system.submitTransaction.bind(
+                isolated.system,
+            );
+            const lost = t.mock.method(
+                isolated.system,
+                'submitTransaction',
+                async (...args: Parameters<typeof submit>) => {
+                    await submit(...args);
+                    throw new Error('lost response');
+                },
+            );
+            assert.equal((await call(true)).status, 503);
+            lost.mock.restore();
+            // The marker committed before the lost response. A flush between
+            // passes cannot increment a restored bucket or block recovery.
+            assert.deepEqual(
+                await readAzureSystem(isolated.system, Date.now()),
+                [],
+            );
+            assert.equal(
+                (await storeAzureBatch(isolated.system, [old])).deliveries,
+                0,
+            );
+            const applied = await (await call(true)).json();
+            assert.equal(applied.inserted, 0);
+            assert.equal(applied.deficits, 1);
+            const checked = await (await call(true)).json();
+            assert.equal(checked.status, 'matched');
+            assert.equal(checked.markers, 1);
+            assert.deepEqual(checked.totals, { github: 5, vercel: 0 });
+            assert.doesNotMatch(JSON.stringify(checked), new RegExp(old.id));
+            assert.equal(
+                (await storeAzureBatch(isolated.system, [old])).deliveries,
+                0,
+            );
+            process.env.GREDICE_LIVE_STORAGE = 'verify';
+            assert.equal((await (await call(true)).json()).status, 'disabled');
+            assert.equal((await (await call()).json()).status, 'matched');
+            await admin.query(
+                'update status_live_events set event_count=1 where id=$1',
+                [old.events[0].id],
+            );
+            process.env.GREDICE_LIVE_STORAGE = 'mirror';
+            assert.equal((await (await call(true)).json()).status, 'conflict');
+            assert.equal(
+                (
+                    await pruneAzureSystem(
+                        isolated.system,
+                        time.getTime() + 7 * 24 * HOUR_MS + 1,
+                    )
+                ).deliveries,
+                1,
+            );
+            await admin.query('delete from status_live_events where id=$1', [
+                old.events[0].id,
+            ]);
+            await admin.query(
+                'delete from status_live_ingest_deliveries where id=$1',
+                [old.id],
+            );
+            process.env.VERCEL_ENV = 'test';
+            delete process.env.STATUS_LIVE_RECONCILE;
+            activeTables = tables;
+            process.env.GREDICE_LIVE_STORAGE = 'postgres';
+            acquisitions = 0;
+        },
+    );
     assert.equal((await github('private-first')).status, 202);
     process.env.GREDICE_LIVE_STORAGE = 'mirror';
     assert.equal((await vercel('sha1=')).status, 202);

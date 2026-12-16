@@ -12,7 +12,10 @@ import {
     grediceCached,
     grediceCacheKeys,
 } from '../cache/grediceCached';
-import { publicReadCached } from '../cache/publicReadCache';
+import {
+    type PublicReadCacheObservation,
+    publicReadCached,
+} from '../cache/publicReadCache';
 import { bustScheduleCache } from '../cache/scheduleCache';
 import {
     accountUsers,
@@ -581,29 +584,59 @@ async function hydratePublicGardenCards(publicGardens: PublicGardenRows) {
 type PublicGardenCards = Awaited<ReturnType<typeof hydratePublicGardenCards>>;
 const publicGardenIndexLimit = 512;
 
+// Only a confirmed miss with both witnesses current justifies background
+// work. Request reads retain their live and paused fallbacks.
+function cachedGardenProjection<T>(
+    key: string,
+    read: () => Promise<T>,
+    tables: string[],
+    warmOnly: boolean,
+    whilePaused = read,
+) {
+    if (!warmOnly)
+        return publicReadCached(key, read, tables, undefined, whilePaused);
+    const lookup: PublicReadCacheObservation = { outcome: 'fallback' };
+    return publicReadCached(
+        key,
+        async () => (lookup.outcome === 'miss' ? read() : undefined),
+        tables,
+        undefined,
+        undefined,
+        lookup,
+    );
+}
+
 // A cold request for an unavailable garden must stop before loading members,
 // previews or field history. Cache a bounded, public-only visibility check
 // under the gardens revision, even if the caller requests arbitrary IDs.
-async function publicGardenIds() {
-    return publicReadCached('garden:public-ids:v1', async () => {
-        const rows = await storage()
-            .select({ id: gardens.id })
-            .from(gardens)
-            .where(
-                and(eq(gardens.isPublic, true), eq(gardens.isDeleted, false)),
-            )
-            .limit(publicGardenIndexLimit + 1);
-        return rows.length > publicGardenIndexLimit
-            ? false
-            : rows.map(({ id }) => id);
-    }, ['gardens']);
+async function publicGardenIds(warmOnly = false) {
+    return cachedGardenProjection<number[] | false>(
+        'garden:public-ids:v1',
+        async () => {
+            const rows = await storage()
+                .select({ id: gardens.id })
+                .from(gardens)
+                .where(
+                    and(
+                        eq(gardens.isPublic, true),
+                        eq(gardens.isDeleted, false),
+                    ),
+                )
+                .limit(publicGardenIndexLimit + 1);
+            return rows.length > publicGardenIndexLimit
+                ? false
+                : rows.map(({ id }) => id);
+        },
+        ['gardens'],
+        warmOnly,
+    );
 }
 
 // Only a complete collection can answer a lookup. false means use the
 // existing exact query. undefined short-circuits a missing ID and is never
 // stored under the shared card key.
-async function sharedPublicGardenCards(gardenId?: number) {
-    return publicReadCached<PublicGardenCards | false | undefined>(
+async function sharedPublicGardenCards(gardenId?: number, warmOnly = false) {
+    return cachedGardenProjection<PublicGardenCards | false | undefined>(
         'garden:public-card-index:v1',
         async () => {
             if (gardenId !== undefined) {
@@ -622,7 +655,7 @@ async function sharedPublicGardenCards(gardenId?: number) {
                 : false;
         },
         publicGardenCardTables,
-        undefined,
+        warmOnly,
         async () => false,
     );
 }
@@ -707,21 +740,21 @@ export async function getPublicGardenCard(gardenId: number) {
 
 async function readPublicGardenCounts(
     ids: number[],
-    legacyListWhenPaused = false,
+    mode: 'list' | 'detail' | 'warm' = 'detail',
 ) {
     if (!ids.length) return new Map<number, number>();
     const readCounts = async () =>
         Array.from(await getGardenActivePlantCounts(ids));
     // Bind count pairs to the exact visible set, independent of order. Never
     // use a count entry to decide whether a garden is public.
-    const pairs = await publicReadCached(
+    const pairs = await cachedGardenProjection(
         `garden:public-counts:v1:${ids.toSorted((a, b) => a - b).join(',')}`,
         readCounts,
         publicGardenCountTables,
-        undefined,
+        mode === 'warm',
         // Keep the existing paused-list fallback. A single detail should
         // never rebuild the legacy count cache for every garden.
-        legacyListWhenPaused
+        mode === 'list'
             ? async () =>
                   Array.from(await getCachedPublicGardenActivePlantCounts(ids))
             : readCounts,
@@ -729,11 +762,25 @@ async function readPublicGardenCounts(
     return new Map(pairs);
 }
 
+/** The featured summary can outlive any of these independently evicted entries. */
+export async function warmPublicGardenCache() {
+    // Check the cheap visibility bound first. Never fall through to exact
+    // queries or load field history for an oversized card collection.
+    const ids = await publicGardenIds(true);
+    if (!ids) return;
+    const cards = await sharedPublicGardenCards(undefined, true);
+    if (!cards) return;
+    await readPublicGardenCounts(
+        cards.map(({ id }) => id),
+        'warm',
+    );
+}
+
 async function getPublicGardenList(input?: PublicGardenPage) {
     const page = await getPublicGardenCards(input);
     const counts = await readPublicGardenCounts(
         page.items.length ? page.countIds : [],
-        input?.gardenId === undefined,
+        input?.gardenId === undefined ? 'list' : 'detail',
     );
     return {
         items: page.items.map((garden) => ({

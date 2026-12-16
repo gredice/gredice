@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "cddbffcd18dbec6cedf65e504591798ae73996bb437fadb71a892bad4f521f28"
+      "sha256": "82588e177062dd8989070b59e6402362c1d1abe4b1d165a5d5428e7513d7f9d9"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -690,7 +690,7 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-      "sha256": "d799dba3ce074fbda2e04c37e57bd321ec872311e30133880237fedbc99221fe"
+      "sha256": "c3051a56d2f6ab9c01f15ec3bbaa3c6f585880e12d39b95fa1e3afa81d0d413e"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -698,7 +698,7 @@
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLod.ts",
-      "sha256": "283066a67d91bc7e89058e91628dce5332b579a3b31bfec5f3e036953b9c7baf"
+      "sha256": "9a3b86c62857547352f6c262bb66b7896c9d7dc775fc52e8e0d628e1662cfbba"
     },
     {
       "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",

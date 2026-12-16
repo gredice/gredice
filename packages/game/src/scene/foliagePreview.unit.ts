@@ -10,8 +10,13 @@ import {
     SphereGeometry,
     Vector3,
 } from 'three';
+import { pineDetail } from '../FoliageDetails';
 import { createAutumnFoliageGeometry } from './autumnFoliageGeometry';
-import { getPineSeed, groupPinesBySeed } from './foliageClusters';
+import {
+    adventPineRadius,
+    getPineSeed,
+    groupPinesBySeed,
+} from './foliageClusters';
 import { createFoliagePreview } from './foliagePreview';
 import { getModelLodRadius, selectModelLod } from './modelLod/modelLod';
 import {
@@ -308,6 +313,16 @@ function assertPineTip(pine: BufferGeometry, apex: number) {
     }
 }
 
+test('Advent ornaments follow the four evergreen skirts and taper toward the star', () => {
+    let last = Infinity;
+    for (const base of [-0.575, -0.17, 0.22, 0.575]) {
+        const hem = adventPineRadius(base);
+        assert.ok(hem < last && hem > 0.2 && hem < 0.5);
+        assert.ok(adventPineRadius(base + 0.2) < hem);
+        last = hem;
+    }
+});
+
 test('both pine shapes retain their wood and grow a pointed tip above four tiers at every zoom', async () => {
     const source = new BufferGeometry();
     source.setAttribute(
@@ -329,8 +344,10 @@ test('both pine shapes retain their wood and grow a pointed tip above four tiers
     );
     source.setIndex([0, 1, 2, 3, 4, 5]);
     source.computeVertexNormals();
-    for (const detail of [0.65, 1]) {
+    let previous = 0;
+    for (const detail of [pineDetail(0.6), pineDetail(1), pineDetail(1.4)]) {
         const widths = [];
+        let total = 0;
         for (const seed of ['evergreen', 'slender']) {
             const pine = createFoliagePreview(
                 source,
@@ -341,6 +358,7 @@ test('both pine shapes retain their wood and grow a pointed tip above four tiers
             );
             assert.equal(getModelLodRadius(pine), 0.5);
             const positions = pine.getAttribute('position');
+            total += positions.count;
             const tips = new Set<number>();
             for (let i = 3; i < positions.count; i += 7) {
                 assert.equal(
@@ -365,6 +383,8 @@ test('both pine shapes retain their wood and grow a pointed tip above four tiers
             widths.push(pine.boundingBox.getSize(new Vector3()).x);
         }
         assert.ok(widths[0] > widths[1]);
+        assert.ok(total > previous);
+        previous = total;
     }
 });
 

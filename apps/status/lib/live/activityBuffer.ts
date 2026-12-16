@@ -163,6 +163,19 @@ export function createActivityBuffer(
     }
 
     return {
+        // Fence flushes while comparing durable stores. Admissions continue.
+        async acquireEmpty(token: string) {
+            return (
+                (await evaluate(
+                    `
+                if redis.call('HLEN', KEYS[1]) ~= 0 or redis.call('ZCARD', KEYS[2]) ~= 0 then return 0 end
+                if redis.call('SET', KEYS[3], ARGV[1], 'NX', 'PX', 60000) then return 1 end
+                return 0`,
+                    keys,
+                    [token],
+                )) === 1
+            );
+        },
         async enqueue(delivery: ActivityDelivery, alternateId?: string) {
             const raw = JSON.stringify(delivery);
             // Enforce both byte and semantic bounds before the durable write.

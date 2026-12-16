@@ -7,14 +7,14 @@ import {
 } from './useFoliagePreview';
 
 export function usePineVariantsEnabled() {
-    const { foliagePreview, detail } = useFoliagePreviewSettings();
+    const { foliagePreview, detail } = useFoliagePreviewSettings('pine');
     return foliagePreview === 'clusters' && detail > 0;
 }
 
 export function usePineModel(seed: PineSeed = 'evergreen') {
     const { nodes, materials } = useGameGLTF('Pine');
     const source = nodes.Tree_2.geometry;
-    const { geometry } = useFoliagePreview(source, 'pine', seed);
+    const { geometry, clustered } = useFoliagePreview(source, 'pine', seed);
     const original = materials['Material.ColorPaletteMain'];
     const colored = geometry !== source;
     const material = useMemo(() => {
@@ -29,5 +29,5 @@ export function usePineModel(seed: PineSeed = 'evergreen') {
         },
         [material, original],
     );
-    return { geometry, material };
+    return { geometry, material, clustered };
 }

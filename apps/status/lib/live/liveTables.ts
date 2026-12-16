@@ -77,7 +77,7 @@ export async function rowRange(
             queryOptions: { filter },
             abortSignal: signal,
         })
-        .byPage({ maxPageSize: limit });
+        .byPage({ maxPageSize: Math.min(1000, limit) });
     const rows: (Record<string, unknown> & { rowKey: string; etag: string })[] =
         [];
     for await (const page of pages) {
