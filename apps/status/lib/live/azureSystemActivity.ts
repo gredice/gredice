@@ -15,14 +15,14 @@ import {
     systemActivityId,
 } from './recentSystemActivity';
 
-const partitionKey = 'system';
-const historyHours = 24;
-const replayMs = 7 * 24 * HOUR_MS;
+export const partitionKey = 'system';
+export const historyHours = 24;
+export const replayMs = 7 * 24 * HOUR_MS;
 const maxCount = 2_147_483_647;
 const minuteMs = 60_000;
-const hourKey = (hour: number) => `h${String(hour).padStart(10, '0')}`;
+export const hourKey = (hour: number) => `h${String(hour).padStart(10, '0')}`;
 const marker = (id: string) => ({ partitionKey, rowKey: `d${id}` });
-const expiryKey = (time: number, ids: string) =>
+export const expiryKey = (time: number, ids: string) =>
     `x${time}-${createHash('sha256').update(ids).digest('base64url')}`;
 
 // At most 60 signed-32-bit counts per allowlisted type. Even a completely
@@ -53,7 +53,7 @@ function parseHour(raw: unknown) {
     return counts;
 }
 
-async function hours(
+export async function hours(
     table: TableClient,
     first: number,
     last: number,
@@ -115,6 +115,19 @@ export async function readAzureSystem(table: TableClient, now: number) {
     return events;
 }
 
+export function markerActions(keys: string[], now: number) {
+    const ids = keys.join(',');
+    const actions: TransactionAction[] = keys.map((id) => [
+        'create',
+        marker(id),
+    ]);
+    actions.push([
+        'create',
+        { partitionKey, rowKey: expiryKey(now, ids), ids },
+    ]);
+    return actions;
+}
+
 async function commit(
     table: TableClient,
     batch: ActivityDelivery[],
@@ -162,15 +175,10 @@ async function commit(
 
     // One partition, <=50 marker inserts + one expiry index + <=25 hours.
     // Marker conflicts or stale count ETags roll back the entire change set.
-    const ids = batch.map(({ id }) => id).join(',');
-    const actions: TransactionAction[] = batch.map(({ id }) => [
-        'create',
-        marker(id),
-    ]);
-    actions.push([
-        'create',
-        { partitionKey, rowKey: expiryKey(now, ids), ids },
-    ]);
+    const actions = markerActions(
+        batch.map(({ id }) => id),
+        now,
+    );
     for (const [hour, counts] of changed) {
         const entity = {
             partitionKey,

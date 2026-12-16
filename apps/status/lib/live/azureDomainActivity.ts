@@ -52,7 +52,7 @@ async function claim(
 
 export async function checkpointDomain(
     table: TableClient,
-    query: () => Promise<LiveEventRow[]>,
+    query: (cutoff: Date) => Promise<LiveEventRow[]>,
     now = Date.now(),
 ) {
     const signal = AbortSignal.timeout(40_000);
@@ -62,7 +62,7 @@ export async function checkpointDomain(
     if (lease.status === 'busy') return { status: lease.status };
     let published = 0;
     if (lease.status === 'claimed') {
-        const rows = await query();
+        const rows = await query(new Date(now));
         const events = rows.map((row) => {
             const event = toPublicEvent(row);
             if (event?.source !== 'gredice')
@@ -89,7 +89,14 @@ export async function checkpointDomain(
             );
         }
         await table.updateEntity(
-            { partitionKey, rowKey, complete: true, pages, ...data },
+            {
+                partitionKey,
+                rowKey,
+                complete: true,
+                cutoff: String(now),
+                pages,
+                ...data,
+            },
             'Replace',
             { etag: lease.etag, abortSignal: signal },
         );
@@ -156,6 +163,13 @@ function decodeEvent(value: unknown): LiveActivityEvent {
 }
 
 export async function readAzureDomain(table: TableClient, now: number) {
+    return (await readDomainCheckpoint(table, now)).events.filter((event) => {
+        const time = Date.parse(event.occurredAt);
+        return time >= now - LIVE_WINDOW_HOURS * HOUR_MS && time <= now;
+    });
+}
+
+export async function readDomainCheckpoint(table: TableClient, now: number) {
     const hour = Math.floor(now / HOUR_MS);
     const rows = await rowRange(
         table,
@@ -183,11 +197,8 @@ export async function readAzureDomain(table: TableClient, now: number) {
         if (!Array.isArray(page) || page.length > EVENTS_PER_CATEGORY)
             throw new Error('Invalid domain page.');
         for (const value of page) {
-            const event = decodeEvent(value);
-            const time = Date.parse(event.occurredAt);
-            if (time >= now - LIVE_WINDOW_HOURS * HOUR_MS && time <= now)
-                events.push(event);
+            events.push(decodeEvent(value));
         }
     }
-    return events;
+    return { events, hour: Number(row.rowKey), cutoff: Number(row.cutoff) };
 }
