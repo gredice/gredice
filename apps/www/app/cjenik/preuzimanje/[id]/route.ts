@@ -1,14 +1,22 @@
 import { getPublishedPriceList } from '@gredice/storage';
 
+function notFound() {
+    return new Response('Not found', {
+        status: 404,
+        headers: { 'cache-control': 'no-store' },
+    });
+}
+
 export async function GET(
     _request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
     const { id } = await params;
-    if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)))
-        return new Response('Not found', { status: 404 });
-    const snapshot = await getPublishedPriceList(Number(id));
-    if (!snapshot) return new Response('Not found', { status: 404 });
+    const eventId = Number(id);
+    if (!/^\d+$/.test(id) || eventId < 1 || eventId > 2_147_483_647)
+        return notFound();
+    const snapshot = await getPublishedPriceList(eventId);
+    if (!snapshot) return notFound();
     return new Response(snapshot.csv, {
         headers: {
             'content-type': 'text/csv; charset=utf-8',
