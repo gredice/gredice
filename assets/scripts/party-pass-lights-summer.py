@@ -650,109 +650,15 @@ def enamel_garden_lamp():
 
 
 def roof_tile_lantern():
+    import redesign_round2
+
     prefix = "RoofTileLantern"
     paint(f"Material.{prefix}.Terracotta", "terracotta", "satin")
     paint(f"Material.{prefix}.Limestone", "limestone", "satin")
     zero_metal(f"Material.{prefix}.Glow")
-    tile_base = 0.07
-    height = 0.3
-    thickness = 0.04
-    outline_points = 20
-
-    def petal_point(u, v, side, angle):
-        t = max(0.0, min(1.0, v / height))
-        smooth_t = t * t * (3 - 2 * t)
-        crown = 0.012 * max(0.0, 1 - (u / 0.11) ** 2)
-        radial = 0.132 + 0.03 * smooth_t + 0.012 * t ** 3 + crown + side * thickness / 2
-        return Vector(
-            (
-                radial * math.cos(angle) - u * math.sin(angle),
-                radial * math.sin(angle) + u * math.cos(angle),
-                tile_base + v,
-            )
-        )
-
-    def outline(index):
-        theta = index * math.tau / outline_points
-        c, s = math.cos(theta), math.sin(theta)
-        exponent = 2 / 2.8
-        v = height / 2 + height / 2 * math.copysign(abs(s) ** exponent, s)
-        t = v / height
-        u = (0.084 + 0.026 * t) * math.copysign(abs(c) ** exponent, c)
-        return u, v
-
-    def opening(index):
-        theta = index * math.tau / outline_points
-        c, s = math.cos(theta), math.sin(theta)
-        u = 0.035 * c * (1 - 0.3 * s * s)
-        v = 0.17 + 0.068 * s
-        return u, v
-
-    def petal(bm, angle):
-        """A thick curved tile with a leaf-shaped opening and rounded rims."""
-        shells = {}
-        for side in (-1, 1):
-            loops = []
-            for blend in (0.0, 0.5, 1.0):
-                loop = []
-                for index in range(outline_points):
-                    ou, ov = outline(index)
-                    iu, iv = opening(index)
-                    loop.append(bm.verts.new(petal_point(ou + (iu - ou) * blend, ov + (iv - ov) * blend, side, angle)))
-                loops.append(loop)
-            shells[side] = loops
-        faces = []
-        for loops in shells.values():
-            faces += bridge_rings(bm, loops)
-
-        def rim(points, centre, bulge):
-            # A middle ring pushed out from the edge rounds the rim.
-            ring = []
-            for index in range(outline_points):
-                u, v = points(index)
-                direction = Vector((u - centre[0], v - centre[1])).normalized() * bulge
-                ring.append(bm.verts.new(petal_point(u + direction.x, v + direction.y, 0, angle)))
-            return ring
-
-        outer_mid = rim(outline, (0.0, height / 2), thickness * 0.45)
-        inner_mid = rim(opening, (0.0, 0.17), -thickness * 0.35)
-        faces += bridge_rings(bm, [shells[-1][0], outer_mid, shells[1][0]])
-        faces += bridge_rings(bm, [shells[-1][2], inner_mid, shells[1][2]])
-        bmesh.ops.recalc_face_normals(bm, faces=faces)
-        return faces
-
-    def tiles(bm):
-        faces = []
-        for index in range(4):
-            faces += petal(bm, index * math.pi / 2)
-        return faces
-
-    def core(bm):
-        faces = add_box(bm, (-0.22, -0.22, 0), (0.22, 0.22, 0.08), 0.035, segments=3)
-        faces += add_lathe(
-            bm,
-            [(0, 0.07, 0), (0.062, 0.07, 0.01), (0.056, 0.1, 0.015), (0.046, 0.18, 0.02), (0, 0.19, 0)],
-            segments=16,
-        )
-        return faces
-
-    def ember(bm):
-        return add_lathe(
-            bm,
-            [
-                (0, 0.09, 0),
-                (0.042, 0.1, 0.015),
-                (0.06, 0.145, 0.02),
-                (0.056, 0.19, 0.02),
-                (0.03, 0.24, 0.015),
-                (0, 0.258, 0),
-            ],
-            segments=16,
-        )
-
-    rebuild(f"{prefix}_Tiles", tiles)
-    rebuild(f"{prefix}_LimestoneCore", core)
-    rebuild(f"{prefix}_Glow", ember)
+    redesign_round2.build_roof_tile_lantern(
+        *(bpy.data.objects[f"{prefix}_{part}"] for part in ("Tiles", "LimestoneCore", "Glow"))
+    )
 
 
 def wicker_garden_lantern():

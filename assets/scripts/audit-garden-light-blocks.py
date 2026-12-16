@@ -573,31 +573,58 @@ def audit_hazel() -> None:
 
 def audit_roof() -> None:
     objects = load("RoofTileLantern")
-    petals = objects["RoofTileLantern_Tiles"][1]
-    check(len(petals) == 4, "RoofTileLantern.four-petals", f"count={len(petals)}")
-    assert_solid("RoofTileLantern.petals", petals)
+    tiles = objects["RoofTileLantern_Tiles"][1]
+    check(len(tiles) == 4, "RoofTileLantern.four-tiles", f"count={len(tiles)}")
+    assert_solid("RoofTileLantern.tiles", tiles)
     check(
-        all(component.euler == 0 for component in petals),
-        "RoofTileLantern.leaf-through-holes",
-        f"euler={[component.euler for component in petals]}",
+        all(component.euler == 2 for component in tiles),
+        "RoofTileLantern.whole-tiles-without-holes",
+        f"euler={[component.euler for component in tiles]}",
     )
     check(
         all(
-            component.dimensions.z >= 0.30
-            and min(component.dimensions.x, component.dimensions.y) <= 0.12
-            for component in petals
+            component.bounds_min.z <= 0.002 and component.dimensions.z >= 0.30
+            for component in tiles
         ),
-        "RoofTileLantern.tall-thin-petals",
-        f"dims={[[round(value, 3) for value in component.dimensions] for component in petals]}",
+        "RoofTileLantern.tall-tiles-stand-on-the-ground",
+        f"z={[(round(component.bounds_min.z, 3), round(component.bounds_max.z, 3)) for component in tiles]}",
+    )
+    # Half-round tiles lean together: each top is nearer the candle than
+    # its foot.
+    tile_mesh = objects["RoofTileLantern_Tiles"][0].data
+
+    def reach(component: Component, top: bool) -> float:
+        places = [tile_mesh.vertices[index].co for index in component.vertex_indexes]
+        level = component.bounds_max.z if top else component.bounds_min.z
+        ring = [place for place in places if abs(place.z - level) <= 0.002]
+        return sum(math.hypot(place.x, place.y) for place in ring) / len(ring)
+
+    leans = [(reach(component, False), reach(component, True)) for component in tiles]
+    check(
+        all(top <= foot - 0.04 for foot, top in leans),
+        "RoofTileLantern.tiles-lean-together",
+        f"foot-and-top-reach={[(round(foot, 3), round(top, 3)) for foot, top in leans]}",
     )
     overlap_counts = [
         len(left.bvh.overlap(right.bvh))
-        for left, right in combinations(petals, 2)
+        for left, right in combinations(tiles, 2)
     ]
     check(
         all(count == 0 for count in overlap_counts),
         "RoofTileLantern.open-seams",
         f"pair-overlaps={overlap_counts}",
+    )
+    # A candle on the ground between the tiles, and no slab under them.
+    core = objects["RoofTileLantern_LimestoneCore"][1]
+    core_reach = max(
+        max(abs(component.bounds_min[axis]), abs(component.bounds_max[axis]))
+        for component in core
+        for axis in range(2)
+    )
+    check(
+        core_reach <= 0.08 and min(component.bounds_min.z for component in core) <= 0.002,
+        "RoofTileLantern.candle-and-no-slab",
+        f"reach={core_reach:.4f}",
     )
 
 

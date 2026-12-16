@@ -152,7 +152,7 @@ const blockSpecs = [
                 'https://www.gredice.com/assets/blocks/RoofTileLantern.webp',
             ),
             'information.fullDescription':
-                'Fenjer složen od starih crvenih crjepova skriva toplo svjetlo u kamenoj jezgri. Postavi ga uz rub staze ili gredice kao nizak svjetleći orijentir.',
+                'Fenjer od četiri stara crvena crijepa, naslonjena jedan na drugi, skriva toplo svjetlo svijeće. Postavi ga uz rub staze ili gredice kao nizak svjetleći orijentir.',
             'information.label': 'Fenjer od starog crijepa',
             'information.name': 'RoofTileLantern',
             'information.shortDescription':

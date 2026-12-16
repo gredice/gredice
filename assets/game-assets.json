@@ -4365,7 +4365,7 @@
             "name": "RoofTileLantern",
             "source": "RoofTileLantern.blend",
             "output": "RoofTileLantern.glb",
-            "version": "73e97eadc79a",
+            "version": "be3f7fd6e428",
             "preload": "lazy",
             "objects": [
                 "RoofTileLantern_Tiles",

@@ -253,6 +253,8 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ['WoodlandMushrooms', { radius: 0.39 }],
     // The basket wall rises clear of the grass.
     ['WoodlandMushroomBasket', { radius: 0.3 }],
+    // The candle shows through the gaps between the four tiles.
+    ['RoofTileLantern', { radius: 0.24 }],
     // Holly leaves and berries lie low around the lantern.
     ['WinterIceLantern', { radius: 0.4 }],
     ['WinterHollowTree', { radius: 0.42 }],

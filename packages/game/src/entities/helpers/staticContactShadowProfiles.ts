@@ -233,7 +233,7 @@ const staticContactShadowProfiles: Readonly<
         box(0.06, 0.06, { offsetX: 0.34, offsetZ: -0.21, spread: 0.12 }),
         box(0.13, 0.12, { offsetZ: -0.45, strength: 0.8 }),
     ],
-    RoofTileLantern: [round(0.2)],
+    RoofTileLantern: [round(0.22)],
     Rose: [round(0.2)],
     SandcastleSmallA: [box(0.36, 0.17)],
     SeasonalMaple: trunkAndCrown(0.14, 0.4, 0.5, { deciduous: true }),

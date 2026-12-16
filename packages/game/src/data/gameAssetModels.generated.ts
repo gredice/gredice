@@ -302,7 +302,7 @@ export const gameAssetModels = {
     },
     HazelLightArch: { url: '/assets/models/HazelLightArch.glb?v=e2ad3e5e1840' },
     RoofTileLantern: {
-        url: '/assets/models/RoofTileLantern.glb?v=73e97eadc79a',
+        url: '/assets/models/RoofTileLantern.glb?v=be3f7fd6e428',
     },
     WickerGardenLantern: {
         url: '/assets/models/WickerGardenLantern.glb?v=93bb8ab53fe8',

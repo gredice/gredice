@@ -1921,3 +1921,93 @@ def build_hazel_light_arch(poles, shades, cords, bulbs):
         for attribute in list(obj.data.color_attributes):
             obj.data.color_attributes.remove(attribute)
     return triangles
+
+
+# -------------------------------------------------------- roof tile lantern
+# Built by party-pass-lights-summer.py. Four half-round roof tiles stand on
+# their wide ends in a ring, backs out, and lean together over a candle.
+# The tiles stand on the axes, so the camera looks through a gap between
+# two of them at the flame from every rotation of the block.
+TILE_FOOT = (0.152, 0.076)  # At the ground: the tile's middle line from the candle, and its radius.
+TILE_HEAD = (0.078, 0.052)  # The same at the tile's top.
+TILE_THICK = 0.02
+TILE_ARC = 10  # Faces round the half circle.
+TILE_LIP = 0.014  # The rounded top edge.
+TILE_REACH = 0.245
+# One row a tile, from +X round to -Y: height, turn off its axis in degrees, tone.
+TILES = [(0.385, 3.0, 1.0), (0.37, -4.0, 0.88), (0.38, 2.0, 1.1), (0.362, -2.0, 0.94)]
+TERRACOTTA = albedo("terracotta")
+CANDLE = [
+    (0.0, 0.0), (0.047, 0.0), (0.05, 0.012), (0.05, 0.118), (0.047, 0.13),
+    (0.038, 0.132), (0.03, 0.124), (0.0, 0.12),
+]
+FLAME = [(0.0, 0.0), (0.026, 0.012), (0.04, 0.04), (0.042, 0.066), (0.032, 0.098), (0.016, 0.126), (0.0, 0.146)]
+FLAME_FOOT = 0.118
+
+
+def roof_tile(model, index, high, turn, value):
+    """One tapered half-round tile, a closed shell, leaning to the middle."""
+    angle = index * math.pi / 2 + math.radians(turn)
+    out = Vector((math.cos(angle), math.sin(angle), 0.0))
+    side = Vector((-out.y, out.x, 0.0))
+
+    def ring(z, thick):
+        t = z / high
+        middle = mix(TILE_FOOT[0], TILE_HEAD[0], t)
+        radius = mix(TILE_FOOT[1], TILE_HEAD[1], t)
+
+        def at(reach, turn_round, inward=0.0):
+            return out * (middle + reach * math.cos(turn_round) - inward) + side * reach * math.sin(turn_round) + UP * z
+
+        quarter = math.pi / 2
+        arc = [-quarter + math.pi * step / TILE_ARC for step in range(TILE_ARC + 1)]
+        return (
+            [at(radius + thick / 2, turn_round) for turn_round in arc]
+            # The long edges are rounded, not cut square.
+            + [at(radius, quarter, thick * 0.32)]
+            + [at(radius - thick / 2, turn_round) for turn_round in reversed(arc)]
+            + [at(radius, -quarter, thick * 0.32)]
+        )
+
+    bands, caps, _made = model.rings(
+        [ring(0.0, TILE_THICK), ring(high - TILE_LIP, TILE_THICK), ring(high, TILE_THICK * 0.5)],
+        cap_start=True, cap_end=True,
+    )
+
+    def colour(co):
+        t = co.z / high
+        middle = mix(TILE_FOOT[0], TILE_HEAD[0], t)
+        radius = mix(TILE_FOOT[1], TILE_HEAD[1], t)
+        reach = math.hypot(co.dot(out) - middle, co.dot(side))
+        # Fired paler toward the top, darker in the hollow, worn pale on the lip.
+        shade = value * mix(0.98, 1.2, t) * (0.84 if reach < radius - TILE_THICK * 0.2 else 1.0)
+        return mix(TERRACOTTA * shade, END_PALE, 0.22 if co.z > high - TILE_LIP * 0.5 else 0.0)
+
+    model.paint_verts([face for band in bands for face in band] + caps, colour)
+
+
+def build_roof_tile_lantern(tiles, core, glow):
+    """`tiles` takes the four roof tiles, `core` the candle, `glow` its flame."""
+    clay, wax, flame = Model(), Model(), Model()
+    for index, (high, turn, value) in enumerate(TILES):
+        roof_tile(clay, index, high, turn, value)
+    white = Vector((1.0, 1.0, 1.0))
+    wax.lathe((0.0, 0.0, 0.0), CANDLE, white, segments=12)
+    # Wax that ran down the side and set.
+    for turn, drop in ((0.6, 0.06), (2.5, 0.04), (4.3, 0.075)):
+        way = Vector((math.cos(turn), math.sin(turn), 0.0))
+        wax.tube(
+            [way * 0.046 + UP * 0.128, way * 0.054 + UP * (0.128 - drop * 0.5), way * 0.054 + UP * (0.128 - drop)],
+            [0.009, 0.01, 0.012], white, segments=5,
+        )
+    flame.lathe((0.0, 0.0, FLAME_FOOT), FLAME, white, segments=10)
+    low, high = clay.bounds()
+    if max(-low.x, high.x, -low.y, high.y) > TILE_REACH or low.z < -1e-6 or not 0.35 <= high.z <= 0.4:
+        raise RuntimeError(f"RoofTileLantern: {low} to {high}")
+    triangles = clay.commit(at_origin(tiles)) + wax.commit(at_origin(core)) + flame.commit(at_origin(glow))
+    vertex_coloured(tiles.data.materials[0], 0.55)
+    # The candle keeps its flat cream; the game gives the flame its own glow.
+    for obj in (core, glow):
+        for attribute in list(obj.data.color_attributes):
+            obj.data.color_attributes.remove(attribute)
+    return triangles
