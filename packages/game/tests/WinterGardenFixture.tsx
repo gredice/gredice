@@ -30,7 +30,9 @@ import {
 } from '../src/useGameState';
 import { createDateForGameTimeOfDay } from '../src/utils/timeOfDay';
 
-const groundPiece = /^review:Winter(Cliff|SnowSteps|SnowBorder)/;
+const groundPiece = /^review:Winter(Cliff|SnowSteps)/;
+// The banks are snow already and take no second layer.
+const snowBank = /^review:WinterSnowBorder/;
 
 function Loaded({
     onReady,
@@ -74,6 +76,8 @@ function Loaded({
                 throw new Error(
                     `${root.name} does not match the snow tiles around it`,
                 );
+            if (snowBank.test(root.name) && root.getObjectByName('SnowOverlay'))
+                throw new Error(`${root.name} must not take a snow overlay`);
             names.push(root.name.slice(7));
         });
         onReady(JSON.stringify(names.sort()));
