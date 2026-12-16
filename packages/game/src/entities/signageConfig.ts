@@ -18,6 +18,7 @@ export type ArrowSignConfig = {
     direction: ArrowSignDirection;
     faceRotation: number;
     name: string;
+    postTop: number;
 };
 
 // Albedo, not the colour players see: a sunlit face shows about 3.2 times
@@ -45,6 +46,20 @@ const arrowSignFaceRotation = {
     Up: Math.PI / 2,
     Down: -Math.PI / 2,
 } satisfies Record<ArrowSignDirection, number>;
+
+// The post shares the plaque's centre line and is thicker than the plaque, so
+// it ends at the plaque's lower edge instead of showing through both faces.
+// That edge is at 0.77 for a sideways arrow and 0.527 for a vertical one. The
+// post reaches slightly past it, and further for the tip of a Down arrow.
+const arrowSignPostTop = {
+    Left: 0.78,
+    Right: 0.78,
+    Up: 0.537,
+    Down: 0.56,
+} satisfies Record<ArrowSignDirection, number>;
+
+// Height of `ArrowSign_Post` in ArrowSign.glb.
+export const arrowSignPostModelHeight = 0.8;
 
 export const arrowSignNames = [
     'ArrowSignWhiteLeft',
@@ -82,6 +97,7 @@ function createArrowSignConfig(
         direction,
         faceRotation: arrowSignFaceRotation[direction],
         name,
+        postTop: arrowSignPostTop[direction],
     };
 }
 

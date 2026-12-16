@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+    arrowSignConfigs,
+    arrowSignPostModelHeight,
+} from '../entities/signageConfig';
+import {
     allGameAssetNames,
     gameAssetModels,
     lazyGameAssetNames,
@@ -309,6 +313,39 @@ describe('Signage assets', () => {
         assert.ok(Math.abs(localMinimum[0] + localMaximum[0]) < 0.001);
         assert.ok(Math.abs(localMinimum[1] + localMaximum[1]) < 0.000_01);
         assert.ok(Math.abs(localMinimum[2] + localMaximum[2]) < 0.000_01);
+    });
+
+    it('ends the arrow sign post at the lower edge of the turned plaque', () => {
+        const document = readGlbDocument(
+            readFileSync(getModelPath('ArrowSign')),
+        );
+        assert.ok(isRecord(document));
+        const accessors = getPositionAccessors(document);
+        const post = accessors.find(
+            (accessor) => accessor.nodeName === 'ArrowSign_Post',
+        );
+        const plaque = accessors.find(
+            (accessor) => accessor.nodeName === 'ArrowSign_Arrow',
+        );
+        assert.ok(post);
+        assert.ok(plaque);
+        assert.ok(
+            Math.abs(post.maximum[1] - arrowSignPostModelHeight) < 0.000_01,
+        );
+
+        const centre = (plaque.minimum[1] + plaque.maximum[1]) / 2;
+        // Half of ARROW_TAIL_HEIGHT in party-pass-structures.py: a sideways
+        // plaque rests on the post with its tail, not its wider head.
+        const tailHalfHeight = 0.15;
+        for (const config of arrowSignConfigs) {
+            const sideways =
+                config.direction === 'Left' || config.direction === 'Right';
+            const lowerEdge: number =
+                centre - (sideways ? tailHalfHeight : plaque.localMaximum[0]);
+            const overlap: number = config.postTop - lowerEdge;
+            assert.ok(overlap >= 0, `${config.name} post reaches the plaque`);
+            assert.ok(overlap <= 0.04, `${config.name} post covers the plaque`);
+        }
     });
 
     it('keeps the wooden sign post below the writing board', () => {

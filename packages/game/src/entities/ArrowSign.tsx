@@ -8,6 +8,7 @@ import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import {
     arrowSignFallbackColorHex,
     arrowSignPaintRoughness,
+    arrowSignPostModelHeight,
     getArrowSignConfig,
 } from './signageConfig';
 
@@ -17,6 +18,9 @@ export function ArrowSign({ stack, block, rotation }: EntityInstanceProps) {
     const currentStackHeight = useStackHeight(stack, block);
     const config = getArrowSignConfig(block.name);
     const faceRotation = config?.faceRotation ?? 0;
+    const postHeightScale = config
+        ? config.postTop / arrowSignPostModelHeight
+        : 1;
 
     return (
         <animated.group
@@ -30,7 +34,11 @@ export function ArrowSign({ stack, block, rotation }: EntityInstanceProps) {
                 material={nodes.ArrowSign_Post.material}
                 position={nodes.ArrowSign_Post.position}
                 rotation={nodes.ArrowSign_Post.rotation}
-                scale={nodes.ArrowSign_Post.scale}
+                scale={[
+                    nodes.ArrowSign_Post.scale.x,
+                    nodes.ArrowSign_Post.scale.y * postHeightScale,
+                    nodes.ArrowSign_Post.scale.z,
+                ]}
             >
                 <SnowOverlay
                     geometry={nodes.ArrowSign_Post.geometry}
