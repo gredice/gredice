@@ -13,6 +13,7 @@ import {
     createGameState,
     GameStateContext,
 } from '../../../packages/game/src/useGameState';
+import { useWoodenSignParam } from '../../../packages/game/src/useUrlState';
 
 const woodenSignTestGardenId = 42;
 const woodenSignTestBlockId = 'wooden-sign-1';
@@ -48,7 +49,7 @@ function createWoodenSignTestGarden(message = woodenSignInitialMessage) {
     };
 }
 
-function createWoodenSignQueryClient(message: string) {
+function createWoodenSignQueryClient(message: string, gardenLoaded: boolean) {
     const queryClient = new ReactQuery.QueryClient({
         defaultOptions: {
             mutations: { retry: false },
@@ -80,21 +81,29 @@ function createWoodenSignQueryClient(message: string) {
             name: 'Testni račun',
         },
     ]);
-    queryClient.setQueryData(
-        currentGardenKeys('summer', woodenSignTestGardenId),
-        garden,
-    );
+    if (gardenLoaded) {
+        queryClient.setQueryData(
+            currentGardenKeys('summer', woodenSignTestGardenId),
+            garden,
+        );
+    }
 
     return queryClient;
 }
 
 function WoodenSignTestProviders({
     children,
+    gardenLoaded,
     initialMessage,
-}: PropsWithChildren<{ initialMessage: string }>) {
+    open,
+}: PropsWithChildren<{
+    gardenLoaded: boolean;
+    initialMessage: string;
+    open: boolean;
+}>) {
     const queryClient = useMemo(
-        () => createWoodenSignQueryClient(initialMessage),
-        [initialMessage],
+        () => createWoodenSignQueryClient(initialMessage, gardenLoaded),
+        [gardenLoaded, initialMessage],
     );
     const gameState = useMemo(
         () =>
@@ -110,7 +119,7 @@ function WoodenSignTestProviders({
     return (
         <NuqsTestingAdapter
             hasMemory
-            searchParams={`vrt=${woodenSignTestGardenId.toString()}&natpis=${woodenSignTestBlockId}`}
+            searchParams={`vrt=${woodenSignTestGardenId.toString()}${open ? `&natpis=${woodenSignTestBlockId}` : ''}`}
         >
             <ReactQuery.QueryClientProvider client={queryClient}>
                 <GameStateContext.Provider value={gameState}>
@@ -136,13 +145,38 @@ function CurrentWoodenSignMessage() {
     );
 }
 
+function OpenWoodenSignButton() {
+    const [, setWoodenSignParam] = useWoodenSignParam();
+    return (
+        <button
+            onClick={() => void setWoodenSignParam(woodenSignTestBlockId)}
+            type="button"
+        >
+            Otvori natpis
+        </button>
+    );
+}
+
+/**
+ * The sign editor over a seeded garden. With `open` false it waits for the
+ * "Otvori natpis" button; with `gardenLoaded` false the garden is fetched.
+ */
 export function WoodenSignModalStory({
+    gardenLoaded = true,
     initialMessage = woodenSignInitialMessage,
+    open = true,
 }: {
+    gardenLoaded?: boolean;
     initialMessage?: string;
+    open?: boolean;
 } = {}) {
     return (
-        <WoodenSignTestProviders initialMessage={initialMessage}>
+        <WoodenSignTestProviders
+            gardenLoaded={gardenLoaded}
+            initialMessage={initialMessage}
+            open={open}
+        >
+            <OpenWoodenSignButton />
             <WoodenSignModal />
             <CurrentWoodenSignMessage />
         </WoodenSignTestProviders>
