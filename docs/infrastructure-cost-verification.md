@@ -120,18 +120,29 @@ database across deployments, environments and payload versions.
 Only production builds with a Vercel marker, deployment ID or commit SHA share
 reviewed entries. The [allowlist](../packages/storage/src/cache/publicReadProjections.ts)
 matches both a versioned key and its exact set of tracked tables. It covers
-published directory data, published CMS lists and slug indexes, plant statistics,
+published directory data, published CMS pages, lists and slug indexes, plant statistics,
 applied contributor summaries, selected public garden projections and the public
 user routes. Only `profile:v2:<decoded lowercase UUID>` and
 `users:public-leaderboard:v1` share user data with the exact `publicProfileTables`
 dependencies. Both responses are independent of the viewer and keep HTTP
 `no-store`. Private user reads bypass this cache. Bump both keys when changing
 the recognized achievement keys used for scoring. Full garden scenes, arbitrary
-CMS slug lookups and unknown keys stay build-specific.
+CMS slug lookups outside the rules below and unknown keys stay build-specific.
 Preview and local reads use separate namespaces even against the same database.
 Build-specific reads without a deployment ID or SHA share only within one
 module instance. All payloads include the effective TTL and sorted dependencies
 in their identity. A hit never extends the original expiry.
+
+WWW and CMS Open Graph requests share `cms:published-page:v1:<slug>` for
+normalized paths of up to 200 characters under the `cms_pages` revision.
+Only published, non-deleted pages whose publication time has arrived can fill
+a detail entry. The slug index includes scheduled paths so a later lookup
+can find the page without a write. Misses never fill a detail entry. Authorized
+drafts bypass this lookup. The OG route resolves public visibility on every
+request and keys cached pixels by card inputs, page update time and renderer
+version. Bump `cms-og-card-v2` when changing the template, dimensions or bundled
+assets. Run `pnpm --filter @gredice/storage test:node publishedCmsPageCache.node.spec.ts`
+and `pnpm --filter www test:cms-pages` to check reuse and invalidation.
 
 Profile v2 checks the last broad users revision and one of 4,096 hashed user
 buckets on each witness. Collisions can only cause extra misses. Standalone
