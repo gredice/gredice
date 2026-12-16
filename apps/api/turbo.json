@@ -9,6 +9,7 @@
                 "BLOB_READ_WRITE_TOKEN",
                 "CMS_PAGES_PREVIEW_SECRET",
                 "CRON_SECRET",
+                "STATUS_DOMAIN_SECRET",
                 "ENABLE_EXPERIMENTAL_COREPACK",
                 "FACEBOOK_CLIENT_ID",
                 "FACEBOOK_CLIENT_SECRET",

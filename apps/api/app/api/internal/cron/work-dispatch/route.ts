@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { runDueWork } from '../../../../../lib/cron/dueWork';
+import { publishLiveDomain } from '../../../../../lib/cron/liveDomain';
 import { readDeliveryLifecycleEmailEnabled } from '../../../../../lib/notifications/deliveryLifecycleEmailWorker';
 import { deliveryLifecycleReconciliationEnabled } from '../../../../../lib/notifications/deliveryLifecycleReconciliationWorker';
 import { GET as automations } from '../automations/route';
@@ -18,6 +19,7 @@ export async function GET(request: NextRequest) {
 
     // Existing workers keep their own bounded batches, claims and ordering.
     // Independent queues can drain concurrently within the minute's budget.
+    const domainKey = process.env.STATUS_DOMAIN_SECRET?.trim();
     const results = await Promise.all(
         [
             runDueWork('automations', () => automations(request)),
@@ -41,6 +43,15 @@ export async function GET(request: NextRequest) {
                     enabled: deliveryLifecycleReconciliationEnabled(),
                 },
             ),
+            ...(domainKey && process.env.VERCEL_ENV === 'production'
+                ? [
+                      runDueWork(
+                          'live-domain',
+                          () => publishLiveDomain(domainKey),
+                          { recoveryPreflight: true },
+                      ),
+                  ]
+                : []),
         ].map(async (result) => {
             try {
                 const response = await result;

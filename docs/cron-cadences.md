@@ -96,6 +96,7 @@ Redis stores only a job generation, due timestamp and recovery timestamp.
 
 | Worker | Signal / next due time | Normal delay / recovery |
 | --- | --- | --- |
+| Status domain activity | Committed marker or future release in `live_domain_outbox` | Production API dispatches within a minute when configured. Hourly recovery checks pending work for legacy writes and missed hints. |
 | Automations | Definition edits, committed new runs and retries; remaining runnable event backlog and stale run locks | Eligible events/runs within one minute plus the existing bounded processing time. Calendar schedule discovery and missed signals recover each UTC hour. |
 | Order-confirmation email | Paid-cart outbox commit, safe retry and provider-reconciliation transitions | Within one minute after enqueue/retry eligibility. Claim expiry and uncertain-provider reconciliation remain scheduled; uncertainty never causes a resend. |
 | Checkout notification | Durable operation/delivery outbox commit and safe retry | Within one minute after eligibility; existing claims, recipient ordering, idempotency and uncertain-send fences apply. |

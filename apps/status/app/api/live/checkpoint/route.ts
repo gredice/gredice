@@ -17,6 +17,8 @@ export async function GET(request: Request) {
     try {
         if (!liveStorage().writeAzure)
             return Response.json({ status: 'disabled' }, { headers });
+        if (process.env.STATUS_DOMAIN_READ === 'published')
+            return Response.json({ status: 'disabled' }, { headers });
         const result = await checkpointDomain(
             liveTables('checkpoint').domain,
             queryDomainEvents,

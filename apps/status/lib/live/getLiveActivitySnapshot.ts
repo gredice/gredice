@@ -1,5 +1,10 @@
 import 'server-only';
 
+import {
+    domainLiveEventTypeEntries,
+    type LiveEventRow,
+    toPublicEvent,
+} from '@gredice/js/liveActivity';
 import { unstable_cache } from 'next/cache';
 import type pg from 'pg';
 import { configuredActivityBuffer } from './activityBuffer';
@@ -9,10 +14,8 @@ import {
     createLiveActivityPool,
     recordLiveDatabaseAttempt,
 } from './createLiveActivityPool';
-import { domainLiveEventTypeEntries } from './eventCatalog';
 import { liveStorage } from './liveStorage';
 import { liveTables } from './liveTables';
-import { type LiveEventRow, toPublicEvent } from './publicEvent';
 import {
     HOUR_MS,
     LIVE_WINDOW_HOURS,
@@ -351,7 +354,10 @@ const getAzureCheckpoint = unstable_cache(
         } else reportSourceFailure('vercel', pulses.reason);
         return buildSnapshot(sources, events);
     },
-    ['status-live-azure-v1'],
+    [
+        'status-live-azure-v1',
+        process.env.STATUS_DOMAIN_READ === 'published' ? 'published' : 'hourly',
+    ],
     { revalidate: CACHE_SECONDS },
 );
 

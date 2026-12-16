@@ -11,6 +11,7 @@
                 "STATUS_LIVE_AZURE_WRITER_ID",
                 "STATUS_LIVE_AZURE_CHECKPOINT_ID",
                 "GREDICE_LIVE_STORAGE",
+                "STATUS_DOMAIN_READ",
                 "GREDICE_LIVE_INGEST_MODE",
                 "GREDICE_LIVE_BUFFER_PREFIX",
                 "GREDICE_LIVE_DATABASE_URL",
@@ -20,6 +21,7 @@
             "passThroughEnv": [
                 "$TURBO_EXTENDS$",
                 "CRON_SECRET",
+                "STATUS_DOMAIN_SECRET",
                 "GREDICE_LIVE_BUFFER_REST_API_TOKEN",
                 "GREDICE_LIVE_BUFFER_REST_API_URL",
                 "GREDICE_LIVE_INGEST_DATABASE_URL"

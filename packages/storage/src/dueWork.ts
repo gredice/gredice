@@ -4,6 +4,7 @@ import { createUpstashRedisRequester } from './cache/upstashRedisRequester';
 
 export const dueWorkJobs = [
     'automations',
+    'live-domain',
     'order-confirmation-emails',
     'checkout-notifications',
     'delivery-lifecycle-emails',

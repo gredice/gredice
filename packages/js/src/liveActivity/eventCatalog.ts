@@ -1,4 +1,7 @@
-import type { LiveActivityCategory, LiveActivitySource } from './types';
+import type {
+    LiveActivityCategory,
+    LiveActivitySource,
+} from '../liveActivityTypes';
 
 type LiveEventDefinition = {
     source: LiveActivitySource;
