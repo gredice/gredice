@@ -80,7 +80,16 @@ Do not join partial billing days or extrapolate a few quiet hours as the require
 
 ## Public API read costs
 
-The public garden list reuses the featured-garden active-plant-count cache
+After hourly temporary-account cleanup, the API checks the versioned public
+garden ID index, cards and active-plant counts independently of the homepage
+featured list. Only a confirmed miss with both witnesses current loads that
+projection. Hits retain their expiry. Above 512 public gardens the warmup stops
+at the ID check. Cards over 480 KiB skip count hydration. Warmup failures leave
+cleanup successful. Validate with `publicGardenCache.node.spec.ts` and the API
+unit test `lib/cron/publicGardenWarmup.node.spec.ts`.
+
+When the versioned cache is paused, the public garden list reuses the
+featured-garden active-plant-count cache
 (45-minute TTL with jitter and the existing lifecycle invalidations). Only
 compact ID/count pairs are cached. Publication/deletion, member profiles and
 preview metadata are read from current rows; a stale count cache cannot restore
