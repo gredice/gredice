@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "publishedAt": {
+    "from": "2026-12-15T23:44:15Z",
+    "to": "2026-12-15T23:44:36Z"
+  },
+  "commit": "11605e68c9623ccc417e0a03aef3a6eb3cf26297",
+  "deployments": {
+    "garden": "4c7cjbVawsLZKp1nV1mGHmVNajkq",
+    "www": "AS6CFg9rT4wUKptQrJhc2oHtcUKc",
+    "api": "E6VDFfMtQje5AoFDJTucvSgWMjEz",
+    "news": "6Hu1Ve4vgApGp1GvjFsg2wEzz5oX"
+  },
+  "directory": {
+    "rowsBefore": 169,
+    "rowsAfter": 212,
+    "matchingSource": 43
+  },
+  "totalSunflowers": 5675,
+  "website": {
+    "detailPages": 43,
+    "galleryLinksWithPrice": 43
+  },
+  "garden": {
+    "scope": "Deployed Garden and public directory with a simulated account; every write was intercepted",
+    "viewports": [
+      "1280 x 860",
+      "390 x 844"
+    ],
+    "bought": [
+      {
+        "name": "WinterFox",
+        "sunflowers": 500
+      }
+    ],
+    "runtimeErrors": 0
+  },
+  "announcement": {
+    "id": 361,
+    "publishedAt": "2026-12-15T23:47:58.772Z",
+    "page": "https://www.gredice.com/novosti/sto-je-novo/2026-12-15-zimska-kolekcija-35-ukrasa-i-8-zivotinja",
+    "cover": "https://7ql7fvz1vzzo6adz.public.blob.vercel-storage.com/cms/pages/361/cover/zimska-kolekcija-editorial.png",
+    "coverSha256": "33d50d3cfe24e8e8ea8153e7e6c27812702b4fc461c30fce418e1489abec966f"
+  },
+  "correctedAnnouncement": 348,
+  "items": [
+    {
+      "id": 882,
+      "name": "WinterSled",
+      "label": "Drvene sanjke",
+      "sunflowers": 60,
+      "page": "https://www.gredice.com/blokovi/drvene-sanjke"
+    },
+    {
+      "id": 883,
+      "name": "WinterSnowHare",
+      "label": "Snježni zec",
+      "sunflowers": 60,
+      "page": "https://www.gredice.com/blokovi/snjezni-zec"
+    },
+    {
+      "id": 884,
+      "name": "WinterSnowFort",
+      "label": "Snježna utvrda",
+      "sunflowers": 80,
+      "page": "https://www.gredice.com/blokovi/snjezna-utvrda"
+    },
+    {
+      "id": 885,
+      "name": "WinterSkis",
+      "label": "Skije na stalku",
+      "sunflowers": 55,
+      "page": "https://www.gredice.com/blokovi/skije-na-stalku"
+    },
+    {
+      "id": 886,
+      "name": "WinterSnowballs",
+      "label": "Hrpa gruda",
+      "sunflowers": 35,
+      "page": "https://www.gredice.com/blokovi/hrpa-gruda"
+    },
+    {
+      "id": 887,
+      "name": "WinterHollyPot",
+      "label": "Božikovina u tegli",
+      "sunflowers": 45,
+      "page": "https://www.gredice.com/blokovi/bozikovina-u-tegli"
+    },
+    {
+      "id": 888,
+      "name": "WinterSnowdrops",
+      "label": "Visibabe",
+      "sunflowers": 35,
+      "page": "https://www.gredice.com/blokovi/visibabe"
+    },
+    {
+      "id": 889,
+      "name": "WinterColdFrame",
+      "label": "Zimsko klijalište",
+      "sunflowers": 80,
+      "page": "https://www.gredice.com/blokovi/zimsko-klijaliste"
+    },
+    {
+      "id": 890,
+      "name": "WinterBerryShrub",
+      "label": "Grm sa zimskim bobicama",
+      "sunflowers": 55,
+      "page": "https://www.gredice.com/blokovi/grm-sa-zimskim-bobicama"
+    },
+    {
+      "id": 891,
+      "name": "WinterWheelbarrow",
+      "label": "Vrtna kolica s grančicama",
+      "sunflowers": 120,
+      "page": "https://www.gredice.com/blokovi/vrtna-kolica-s-grancicama"
+    },
+    {
+      "id": 892,
+      "name": "WinterIceLantern",
+      "label": "Ledeni fenjer",
+      "sunflowers": 60,
+      "page": "https://www.gredice.com/blokovi/ledeni-fenjer"
+    },
+    {
+      "id": 893,
+      "name": "WinterSteppingStones",
+      "label": "Ledena staza",
+      "sunflowers": 50,
+      "page": "https://www.gredice.com/blokovi/ledena-staza"
+    },
+    {
+      "id": 894,
+      "name": "WinterSkates",
+      "label": "Klizaljke na panju",
+      "sunflowers": 50,
+      "page": "https://www.gredice.com/blokovi/klizaljke-na-panju"
+    },
+    {
+      "id": 895,
+      "name": "WinterIceSwan",
+      "label": "Ledeni labud",
+      "sunflowers": 80,
+      "page": "https://www.gredice.com/blokovi/ledeni-labud"
+    },
+    {
+      "id": 896,
+      "name": "WinterSnowBorder",
+      "label": "Snježni rubnjak",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/snjezni-rubnjak"
+    },
+    {
+      "id": 897,
+      "name": "WinterSnowBorderCurve",
+      "label": "Snježni rubnjak u zavoju",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/snjezni-rubnjak-u-zavoju"
+    },
+    {
+      "id": 898,
+      "name": "WinterFir",
+      "label": "Okićena jela u tegli",
+      "sunflowers": 70,
+      "page": "https://www.gredice.com/blokovi/okicena-jela-u-tegli"
+    },
+    {
+      "id": 899,
+      "name": "WinterWheat",
+      "label": "Božićna pšenica",
+      "sunflowers": 40,
+      "page": "https://www.gredice.com/blokovi/bozicna-psenica"
+    },
+    {
+      "id": 900,
+      "name": "WinterAdventWreath",
+      "label": "Adventski vijenac",
+      "sunflowers": 60,
+      "page": "https://www.gredice.com/blokovi/adventski-vijenac"
+    },
+    {
+      "id": 901,
+      "name": "WinterGate",
+      "label": "Zimska vrtna vrata",
+      "sunflowers": 20,
+      "page": "https://www.gredice.com/blokovi/zimska-vrtna-vrata"
+    },
+    {
+      "id": 902,
+      "name": "WinterLogReindeer",
+      "label": "Drveni sob",
+      "sunflowers": 80,
+      "page": "https://www.gredice.com/blokovi/drveni-sob"
+    },
+    {
+      "id": 903,
+      "name": "WinterFrituleStall",
+      "label": "Kućica s fritulama",
+      "sunflowers": 140,
+      "page": "https://www.gredice.com/blokovi/kucica-s-fritulama"
+    },
+    {
+      "id": 904,
+      "name": "WinterLicitarStand",
+      "label": "Stalak s licitarima",
+      "sunflowers": 70,
+      "page": "https://www.gredice.com/blokovi/stalak-s-licitarima"
+    },
+    {
+      "id": 905,
+      "name": "WinterCocoaTable",
+      "label": "Stol s vrućom čokoladom",
+      "sunflowers": 80,
+      "page": "https://www.gredice.com/blokovi/stol-s-vrucom-cokoladom"
+    },
+    {
+      "id": 906,
+      "name": "WinterMandarins",
+      "label": "Košara s mandarinama",
+      "sunflowers": 50,
+      "page": "https://www.gredice.com/blokovi/kosara-s-mandarinama"
+    },
+    {
+      "id": 907,
+      "name": "WinterPostbox",
+      "label": "Poštanski sandučić za pisma",
+      "sunflowers": 70,
+      "page": "https://www.gredice.com/blokovi/postanski-sanducic-za-pisma"
+    },
+    {
+      "id": 908,
+      "name": "WinterLakeIce",
+      "label": "Jezerski led",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/jezerski-led"
+    },
+    {
+      "id": 909,
+      "name": "WinterSledTrack",
+      "label": "Sanjkaška staza",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/sanjkaska-staza"
+    },
+    {
+      "id": 910,
+      "name": "WinterSledTrackCurve",
+      "label": "Zavoj za sanjke",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/zavoj-za-sanjke"
+    },
+    {
+      "id": 911,
+      "name": "WinterSledTrack_Angle",
+      "label": "Padina za sanjke",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/padina-za-sanjke"
+    },
+    {
+      "id": 912,
+      "name": "WinterSnowSteps",
+      "label": "Snježne stube",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/snjezne-stube"
+    },
+    {
+      "id": 913,
+      "name": "WinterIceBricks",
+      "label": "Ledene opeke",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/ledene-opeke"
+    },
+    {
+      "id": 914,
+      "name": "WinterCliff",
+      "label": "Snježna litica",
+      "sunflowers": 10,
+      "page": "https://www.gredice.com/blokovi/snjezna-litica"
+    },
+    {
+      "id": 915,
+      "name": "WinterMagicIce",
+      "label": "Čarobni led",
+      "sunflowers": 20,
+      "page": "https://www.gredice.com/blokovi/carobni-led"
+    },
+    {
+      "id": 916,
+      "name": "WinterHollowTree",
+      "label": "Stablo s dupljom",
+      "sunflowers": 120,
+      "page": "https://www.gredice.com/blokovi/stablo-s-dupljom"
+    },
+    {
+      "id": 917,
+      "name": "WinterFox",
+      "label": "Lisica",
+      "sunflowers": 500,
+      "page": "https://www.gredice.com/blokovi/lisica"
+    },
+    {
+      "id": 918,
+      "name": "WinterRobin",
+      "label": "Crvendać",
+      "sunflowers": 350,
+      "page": "https://www.gredice.com/blokovi/crvendac"
+    },
+    {
+      "id": 919,
+      "name": "WinterOwl",
+      "label": "Šumska sova",
+      "sunflowers": 500,
+      "page": "https://www.gredice.com/blokovi/sumska-sova"
+    },
+    {
+      "id": 920,
+      "name": "WinterRoeDeer",
+      "label": "Srna",
+      "sunflowers": 500,
+      "page": "https://www.gredice.com/blokovi/srna"
+    },
+    {
+      "id": 921,
+      "name": "WinterStoat",
+      "label": "Hermelin",
+      "sunflowers": 350,
+      "page": "https://www.gredice.com/blokovi/hermelin"
+    },
+    {
+      "id": 922,
+      "name": "WinterWoodpecker",
+      "label": "Veliki djetlić",
+      "sunflowers": 350,
+      "page": "https://www.gredice.com/blokovi/veliki-djetlic"
+    },
+    {
+      "id": 923,
+      "name": "WinterReindeer",
+      "label": "Sob",
+      "sunflowers": 850,
+      "page": "https://www.gredice.com/blokovi/sob"
+    },
+    {
+      "id": 924,
+      "name": "WinterPenguin",
+      "label": "Pingvin",
+      "sunflowers": 500,
+      "page": "https://www.gredice.com/blokovi/pingvin"
+    }
+  ]
+}
