@@ -447,17 +447,20 @@ style. It lives in `packages/game/src/modals/advent` (`WinterAdvent*`).
 
 ## Verify
 
-From the repository root, for a HUD change:
+During iteration, run the [focused checks](./QUALITY_SCORE.md#validation)
+for the affected HUD behavior. Validate the integrated change once from
+the repository root.
 
 ```sh
 pnpm lint --filter @gredice/game
-pnpm typecheck --filter @gredice/game
-pnpm --filter @gredice/game test
-pnpm --filter garden exec playwright test --project=chromium tests/<surface>.spec.tsx
+pnpm check:game
+pnpm run heavy --filter @gredice/game unit
+pnpm --filter garden test:component tests/<surface>.spec.tsx
 ```
 
-Block options changes also run
-`pnpm --filter garden exec playwright test --project=chromium-webgl-block-options`.
+Use `pnpm --filter @gredice/game test` for per-file isolation when checking
+shared state or test infrastructure. Block options changes also run
+`pnpm run heavy --filter garden exec playwright test --config playwright.ci-components.config.ts --project=chromium-webgl-block-options`.
 
 Raised-bed close-up changes run `tests/raised-bed-closeup-hud.spec.tsx`,
 which checks at phone, tablet and desktop sizes that no field or control

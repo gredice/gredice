@@ -37,8 +37,8 @@
         "generate:reduced-mulch": "tsx --import ./scripts/register-test-assets.mjs scripts/generate-reduced-mulch-pieces.ts",
         "lint": "biome check --write",
         "lint:migrate": "biome migrate --write",
-        "typecheck": "tsc --noEmit --pretty false",
-        "test": "tsx --import ./scripts/register-test-assets.mjs --test \"src/**/*.unit.ts\"",
+        "typecheck": "node ../../scripts/run-heavy-check.mjs exec tsc --noEmit --pretty false",
+        "test": "node ../../scripts/run-heavy-check.mjs exec tsx --import ./scripts/register-test-assets.mjs --test \"src/**/*.unit.ts\"",
         "unit": "node ../../scripts/run-unit-tests.mjs game"
     },
     "devDependencies": {

@@ -31,6 +31,8 @@ Gredice is a Next.js/Turborepo monorepo with apps, shared packages, docs, and as
 
 Run commands from the repo root. Start with the [focused checks](./QUALITY_SCORE.md#validation) for the change. For Game and API, use `pnpm --filter <workspace> unit <workspace-relative-test-files...>` during iteration. Group related files in one run and widen coverage when the change crosses boundaries. For docs-only edits, `git diff --check` is enough.
 
+For multi-agent work, let one agent run shared checks on the integrated changes. Use `pnpm check:game` for Game and its consumers. Root builds, tests and typechecks [wait across worktrees](./WORKSPACE.md#heavy-local-checks). For other large suites, prefix the pnpm arguments with `pnpm run heavy`, for example `pnpm run heavy --filter garden test:webgl`. Keep focused checks direct.
+
 If a check cannot run, state the skipped command and reason.
 
 ## GitHub issues
