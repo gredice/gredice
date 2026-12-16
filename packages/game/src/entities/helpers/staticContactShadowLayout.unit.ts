@@ -110,14 +110,14 @@ describe('static contact shadow layout', () => {
         });
     });
 
-    it('skips terrain, flat ground cover and moving actors', () => {
+    it('grounds a leaf pile but skips terrain, flat ground cover and moving actors', () => {
         const stacks = island(-2, 2);
         place(stacks, -1, 0, block('MulchWood'));
-        place(stacks, 0, 0, block('AutumnLeafPileMound'));
+        const pile = place(stacks, 0, 0, block('AutumnLeafPileMound'));
         place(stacks, 1, 0, block('Cow'));
         place(stacks, 0, 1, block('BeachTowelStriped'));
 
-        assert.deepEqual(resolve(stacks), []);
+        assert.equal(only(resolve(stacks)).blockId, pile?.id);
     });
 
     it('skips objects on water and on slopes', () => {

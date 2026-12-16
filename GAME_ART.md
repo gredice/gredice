@@ -67,6 +67,16 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   flowers by 1.2× to 1.4×, and shorten tall thin shapes.
 - No visible part is thinner than 0.03 units, which is 3 pixels at the default
   zoom. Structural timber is at least 0.12 thick.
+- Loose leaves and dry grass on props are the exception to the bevel and
+  thickness rules. They are single open faces with a double-sided material,
+  like the leaves and blades the game draws on trees and lawns: a folded leaf
+  of eight triangles, or a tapered blade that arches outward, dark at the root
+  and bright at the tip. Pile them over a closed inner mass and give them
+  normals that follow it, so a heap shades as one soft form. `Model.leaf` and
+  `Model.blade` in `assets/scripts/autumn_props.py` build both.
+- Props grow from or lie on the ground itself. Do not put a gravel island, a
+  leaf bed or any other base disc under plants, leaves, nuts or tools: it
+  reads as a coaster on a lawn and hides the tile the player chose.
 - Model the large detail: a plank gap, a lip, a cap. Paint the small detail:
   grain, blades, pebbles. See [Textures](#textures).
 - Check the silhouette at the far zoom of 75 and in all four rotations.
@@ -459,16 +469,16 @@ dull weathered metal such as the [watering can](#watering-can). Steel stays
 the role for bright tools and blades.
 
 Plate grey is the painted metal of the
-[raised bed number plate](#raised-bed-number-plate): a warm dark neutral at
-the dark end of the value range, so a cream number reads on it. It is warm
-because the plate mostly hangs on a shaded wall, where the shade veil turns
-a cool grey such as iron bright blue.
+[raised bed number plate](#raised-bed-number-plate) and the garden brazier: a
+warm dark neutral at the dark end of the value range, so a cream number or a
+bed of embers reads on it. It is warm because the plate mostly hangs on a
+shaded wall, where the shade veil turns a cool grey such as iron bright blue.
 
 Moss is softer and lighter than the canopy, so a moss cushion reads apart
 from leaves and lawn. End grain is the cut face of a round log, with nut
 caramel rings: paler than the timber roles, so it reads as fresh wood rather
 than orange, and saturated enough to stay warm under the shade veil, where
-cream turns lilac. Split firewood keeps the timber roles.
+cream turns lilac. The faces of split firewood mix light timber with it.
 
 ### Seasonal roles
 
@@ -492,7 +502,7 @@ albedo to author, and `AUTUMN_REMAP` and `SEASONAL_REMAP` in
 | Autumn | Textile rust | `#e45f3a` | 0.8 | Blanket stripes, patches, bunting |
 | Autumn | Cream (neutral) | `#f2e4c6` | 0.8 | Linen, paper, mushroom stems, ribbons |
 | Autumn | Enamel blue | `#3f8ff0` | 0.35 | The cool accent next to warm props: enamel, a work shirt |
-| Autumn | Iron (neutral) | `#8a95b5` | 0.4 | Dark metal: rake heads, pans, wheels, braziers |
+| Autumn | Iron (neutral) | `#8a95b5` | 0.4 | Dark metal: rake heads, pans, wheels |
 | Autumn | Lantern glow | `#f2b84a`, emissive `#ffb43a` | 0.5 | Lanterns, embers, pumpkin lanterns |
 | Halloween | Purple, lime | `#9a4ce0`, `#b4e22e` | 0.4, 0.45 | Halloween accents, beside the pumpkin roles |
 | Halloween | Ghost lilac (neutral) | `#e2d4f2` | 0.75 | Ghost sheet, cobweb |
@@ -622,7 +632,13 @@ Scene code owns these. Assets must not compensate for them.
   half the midday key, so tops sit at about 0.8 of their midday value.
 - Shadows are soft, tinted blue by the fill, and never black.
 - Every standing object has a soft contact shadow, including on the quality
-  tier without shadow maps.
+  tier without shadow maps. Give a group of small parts one small blob each,
+  so the ground between them stays bright.
+- Meadow grass (the `enableGardenMeadow` flag) keeps clear of a prop's
+  footprint. Set a wide, low or off-centre prop's shape in `meadowFootprints`
+  (`packages/game/src/entities/groundDecorations/meadowTiles.ts`), so blades
+  touch its edge without growing through it. Other props clear a circle of
+  0.18 units.
 - Every time of day stays light and colourful. Dawn, sunrise, morning,
   sunset, dusk and night are brighter versions of their mood, never dark,
   murky or grey. See [Time of day and seasons](#time-of-day-and-seasons).
@@ -2258,7 +2274,8 @@ edited by hand. How the artwork sits in the HUD is in [GAME_UI.md](./GAME_UI.md)
 - [ ] Shows three distinct values at midday. Checked at dawn, dusk, night
       and overcast, and stays light and colourful in each.
 - [ ] Seasonal colours come from the seasonal roles, not a muted palette.
-- [ ] Has a contact shadow.
+- [ ] Has a contact shadow, and stands on the ground without a base disc.
+- [ ] Looks right in the meadow and with the detail flags off.
 - [ ] Motion follows the timing rules, including reduced motion.
 - [ ] Crops are recognisable as their species.
 - [ ] Footprint, pivot and exported object names are unchanged.

@@ -4,16 +4,16 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/StackedFirewood.blend",
-    "bytes": 111808,
-    "sha256": "5cbb88b9f3eb6a2ef5e0bb75a58f30c3359bafd7b4fe1db17400602609b1ed6d"
+    "bytes": 129533,
+    "sha256": "846beb65db08b70d144f680fa8ab9dabe5586fd30b9409fbc0f827b7dff73b75"
   },
   "models": [
     {
       "name": "StackedFirewood",
       "path": "apps/garden/public/assets/models/StackedFirewood.glb",
-      "bytes": 63264,
-      "sha256": "e6eaf7f929c6ee11baeb48df25fe90e826e5a9db4fa11f43aabf43971656bc8f",
-      "url": "https://vrt.gredice.com/assets/models/StackedFirewood.glb?v=e6eaf7f929c6",
+      "bytes": 69276,
+      "sha256": "f2f42f32404688f158d3cce11056304adeb86578ceba519526cebb30328104d2",
+      "url": "https://vrt.gredice.com/assets/models/StackedFirewood.glb?v=f2f42f324046",
       "triangles": 1704,
       "trianglesByMesh": {
         "StackedFirewood_Timber": 1704
@@ -49,53 +49,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/StackedFirewood.webp",
-          "bytes": 14380,
-          "sha256": "f70a4fe32a185aa2f4b72a556a3ff73eaf8d7e1e603ba7d584af32ed048b914c"
+          "bytes": 14398,
+          "sha256": "132227275e2e80583d8a094e212f994dd4d7afbca1c36bd07ec4a82802902d39"
         },
         {
           "path": "apps/www/public/assets/blocks/StackedFirewood_1.webp",
-          "bytes": 14380,
-          "sha256": "f70a4fe32a185aa2f4b72a556a3ff73eaf8d7e1e603ba7d584af32ed048b914c"
+          "bytes": 14398,
+          "sha256": "132227275e2e80583d8a094e212f994dd4d7afbca1c36bd07ec4a82802902d39"
         },
         {
           "path": "apps/www/public/assets/blocks/StackedFirewood_2.webp",
-          "bytes": 13948,
-          "sha256": "cf6b3f6334513dc01f7febfa8bafcac93b059f06ad6fc0649984873a0617a635"
+          "bytes": 13702,
+          "sha256": "d9ea773ecead641f5498934a51e2235b5106226b0fa43bf0f6bc1da5eae39fbf"
         },
         {
           "path": "apps/www/public/assets/blocks/StackedFirewood_3.webp",
-          "bytes": 14340,
-          "sha256": "0ab9c235272efec1b3a64b80c3465c5fff63eeba95e1efc5956391135a8089c8"
+          "bytes": 13894,
+          "sha256": "65c6924320a6923d5cbb7f909f0e7d86d175769bb9993605b71dd82a81d0ffe2"
         },
         {
           "path": "apps/www/public/assets/blocks/StackedFirewood_4.webp",
-          "bytes": 13862,
-          "sha256": "b044b022dcc50803c0e44643523515331dd1fd8bd974705da86c3aff69af1820"
+          "bytes": 14566,
+          "sha256": "efe8c6ac6f4b8ad3ebe57c331f328a1495e39ef4c0e5a587861ce9a1fa0ebc3e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/StackedFirewood.webp",
-          "bytes": 3998,
-          "sha256": "5e8c30495e07e87fcb3bb1d1a3da33f7470772e9292b21ecf452fa1729340fd6"
+          "bytes": 5696,
+          "sha256": "8ac97051d7f24e66b52564b1d94f9b20dd607388d832a2efde42be654f912cf4"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/StackedFirewood_1.webp",
-          "bytes": 3998,
-          "sha256": "5e8c30495e07e87fcb3bb1d1a3da33f7470772e9292b21ecf452fa1729340fd6"
+          "bytes": 5696,
+          "sha256": "8ac97051d7f24e66b52564b1d94f9b20dd607388d832a2efde42be654f912cf4"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/StackedFirewood_2.webp",
-          "bytes": 3884,
-          "sha256": "6977263146f4034393ba0c56b172873ee680f1634097758f7e24f6752ace0e89"
+          "bytes": 5664,
+          "sha256": "0a02714e4a09a3cbeca0d968e663bf3b3bd90bba19353680e6cf326f7cd5ede6"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/StackedFirewood_3.webp",
-          "bytes": 3942,
-          "sha256": "baf32e4ab164188cae67091a1066345b0d71ba5652c74d6f78264ed9f2af777c"
+          "bytes": 6038,
+          "sha256": "90383bc5ac0d1e3e5065f593cd8b4461ec7b19018df754615e6f336b14a65e08"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/StackedFirewood_4.webp",
-          "bytes": 3726,
-          "sha256": "992b579d53ccbb8b45e7095f9fa3279d1ca30704e8afbaa62c835e499fb0296c"
+          "bytes": 5236,
+          "sha256": "dd8fc087b32f708897e5ac6a3120ce422dca4b8364861bee3cb6c8c0ce4de5d3"
         }
       ]
     }

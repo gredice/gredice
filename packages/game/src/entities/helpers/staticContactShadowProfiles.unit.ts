@@ -90,12 +90,36 @@ describe('static contact shadow profiles', () => {
             'Block_Grass_Angle',
             'MulchWood',
             'StoneWalkway',
-            'AutumnLeafPileCrescent',
-            'WoodlandAcorns',
+            'BeachTowelStriped',
             'Cow',
             'BeachBall',
         ]) {
             assert.equal(getStaticContactShadowProfile(name), null, name);
+        }
+    });
+
+    it('grounds the autumn props and shades only the parts that touch', () => {
+        for (const [name, parts] of Object.entries({
+            AutumnGrassTuft: 1,
+            AutumnLeafPileMound: 1,
+            AutumnLeafPileCrescent: 3,
+            WoodlandAcorns: 3,
+            WoodlandConkers: 5,
+        })) {
+            const profile = getMeasuredStaticContactShadowProfile(name) ?? [];
+            assert.equal(profile.length, parts, name);
+            for (const part of profile)
+                assert.ok(resolveStaticContactShadowSpread(part) > 0, name);
+            if (name === 'AutumnGrassTuft')
+                assert.ok((profile[0].strength ?? 1) < 0.6);
+            if (parts === 1) continue;
+            // The middle of the group lies in the open.
+            for (const part of profile)
+                assert.ok(
+                    Math.hypot(part.offsetX ?? 0, part.offsetZ ?? 0) >
+                        Math.max(part.halfWidth, part.halfDepth),
+                    name,
+                );
         }
     });
 

@@ -53,6 +53,15 @@ describe('Autumn grass release', () => {
             );
         }
     });
+    it('pins wind roots to the ground and selects inside the clump', () => {
+        assert.equal(autumnGrassWind.rootHeight, 0);
+        for (const [, y] of autumnGrassWind.roots) {
+            assert.equal(y, autumnGrassWind.rootHeight);
+        }
+        for (const name of autumnGrassNames) {
+            assert.deepEqual(autumnGrassSelectionAnchors[name], [0, 0.1, 0]);
+        }
+    });
     it('keeps each grass cluster placeable on supports, but never supports another block', () => {
         assert.equal(new Set(autumnGrasses.map((item) => item.name)).size, 2);
         const blocks = getLocalSandboxBlockData();
@@ -133,8 +142,8 @@ describe('Autumn grass release', () => {
             const document = JSON.parse(
                 bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),
             );
-            assert.equal(document.meshes.length, 2);
-            assert.equal(document.materials.length, 2);
+            assert.equal(document.meshes.length, 1);
+            assert.equal(document.materials.length, 1);
             assert.equal(document.textures, undefined);
             assert.equal(document.animations, undefined);
             assert.ok(lazyGameAssetNames.includes(asset));
@@ -189,24 +198,14 @@ describe('Autumn grass release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, asset === 'AutumnGrassTuft' ? 1732 : 2932);
+            assert.equal(triangles, asset === 'AutumnGrassTuft' ? 1295 : 2027);
             assert.ok(bytes.length < 250_000);
-            for (const material of document.materials) {
-                assert.equal(material.pbrMetallicRoughness.metallicFactor, 0);
-                // GAME_ART bands (float32 factors): dry grass is the matte hay
-                // role, the gravel island the satin stone role.
-                const [low, high] =
-                    material.name === 'Material.AutumnGrasses.Blades'
-                        ? [0.75, 0.85]
-                        : [0.5, 0.6];
-                assert.ok(
-                    material.pbrMetallicRoughness.roughnessFactor >=
-                        low - 1e-6 &&
-                        material.pbrMetallicRoughness.roughnessFactor <=
-                            high + 1e-6,
-                );
-                assert.equal(material.emissiveFactor, undefined);
-            }
+            const [material] = document.materials;
+            assert.equal(material.pbrMetallicRoughness.metallicFactor, 0);
+            assert.equal(material.name, 'Material.AutumnGrasses.Blades');
+            const roughness = material.pbrMetallicRoughness.roughnessFactor;
+            assert.ok(roughness >= 0.75 - 1e-6 && roughness <= 0.85 + 1e-6);
+            assert.equal(material.emissiveFactor, undefined);
             for (const item of autumnGrasses.filter(
                 (item) => item.name === asset,
             )) {
@@ -232,7 +231,7 @@ describe('Autumn grass release', () => {
                     );
                     assert.ok(
                         ray.intersectObject(gltf.scene, true).length > 0,
-                        'The static gravel selection point must remain selectable from the default camera after rotation',
+                        'The static foliage selection point must remain selectable from the default camera after rotation',
                     );
                     const width = rotation % 2 ? hitbox.depth : hitbox.width;
                     const depth = rotation % 2 ? hitbox.width : hitbox.depth;

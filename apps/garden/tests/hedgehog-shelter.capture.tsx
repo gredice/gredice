@@ -52,7 +52,7 @@ async function checkShelter(
         );
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
-        expect(item.height).toBeGreaterThan(0.47);
+        expect(item.height).toBeGreaterThan(0.45);
         expect(item.height).toBeLessThanOrEqual(0.49);
         expect(item.width).toBeLessThanOrEqual(0.9);
         expect(item.depth).toBeLessThanOrEqual(0.9);

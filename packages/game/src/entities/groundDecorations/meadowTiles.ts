@@ -8,6 +8,7 @@ import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
 import { chunkInstanceKey } from '../chunkedMeshGeometry';
 import { isMulchBlockName } from '../raisedBed/mulchPatchGeometry';
 import {
+    mod4,
     resolveTerrainColumn,
     sideOffsets,
     type TerrainColumnBlock,
@@ -18,11 +19,48 @@ import type { TerrainVergePlacement } from '../terrainRim/terrainVergePlacements
 import { isWaterBlockName } from '../waterBlockNames';
 import { resolveGroundDecorationSurface } from './groundDecorationConfig';
 
+type MeadowFootprint = Readonly<
+    {
+        offsetX?: number;
+        offsetZ?: number;
+    } & ({ radius: number } | { halfWidth: number; halfDepth: number })
+>;
+
+// Keep grass clear of overhanging parts too, even where the shadow core
+// only covers the feet. Offsets and half sizes are in the prop's local frame.
+const meadowFootprints = new Map<string, MeadowFootprint>([
+    ['StackedFirewood', { halfWidth: 0.39, halfDepth: 0.37 }],
+    ['SeedDryingRack', { halfWidth: 0.43, halfDepth: 0.31 }],
+    ['BirdFeeder', { radius: 0.33 }],
+    ['HedgehogShelter', { halfWidth: 0.42, halfDepth: 0.4, offsetZ: -0.03 }],
+    ['GardenBrazier', { radius: 0.4 }],
+    ['AutumnLeafPileMound', { radius: 0.36 }],
+    [
+        'AutumnLeafPileCrescent',
+        { halfWidth: 0.29, halfDepth: 0.41, offsetX: 0.12 },
+    ],
+    ['LeafRake', { radius: 0.34, offsetZ: 0.09 }],
+    ['AutumnGrassTuft', { radius: 0.14 }],
+    ['AutumnSeedHeads', { radius: 0.16 }],
+    ['WoodlandAcorns', { radius: 0.34, offsetX: 0.04 }],
+    ['WoodlandConkers', { radius: 0.36, offsetX: 0.04 }],
+]);
+const stem = { radius: 0.1 };
+const bush = { radius: 0.32 };
+const defaultProp = { radius: 0.18 };
+
+function defaultFootprint(name?: string) {
+    if (!name) return undefined;
+    if (name === 'Tree' || name === 'Sunflower') return stem;
+    return name === 'Bush' ? bush : defaultProp;
+}
+
 export type MeadowTile = {
     x: number;
     z: number;
     top: TerrainColumnBlock;
-    radius: number;
+    footprint?: MeadowFootprint;
+    propRotation: number;
     edges: number;
     lifted: boolean;
     vergeOnly: boolean;
@@ -81,14 +119,8 @@ export function meadowChunks(
             )
         )
             continue;
-        const prop = above[0]?.name;
-        const radius = !prop
-            ? 0
-            : prop === 'Tree' || prop === 'Sunflower'
-              ? 0.1
-              : prop === 'Bush'
-                ? 0.32
-                : 0.18;
+        const prop = above[0];
+        const footprint = prop && meadowFootprints.get(prop.name);
         const lifted = Boolean(
             findActiveDragPreviewTargetOffset(targets, {
                 blockId: top.block.id,
@@ -100,7 +132,8 @@ export function meadowChunks(
             x,
             z,
             top,
-            radius,
+            footprint: footprint ?? defaultFootprint(prop?.name),
+            propRotation: footprint ? mod4(prop.rotation) : 0,
             lifted,
             edges: 0,
             verges: [],
@@ -147,7 +180,9 @@ export function sameMeadowTiles(left: MeadowTile[], right: MeadowTile[]) {
                 a.x === b.x &&
                 a.z === b.z &&
                 a.edges === b.edges &&
-                a.radius === b.radius &&
+                // Footprints are shared constants, independent of server objects.
+                a.footprint === b.footprint &&
+                a.propRotation === b.propRotation &&
                 a.vergeOnly === b.vergeOnly &&
                 a.verges.length === b.verges.length &&
                 a.verges.every((v, j) => {

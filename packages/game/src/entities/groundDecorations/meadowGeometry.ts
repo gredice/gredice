@@ -87,13 +87,30 @@ function tuftGeometry() {
     return geometry;
 }
 
-function clearance({ edges, radius }: MeadowTile, x: number, z: number) {
+function propDistance(
+    { footprint, propRotation }: MeadowTile,
+    x: number,
+    z: number,
+) {
+    if (!footprint) return 1;
+    if (propRotation) [x, z] = rotateQuarter([x, z], -propRotation);
+    x -= footprint.offsetX ?? 0;
+    z -= footprint.offsetZ ?? 0;
+    if ('radius' in footprint)
+        return Math.sqrt(x * x + z * z) - footprint.radius;
+    const dx = Math.max(0, Math.abs(x) - footprint.halfWidth);
+    const dz = Math.max(0, Math.abs(z) - footprint.halfDepth);
+    return Math.sqrt(dx * dx + dz * dz);
+}
+
+function clearance(tile: MeadowTile, x: number, z: number) {
+    const { edges } = tile;
     const distance = Math.min(
         edges & 1 ? 0.5 - x : 1,
         edges & 2 ? 0.5 + z : 1,
         edges & 4 ? 0.5 + x : 1,
         edges & 8 ? 0.5 - z : 1,
-        radius ? Math.sqrt(x * x + z * z) - radius : 1,
+        propDistance(tile, x, z),
     );
     return MathUtils.clamp((distance - 0.031) * 7.26, 0, 1);
 }

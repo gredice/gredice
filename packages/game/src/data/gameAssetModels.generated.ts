@@ -4,7 +4,7 @@
 export const gameAssetModels = {
     Hedgehog: { url: '/assets/models/Hedgehog.glb?v=39f2a7ec00ac' },
     HedgehogShelter: {
-        url: '/assets/models/HedgehogShelter.glb?v=46c7d04b83c1',
+        url: '/assets/models/HedgehogShelter.glb?v=0a1fe9e82a32',
     },
     FriendlyGhost: { url: '/assets/models/FriendlyGhost.glb?v=d56c6521ed7b' },
     SupportedCobweb: {
@@ -16,7 +16,7 @@ export const gameAssetModels = {
     PumpkinLanternWink: {
         url: '/assets/models/PumpkinLanternWink.glb?v=f1ccddfd35e6',
     },
-    BirdFeeder: { url: '/assets/models/BirdFeeder.glb?v=367351b404d3' },
+    BirdFeeder: { url: '/assets/models/BirdFeeder.glb?v=6ed371ee77a8' },
     SeasonalMaple: { url: '/assets/models/SeasonalMaple.glb?v=6f76ef8a1aae' },
     AutumnWreathPost: {
         url: '/assets/models/AutumnWreathPost.glb?v=1a54ebb4017b',
@@ -25,23 +25,23 @@ export const gameAssetModels = {
     AutumnFenceGate: {
         url: '/assets/models/AutumnFenceGate.glb?v=42a7a3d22b3e',
     },
-    WoodlandAcorns: { url: '/assets/models/WoodlandAcorns.glb?v=c14ae09b7867' },
+    WoodlandAcorns: { url: '/assets/models/WoodlandAcorns.glb?v=1e4da357e4d6' },
     WoodlandConkers: {
-        url: '/assets/models/WoodlandConkers.glb?v=603818a16166',
+        url: '/assets/models/WoodlandConkers.glb?v=25299667190f',
     },
     WoodlandMushroomBasket: {
         url: '/assets/models/WoodlandMushroomBasket.glb?v=9292e124e9f2',
     },
-    SeedDryingRack: { url: '/assets/models/SeedDryingRack.glb?v=8aae2f281282' },
+    SeedDryingRack: { url: '/assets/models/SeedDryingRack.glb?v=766790938604' },
     AutumnGrassTuft: {
-        url: '/assets/models/AutumnGrassTuft.glb?v=bcab3aaee9da',
+        url: '/assets/models/AutumnGrassTuft.glb?v=24e72f757d8c',
     },
     AutumnSeedHeads: {
-        url: '/assets/models/AutumnSeedHeads.glb?v=262662c3fe8b',
+        url: '/assets/models/AutumnSeedHeads.glb?v=9cc9a267eecf',
     },
-    GardenBrazier: { url: '/assets/models/GardenBrazier.glb?v=76b54faf0aa7' },
+    GardenBrazier: { url: '/assets/models/GardenBrazier.glb?v=2a1dc9cf360d' },
     StackedFirewood: {
-        url: '/assets/models/StackedFirewood.glb?v=e6eaf7f929c6',
+        url: '/assets/models/StackedFirewood.glb?v=f2f42f324046',
     },
     ChestnutRoastingCart: {
         url: '/assets/models/ChestnutRoastingCart.glb?v=2ffb284425e1',
@@ -50,12 +50,12 @@ export const gameAssetModels = {
     AutumnBlanketBench: {
         url: '/assets/models/AutumnBlanketBench.glb?v=3dccc7577a52',
     },
-    LeafRake: { url: '/assets/models/LeafRake.glb?v=e31c988238e0' },
+    LeafRake: { url: '/assets/models/LeafRake.glb?v=72b9b39385f8' },
     AutumnLeafPileMound: {
-        url: '/assets/models/AutumnLeafPileMound.glb?v=02cd0fcbdd26',
+        url: '/assets/models/AutumnLeafPileMound.glb?v=517486e874fc',
     },
     AutumnLeafPileCrescent: {
-        url: '/assets/models/AutumnLeafPileCrescent.glb?v=efbdb61d1cff',
+        url: '/assets/models/AutumnLeafPileCrescent.glb?v=7da44947f79a',
     },
     FallenLog: { url: '/assets/models/FallenLog.glb?v=19a362ca265a' },
     WoodlandMushrooms: {

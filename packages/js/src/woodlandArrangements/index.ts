@@ -57,7 +57,8 @@ export const woodlandObservationAnchors = {
 } satisfies Record<(typeof variants)[number]['name'], [number, number, number]>;
 /** Stable real-geometry picking points, independent of future observation UI. */
 export const woodlandSelectionAnchors = {
-    WoodlandAcorns: [0, 0.027, 0],
-    WoodlandConkers: [0, 0.027, 0],
+    // The middle of the standing acorn and of the largest conker.
+    WoodlandAcorns: [-0.105, 0.11, -0.131],
+    WoodlandConkers: [-0.2, 0.098, -0.14],
     WoodlandMushroomBasket: [0, 0.62, 0],
 } satisfies Record<(typeof variants)[number]['name'], [number, number, number]>;

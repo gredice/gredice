@@ -463,8 +463,9 @@ seed; source removal clears its instance-owned ember intensity. Cached GLTF
 materials and geometry are never changed.
 
 One scene pool admits visible sources in stable seeded order: low/constrained
-2, medium/custom 4, high 6. Each active source uses three tiny opaque emissive
-cones. Brazier charcoal reuses its owned material; the closed cart's cones stay
+2, medium/custom 4, high 6. Each active source uses three small opaque
+rounded flames, yellow at the foot and orange at the tip, that take no scene
+light. Brazier charcoal reuses its owned material; the closed cart's flames stay
 inside the firebox below the pan and test depth normally. There are **zero new
 physical lights**, so the shared garden light/shadow budget is unchanged. The
 cart has no authored smoke outlet: this layer does not emit smoke through its
@@ -529,6 +530,9 @@ only `WarmProps` at fixed time 12:
 | medium | 4 / 8 | 54 → 56 | 16,162 → 16,298 | 18 / 73 / 2 |
 | high | 6 / 12 | 54 → 56 | 16,280 → 16,484 | 18 / 73 / 2 |
 
+The rounded flame has 48 triangles since 2026-12-16, so the effect now adds 288,
+592 and 888 triangles on low, medium and high. The draw counts are unchanged.
+
 Seven browser cases cover deterministic remounts and frozen clock changes,
 rotation and elevated placement, geometry selection, frozen summer/autumn/winter,
 low/high and reduced motion, light/heavy rain and snow, all three cost tiers,
@@ -544,9 +548,9 @@ shader: no per-prop frame callback, timer, React frame state or domain write.
 Frozen animation seconds reproduce the same pose independently of the calendar
 and frame history. The supported roles are:
 
-- `AutumnGrassTuft` / `AutumnSeedHeads`: foliage bends above the authored
-  0.033-tile root height; gravel and selection anchors stay fixed. Maximum travel
-  is the authored 0.04 tiles.
+- `AutumnGrassTuft` / `AutumnSeedHeads`: blades and seed stems bend from the
+  ground up; roots and selection anchors stay fixed. Maximum travel is the
+  authored 0.04 tiles.
 - `AutumnWreathPost` / `AutumnGarland`: foliage weights fade to zero at the
   authored sway roots, with a 0.025-tile cap. Supports and cord stay fixed.
 - `GardenScarecrow`: only the loose scarf-tail island of the authored `Patch`

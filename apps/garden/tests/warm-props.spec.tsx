@@ -100,9 +100,9 @@ snapshotTest(
 );
 
 for (const [tier, capacity, draws, triangles] of [
-    ['low', 2, 1, 60],
-    ['medium', 4, 2, 136],
-    ['high', 6, 2, 216],
+    ['low', 2, 1, 288],
+    ['medium', 4, 2, 592],
+    ['high', 6, 2, 888],
 ] as const) {
     test(`combined autumn layers keep ${tier} effect cost bounded`, async ({
         mount,

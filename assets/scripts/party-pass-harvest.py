@@ -27,6 +27,11 @@ What changes:
   rebuilt parts show one clean colour instead of sampled shading. Timber uses
   the same three roles in every season.
 
+Four of them were redesigned on 2026-12-16 and are built from scratch by
+`autumn_props.py`, in role colours: the acorns and conkers (no leaf disc,
+large nuts with their leaves), the hedgehog shelter and the garden brazier
+(`REDESIGNED`). Their meshes no longer keep vertex groups.
+
 What does not change:
 
 - Object, mesh and material names, origins, parents, effect anchors,
@@ -58,11 +63,12 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector, kdtree
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import autumn_props  # noqa: E402
 import party_style  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -132,17 +138,6 @@ COLOUR_OVERRIDES = {
 }
 
 
-def bowl_rim(_name, centre, _normal):
-    """The brazier bowl is iron; its rolled rim is the lighter steel."""
-    radius = math.hypot(centre.x, centre.y)
-    return "steel" if centre.z > 0.445 and radius > 0.29 else "iron"
-
-
-def conker_hilum(_name, centre, _normal):
-    """One conker colour with the pale hilum on top, not shaded bands."""
-    return "cream" if centre.z > 0.188 else "conker"
-
-
 def basket_cap(_name, _centre, normal):
     """Basket mushroom caps: brown on top, cream gills underneath.
 
@@ -191,13 +186,6 @@ PART_ROLES = {
         ("Smile*", "ink_violet"),
     ],
     "SupportedCobweb": [("Arc*", "ghost_lilac"), ("Spoke*", "ghost_lilac")],
-    "GardenBrazier": [
-        ("SteelBowl", bowl_rim),
-        ("Handle*", "steel"),
-        ("Leg*", "iron"),
-        ("Foot*", "iron"),
-        ("CharredBillet*", "conker"),
-    ],
     "FriendlyGhost": [
         ("Foot*", "timber_deep"),
         ("Pole", "timber_dark"),
@@ -208,26 +196,6 @@ PART_ROLES = {
         ("Post", "timber_dark"),
         ("TopBeam", "timber_light"),
     ],
-    "HedgehogShelter": [
-        ("ArchedRoof", "timber_light"),
-        ("Side*", "timber_dark"),
-        ("Back", "timber_deep"),
-        ("Bedding", "hay"),
-    ],
-    # Leaf beds take the gold leaf colour: leaf_pile is too close to the
-    # nuts and conkers lying on it to keep them readable.
-    "WoodlandAcorns": [
-        ("LeafBed", "autumn_gold"),
-        ("Acorn*Nut", "nut_caramel"),
-        # Conker brown: on acorn_cap the small caps read as muted tan.
-        ("Acorn*Cap", "conker"),
-        ("Acorn*Stem", "trunk"),
-    ],
-    "WoodlandConkers": [
-        ("LeafBed", "autumn_gold"),
-        ("Conker*", conker_hilum),
-        ("OpenHusk*", "crop_leaf_light"),
-    ],
     "WoodlandMushroomBasket": [
         ("BasketBand*", "hay"),
         ("BasketHandle*", "hay_shade"),
@@ -237,6 +205,10 @@ PART_ROLES = {
     ],
     "WoodlandMushrooms": [("Stem_*", "cream"), ("Cap_*", woodland_cap)],
 }
+
+# Built from scratch in autumn_props.py, in role colours: these keep their
+# vertex colours as built, and only take the glow below.
+REDESIGNED = {"WoodlandAcorns", "WoodlandConkers", "GardenBrazier", "HedgehogShelter"}
 
 # Glowing materials take the emissive colour of their glow role.
 EMISSIVE_ROLES = {
@@ -282,7 +254,7 @@ def recolour(asset):
             emissive = party_style.hex_to_linear(party_style.SEASONAL_EMISSIVE[glow])
             shader.inputs["Emission Color"].default_value = (*emissive, 1.0)
     for obj in bpy.data.objects:
-        if obj.type == "MESH":
+        if obj.type == "MESH" and asset not in REDESIGNED:
             recolour_vertices(obj, asset, kept)
     if kept:
         print(f"  kept as authored: {sorted(kept)}")
@@ -1636,69 +1608,22 @@ def lathe(bm, x, y, profile, sides, corner=0.0, smooth=0, offset=None, steps=1):
     return revolve(bm, points, sides, origin=(x, y, 0.0), offset=offset)
 
 
-def leaf_bed(rebuilder):
-    part = rebuilder.find("LeafBed")
-    rebuilder.remove(part)
-    faces = lathe(
-        rebuilder.out, 0, 0,
-        [(0, 0), (0.31, 0), (0.39, 0.012), (0.34, 0.027), (0, 0.031)],
-        32, corner=0.02,
-    )
-    rebuilder.paint(faces, part)
-
-
-ACORNS = [(-0.16, -0.11, 0.10), (0.12, -0.12, 0.115), (0, 0.13, 0.13)]
-CONKERS = [(-0.17, -0.12, 0.105), (0.11, -0.15, 0.12), (-0.02, 0.13, 0.13), (0.20, 0.09, 0.08)]
 BASKET_SIDES = 24
 BASKET_MUSHROOMS = [(-0.13, -0.10, 0.34, 0.115), (0.13, -0.09, 0.38, 0.12), (0, 0.13, 0.43, 0.13)]
 
 
 def restyle_acorns():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandAcorns_Arrangement"])
-    leaf_bed(rebuilder)
-    for index, (x, y, r) in enumerate(ACORNS):
-        nut = rebuilder.find(f"Acorn{index}Nut")
-        cap = rebuilder.find(f"Acorn{index}Cap")
-        rebuilder.remove(nut + cap)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, 0.03), (r * 0.6, 0.045), (r, 0.12), (r * 0.95, 0.21), (0, 0.22)],
-            20, smooth=9,
-        )
-        rebuilder.paint(faces, nut)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, 0.20), (r * 1.08, 0.20), (r * 1.12, 0.235), (r * 0.60, 0.275), (0, 0.285)],
-            20, corner=0.018,
-        )
-        rebuilder.paint(faces, cap)
-        rebuilder.retube(rebuilder.find(f"Acorn{index}Stem"), min_radius=0.018, sides=8, caps=("flat", "round"))
-    rebuilder.finish()
-    set_roughness("Material.Woodland.Arrangement", SATIN)
+    autumn_props.build_woodland_acorns(
+        bpy.data.objects["WoodlandAcorns_Arrangement"],
+        bpy.data.materials["Material.Woodland.Arrangement"],
+    )
 
 
 def restyle_conkers():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandConkers_Arrangement"])
-    leaf_bed(rebuilder)
-    for index, (x, y, r) in enumerate(CONKERS):
-        part = rebuilder.find(f"Conker{index}")
-        rebuilder.remove(part)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, 0.03), (r * 0.72, 0.045), (r, 0.10), (r * 0.8, 0.19), (r * 0.40, 0.22), (0, 0.223)],
-            22, smooth=10,
-        )
-        rebuilder.paint(faces, part)
-    # The open husks were single flat wedges; they become chunky wedges.
-    for index, x in enumerate((-0.21, 0.23)):
-        part = rebuilder.find(f"OpenHusk{index}")
-        outline = [(x - 0.075, 0.18, 0.025), (x + 0.075, 0.18, 0.025), (x + 0.07, 0.28, 0.04), (x, 0.28, 0.17), (x - 0.07, 0.28, 0.04)]
-        normal = (Vector(outline[1]) - Vector(outline[0])).cross(Vector(outline[3]) - Vector(outline[0])).normalized()
-        rebuilder.remove(part)
-        faces = prism(rebuilder.out, outline, normal, -0.016, 0.016, 0.012, segments=2)
-        rebuilder.paint(faces, part)
-    rebuilder.finish()
-    set_roughness("Material.Woodland.Arrangement", SATIN)
+    autumn_props.build_woodland_conkers(
+        bpy.data.objects["WoodlandConkers_Arrangement"],
+        bpy.data.materials["Material.Woodland.Arrangement"],
+    )
 
 
 def restyle_mushroom_basket():
@@ -1893,33 +1818,12 @@ def restyle_cobweb():
 
 # ------------------------------------------------------------------- brazier
 def restyle_brazier():
-    metal = Rebuilder(bpy.data.objects["GardenBrazier_Metal"])
-    bowl = metal.find("SteelBowl")
-    metal.remove(bowl)
-    faces = lathe(
-        metal.out, 0, 0,
-        [(0, 0.22), (0.15, 0.22), (0.28, 0.31), (0.34, 0.45), (0.34, 0.485), (0.30, 0.485), (0.265, 0.335), (0, 0.305)],
-        32, corner=0.02,
+    autumn_props.build_garden_brazier(
+        bpy.data.objects["GardenBrazier_Metal"],
+        bpy.data.materials["Material.GardenBrazier.Metal"],
+        bpy.data.objects["GardenBrazier_Embers"],
+        bpy.data.materials["Material.GardenBrazier.Embers"],
     )
-    metal.paint(faces, bowl)
-    metal.rebox(metal.find("Leg*"), thicken=1.3, thin=0.07)
-    metal.rebox(metal.find("Foot*"))
-    for side in (-1, 1):
-        handle = metal.find(f"Handle{side}_*")
-        metal.remove(handle)
-        points = [
-            Vector((side * (0.377 + 0.045 * math.cos(math.tau * i / 16)), 0, 0.412 + 0.045 * math.sin(math.tau * i / 16)))
-            for i in range(16)
-        ]
-        faces = sweep(metal.out, points, 0.016, sides=8, closed=True)
-        metal.paint(faces, handle)
-    metal.finish()
-    embers = Rebuilder(bpy.data.objects["GardenBrazier_Embers"])
-    embers.rebox(embers.parts, radius=0.022, segments=2)
-    embers.finish()
-    set_roughness("Material.GardenBrazier.Metal", STEEL)
-    # Charred billets are wood, so satin.
-    set_roughness("Material.GardenBrazier.Embers", SATIN)
 
 
 # ---------------------------------------------------------------------- cart
@@ -1976,21 +1880,10 @@ def restyle_cart():
 
 
 def restyle_shelter():
-    rebuilder = Rebuilder(bpy.data.objects["HedgehogShelter_Arrangement"])
-    roof = rebuilder.find("ArchedRoof")
-    rebuilder.remove(roof)
-    steps = 16
-    outline = [(0.4 * math.cos(math.pi * i / steps), 0, 0.18 + 0.3 * math.sin(math.pi * i / steps)) for i in range(steps + 1)]
-    outline += [(0.32 * math.cos(math.pi * i / steps), 0, 0.18 + 0.22 * math.sin(math.pi * i / steps)) for i in range(steps, -1, -1)]
-    faces = prism(rebuilder.out, outline, Vector((0, 1, 0)), -0.37, 0.37, 0.025, segments=2)
-    rebuilder.paint(faces, roof)
-    rebuilder.rebox(rebuilder.find("Side*", "Back"))
-    bedding = rebuilder.find("Bedding")
-    rebuilder.remove(bedding)
-    faces = lathe(rebuilder.out, 0, 0, [(0, 0.004), (0.25, 0.004), (0.27, 0.018), (0, 0.026)], 24, corner=0.01)
-    rebuilder.paint(faces, bedding)
-    rebuilder.finish()
-    set_roughness("Material.HedgehogShelter.Palette", SATIN)
+    autumn_props.build_hedgehog_shelter(
+        bpy.data.objects["HedgehogShelter_Arrangement"],
+        bpy.data.materials["Material.HedgehogShelter.Palette"],
+    )
 
 
 # ----------------------------------------------------------------- scarecrow

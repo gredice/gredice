@@ -25,6 +25,13 @@ Small parts below the 0.03 minimum were merged or dropped: the bench pins are
 gone, the rake has five thick tines instead of seven thin ones, and the
 wreath and garland have fewer, larger leaves on one chunky twig ring or cord.
 
+Nine props were redesigned on 2026-12-16 for the meadow, folded-leaf and
+plant-detail looks: both leaf piles, the leaf rake's pile, the two
+ornamental grasses (now without a gravel base), the stacked firewood, the
+bird feeder and the seed drying rack. `autumn_props.py` builds them from
+scratch with vertex colours; this pass only hands it the object and the
+material.
+
 Every asset is rebuilt from the constants below, so the script is safe to run
 again and gives the same geometry (Blender may round the exported normals
 differently, so a GLB hash can still change). The original generate-*.py
@@ -54,6 +61,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import autumn_props  # noqa: E402
 import party_style  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
@@ -61,7 +69,6 @@ ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 # Roughness bands from GAME_ART.md.
 SATIN = 0.55
 TRUNK = 0.6
-STONE = 0.6
 MATTE = 0.8
 GLOSS = 0.4
 ENAMEL = 0.35
@@ -88,11 +95,16 @@ def colour(value):
 class Builder:
     """Collects coloured, named parts in one bmesh."""
 
-    def __init__(self, colours=True):
-        self.bm = bmesh.new()
-        self.colour_layer = (
-            self.bm.loops.layers.float_color.new("Color") if colours else None
-        )
+    def __init__(self, colours=True, model=None):
+        # `model` is an autumn_props.Model to add parts to: it then commits
+        # the mesh, with its own normals for leaves and blades.
+        self.bm = model.bm if model else bmesh.new()
+        if model:
+            self.colour_layer = model.colour
+        else:
+            self.colour_layer = (
+                self.bm.loops.layers.float_color.new("Color") if colours else None
+            )
         self.groups = {}
 
     def paint(self, faces, hex_value, group=None, material=0):
@@ -466,80 +478,6 @@ def add_leaf(
     return builder.paint(faces_of(verts), hex_value, group)
 
 
-def surface_frame(tree, x, y, top=2.0):
-    """Point and normal on the surface below (x, y), as a placement basis."""
-    hit, normal, _index, _distance = tree.ray_cast(Vector((x, y, top)), Vector((0, 0, -1)))
-    if hit is None:
-        return Vector((x, y, 0.0)), Matrix.Identity(4)
-    normal = normal.normalized()
-    if normal.z < 0:
-        normal = -normal
-    tangent = Vector((1, 0, 0)) - normal * normal.x
-    tangent.normalize()
-    bitangent = normal.cross(tangent)
-    basis = Matrix((tangent, bitangent, normal)).transposed().to_4x4()
-    return hit, basis
-
-
-def add_blade(
-    builder, base, azimuth, height, lean, width, thickness, hex_value, group,
-    points=5, segments=6, tip_width=None, tip_length=0.06,
-):
-    """A thick grass blade that rises from `base`, arches outward and tapers.
-
-    The blade narrows along its length and ends in a soft point `tip_length`
-    beyond its last ring, so a clump reads as grass, not as fingers. It stays
-    at least 0.03 thick up to the tip.
-    """
-    bm = builder.bm
-    base = Vector(base)
-    outward = Vector((math.cos(azimuth), math.sin(azimuth), 0.0))
-    side = Vector((-math.sin(azimuth), math.cos(azimuth), 0.0))
-    tip_width = width * 0.6 if tip_width is None else tip_width
-    rings = []
-    centres = []
-    for index in range(points):
-        t = index / (points - 1)
-        centre = base + outward * lean * t * t + Vector((0, 0, height * t))
-        tangent = outward * 2 * lean * t + Vector((0, 0, height))
-        normal = tangent.normalized().cross(side).normalized()
-        w = width + (tip_width - width) * t ** 0.8
-        th = thickness + (max(0.03, tip_width * 0.8) - thickness) * t
-        rings.append(
-            [
-                bm.verts.new(
-                    centre
-                    + side * (w / 2) * math.cos(math.tau * i / segments)
-                    + normal * (th / 2) * math.sin(math.tau * i / segments)
-                )
-                for i in range(segments)
-            ]
-        )
-        centres.append((centre, tangent.normalized(), normal, w, th))
-    centre, tangent, normal, w, th = centres[-1]
-    tip_ring = [
-        bm.verts.new(
-            centre
-            + tangent * tip_length * 0.45
-            + side * (w / 2) * 0.75 * math.cos(math.tau * i / segments)
-            + normal * (th / 2) * math.sin(math.tau * i / segments)
-        )
-        for i in range(segments)
-    ]
-    tip = bm.verts.new(centre + tangent * tip_length)
-    rings.append(tip_ring)
-    faces = []
-    for a, b in zip(rings, rings[1:]):
-        faces += [
-            bm.faces.new((a[i], a[(i + 1) % segments], b[(i + 1) % segments], b[i]))
-            for i in range(segments)
-        ]
-    faces += [bm.faces.new((tip_ring[i], tip_ring[(i + 1) % segments], tip)) for i in range(segments)]
-    faces.append(bm.faces.new(list(reversed(rings[0]))))
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    return builder.paint(faces, hex_value, group)
-
-
 def add_pumpkin(builder, center, radius, height, hex_value, group, lobes=8, groove=0.11, segments=24, rings=10):
     """A squat pumpkin with soft vertical lobes and a dimpled top."""
     bm = builder.bm
@@ -560,39 +498,6 @@ def add_pumpkin(builder, center, radius, height, hex_value, group, lobes=8, groo
     return builder.paint(faces_of(verts), hex_value, group)
 
 
-def add_profile_prism(
-    builder, profile, start_y, end_y, hex_value, group, rim=0.025, rim_segments=2, axis="y",
-):
-    """Extrudes a profile along Y (XZ profile) or X (YZ profile) with rounded rims.
-
-    Returns the faces and the two end caps.
-    """
-    bm = builder.bm
-    if axis == "y":
-        low = [bm.verts.new((a, start_y, b)) for a, b in profile]
-        high = [bm.verts.new((a, end_y, b)) for a, b in profile]
-    else:
-        low = [bm.verts.new((start_y, a, b)) for a, b in profile]
-        high = [bm.verts.new((end_y, a, b)) for a, b in profile]
-    count = len(profile)
-    faces = [
-        bm.faces.new((low[i], low[(i + 1) % count], high[(i + 1) % count], high[i]))
-        for i in range(count)
-    ]
-    start_cap = bm.faces.new(list(reversed(low)))
-    end_cap = bm.faces.new(high)
-    faces += [start_cap, end_cap]
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    rims = list(start_cap.edges) + list(end_cap.edges)
-    faces = bevel(bm, faces, rim, rim_segments, edges=rims)
-    bm.normal_update()
-    direction = Vector((0, 1, 0)) if axis == "y" else Vector((1, 0, 0))
-    start_cap = find_cap(faces, -direction)
-    end_cap = find_cap(faces, direction)
-    builder.paint(faces, hex_value, group)
-    return faces, start_cap, end_cap
-
-
 def inset_rings(builder, cap, rings, group):
     """Insets a flat cap into concentric bands: [(thickness, hex), ...].
 
@@ -610,26 +515,6 @@ def inset_rings(builder, cap, rings, group):
         builder.paint([current], hex_value, group)
         previous = hex_value
     return current
-
-
-def rounded_polygon(corners, radius, steps=3):
-    """A closed 2D polygon with each corner rounded by `radius`."""
-    points = []
-    count = len(corners)
-    for index in range(count):
-        previous = Vector(corners[index - 1])
-        corner = Vector(corners[index])
-        following = Vector(corners[(index + 1) % count])
-        a = (previous - corner).normalized()
-        b = (following - corner).normalized()
-        start = corner + a * radius
-        end = corner + b * radius
-        for step in range(steps + 1):
-            t = step / steps
-            # Quadratic Bezier through the corner gives a soft round.
-            point = (1 - t) ** 2 * start + 2 * (1 - t) * t * corner + t * t * end
-            points.append((point.x, point.y))
-    return points
 
 
 def round_profile(points, radius, steps=2):
@@ -696,45 +581,6 @@ def add_lathe(builder, cx, cy, profile, colour_at, group, segments=20):
     bmesh.ops.recalc_face_normals(bm, faces=faces)
     for band, (r, z) in bands:
         builder.paint(band, colour_at(r, z), group)
-    return faces
-
-
-def add_tray(builder, low, high, wall, floor, radius, rim_hex, floor_hex, group, segments=2):
-    """An open box: a rim of `wall` thickness around a recessed floor."""
-    bm = builder.bm
-    low = Vector(low)
-    high = Vector(high)
-    result = bmesh.ops.create_cube(bm, size=1.0)
-    verts = result["verts"]
-    bmesh.ops.scale(bm, vec=high - low, verts=verts)
-    bmesh.ops.translate(bm, vec=(low + high) / 2, verts=verts)
-    faces = faces_of(verts)
-    top = max(faces, key=lambda face: face.calc_center_median().z)
-    inset = bmesh.ops.inset_individual(bm, faces=[top], thickness=wall)
-    extruded = bmesh.ops.extrude_face_region(bm, geom=[top])
-    new_verts = [elem for elem in extruded["geom"] if isinstance(elem, bmesh.types.BMVert)]
-    depth = (high.z - low.z) - floor
-    bmesh.ops.translate(bm, vec=(0, 0, -depth), verts=new_verts)
-    # The extrusion leaves the original inner top face in place as a lid at
-    # rim height; remove it so the tray is open and its floor shows.
-    if top.is_valid:
-        bmesh.ops.delete(bm, geom=[top], context="FACES_ONLY")
-    faces = faces_of(verts + new_verts) + inset["faces"]
-    faces = list({face for face in faces if face.is_valid})
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    faces = bevel(bm, faces, radius, segments)
-    bm.normal_update()
-    builder.paint(faces, rim_hex, group)
-    floor_z = low.z + floor
-    builder.paint(
-        [
-            face
-            for face in faces
-            if face.normal.z > 0.9 and abs(face.calc_center_median().z - floor_z) < 0.004
-        ],
-        floor_hex,
-        group,
-    )
     return faces
 
 
@@ -1081,176 +927,25 @@ def restyle_fallen_log():
 
 
 # ---------------------------------------------------------- stacked firewood
-# Each billet: (x, y, z, length), from the original generator.
-FIREWOOD_BILLETS = [
-    (-0.25, 0.0, 0.0, 0.65),
-    (0.0, -0.018, 0.0, 0.69),
-    (0.25, 0.012, 0.0, 0.62),
-    (-0.125, 0.02, 0.14, 0.64),
-    (0.125, -0.015, 0.14, 0.67),
-    (0.0, 0.0, 0.28, 0.60),
-]
-# Split billet: flat split faces top and bottom, bark on the slanted sides.
-FIREWOOD_PROFILE = [(-0.118, 0.0), (0.118, 0.0), (0.132, 0.07), (0.078, 0.145), (-0.078, 0.145), (-0.132, 0.07)]
-# One bark colour for every billet (the trunk role); split faces and end
-# grain show the timber roles.
-FIREWOOD_BARK = ["trunk"] * 6
-FIREWOOD_SPLIT_TOP = "timber_light"
-FIREWOOD_SPLIT_BOTTOM = "timber_dark"
-FIREWOOD_END_GRAIN = [(None, "timber_light"), (0.034, "timber_dark")]
-
-
 def restyle_stacked_firewood():
-    set_materials({"Material.StackedFirewood.Timber": SATIN})
-    builder = Builder()
-    profile = rounded_polygon(FIREWOOD_PROFILE, 0.034, steps=2)
-    for index, (x, y, z, length) in enumerate(FIREWOOD_BILLETS):
-        name = f"SplitLog{index}"
-        shifted = [(x + px, z + pz) for px, pz in profile]
-        faces, start_cap, end_cap = add_profile_prism(
-            builder, shifted, y - length / 2, y + length / 2,
-            FIREWOOD_BARK[index], name, rim=0.028,
-        )
-        for face in faces:
-            if not face.is_valid or face in (start_cap, end_cap):
-                continue
-            if face.normal.z > 0.85:
-                builder.paint([face], FIREWOOD_SPLIT_TOP, name)
-            elif face.normal.z < -0.85:
-                builder.paint([face], FIREWOOD_SPLIT_BOTTOM, name)
-        for cap in (start_cap, end_cap):
-            inset_rings(builder, cap, FIREWOOD_END_GRAIN, name)
-    builder.commit(obj("StackedFirewood_Timber"))
+    autumn_props.build_stacked_firewood(
+        obj("StackedFirewood_Timber"), bpy.data.materials["Material.StackedFirewood.Timber"],
+    )
 
 
 # ---------------------------------------------------------------- leaf piles
-LEAF_MOUND = "leaf_pile"
-LEAF_ORANGE = "autumn_orange"
-LEAF_GOLD = "autumn_gold"
-LEAF_AMBER = "autumn_amber"
-LEAF_RED = "autumn_red"
-PILE_LOBES = [
-    ((math.cos(angle), math.sin(angle), 0.2), amount)
-    for angle, amount in [(0.2, 0.12), (1.3, 0.09), (2.4, 0.13), (3.4, 0.08), (4.4, 0.12), (5.4, 0.1)]
-] + [
-    # Soft heaps on the top so the pile reads as loose leaves, not a disc.
-    ((math.cos(angle), math.sin(angle), 1.6), amount)
-    for angle, amount in [(0.6, 0.22), (1.9, 0.16), (3.0, 0.2), (4.3, 0.18), (5.4, 0.15)]
-]
-# Leaves on the mound: (angle, distance from centre, yaw, tilt, colour, rest).
-# `rest` lifts a leaf off the surface (+) or tucks it into the heap (-), in
-# leaf thicknesses.
-MOUND_LEAVES = [
-    (0.0, 0.0, 0.6, 0.12, LEAF_GOLD, -0.1),
-    (0.3, 0.2, 0.4, 0.35, LEAF_RED, -0.3),
-    (1.2, 0.19, 2.1, 0.3, LEAF_AMBER, 0.15),
-    (2.1, 0.21, 2.7, 0.4, LEAF_GOLD, -0.3),
-    (3.0, 0.18, 3.5, 0.25, LEAF_ORANGE, 0.15),
-    (3.9, 0.21, 4.2, 0.35, LEAF_GOLD, -0.3),
-    (4.8, 0.19, 5.1, 0.3, LEAF_RED, 0.15),
-    (5.6, 0.19, 5.6, 0.4, LEAF_AMBER, -0.3),
-]
-MOUND_RADII = (0.34, 0.315, 0.13)
-# Height follows (1 - r^2)^(profile / 2) across the pile: above 2 the sides
-# flare out low and meet the ground softly, so the heap has a high rounded
-# centre and a soft edge instead of a cushion's steep wall.
-MOUND_PROFILE = 2.6
-LEAF_SIZE = (0.25, 0.14, 0.038)
-
-
-def scatter_leaves(builder, leaves, scale=1.0, leaf_scale=1.0, offset=(0.0, 0.0), segments=16, rings=7):
-    """Lays leaves on whatever the builder holds so far, following its surface."""
-    tree = BVHTree.FromBMesh(builder.bm)
-    length, width, thickness = (value * leaf_scale for value in LEAF_SIZE)
-    for index, (angle, distance, yaw, tilt, hex_value, rest) in enumerate(leaves):
-        x = offset[0] + distance * scale * math.cos(angle)
-        y = offset[1] + distance * scale * math.sin(angle)
-        point, basis = surface_frame(tree, x, y)
-        # Each leaf rests on the pile with its stem end lifted a little; the
-        # tucked ones sink part way into the heap.
-        add_leaf(
-            builder, point + basis.col[2].xyz * thickness * rest, length, width,
-            thickness, yaw, hex_value, f"Leaf_{index + 1:02d}", pitch=-tilt,
-            curl=-0.06, segments=segments, rings=rings, placement=basis,
-        )
-
-
-def build_leaf_mound(builder, scale=1.0, leaf_scale=1.0, segments=32, rings=10, leaf_segments=16, leaf_rings=7):
-    rx, ry, rz = (value * scale for value in MOUND_RADII)
-    add_dome(
-        builder, (0.0, 0.0, 0.0), (rx, ry, rz), LEAF_MOUND, "PileBase",
-        lobes=PILE_LOBES, segments=segments, rings=rings, profile=MOUND_PROFILE, sharpness=4,
-    )
-    scatter_leaves(builder, MOUND_LEAVES, scale, leaf_scale, segments=leaf_segments, rings=leaf_rings)
-
-
-PILE_TOP = 0.172  # The piles' hitbox is 0.18 high.
-
-
-def fit_height(bm, top):
-    """Scales the whole mesh down in Z, if needed, so it ends at `top`."""
-    highest = max(vert.co.z for vert in bm.verts)
-    if highest > top:
-        for vert in bm.verts:
-            vert.co.z *= top / highest
-        bm.normal_update()
-
-
 def restyle_leaf_pile_mound():
-    set_materials({"Material.AutumnLeafPileMound.Palette": SATIN})
-    builder = Builder()
-    build_leaf_mound(builder)
-    fit_height(builder.bm, PILE_TOP)
-    builder.commit(obj("AutumnLeafPileMound_Leaves"))
-
-
-CRESCENT_RADIUS = 0.235
-CRESCENT_HALF_LENGTH = 0.6
-CRESCENT_HALF_WIDTH = 0.15
-CRESCENT_HEIGHT = 0.118
-# Leaves along the crescent: (arc position -1..1, across, yaw, colour, rest).
-CRESCENT_LEAVES = [
-    (-0.74, 0.0, 0.5, LEAF_ORANGE, 0.15),
-    (-0.46, -0.03, 3.6, LEAF_GOLD, -0.3),
-    (-0.17, 0.04, -0.4, LEAF_RED, 0.15),
-    (0.12, -0.03, 2.7, LEAF_AMBER, -0.3),
-    (0.42, 0.03, 0.3, LEAF_GOLD, 0.15),
-    (0.72, -0.01, 3.4, LEAF_RED, -0.3),
-]
-
-
-def bend_onto_arc(verts, radius):
-    """Wraps a shape lying along X onto a circle around the origin.
-
-    The angle runs against X so the map keeps its handedness (tangent x
-    radial = +Z): faces keep their winding and the normals stay outward.
-    """
-    for vert in verts:
-        x, y, z = vert.co
-        angle = -x / radius
-        distance = radius + y
-        vert.co = Vector((distance * math.cos(angle), distance * math.sin(angle), z))
+    autumn_props.build_autumn_leaf_pile_mound(
+        obj("AutumnLeafPileMound_Leaves"),
+        bpy.data.materials["Material.AutumnLeafPileMound.Palette"],
+    )
 
 
 def restyle_leaf_pile_crescent():
-    set_materials({"Material.AutumnLeafPileCrescent.Palette": SATIN})
-    builder = Builder()
-    add_dome(
-        builder, (0.0, 0.0, 0.0),
-        (CRESCENT_HALF_LENGTH, CRESCENT_HALF_WIDTH, CRESCENT_HEIGHT), LEAF_MOUND, "PileBase",
-        lobes=[((0.3, 1, 0.2), 0.08), ((-0.4, -1, 0.2), 0.08), ((0.35, 0.1, 1), 0.2),
-               ((-0.4, -0.1, 1), 0.2), ((0.0, 0.05, 1), 0.08), ((0.75, -0.05, 1), 0.1), ((-0.75, 0.05, 1), 0.1)],
-        segments=64, rings=9, profile=2.4, sharpness=4,
+    autumn_props.build_autumn_leaf_pile_crescent(
+        obj("AutumnLeafPileCrescent_Leaves"),
+        bpy.data.materials["Material.AutumnLeafPileCrescent.Palette"],
     )
-    leaves = [
-        (math.atan2(across, along * CRESCENT_HALF_LENGTH), math.hypot(along * CRESCENT_HALF_LENGTH, across), yaw, 0.18, hex_value, rest)
-        for along, across, yaw, hex_value, rest in CRESCENT_LEAVES
-    ]
-    scatter_leaves(builder, leaves)
-    bend_onto_arc(set(builder.bm.verts), CRESCENT_RADIUS)
-    fit_height(builder.bm, PILE_TOP)
-    builder.bm.normal_update()
-    builder.commit(obj("AutumnLeafPileCrescent_Leaves"))
 
 
 # ----------------------------------------------------------------- leaf rake
@@ -1262,20 +957,28 @@ RAKE_TINES = [-0.22, -0.11, 0.0, 0.11, 0.22]
 
 
 def restyle_leaf_rake():
-    set_materials({"Material.LeafRake.Palette": SATIN})
-    builder = Builder()
-    # The rake leans into a smaller copy of the mound pile.
-    build_leaf_mound(builder, scale=0.82, leaf_scale=0.9, segments=28, rings=8, leaf_segments=14)
+    # The rake leans into a smaller heap of the mound pile's leaves.
+    model = autumn_props.Model()
+    autumn_props.build_leaf_rake_pile(model)
+    builder = Builder(model=model)
     handle_low = Vector((0.0, 0.105, 0.15))
     handle_high = Vector((-0.155, -0.105, 1.045))
     add_tube(builder, [handle_low, handle_high], 0.04, RAKE_HANDLE, "Handle", segments=10)
-    add_lobed_sphere(
-        builder, handle_high, (0.048, 0.048, 0.044), RAKE_HANDLE_TIP, "HandleTip",
-        segments=12, rings=8,
-    )
-    add_cylinder(
-        builder, (0.008, 0.115, 0.1), (-0.014, 0.088, 0.215), 0.052, RAKE_FERRULE,
-        "Ferrule", segments=12, round_radius=0.018,
+    # autumn_props' ellipsoid: Blender's sphere operator orders its faces
+    # differently from run to run.
+    model.blob(handle_high, (0.048, 0.048, 0.044), autumn_props.albedo(RAKE_HANDLE_TIP), segments=12, rings=8)
+    # The ferrule, as a lathe with rounded rims (bevels order their faces
+    # differently from run to run).
+    ferrule_low, ferrule_high = Vector((0.008, 0.115, 0.1)), Vector((-0.014, 0.088, 0.215))
+    length, radius, rim = (ferrule_high - ferrule_low).length, 0.052, 0.018
+    model.lathe(
+        ferrule_low,
+        [
+            (0.0, 0.0), (radius - rim, 0.0), (radius - rim * 0.29, rim * 0.29), (radius, rim),
+            (radius, length - rim), (radius - rim * 0.29, length - rim * 0.29),
+            (radius - rim, length), (0.0, length),
+        ],
+        autumn_props.albedo(RAKE_FERRULE), segments=12, axis=ferrule_high - ferrule_low,
     )
     add_tube(
         builder, [(-0.245, 0.253, 0.075), (0.245, 0.253, 0.075)], 0.03, RAKE_FERRULE,
@@ -1287,67 +990,23 @@ def restyle_leaf_rake():
             [(x * 0.2, 0.125, 0.14), (x, 0.262, 0.075), (x * 1.02, 0.31, 0.03)],
             [0.02, 0.019, 0.018], RAKE_TINE, f"Tine_{index + 1:02d}", segments=8,
         )
-    builder.commit(obj("LeafRake_Arrangement"))
+    autumn_props.surface(bpy.data.materials["Material.LeafRake.Palette"], SATIN)
+    model.commit(obj("LeafRake_Arrangement"))
 
 
 # --------------------------------------------------------------- bird feeder
 def restyle_bird_feeder():
-    set_materials({"Material.BirdFeeder.Timber": SATIN})
-    builder = Builder()
-    add_box(builder, (-0.32, -0.068, 0.0), (0.32, 0.068, 0.085), 0.034, "timber_dark", "FootX", sharp_sides=("-z",))
-    add_box(builder, (-0.068, -0.32, 0.0), (0.068, 0.32, 0.09), 0.034, "timber_dark", "FootY", sharp_sides=("-z",))
-    add_box(builder, (-0.065, -0.065, 0.05), (0.065, 0.065, 0.745), 0.036, "timber_dark", "Post", sharp_sides=("-z",))
-    tray = round_profile(
-        [(0.0, 0.73), (0.3, 0.73), (0.34, 0.765), (0.34, 0.835), (0.285, 0.835), (0.275, 0.795), (0.0, 0.795)],
-        0.022,
+    autumn_props.build_bird_feeder(
+        obj("BirdFeeder_Arrangement"), bpy.data.materials["Material.BirdFeeder.Timber"],
     )
-    add_lathe(
-        builder, 0.0, 0.0, tray,
-        lambda r, z: "timber_dark" if (z < 0.8 and z > 0.79 and r < 0.27) else "timber_light",
-        "Tray", segments=28,
-    )
-    for index, axis in enumerate(((1, 0, 0), (0, 1, 0))):
-        end = Vector(axis) * 0.385
-        add_tube(builder, [-end + Vector((0, 0, 0.765)), end + Vector((0, 0, 0.765))], 0.03, "timber_light", f"Perch{index}", segments=10)
-    for index, ((x, y), hex_value, yaw) in enumerate(
-        [((-0.13, -0.08), "hay", 0.4), ((0.05, -0.13), "cream", 1.9), ((0.14, 0.06), "nut_caramel", 0.9),
-         ((-0.06, 0.1), "cream", 2.6), ((0.0, 0.0), "hay", 1.4)]
-    ):
-        add_leaf(builder, (x, y, 0.808), 0.1, 0.07, 0.05, yaw, hex_value, f"Seed{index}", segments=12, rings=6)
-    builder.commit(obj("BirdFeeder_Arrangement"))
 
 
 # ---------------------------------------------------------- seed drying rack
-RACK_POST_X = 0.36
-RACK_POST_Y = 0.25
-RACK_POST = 0.085
-RACK_TRAYS = (0.215, 0.49)
-RACK_TRAY_HALF = (RACK_POST_X - RACK_POST / 2 - 0.004, 0.27)
-
-
 def restyle_seed_drying_rack():
-    set_materials({"Material.GardenTeaTable.SeedDryingRack.Timber": SATIN})
-    builder = Builder()
-    half = RACK_POST / 2
-    for i, x in enumerate((-RACK_POST_X, RACK_POST_X)):
-        for j, y in enumerate((-RACK_POST_Y, RACK_POST_Y)):
-            add_box(builder, (x - 0.06, y - 0.065, 0.0), (x + 0.06, y + 0.065, 0.065), 0.026, "timber_dark", f"Foot{i}{j}", segments=2, sharp_sides=("-z",))
-            add_box(builder, (x - half, y - half, 0.04), (x + half, y + half, 0.83), 0.026, "timber_dark", f"Post{i}{j}")
-        add_box(builder, (x - 0.055, -0.31, 0.81), (x + 0.055, 0.31, 0.895), 0.03, "timber_light", f"TopSide{i}")
-    add_box(builder, (-0.41, -0.04, 0.885), (0.41, 0.04, 0.965), 0.03, "timber_light", "HangingRail")
-    tx, ty = RACK_TRAY_HALF
-    for i, z in enumerate(RACK_TRAYS):
-        add_tray(builder, (-tx, -ty, z), (tx, ty, z + 0.11), 0.045, 0.035, 0.016, "timber_light", "timber_dark", f"Tray{i}")
-        for j, (x, hex_value) in enumerate(zip((-0.17, 0.0, 0.17), ("hay", "hay_shade", "hay"))):
-            add_box(builder, (x - 0.065, -0.17, z + 0.03), (x + 0.065, 0.17, z + 0.08), 0.02, hex_value, f"Tray{i}DryingBundle{j}", segments=2, sharp_sides=("-z",))
-    for i, x in enumerate((-0.19, 0.0, 0.19)):
-        add_tube(builder, [(x, 0.0, 0.9), (x, 0.0, 0.76)], 0.018, "hay_shade", f"HangingStem{i}", segments=8)
-        add_lathe(
-            builder, x, 0.0,
-            round_profile([(0.0, 0.62), (0.045, 0.645), (0.062, 0.7), (0.05, 0.76), (0.022, 0.795), (0.0, 0.8)], 0.02),
-            lambda r, z: "nut_caramel", f"HangingHead{i}", segments=10,
-        )
-    builder.commit(obj("SeedDryingRack_Arrangement"))
+    autumn_props.build_seed_drying_rack(
+        obj("SeedDryingRack_Arrangement"),
+        bpy.data.materials["Material.GardenTeaTable.SeedDryingRack.Timber"],
+    )
 
 
 # ----------------------------------------------------------- garden tea table
@@ -1574,79 +1233,34 @@ def restyle_autumn_wreath_post():
 
 
 # ---------------------------------------------------------- autumn grasses
-GRAVEL = "stone"
-GRAVEL_LIGHT = "cream"
-GRAVEL_DARK = "stone"
-BLADES = ["hay", "hay", "hay_shade"]
-# Wind roots, from the shared autumnGrassWind config (Blender axes).
-GRASS_ROOTS = [(-0.1, -0.09), (0.12, -0.025), (-0.01, 0.13)]
-
-
-def build_gravel(builder):
-    profile = round_profile([(0.0, 0.0), (0.34, 0.0), (0.34, 0.012), (0.31, 0.032), (0.0, 0.032)], 0.012, steps=1)
-    add_lathe(builder, 0.0, 0.0, profile, lambda r, z: GRAVEL, "GravelIsland", segments=22)
-    for index, (x, y, size, hex_value) in enumerate(
-        [(0.24, 0.12, 0.05, GRAVEL_LIGHT), (-0.22, 0.17, 0.045, GRAVEL_DARK), (0.05, -0.25, 0.05, GRAVEL_LIGHT), (-0.25, -0.12, 0.04, GRAVEL_DARK)]
-    ):
-        add_dome(
-            builder, (x, y, 0.018), (size, size * 0.8, size * 0.55), hex_value, "GravelIsland",
-            segments=9, rings=3, profile=0.8,
-        )
-
-
-def build_grass_clumps(builder, heights=(0.215, 0.24, 0.19, 0.235, 0.205, 0.225), lean=0.08):
-    for clump, (cx, cy) in enumerate(GRASS_ROOTS):
-        for blade in range(6):
-            azimuth = math.tau * blade / 6 + clump * 0.7
-            add_blade(
-                builder, (cx + 0.025 * math.cos(azimuth), cy + 0.025 * math.sin(azimuth), 0.025),
-                azimuth, heights[(blade + clump) % len(heights)], lean * (0.75 + 0.15 * (blade % 3)),
-                0.068, 0.036, BLADES[(blade + clump) % 3], f"Clump{clump}Blade{blade}",
-                tip_width=0.036,
-            )
+def remove_grass_base(asset):
+    """The gravel island is gone: the grasses grow from the ground, and
+    their wind roots sit on it (`autumnGrassWind` in packages/js)."""
+    base = bpy.data.objects.get(f"{asset}_Base")
+    if base is not None:
+        mesh = base.data
+        bpy.data.objects.remove(base, do_unlink=True)
+        if mesh.users == 0:
+            bpy.data.meshes.remove(mesh)
+    gravel = bpy.data.materials.get("Material.AutumnGrasses.Gravel")
+    if gravel is not None and gravel.users == 0:
+        bpy.data.materials.remove(gravel)
+    for index, (x, y) in enumerate(autumn_props.GRASS_ROOTS):
+        obj(f"{asset}_WindRoot{index}").location = (x, y, 0.0)
 
 
 def restyle_autumn_grass_tuft():
-    # Dry grass is the matte hay role; the gravel island is the stone role.
-    set_materials({"Material.AutumnGrasses.Blades": MATTE, "Material.AutumnGrasses.Gravel": STONE})
-    builder = Builder()
-    build_gravel(builder)
-    builder.commit(obj("AutumnGrassTuft_Base"))
-    builder = Builder()
-    build_grass_clumps(builder)
-    builder.commit(obj("AutumnGrassTuft_Foliage"))
-
-
-SEED_STEMS = [
-    # (x, y, top of stem, lean x, lean y)
-    (-0.12, -0.1, 0.41, -0.02, -0.01),
-    (-0.06, 0.01, 0.49, -0.01, 0.0),
-    (0.13, -0.05, 0.45, 0.02, -0.01),
-    (0.18, 0.05, 0.38, 0.03, 0.01),
-    (0.0, 0.15, 0.43, 0.0, 0.02),
-]
-SEED_STEM = "hay_shade"
-SEED_HEADS = ["nut_caramel", "cream"]
+    remove_grass_base("AutumnGrassTuft")
+    autumn_props.build_autumn_grass_tuft(
+        obj("AutumnGrassTuft_Foliage"), bpy.data.materials["Material.AutumnGrasses.Blades"],
+    )
 
 
 def restyle_autumn_seed_heads():
-    set_materials({"Material.AutumnGrasses.Blades": MATTE, "Material.AutumnGrasses.Gravel": STONE})
-    builder = Builder()
-    build_gravel(builder)
-    builder.commit(obj("AutumnSeedHeads_Base"))
-    builder = Builder()
-    build_grass_clumps(builder, heights=(0.19, 0.22, 0.17, 0.21, 0.18), lean=0.07)
-    for index, (x, y, top, lx, ly) in enumerate(SEED_STEMS):
-        add_tube(
-            builder, [(x, y, 0.025), (x + lx * 0.5, y + ly * 0.5, top * 0.6), (x + lx, y + ly, top)],
-            0.018, SEED_STEM, f"SeedStem{index}", segments=6,
-        )
-        add_lathe(
-            builder, x + lx, y + ly,
-            round_profile([(0.0, top - 0.04), (0.04, top - 0.02), (0.056, top + 0.05), (0.04, top + 0.13), (0.0, top + 0.17)], 0.025),
-            lambda r, z, index=index: SEED_HEADS[index % 2], f"SeedHead{index}", segments=10,
-        )
-    builder.commit(obj("AutumnSeedHeads_Foliage"))
+    remove_grass_base("AutumnSeedHeads")
+    autumn_props.build_autumn_seed_heads(
+        obj("AutumnSeedHeads_Foliage"), bpy.data.materials["Material.AutumnGrasses.Blades"],
+    )
 
 
 # --------------------------------------------------------------- shrub

@@ -13,7 +13,12 @@ import {
     meadowGrowth,
     meadowLevel,
 } from './meadowGeometry';
-import { meadowChunks, meadowHeight, sameMeadowTiles } from './meadowTiles';
+import {
+    type MeadowTile,
+    meadowChunks,
+    meadowHeight,
+    sameMeadowTiles,
+} from './meadowTiles';
 
 const blocks = getLocalSandboxBlockData();
 const grass = 'Block_Grass';
@@ -181,7 +186,84 @@ test('excludes paths, water, mulch and both orientations of a raised bed', () =>
     );
     assert.equal(field.length, 1);
     assert.equal(field[0].x, 9);
-    assert.ok(field[0].radius > 0);
+    assert.deepEqual(field[0].footprint, { radius: 0.1 });
+});
+
+// Compare against the same seeded field without a prop, including the scale
+// of every surviving tuft throughout the fade.
+function checkClearance(
+    tile: MeadowTile,
+    distance: (x: number, z: number) => number,
+) {
+    const bare = createMeadowGeometry(
+        [{ ...tile, edges: 0, footprint: undefined }],
+        42,
+    );
+    const placed = createMeadowGeometry([{ ...tile, edges: 0 }], 42);
+    const before = bare.geometry.getAttribute('meadowRoot');
+    const after = placed.geometry.getAttribute('meadowRoot');
+    let count = 0;
+    for (let i = 0; i < bare.counts[64]; i++) {
+        const x = before.getX(i),
+            z = before.getZ(i);
+        const fade = Math.min(1, (distance(x, z) - 0.031) * 7.26);
+        if (fade <= 0) continue;
+        assert.equal(after.getX(count), x);
+        assert.equal(after.getZ(count), z);
+        assert.ok(
+            Math.abs(
+                after.getW(count) - before.getW(i) * (0.52 + 0.48 * fade),
+            ) < 1e-6,
+        );
+        count++;
+    }
+    assert.equal(placed.counts[64], count);
+    bare.geometry.dispose();
+    placed.geometry.dispose();
+}
+
+test('keeps the original clearance for unlisted props, stems and bushes', () => {
+    for (const [name, radius] of Object.entries({
+        Tree: 0.1,
+        Sunflower: 0.1,
+        Bush: 0.32,
+        Bucket: 0.18,
+    })) {
+        const [tile] = tiles(stack(0, 0, grass, name));
+        checkClearance(tile, (x, z) => Math.hypot(x, z) - radius);
+    }
+});
+
+test('clears round props and turns the rack and local offsets with the block', () => {
+    const [tuft] = tiles(stack(0, 0, grass, 'AutumnGrassTuft'));
+    checkClearance(tuft, (x, z) => Math.hypot(x, z) - 0.14);
+    const rack = stack(0, 0, grass, 'SeedDryingRack');
+    const initial = tiles(rack);
+    assert.ok(
+        sameMeadowTiles(initial, tiles(stack(0, 0, grass, 'SeedDryingRack'))),
+    );
+    assert.ok(
+        !sameMeadowTiles(initial, tiles(stack(0, 0, grass, 'StackedFirewood'))),
+    );
+    for (const turn of [0, 1, 2, 3]) {
+        rack.blocks[1].rotation = turn;
+        const [tile] = tiles(rack);
+        assert.equal(sameMeadowTiles(initial, [tile]), turn === 0);
+        checkClearance(tile, (x, z) =>
+            Math.hypot(
+                Math.max(0, Math.abs(x) - (turn % 2 ? 0.31 : 0.43)),
+                Math.max(0, Math.abs(z) - (turn % 2 ? 0.43 : 0.31)),
+            ),
+        );
+        const [cx, cz] = rotateQuarter([0.16, -0.07], turn);
+        checkClearance(
+            {
+                ...tile,
+                footprint: { radius: 0.2, offsetX: 0.16, offsetZ: -0.07 },
+            },
+            (x, z) => Math.hypot(x - cx, z - cz) - 0.2,
+        );
+    }
 });
 
 test('follows the actual local +X/-Z corner tops, rotated ramps and stacks', () => {

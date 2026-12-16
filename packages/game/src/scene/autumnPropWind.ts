@@ -130,7 +130,7 @@ const glslPoint = (point: readonly number[]) =>
 function weightShader(role: AutumnPropWindRole) {
     if (role === 'grass' || role === 'seed-heads') {
         return `return ${autumnGrassWind.maxDisplacement} * smoothstep(
-            ${autumnGrassWind.rootHeight}, ${role === 'grass' ? '0.32' : '0.66'}, p.y);`;
+            ${autumnGrassWind.rootHeight.toFixed(6)}, ${role === 'grass' ? '0.32' : '0.66'}, p.y);`;
     }
     if (role === 'scarf') {
         // Authored Patch mesh: only the loose scarf island, below its collar.

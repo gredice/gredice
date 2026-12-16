@@ -180,7 +180,7 @@ describe('Bird feeder release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, 1828);
+            assert.equal(triangles, 1332);
             assert.ok(
                 // One colour per part from the GAME_ART roles: light and dark
                 // timber plus hay, cream and nut caramel seeds.

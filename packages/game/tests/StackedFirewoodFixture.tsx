@@ -9,7 +9,6 @@ import { RaisedBedPlantField } from '../src/entities/raisedBed/RaisedBedPlantFie
 import { createMockGarden } from '../src/hooks/useCurrentGarden';
 import { RaisedBedFieldItemButton } from '../src/hud/raisedBed/RaisedBedFieldItemButton';
 import { getLocalSandboxBlockData } from '../src/localSandboxBlockData';
-import { Environment } from '../src/scene/Environment';
 import { gameQualityProfiles } from '../src/scene/gameQuality';
 import { Scene } from '../src/scene/Scene';
 import {
@@ -19,6 +18,7 @@ import {
 } from '../src/useGameState';
 import { createDateForGameTimeOfDay } from '../src/utils/timeOfDay';
 
+import { CaptureEnvironment } from './CaptureEnvironment';
 import { StackedFirewoodProbe } from './StackedFirewoodProbe';
 
 export function StackedFirewoodFixture({
@@ -168,7 +168,7 @@ export function StackedFirewoodFixture({
                             animateSprings={false}
                             style={{ width: '100%', height: '100%' }}
                         >
-                            <Environment
+                            <CaptureEnvironment
                                 quality={quality}
                                 weather={weather}
                                 noSound

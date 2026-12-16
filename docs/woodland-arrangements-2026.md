@@ -6,17 +6,17 @@ Implementation for [#4965](https://github.com/gredice/gredice/issues/4965), rele
 
 ## Art and source
 
-Inspected first-party references: [WoodlandMushrooms](../apps/www/public/assets/blocks/WoodlandMushrooms.webp) for broad caps, [ChestnutRoastingCart](../apps/www/public/assets/blocks/ChestnutRoastingCart.webp) for stylized nuts and [AutumnLeafPileMound](../apps/www/public/assets/blocks/AutumnLeafPileMound.webp) for bounded warm ground arrangements. Each model is original: three oversized capped acorns, four round conkers with pale marks and two open husks, or a low basket containing three stylized mushrooms. Broad shapes and a hollow basket handle keep the objects readable at garden zoom. There is no unbounded scatter or real-species identification.
+Inspected first-party references: [WoodlandMushrooms](../apps/www/public/assets/blocks/WoodlandMushrooms.webp) for broad caps, [ChestnutRoastingCart](../apps/www/public/assets/blocks/ChestnutRoastingCart.webp) for stylized nuts and [AutumnLeafPileMound](../apps/www/public/assets/blocks/AutumnLeafPileMound.webp) for bounded warm ground arrangements. Each model is original: three oversized capped acorns with two oak leaves, four round conkers with pale marks (one still in its open husk, the other half beside it) and two chestnut leaves, or a low basket containing three stylized mushrooms. The acorns, conkers and leaves lie on the ground itself, without a leaf-bed disc. Broad shapes and a hollow basket handle keep the objects readable at garden zoom. There is no unbounded scatter or real-species identification.
 
-Each asset has one editable Blender source, a joined mesh with named part vertex groups and an `Observation` empty. One shared material role `Material.Woodland.Arrangement` uses satin roughness 0.55 and baked corner colours in the seasonal roles of [GAME_ART.md](../GAME_ART.md). On screen the leaf beds are autumn gold `#f0c832`, the acorns nut caramel `#dc9a4c` with acorn-cap `#c28a50` caps and trunk-brown `#b56a3c` stems, the conkers conker `#c4683a` with a cream `#f2e4c6` hilum and leaf-green `#a4e352` husks, and the basket hay `#f2cb5a` and hay shade `#dcab48` with acorn-cap mushrooms on cream stems. The runtime reuses immutable cached geometry/materials and adds shared outdoor snow/rain overlays with global/per-entity disablement. All three stay static and retain their intended appearance year round.
+Each asset has one editable Blender source, a joined mesh and an `Observation` empty. One shared material role `Material.Woodland.Arrangement` uses satin roughness 0.55 and baked corner colours in the seasonal roles of [GAME_ART.md](../GAME_ART.md). The leaves are autumn gold `#f0c832` and amber `#f09a38`, the acorns nut caramel `#dc9a4c` with darker conker and acorn-cap caps and trunk-brown `#b56a3c` stems, the conkers conker `#c4683a` with a cream `#f2e4c6` mark and yellow-green husks, and the basket hay `#f2cb5a` and hay shade `#dcab48` with acorn-cap mushrooms on cream stems. The runtime reuses immutable cached geometry/materials and adds shared outdoor snow/rain overlays with global/per-entity disablement. All three stay static and retain their intended appearance year round.
 
 | Asset | Bounds (width × depth × height) | Hitbox height | GLB triangles | GLB bytes | Price |
 | --- | --- | --- | --- | --- | --- |
-| WoodlandAcorns | 0.7571 × 0.7571 × 0.3345 | 0.35 | 2,400 | 59,628 | 25 sunflowers |
-| WoodlandConkers | 0.7571 × 0.7571 × 0.223 | 0.25 | 1,936 | 51,468 | 25 sunflowers |
+| WoodlandAcorns | 0.704 × 0.666 × 0.342 | 0.35 | 1,392 | 45,804 | 25 sunflowers |
+| WoodlandConkers | 0.773 × 0.730 × 0.212 | 0.25 | 1,548 | 73,512 | 25 sunflowers |
 | WoodlandMushroomBasket | 0.703 × 0.703 × 0.6275 | 0.65 | 2,852 | 71,868 | 45 sunflowers |
 
-Each uses one mesh/material/primitive and one base-pass draw, with no textures, animations, particles, lights, sounds or dedicated render leases. The conker source and its export both count 1,936 triangles, which the recorded runtime costs and assertions use. These are structural costs, not device frame-rate measurements. Footprints are 1×1 with 0.9×0.9 horizontal hitboxes; compatible ground/path/display supports are allowed, water and stacking on these props are not.
+Each uses one mesh/material/primitive and one base-pass draw, with no textures, animations, particles, lights, sounds or dedicated render leases. These are structural costs, not device frame-rate measurements. Footprints are 1×1 with 0.9×0.9 horizontal hitboxes; compatible ground/path/display supports are allowed, water and stacking on these props are not.
 
 ## Catalogue and observation boundary
 
@@ -28,14 +28,15 @@ Source empties match shared Y-up observation origins and runtime groups `Woodlan
 - Conkers: `[-0.02,0.235,-0.13]`.
 - Basket: `[0,0.49,-0.13]`.
 
-These distinct anchors inherit placement height and rotation. They register no action, reward or inventory mutation. Separate stable geometry-selection points target the low bed (`[0,0.027,0]`) or basket handle (`[0,0.62,0]`), so future observation UI does not determine picking.
+These distinct anchors inherit placement height and rotation. They register no action, reward or inventory mutation. Separate stable geometry-selection points target the standing acorn (`[-0.105,0.11,-0.131]`), the largest conker (`[-0.2,0.098,-0.14]`) or the basket handle (`[0,0.62,0]`), so future observation UI does not determine picking.
 
 ## Review and reproduction
 
-The 4×4 fixture contains all three arrangements beside existing mushrooms, stone and tree in a 2×3 corner. A connected approach to a real crop bed remains available. Four day/night rotations, cloudy/dusk/rain/snow, small low-quality view and four raised rotations test exact exported geometry, material sharing, support height, ray selection and crop-button access. Camera `[-100,100,-100]`, zoom 90, 680×520/DPR 1; small 390×440/zoom 57. September 23, 2026 Europe/Zagreb at noon/22:30 or shared dusk 0.8, fixed animation time 12 seconds. Night snapshots allow 20 star pixels; precipitation receives visual review. Catalogue previews use October 22 noon.
+The 4×4 fixture contains all three arrangements beside existing mushrooms, stone and tree in a 2×3 corner. A connected approach to a real crop bed remains available. Four day/night rotations, cloudy/dusk/rain/snow, small low-quality view and four raised rotations test exact exported geometry, material sharing, support height, ray selection and crop-button access. Camera `[-100,100,-100]`, zoom 90, 680×520/DPR 1; small 390×440/zoom 57. September 23, 2026 Europe/Zagreb at noon/22:30 or shared dusk 0.8, fixed animation time 12 seconds. Snapshots allow 250 differing pixels, for the HUD label; precipitation receives visual review. Catalogue previews use October 22 noon.
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python assets/scripts/generate-woodland-arrangements.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python assets/scripts/party-pass-harvest.py -- --asset WoodlandAcorns --asset WoodlandConkers --asset WoodlandMushroomBasket
 pnpm generate:game-assets
 pnpm --dir apps/garden exec playwright test --config playwright.woodland-arrangements.config.ts
 pnpm --filter @gredice/game test

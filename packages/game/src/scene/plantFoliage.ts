@@ -19,8 +19,6 @@ export const plantLeafParts: Partial<Record<GameAssetName, string>> = {
     Tulip: 'Tulip_Leaves',
     GardenFlower: 'GardenFlower_Leaves',
     AutumnAsterPot: 'AutumnAsterPot_Foliage',
-    AutumnGrassTuft: 'AutumnGrassTuft_Foliage',
-    AutumnSeedHeads: 'AutumnSeedHeads_Foliage',
     WinterHollyPot: 'WinterHollyPot_Model',
     WinterFir: 'WinterFir_Model',
     WinterAdventWreath: 'WinterAdventWreath_Model',
@@ -424,17 +422,13 @@ export function createPlantFoliage(
         } else if (
             // The three rows of blades start above the dish. Keep the
             // bound sheaf below them and the apple and stalk at the top.
-            (name === 'WinterWheat_Model' &&
-                box.min.y > 0.16 &&
-                size.y > 0.18 &&
-                tint.g > tint.r) ||
-            ((name === 'AutumnGrassTuft_Foliage' ||
-                name === 'AutumnSeedHeads_Foliage') &&
-                box.min.y < 0.05 &&
-                size.y < 0.35)
+            name === 'WinterWheat_Model' &&
+            box.min.y > 0.16 &&
+            size.y > 0.18 &&
+            tint.g > tint.r
         ) {
             const { start, tip } = endpoints(points);
-            const width = name.startsWith('Autumn') ? 0.046 : 0.068;
+            const width = 0.068;
             blades.push({
                 start,
                 tip,

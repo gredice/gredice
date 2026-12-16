@@ -5,35 +5,35 @@
   "sources": [
     {
       "path": "assets/game-assets/AutumnGrassTuft.blend",
-      "bytes": 119217,
-      "sha256": "55166a383d0122ff18dbc8f6d411ee243fd3528943753d3e520c07d6f74bedf3"
+      "bytes": 142822,
+      "sha256": "ce47571fc5d00b38092c53cda615ca58a5970efb76a912dfdb387dd5445c43ac"
     },
     {
       "path": "assets/game-assets/AutumnSeedHeads.blend",
-      "bytes": 138641,
-      "sha256": "1b2d3cdb8b89bd2114f9690bac4df028b058847591342779fb37671ec9f04fa1"
+      "bytes": 156355,
+      "sha256": "08d0555df5442cf9bc7ab65fd3a7be164e9cd97a3eb3eea41e26cc2c83e1d980"
     }
   ],
   "models": [
     {
       "name": "AutumnGrassTuft",
       "path": "apps/garden/public/assets/models/AutumnGrassTuft.glb",
-      "bytes": 45736,
-      "sha256": "bcab3aaee9da8817bbae46a9d790b09ae74f0c773b854a070a946b965937e326",
-      "url": "https://vrt.gredice.com/assets/models/AutumnGrassTuft.glb?v=bcab3aaee9da",
-      "triangles": 1732,
-      "meshCount": 2,
-      "materialCount": 2
+      "bytes": 66940,
+      "sha256": "24e72f757d8c42a7ca7e355ae6d40f441648fd8ec28c0062d1671250c0aaf0d3",
+      "url": "https://vrt.gredice.com/assets/models/AutumnGrassTuft.glb?v=24e72f757d8c",
+      "triangles": 1295,
+      "meshCount": 1,
+      "materialCount": 1
     },
     {
       "name": "AutumnSeedHeads",
       "path": "apps/garden/public/assets/models/AutumnSeedHeads.glb",
-      "bytes": 75264,
-      "sha256": "262662c3fe8beebb378c9ba62ab5e0a46d40f29db9f28ebe511a7fe9b24f1fbb",
-      "url": "https://vrt.gredice.com/assets/models/AutumnSeedHeads.glb?v=262662c3fe8b",
-      "triangles": 2932,
-      "meshCount": 2,
-      "materialCount": 2
+      "bytes": 78100,
+      "sha256": "9cc9a267eecf00fcaf2c7d511eced2c16f3b9516cc5c070a8791765e544cd11d",
+      "url": "https://vrt.gredice.com/assets/models/AutumnSeedHeads.glb?v=9cc9a267eecf",
+      "triangles": 2027,
+      "meshCount": 1,
+      "materialCount": 1
     }
   ],
   "items": [
@@ -41,7 +41,7 @@
       "name": "AutumnGrassTuft",
       "information": {
         "label": "Ukrasne jesenske trave – niski zlatni busen",
-        "shortDescription": "Skupina zlatnih ukrasnih trava na maloj šljunčanoj podlozi.",
+        "shortDescription": "Busen ukrasne trave koji ostaje zlatan cijele godine.",
         "fullDescription": "Uredno oblikovan busen ukrasnih trava zauzima jedno polje i ostaje zlatne boje tijekom cijele godine. Nije korov, usjev ni znak stanja biljaka. Ne mijenja rast ni izgled usjeva i ne daje sjeme. Na njega se ne slažu drugi predmeti."
       },
       "attributes": {
@@ -63,53 +63,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnGrassTuft.webp",
-          "bytes": 11578,
-          "sha256": "36e2f8c6b0c28a56eaedc2036068381c9c07b805a5ae9faa71120fe2467179fa"
+          "bytes": 15018,
+          "sha256": "66e4c7b86265982f303bc5c097eacb5a5082dc93bc58a434a46f39a2db02e913"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGrassTuft_1.webp",
-          "bytes": 11578,
-          "sha256": "36e2f8c6b0c28a56eaedc2036068381c9c07b805a5ae9faa71120fe2467179fa"
+          "bytes": 15018,
+          "sha256": "66e4c7b86265982f303bc5c097eacb5a5082dc93bc58a434a46f39a2db02e913"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGrassTuft_2.webp",
-          "bytes": 11540,
-          "sha256": "0463298d4b8fe64f28671ce91e8ed6a7b8cd88e4ebb2bd47997ee392ad7ed9fa"
+          "bytes": 15482,
+          "sha256": "7b008255484006eff1003d96143679dc0a327da018c22a9f8ec585ee2b76abf5"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGrassTuft_3.webp",
-          "bytes": 11704,
-          "sha256": "20ebb4aa034d1e35d4e471b570b93349191fdca7f6b84580ca01720f245c4225"
+          "bytes": 15740,
+          "sha256": "90967fa5cbb3a00ac8d1eee8b41c10c020330972611d280d634f1080f5e85b6c"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGrassTuft_4.webp",
-          "bytes": 11678,
-          "sha256": "5ff379a7eb6365d1286d02f143041491424cc8670bfd6217d99e3c20805cfa94"
+          "bytes": 15556,
+          "sha256": "af54ef745511d16f2d6ac74533f024c6bea54dc8cb433bcf5ea371ace402b908"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGrassTuft.webp",
-          "bytes": 6660,
-          "sha256": "872f284b2534e693f396fc93fbac20b406ad946af73a01951bb8074f3297ac52"
+          "bytes": 9058,
+          "sha256": "7bda076ac8f3c5c25314739780aaf954293b95363cbd6c5019494e36a78d7508"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGrassTuft_1.webp",
-          "bytes": 6660,
-          "sha256": "872f284b2534e693f396fc93fbac20b406ad946af73a01951bb8074f3297ac52"
+          "bytes": 9058,
+          "sha256": "7bda076ac8f3c5c25314739780aaf954293b95363cbd6c5019494e36a78d7508"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGrassTuft_2.webp",
-          "bytes": 6170,
-          "sha256": "707d07748d53ae8a180db9cd5d3fe07e58d631df7cb8f22928ab725f132694e7"
+          "bytes": 8818,
+          "sha256": "acd2954a558905ed57e8fda90aa2cfd4c4a00f4f746c255751a461d8debd9f11"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGrassTuft_3.webp",
-          "bytes": 6798,
-          "sha256": "d5682774c962dedf6864597aa8165e2256fdc653d87930ea663b18a6e486e082"
+          "bytes": 9258,
+          "sha256": "cee9533bfc5186e6f9d50c0b6386ae1f9a0ecb135603788a8a66b07ee0c4af02"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGrassTuft_4.webp",
-          "bytes": 6436,
-          "sha256": "83e72b1aaf8926875f22e89fcf9c9100f32c133f205d2e9b96712d50ada2efab"
+          "bytes": 8850,
+          "sha256": "5d88d0256d9229295aec0dbffa3ec9c32ac56bc7115aeeb8f5b775e786fbb0ab"
         }
       ]
     },
@@ -117,7 +117,7 @@
       "name": "AutumnSeedHeads",
       "information": {
         "label": "Ukrasne jesenske trave – klasovi",
-        "shortDescription": "Skupina zlatnih ukrasnih trava na maloj šljunčanoj podlozi.",
+        "shortDescription": "Busen ukrasne trave koji ostaje zlatan cijele godine.",
         "fullDescription": "Uredno oblikovan busen ukrasnih trava zauzima jedno polje i ostaje zlatne boje tijekom cijele godine. Nije korov, usjev ni znak stanja biljaka. Ne mijenja rast ni izgled usjeva i ne daje sjeme. Na njega se ne slažu drugi predmeti."
       },
       "attributes": {
@@ -139,53 +139,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnSeedHeads.webp",
-          "bytes": 13334,
-          "sha256": "c74f71902f63f4b06bd0ec5a58ba7b71c6beca4ad1a0fc8df0e01e8ce33ff760"
+          "bytes": 16978,
+          "sha256": "a1278ff9bdd8ab30b7a89b986797917a62fee7735a35738a927028891929c554"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnSeedHeads_1.webp",
-          "bytes": 13334,
-          "sha256": "c74f71902f63f4b06bd0ec5a58ba7b71c6beca4ad1a0fc8df0e01e8ce33ff760"
+          "bytes": 16978,
+          "sha256": "a1278ff9bdd8ab30b7a89b986797917a62fee7735a35738a927028891929c554"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnSeedHeads_2.webp",
-          "bytes": 12674,
-          "sha256": "c2b32a2e46d1ad296cb61aded4d54e6142b301b029dba3200371f2ea7ada079d"
+          "bytes": 16400,
+          "sha256": "dc94111d53475e4e8c40d6736a80cd519d7f5de0ceea7e0c7da3b02a7741172a"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnSeedHeads_3.webp",
-          "bytes": 13172,
-          "sha256": "cfe95abab89ca83de19d081322250aec2c03677ece10057bcf53c6269fdba01d"
+          "bytes": 16228,
+          "sha256": "8500701b11ad20bc238ca3dd4992b210d73559da0305456cb80c8a593c5c1cd2"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnSeedHeads_4.webp",
-          "bytes": 12262,
-          "sha256": "e7837d0a0db424bb95fd839f9f853679b9c434cde5198a77def1df72428a33e3"
+          "bytes": 16982,
+          "sha256": "45b925a7b41f030b264134daefedb3c2c20e910735f8ad22ae493f211f06f8c4"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnSeedHeads.webp",
-          "bytes": 6662,
-          "sha256": "5a324e5a3c67a3eaffb9ca43eaf49ae0e6a1064c60a73bed9806a6a380b5990f"
+          "bytes": 8522,
+          "sha256": "8473f5a227b0e3e60507e16617655909286561fdbb91dc9c718d69ecee492967"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnSeedHeads_1.webp",
-          "bytes": 6662,
-          "sha256": "5a324e5a3c67a3eaffb9ca43eaf49ae0e6a1064c60a73bed9806a6a380b5990f"
+          "bytes": 8522,
+          "sha256": "8473f5a227b0e3e60507e16617655909286561fdbb91dc9c718d69ecee492967"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnSeedHeads_2.webp",
-          "bytes": 6616,
-          "sha256": "0b5685063945e2376b650f72a081115404229bac347b973b7cefb1dfb3fbaa5c"
+          "bytes": 8220,
+          "sha256": "d862a8a0dede8627dc2079b95fc4f3a5b58b03e3a7248df742076ef9078aa266"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnSeedHeads_3.webp",
-          "bytes": 6616,
-          "sha256": "f88d01a452904d73308f27044797e70c281fbd8804e91a596dfa34eb1d94805d"
+          "bytes": 8496,
+          "sha256": "b4a7769720d9438c619dbb4573ed94661239b1bae6d2a1a868f06f2e6b955b57"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnSeedHeads_4.webp",
-          "bytes": 6790,
-          "sha256": "2e656a0b8bc6f38fe7a7b450528f6e8ec59e7bdaf0405f4cb184a5cf4b6bde8a"
+          "bytes": 8362,
+          "sha256": "1e4e3e0b6ea6f532013a0d7dfb8bc134906c574d9f2be25312d48fa954dbcb93"
         }
       ]
     }

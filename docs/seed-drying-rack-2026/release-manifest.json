@@ -4,19 +4,19 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/SeedDryingRack.blend",
-    "bytes": 126052,
-    "sha256": "451ea7e066fcda09b23eff2ce25ef289b1efd8d1105b20da3a0b9aada617f400"
+    "bytes": 144847,
+    "sha256": "aa315009597df166284d95974012139183ca525bf3aa4aef2043794bb4d4accc"
   },
   "models": [
     {
       "name": "SeedDryingRack",
       "path": "apps/garden/public/assets/models/SeedDryingRack.glb",
-      "bytes": 72720,
-      "sha256": "8aae2f281282e12e2cc2f0d16c4b2fc57e4b58c9e2390c1cfd8fa1897cb4f4a9",
-      "url": "https://vrt.gredice.com/assets/models/SeedDryingRack.glb?v=8aae2f281282",
-      "triangles": 2868,
+      "bytes": 87348,
+      "sha256": "7667909386040ea9c654161beee1f9481c9cb7f4f91a516cc5a1979e50a5d2d5",
+      "url": "https://vrt.gredice.com/assets/models/SeedDryingRack.glb?v=766790938604",
+      "triangles": 2846,
       "trianglesByMesh": {
-        "SeedDryingRack_Arrangement": 2868
+        "SeedDryingRack_Arrangement": 2846
       },
       "meshCount": 1,
       "materialCount": 1
@@ -49,53 +49,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/SeedDryingRack.webp",
-          "bytes": 19868,
-          "sha256": "86c6620477f0420f8fe16a41d9c899ffba1a7db7b185592f29277565682dba04"
+          "bytes": 19562,
+          "sha256": "05bf2f5155f884b79755a40b3f04c5700ba1ce40af604ed3863a476e0d992099"
         },
         {
           "path": "apps/www/public/assets/blocks/SeedDryingRack_1.webp",
-          "bytes": 19868,
-          "sha256": "86c6620477f0420f8fe16a41d9c899ffba1a7db7b185592f29277565682dba04"
+          "bytes": 19562,
+          "sha256": "05bf2f5155f884b79755a40b3f04c5700ba1ce40af604ed3863a476e0d992099"
         },
         {
           "path": "apps/www/public/assets/blocks/SeedDryingRack_2.webp",
-          "bytes": 19924,
-          "sha256": "99a7b99e195770187584b7f34834e5ea6ec315c5798ae4d250fd668824e84c20"
+          "bytes": 21352,
+          "sha256": "a3c4571099490065690dcf318b0b122f3a61afcc38ee0b3a8058163e43bd8e5d"
         },
         {
           "path": "apps/www/public/assets/blocks/SeedDryingRack_3.webp",
-          "bytes": 19864,
-          "sha256": "4012f92bb825875abecf0d1b91a10143243a4099aa852b0d19a3d6717b031e01"
+          "bytes": 19938,
+          "sha256": "8517487954d9b02e16dd502d08d9ffcd715a2dc155bdcf9feb9802d69f2840a8"
         },
         {
           "path": "apps/www/public/assets/blocks/SeedDryingRack_4.webp",
-          "bytes": 19932,
-          "sha256": "fd2d1a85f8f121dc425b2ddd8fcc423c98539b1ec101f9aaa9aa35edb9331a47"
+          "bytes": 22062,
+          "sha256": "e589a3c90c668b4729fb7fb3347e329eb31f88216e4f90c0c0ea33dbc1ddb92c"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeedDryingRack.webp",
-          "bytes": 6516,
-          "sha256": "0ab6d4d28f32c6a62cb7eca1be7b92228e0b88a8c0481e1af3b90a5086c74a16"
+          "bytes": 5578,
+          "sha256": "5fd8885e53cf370858a0c3c4a72cad6d7d2d67b0be208b24206809c0af44f4a5"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeedDryingRack_1.webp",
-          "bytes": 6516,
-          "sha256": "0ab6d4d28f32c6a62cb7eca1be7b92228e0b88a8c0481e1af3b90a5086c74a16"
+          "bytes": 5578,
+          "sha256": "5fd8885e53cf370858a0c3c4a72cad6d7d2d67b0be208b24206809c0af44f4a5"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeedDryingRack_2.webp",
-          "bytes": 6378,
-          "sha256": "c8ba4a163af10858f4ef6a4498fd39a69e0dc43f76b28f4f9a46da45a64560de"
+          "bytes": 6852,
+          "sha256": "7760601f5739aafa5d127665fa5f6ab5a9ef066b64437d6c0be9a6c6f55f193d"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeedDryingRack_3.webp",
-          "bytes": 6518,
-          "sha256": "41181cac3bc5ba5d206fa0605cce70658c6ef23d9eb84ee54cba99aa412e4f91"
+          "bytes": 5772,
+          "sha256": "632f0cbde060cacf818ff58d3ae02474c38ec7b3d3ceb2bd40da7d7600a25bf5"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeedDryingRack_4.webp",
-          "bytes": 6382,
-          "sha256": "2fd2dabaae2d49548406adfa5a39920da6c6f2519297a891d476c592bcbc0d93"
+          "bytes": 6538,
+          "sha256": "81fc54bd4cc92db452ceba40c02d7065140419933b98f1a376bc3d4e2073cbfa"
         }
       ]
     }

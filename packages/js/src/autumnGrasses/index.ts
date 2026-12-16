@@ -18,7 +18,7 @@ export const autumnGrasses = variants.map((variant) => ({
     information: {
         label: `Ukrasne jesenske trave – ${variant.label}`,
         shortDescription:
-            'Skupina zlatnih ukrasnih trava na maloj šljunčanoj podlozi.',
+            'Busen ukrasne trave koji ostaje zlatan cijele godine.',
         fullDescription:
             'Uredno oblikovan busen ukrasnih trava zauzima jedno polje i ostaje zlatne boje tijekom cijele godine. Nije korov, usjev ni znak stanja biljaka. Ne mijenja rast ni izgled usjeva i ne daje sjeme. Na njega se ne slažu drugi predmeti.',
     },
@@ -42,19 +42,19 @@ export function getAutumnGrass(name: string) {
     return autumnGrasses.find((item) => item.name === name);
 }
 
-/** Static base-centred Y-up selection points on the gravel, independent of later sway. */
+/** Selection stays inside the clump as the tips sway. */
 export const autumnGrassSelectionAnchors = {
-    AutumnGrassTuft: [0, 0.031, 0],
-    AutumnSeedHeads: [0, 0.031, 0],
+    AutumnGrassTuft: [0, 0.1, 0],
+    AutumnSeedHeads: [0, 0.1, 0],
 } satisfies Record<(typeof variants)[number]['name'], [number, number, number]>;
 
-/** #4981 owns motion. Keep the gravel fixed and any foliage displacement within this reserve. */
+/** Keep the roots on the ground and the tips within the hitbox. */
 export const autumnGrassWind = {
-    rootHeight: 0.033,
+    rootHeight: 0,
     maxDisplacement: 0.04,
     roots: [
-        [-0.1, 0.033, 0.09],
-        [0.12, 0.033, 0.025],
-        [-0.01, 0.033, -0.13],
+        [-0.1, 0, 0.09],
+        [0.12, 0, 0.025],
+        [-0.01, 0, -0.13],
     ] satisfies [number, number, number][],
 };

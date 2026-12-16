@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Mesh, MeshBasicMaterial } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { getAutumnPropWindGeometry } from './autumnPropWind';
 import { getProceduralModelLod } from './modelLod/modelLod';
 import {
     canGenerateModelLod,
@@ -11,11 +10,10 @@ import {
 } from './modelLodGeometries';
 import { createPlantFoliage, plantLeafParts } from './plantFoliage';
 
-// Mixed primitives in the released models. A change to a pot, stalk,
-// ornament or seed head should never silently turn it into a leaf.
+// Mixed primitives in the released models. A change to a pot, stalk
+// or ornament should never silently turn it into a leaf.
 const fixedTriangles = new Map([
     ['AutumnAsterPot_Foliage', 60],
-    ['AutumnSeedHeads_Foliage', 1200],
     ['WinterHollyPot_Model', 240],
     ['WinterFir_Model', 140],
     ['WinterAdventWreath_Model', 1656],
@@ -51,12 +49,8 @@ for (const [asset, prefix] of Object.entries(plantLeafParts)) {
             const source = node.geometry;
             const before = source.clone();
             for (const detail of [1, 0.65]) {
-                const generated = createPlantFoliage(source, node.name, detail);
-                assert.notEqual(generated, source);
-                const geometry =
-                    asset === 'AutumnGrassTuft' || asset === 'AutumnSeedHeads'
-                        ? getAutumnPropWindGeometry(generated)
-                        : generated;
+                const geometry = createPlantFoliage(source, node.name, detail);
+                assert.notEqual(geometry, source);
                 const topology = getProceduralModelLod(geometry);
                 assert.ok(topology);
                 const fixed = (fixedTriangles.get(node.name) ?? 0) * 3;
@@ -103,7 +97,7 @@ for (const [asset, prefix] of Object.entries(plantLeafParts)) {
                         );
                     }
                 }
-                generated.dispose();
+                geometry.dispose();
             }
             assert.deepEqual(source.attributes, before.attributes);
             assert.deepEqual(source.index?.array, before.index?.array);

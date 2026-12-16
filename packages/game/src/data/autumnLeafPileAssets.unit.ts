@@ -163,7 +163,7 @@ describe('Autumn leaf pile release', () => {
             });
             assert.equal(
                 triangles,
-                asset === 'AutumnLeafPileMound' ? 2174 : 2302,
+                asset === 'AutumnLeafPileMound' ? 946 : 917,
             );
             assert.ok(bytes.length < 250_000);
             for (const material of document.materials) {

@@ -28,7 +28,7 @@
             "name": "HedgehogShelter",
             "source": "HedgehogShelter.blend",
             "output": "HedgehogShelter.glb",
-            "version": "46c7d04b83c1",
+            "version": "0a1fe9e82a32",
             "preload": "lazy",
             "objects": [
                 "HedgehogShelter_Arrangement"
@@ -82,7 +82,7 @@
             "name": "BirdFeeder",
             "source": "BirdFeeder.blend",
             "output": "BirdFeeder.glb",
-            "version": "367351b404d3",
+            "version": "6ed371ee77a8",
             "preload": "lazy",
             "objects": [
                 "BirdFeeder_Arrangement"
@@ -139,7 +139,7 @@
             "name": "WoodlandAcorns",
             "source": "WoodlandAcorns.blend",
             "output": "WoodlandAcorns.glb",
-            "version": "c14ae09b7867",
+            "version": "1e4da357e4d6",
             "preload": "lazy",
             "objects": [
                 "WoodlandAcorns_Arrangement"
@@ -149,7 +149,7 @@
             "name": "WoodlandConkers",
             "source": "WoodlandConkers.blend",
             "output": "WoodlandConkers.glb",
-            "version": "603818a16166",
+            "version": "25299667190f",
             "preload": "lazy",
             "objects": [
                 "WoodlandConkers_Arrangement"
@@ -169,7 +169,7 @@
             "name": "SeedDryingRack",
             "source": "SeedDryingRack.blend",
             "output": "SeedDryingRack.glb",
-            "version": "8aae2f281282",
+            "version": "766790938604",
             "preload": "lazy",
             "objects": [
                 "SeedDryingRack_Arrangement"
@@ -179,10 +179,9 @@
             "name": "AutumnGrassTuft",
             "source": "AutumnGrassTuft.blend",
             "output": "AutumnGrassTuft.glb",
-            "version": "bcab3aaee9da",
+            "version": "24e72f757d8c",
             "preload": "lazy",
             "objects": [
-                "AutumnGrassTuft_Base",
                 "AutumnGrassTuft_Foliage"
             ]
         },
@@ -190,10 +189,9 @@
             "name": "AutumnSeedHeads",
             "source": "AutumnSeedHeads.blend",
             "output": "AutumnSeedHeads.glb",
-            "version": "262662c3fe8b",
+            "version": "9cc9a267eecf",
             "preload": "lazy",
             "objects": [
-                "AutumnSeedHeads_Base",
                 "AutumnSeedHeads_Foliage"
             ]
         },
@@ -201,7 +199,7 @@
             "name": "GardenBrazier",
             "source": "GardenBrazier.blend",
             "output": "GardenBrazier.glb",
-            "version": "76b54faf0aa7",
+            "version": "2a1dc9cf360d",
             "preload": "lazy",
             "objects": [
                 "GardenBrazier_Metal",
@@ -212,7 +210,7 @@
             "name": "StackedFirewood",
             "source": "StackedFirewood.blend",
             "output": "StackedFirewood.glb",
-            "version": "e6eaf7f929c6",
+            "version": "f2f42f324046",
             "preload": "lazy",
             "objects": [
                 "StackedFirewood_Timber"
@@ -255,7 +253,7 @@
             "name": "LeafRake",
             "source": "LeafRake.blend",
             "output": "LeafRake.glb",
-            "version": "e31c988238e0",
+            "version": "72b9b39385f8",
             "preload": "lazy",
             "objects": [
                 "LeafRake_Arrangement"
@@ -265,7 +263,7 @@
             "name": "AutumnLeafPileMound",
             "source": "AutumnLeafPileMound.blend",
             "output": "AutumnLeafPileMound.glb",
-            "version": "02cd0fcbdd26",
+            "version": "517486e874fc",
             "preload": "lazy",
             "objects": [
                 "AutumnLeafPileMound_Leaves"
@@ -275,7 +273,7 @@
             "name": "AutumnLeafPileCrescent",
             "source": "AutumnLeafPileCrescent.blend",
             "output": "AutumnLeafPileCrescent.glb",
-            "version": "efbdb61d1cff",
+            "version": "7da44947f79a",
             "preload": "lazy",
             "objects": [
                 "AutumnLeafPileCrescent_Leaves"

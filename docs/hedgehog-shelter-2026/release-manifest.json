@@ -10,8 +10,8 @@
     },
     {
       "path": "assets/game-assets/HedgehogShelter.blend",
-      "bytes": 101675,
-      "sha256": "3830a608c8b1113a1d7b02f5582d481c2582e865642c8f77936101367983fb6b"
+      "bytes": 114320,
+      "sha256": "999de2b5a745fab5d6d012961a47e82fd58b343f5c0d7ecd91c45a41705c71f1"
     }
   ],
   "models": [
@@ -28,10 +28,10 @@
     {
       "name": "HedgehogShelter",
       "path": "apps/garden/public/assets/models/HedgehogShelter.glb",
-      "bytes": 26652,
-      "sha256": "46c7d04b83c13394f34154ab2468e7c0a07f94669b892dbb529f317a567f64f8",
-      "url": "https://vrt.gredice.com/assets/models/HedgehogShelter.glb?v=46c7d04b83c1",
-      "triangles": 888,
+      "bytes": 42000,
+      "sha256": "0a1fe9e82a3213c4163356904e0bb488369d25f34788ae109999c0380ab5cb50",
+      "url": "https://vrt.gredice.com/assets/models/HedgehogShelter.glb?v=0a1fe9e82a32",
+      "triangles": 1182,
       "meshCount": 1,
       "materialCount": 1
     }
@@ -63,53 +63,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/HedgehogShelter.webp",
-          "bytes": 10944,
-          "sha256": "430dbb4393000e571b666459efe33be5441c4a82ec08e0e4b40408839539dd72"
+          "bytes": 19690,
+          "sha256": "f987fc5dfbb07d90a04ec85d94887dea3a33f21ad750d11d4556573df63d84ba"
         },
         {
           "path": "apps/www/public/assets/blocks/HedgehogShelter_1.webp",
-          "bytes": 10862,
-          "sha256": "d55ce629a796df93e62bf3bd28d7ea1853ae90927bd20e10fd8c445d5772f798"
+          "bytes": 17710,
+          "sha256": "ed3e61c537c4198575c1a768fe7bc0464f1ed430a16b9028cce4264878c39fe3"
         },
         {
           "path": "apps/www/public/assets/blocks/HedgehogShelter_2.webp",
-          "bytes": 12256,
-          "sha256": "4769e57835b999177a9e64e950ca94ef025ac2deafa26f9a097bf1d259d5261c"
+          "bytes": 16718,
+          "sha256": "ea7002af9a4d8d33aa7ada3369331bbf7dae26dc00709ff9ef106ebaa8b5e181"
         },
         {
           "path": "apps/www/public/assets/blocks/HedgehogShelter_3.webp",
-          "bytes": 10944,
-          "sha256": "430dbb4393000e571b666459efe33be5441c4a82ec08e0e4b40408839539dd72"
+          "bytes": 19690,
+          "sha256": "f987fc5dfbb07d90a04ec85d94887dea3a33f21ad750d11d4556573df63d84ba"
         },
         {
           "path": "apps/www/public/assets/blocks/HedgehogShelter_4.webp",
-          "bytes": 12442,
-          "sha256": "79e0b0f0cc7ce7e99df3bdc5752bc324d4a6917b8c483f242b9c24649055e0dd"
+          "bytes": 19060,
+          "sha256": "190c121100dc830ae6dc2d4d6fae46b2fff9566ac1ec583b6879a8b9a4faedef"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HedgehogShelter.webp",
-          "bytes": 2982,
-          "sha256": "81ed028a04fc0f488f392ea05e73f1667a87c3523f39550fc3554284e2e88ba2"
+          "bytes": 7500,
+          "sha256": "5b6ab87139f96180f66639b7a8ecab0bcfcf624b23a17c737071a17f0d2f7ebb"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HedgehogShelter_1.webp",
-          "bytes": 2982,
-          "sha256": "81ed028a04fc0f488f392ea05e73f1667a87c3523f39550fc3554284e2e88ba2"
+          "bytes": 7500,
+          "sha256": "5b6ab87139f96180f66639b7a8ecab0bcfcf624b23a17c737071a17f0d2f7ebb"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HedgehogShelter_2.webp",
-          "bytes": 2700,
-          "sha256": "1c8f46f227e36140c0d8f689cda1ca78f101b914a52c8b293fbe2a66e7d421fc"
+          "bytes": 7412,
+          "sha256": "8a2b7fa1e28f87ea8d079306ae0bf92b4e7c3ebe004e2c033233104d7b4a23da"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HedgehogShelter_3.webp",
-          "bytes": 2918,
-          "sha256": "8ca4a2bd5387eee169f2e6f5f4c0d684acccd4ec246a501d34650c850609a516"
+          "bytes": 8196,
+          "sha256": "42ff709323614ecd5d387419ffb534a9c83501ae09655155a507efc59d0fb883"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HedgehogShelter_4.webp",
-          "bytes": 2670,
-          "sha256": "c74c21b3859bf241c767cd93eacf13b716073f298da1c0f38ca0e1ae0fbb63a9"
+          "bytes": 7552,
+          "sha256": "0cc5964d92ca070102e5580c26168b285a9cb86ae88c0c650cc839cbe67cc082"
         }
       ]
     }

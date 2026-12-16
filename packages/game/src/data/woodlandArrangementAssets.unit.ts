@@ -178,9 +178,9 @@ describe('Woodland arrangement release', () => {
             assert.equal(
                 triangles,
                 asset === 'WoodlandAcorns'
-                    ? 2400
+                    ? 1392
                     : asset === 'WoodlandConkers'
-                      ? 1936
+                      ? 1548
                       : 2852,
             );
             assert.ok(bytes.length < 250_000);

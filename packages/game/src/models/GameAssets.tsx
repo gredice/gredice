@@ -1807,11 +1807,9 @@ export type GLTFResult = GLTF & {
         AutumnFenceGate_Posts: THREE.Mesh;
         AutumnGarland_Foliage: THREE.Mesh;
         AutumnGarland_Support: THREE.Mesh;
-        AutumnGrassTuft_Base: THREE.Mesh;
         AutumnGrassTuft_Foliage: THREE.Mesh;
         AutumnLeafPileCrescent_Leaves: THREE.Mesh;
         AutumnLeafPileMound_Leaves: THREE.Mesh;
-        AutumnSeedHeads_Base: THREE.Mesh;
         AutumnSeedHeads_Foliage: THREE.Mesh;
         AutumnShrub_FullGold: THREE.Mesh;
         AutumnShrub_FullRusset: THREE.Mesh;
@@ -3016,7 +3014,6 @@ export type GLTFResult = GLTF & {
         'Material.AutumnEntrance.Pumpkins': THREE.MeshStandardMaterial;
         'Material.AutumnEntrance.Timber': THREE.MeshStandardMaterial;
         'Material.AutumnGrasses.Blades': THREE.MeshStandardMaterial;
-        'Material.AutumnGrasses.Gravel': THREE.MeshStandardMaterial;
         'Material.AutumnLeafPileCrescent.Palette': THREE.MeshStandardMaterial;
         'Material.AutumnLeafPileMound.Palette': THREE.MeshStandardMaterial;
         'Material.AutumnShrub.Gold': THREE.MeshStandardMaterial;

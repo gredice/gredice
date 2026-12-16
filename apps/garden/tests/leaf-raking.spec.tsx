@@ -43,7 +43,7 @@ test('pointer and keyboard trigger a bounded real leaf puff at the selected plac
     await expect.poll(async () => (await report(page)).rendered?.peak).toBe(8);
     const first = await report(page);
     expect(first.origin[0]).toBeCloseTo(1.5 - 0.24);
-    expect(first.origin[1]).toBeCloseTo(0.5);
+    expect(first.origin[1]).toBeCloseTo(0.58);
     await expect
         .poll(async () => (await report(page)).rendered.maxProgress)
         .toBeGreaterThan(first.rendered.minProgress);

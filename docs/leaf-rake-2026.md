@@ -21,24 +21,23 @@ First-party references inspected before modeling:
 - [PaintRoller](../apps/www/public/assets/blocks/PaintRoller.webp): simplified
   tool proportions and readable handle/head contrast.
 - [AutumnLeafPileMound](../apps/www/public/assets/blocks/AutumnLeafPileMound.webp):
-  reuse the newly authored first-party leaf mass at 82% scale for this composed
-  asset. It remains a separate catalogue identity from the standalone pile.
+  the same heap of loose leaves at 80% scale for this composed asset. It
+  remains a separate catalogue identity from the standalone pile.
 
-`LeafRake.blend` appends the local mound source without editing or resaving it.
-The source contains one mesh with the original `PileBase`/`Leaf_*` vertex groups
-plus editable `Handle`, `HandleTip`, `Ferrule`, `HeadBrace` and five `Tine_*`
-groups. All geometry is base-centred with identity transforms.
-Bounds are **0.636 × 0.626 × 1.089 tiles**, inside the declared
+`LeafRake.blend` contains one mesh, base-centred with identity transforms. The
+tines rest on the near slope of the heap, which lies slightly behind the head.
+Bounds are **0.686 × 0.750 × 1.089 tiles**, inside the declared
 **0.9 × 0.9 × 1.1** hitbox in all rotations.
 
 Shapes and colours come from `assets/scripts/party-pass-autumn.py`, which runs
 after the generator (2026-11-23 party-style pass with the bright seasonal roles
-in GAME_ART.md). The baked corner palette combines light and dark timber
+in GAME_ART.md; the leaf heap was rebuilt on 2026-12-16 by
+`build_leaf_rake_pile` in `autumn_props.py`). The baked corner palette combines light and dark timber
 `#F2A53A`/`#DC8427`, iron `#8A95B5` for the ferrule, brace and tines, and the leaf
 pile's `#D9733A` body with gold, amber, orange and red leaves, all as seen on
 screen. One roughness-0.55, nonmetallic,
-nonemissive material renders the whole arrangement. The lazy GLB is **66,280
-bytes**, **2,658 triangles**, one mesh/primitive/material and one base-pass draw.
+nonemissive material renders the whole arrangement. The lazy GLB is **63,724
+bytes**, **1,794 triangles**, one mesh/primitive/material and one base-pass draw.
 Shared snow/rain/shadow passes add normal costs; no textures, embedded lights,
 animations, sounds, particles or dedicated idle render leases are added.
 Runtime instances reuse immutable cached material and geometry. These costs
@@ -58,7 +57,7 @@ requests nor claims completion of actual garden work; it has no operation,
 crop-growth, harvest or reward integration. The picker hides it until catalogue
 metadata is published. Sandbox and importer data share `@gredice/js/leafRake`.
 
-A named `LeafRake:rake-anchor:<block-id>` group at model-local **[0,0.08,0]**
+A named `LeafRake:rake-anchor:<block-id>` group at model-local **[0,0.18,0]**
 provides a stable origin in the pile for #4995. It rotates/translates with the
 entity and creates no interaction on its own. Future animation and sound must
 remain cosmetic and preserve dragging and farm-operation boundaries.
@@ -85,8 +84,8 @@ HUD require separate testing.
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python assets/scripts/generate-leaf-rake.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python assets/scripts/party-pass-autumn.py -- --asset LeafRake
 pnpm generate:game-assets
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python assets/scripts/generate-leaf-rake.py -- --check
 pnpm --dir apps/garden exec playwright test --config playwright.leaf-rake.config.ts
 pnpm --filter @gredice/game test
 pnpm --filter @gredice/storage exec tsx scripts/upsertLeafRakeDraft.ts

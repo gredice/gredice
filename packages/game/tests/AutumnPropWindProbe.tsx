@@ -103,7 +103,11 @@ export function AutumnPropWindProbe({
             const target = root.localToWorld(
                 new Vector3(
                     name === 'AutumnEntrance:prop:3' ? -0.34 : 0,
-                    name.startsWith('GardenScarecrow') ? 0.9 : 0.2,
+                    name.startsWith('GardenScarecrow')
+                        ? 0.9
+                        : name.startsWith('AutumnGrass')
+                          ? 0.1
+                          : 0.2,
                     0,
                 ),
             );

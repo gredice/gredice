@@ -1,5 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/woodland-arrangements-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { WoodlandArrangementsFixture } from '../../../packages/game/tests/WoodlandArrangementsFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 import { expect, test } from './webglSnapshotTest';
 
 async function checkClusters(
@@ -11,6 +15,7 @@ async function checkClusters(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         cropMeshes: number;
         clusters: {
             id: string;
@@ -25,19 +30,26 @@ async function checkClusters(
             colorCount: number;
             triangles: number;
             snow: number;
-            rain: number;
+            wetOverlays: number;
             x: number;
             y: number;
         }[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(3);
     expect(new Set(data.clusters.map((item) => item.materialId)).size).toBe(3);
     for (const item of data.clusters) {
         expect(item.vertexColors).toBe(true);
         expect(item.colorCount).toBeGreaterThan(0);
+        const model =
+            item.id === 'acorns'
+                ? 'WoodlandAcorns'
+                : item.id === 'conkers'
+                  ? 'WoodlandConkers'
+                  : 'WoodlandMushroomBasket';
         expect(item.triangles).toBe(
-            item.id === 'acorns' ? 620 : item.id === 'conkers' ? 486 : 960,
+            release.models.find((entry) => entry.name === model)?.triangles,
         );
         expect(item.anchor).toEqual(
             item.id === 'acorns'
@@ -49,14 +61,14 @@ async function checkClusters(
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
         expect(item.height).toBeGreaterThan(
-            item.id === 'acorns' ? 0.33 : item.id === 'conkers' ? 0.22 : 0.62,
+            item.id === 'acorns' ? 0.33 : item.id === 'conkers' ? 0.2 : 0.62,
         );
         expect(item.height).toBeLessThanOrEqual(
             item.id === 'acorns' ? 0.35 : item.id === 'conkers' ? 0.25 : 0.65,
         );
         expect(item.width).toBeLessThanOrEqual(0.9);
         expect(item.depth).toBeLessThanOrEqual(0.9);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
@@ -116,9 +128,7 @@ for (const light of ['cloudy', 'dusk', 'rain', 'snow'] satisfies (
         );
         await checkClusters(fixture, page, 0, light);
         if (light === 'rain' || light === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/woodland-arrangements-2026/${light}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${light}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${light}.png`, {
                 maxDiffPixels: 250,

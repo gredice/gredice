@@ -107,6 +107,24 @@ const staticContactShadowProfiles: Readonly<
     AutumnAsterPot: [round(0.27)],
     AutumnBlanketBench: [box(0.5, 0.18)],
     AutumnGarland: [box(0.4, 0.1, { strength: 0.75 })],
+    AutumnGrassTuft: [round(0.14, 0.14, { strength: 0.45 })],
+    // Under the curved heap only: its open side stays bright.
+    AutumnLeafPileCrescent: [
+        round(0.12, 0.2, { offsetX: 0.24, spread: 0.13, strength: 0.8 }),
+        round(0.09, 0.1, {
+            offsetX: 0.09,
+            offsetZ: 0.28,
+            spread: 0.13,
+            strength: 0.6,
+        }),
+        round(0.09, 0.1, {
+            offsetX: 0.09,
+            offsetZ: -0.28,
+            spread: 0.13,
+            strength: 0.6,
+        }),
+    ],
+    AutumnLeafPileMound: [round(0.36)],
     AutumnSeedHeads: [round(0.26, 0.26, { strength: 0.6 })],
     AutumnShrub: [round(0.34, 0.34, { spread: 0.16 })],
     AutumnWreathPost: [round(0.15)],
@@ -245,6 +263,19 @@ const staticContactShadowProfiles: Readonly<
     WoodenBench: [box(0.5, 0.15, { strength: 0.8 })],
     WoodenHandLantern: [round(0.16)],
     WoodenSign: [round(0.13, 0.08, { spread: 0.1 })],
+    // One small blob under each nut, so the ground between them stays bright.
+    WoodlandAcorns: [
+        round(0.08, 0.08, { offsetX: -0.11, offsetZ: -0.13, spread: 0.1 }),
+        round(0.12, 0.08, { offsetX: 0.17, offsetZ: -0.14, spread: 0.1 }),
+        round(0.1, 0.07, { offsetX: -0.1, offsetZ: 0.23, spread: 0.1 }),
+    ],
+    WoodlandConkers: [
+        round(0.08, 0.08, { offsetX: -0.2, offsetZ: -0.14, spread: 0.1 }),
+        round(0.07, 0.07, { offsetX: 0.1, offsetZ: -0.27, spread: 0.1 }),
+        round(0.07, 0.07, { offsetX: -0.02, offsetZ: 0.27, spread: 0.1 }),
+        round(0.1, 0.1, { offsetX: 0.2, offsetZ: -0.02, spread: 0.1 }),
+        round(0.08, 0.08, { offsetX: 0.27, offsetZ: 0.26, spread: 0.1 }),
+    ],
     WoodlandMushroomBasket: [round(0.3)],
     WoodlandMushrooms: [round(0.3, 0.3, { strength: 0.7 })],
 };
@@ -265,17 +296,12 @@ const profileAliases: ReadonlyArray<readonly [RegExp, string]> = [
 /** Flat ground cover lies on the floor and gets no blob of its own. */
 const groundCoverBlockNames: ReadonlySet<string> = new Set([
     'WinterSteppingStones',
-    'AutumnGrassTuft',
-    'AutumnLeafPileCrescent',
-    'AutumnLeafPileMound',
     'BeachTowelStriped',
     'MulchCoconut',
     'MulchHey',
     'MulchWood',
     'StoneWalkway',
     'WoodenWalkway',
-    'WoodlandAcorns',
-    'WoodlandConkers',
 ]);
 
 /** Surfaces another block can stand on, besides flat terrain. */
