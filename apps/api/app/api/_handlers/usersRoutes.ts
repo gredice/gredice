@@ -11,6 +11,8 @@ import {
     getUser,
     getUserAchievementLeaderboard,
     getUserLoginMethodsPage,
+    publicProfileDataTables,
+    publicProfileLabelTables,
     publicProfileTables,
     publicReadCached,
     updateUser,
@@ -33,7 +35,6 @@ import {
     paginationQuery,
     paginationResponse,
 } from '../../../lib/http/pagination';
-import { readCachedPublicResponse } from '../../../lib/http/publicResponseCache';
 import { getPostHogClient } from '../../../lib/posthog-server';
 import {
     type BirthdayRewardUser,
@@ -174,16 +175,18 @@ const app = {
             }),
         ),
         async (context) => {
+            context.header('Cache-Control', 'no-store');
             const { publicId } = context.req.valid('param');
             const userId = publicIdToUserId(publicId);
             if (!userId) {
                 return context.json({ error: 'User not found' }, 404);
             }
 
-            const profile = await readCachedPublicResponse(
-                context,
-                `profile:v2:${userId}`,
+            let source = 'hit';
+            const profile = await publicReadCached(
+                `profile:v3:${userId}`,
                 async () => {
+                    source = 'origin';
                     const dbUser = await getUser(userId);
                     if (!dbUser) {
                         return null;
@@ -200,15 +203,6 @@ const app = {
                             getAccountAchievements(primaryAccountId),
                             getCommunityContributionSummaryForUser(userId),
                         ]);
-                    const contributionEntityLabels = new Map(
-                        (
-                            await getEntityDisplayLabels(
-                                contributions.pages.map(
-                                    (page) => page.entityId,
-                                ),
-                            )
-                        ).map((entity) => [entity.id, entity.label]),
-                    );
 
                     return {
                         user: publicProfileUser(dbUser),
@@ -228,21 +222,52 @@ const app = {
                         })),
                         contributions: {
                             acceptedCount: contributions.acceptedCount,
-                            pages: contributions.pages.map((page) =>
-                                presentCommunityContributionPage(
-                                    page,
-                                    contributionEntityLabels,
-                                ),
-                            ),
+                            pages: contributions.pages.map((page) => ({
+                                entityId: page.entityId,
+                                entityTypeName: page.entityTypeName,
+                                publicPath: page.publicPath,
+                                sectionKey: page.sectionKey,
+                                appliedAt: page.appliedAt,
+                            })),
                         },
                     };
                 },
-                publicProfileTables,
+                publicProfileDataTables,
             );
-            context.header('Cache-Control', 'no-store');
-            return profile
-                ? context.json(profile)
-                : context.json({ error: 'User not found' }, 404);
+
+            // Keep the original page order. Only the label lookup is a set.
+            const pages = profile?.contributions.pages ?? [];
+            const ids = [...new Set(pages.map((page) => page.entityId))].sort(
+                (a, b) => a - b,
+            );
+            const labels = ids.length
+                ? await publicReadCached(
+                      `profile-labels:v1:${ids.join(',')}`,
+                      async () => {
+                          source = 'origin';
+                          return (await getEntityDisplayLabels(ids)).map(
+                              ({ id, label }) => ({ id, label }),
+                          );
+                      },
+                      publicProfileLabelTables,
+                  )
+                : [];
+            context.header('Server-Timing', `public-cache;desc="${source}"`, {
+                append: true,
+            });
+            if (!profile) {
+                return context.json({ error: 'User not found' }, 404);
+            }
+            const byId = new Map(labels.map(({ id, label }) => [id, label]));
+            return context.json({
+                ...profile,
+                contributions: {
+                    acceptedCount: profile.contributions.acceptedCount,
+                    pages: pages.map((page) =>
+                        presentCommunityContributionPage(page, byId),
+                    ),
+                },
+            });
         },
     ),
     getCurrent: route(

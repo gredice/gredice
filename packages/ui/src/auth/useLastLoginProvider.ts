@@ -57,7 +57,9 @@ export function useLastLoginProvider(
             }
         };
 
-        void fetchLastLoginProvider();
+        // Strict Mode replays mount effects synchronously. Let cleanup cancel
+        // the discarded mount before it sends a cookie-bearing request.
+        queueMicrotask(() => void fetchLastLoginProvider());
 
         return () => {
             isMounted = false;

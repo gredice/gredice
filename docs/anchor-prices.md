@@ -101,6 +101,36 @@ and the archive explains that no version has been published. Deployment does
 not establish that the first scheduled run succeeded or that all historical
 prices are available; inspect publication logs and the CSV after rollout.
 
+### Historical CSV storage
+
+The [Azure resources](../infra/azure/prices.tf) isolate published prices in the
+private `grediceprices/published-price-lists` container. Configure production
+`PRICE_LIST_AZURE_TENANT_ID` and `PRICE_LIST_AZURE_CLIENT_ID` with the tenant
+and client IDs of each project's `gredice-price-{www,api,app}` identity. Each
+trusts only its own production Vercel subject with the team issuer. WWW can
+read. API and Admin can create and read. No shared key is needed.
+
+After commit, publication attempts a create-only upload and readback, including
+on a same-day retry. The event remains authoritative. A historical download
+accepts only a positive decimal int32 ID and reads `{id}.csv` directly before
+any Redis or database lookup. It checks the ID, size (up to 8 MiB), UTC
+timestamp, format version and SHA-256 over metadata and original UTF-8 bytes.
+The filename is derived locally. Missing, invalid or unavailable blobs fall
+back to the existing publication lookup. Latest and the archive index retain
+their publication-aware reads. To disable Azure reads, remove the WWW client
+ID and redeploy WWW. Removing the writer IDs stops future uploads after redeploy.
+
+For initial copy or repair, send an authenticated `POST` to the API's
+`/api/internal/cron/publish-price-list` with the existing cron bearer token.
+Use an empty body. Only `GET` publishes a new price list. Each POST verifies
+up to eight public-service publications in descending ID order. Pass the
+returned `next` as `?before={next}` until null. Retry a failed page with
+the same cursor. A mismatch fails the page without replacing the blob.
+Replay from the start to verify the IDs and zero new creations on an unchanged
+archive. Compare public download bytes, attachment names and cache headers,
+and confirm the WWW log entry `Served published price list from Azure` on an
+uncached request. A successful response alone may reflect fallback.
+
 ## Validation
 
 ```sh

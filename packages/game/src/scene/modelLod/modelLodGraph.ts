@@ -7,7 +7,10 @@ import {
     Sphere,
 } from 'three';
 import { readReducedMotion } from '../../hooks/usePrefersReducedMotion';
-import { getSnowOverlaySource } from '../../snow/createSnowOverlayGeometry';
+import {
+    createSnowOverlayGeometry,
+    getSnowOverlaySource,
+} from '../../snow/createSnowOverlayGeometry';
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import {
     canGenerateModelLod,
@@ -73,6 +76,23 @@ function disposeMaterial(surface: Surface) {
 }
 
 const transitionMeshes = new WeakSet<Mesh>();
+
+// A decorated model can opt into one shared tier for the visible mesh, its
+// direct snow shell and its attachments. The same source can also be used
+// elsewhere without these attachments.
+type LinkedParts = {
+    footprintRadius: number;
+    setLevel: (level: ModelLodLevel) => void;
+};
+const linkedParts = new WeakMap<Mesh, LinkedParts>();
+
+export function linkModelLodParts(mesh: Mesh, parts: LinkedParts) {
+    linkedParts.set(mesh, parts);
+    parts.setLevel(getRenderedModelLodLevel(mesh.geometry));
+    return () => {
+        linkedParts.delete(mesh);
+    };
+}
 
 function startFade(
     mesh: Mesh,
@@ -194,7 +214,9 @@ export function trackModelLodGroup(
         part.level = level;
         if (mesh.geometry === geometry) return;
         mesh.geometry = geometry;
-        if (mesh.castShadow && getProceduralModelLod(part.source))
+        const linked = linkedParts.get(mesh);
+        linked?.setLevel(getRenderedModelLodLevel(geometry));
+        if (mesh.castShadow && (linked || getProceduralModelLod(part.source)))
             commitShadowCaster?.();
     }
 
@@ -236,7 +258,13 @@ export function trackModelLodGroup(
         part.debug?.release();
         part.fade?.finish();
         // A React commit can supply new geometry/material while a fade is running.
-        if (mesh.geometry === displayed) mesh.geometry = part.source;
+        if (mesh.geometry === displayed && displayed !== part.source) {
+            const shell = findSnowShell(mesh, part);
+            if (shell && getSnowOverlaySource(shell.geometry) === displayed)
+                shell.geometry = createSnowOverlayGeometry(part.source);
+            mesh.geometry = part.source;
+        }
+        linkedParts.get(mesh)?.setLevel(0);
         parts.delete(mesh);
     }
 
@@ -271,23 +299,24 @@ export function trackModelLodGroup(
         if (!wasDirty && dirty) requestFrame();
     }
 
-    function hasSnowShell(mesh: Mesh, source: Mesh['geometry']) {
+    function findSnowShell(mesh: Mesh, { source, levels }: TrackedPart) {
         // Most shells are children of the mesh they cover. Tree and bush
         // canopies mount their shell beside a vertex-coloured geometry clone.
         // BufferGeometry.clone() retains the source's userData by reference.
         const children = snowShells.get(mesh);
         if (children) {
             for (const shell of children) {
+                const covered = getSnowOverlaySource(shell.geometry);
                 if (
-                    shell.visible &&
-                    getSnowOverlaySource(shell.geometry)?.userData ===
-                        source.userData
+                    (shell.visible || linkedParts.has(mesh)) &&
+                    (covered?.userData === source.userData ||
+                        (covered && levels?.includes(covered)))
                 )
-                    return true;
+                    return shell;
             }
         }
         const siblings = mesh.parent && snowShells.get(mesh.parent);
-        if (!siblings) return false;
+        if (!siblings) return;
         for (const shell of siblings) {
             if (
                 shell.visible &&
@@ -297,9 +326,8 @@ export function trackModelLodGroup(
                 shell.quaternion.equals(mesh.quaternion) &&
                 shell.scale.equals(mesh.scale)
             )
-                return true;
+                return shell;
         }
-        return false;
     }
 
     function measure(
@@ -313,12 +341,13 @@ export function trackModelLodGroup(
         if (!sphere || !isVisible(mesh)) return;
         updateModelWorldMatrix(mesh, updatedMatrices);
         bounds.center.copy(sphere.center).applyMatrix4(mesh.matrixWorld);
-        bounds.radius = mesh.matrixWorld.getMaxScaleOnAxis() * part.radius;
+        const scale = mesh.matrixWorld.getMaxScaleOnAxis();
+        bounds.radius = scale * part.radius;
         if (!frame.frustum.intersectsSphere(bounds)) return;
         const pixels = projectedModelDiameter(
             frame,
             bounds.center,
-            bounds.radius,
+            scale * (linkedParts.get(mesh)?.footprintRadius ?? part.radius),
         );
         part.target = selectModelLod(
             pixels,
@@ -385,8 +414,11 @@ export function trackModelLodGroup(
                 part.fade.finish();
                 part.fade = undefined;
             }
+            const shell = findSnowShell(mesh, part);
+            const linkedSnow =
+                shell && shell.parent === mesh && linkedParts.has(mesh);
             if (
-                hasSnowShell(mesh, part.source) ||
+                (shell && !linkedSnow) ||
                 (!part.fade && !supportsFade(mesh.material))
             ) {
                 part.fade?.finish();
@@ -407,6 +439,18 @@ export function trackModelLodGroup(
                 );
             const levels = part.levels;
             if (!levels) continue;
+            if (shell && linkedSnow) {
+                // Snow shaders have no complementary fade mask. Commit the
+                // surface and its cached shell together, including when snow
+                // arrives at a fixed zoom or partway through a dry fade.
+                part.fade?.finish();
+                part.fade = undefined;
+                if (part.target !== part.level && (!pass || pass.admit()))
+                    setLevel(mesh, part, part.target);
+                if (getSnowOverlaySource(shell.geometry) !== mesh.geometry)
+                    shell.geometry = createSnowOverlayGeometry(mesh.geometry);
+                continue;
+            }
             if (part.fade) {
                 const { progress, target } = part.fade;
                 const reverse = levels[part.target] === displayed;

@@ -1,6 +1,7 @@
 import {
     cleanupDeliveryNativeAuth,
     cleanupInactiveTemporaryAccounts,
+    warmPublicContentCache,
     warmPublicGardenCache,
 } from '@gredice/storage';
 import type { NextRequest } from 'next/server';
@@ -25,6 +26,12 @@ export async function GET(request: NextRequest) {
             await warmPublicGardenCache();
         } catch {
             console.warn('Failed to warm the public garden cache');
+        }
+
+        try {
+            await warmPublicContentCache();
+        } catch {
+            console.warn('Failed to warm the public News and directory cache');
         }
 
         return Response.json({

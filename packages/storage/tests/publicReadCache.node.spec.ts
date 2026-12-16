@@ -59,7 +59,7 @@ test('detects tracked Drizzle writes, raw CTEs, and bulk operations', () => {
         [],
     );
     assert.deepEqual(
-        publicMutationTables('insert into status_live_events values (1)'),
+        publicMutationTables('insert into live_domain_outbox default values'),
         [],
     );
     assert.ok(
