@@ -158,7 +158,9 @@ const staticContactShadowProfiles: Readonly<
     ChestnutRoastingCart: [box(0.7, 0.34, { strength: 0.85 })],
     ChickenCoop: [
         box(0.3, 0.24, { offsetZ: 0.035, strength: 0.8 }),
-        box(0.4, 0.23, { offsetZ: -0.42, strength: 0.65 }),
+        // The run reaches 0.17 past its cell; its shadow stops at the 0.12
+        // overhang the other legacy models are allowed.
+        box(0.4, 0.22, { offsetZ: -0.4, strength: 0.65 }),
     ],
     Composter: [box(0.4)],
     CowShelter: [box(0.84, 0.67, { offsetZ: 0.03, spread: 0.14 })],
