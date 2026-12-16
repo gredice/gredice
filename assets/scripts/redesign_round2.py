@@ -2024,6 +2024,9 @@ def build_roof_tile_lantern(tiles, core, glow):
 # ends of the rope stay exactly there.
 ENTRANCE_POST = albedo("timber_light")
 ENTRANCE_END = mix(albedo("timber_light"), albedo("end_grain"), 0.75)
+# Hanging leaves are lit from above as much as from the side they face, so
+# they keep their colours when the block is turned out of the sun.
+ENTRANCE_SKY = 0.55
 GARLAND_POSTS = 0.34  # The two posts stand this far from the middle.
 GARLAND_POST = (0.1, 0.9)  # Width and height of a post.
 GARLAND_HOOK = (0.07, 0.84)  # Y and Z of both rope ends: the sway roots.
@@ -2159,6 +2162,7 @@ def build_autumn_garland(support, foliage):
                 Vector((math.sin(swing) * 0.3, side, 0.2)), rng.uniform(0.1, 0.14),
                 LEAF_ROLES[roles[turn % len(roles)]],
                 half_width=0.4, fold=0.8, arch=0.05, value=rng.uniform(0.9, 1.05),
+                shade_out=Vector((0.0, side, ENTRANCE_SKY)),
             )
         # Shorter leaves stand up off the rope and hide it, front and back by turns.
         side = 1 if station % 2 else -1
@@ -2169,11 +2173,148 @@ def build_autumn_garland(support, foliage):
             Vector((0.0, side, -0.25)), rng.uniform(0.075, 0.095),
             LEAF_ROLES[roles[(station * 3 + 1) % len(roles)]],
             half_width=0.4, fold=0.8, arch=0.05, value=rng.uniform(0.92, 1.05),
+            shade_out=Vector((0.0, side, ENTRANCE_SKY)),
         )
 
     low, high = leaves.bounds()
     if max(-low.x, high.x, -low.y, high.y) > GARLAND_REACH or high.z > GARLAND_POST[1]:
         raise RuntimeError(f"AutumnGarland foliage: {low} to {high}")
+    triangles = wood.commit(support) + leaves.commit(foliage)
+    vertex_coloured(support.data.materials[0], 0.55)
+    vertex_coloured(foliage.data.materials[0], 0.55, double_sided=True)
+    return triangles
+
+
+# The wreath: a ring of twigs covered in leaves that all run the same way
+# round it, with berries and a bow. Its middle is the sway root on the face
+# of the post.
+WREATH_POST = (0.14, 0.94)  # Width and height of the post.
+WREATH_CENTRE = Vector((0.0, 0.07, 0.73))
+WREATH_RING = 0.168
+WREATH_STATIONS = 22
+# Rows of leaves at every station: (degrees out of the ring's direction, how
+# far out of the ring the leaf starts, how far off the post, shortest and
+# longest leaf, share of a station the row is turned on).
+WREATH_ROWS = [
+    (40.0, 0.014, 0.03, 0.115, 0.135, 0.0),
+    (-36.0, -0.014, 0.036, 0.085, 0.1, 0.3),
+    (4.0, 0.0, 0.05, 0.1, 0.12, 0.55),
+]
+# The colours run round the wreath in soft patches.
+WREATH_ROLES = [0, 0, 1, 2, 2, 3, 2, 1, 0, 1, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 3, 2]
+WREATH_BERRIES = [28.0, 118.0, 162.0, 222.0, 338.0]  # Degrees round the ring, from +X.
+WREATH_BERRY = 0.021
+WREATH_REACH = 0.32
+WREATH_TOP = 1.04
+WREATH_BERRY_RED = albedo("ripe_red") * 0.92
+RIBBON = mix(albedo("cream"), albedo("hay"), 0.2)
+RIBBON_SHADE = mix(albedo("cream"), albedo("hay"), 0.55) * 0.84
+
+
+def wreath_point(angle, reach=WREATH_RING, off=0.0):
+    return WREATH_CENTRE + Vector((math.cos(angle) * reach, off, math.sin(angle) * reach))
+
+
+def ribbon_tail(model, start, bend, end, width):
+    """One tail of the bow: a flat band that ends in a slanted cut."""
+    steps = 5
+    side = Vector((1.0, 0.0, 0.0)) * width / 2
+    rows = []
+    for step in range(steps + 1):
+        t = step / steps
+        point = curve(start, bend, end, t)
+        # The cut runs down toward the outside.
+        drop = UP * (0.018 if step == steps else 0.0)
+        lean = 1.0 if end.x > start.x else -1.0
+        rows.append((
+            model.bm.verts.new(point - side + (drop if lean < 0 else Vector())),
+            model.bm.verts.new(point + side + (drop if lean > 0 else Vector())),
+            mix(RIBBON, RIBBON_SHADE, 0.6 * (1 - t)),
+        ))
+    faces = []
+    for (a, b, low), (c, d, high) in zip(rows, rows[1:]):
+        face = model.bm.faces.new((a, b, d, c))
+        face.smooth = True
+        for loop, colour in zip(face.loops, (low, low, high, high)):
+            loop[model.colour] = (*colour, 1.0)
+        faces.append(face)
+    return faces
+
+
+def ribbon_bow(model, knot):
+    """A plump bow: two loops pinched at the knot, and two tails."""
+    for side in (-1, 1):
+        def pinched(direction, side=side):
+            # Narrow at the knot, full at the far end of the loop.
+            return mix(0.4, 1.0, smooth((direction.x * side + 1.0) / 2.0))
+
+        faces = model.blob(
+            knot + Vector((side * 0.064, 0.0, 0.018)), (0.068, 0.024, 0.044), RIBBON, segments=8, rings=5,
+            shape=pinched,
+        )
+        model.paint_verts(faces, lambda co, side=side: mix(RIBBON_SHADE, RIBBON, smooth(abs(co.x - knot.x) / 0.085)))
+        ribbon_tail(
+            model, knot + Vector((side * 0.01, 0.004, -0.01)), knot + Vector((side * 0.036, 0.014, -0.085)),
+            knot + Vector((side * 0.074, 0.002, -0.18)), 0.044,
+        )
+    model.blob(knot, (0.025, 0.024, 0.028), RIBBON * 0.94, segments=6, rings=4)
+
+
+def build_autumn_wreath_post(support, foliage):
+    rng = Random(73)
+    wood, leaves = Model(), Model()
+    entrance_post(wood, 0.0, *WREATH_POST)
+
+    # The ring of twigs: it shows between the leaves and from behind.
+    count = 20
+    twisted(
+        leaves, [wreath_point(math.tau * step / count, off=0.022) for step in range(count)],
+        0.02, albedo("trunk") * 0.8, segments=5, closed=True, turns=0.5, across=(0.0, 1.0, 0.0),
+    )
+    forward = Vector((0.0, 1.0, 0.0))
+    for station in range(WREATH_STATIONS):
+        for row, (spread, start, off, shortest, longest, turned) in enumerate(WREATH_ROWS):
+            angle = math.tau * (station + turned) / WREATH_STATIONS
+            out = Vector((math.cos(angle), 0.0, math.sin(angle)))
+            round_ring = Vector((-out.z, 0.0, out.x))
+            swing = math.radians(spread + rng.uniform(-12.0, 12.0))
+            along = round_ring * math.cos(swing) + out * math.sin(swing) + forward * rng.uniform(0.08, 0.26)
+            role = WREATH_ROLES[(station + row * 5) % len(WREATH_ROLES)]
+            leaves.leaf(
+                wreath_point(angle, WREATH_RING + start, off), along, forward + out * math.sin(swing) * 0.35,
+                rng.uniform(shortest, longest), LEAF_ROLES[role],
+                half_width=0.4, fold=0.8, arch=0.05, value=rng.uniform(0.9, 1.06),
+                shade_out=forward + UP * ENTRANCE_SKY,
+            )
+        # A row on the back, for the view from behind the post.
+        angle = math.tau * (station + 0.5) / WREATH_STATIONS
+        out = Vector((math.cos(angle), 0.0, math.sin(angle)))
+        if station % 2 or abs(out.x) * WREATH_RING < WREATH_POST[0] / 2 + 0.02:
+            continue
+        swing = math.radians(24.0 + rng.uniform(-12.0, 12.0))
+        leaves.leaf(
+            wreath_point(angle, WREATH_RING + 0.01, 0.01),
+            Vector((-out.z, 0.0, out.x)) * math.cos(swing) + out * math.sin(swing), -forward,
+            rng.uniform(0.115, 0.135), LEAF_ROLES[WREATH_ROLES[(station + 9) % len(WREATH_ROLES)]],
+            half_width=0.4, fold=0.5, arch=0.03, value=rng.uniform(0.9, 1.06),
+            shade_out=-forward + UP * ENTRANCE_SKY,
+        )
+    for index, degrees in enumerate(WREATH_BERRIES):
+        angle = math.radians(degrees)
+        middle = wreath_point(angle, WREATH_RING + (0.012 if index % 2 else -0.016), 0.078)
+        for berry in range(3):
+            turn = angle + math.tau * berry / 3 + index
+            centre = middle + Vector((math.cos(turn), 0.0, math.sin(turn))) * WREATH_BERRY * 1.05
+            centre.y += 0.006 * berry
+            faces = leaves.blob(centre, (WREATH_BERRY,) * 3, WREATH_BERRY_RED, segments=7, rings=4)
+            leaves.paint_verts(
+                faces, lambda co, centre=centre: WREATH_BERRY_RED * mix(0.8, 1.12, smooth((co.z - centre.z) / WREATH_BERRY * 0.5 + 0.5)),
+            )
+    ribbon_bow(leaves, wreath_point(-math.pi / 2, WREATH_RING + 0.012, 0.085))
+
+    low, high = leaves.bounds()
+    if max(-low.x, high.x) > WREATH_REACH or high.y > 0.2 or high.z > WREATH_TOP:
+        raise RuntimeError(f"AutumnWreathPost foliage: {low} to {high}")
     triangles = wood.commit(support) + leaves.commit(foliage)
     vertex_coloured(support.data.materials[0], 0.55)
     vertex_coloured(foliage.data.materials[0], 0.55, double_sided=True)

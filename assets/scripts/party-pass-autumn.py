@@ -22,15 +22,15 @@ posts and leaf from FenceGate.blend, as generate-autumn-entrances.py does,
 so it follows whatever shape the wooden gate has.
 
 Small parts below the 0.03 minimum were merged or dropped: the bench pins are
-gone, the rake has five thick tines instead of seven thin ones, and the
-wreath and garland have fewer, larger leaves on one chunky twig ring or cord.
+gone, and the rake has five thick tines instead of seven thin ones.
 
 Nine props were redesigned on 2026-12-16 for the meadow, folded-leaf and
 plant-detail looks: both leaf piles, the leaf rake's pile, the two
 ornamental grasses (now without a gravel base), the stacked firewood, the
 bird feeder and the seed drying rack. `autumn_props.py` builds them from
 scratch with vertex colours; this pass only hands it the object and the
-material.
+material. The seasonal maple, the garland and the wreath post were redesigned
+the same day in `redesign_round2.py`, which this pass calls the same way.
 
 Every asset is rebuilt from the constants below, so the script is safe to run
 again and gives the same geometry (Blender may round the exported normals
@@ -442,42 +442,6 @@ def add_dome(
     return builder.paint(faces, hex_value, group)
 
 
-def add_leaf(
-    builder, center, length, width, thickness, yaw, hex_value, group,
-    pitch=0.0, roll=0.0, curl=0.0, segments=16, rings=8, placement=None,
-):
-    """A thick leaf lying along +X before rotation.
-
-    The leaf is one smooth lens: widest near the stem, narrowing to a soft
-    rounded tip, with a rounded edge all round, so it reads as one chunky
-    shape. `segments` sets how smooth the outline is, `rings` the edge.
-    """
-    bm = builder.bm
-    result = bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
-    verts = result["verts"]
-    for vert in verts:
-        x, y, z = vert.co
-        # Narrower toward the tip at +x, fuller toward the stem at -x; the
-        # taper is gentle so the tip stays round instead of a sharp point.
-        y *= (1.0 - 0.24 * x) * (1.0 - 0.1 * abs(x) ** 4)
-        z *= 1.0 - 0.3 * x * x
-        vert.co = Vector(
-            (
-                x * length / 2,
-                y * width / 2,
-                z * thickness / 2 + curl * (x * x) * length / 2,
-            )
-        )
-    rotation = (
-        Matrix.Rotation(yaw, 4, "Z")
-        @ Matrix.Rotation(pitch, 4, "Y")
-        @ Matrix.Rotation(roll, 4, "X")
-    )
-    matrix = Matrix.Translation(center) @ (placement or Matrix.Identity(4)) @ rotation
-    bmesh.ops.transform(bm, matrix=matrix, verts=verts)
-    return builder.paint(faces_of(verts), hex_value, group)
-
-
 def add_pumpkin(builder, center, radius, height, hex_value, group, lobes=8, groove=0.11, segments=24, rings=10):
     """A squat pumpkin with soft vertical lobes and a dimpled top."""
     bm = builder.bm
@@ -831,56 +795,12 @@ def restyle_autumn_blanket_bench():
 
 
 # ------------------------------------------------------ autumn entrances
-ENTRANCE_LEAVES = ["autumn_orange", "autumn_gold", "autumn_red"]
-# Posts go straight into the ground: no plinth or feet.
-ENTRANCE_POST = "timber_light"
-ENTRANCE_TWIG = "trunk"
-
-
-def hanging_leaf(builder, point, angle, hex_value, group, size=(0.2, 0.12, 0.036), y_offset=0.0):
-    """A leaf in the XZ plane, its stem at `point` and tip along `angle`."""
-    length, width, thickness = size
-    direction = Vector((math.cos(angle), 0.0, math.sin(angle)))
-    centre = Vector(point) + direction * (length / 2 - 0.02) + Vector((0, y_offset, 0))
-    placement = Matrix.Rotation(-angle, 4, "Y") @ Matrix.Rotation(math.pi / 2, 4, "X")
-    return add_leaf(
-        builder, centre, length, width, thickness, 0.0, hex_value, group,
-        curl=0.05, segments=16, rings=6, placement=placement,
-    )
-
-
 def restyle_autumn_garland():
     redesign_round2.build_autumn_garland(obj("AutumnGarland_Support"), obj("AutumnGarland_Foliage"))
 
 
 def restyle_autumn_wreath_post():
-    set_materials({"Material.AutumnEntrance.Timber": SATIN, "Material.AutumnEntrance.Leaves": SATIN})
-    builder = Builder()
-    add_box(builder, (-0.07, -0.07, 0.0), (0.07, 0.07, 0.94), 0.042, ENTRANCE_POST, "Upright", sharp_sides=("-z",))
-    builder.commit(obj("AutumnWreathPost_Support"))
-
-    builder = Builder()
-    centre = Vector((0.0, 0.075, 0.73))
-    ring_radius = 0.2
-    ring = [
-        centre + ring_radius * Vector((math.cos(math.tau * i / 24), 0.0, math.sin(math.tau * i / 24)))
-        for i in range(24)
-    ]
-    add_tube(builder, ring, 0.045, ENTRANCE_TWIG, "TwigRing", segments=10, closed=True)
-    count = 12
-    for index in range(count):
-        angle = math.tau * index / count + 0.2
-        point = centre + ring_radius * Vector((math.cos(angle), 0.0, math.sin(angle)))
-        # Leaves follow the ring round, alternating on its front and back
-        # face, so the wreath reads as leafy from every side.
-        tangent_angle = angle + math.pi / 2 + 0.35
-        stem = point - 0.05 * Vector((math.cos(tangent_angle), 0, math.sin(tangent_angle)))
-        side = 1 if index % 2 == 0 else -1
-        hanging_leaf(
-            builder, stem, tangent_angle, ENTRANCE_LEAVES[index % 3], f"WreathLeaf{index}",
-            size=(0.19, 0.115, 0.036), y_offset=side * 0.032,
-        )
-    builder.commit(obj("AutumnWreathPost_Foliage"))
+    redesign_round2.build_autumn_wreath_post(obj("AutumnWreathPost_Support"), obj("AutumnWreathPost_Foliage"))
 
 
 # ---------------------------------------------------------- autumn grasses

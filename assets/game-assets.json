@@ -105,7 +105,7 @@
             "name": "AutumnWreathPost",
             "source": "AutumnWreathPost.blend",
             "output": "AutumnWreathPost.glb",
-            "version": "40028aadfe30",
+            "version": "7a85ff07faf6",
             "preload": "lazy",
             "objects": [
                 "AutumnWreathPost_Support",
@@ -116,7 +116,7 @@
             "name": "AutumnGarland",
             "source": "AutumnGarland.blend",
             "output": "AutumnGarland.glb",
-            "version": "fa18b40c574d",
+            "version": "820d4dab306e",
             "preload": "lazy",
             "objects": [
                 "AutumnGarland_Support",

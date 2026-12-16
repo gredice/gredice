@@ -19,9 +19,9 @@ export const gameAssetModels = {
     BirdFeeder: { url: '/assets/models/BirdFeeder.glb?v=6ed371ee77a8' },
     SeasonalMaple: { url: '/assets/models/SeasonalMaple.glb?v=35460f49e13b' },
     AutumnWreathPost: {
-        url: '/assets/models/AutumnWreathPost.glb?v=40028aadfe30',
+        url: '/assets/models/AutumnWreathPost.glb?v=7a85ff07faf6',
     },
-    AutumnGarland: { url: '/assets/models/AutumnGarland.glb?v=fa18b40c574d' },
+    AutumnGarland: { url: '/assets/models/AutumnGarland.glb?v=820d4dab306e' },
     AutumnFenceGate: {
         url: '/assets/models/AutumnFenceGate.glb?v=42a7a3d22b3e',
     },
