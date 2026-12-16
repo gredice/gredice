@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "turbo build",
+    "build": "node ./scripts/run-heavy-check.mjs exec turbo build",
     "clean": "turbo clean",
     "desktop:dev:app": "pnpm --filter desktop dev:app",
     "desktop:dev:farm": "pnpm --filter desktop dev:farm",
@@ -18,14 +18,14 @@
     "lint": "turbo lint",
     "lint:ui-primitives": "node ./scripts/check-ui-primitives.mjs",
     "lint:migrate": "turbo lint:migrate",
-    "typecheck": "turbo typecheck",
+    "typecheck": "node ./scripts/run-heavy-check.mjs exec turbo typecheck",
     "lint:ci-filters": "node ./scripts/check-ci-filters.mjs",
     "plugins:check": "node ./scripts/check-plugins.mjs",
     "mcp:smoke:public": "pnpm --filter api mcp:smoke:public",
     "db-generate": "turbo db-generate",
     "db-push": "turbo db-push",
     "regenerate": "turbo regenerate",
-    "test": "turbo test",
+    "test": "node ./scripts/run-heavy-check.mjs exec turbo test",
     "test:ui-primitives": "node --test ./scripts/check-ui-primitives.test.mjs",
     "generate:models-types": "turbo generate:models-types",
     "generate:game-assets": "node ./scripts/generate-game-assets.mjs",
@@ -35,7 +35,9 @@
     "bootstrap": "node ./scripts/worktree-health.mjs setup",
     "dev:all": "node ./scripts/dev-with-proxy.mjs --all-apps",
     "preflight:autumn-release": "pnpm --filter api exec node --import tsx --conditions=react-server ../../scripts/autumn-release-preflight.ts",
-    "plan:autumn-publication": "pnpm --filter api exec node --import tsx --conditions=react-server ../../scripts/autumn-publication-plan.ts"
+    "plan:autumn-publication": "pnpm --filter api exec node --import tsx --conditions=react-server ../../scripts/autumn-publication-plan.ts",
+    "heavy": "node ./scripts/run-heavy-check.mjs",
+    "check:game": "node ./scripts/run-heavy-check.mjs --workspace-concurrency=1 --filter @gredice/game --filter garden --filter www typecheck"
   },
   "devDependencies": {
     "rimraf": "6.1.4",

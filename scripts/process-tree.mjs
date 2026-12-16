@@ -114,10 +114,14 @@ function processGroupHasLiveProcesses(processGroupId) {
         return false;
     }
 
-    const result = spawnSync('ps', ['-o', 'state=', '-g', String(processGroupId)], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const result = spawnSync(
+        'ps',
+        ['-o', 'state=', '-g', String(processGroupId)],
+        {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+        },
+    );
 
     if (result.error) {
         warnAboutProcessGroupProbeFailure(
@@ -157,7 +161,9 @@ function isChildProcessTreeRunning(child) {
             return false;
         }
 
-        throw error;
+        // macOS can return EPERM for a group exiting after a signal.
+        // Let ps distinguish live members from zombies in that case.
+        if (error?.code !== 'EPERM') throw error;
     }
 
     return processGroupHasLiveProcesses(child.pid);
