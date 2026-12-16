@@ -46,12 +46,12 @@ export function HalloweenAccentsProbe({
             )
                 throw new Error('Missing Halloween accent geometry/material');
             const bounds = new Box3().setFromObject(root);
-            // Pick the sheet or the authored solid foot, never an invisible plane.
+            // Pick the sheet or the solid post, never an invisible plane.
             const point = root
                 .localToWorld(
                     id === 'ghost'
                         ? new Vector3(0, 0.6, 0)
-                        : new Vector3(-0.085, 0.06, 0.085),
+                        : new Vector3(-0.205, 0.5, 0.205),
                 )
                 .project(camera);
             return {
