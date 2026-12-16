@@ -1,8 +1,33 @@
 import type { Season } from '../scene/seasonState';
+import { overlaySlopeRangeForScale, snowPresets } from '../snow/snowPresets';
 import type { WinterMode } from '../useGameState';
 
-/** The advent pine's fixed snow cover in winter, the look it launched with. */
+/** The winter amount stays fixed even when the weather changes. */
 export const pineAdventWinterSnow = 0.7;
+
+// The crown is compressed horizontally. Compensate for that transform
+// when testing the slope so only the tops of the boughs collect snow.
+export const adventPineScale = [0.09, 1, 0.09] as const;
+export const adventPineSnow = {
+    ...snowPresets.pine,
+    maxThickness: 0.035,
+    noiseInfluence: 0.03,
+};
+
+// The smooth model has steeper sides than the folded sprays. Give each
+// crown its own threshold while leaving the hanging tips green.
+export const adventPineSnowSlopes = {
+    clustered: overlaySlopeRangeForScale(
+        [0.52, 0.82],
+        adventPineScale[0],
+        adventPineScale[1],
+    ),
+    classic: overlaySlopeRangeForScale(
+        [0.29, 0.58],
+        adventPineScale[0],
+        adventPineScale[1],
+    ),
+};
 
 /**
  * The advent pine's snow override (GAME_ART.md "Weather > Snow"). In winter,

@@ -3,6 +3,9 @@ import { describe, it } from 'node:test';
 import { seasonCycle } from '../scene/seasonState';
 import type { WinterMode } from '../useGameState';
 import {
+    adventPineScale,
+    adventPineSnow,
+    adventPineSnowSlopes,
     pineAdventWinterSnow,
     resolvePineAdventSnowOverride,
 } from './pineAdventSnow';
@@ -10,6 +13,31 @@ import {
 const winterGardens: WinterMode[] = ['winter', 'holiday'];
 
 describe('advent pine snow', () => {
+    it('keeps hanging tips green and catches snow on the shoulders of both crowns', () => {
+        // The source normals already account for the narrow pine scale.
+        // The overlay applies the object matrix again, before interpolation.
+        const [width, height] = adventPineScale;
+        function facingUp(up: number) {
+            const x = Math.sqrt(1 - up * up) * width * width;
+            const y = up * height * height;
+            return Math.fround(y / Math.hypot(x, y));
+        }
+        for (const [range, tip, shoulder] of [
+            [adventPineSnowSlopes.classic, 0.24, 0.65],
+            [adventPineSnowSlopes.clustered, 0.45, 0.86],
+        ] as const) {
+            assert.ok(facingUp(tip) < Math.fround(range[0]));
+            assert.ok(Math.fround(range[0]) < Math.fround(range[1]));
+            assert.ok(facingUp(shoulder) > Math.fround(range[1]));
+        }
+        assert.ok(
+            adventPineSnow.maxThickness *
+                pineAdventWinterSnow *
+                adventPineSnow.coverageMultiplier <
+                0.02,
+        );
+    });
+
     it('keeps the fixed winter cover in winter', () => {
         assert.equal(pineAdventWinterSnow, 0.7);
         assert.equal(

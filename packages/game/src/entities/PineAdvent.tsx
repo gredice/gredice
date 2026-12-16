@@ -12,7 +12,6 @@ import { adventPineRadius } from '../scene/foliageClusters';
 import { animated } from '../scene/sceneSpring';
 import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { SnowOverlay } from '../snow/SnowOverlay';
-import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import {
@@ -22,7 +21,12 @@ import {
 import { useStackHeight } from '../utils/getStackHeight';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { PineAdventStar } from './PineAdventStar';
-import { resolvePineAdventSnowOverride } from './pineAdventSnow';
+import {
+    adventPineScale,
+    adventPineSnow,
+    adventPineSnowSlopes,
+    resolvePineAdventSnowOverride,
+} from './pineAdventSnow';
 
 /** Maximum number of ball decorations on the tree */
 const MAX_BALL_DECORATIONS = 128;
@@ -99,7 +103,7 @@ const TREE_TIERS = [
 
 function decorationRadius(y: number, clustered: boolean) {
     // Undo the ornament pivot offset and the pine model's horizontal scale.
-    if (clustered) return adventPineRadius(y - 0.6) / 0.09;
+    if (clustered) return adventPineRadius(y - 0.6) / adventPineScale[0];
     for (const tier of TREE_TIERS) {
         if (y < tier.bottomY || y > tier.topY) continue;
         const t = (y - tier.bottomY) / (tier.topY - tier.bottomY);
@@ -401,7 +405,7 @@ export function PineAdvent({
         <animated.group
             position={stack.position.clone().setY(currentStackHeight + 1)}
             rotation={animatedRotation as unknown as [number, number, number]}
-            scale={[0.09, 1, 0.09]}
+            scale={adventPineScale}
         >
             <mesh
                 name="PineAdvent_Crown"
@@ -413,7 +417,12 @@ export function PineAdvent({
                 <SnowOverlay
                     geometry={geometry}
                     overrideSnow={snowOverride}
-                    {...snowPresets.pine}
+                    {...adventPineSnow}
+                    slopeRange={
+                        clustered
+                            ? adventPineSnowSlopes.clustered
+                            : adventPineSnowSlopes.classic
+                    }
                 />
             </mesh>
             {/* Christmas ball decorations */}
