@@ -283,7 +283,7 @@
             "name": "FallenLog",
             "source": "FallenLog.blend",
             "output": "FallenLog.glb",
-            "version": "19a362ca265a",
+            "version": "9fe8e13e599a",
             "preload": "lazy",
             "objects": [
                 "FallenLog_Timber"
@@ -293,7 +293,7 @@
             "name": "WoodlandMushrooms",
             "source": "WoodlandMushrooms.blend",
             "output": "WoodlandMushrooms.glb",
-            "version": "ecd773283d46",
+            "version": "f32045ad83cb",
             "preload": "lazy",
             "objects": [
                 "WoodlandMushrooms_Cluster"
@@ -720,7 +720,7 @@
             "name": "MulchHey",
             "source": "MulchHey.blend",
             "output": "MulchHey.glb",
-            "version": "a119c07b59ae",
+            "version": "2ef0d1fdbef6",
             "preload": "primary",
             "objects": [
                 "Mulch Hey"
@@ -730,7 +730,7 @@
             "name": "MulchCoconut",
             "source": "MulchCoconut.blend",
             "output": "MulchCoconut.glb",
-            "version": "20ca45f849c4",
+            "version": "4b519d1c07fa",
             "preload": "primary",
             "objects": [
                 "Mulch Coconut"
@@ -740,7 +740,7 @@
             "name": "MulchWood",
             "source": "MulchWood.blend",
             "output": "MulchWood.glb",
-            "version": "ef9b9ed01179",
+            "version": "a82050ffe5e4",
             "preload": "primary",
             "objects": [
                 "Mulch Wood"
@@ -4055,7 +4055,7 @@
             "name": "SandcastleSmallA",
             "source": "SandcastleSmallA.blend",
             "output": "SandcastleSmallA.glb",
-            "version": "4d0b7baed047",
+            "version": "7ee1903de325",
             "preload": "lazy",
             "objects": [
                 "SandcastleSmallA_CentralCrenel01",
@@ -4104,7 +4104,7 @@
             "name": "Composter",
             "source": "Composter.blend",
             "output": "Composter.glb",
-            "version": "5da2ca910bfe",
+            "version": "7b4b20810950",
             "preload": "lazy",
             "objects": [
                 "Composter"
@@ -4664,7 +4664,7 @@
             "name": "Stool",
             "source": "Stool.blend",
             "output": "Stool.glb",
-            "version": "29386807684f",
+            "version": "cb4ca05e5c7f",
             "preload": "lazy",
             "objects": [
                 "Stool"
@@ -5053,7 +5053,7 @@
             "name": "WinterWheelbarrow",
             "source": "WinterWheelbarrow.blend",
             "output": "WinterWheelbarrow.glb",
-            "version": "89d22f2029b1",
+            "version": "b8122a63ce53",
             "preload": "lazy",
             "objects": [
                 "WinterWheelbarrow_Model",
@@ -5064,7 +5064,7 @@
             "name": "WinterIceLantern",
             "source": "WinterIceLantern.blend",
             "output": "WinterIceLantern.glb",
-            "version": "04b8847cd2f5",
+            "version": "c8f76df2e79e",
             "preload": "lazy",
             "objects": [
                 "WinterIceLantern_Model",
@@ -5111,7 +5111,7 @@
             "name": "WinterSnowBorder",
             "source": "WinterSnowBorder.blend",
             "output": "WinterSnowBorder.glb",
-            "version": "e050bf42174c",
+            "version": "65dd8492b691",
             "preload": "lazy",
             "objects": [
                 "WinterSnowBorder_Matte",
@@ -5135,7 +5135,7 @@
             "name": "WinterWheat",
             "source": "WinterWheat.blend",
             "output": "WinterWheat.glb",
-            "version": "1b718b6b17ce",
+            "version": "9b83e2ceb559",
             "preload": "lazy",
             "objects": [
                 "WinterWheat_Model",
@@ -5250,7 +5250,7 @@
             "name": "WinterSledTrack",
             "source": "WinterSledTrack.blend",
             "output": "WinterSledTrack.glb",
-            "version": "ddad4688b865",
+            "version": "1f034b560e2c",
             "preload": "lazy",
             "objects": [
                 "WinterSledTrack_Matte"
@@ -5486,7 +5486,7 @@
             "name": "WinterSnowBorderCurve",
             "source": "WinterSnowBorderCurve.blend",
             "output": "WinterSnowBorderCurve.glb",
-            "version": "7f0433b1bcb2",
+            "version": "57f2a4e4e6b7",
             "preload": "lazy",
             "objects": [
                 "WinterSnowBorderCurve_Matte",
@@ -5499,7 +5499,7 @@
             "name": "WinterSledTrackCurve",
             "source": "WinterSledTrackCurve.blend",
             "output": "WinterSledTrackCurve.glb",
-            "version": "d54a2a282a0b",
+            "version": "48453c7ade4c",
             "preload": "lazy",
             "objects": [
                 "WinterSledTrackCurve_Matte"
@@ -5509,7 +5509,7 @@
             "name": "WinterSledTrack_Angle",
             "source": "WinterSledTrack_Angle.blend",
             "output": "WinterSledTrack_Angle.glb",
-            "version": "d0e4765ba262",
+            "version": "c17e50ecb0b4",
             "preload": "lazy",
             "objects": [
                 "WinterSledTrack_Angle_Matte"

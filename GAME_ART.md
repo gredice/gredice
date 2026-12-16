@@ -300,11 +300,11 @@ options; wood stays as built.
   | Patch | Wood | Coconut | Hay |
   | --- | --- | --- | --- |
   | Ground tile alone | 182 / 246 | 238 / 292 | 166 / 232 |
-  | Joined on one side | 182–198 / 262–278 | 224–233 / 287–311 | 152–164 / 232–264 |
-  | Joined on two sides in a line | 198 / 294 | 210–219 / 297–306 | 138–152 / 234–272 |
-  | Joined on two sides at a corner | 197–213 / 293–309 | 225–234 / 309–321 | 157–171 / 265–291 |
-  | Joined on two sides round an inner corner | 212–228 / 308–324 | 240–249 / 324–336 | 166–186 / 266–306 |
-  | Joined on three sides | 228 / 340 | 235–244 / 322–331 | 164–176 / 290–322 |
+  | Joined on one side | 209–225 / 289–305 | 251–260 / 314–338 | 179–191 / 259–291 |
+  | Joined on two sides in a line | 234 / 330 | 246–255 / 333–342 | 174–188 / 270–308 |
+  | Joined on two sides at a corner | 224–240 / 320–336 | 252–261 / 336–348 | 184–198 / 292–318 |
+  | Joined on two sides round an inner corner | 239–255 / 335–351 | 267–276 / 351–363 | 193–213 / 293–333 |
+  | Joined on three sides | 246 / 358 | 253–262 / 340–349 | 182–194 / 308–340 |
   | Joined on every side | 226 / 386 | 230 / 356 | 198 / 362 |
   | Whole raised bed | 450 / 770 | 458 / 710 | 394 / 722 |
   | Raised-bed field, alone and among mulched fields | 134 and 66 | 94 and 92 | 86 and 78 |

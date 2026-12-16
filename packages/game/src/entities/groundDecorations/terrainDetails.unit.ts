@@ -142,7 +142,18 @@ test('both soil halves meet inside the frame and below mulch, clear of field cen
             }
             const clods = detailShapes(tile, 99991, 1);
             assert.equal(clods.length, 2);
-            assert.equal(detailShapes(tile, 99991, 0.5).length, 1);
+            assert.deepEqual(detailShapes(tile, 99991, 0.5), clods.slice(0, 1));
+            const samples = Array.from({ length: 64 }, (_, seed) =>
+                detailShapes(tile, seed, 1),
+            ).flat();
+            for (const part of samples) {
+                const across = vertical ? part.z : part.x;
+                const along = vertical ? part.x : part.z;
+                assert.ok(Math.abs(across - 7) + part.width < 0.38);
+                assert.ok(Math.abs(along - 7.5) + part.width < 0.83);
+                assert.ok(part.y - part.height < soil);
+                assert.ok(part.y + part.height < soil + mulchPatchTopY);
+            }
             for (let positionIndex = 0; positionIndex < 9; positionIndex++) {
                 const [x, y, z] = getRaisedBedFieldWorldPosition({
                     blockIndex: segment.blockIndex,
@@ -156,16 +167,31 @@ test('both soil halves meet inside the frame and below mulch, clear of field cen
                     y: -0.75,
                 });
                 assert.equal(y, soil);
-                for (const part of clods) {
+                for (const part of samples) {
                     assert.ok(Math.hypot(part.x - x, part.z - z) > part.width);
-                    assert.ok(part.y - part.height < soil);
-                    assert.ok(part.y + part.height < soil + mulchPatchTopY);
                 }
             }
         }
         assert.equal(seam.size, 2);
         geometry.dispose();
     }
+});
+
+test('stone moss picks the same sparse seams at each density and skips polished slabs', () => {
+    const [stone, polished] = tiles([
+        stack(0, 0, 'Block_Stone'),
+        stack(1, 0, 'Block_Polished_Stone'),
+    ]);
+    let covered = 0;
+    for (let x = 0; x < 512; x++) {
+        const tile = { ...stone, x };
+        const full = detailShapes(tile, 99991, 1);
+        const reduced = detailShapes(tile, 99991, 0.5);
+        if (full.length) covered++;
+        assert.deepEqual(reduced, full.slice(0, 3));
+        assert.deepEqual(detailShapes({ ...polished, x }, 99991, 1), []);
+    }
+    assert.ok(covered > 512 * 0.25 && covered < 512 * 0.37);
 });
 
 test('swamp leaves open mud and water while retaining cattails, pad pairs and occasional blooms', () => {

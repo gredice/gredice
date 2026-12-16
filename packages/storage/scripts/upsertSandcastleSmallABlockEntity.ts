@@ -41,10 +41,10 @@ const spanDefinitionSpecs = [
 >[];
 
 const sandcastleSmallAAttributes = {
-    'attributes.height': '0.35',
-    'attributes.hitboxDepth': '0.35',
-    'attributes.hitboxHeight': '0.35',
-    'attributes.hitboxWidth': '0.55',
+    'attributes.height': '0.58',
+    'attributes.hitboxDepth': '0.36',
+    'attributes.hitboxHeight': '0.58',
+    'attributes.hitboxWidth': '0.74',
     'attributes.spanDepth': '1',
     'attributes.spanWidth': '1',
     'attributes.stackable': 'false',

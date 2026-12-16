@@ -63,6 +63,19 @@ describe('ground patch material presets', () => {
         assert.equal(grass.roughness, 0.75);
     });
 
+    it('uses the darker bed soil role even when the source is shared with bare ground', () => {
+        const earth = new MeshStandardMaterial({ color: '#71432c' });
+        const bed = applyGroundPatchMaterial(
+            earth.clone(),
+            'raisedBedSoil',
+            {},
+        );
+        assert.equal(hexOf(bed), '#583928');
+        assert.equal(bed.roughness, 0.85);
+        assert.ok(bed.color.r < earth.color.r && bed.color.r > bed.color.g);
+        assert.ok(bed.color.g > bed.color.b);
+    });
+
     it('keeps snow a tinted neutral and the other grounds warm', () => {
         const snow = new Color(groundSurfaceColors.snow);
         assert.ok(snow.b > snow.r, 'snow leans cool');

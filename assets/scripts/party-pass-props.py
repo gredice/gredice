@@ -545,32 +545,17 @@ STOOL_HALF = 0.32
 
 
 def restyle_stool():
+    import touchup_garden
+
     obj = bpy.data.objects["Stool"]
     set_slots(obj, ["Material.Planks"])
-    bm = bmesh.new()
-    faces = add_box(
-        bm,
-        (-STOOL_HALF, -STOOL_HALF, STOOL_TOP - 0.11),
-        (STOOL_HALF, STOOL_HALF, STOOL_TOP),
-        radius=0.045,
-        segments=3,
-    )
-    # Four chunky legs, splayed a little, tucked into the seat.
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            faces += add_frustum_box(
-                bm,
-                STOOL_FLOOR,
-                STOOL_TOP - 0.09,
-                (sx * 0.235, sy * 0.235, 0.12, 0.12),
-                (sx * 0.2, sy * 0.2, 0.11, 0.11),
-                radius=0.026,
-                segments=2,
-            )
-    assign(faces)
-    box_uvs(bm, faces)
+    bm = touchup_garden.stool(STOOL_FLOOR, STOOL_TOP, STOOL_HALF, add_frustum_box)
+    box_uvs(bm, list(bm.faces))
     write_mesh(obj, bm)
     obj.data.name = "Stool"
+    touchup_garden.vertex_colour(obj.data.materials[0], tint_name="Stool timber")
+    obj.data.color_attributes.active_color_name = "Color"
+    obj.data.color_attributes.render_color_index = obj.data.color_attributes.find("Color")
 
 
 # --------------------------------------------------------------------- bucket

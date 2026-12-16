@@ -175,7 +175,7 @@ describe('Woodland mushrooms release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, 1780);
+            assert.equal(triangles, 1544);
             // One colour per part from the seasonal roles: cream stems and
             // gills, conker, acorn-cap and cream caps.
             assert.ok(

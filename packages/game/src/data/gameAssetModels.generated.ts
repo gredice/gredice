@@ -57,9 +57,9 @@ export const gameAssetModels = {
     AutumnLeafPileCrescent: {
         url: '/assets/models/AutumnLeafPileCrescent.glb?v=7da44947f79a',
     },
-    FallenLog: { url: '/assets/models/FallenLog.glb?v=19a362ca265a' },
+    FallenLog: { url: '/assets/models/FallenLog.glb?v=9fe8e13e599a' },
     WoodlandMushrooms: {
-        url: '/assets/models/WoodlandMushrooms.glb?v=ecd773283d46',
+        url: '/assets/models/WoodlandMushrooms.glb?v=f32045ad83cb',
     },
     AutumnShrub: { url: '/assets/models/AutumnShrub.glb?v=d0b5776d2084' },
     AutumnAsterPot: { url: '/assets/models/AutumnAsterPot.glb?v=1d67a82c21a7' },
@@ -126,9 +126,9 @@ export const gameAssetModels = {
     DeadTreeStump: { url: '/assets/models/DeadTreeStump.glb?v=b098c665b118' },
     Bush: { url: '/assets/models/Bush.glb?v=0ea27180fe55' },
     StoneSmall: { url: '/assets/models/StoneSmall.glb?v=3a2ee8bc3543' },
-    MulchHey: { url: '/assets/models/MulchHey.glb?v=a119c07b59ae' },
-    MulchCoconut: { url: '/assets/models/MulchCoconut.glb?v=20ca45f849c4' },
-    MulchWood: { url: '/assets/models/MulchWood.glb?v=ef9b9ed01179' },
+    MulchHey: { url: '/assets/models/MulchHey.glb?v=2ef0d1fdbef6' },
+    MulchCoconut: { url: '/assets/models/MulchCoconut.glb?v=4b519d1c07fa' },
+    MulchWood: { url: '/assets/models/MulchWood.glb?v=a82050ffe5e4' },
     BaleHey: { url: '/assets/models/BaleHey.glb?v=07ba87a4da15' },
     BirdSmall: { url: '/assets/models/BirdSmall.glb?v=abf62a196a10' },
     Bat: { url: '/assets/models/Bat.glb?v=d1819439d225' },
@@ -275,9 +275,9 @@ export const gameAssetModels = {
     PalmTree: { url: '/assets/models/PalmTree.glb?v=2cd925892989' },
     BeachBall: { url: '/assets/models/BeachBall.glb?v=d2911336d3fd' },
     SandcastleSmallA: {
-        url: '/assets/models/SandcastleSmallA.glb?v=4d0b7baed047',
+        url: '/assets/models/SandcastleSmallA.glb?v=7ee1903de325',
     },
-    Composter: { url: '/assets/models/Composter.glb?v=5da2ca910bfe' },
+    Composter: { url: '/assets/models/Composter.glb?v=7b4b20810950' },
     BirdHouse: { url: '/assets/models/BirdHouse.glb?v=3ad0b53bbfcf' },
     FireflyJar: { url: '/assets/models/FireflyJar.glb?v=2e9653b13809' },
     CatPillow: { url: '/assets/models/CatPillow.glb?v=b93310c7d89e' },
@@ -342,7 +342,7 @@ export const gameAssetModels = {
     DesertStoneLarge: {
         url: '/assets/models/DesertStoneLarge.glb?v=3371a379757b',
     },
-    Stool: { url: '/assets/models/Stool.glb?v=29386807684f' },
+    Stool: { url: '/assets/models/Stool.glb?v=cb4ca05e5c7f' },
     Tulip: { url: '/assets/models/Tulip.glb?v=433ce2cb0711' },
     GardenFlower: { url: '/assets/models/GardenFlower.glb?v=cf8033269bad' },
     Sunflower: { url: '/assets/models/Sunflower.glb?v=e6972e345c92' },
@@ -402,10 +402,10 @@ export const gameAssetModels = {
         url: '/assets/models/WinterBerryShrub.glb?v=8e684c26e66f',
     },
     WinterWheelbarrow: {
-        url: '/assets/models/WinterWheelbarrow.glb?v=89d22f2029b1',
+        url: '/assets/models/WinterWheelbarrow.glb?v=b8122a63ce53',
     },
     WinterIceLantern: {
-        url: '/assets/models/WinterIceLantern.glb?v=04b8847cd2f5',
+        url: '/assets/models/WinterIceLantern.glb?v=c8f76df2e79e',
     },
     WinterSteppingStones: {
         url: '/assets/models/WinterSteppingStones.glb?v=4645309c09b8',
@@ -413,10 +413,10 @@ export const gameAssetModels = {
     WinterSkates: { url: '/assets/models/WinterSkates.glb?v=69e0650f7716' },
     WinterIceSwan: { url: '/assets/models/WinterIceSwan.glb?v=b05c01a89ad3' },
     WinterSnowBorder: {
-        url: '/assets/models/WinterSnowBorder.glb?v=e050bf42174c',
+        url: '/assets/models/WinterSnowBorder.glb?v=65dd8492b691',
     },
     WinterFir: { url: '/assets/models/WinterFir.glb?v=b0f1bbf41f37' },
-    WinterWheat: { url: '/assets/models/WinterWheat.glb?v=1b718b6b17ce' },
+    WinterWheat: { url: '/assets/models/WinterWheat.glb?v=9b83e2ceb559' },
     WinterAdventWreath: {
         url: '/assets/models/WinterAdventWreath.glb?v=319af3555ffe',
     },
@@ -439,7 +439,7 @@ export const gameAssetModels = {
     WinterPostbox: { url: '/assets/models/WinterPostbox.glb?v=f5f3c3e34d6d' },
     WinterLakeIce: { url: '/assets/models/WinterLakeIce.glb?v=8ed8dd9e7f93' },
     WinterSledTrack: {
-        url: '/assets/models/WinterSledTrack.glb?v=ddad4688b865',
+        url: '/assets/models/WinterSledTrack.glb?v=1f034b560e2c',
     },
     WinterSnowSteps: {
         url: '/assets/models/WinterSnowSteps.glb?v=7ccc47f94008',
@@ -463,13 +463,13 @@ export const gameAssetModels = {
     WinterReindeer: { url: '/assets/models/WinterReindeer.glb?v=fa064f1e8720' },
     WinterPenguin: { url: '/assets/models/WinterPenguin.glb?v=0006b4f3df38' },
     WinterSnowBorderCurve: {
-        url: '/assets/models/WinterSnowBorderCurve.glb?v=7f0433b1bcb2',
+        url: '/assets/models/WinterSnowBorderCurve.glb?v=57f2a4e4e6b7',
     },
     WinterSledTrackCurve: {
-        url: '/assets/models/WinterSledTrackCurve.glb?v=d54a2a282a0b',
+        url: '/assets/models/WinterSledTrackCurve.glb?v=48453c7ade4c',
     },
     WinterSledTrack_Angle: {
-        url: '/assets/models/WinterSledTrack_Angle.glb?v=d0e4765ba262',
+        url: '/assets/models/WinterSledTrack_Angle.glb?v=c17e50ecb0b4',
     },
 } satisfies Record<string, { url: string }>;
 

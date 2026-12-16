@@ -246,7 +246,7 @@ function markLayout({ x, z, surface }: DetailTile) {
                 ? '#936f48'
                 : surface === 'dryDirt'
                   ? '#825a3a'
-                  : '#734e34',
+                  : '#523222',
     };
 }
 

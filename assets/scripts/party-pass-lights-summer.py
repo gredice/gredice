@@ -83,8 +83,6 @@ SCREEN = {
     "towel_blue": "#2f8fe0",
     "towel_blue_light": "#4fb0f0",
     "sand": ps.SCREEN_ROLES["path"][0],
-    "sand_light": "#efbd6b",
-    "sand_deep": "#c98a4e",
     "sand_pale": "#f2c470",
     "stone_light": "#cfd6e6",
     "waffle": "#f0b84a",
@@ -1186,10 +1184,12 @@ def inflatable_pool_small():
 
 
 def sandcastle_small_a():
+    import touchup_garden
+
     prefix = "SandcastleSmallA"
-    paint(f"{prefix}_SandMain", "sand_light", "matte")
+    paint(f"{prefix}_SandMain", "sand", "matte")
     paint(f"{prefix}_SandLight", "sand_pale", "matte")
-    paint(f"{prefix}_SandDeep", "sand_deep", "matte")
+    ps.set_flat_colour(material(f"{prefix}_SandDeep"), ps.role_albedo("bed_soil")[0], ROUGH["matte"])
     paint(f"{prefix}_Pole", "timber_light", "satin")
     paint(f"{prefix}_Flag", "enamel_red", "satin")
     for obj in bpy.data.objects:
@@ -1197,14 +1197,18 @@ def sandcastle_small_a():
             bake_scale(obj)
     towers = {"Central": (0.0, 0.019), "LeftTower": (-1.05, -0.02), "RightTower": (1.05, -0.02)}
 
-    rebuild(f"{prefix}_Gatehouse", lambda bm: add_box(bm, (-0.775, -0.475, 0), (0.775, 0.475, 0.996), 0.16, segments=2))
-    rebuild(f"{prefix}_GateArchRecess", lambda bm: add_box(bm, (-0.22, -0.5, 0), (0.22, -0.36, 0.64), 0.14, segments=2))
+    touchup_garden.castle_arch(
+        rebuild, f"{prefix}_Gatehouse", f"{prefix}_GateArchRecess",
+        lambda bm: add_box(bm, (-0.775, -0.475, 0), (0.775, 0.475, 0.996), 0.14, sharp_sides=("-z",)),
+        0, -0.475, 0.007, 0.728, 0.263, 0.205,
+    )
     for side, x in (("Left", -1.05), ("Right", 1.05)):
-        rebuild(
-            f"{prefix}_{side}TowerTowerBody",
+        touchup_garden.castle_arch(
+            rebuild, f"{prefix}_{side}TowerTowerBody", f"{prefix}_{side}TowerWindowRecess",
             lambda bm, x=x: add_lathe(
                 bm, [(0, 0, 0), (0.36, 0, 0.02), (0.36, 1.1, 0.06), (0, 1.1, 0)], center=(x, -0.02, 0), segments=16, steps=1
             ),
+            x, -0.38, 0.288, 0.77, 0.129, 0.138, radius=0.36,
         )
         rebuild(
             f"{prefix}_{side}TowerBattlementRing",
@@ -1212,15 +1216,12 @@ def sandcastle_small_a():
                 bm, [(0, 1.05, 0), (0.44, 1.05, 0.04), (0.44, 1.19, 0.05), (0, 1.19, 0)], center=(x, -0.02, 0), segments=16, steps=1
             ),
         )
-        rebuild(
-            f"{prefix}_{side}TowerWindowRecess",
-            lambda bm, x=x: add_box(bm, (x - 0.1, -0.4, 0.3), (x + 0.1, -0.3, 0.6), 0.08, segments=1),
-        )
-    rebuild(
-        f"{prefix}_CentralTower",
+    touchup_garden.castle_arch(
+        rebuild, f"{prefix}_CentralTower", f"{prefix}_UpperWindowRecess",
         lambda bm: add_lathe(
             bm, [(0, 0.95, 0), (0.42, 0.95, 0.02), (0.42, 1.88, 0.06), (0, 1.88, 0)], center=(0, 0.019, 0), segments=16, steps=1
         ),
+        0, -0.401, 1.212, 1.711, 0.148, 0.15, radius=0.42,
     )
     rebuild(
         f"{prefix}_CentralTowerBattlementBase",
@@ -1232,7 +1233,6 @@ def sandcastle_small_a():
             steps=1,
         ),
     )
-    rebuild(f"{prefix}_UpperWindowRecess", lambda bm: add_box(bm, (-0.085, -0.44, 1.42), (0.085, -0.33, 1.72), 0.07, segments=1))
     rebuild(
         f"{prefix}_ConeRoof",
         lambda bm: add_lathe(
@@ -1279,9 +1279,8 @@ def sandcastle_small_a():
                 return place_verts(bm, faces, matrix)
 
             rebuild(name, crenel)
-    for name in ("SandBlock05", "SandBlock06"):
-        low, high = world_bounds(f"{prefix}_{name}")
-        rebuild(f"{prefix}_{name}", lambda bm, low=low, high=high: add_box(bm, low, high, 0.025, segments=1))
+    rebuild(f"{prefix}_SandBlock05", lambda bm: touchup_garden.sand_spill(bm, add_lathe))
+    touchup_garden.scallop_shell(bpy.data.objects[f"{prefix}_SandBlock06"])
 
 
 # ----------------------------------------------------------------- holiday

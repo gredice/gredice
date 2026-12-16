@@ -5,6 +5,7 @@ from math import cos, pi, sin, tau
 
 import bmesh
 from mathutils import Vector
+from touchup_winter import fir_skirt, order_faces, wheat_tuft
 
 SIDES = (-1, 1)
 
@@ -202,29 +203,7 @@ def build(i, m):
         for j in range(3):
             z = 0.29 + j * 0.175
             r = 0.325 - j * 0.065
-            # Rounded, staggered tips along each skirt of the fir.
-            rows = []
-            for h, width, wave in (
-                (0, 0.84, 1),
-                (0.02, 1, 1),
-                (0.059, 0.96, 0.8),
-                (0.173, 0.59, 0.22),
-                (0.292, 0.138, 0),
-            ):
-                points = []
-                for k in range(32):
-                    a = tau * k / 32 + j * 0.22
-                    scallop = 0.5 - 0.5 * cos(a * 8 - j * 1.76)
-                    radius = r * width * (1 - 0.131 * wave * scallop)
-                    points.append(
-                        (
-                            cos(a) * radius,
-                            sin(a) * radius,
-                            z + h + 0.047 * wave * scallop,
-                        )
-                    )
-                rows.append(points)
-            loft(m, "Boughs", "evergreen", rows)
+            fir_skirt(m, r, z, j * 0.22)
             # A bauble hangs under some of the eight bough tips of each skirt.
             for k, n in enumerate(((0, 2, 4, 6), (1, 3, 6), (0, 4))[j]):
                 a = (tau * n + j * 1.76) / 8
@@ -261,47 +240,7 @@ def build(i, m):
             ],
             sides=24,
         )
-        # The bound sheaf, under blades that fan out above the ribbon.
-        lathe(
-            m,
-            "Tuft",
-            "canopy",
-            [
-                (0.176, 0.125),
-                (0.182, 0.2),
-                (0.176, 0.25),
-                (0.155, 0.31),
-                (0.12, 0.355),
-                (0.06, 0.39),
-                (0, 0.4),
-            ],
-        )
-        for j, (count, path) in enumerate(
-            (
-                (20, ((0.17, 0.2), (0.187, 0.26), (0.2, 0.36), (0.228, 0.44))),
-                (18, ((0.135, 0.26), (0.143, 0.345), (0.16, 0.44), (0.186, 0.505))),
-                (14, ((0.1, 0.3), (0.104, 0.385), (0.112, 0.475), (0.126, 0.548))),
-            )
-        ):
-            for k, (x, y, a) in enumerate(circle(count, 1, j * 0.21)):
-                rise = 0.024 * sin(3 * a + j * 2)
-                curl = 0.022 * sin(5 * a + j)
-                across = (-y, x, 0)
-                blade(
-                    m,
-                    "Blade",
-                    ("crop_leaf", "crop_leaf_light", "crop_leaf")[(k + j) % 3],
-                    [
-                        (
-                            x * r - y * curl * t * t,
-                            y * r + x * curl * t * t,
-                            z + rise * t,
-                        )
-                        for t, (r, z) in zip((0, 0.33, 0.67, 1), path)
-                    ],
-                    [0.034, 0.036, 0.03],
-                    across,
-                )
+        wheat_tuft(m)
         for n, role in enumerate(("enamel_blue", "cream", "holiday_red")):
             z = 0.15 + n * 0.022
             lathe(
@@ -340,6 +279,7 @@ def build(i, m):
             (0, 0, 1),
             0.05,
         )
+        order_faces(m)
     elif i == 18:
         radius, thick, height = 0.285, 0.09, 0.09
 
@@ -447,8 +387,13 @@ def build(i, m):
                     (0, -1, 0),
                     0.062,
                 )
+        # Same 12 by 6 sphere, but with fixed face order across Blender runs.
+        berry = [(0, -0.03)] + [
+            (0.03 * sin(k * pi / 6), -0.03 * cos(k * pi / 6)) for k in range(1, 6)
+        ] + [(0, 0.03)]
         for a in (0.62, 1.78, 2.72):
-            dot("Berry", "holiday_red", 0.13 * cos(a), y - 0.05, z + 0.13 * sin(a), 0.03)
+            centre = (0.13 * cos(a), y - 0.05, z + 0.13 * sin(a))
+            lathe(m, "Berry", "holiday_red", berry, centre, sides=12)
         y, z = y - 0.05, z - 0.13
         for s in SIDES:
             ball(

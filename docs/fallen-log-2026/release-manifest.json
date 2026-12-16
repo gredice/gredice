@@ -4,19 +4,19 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/FallenLog.blend",
-    "bytes": 120753,
-    "sha256": "3dfcf68df06eca6d22d78161f8cfdfdf9fe94fd95d49dd269e8db1a738f32f78"
+    "bytes": 135715,
+    "sha256": "8031fc849f42c31a6bc2ed554bf9aa12783ad02d00b026babb6ed66443ee80a7"
   },
   "models": [
     {
       "name": "FallenLog",
       "path": "apps/garden/public/assets/models/FallenLog.glb",
-      "bytes": 56096,
-      "sha256": "19a362ca265a064e81e85a8e2bf65eb44273e171abee704659ddd2f4272ca951",
-      "url": "https://vrt.gredice.com/assets/models/FallenLog.glb?v=19a362ca265a",
-      "triangles": 1814,
+      "bytes": 59708,
+      "sha256": "9fe8e13e599a0a57bc63d58c9898d9e0ae94f4ccadec3858efd5de22f716e561",
+      "url": "https://vrt.gredice.com/assets/models/FallenLog.glb?v=9fe8e13e599a",
+      "triangles": 1996,
       "trianglesByMesh": {
-        "FallenLog_Timber": 1814
+        "FallenLog_Timber": 1996
       },
       "meshCount": 1,
       "materialCount": 1
@@ -49,53 +49,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/FallenLog.webp",
-          "bytes": 16510,
-          "sha256": "b7d6ad1b21c6635ed1c39b511681a865353cfcf067cc9f6f5e0ccfc4003a9d95"
+          "bytes": 19860,
+          "sha256": "ccc2044bbde6f3bca96a96056c8cfac5ddffa751eb996978b24fadd8a47d00f8"
         },
         {
           "path": "apps/www/public/assets/blocks/FallenLog_1.webp",
-          "bytes": 16510,
-          "sha256": "b7d6ad1b21c6635ed1c39b511681a865353cfcf067cc9f6f5e0ccfc4003a9d95"
+          "bytes": 19860,
+          "sha256": "ccc2044bbde6f3bca96a96056c8cfac5ddffa751eb996978b24fadd8a47d00f8"
         },
         {
           "path": "apps/www/public/assets/blocks/FallenLog_2.webp",
-          "bytes": 16596,
-          "sha256": "ad3922d5d4f8ed19c4c6447b7a35e754fe30f64add8cd0497f34e698404a9cfc"
+          "bytes": 17180,
+          "sha256": "1f7bd9d8ae262f0b58c9976d3a71c185efe08f19a8bd393a6000d0525a060ed2"
         },
         {
           "path": "apps/www/public/assets/blocks/FallenLog_3.webp",
-          "bytes": 17940,
-          "sha256": "7f63bbf2c05f0ab683f68f20966d6ec6ff3728e191b3bf6e956a583d525b518f"
+          "bytes": 21098,
+          "sha256": "c7952e495b6cb2145553af3abe3dce4526c6d145904c6091b6fa89e934edf449"
         },
         {
           "path": "apps/www/public/assets/blocks/FallenLog_4.webp",
-          "bytes": 19354,
-          "sha256": "3303b3b1d828617d0406265db64125ae7c6c55ebca13e3210508252ee81a4840"
+          "bytes": 20618,
+          "sha256": "de31f03aa16db0015fe1839c068c61358e4d75bae4e10e7a5690a67a6e6ab531"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FallenLog.webp",
-          "bytes": 3448,
-          "sha256": "8e917bb35cd98755a3d2ff89436ffdd5e5f8cfd5498a40f01138f30760ebdc27"
+          "bytes": 4130,
+          "sha256": "c49ee64d93cf1f5dcf1893b0652f4439a33ed818bea780de79e206d149ddf050"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FallenLog_1.webp",
-          "bytes": 3448,
-          "sha256": "8e917bb35cd98755a3d2ff89436ffdd5e5f8cfd5498a40f01138f30760ebdc27"
+          "bytes": 4130,
+          "sha256": "c49ee64d93cf1f5dcf1893b0652f4439a33ed818bea780de79e206d149ddf050"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FallenLog_2.webp",
-          "bytes": 3290,
-          "sha256": "7ff0582b78a356452a649e49bfafc6ce911966abe062c3f0ee9b77bd1ed592a5"
+          "bytes": 3860,
+          "sha256": "4a35c2d984e92e13491e470184c3c0da0caa70464cef2b52e6ce81d97b5ff0a4"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FallenLog_3.webp",
-          "bytes": 3486,
-          "sha256": "9a43ee432f63fe5ce9d6662e690d23cbc44bc8fca1fe8456b6e45a9d537b3e6e"
+          "bytes": 4034,
+          "sha256": "04139932fae930906754b4835d363ae5b41e3458e45ca7064e07350ae93483b0"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FallenLog_4.webp",
-          "bytes": 3380,
-          "sha256": "2a6ad10f76ed9c15176fbdb6239ae571d6d0f11ba8ad27b3871e1b7a79fe5510"
+          "bytes": 4046,
+          "sha256": "6121ebcdf1121acdc5390ee558c286f07b71522aa9dacde26e3e30da4da9b5b8"
         }
       ]
     }

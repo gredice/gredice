@@ -573,7 +573,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         PolishedStoneFenceGate: 0.68,
         PalmTree: 1.5,
         BeachBall: 0.32,
-        SandcastleSmallA: 0.35,
+        SandcastleSmallA: 0.58,
         SmallWoodenBridge: 0.38,
         WoodenWalkway: 0.1,
         Stool: 0.39,

@@ -1304,11 +1304,14 @@ COMPOSTER_BOARD_GAP = 0.016
 
 
 def restyle_composter():
+    import touchup_garden
+
     obj = bpy.data.objects["Composter"]
     paint_albedo("Material.Dirt", *BED_SOIL_ALBEDO)
     # The runtime draws primitive one as soil and two as planks.
     set_slots(obj, ["Material.Dirt", "Material.Planks"])
-    bm = bmesh.new()
+    model = touchup_garden.Model()
+    bm = model.bm
     post_centre = COMPOSTER_HALF - COMPOSTER_POST / 2
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -1335,11 +1338,7 @@ def restyle_composter():
                 low[1 - axis] = -reach
                 high[1 - axis] = reach
                 rbox(bm, low, high, 1, 0.03, sharp=("-z",) if level == 0 else ())
-    # One soft mound of compost instead of loose cubes.
-    mound = party_style.add_blob(
-        bm, (0.0, 0.0, 0.3), (0.3, 0.3, 0.27), subdivisions=3, bump=0.05, seed=2.3, floor=0.0
-    )
-    party_style.assign(mound, 0)
+    touchup_garden.compost(model, BED_SOIL_ALBEDO[0])
     finish(obj, bm)
 
 

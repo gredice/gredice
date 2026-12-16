@@ -89,6 +89,7 @@ export const blockHitboxes = {
     PotTallTapered: { width: 0.5, height: 0.5, depth: 0.48 },
     PotWideLippedCup: { width: 0.66, height: 0.45, depth: 0.66 },
     Raised_Bed: cell(0.35),
+    SandcastleSmallA: { width: 0.74, height: 0.58, depth: 0.36 },
     Shade: cell(1.05),
     ShovelSmall: { width: 0.32, height: 1.03, depth: 0.16 },
     Snowman: { width: 0.42, height: 0.5, depth: 0.42 },
@@ -132,6 +133,7 @@ export const blockVisualHeights = {
     DesertStoneSmall: 0.25,
     DesertStoneMedium: 0.37,
     DesertStoneLarge: 0.64,
+    SandcastleSmallA: 0.58,
 } satisfies Record<string, number>;
 
 /** The size attributes of each listed block, as stored in the CMS. */

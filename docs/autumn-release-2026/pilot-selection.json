@@ -35,12 +35,12 @@
     {
       "issue": 4954,
       "manifest": "docs/woodland-mushrooms-2026/release-manifest.json",
-      "sha256": "c68f7947632f4565319645e7b276cbe9bd6dc93ed9de7bb51e85a49b5ba37518"
+      "sha256": "8d3dd9fb766bd2901f082dec0024990f9e37712476f848c35f4230d1349acddf"
     },
     {
       "issue": 4955,
       "manifest": "docs/fallen-log-2026/release-manifest.json",
-      "sha256": "420bdab1afc839c65a8aedf406f1f8de27c6af2c98d928e1f0ad88c86e20d81d"
+      "sha256": "21e1b53effa724cfbfe40144441d627db166bddc3e637bfcd9d3c7405cff0ec3"
     },
     {
       "issue": 4956,
@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "8f1fa9d0ed56b6ac74f49aa1e88f8b48cb97d62aa78599a40270c6b8e19b956a"
+      "sha256": "5efab316fc124e47f732ba0175353f8ed9d06a15f82b1799b23fdb94c8350d7b"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "93576f62e76c4b0b0ccf6a60cba57092e07f5dfde8fd4c9a0570f7d6ad503814"
+      "sha256": "1dc44c888f61a38beecd66bbeaaae01fe3c785d7dd01308ab095762b53fd099b"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -274,7 +274,7 @@
     },
     {
       "path": "docs/fallen-log-2026/release-manifest.json",
-      "sha256": "420bdab1afc839c65a8aedf406f1f8de27c6af2c98d928e1f0ad88c86e20d81d"
+      "sha256": "21e1b53effa724cfbfe40144441d627db166bddc3e637bfcd9d3c7405cff0ec3"
     },
     {
       "path": "docs/garden-scarecrow-2026/release-manifest.json",
@@ -302,7 +302,7 @@
     },
     {
       "path": "docs/woodland-mushrooms-2026/release-manifest.json",
-      "sha256": "c68f7947632f4565319645e7b276cbe9bd6dc93ed9de7bb51e85a49b5ba37518"
+      "sha256": "8d3dd9fb766bd2901f082dec0024990f9e37712476f848c35f4230d1349acddf"
     },
     {
       "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "80d4bc6d35b1b3b76f70cc3db1cca11aa39fb641e0235fb55c3da6b99b951ea0"
+      "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -462,7 +462,7 @@
     },
     {
       "path": "packages/game/src/localSandboxBlockData.ts",
-      "sha256": "2b6d3fc2e707477457166aa2df09e2bb4562cf675eceeccbb7f179f476fcc168"
+      "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
     },
     {
       "path": "packages/game/src/rain/RainWetOverlay.tsx",

@@ -87,6 +87,8 @@ type GroundPatchPreset = {
 export const groundSurfaceColors = {
     /** Warm, pale sand. */
     sand: '#968353',
+    /** The bed_soil role, #8f5530 on a sunlit face. */
+    raisedBedSoil: '#583928',
     /** The winter snow role: clean blue-white, never pure white. */
     snow: seasonalRoles.snow.albedo,
     /** Warm wet earth with a moss tint (#b98025 on a sunlit top face). */
@@ -128,10 +130,12 @@ const groundPatchPresets = {
         roughness: 0.8,
     },
     raisedBedSoil: {
-        darkColor: '#4f2c16',
-        darkStrength: 0.26,
-        lightColor: '#7f5130',
-        lightStrength: 0.26,
+        baseColor: groundSurfaceColors.raisedBedSoil,
+        roughness: 0.85,
+        darkColor: '#392215',
+        darkStrength: 0.8,
+        lightColor: '#71432c',
+        lightStrength: 0.55,
         mode: 3,
     },
     snow: {
@@ -350,27 +354,14 @@ vec2 groundPatchMasks(vec3 worldPosition) {
             groundPatchFbm(p * vec3(1.24, 0.16, 1.04) + vec3(8.1, 3.0, 1.7))
         ) - 0.5;
         vec3 soilP = p + vec3(flow.x * 0.22, 0.0, flow.y * 0.22);
-        float warmGranules = groundPatchFbm(
-            soilP * vec3(8.0, 2.0, 8.0) + vec3(4.6, 1.3, 9.2)
+        float granules = groundPatchFbm(
+            soilP * vec3(6.0, 2.0, 6.0) + vec3(4.6, 1.3, 9.2)
         );
-        float paleDust = groundPatchFbm(
-            soilP * vec3(16.0, 3.0, 16.0) + vec3(1.8, 5.6, 2.7)
+        float dampEarth = groundPatchFbm(
+            soilP * vec3(2.6, 0.9, 2.6) + vec3(6.0, 0.0, 12.0)
         );
-        float darkGrain = groundPatchFbm(
-            soilP * vec3(11.0, 2.5, 11.0) + vec3(7.8, 3.3, 5.1)
-        );
-        float dryClods = groundPatchFbm(
-            soilP * vec3(3.4, 0.9, 3.4) + vec3(6.0, 0.0, 12.0)
-        );
-        float lightMask =
-            smoothstep(0.58, 0.86, warmGranules) * 0.44 +
-            smoothstep(0.72, 0.96, paleDust) * 0.36;
-        float darkMask =
-            smoothstep(0.46, 0.76, dryClods) * 0.28 +
-            smoothstep(0.66, 0.9, darkGrain) * 0.3;
-        darkMask *= 1.0 - lightMask * 0.36;
-
-        return vec2(clamp(lightMask, 0.0, 1.0), clamp(darkMask, 0.0, 1.0));
+        float damp = smoothstep(0.46, 0.56, dampEarth);
+        return vec2(smoothstep(0.53, 0.66, granules) * (1.0 - damp), damp);
     }
 
     vec2 snowFlow = vec2(

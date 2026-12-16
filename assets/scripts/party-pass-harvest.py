@@ -148,19 +148,6 @@ def basket_cap(_name, _centre, normal):
     return "cream" if normal.z < -0.5 else "conker"
 
 
-# Cap colour of each woodland mushroom (old #895735, #b08054, #bca578,
-# #965d30 and #79563c), and the height of its gills. The lighter caps take
-# nut caramel rather than acorn_cap, which reads as muted tan on a small
-# round cap in the game.
-WOODLAND_CAPS = {1: "conker", 2: "nut_caramel", 3: "cream", 4: "conker", 5: "nut_caramel"}
-
-
-def woodland_cap(name, centre, _normal):
-    index = int(name.split("_")[1])
-    stem = WOODLAND_MUSHROOMS[index - 1][2]
-    return "cream" if centre.z < stem - 0.003 else WOODLAND_CAPS[index]
-
-
 # One role per part, by vertex-group pattern (first match wins). A callable
 # picks the role per face (or per point) from its position and normal. Parts
 # not listed keep their colours mapped one by one.
@@ -203,12 +190,11 @@ PART_ROLES = {
         ("Mushroom*Cap", basket_cap),
         ("Mushroom*Stem", "cream"),
     ],
-    "WoodlandMushrooms": [("Stem_*", "cream"), ("Cap_*", woodland_cap)],
 }
 
-# Built from scratch in autumn_props.py, in role colours: these keep their
-# vertex colours as built, and only take the glow below.
-REDESIGNED = {"WoodlandAcorns", "WoodlandConkers", "GardenBrazier", "HedgehogShelter"}
+# The woodland cluster in touchup_garden.py and the props in autumn_props.py
+# keep their own role colours and only take the glow below.
+REDESIGNED = {"WoodlandMushrooms", "WoodlandAcorns", "WoodlandConkers", "GardenBrazier", "HedgehogShelter"}
 
 # Glowing materials take the emissive colour of their glow role.
 EMISSIVE_ROLES = {
@@ -1667,52 +1653,10 @@ def restyle_mushroom_basket():
     set_roughness("Material.Woodland.Arrangement", SATIN)
 
 
-WOODLAND_MUSHROOMS = [
-    # (x, y, stem, radius, dome) from generate-woodland-mushrooms.py.
-    (-0.105, 0.015, 0.245, 0.19, 0.135),
-    (0.205, 0.12, 0.17, 0.155, 0.11),
-    (-0.25, -0.205, 0.105, 0.14, 0.09),
-    (0.10, -0.205, 0.085, 0.125, 0.085),
-    (-0.07, 0.285, 0.11, 0.12, 0.095),
-]
-
-
 def restyle_woodland_mushrooms():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandMushrooms_Cluster"])
-    for index, (x, y, stem, radius, dome) in enumerate(WOODLAND_MUSHROOMS, 1):
-        lean = 0.045 if index % 2 else -0.04
-        stem_part = rebuilder.find(f"Stem_{index}")
-        cap_part = rebuilder.find(f"Cap_{index}")
-        rebuilder.remove(stem_part + cap_part)
-        # Stems are a little chunkier; the top hides inside the cap.
-        thick = 1.2
-        profile = [
-            (0.0, 0.0),
-            (0.0, radius * 0.25 * thick),
-            (0.008, radius * 0.29 * thick),
-            (0.025, radius * 0.30 * thick),
-            (stem * 0.65, radius * 0.22 * thick),
-            (stem + 0.018, radius * 0.24 * thick),
-            (stem + 0.018, 0.0),
-        ]
-        faces = revolve(rebuilder.out, profile, 10, origin=(x, y, 0), offset=lambda h, lean=lean: (lean * h, 0, 0))
-        rebuilder.paint(faces, stem_part)
-        dome_points = catmull_rom(
-            [
-                (stem, radius * 0.94),
-                (stem + dome * 0.18, radius),
-                (stem + dome * 0.62, radius * 0.78),
-                (stem + dome * 0.92, radius * 0.40),
-                (stem + dome, radius * 0.12),
-            ],
-            6,
-        )
-        profile = [(stem - 0.012, 0.0), (stem - 0.012, radius * 0.22), (stem - 0.006, radius * 0.8)]
-        profile += dome_points + [(stem + dome + 0.004, 0.0)]
-        faces = revolve(rebuilder.out, profile, 16, origin=(x + lean * stem, y, 0))
-        rebuilder.paint(faces, cap_part)
-    rebuilder.finish()
-    set_roughness("Material.WoodlandMushrooms.Palette", SATIN)
+    import touchup_garden
+
+    touchup_garden.woodland_mushrooms(bpy.data.objects["WoodlandMushrooms_Cluster"])
 
 
 # --------------------------------------------------------- Halloween accents

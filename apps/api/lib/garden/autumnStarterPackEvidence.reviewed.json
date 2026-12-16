@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "80d4bc6d35b1b3b76f70cc3db1cca11aa39fb641e0235fb55c3da6b99b951ea0"
+                "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -738,7 +738,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "2b6d3fc2e707477457166aa2df09e2bb4562cf675eceeccbb7f179f476fcc168"
+                "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -1566,7 +1566,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/FallenLog.glb",
-                "sha256": "19a362ca265a064e81e85a8e2bf65eb44273e171abee704659ddd2f4272ca951"
+                "sha256": "9fe8e13e599a0a57bc63d58c9898d9e0ae94f4ccadec3858efd5de22f716e561"
             },
             {
                 "path": "apps/garden/public/assets/models/Pine.glb",
@@ -1586,7 +1586,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/WoodlandMushrooms.glb",
-                "sha256": "ecd773283d46224ff797762e285f5203e1b765172b3600156510db1d352d12b4"
+                "sha256": "f32045ad83cb9b4720236b29b6c62b1b7aec6a08e837e5dc22cfe0b1b92dd2a8"
             },
             {
                 "path": "assets/game-assets/AutumnLeafPileCrescent.blend",
@@ -1598,7 +1598,7 @@
             },
             {
                 "path": "assets/game-assets/FallenLog.blend",
-                "sha256": "3dfcf68df06eca6d22d78161f8cfdfdf9fe94fd95d49dd269e8db1a738f32f78"
+                "sha256": "8031fc849f42c31a6bc2ed554bf9aa12783ad02d00b026babb6ed66443ee80a7"
             },
             {
                 "path": "assets/game-assets/Pine.blend",
@@ -1618,7 +1618,7 @@
             },
             {
                 "path": "assets/game-assets/WoodlandMushrooms.blend",
-                "sha256": "5451c459cbc15a465a3051cdfc797b65f42d2e8e41b04c8af40668bc0c030c50"
+                "sha256": "e26fae63a65c1317a2e0c50dbbfa1524d7ff913de0e52ee626ec6478a488ebcf"
             },
             {
                 "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "80d4bc6d35b1b3b76f70cc3db1cca11aa39fb641e0235fb55c3da6b99b951ea0"
+                "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1726,7 +1726,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "2b6d3fc2e707477457166aa2df09e2bb4562cf675eceeccbb7f179f476fcc168"
+                "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "80d4bc6d35b1b3b76f70cc3db1cca11aa39fb641e0235fb55c3da6b99b951ea0"
+                "sha256": "43a981c15e7fbe14f61cf35566c6a43039b937487e053355a2124655a8a94d92"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2711,7 +2711,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "2b6d3fc2e707477457166aa2df09e2bb4562cf675eceeccbb7f179f476fcc168"
+                "sha256": "cc997774039116b9438e3c2f3da7b70e413e195d25019a9ccedb222e134d2397"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",

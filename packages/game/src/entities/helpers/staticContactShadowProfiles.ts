@@ -154,7 +154,7 @@ const staticContactShadowProfiles: Readonly<
     CatPillow: [round(0.42, 0.3)],
     ChestnutRoastingCart: [box(0.7, 0.34, { strength: 0.85 })],
     ChickenCoop: [box(0.38, 0.46, { offsetZ: -0.14 })],
-    Composter: [box(0.38)],
+    Composter: [box(0.4)],
     CowShelter: [box(0.88, 0.78, { offsetZ: 0.04 })],
     DeadTreeStump: [round(0.22, 0.22, { spread: 0.15 })],
     DeadTreeTall: [round(0.2, 0.2, { spread: 0.2 })],
@@ -214,7 +214,7 @@ const staticContactShadowProfiles: Readonly<
     RabbitHutch: [box(0.42, 0.46, { offsetZ: -0.08 })],
     RoofTileLantern: [round(0.2)],
     Rose: [round(0.2)],
-    SandcastleSmallA: [round(0.22, 0.12)],
+    SandcastleSmallA: [box(0.36, 0.17)],
     SeasonalMaple: trunkAndCrown(0.12, 0.32, 0.5, { deciduous: true }),
     SeedDryingRack: [box(0.4, 0.28, { strength: 0.65 })],
     SheepFold: [box(0.82, 0.72, { offsetZ: 0.04 })],
@@ -248,7 +248,7 @@ const staticContactShadowProfiles: Readonly<
     WinterHollowTree: [round(0.28)],
     WinterHollyPot: pot(0.19),
     WinterIceBricks: [box(0.45, 0.45)],
-    WinterIceLantern: [round(0.2)],
+    WinterIceLantern: [round(0.26)],
     WinterIceSwan: [round(0.15, 0.22, { offsetZ: -0.05 })],
     WinterLicitarStand: [
         round(0.07, 0.07, { offsetX: -0.32, spread: 0.1 }),
@@ -261,11 +261,13 @@ const staticContactShadowProfiles: Readonly<
     WinterSkis: [box(0.34, 0.16, { strength: 0.6 })],
     WinterSled: [box(0.21, 0.32, { offsetZ: -0.05, strength: 0.8 })],
     WinterSnowballs: [round(0.34, 0.19)],
-    WinterSnowBorder: [round(0.39, 0.12)],
+    // Runs edge to edge so joined banks cast one continuous shadow.
+    WinterSnowBorder: [box(0.5, 0.16)],
+    // Two half-banks meet in a rounded elbow at the tile centre.
     WinterSnowBorderCurve: [
-        round(0.13, 0.09, { offsetX: 0.37, offsetZ: -0.02, spread: 0.13 }),
-        round(0.11, 0.11, { offsetX: 0.15, offsetZ: -0.15, spread: 0.13 }),
-        round(0.09, 0.13, { offsetX: 0.02, offsetZ: -0.37, spread: 0.13 }),
+        box(0.25, 0.16, { offsetX: 0.25 }),
+        box(0.16, 0.25, { offsetZ: -0.25 }),
+        round(0.16),
     ],
     WinterSnowdrops: [round(0.18, 0.18, { strength: 0.6 })],
     WinterSnowFort: [box(0.37, 0.21)],
@@ -289,7 +291,7 @@ const staticContactShadowProfiles: Readonly<
         round(0.08, 0.08, { offsetX: 0.27, offsetZ: 0.26, spread: 0.1 }),
     ],
     WoodlandMushroomBasket: [round(0.3)],
-    WoodlandMushrooms: [round(0.3, 0.3, { strength: 0.7 })],
+    WoodlandMushrooms: [round(0.38, 0.38, { strength: 0.7 })],
 };
 
 const profileAliases: ReadonlyArray<readonly [RegExp, string]> = [

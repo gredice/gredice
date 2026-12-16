@@ -369,11 +369,19 @@ def build(i):
         save_source(name)
         return
     model = Model(name)
-    if i <= 15 or name == "WinterSnowBorderCurve":
+    if name.startswith("WinterSnowBorder"):
+        import touchup_winter
+
+        touchup_winter.snow_bank(model, curve=i == 41)
+    elif i < 15:
         import winter_decorations
 
-        winter_decorations.build(min(i, 15), model, curved=i > 40)
-    elif 26 <= i <= 32 or name.startswith("WinterSledTrack"):
+        winter_decorations.build(i, model)
+    elif name.startswith("WinterSledTrack"):
+        import touchup_winter
+
+        touchup_winter.sled_track(model, curve=i == 42, ramp=i == 43)
+    elif 26 <= i <= 32:
         import winter_blocks
 
         winter_blocks.build(i, model)

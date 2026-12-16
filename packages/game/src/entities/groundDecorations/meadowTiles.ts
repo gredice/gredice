@@ -130,6 +130,47 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ['AutumnSeedHeads', { radius: 0.16 }],
     ['WoodlandAcorns', { radius: 0.34, offsetX: 0.04 }],
     ['WoodlandConkers', { radius: 0.36, offsetX: 0.04 }],
+    ['Composter', { halfWidth: 0.4, halfDepth: 0.4 }],
+    ['Stool', { halfWidth: 0.295, halfDepth: 0.295 }],
+    // Castle, shell and the loose sand at its foot.
+    ['SandcastleSmallA', { halfWidth: 0.36, halfDepth: 0.17 }],
+    ['WoodlandMushrooms', { radius: 0.39 }],
+    // Holly leaves and berries lie low around the lantern.
+    ['WinterIceLantern', { radius: 0.4 }],
+    ['WinterWheat', { radius: 0.21 }],
+    [
+        'WinterWheelbarrow',
+        {
+            // Wheel and both feet; grass may grow under the raised tray.
+            parts: [
+                { halfWidth: 0.1, halfDepth: 0.08, offsetX: -0.69 },
+                {
+                    halfWidth: 0.12,
+                    halfDepth: 0.08,
+                    offsetX: 0.39,
+                    offsetZ: 0.31,
+                },
+                {
+                    halfWidth: 0.12,
+                    halfDepth: 0.08,
+                    offsetX: 0.39,
+                    offsetZ: -0.31,
+                },
+            ],
+        },
+    ],
+    // The banks run edge to edge so joined pieces leave no grass between them.
+    ['WinterSnowBorder', { halfWidth: 0.5, halfDepth: 0.164 }],
+    [
+        'WinterSnowBorderCurve',
+        {
+            parts: [
+                { halfWidth: 0.25, halfDepth: 0.164, offsetX: 0.25 },
+                { halfWidth: 0.164, halfDepth: 0.25, offsetZ: -0.25 },
+                { halfWidth: 0.164, halfDepth: 0.164 },
+            ],
+        },
+    ],
 ]);
 const stem = { radius: 0.1 };
 const bush = { radius: 0.32 };

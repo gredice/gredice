@@ -17,8 +17,8 @@ const firCanopySnow = {
     slopeRange: canopyDomeSlopeRange,
 };
 
-// The baubles, star and pot share the fir's gloss mesh. The hare is snow
-// already, like the snowman: more of it would only bury its scarf and face.
+// The baubles, star and pot share the fir's gloss mesh. The hare and banks
+// are snow already. A second cap hides the hare's face and seams the drifts.
 const bare = { coverageMultiplier: 0 };
 
 // Snow only on top of the greenery, so the ribbon and cones stay in sight.
@@ -34,7 +34,8 @@ function partSnow(
     snow: SnowMaterialOptions,
 ): SnowMaterialOptions {
     if (name === 'WinterFir') return suffix === 'Model' ? firCanopySnow : bare;
-    if (name === 'WinterSnowHare') return bare;
+    if (name === 'WinterSnowHare' || name.startsWith('WinterSnowBorder'))
+        return bare;
     if (name === 'WinterAdventWreath' && suffix === 'Model') return wreathSnow;
     // A tread and its ice nosing lie under one sheet of snow.
     if (name === 'WinterSnowSteps') return snowPresets.giftBox;

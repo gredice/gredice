@@ -135,75 +135,6 @@ def aurora(m):
             loop[uv].uv = coordinate
 
 
-def track(m, i):
-    """A straight run (27), a quarter bend (42) or a ramp from 0 up to 0.4 (43).
-
-    The same cross-section follows all three. Square ends let the grooves
-    meet, even at the crest and toe of a slope.
-    """
-    turn, ramp = i == 42, i == 43
-    section = [(-0.5, 0.4)]
-    for x in (-0.2, 0.2):
-        section.extend(
-            [
-                (x - 0.055, 0.4),
-                (x - 0.036, 0.387),
-                (x + 0.036, 0.387),
-                (x + 0.055, 0.4),
-            ]
-        )
-    section.append((0.5, 0.4))
-
-    def point(x, t, z):
-        if ramp:
-            # Runs along x. The toe is one welded row on the ground.
-            return (t - 0.5, x, z - 0.4 * (1 - t))
-        if not turn:
-            return (x, 0.5 - t, z)
-        a = pi * t / 2
-        return (0.5 - (0.5 - x) * cos(a), 0.5 - (0.5 - x) * sin(a), z)
-
-    samples = [j / 16 for j in range(17)] if turn else [0, 0.0625, 0.9375, 1]
-    for (x, z), (u, h) in pairwise(section):
-        colour = "snow" if z == h == 0.4 else "rime"
-        rows = []
-        for t in samples:
-            # A shallow recess in the middle, flush at the joints.
-            rows.append(
-                [
-                    m.bm.verts.new(point(w, t, 0.4 if t in (0, 1) else v))
-                    for w, v in ((x, z), (u, h))
-                ]
-            )
-        faces = []
-        if turn and x == -0.5:
-            corner = m.bm.verts.new((-0.5, -0.5, 0.4))
-        for left, right in pairwise(rows):
-            quad = (left[0], right[0], right[1], left[1])
-            faces.append(m.bm.faces.new(quad[:3] if turn and u == 0.5 else quad))
-            if turn and x == -0.5:
-                faces.append(m.bm.faces.new((corner, right[0], left[0])))
-        for face in faces:
-            face.normal_update()
-            if face.normal.z < 0:
-                face.normal_flip()
-        m.part("Track", colour, faces)
-    # One snow body under the sheet, with flat sides that join the next tile.
-    if ramp:
-        flat(
-            m,
-            "Snowpack",
-            "snow",
-            [
-                ([(-0.5, y, 0), (0.5, y, 0), (0.5, y, 0.4)], (0, y, 0))
-                for y in (-0.5, 0.5)
-            ]
-            + walls((-0.5, -0.5, 0), (0.5, 0.5, 0.4), "+x"),
-        )
-    else:
-        flat(m, "Snowpack", "snow", walls((-0.5, -0.5, 0), (0.5, 0.5, 0.4), "-x+x-y+y"))
-
-
 def hollow_trunk(m):
     """The hollow tree's trunk, bark and hollow as one welded skin.
 
@@ -386,8 +317,6 @@ def build(i, m):
                     (size, 0.021, 0.006),
                     (0, 0, 0.63),
                 )
-    elif i in (27, 42, 43):
-        track(m, i)
     elif i == 28:
         # One stair body. Each tread ends in a rounded ice nosing that also
         # shows on the side, so the rise reads from every direction.

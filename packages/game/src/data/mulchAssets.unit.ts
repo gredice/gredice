@@ -251,11 +251,11 @@ const recordedMulchTriangles = {
         full: {
             ground: {
                 alone: [292, 292],
-                oneSide: [287, 311],
-                twoSidesInLine: [297, 306],
-                twoSidesAtCorner: [309, 321],
-                twoSidesAtInnerCorner: [324, 336],
-                threeSides: [322, 331],
+                oneSide: [314, 338],
+                twoSidesInLine: [333, 342],
+                twoSidesAtCorner: [336, 348],
+                twoSidesAtInnerCorner: [351, 363],
+                threeSides: [340, 349],
                 allSides: [356, 356],
             },
             mostOnATile: 416,
@@ -264,11 +264,11 @@ const recordedMulchTriangles = {
         reduced: {
             ground: {
                 alone: [238, 238],
-                oneSide: [224, 233],
-                twoSidesInLine: [210, 219],
-                twoSidesAtCorner: [225, 234],
-                twoSidesAtInnerCorner: [240, 249],
-                threeSides: [235, 244],
+                oneSide: [251, 260],
+                twoSidesInLine: [246, 255],
+                twoSidesAtCorner: [252, 261],
+                twoSidesAtInnerCorner: [267, 276],
+                threeSides: [253, 262],
                 allSides: [230, 230],
             },
             mostOnATile: 320,
@@ -279,11 +279,11 @@ const recordedMulchTriangles = {
         full: {
             ground: {
                 alone: [232, 232],
-                oneSide: [232, 264],
-                twoSidesInLine: [234, 272],
-                twoSidesAtCorner: [265, 291],
-                twoSidesAtInnerCorner: [266, 306],
-                threeSides: [290, 322],
+                oneSide: [259, 291],
+                twoSidesInLine: [270, 308],
+                twoSidesAtCorner: [292, 318],
+                twoSidesAtInnerCorner: [293, 333],
+                threeSides: [308, 340],
                 allSides: [362, 362],
             },
             mostOnATile: 402,
@@ -292,11 +292,11 @@ const recordedMulchTriangles = {
         reduced: {
             ground: {
                 alone: [166, 166],
-                oneSide: [152, 164],
-                twoSidesInLine: [138, 152],
-                twoSidesAtCorner: [157, 171],
-                twoSidesAtInnerCorner: [166, 186],
-                threeSides: [164, 176],
+                oneSide: [179, 191],
+                twoSidesInLine: [174, 188],
+                twoSidesAtCorner: [184, 198],
+                twoSidesAtInnerCorner: [193, 213],
+                threeSides: [182, 194],
                 allSides: [198, 198],
             },
             mostOnATile: 248,
@@ -307,11 +307,11 @@ const recordedMulchTriangles = {
         full: {
             ground: {
                 alone: [246, 246],
-                oneSide: [262, 278],
-                twoSidesInLine: [294, 294],
-                twoSidesAtCorner: [293, 309],
-                twoSidesAtInnerCorner: [308, 324],
-                threeSides: [340, 340],
+                oneSide: [289, 305],
+                twoSidesInLine: [330, 330],
+                twoSidesAtCorner: [320, 336],
+                twoSidesAtInnerCorner: [335, 351],
+                threeSides: [358, 358],
                 allSides: [386, 386],
             },
             mostOnATile: 446,
@@ -320,11 +320,11 @@ const recordedMulchTriangles = {
         reduced: {
             ground: {
                 alone: [182, 182],
-                oneSide: [182, 198],
-                twoSidesInLine: [198, 198],
-                twoSidesAtCorner: [197, 213],
-                twoSidesAtInnerCorner: [212, 228],
-                threeSides: [228, 228],
+                oneSide: [209, 225],
+                twoSidesInLine: [234, 234],
+                twoSidesAtCorner: [224, 240],
+                twoSidesAtInnerCorner: [239, 255],
+                threeSides: [246, 246],
                 allSides: [226, 226],
             },
             mostOnATile: 318,
@@ -337,17 +337,18 @@ const recordedMulchTriangles = {
 >;
 
 /**
- * SHA-256 of every full-detail patch, built before the low tier existed:
- * each ground mask, each mask as a raised-bed field, and the whole bed at
- * each size the game lays it (`wholeRaisedBedMulchScales`).
+ * SHA-256 of every full-detail patch with the loose-edge pieces of the
+ * 2026 garden redesign: each ground mask, each mask as a raised-bed field,
+ * and the whole bed at each size the game lays it
+ * (`wholeRaisedBedMulchScales`).
  */
 const fullDetailDigests = {
     MulchCoconut:
-        'c0a16c1cab8b0292e5ca92d69e70f6ecf65de1853ade8fffe7458b5bfa2a958e',
+        '94483d7ec4748ce145ebbf3ead42db183bb5cb230c6ddb61e97f527ef4e074de',
     MulchHey:
-        'd1176422b6be7f2366993476e865a6533b766bde146a8f862aa5bc75745f3c01',
+        'ea90f96ba5f7366723b4d092f28c7c38616292c638ab0d632b329abeacc3ef5b',
     MulchWood:
-        'ad0ba59ce3272d6bc7fce68d2b63d2c24ef79df5c7c62fb42d635610a97f39b6',
+        'abad1793e6482b7cd7089b00da41a5a3ca520b7f4542eecef7d09e0a03594091',
 } satisfies Record<MulchBlockName, string>;
 
 function updateGeometryHash(

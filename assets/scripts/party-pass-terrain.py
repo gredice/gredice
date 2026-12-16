@@ -905,7 +905,6 @@ MULCH_MODEL_SCALE = 1 / 3
 # 0 to 1, so the game can tell the pieces apart and drop whole pieces at an
 # open side. Bed vertices carry this UV instead.
 MULCH_BED_UV = (2.0, 2.0)
-MULCH_BED_CORNER = 0.15
 
 
 def add_mulch_faces(bm, colour_layer, uv_layer, verts, faces, albedo, uv):
@@ -922,32 +921,6 @@ def add_mulch_faces(bm, colour_layer, uv_layer, verts, faces, albedo, uv):
             loop[uv_layer].uv = uv
 
 
-def add_mulch_bed(bm, colour_layer, uv_layer, albedo):
-    """The bed as a rounded pad, for the model on its own."""
-    outline = []
-    inner = 0.5 - MULCH_BED_CORNER
-    for quarter in range(4):
-        for step in range(3):
-            angle = math.radians(quarter * 90 + step * 45)
-            centre_angle = math.radians(quarter * 90 + 45)
-            outline.append(
-                (
-                    math.copysign(inner, math.cos(centre_angle))
-                    + math.cos(angle) * MULCH_BED_CORNER,
-                    math.copysign(inner, math.sin(centre_angle))
-                    + math.sin(angle) * MULCH_BED_CORNER,
-                )
-            )
-    count = len(outline)
-    verts = [(x, y, 0.0) for x, y in outline]
-    verts += [(x, y, mulch_layouts.BED_TOP) for x, y in outline]
-    faces = [
-        (i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)
-    ]
-    faces.append(tuple(range(count, 2 * count)))
-    add_mulch_faces(bm, colour_layer, uv_layer, verts, faces, albedo, MULCH_BED_UV)
-
-
 def restyle_mulch(object_name, role):
     """One vertex-coloured mesh: the bed and every piece of the layout."""
     core, seam, triangles = mulch_layouts.check_layout(role)
@@ -960,7 +933,10 @@ def restyle_mulch(object_name, role):
     bm = bmesh.new()
     colour_layer = bm.verts.layers.float_color.new("Color")
     uv_layer = bm.loops.layers.uv.verify()
-    add_mulch_bed(bm, colour_layer, uv_layer, tones["bed"])
+    from touchup_garden import mulch_underlay
+
+    verts, faces = mulch_underlay(mulch_layouts.BED_TOP)
+    add_mulch_faces(bm, colour_layer, uv_layer, verts, faces, tones["bed"], MULCH_BED_UV)
     for piece in mulch_layouts.LAYOUTS[role]():
         centre_x, centre_y = piece["centre"]
         add_mulch_faces(

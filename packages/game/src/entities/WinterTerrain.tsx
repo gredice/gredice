@@ -28,6 +28,7 @@ import {
     createWinterShoreGeometry,
     getSnowTileHiddenSides,
     getWinterTerrainLayout,
+    getWinterTrackJoins,
     icicleScale,
 } from './winterTerrainLayout';
 
@@ -263,6 +264,14 @@ export function WinterTrack({
     );
     // Only the crest is at the full tile height of the ramp.
     const hiddenSides = ramp ? buried & 1 : buried;
+    const trackJoins = getWinterTrackJoins(
+        neighbours,
+        data,
+        stack.position,
+        height,
+        name,
+        rotation,
+    );
     return (
         <animated.group
             name={`${name}:${block.id}`}
@@ -290,6 +299,7 @@ export function WinterTrack({
                         visible={node.visible}
                         weatherDisabled={weatherDisabled || disabled}
                         track={ramp ? 'ramp' : 'flat'}
+                        trackJoins={trackJoins}
                         hiddenSides={hiddenSides}
                     />
                 );

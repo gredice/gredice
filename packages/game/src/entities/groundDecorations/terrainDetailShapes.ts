@@ -24,6 +24,7 @@ const straw = ['#a5782c', '#ab802c', '#ad9039', '#917221'];
 const moss = ['#446a25', '#55772f', '#406322', '#56712b'];
 const dryClods = ['#724927', '#81542e', '#805833'];
 const clods = ['#805930', '#946c40', '#896038'];
+const bedClods = ['#71432c', '#603923', '#50301e'];
 const gravel = ['#756354', '#685442', '#867460', '#706669', '#9c8565'];
 
 // One rounded primitive with per-instance transforms and colour. A fan of
@@ -217,8 +218,8 @@ export function detailShapes(
             }
         }
     } else if (surface === 'stone') {
-        // Seams in the stone mesh run along the two centre axes.
-        if (random() < 0.94) {
+        // Keep moss on about one in three tiles, along a centre seam.
+        if (random() < 0.31) {
             const a = (random() - 0.5) * 0.56;
             const [x, z] = random() < 0.5 ? [a, 0] : [0, a];
             cluster(x, z, moss, 0.096, full ? 6 : 3);
@@ -244,13 +245,30 @@ export function detailShapes(
             cluster(p.x, p.z, gravel, 0.07, mid ? 4 : 2);
         }
     } else if (surface === 'raisedBedSoil') {
-        // Tuck small clods between the three rows of plants. The cluster
-        // stays below the 0.026 mulch surface, inside the U-shaped frame.
-        const [x, z] = rotateQuarter(
-            [random() < 0.5 ? -0.115 : 0.165, random() < 0.5 ? -0.135 : 0.135],
-            top.rotation,
-        );
-        cluster(x, z, clods, 0.045, full ? 2 : 1, 0.065);
+        // One broad, low clod between each pair of rows. Keep the crest
+        // below the 0.026 mulch surface and the roots clear of plant centres.
+        const row = random() < 0.5 ? -0.135 : 0.135;
+        for (let i = 0; i < (full ? 2 : 1); i++) {
+            const [x, z] = rotateQuarter(
+                [
+                    (random() < 0.5 ? -0.115 : 0.165) +
+                        rng.nextRange(-0.03, 0.03),
+                    (i ? -row : row) + rng.nextRange(-0.02, 0.02),
+                ],
+                top.rotation,
+            );
+            const radius = rng.nextRange(0.061, 0.087);
+            shape(
+                x,
+                0.003,
+                z,
+                radius,
+                0.022,
+                radius * 0.72,
+                pick(bedClods),
+                random() * tau,
+            );
+        }
     } else {
         // Leave stretches of open earth between clumps. Only the exposed
         // verge attracts tufts; internal grid lines should never collect them.

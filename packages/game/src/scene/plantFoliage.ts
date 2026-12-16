@@ -107,12 +107,13 @@ function buildLeaves(
     }
 
     const leaves: LeafKind[] = [];
+    const wheat = name === 'WinterWheat_Model';
     for (const { start, tip, width, color, arch = 0, roll = 0 } of blades) {
         const along = tip.clone().sub(start);
         const length = along.length();
         if (length < 0.0001) continue;
         along.normalize();
-        const across = new Vector3().crossVectors(up, along);
+        const across = new Vector3().crossVectors(up, wheat ? start : along);
         if (across.lengthSq() < 0.0001) across.set(1, 0, 0);
         across.normalize().applyAxisAngle(along, roll);
         const out = new Vector3().crossVectors(along, across);
@@ -144,7 +145,18 @@ function buildLeaves(
             );
         }
         add(0, 0, 0, 0.55);
-        broadLeafPoints(add);
+        if (wheat) {
+            // St Lucy's wheat is grass. Keep the edges almost parallel up
+            // to the last fold, using the same rim and midrib at every LOD.
+            add(0.08, -0.94, 0.02, 0.76);
+            add(0.48, -1, 0.06, 0.93);
+            add(0.84, -0.61, 0.09, 1.07);
+            add(1.08, 0, 0.115, 1.16);
+            add(0.84, 0.61, 0.09, 0.99);
+            add(0.48, 1, 0.06, 0.85);
+            add(0.08, 0.94, 0.02, 0.67);
+            add(0.5, 0, 0.23, 1.21);
+        } else broadLeafPoints(add);
         for (let i = 0; i < 8; i++)
             indices.push(first + 8, first + i, first + ((i + 1) % 8));
         leaves.push('blade');
@@ -397,15 +409,20 @@ export function createPlantFoliage(
             size.y > 0.18 &&
             tint.g > tint.r
         ) {
-            const { start, tip } = endpoints(points);
-            const width = 0.068;
+            // Root the blade at the centre of its bottom ring, so its
+            // edges stay inside the ribbon even on the closest tier.
+            const start = new Vector3();
+            const tip = points.reduce((a, b) => (a.y > b.y ? a : b));
+            const roots = points.filter((p) => p.y < box.min.y + 0.01);
+            for (const root of roots) start.add(root);
+            start.divideScalar(roots.length);
             blades.push({
                 start,
                 tip,
-                width,
-                color: tint,
-                arch: width * 0.35,
-                roll: blades.length % 2 ? 0.52 : -0.52,
+                width: 0.025,
+                color: tint.clone().multiply(new Color(0.76, 1.23, 1)),
+                arch: 0.002,
+                roll: blades.length % 2 ? 0.16 : -0.16,
             });
         } else retained.push(...part);
     }

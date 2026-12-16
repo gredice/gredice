@@ -137,7 +137,7 @@ describe('timber asset proportions', () => {
             GardenBox: 2400,
             RaisedBed: 3127,
             Shade: 5258,
-            Stool: 511,
+            Stool: 974,
             WaterWell: 1408,
         } satisfies Record<string, number>;
 

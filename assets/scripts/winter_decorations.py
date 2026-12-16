@@ -8,6 +8,7 @@ import autumn_props as meadow
 import bmesh
 import party_style as style
 from mathutils import Euler, Matrix, Vector
+from touchup_winter import barrow_boughs, holly_leaf, lantern_holly, order_faces
 
 
 def loft(m, name, role, sections, caps="shared", closed=False):
@@ -29,6 +30,7 @@ def loft(m, name, role, sections, caps="shared", closed=False):
             faces.append(m.bm.faces.new((a[j - 1], a[j], b[j], b[j - 1])))
     bmesh.ops.recalc_face_normals(m.bm, faces=faces)
     m.part(name, role, faces)
+    return rows
 
 
 def smooth(points, steps=4):
@@ -335,7 +337,7 @@ def build_snowdrops(obj, material):
     return model.commit(obj)
 
 
-def build(i, m, curved=False):
+def build(i, m):
     box, ball, rod, ring = m.box, m.ball, m.rod, m.ring
     sides = (-1, 1)
     upright = (pi / 2, 0, 0)
@@ -594,23 +596,11 @@ def build(i, m, curved=False):
         for j in range(6):
             a = pi * j / 3
             out = Vector((cos(a), sin(a), 0))
-            points, widths = [], []
-            for k in range(13):
-                u = k / 12
-                points.append(
-                    out * (0.07 + 0.31 * u) + Vector((0, 0, 0.598 - 0.03 * u - 0.19 * u * u))
-                )
-                w = 0.012 + 0.105 * sin(pi * u**0.9) ** 0.55 * (
-                    0.72 + 0.28 * abs(cos(3 * pi * u)) ** 0.7
-                )
-                widths.append((w, w))
-            blade(
+            holly_leaf(
                 m,
-                "Leaf",
                 "canopy_light" if j % 2 else "evergreen",
-                points,
-                widths,
-                0.06,
+                lambda u: out * (0.07 + 0.31 * u)
+                + Vector((0, 0, 0.598 - 0.03 * u - 0.19 * u * u)),
             )
             if j % 2 == 0:
                 b = a + pi / 6
@@ -812,51 +802,7 @@ def build(i, m, curved=False):
                 [0.038] * 2,
                 8,
             )
-        # Fir boughs lean on the handle end: short, flat tiers of needles.
-        for x, y, z, heading, length in (
-            (0.02, 0.1, 0.1, 0.56, 0.5),
-            (0.04, -0.11, 0.1, -0.54, 0.49),
-            (-0.03, -0.005, 0.15, 0.02, 0.6),
-        ):
-            pitch = 0.55
-            direction = Vector(
-                (cos(heading) * cos(pitch), sin(heading) * cos(pitch), sin(pitch))
-            )
-            origin = Vector((x, y, z))
-            stem(
-                m,
-                "Twig",
-                "trunk",
-                [origin - direction * 0.1, origin + direction * 0.08],
-                [0.032, 0.03],
-                8,
-                True,
-            )
-            tiers = [
-                (0, 0.3),
-                (0.05, 0.86),
-                (0.11, 1),
-                (0.3, 0.5),
-                (0.36, 0.8),
-                (0.42, 0.84),
-                (0.6, 0.4),
-                (0.66, 0.62),
-                (0.72, 0.64),
-                (0.9, 0.3),
-                (0.97, 0.17),
-                (1, 0.06),
-            ]
-            blade(
-                m,
-                "Bough",
-                "evergreen",
-                [
-                    origin + direction * length * t - Vector((0, 0, 0.05 * t * t))
-                    for t, _ in tiers
-                ],
-                [(0.15 * w, 0.15 * w) for _, w in tiers],
-                [0.075 - 0.04 * t for t, _ in tiers],
-            )
+        barrow_boughs(m)
         # Two cones on their sides, with raised scale rows.
         for x, y, heading in ((-0.175, -0.1, 0.9), (-0.06, -0.14, -0.5)):
             turn = (pi / 2 - 0.12, 0, heading)
@@ -883,6 +829,7 @@ def build(i, m, curved=False):
                 y,
                 0.415 + x * sin(0.105) + z * cos(0.105),
             )
+        order_faces(m)
 
     elif i == 11:
         rod("Base", "ice_blue", (0, 0, 0), (0, 0, 0.1), 0.286, 0.268)
@@ -933,15 +880,8 @@ def build(i, m, curved=False):
         ring("Lip", "rime_light", (0, 0, 0.466), 0.222, 0.031)
         rod("Wax", "cream", (0, 0, 0.09), (0, 0, 0.3), 0.1)
         ball("Glow", "lamp_warm", (0, 0, 0.362), (0.052, 0.052, 0.088))
-        for s in sides:
-            ball(
-                "Sprig",
-                "evergreen",
-                (0.134 * s, -0.231, 0.079),
-                (0.151, 0.077, 0.055),
-                rot=(0, 0, s * 0.41),
-            )
-        bead("Berry", "holiday_red", (0, -0.269, 0.107), 0.063)
+        placed(m, lambda: lantern_holly(m), Matrix.Rotation(0.52, 4, "Z"))
+        order_faces(m)
 
     elif i == 12:
         # Two stone slabs a half tile apart, so a row of tiles keeps one
@@ -1077,70 +1017,6 @@ def build(i, m, curved=False):
         # Sit the rounded belly flat on the ground.
         for v in m.bm.verts:
             v.co.z = max(0, v.co.z - 0.12)
-
-    elif i == 15:
-        # A packed snowbank. Both ends share one even section and run square
-        # to the tile edge, so pieces and bends join without a seam. The game
-        # swaps in a variant that rounds down to the ground where a run stops.
-        length = pi / 4 if curved else 1
-        reach = 0.26 / length
-
-        def bank(group, open_start, open_end):
-            # A row right behind each end keeps its normals square to the edge.
-            marks = {j / 20 for j in range(21)} | {0.006, 0.994}
-            for is_open, at in ((open_start, lambda k: k), (open_end, lambda k: 1 - k)):
-                if is_open:
-                    # `at` turns a distance from this end into t, and back.
-                    marks = {t for t in marks if at(t) > reach * 0.25}
-                    marks |= {at(reach * k) for k in (0.012, 0.07, 0.2)}
-            rows = []
-            for t in sorted(marks):
-                angle = t * pi / 2 if curved else 0
-                x, y = (
-                    (0.5 - 0.5 * sin(angle), 0.5 - 0.5 * cos(angle))
-                    if curved
-                    else (0.5 - t, 0)
-                )
-                # The lumps fade out, and level off, at both ends.
-                lumps = sin(pi * t) ** 2
-                high = 0.165 + lumps * (
-                    0.012 + 0.04 * sin(3 * pi * t + 0.5) + 0.013 * sin(7 * pi * t)
-                )
-                wide = 0.19 + lumps * 0.018 * sin(4 * pi * t + 2)
-                lean = lumps * 0.03 * sin(2.4 * pi * t + 1)
-                for is_open, k in ((open_start, t / reach), (open_end, (1 - t) / reach)):
-                    if is_open and k < 1:
-                        nose = sqrt(1 - (1 - k) ** 2)
-                        high *= nose
-                        wide *= 0.25 + 0.75 * nose
-                rows.append(
-                    [
-                        (
-                            x + (wide * u + lean * f) * sin(angle),
-                            y + (wide * u + lean * f) * cos(angle),
-                            f * high,
-                        )
-                        for u, f in (
-                            (-1.14, 0),
-                            (-1, 0.07),
-                            (-0.88, 0.3),
-                            (-0.7, 0.62),
-                            (-0.42, 0.9),
-                            (0, 1),
-                            (0.42, 0.9),
-                            (0.7, 0.62),
-                            (0.88, 0.3),
-                            (1, 0.07),
-                            (1.14, 0),
-                        )
-                    ]
-                )
-            loft(m, group, "snow", rows, "split")
-
-        bank("Bank", False, False)
-        bank("EndA", True, False)
-        bank("EndB", False, True)
-        bank("Ends", True, True)
 
     else:
         raise ValueError(f"Unknown winter decoration {i}")
