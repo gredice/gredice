@@ -1,7 +1,7 @@
+import { getDefaultGardenBlockRotation } from '../gardenBlockDefaultRotation';
 import {
     canStackBlockOnBlock,
     type GardenBlockDataLike,
-    getDefaultGardenBlockRotation,
     getEffectiveGardenStackBlockHeight,
     getGardenBlockFootprintOffsets,
     isWaterBlockName,

@@ -1,8 +1,6 @@
 import type { BlockData } from '@gredice/client';
-import {
-    getDefaultGardenBlockRotation,
-    getGardenBlockFootprintOffsets,
-} from '@gredice/js/gardenBlocks';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
+import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
 import { resolveExactBlockPlacement } from '../hooks/optimisticBlockPlacement';
 import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';

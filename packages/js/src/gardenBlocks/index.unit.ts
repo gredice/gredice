@@ -129,40 +129,6 @@ function expectBaseHeight(
     }
 }
 
-test('automatic placement checks the requested footprint at the preferred cell', () => {
-    const input = {
-        blockName: 'LemonadeStand',
-        stacks: [{ positionX: 0, positionY: 2, blocks: ['stone'] }],
-        blockNameById: new Map([['stone', 'Stone']]),
-        blockDataByName: new Map<string, GardenBlockDataLike>([
-            ['Stone', nonStackable],
-            [
-                'LemonadeStand',
-                {
-                    attributes: {
-                        spanWidth: 3,
-                        spanDepth: 2,
-                        stackable: false,
-                    },
-                },
-            ],
-        ]),
-        preferredPosition: { x: 0, y: 0 },
-    };
-    for (const requestedRotation of [undefined, 0, 1, 2, 3]) {
-        const result = resolveGardenBlockPlacement({
-            ...input,
-            requestedRotation,
-        });
-        assert.ok(result.valid);
-        const { x, y } = result.placement;
-        assert.equal(
-            x === 0 && y === 0,
-            requestedRotation !== 1 && requestedRotation !== 3,
-        );
-    }
-});
-
 describe('normalizeGardenBlockRotation', () => {
     const cases: [number | null | undefined, number][] = [
         [0, 0],

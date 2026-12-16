@@ -1,4 +1,4 @@
-import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlocks';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { type GameStateStore, useGameStateStore } from '../useGameState';

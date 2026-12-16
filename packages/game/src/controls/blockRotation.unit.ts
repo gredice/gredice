@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-    getDefaultGardenBlockRotation,
-    getGardenBlockSpan,
-} from '@gredice/js/gardenBlocks';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
+import { getGardenBlockSpan } from '@gredice/js/gardenBlocks';
+import { allGameAssetNames } from '../data/models';
 import { arrowSignNames } from '../entities/signageConfig';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import {
@@ -29,6 +28,17 @@ test('defaults keep rotation locks and the unturned footprint of spanning blocks
     for (const name of ['BirdHouse', 'GardenBox', 'Goat', 'Sheep'])
         assert.equal(getDefaultGardenBlockRotation(name), 0, name);
     assert.equal(getDefaultGardenBlockRotation('Unknown'), 0);
+});
+
+test('all nine preparation bottles show their labels on first placement', () => {
+    const bottles = allGameAssetNames.filter((name) =>
+        name.startsWith('LiquidPreparationBottle'),
+    );
+    assert.equal(bottles.length, 9);
+    for (const name of bottles) {
+        assert.ok(canRotatePlacedBlock(name), name);
+        assert.equal(getDefaultGardenBlockRotation(name), 2, name);
+    }
 });
 
 test('keeps multi-cell entity footprints locked after placement', () => {

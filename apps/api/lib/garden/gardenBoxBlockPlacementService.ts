@@ -1,10 +1,8 @@
 import type { BlockData } from '@gredice/directory-types';
 import { resolveCurrentTerrainBlockName } from '@gredice/js/blocks';
 import { isAppearanceVariantEntityName } from '@gredice/js/entityAppearanceVariants';
-import {
-    type GardenBlockPlacementResult,
-    getDefaultGardenBlockRotation,
-} from '@gredice/js/gardenBlocks';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
+import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
 import {
     AccountDeletionInProgressError,
     AccountNotFoundError,

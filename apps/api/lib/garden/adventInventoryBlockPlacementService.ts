@@ -3,7 +3,7 @@ import {
     adventTreeBlockName,
     isAdventGiftBoxBlockName,
 } from '@gredice/js/adventGiftBoxes';
-import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlocks';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import {
     AccountDeletionInProgressError,
     AccountNotFoundError,

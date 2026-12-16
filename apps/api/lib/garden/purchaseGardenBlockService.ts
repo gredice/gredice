@@ -7,10 +7,8 @@ import {
     isValidEntityAppearanceVariant,
     requiresExplicitAppearanceVariantSelection,
 } from '@gredice/js/entityAppearanceVariants';
-import {
-    type GardenBlockPlacementResult,
-    getDefaultGardenBlockRotation,
-} from '@gredice/js/gardenBlocks';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
+import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
 import {
     raisedBedOrientationForRotation,
     validateNewRotatedBlockPlacement,

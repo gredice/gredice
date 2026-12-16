@@ -1,7 +1,5 @@
-import {
-    getDefaultGardenBlockRotation,
-    getGardenBlockSpan,
-} from '@gredice/js/gardenBlocks';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
+import { getGardenBlockSpan } from '@gredice/js/gardenBlocks';
 import { Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import type { Block } from '../types/Block';
