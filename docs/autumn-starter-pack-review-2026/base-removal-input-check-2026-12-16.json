@@ -1,0 +1,49 @@
+{
+  "recordedAt": "2026-12-16T09:51:11Z",
+  "scope": "Compare the reviewed autumn arrangements after the bases were removed from eleven autumn and winter props. No arrangement includes any of those props.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/autumn-props-recapture-2026-12-16.json"
+    },
+    "candidate": {
+      "commit": "e29fb5d5558691e763564959c17326710525416c",
+      "tree": "b66b9c7c44d2ab510f24f380150a3c665d3e4eec",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32891 GREDICE_TEST_SWIFTSHADER=1 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Capture the candidate over the committed archive and compare every PNG byte with Git. Only the top-level Git source changed in the six capture records; they were restored."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "manifestSha256": "74c94436b9ff2183c8707f20ed09b43424f9301e03384a73d2a9dc6124217024",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "43670dc50d95d86c974fd20cfdf74ebecacd07da2897a2eba999280312338542",
+      "currentSha256": "a6fc61d98fb9501fdb874049bc5105e22462f1964ee84fd28f2dcbb4e2144822",
+      "note": "Pinned in the pilot selection only."
+    },
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "b07ce3bd66fd7f9393606e636a324f3297277be5923fd19726c85a595c5d1ee6",
+      "currentSha256": "767a4f30a9ca82f6d614b76fd4a5eab0641b7f9241476ad96970a6046b05cff9"
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "c50a20bc6a8375e0c774131610acf232f414ea0b3f8c905f1d583a6cd2e34f19",
+      "currentSha256": "acb9c434190b6f1f4b0c6cd7e1bbbf666b2016a10e52c5eabd3942e0cc258df7"
+    }
+  ]
+}
