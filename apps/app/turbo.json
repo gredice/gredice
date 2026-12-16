@@ -52,6 +52,8 @@
                 "PLANTS_SILO_KV_REST_API_URL",
                 "PLANTS_SILO_KV_URL",
                 "PLANTS_SILO_REDIS_URL",
+                "PRICE_LIST_AZURE_CLIENT_ID",
+                "PRICE_LIST_AZURE_TENANT_ID",
                 "POSTGRES_DATABASE",
                 "POSTGRES_HOST",
                 "POSTGRES_PASSWORD",

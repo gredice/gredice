@@ -5,12 +5,17 @@ import { storage } from '..';
 import { pricePublicationEvent } from '../cache/publicEventScopes';
 import { publicReadCached } from '../cache/publicReadCache';
 import { signalAutomationEventWrite } from '../dueWork';
+import {
+    priceBlobEnabled,
+    publicationId,
+    readPriceBlob,
+    storePriceBlob,
+} from '../helpers/priceListBlob';
 import { priceListCsv, priceListFilename } from '../helpers/priceListCsv';
 import { events } from '../schema';
 import { getPublicServicePriceList } from './publicPriceCatalogRepo';
 
 const dependencies = ['events:price-list'];
-const publicationId = z.int32().positive();
 const archiveEntry = z.object({ id: publicationId, createdAt: z.date() });
 const archiveSchema = z.array(archiveEntry);
 const downloadSchema = archiveEntry.extend({
@@ -38,7 +43,12 @@ function publicationScope() {
     );
 }
 
-function download(row: typeof events.$inferSelect) {
+function download(
+    row: Pick<
+        typeof events.$inferSelect,
+        'id' | 'version' | 'createdAt' | 'data'
+    >,
+) {
     return {
         id: row.id,
         createdAt: row.createdAt,
@@ -65,7 +75,7 @@ export async function publishPublicPriceList() {
     // while loading them. The observation timestamp rejects late stale writers.
     const observedAt = new Date();
     const csv = priceListCsv(await getPublicServicePriceList());
-    return storage().transaction(async (tx) => {
+    const snapshot = await storage().transaction(async (tx) => {
         await tx.execute(
             sql`select pg_advisory_xact_lock(hashtext(${aggregateId}))`,
         );
@@ -82,14 +92,14 @@ export async function publishPublicPriceList() {
             if (
                 new Date(previous.observedAt ?? latest.createdAt) > observedAt
             ) {
-                return toPriceList(latest);
+                return download(latest);
             }
             if (
                 latest.version === version &&
                 previous.csv === csv &&
                 previous.day === day
             ) {
-                return toPriceList(latest);
+                return download(latest);
             }
         }
         const [saved] = await signalAutomationEventWrite(
@@ -105,8 +115,52 @@ export async function publishPublicPriceList() {
                 .returning(),
         );
         if (!saved) throw new Error('Price list was not saved');
-        return toPriceList(saved);
+        return download(saved);
     });
+    // Upload only committed events, including deduplicated retries.
+    if (priceBlobEnabled()) {
+        try {
+            await storePriceBlob(snapshot);
+        } catch {
+            console.warn('Price list upload failed. Retry with backfill.', {
+                id: snapshot.id,
+            });
+        }
+    }
+    return withFilename(snapshot);
+}
+
+export async function backfillPublishedPriceLists(before?: number) {
+    if (!priceBlobEnabled()) throw new Error('Price list storage disabled');
+    const pageSize = 8;
+    const rows = await storage()
+        .select({
+            id: events.id,
+            version: events.version,
+            createdAt: events.createdAt,
+            data: events.data,
+        })
+        .from(events)
+        .where(
+            and(
+                publicationScope(),
+                before === undefined
+                    ? undefined
+                    : lt(events.id, publicationId.parse(before)),
+            ),
+        )
+        .orderBy(desc(events.id))
+        .limit(pageSize + 1);
+    const page = rows.slice(0, pageSize);
+    let created = 0;
+    for (const row of page) {
+        if (await storePriceBlob(download(row))) created++;
+    }
+    return {
+        verified: page.map((row) => row.id),
+        created,
+        next: rows.length > pageSize ? page[pageSize - 1].id : null,
+    };
 }
 
 export async function getPublishedPriceLists(now = new Date()) {
@@ -183,6 +237,21 @@ export async function getPublishedPriceListArchive(now = new Date()) {
 
 export async function getPublishedPriceList(id?: number) {
     if (id !== undefined && !publicationId.safeParse(id).success) return null;
+
+    // The moving alias still uses the publication-fenced latest projection.
+    if (id !== undefined && priceBlobEnabled()) {
+        try {
+            const blob = await readPriceBlob(id);
+            if (blob) {
+                console.info('Served published price list from Azure', { id });
+                return withFilename(blob);
+            }
+        } catch {
+            console.warn('Price list blob unavailable. Using event lookup.', {
+                id,
+            });
+        }
+    }
 
     const read = async () => {
         const [row] = await storage()
