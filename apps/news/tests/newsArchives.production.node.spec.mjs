@@ -346,6 +346,23 @@ describe('production news archive metadata', () => {
         console.info(JSON.stringify({ articlePath }));
         const articleBefore = await fetch(`${origin}${articlePath}`);
         assert.equal(articleBefore.status, 200);
+        assert.match(
+            articleBefore.headers.get('cache-control'),
+            /s-maxage=86400\b/u,
+        );
+        const imageCache = async () => {
+            const response = await fetch(
+                `${origin}${articlePath}/opengraph-image`,
+            );
+            assert.equal(response.status, 200);
+            assert.deepEqual(
+                pngDimensions(Buffer.from(await response.arrayBuffer())),
+                { width: 1200, height: 630 },
+            );
+            return response.headers.get('x-nextjs-cache');
+        };
+        await imageCache();
+        assert.equal(await imageCache(), 'HIT');
         assert.equal(articleBefore.headers.get('x-nextjs-cache'), 'HIT');
         assert.equal(
             (await fetch(`${origin}/novosti/sto-je-novo`)).headers.get(
@@ -354,6 +371,8 @@ describe('production news archive metadata', () => {
             'HIT',
         );
         assert.equal((await post([articlePath.slice(1)])).status, 200);
+        assert.equal(await imageCache(), 'MISS');
+        assert.equal(await imageCache(), 'HIT');
         const refreshed = await fetch(`${origin}/novosti`);
         assert.equal(refreshed.status, 200);
         assert.equal(refreshed.headers.get('x-nextjs-cache'), 'MISS');
@@ -369,6 +388,7 @@ describe('production news archive metadata', () => {
         );
         const tagTarget = `tag:${createHash('sha256').update(articlePath.slice(1)).digest('base64url')}`;
         assert.equal((await post([tagTarget])).status, 200);
+        assert.equal(await imageCache(), 'MISS');
         assert.equal(
             (await fetch(`${origin}${articlePath}`)).headers.get(
                 'x-nextjs-cache',

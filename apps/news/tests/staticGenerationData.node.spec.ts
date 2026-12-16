@@ -14,7 +14,8 @@ test('news pages read CMS data from storage without API fallbacks', () => {
     assert.match(source, /getPublishedCmsNewsSourcePages/u);
     assert.match(source, /unstable_cache/u);
     assert.match(source, /revalidate: 3600/u);
-    assert.match(source, /revalidate: 86_400/u);
+    assert.match(source, /news-published-article-v2[\s\S]*revalidate: 86_400/u);
+    assert.match(source, /newsArticleKind\(cmsSlug\) !== contentKind/u);
     assert.doesNotMatch(source, httpDataSourcePattern);
     assert.doesNotMatch(source, /return \[\];/u);
 });
@@ -45,7 +46,7 @@ test('blog and changelog detail routes generate published slugs statically', () 
             'utf8',
         );
         assert.match(source, /generateStaticParams/u, relativePath);
-        assert.match(source, /export const revalidate = 3600/u, relativePath);
+        assert.match(source, /export const revalidate = 86_400/u, relativePath);
         assert.doesNotMatch(source, /force-dynamic/u, relativePath);
     }
 });
@@ -103,7 +104,8 @@ test('article Open Graph images are eligible for static generation', () => {
             new URL(relativePath, import.meta.url),
             'utf8',
         );
-        assert.match(source, /export const revalidate = 3600/u, relativePath);
+        assert.match(source, /export const revalidate = 86_400/u, relativePath);
+        assert.match(source, /generateStaticParams/u, relativePath);
         assert.doesNotMatch(source, /force-dynamic/u, relativePath);
     }
 });
@@ -115,4 +117,11 @@ test('the News build receives its direct storage connection', () => {
     );
 
     assert.match(turboConfig, /"POSTGRES_URL"/u);
+    for (const store of ['GREDICE', 'PLANTS']) {
+        for (const field of ['URL', 'TOKEN']) {
+            assert.ok(
+                turboConfig.includes(`"${store}_SILO_KV_REST_API_${field}"`),
+            );
+        }
+    }
 });
