@@ -1,3 +1,4 @@
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { type GameStateStore, useGameStateStore } from '../useGameState';
@@ -329,7 +330,7 @@ export function createPendingHudPlacementStore() {
                     confirming: false,
                     dragging: false,
                     id: nextId++,
-                    rotation: 0,
+                    rotation: getDefaultGardenBlockRotation(start.blockName),
                 },
             });
         },
@@ -420,7 +421,7 @@ export function hasCompetingHudPlacement(
 }
 
 /**
- * The rotation to save for a newly placed item (placed facing 0): the
+ * The rotation to save for a newly placed item: the
  * preview's turns wrapped to −1…2, so the item turns the short way.
  */
 export function getPendingHudPlacementSavedRotation(rotation: number) {

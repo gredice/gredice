@@ -100,6 +100,20 @@ pnpm regenerate
 
 Many package lint scripts run `biome check --write`, so linting may modify files. Review the diff after linting.
 
+### Heavy local checks
+
+The main checkout and its linked Git worktrees share one slot for heavy commands. Root `pnpm build`, `pnpm run test`, `pnpm typecheck` and `pnpm check:game` take it automatically. So do direct Game, Garden and WWW typechecks and the isolated Game `test` suite. Each invocation runs against its own checkout. Nested commands inherit the slot.
+
+Use `pnpm run heavy` followed by the usual pnpm arguments for other expensive commands. Keep focused unit and browser tests direct so they can run while the slot is busy.
+
+```bash
+pnpm run heavy --filter garden test:webgl
+pnpm run heavy --filter app test:component
+pnpm run heavy --filter garden exec playwright test --config playwright.ci-components.config.ts --project=chromium-webgl-block-options
+```
+
+The runner reports when it has to wait. Ctrl+C cancels your command. Node holds a SQLite write lock on `gredice-heavy-check.sqlite` in Git's common directory until the check finishes. Leave that file in place. The OS releases the lock if the runner exits. CI, Vercel and source archives without Git metadata skip coordination.
+
 ### Local unit tests
 
 Use `unit` in Game and API to run Node tests without a Next.js build. Paths are relative to the selected workspace. Quote globs so the runner can reject unmatched selectors and deduplicate overlapping ones.
@@ -113,6 +127,15 @@ pnpm --filter @gredice/game unit
 Explicit selections run each file in its own process with normal test output. Without paths, `unit` runs the whole workspace's Node suite and prints failures and totals. Check the skipped count. API keeps per-file isolation and its database-dependent cases still require a disposable test database.
 
 Game prints two summaries. Most files share a Node process. Tests that need fresh React renderers, module hooks or Three.js shader state run separately, alongside the expensive mulch checks. When debugging shared state or changing test infrastructure, use `pnpm --filter @gredice/game test` for the same per-file isolation as CI.
+
+### Local component tests
+
+Admin and Garden can run Chromium `.spec.tsx` tests that mount components without starting Next.js. Use a file and an optional title filter. Garden WebGL and block options use separate projects. Route tests still need the app server.
+
+```bash
+pnpm --filter app test:component tests/social-integrations-overview.spec.tsx -g 'long account key'
+pnpm --filter garden test:component tests/items-hud.spec.tsx -g 'phone dock'
+```
 
 ### Garden WebGL checks
 
@@ -134,6 +157,11 @@ profile and optional controls. **Kopiraj poveznicu** copies the complete scene
 URL. **Vrati zadano** in the launcher clears the scene options. In a sandbox
 it resets that sandbox's locally saved state. Use **Odaberi prizor** on
 `/debug/animals` to load a different animal preset.
+
+`/debug/entities` and `/debug/entities/<Name>` start with each block’s placement
+rotation. Compare `/debug/entities/LemonadeStand` with
+`/debug/entities/LemonadeStand?rotation=0` to check the original orientation.
+Use **Vrati zadano** if a saved sandbox hides the initial view.
 
 ### Feature flag overrides
 
@@ -337,16 +365,22 @@ Use `pnpm --filter @gredice/directory-types regenerate:cms-types` only when `src
 
 ## Type checking
 
-Use `pnpm typecheck --filter <workspace>` for a fast TypeScript compatibility check. Next.js apps run `next typegen` before the native TypeScript 7 CLI, so route, page, and layout types are generated without running a full production build. Production builds opt into Next.js' experimental `useTypeScriptCli` integration for the same compiler.
+Use `pnpm typecheck --filter <workspace>` for workspaces with a `typecheck` script. Turbo can run upstream checks even when the target has no such script. For a Next.js app without one, run `pnpm --filter <workspace> exec next typegen` followed by `pnpm --filter <workspace> exec tsc --noEmit --pretty false`. This checks route, page and layout types without a production build.
 
 Storybook 11 uses the TypeScript 6 compiler API to generate component documentation and Controls. In `apps/storybook/package.json`, `typescript` points to `@typescript/typescript6`, and `@typescript/native` supplies the TypeScript 7 `tsc` binary for type checking.
 
 `openapi-typescript` also uses the TypeScript 6 compiler API. Its compatibility package and patch are configured in `pnpm-workspace.yaml`.
 
-For ordinary `@gredice/game` changes, run the package and both consumer typechecks together. Putting the filters before the command runs those three scripts directly. Use the root Turbo command when changes also require checks in upstream packages.
+For ordinary `@gredice/game` changes, run Game, Garden and WWW in sequence under one shared slot. All three reuse TypeScript build information within the worktree. Use the root Turbo command when changes also require checks in upstream packages.
 
 ```bash
-pnpm --filter @gredice/game --filter garden --filter www typecheck
+pnpm check:game
+```
+
+To limit compiler parallelism further on a busy machine, use the following command.
+
+```bash
+GOMAXPROCS=3 pnpm check:game
 ```
 
 Run `pnpm build --filter garden` or `pnpm build --filter www` only when the change affects Next.js configuration, routing, static assets, bundling behavior, production-only code paths, or when a release/sign-off requires the full build output.
@@ -545,7 +579,7 @@ PLAYWRIGHT_HTML_OPEN=never
 
 Keep agent internet access off by default. Setup scripts already have internet access for dependency installation. If a task truly needs runtime internet access, prefer the common dependency allowlist and read-only HTTP methods.
 
-Do not use `pnpm dev` as the default Codex validation path. It starts the local HTTPS proxy and expects Docker, host entries, and Caddy certificate setup. Use targeted `pnpm lint --filter <workspace>`, `pnpm run test --filter <workspace>`, and `pnpm build --filter <workspace>` commands instead.
+Start Codex validation with the [focused checks](./QUALITY_SCORE.md#validation). `pnpm dev` starts the local HTTPS proxy and expects Docker, host entries, and Caddy certificate setup. A full app test through Turbo already runs the build dependency.
 
 Avoid `pnpm bootstrap` in Codex unless Vercel auth and project access are configured. It links projects and pulls real environment variables. For most Codex tasks, the checked-in `.env.example` files provide enough safe smoke-test configuration.
 

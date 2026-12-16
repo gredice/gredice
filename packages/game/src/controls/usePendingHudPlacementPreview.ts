@@ -24,7 +24,7 @@ export function usePendingHudPlacementPreview() {
     const blockName = placement?.blockName;
     const cellX = placement?.cell.x;
     const cellZ = placement?.cell.z;
-    const rotation = placement?.rotation ?? 0;
+    const rotation = placement?.rotation;
 
     const placementPreview = useMemo(() => {
         if (!blockName || cellX === undefined || cellZ === undefined) {

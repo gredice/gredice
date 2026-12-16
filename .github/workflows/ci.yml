@@ -36,6 +36,7 @@ jobs:
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/check-ui-primitives.test.mjs
       - run: bash scripts/ci-isolated-tests.sh node --test scripts/blob-test-fixtures.test.mjs
       - run: node --test scripts/vercel-ignore-build.test.mjs
+      - run: node --test scripts/run-heavy-check.test.mjs
       - run: node --test scripts/operation-cover-assets.test.ts
       - run: bash scripts/ci-isolated-tests.sh node scripts/ci-network-isolation-check.mjs
       - run: node scripts/check-ui-primitives.mjs

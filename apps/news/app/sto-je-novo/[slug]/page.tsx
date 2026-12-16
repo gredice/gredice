@@ -5,7 +5,7 @@ import { getChangelogEntries, getChangelogEntry } from '../../../lib/news';
 import { createNewsArticleMetadata } from '../../../lib/newsArticleMetadata';
 import { getNewsArticleViewTransitionName } from '../../../lib/viewTransitions';
 
-export const revalidate = 3600;
+export const revalidate = 86_400;
 
 export async function generateStaticParams() {
     const entries = await getChangelogEntries();

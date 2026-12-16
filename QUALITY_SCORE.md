@@ -22,10 +22,14 @@ pnpm --filter @gredice/game unit src/scene/weather/gardenFootprint.unit.ts
 pnpm --filter api unit 'lib/auth/temporary*.node.spec.ts'
 pnpm --filter @gredice/storage test:node accountsRepo.node.spec.ts
 pnpm --filter www test:cms-pages
+pnpm --filter app test:component tests/social-integrations-overview.spec.tsx -g 'long account key'
+pnpm --filter garden test:component tests/items-hud.spec.tsx -g 'phone dock'
 pnpm --filter garden test:webgl tests/stars-depth.spec.tsx
 ```
 
 For Game and API, `unit` accepts workspace-relative paths and quoted globs. Explicit selections run in isolated processes. With no paths it runs all [local units](./WORKSPACE.md#local-unit-tests). Use the existing package scripts for other suites.
+
+For Admin and Garden [component tests](./WORKSPACE.md#local-component-tests), start with the affected cases. Rerun failures with `--last-failed` before widening coverage. Keep the same config and output directory for the retry.
 
 For broader checks, choose the relevant commands below.
 
@@ -36,7 +40,7 @@ pnpm run test --filter <workspace>
 pnpm build --filter <workspace>
 ```
 
-Shared package changes need checks for the package and relevant consumers. For ordinary `@gredice/game` updates, check the package and run `pnpm --filter @gredice/game --filter garden --filter www typecheck` once. Reserve app builds and Playwright suites for routing, static assets, bundling, production behavior, visual changes, or user flows.
+Shared package changes need checks for the package and relevant consumers. For ordinary `@gredice/game` updates, run the focused units and then `pnpm check:game` once for Game, Garden and WWW. Reserve app builds and Playwright suites for routing, static assets, bundling, production behavior, visual changes, or user flows. Use the [shared local check runner](./WORKSPACE.md#heavy-local-checks) for large suites.
 
 Docs-only changes: `git diff --check`.
 

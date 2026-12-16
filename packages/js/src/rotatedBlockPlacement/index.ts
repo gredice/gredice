@@ -1,3 +1,4 @@
+import { getDefaultGardenBlockRotation } from '../gardenBlockDefaultRotation';
 import {
     canStackBlockOnBlock,
     type GardenBlockDataLike,
@@ -773,14 +774,13 @@ export function validateRotatedBlockPlacement(
 }
 
 /**
- * Validate the new block at its actual stack height. A sheet drag omits
- * rotation and has the same footprint as a tap with zero turns.
+ * Validate a new block at its actual stack height and initial orientation.
  */
 export function validateNewRotatedBlockPlacement({
     blockData,
     blockName,
     position,
-    rotation = 0,
+    rotation = getDefaultGardenBlockRotation(blockName),
     snapshot,
 }: {
     blockData: readonly DirectoryBlock[];

@@ -1,4 +1,7 @@
-import { publicReadCached } from '../cache/publicReadCache';
+import {
+    type PublicReadCacheObservation,
+    publicReadCached,
+} from '../cache/publicReadCache';
 import 'server-only';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
 import { slugify } from '@gredice/js/slug';
@@ -11,6 +14,7 @@ import {
     gt,
     isNotNull,
     lt,
+    lte,
     ne,
     sql,
 } from 'drizzle-orm';
@@ -28,6 +32,7 @@ import {
     cacheKeys,
     directoriesCached,
 } from '../cache/directoriesCached';
+import { newsArticleKind } from '../cmsNewsRevalidation';
 import { normalizeCmsPageContent as normalizeCmsPageContentPayload } from '../cmsPageContent';
 
 export type CmsPageState = 'draft' | 'in-review' | 'published';
@@ -636,23 +641,110 @@ export async function getPublishedCmsNewsPageOfResults(
     };
 }
 
-/** Direct durable source for Next's tagged public News cache. */
-export async function getPublishedCmsNewsSourcePages() {
-    return storage()
-        .select()
+// Explicit public projection. Keep editorial fields and revision data out of Redis.
+// Resolve the schema after module initialization for consumers of the storage barrel.
+function newsCardColumns() {
+    return {
+        id: cmsPages.id,
+        slug: cmsPages.slug,
+        title: cmsPages.title,
+        contentKind: cmsPages.contentKind,
+        category: cmsPages.category,
+        tags: cmsPages.tags,
+        publishedAt: cmsPages.publishedAt,
+        metaDescription: cmsPages.metaDescription,
+        metaImageUrl: cmsPages.metaImageUrl,
+        metaImagePoiX: cmsPages.metaImagePoiX,
+        metaImagePoiY: cmsPages.metaImagePoiY,
+    };
+}
+
+async function readNewsCards() {
+    const rows = await storage()
+        .select({
+            ...newsCardColumns(),
+            // Only legacy cards without descriptions need a body for the excerpt.
+            content: sql<
+                string | null
+            >`case when nullif(${cmsPages.metaDescription}, '') is null then ${cmsPages.content} end`,
+        })
         .from(cmsPages)
         .where(and(newsPagePublicWhere(), isNotNull(cmsPages.publishedAt)))
         .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id));
+
+    const now = Date.now();
+    let nextPublication: number | null = null;
+    const pages = rows.filter((row) => {
+        if (!row.publishedAt || newsArticleKind(row.slug) !== row.contentKind)
+            return false;
+        const time = row.publishedAt.getTime();
+        if (time <= now) return true;
+        nextPublication = time;
+        return false;
+    });
+    return { pages, nextPublication };
+}
+
+export async function getPublishedCmsNewsSourcePages() {
+    const result = await publicReadCached('cms:news-list:v1', readNewsCards, [
+        'cms_pages',
+    ]);
+    // Time alone can make a future publication visible without a table revision.
+    if (
+        result.nextPublication !== null &&
+        result.nextPublication <= Date.now()
+    ) {
+        return (await readNewsCards()).pages;
+    }
+    return result.pages;
 }
 
 export async function getPublishedCmsNewsPageBySlug(slug: string) {
-    return storage().query.cmsPages.findFirst({
-        where: and(
-            newsPagePublicWhere(),
-            isNotNull(cmsPages.publishedAt),
-            eq(cmsPages.slug, normalizeCmsPageSlug(slug)),
-        ),
-    });
+    const contentKind = newsArticleKind(slug);
+    if (!contentKind) return undefined;
+    const readPage = async () => {
+        const [page] = await storage()
+            .select({
+                ...newsCardColumns(),
+                content: cmsPages.content,
+                updatedAt: cmsPages.updatedAt,
+                metaTitle: cmsPages.metaTitle,
+                seoImageUrl: cmsPages.seoImageUrl,
+                canonicalPath: cmsPages.canonicalPath,
+                noIndex: cmsPages.noIndex,
+            })
+            .from(cmsPages)
+            .where(
+                and(
+                    newsPagePublicWhere({ contentKind }),
+                    eq(cmsPages.slug, slug),
+                    lte(cmsPages.publishedAt, new Date()),
+                ),
+            )
+            .limit(1);
+        return page;
+    };
+    // Longer valid CMS paths retain tag-only invalidation and live storage reads.
+    if (slug.length > 200) return readPage();
+    const lookup: PublicReadCacheObservation = { outcome: 'fallback' };
+    return publicReadCached(
+        `cms:news-article:v1:${slug}`,
+        async () => {
+            // A missing witness should cost just the direct article query.
+            if (lookup.outcome !== 'miss') return readPage();
+            const slugs = await publicReadCached(
+                'cms:published-slugs:v1',
+                readPublishedCmsSlugs,
+                ['cms_pages'],
+            );
+            if (Array.isArray(slugs) && !slugs.includes(slug)) return undefined;
+            return readPage();
+        },
+        ['cms_pages'],
+        86_400,
+        readPage,
+        lookup,
+    );
 }
 
 export function getCmsPage(id: number) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { CanvasTexture, FrontSide, LinearFilter, SRGBColorSpace } from 'three';
+import { woodenSignColors } from '../data/woodenSignColors';
 
 const textureWidth = 512;
 const textureHeight = 256;
@@ -7,7 +8,6 @@ const horizontalPadding = 42;
 const singleLineBaseFontSize = 112;
 const doubleLineBaseFontSize = 88;
 const minimumFontSize = 32;
-const woodenSignInkColor = '#3f2a1d';
 // The writing board is recessed inside a chunky frame: its faces sit at
 // +-0.0325, and the message sits just in front of each face, inside the
 // frame opening (0.72 x 0.31).
@@ -55,7 +55,7 @@ function createWoodenSignTextTexture(message: string) {
                 : doubleLineBaseFontSize,
         );
         context.clearRect(0, 0, textureWidth, textureHeight);
-        context.fillStyle = woodenSignInkColor;
+        context.fillStyle = woodenSignColors.ink;
         context.font = `700 ${fontSize}px Arial, sans-serif`;
         context.textAlign = 'center';
         context.textBaseline = 'middle';

@@ -7,6 +7,7 @@ import {
     isValidEntityAppearanceVariant,
     requiresExplicitAppearanceVariantSelection,
 } from '@gredice/js/entityAppearanceVariants';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
 import {
     raisedBedOrientationForRotation,
@@ -424,12 +425,12 @@ function resolvePurchasePlacement(
     blockData: readonly BlockData[],
     resolvePlacement: PurchaseGardenBlockDependencies<unknown>['resolveGardenBlockPlacement'],
 ) {
-    const { blockName, position, rotation } = command;
-    if (
-        rotation !== undefined &&
-        rotation !== 0 &&
-        isAppearanceVariantRotationLocked(blockName)
-    ) {
+    const {
+        blockName,
+        position,
+        rotation = getDefaultGardenBlockRotation(blockName),
+    } = command;
+    if (rotation !== 0 && isAppearanceVariantRotationLocked(blockName)) {
         fail(
             'BLOCK_PLACEMENT_INVALID',
             400,
@@ -457,7 +458,7 @@ function resolvePurchasePlacement(
         if (!placement.valid) {
             fail('BLOCK_PLACEMENT_INVALID', 400, placement.error);
         }
-        return placement.placement;
+        return { ...placement.placement, rotation };
     }
 
     const validation = validateNewRotatedBlockPlacement({
@@ -469,7 +470,7 @@ function resolvePurchasePlacement(
     });
     if (!validation.valid) {
         // Keep the existing response for an invalid drop without a rotation.
-        if (rotation === undefined && validation.status === 409) {
+        if (command.rotation === undefined && validation.status === 409) {
             fail('BLOCK_PLACEMENT_INVALID', 400, validation.error);
         }
         fail(
@@ -480,7 +481,7 @@ function resolvePurchasePlacement(
             validation.error,
         );
     }
-    return validation.placement;
+    return { ...validation.placement, rotation };
 }
 
 function decodeStoredResponse(
@@ -753,7 +754,7 @@ export function createPurchaseGardenBlockService<Transaction>(
                                                         variant,
                                                         operationTransaction,
                                                         paidSunflowers,
-                                                        command.rotation,
+                                                        placement.rotation,
                                                     );
                                                 await dependencies.updateGardenStack(
                                                     command.gardenId,

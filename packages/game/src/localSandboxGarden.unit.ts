@@ -106,6 +106,31 @@ test('persists local sandbox stacks in local storage', () => {
     });
 });
 
+test('saved sandbox blocks keep their old orientation even if the default changed', () => {
+    withLocalStorage(() => {
+        window.localStorage.setItem(
+            'saved',
+            JSON.stringify({
+                stacks: [
+                    {
+                        position: { x: 0, z: 0 },
+                        blocks: [0, 1, undefined].map((rotation, index) => ({
+                            id: String(index),
+                            name: 'LemonadeStand',
+                            rotation,
+                        })),
+                    },
+                ],
+            }),
+        );
+        const garden = loadLocalSandboxGarden('saved');
+        assert.deepEqual(
+            garden.stacks[0].blocks.map((block) => block.rotation),
+            [0, 1, 0],
+        );
+    });
+});
+
 test('drops malformed wooden sign messages from local storage', () => {
     withLocalStorage(() => {
         window.localStorage.setItem(

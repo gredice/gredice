@@ -68,10 +68,9 @@ function block(
         updatedAt: timestamp,
     };
 }
-const directory = [
-    block(1, 'Block_Grass', 'terrain', true),
-    block(2, 'HarvestPumpkinSquatOrange', 'decoration', false),
-];
+const pumpkin = block(2, 'HarvestPumpkinSquatOrange', 'decoration', false);
+const lamp = block(3, 'EnamelGardenLamp', 'decoration', false);
+const directory = [block(1, 'Block_Grass', 'terrain', true), pumpkin, lamp];
 function service(
     options: {
         directoryDown?: boolean;
@@ -102,7 +101,8 @@ function service(
         },
     });
 }
-async function fixture(options: { sandbox?: boolean } = {}) {
+async function fixture(options: { sandbox?: boolean; item?: BlockData } = {}) {
+    const item = options.item ?? pumpkin;
     const accountId = randomUUID();
     await storage().insert(accounts).values({ id: accountId });
     const [farm] = await storage()
@@ -145,9 +145,9 @@ async function fixture(options: { sandbox?: boolean } = {}) {
         },
         lines: [
             {
-                lineId: 'pumpkin',
-                entityId: '2',
-                modelName: 'HarvestPumpkinSquatOrange',
+                lineId: item.slug,
+                entityId: String(item.id),
+                modelName: item.information.name,
                 variant: null,
                 quantity: 1,
                 paidSunflowersByUnit: [4],
@@ -162,7 +162,7 @@ async function fixture(options: { sandbox?: boolean } = {}) {
         accountId,
         gardenId: garden.id,
         purchaseId: grant.purchaseId,
-        lineId: 'pumpkin',
+        lineId: item.slug,
         unitOrdinal: 1,
         operationId: randomUUID(),
         position: { x: 0, y: 0 },
@@ -170,6 +170,19 @@ async function fixture(options: { sandbox?: boolean } = {}) {
         variant: null,
     };
 }
+test('a single pack item persists its default turn without a layout', {
+    skip: !enabled,
+}, async () => {
+    const command = await fixture({ item: lamp });
+    const result = await service()(command);
+    assert.ok(result.ok);
+    const [placed] = await storage()
+        .select()
+        .from(gardenBlocks)
+        .where(eq(gardenBlocks.id, result.blockId));
+    assert.equal(placed?.rotation, 2);
+});
+
 test('real transaction: no debit, exact replay without directory, and full command conflicts', {
     skip: !enabled,
 }, async () => {

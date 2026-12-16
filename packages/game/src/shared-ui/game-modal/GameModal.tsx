@@ -28,6 +28,16 @@ export type GameModalHelpTip = {
 export type GameModalHelp = GameModalHelpLink | GameModalHelpTip;
 
 export type GameModalProps = ModalProps & {
+    /**
+     * Drops the card: no rim, background, close button, header or help,
+     * only the children over the garden. For a game piece edited in place,
+     * like the wooden sign, that brings its own cancel and confirm buttons.
+     * Escape and a press outside still close it. Phones get the same floating
+     * dialog instead of a bottom sheet, near the top edge, so the on-screen
+     * keyboard does not cover it. There it focuses itself when it opens, so
+     * the keyboard waits for a tap; pass `initialFocus` to change that.
+     */
+    frameless?: boolean;
     headerAction?: ReactNode;
     headerClassName?: string;
     headerDescription?: ReactNode;
@@ -54,6 +64,9 @@ const gameModalSurfaceClassName = cx(
     'md:[padding-top:calc(var(--game-safe-area-top,0px)+1.5rem)] md:[padding-right:calc(var(--game-safe-area-right,0px)+1.5rem)] md:[padding-bottom:calc(var(--game-safe-area-bottom,0px)+1.5rem)] md:[padding-left:calc(var(--game-safe-area-left,0px)+1.5rem)]',
 );
 
+/** Matches the phone layouts of `.frameless` in `GameModal.module.css`. */
+const framelessPhoneQuery = '(max-width: 767px), (max-height: 30rem)';
+
 /**
  * Every in-game modal: a cream game card with a chunky tertiary rim. On
  * desktop it is a floating card, thicker along the bottom, with a cream
@@ -66,6 +79,7 @@ export function GameModal({
     children,
     className,
     dismissible = true,
+    frameless = false,
     headerAction,
     headerClassName,
     headerDescription,
@@ -79,6 +93,43 @@ export function GameModal({
     title,
     ...rest
 }: GameModalProps) {
+    const framelessContentRef = useRef<HTMLDivElement>(null);
+
+    if (frameless) {
+        return (
+            <Modal
+                className={cx(
+                    'rounded-none border-0 bg-transparent p-3 shadow-none outline-hidden sm:rounded-none',
+                    styles.frameless,
+                    hudLayer && 'z-[46]',
+                    className,
+                )}
+                disableMobile
+                dismissible={dismissible}
+                hideClose
+                initialFocus={() =>
+                    (window.matchMedia(framelessPhoneQuery).matches &&
+                        framelessContentRef.current?.closest<HTMLElement>(
+                            '[role="dialog"]',
+                        )) ||
+                    true
+                }
+                // A light dim without the blur, so the garden stays in view.
+                overlayClassName={cx(
+                    'bg-black/40 backdrop-blur-none',
+                    hudLayer && 'z-[46]',
+                    overlayClassName,
+                )}
+                title={title}
+                {...rest}
+            >
+                <div className="min-w-0" ref={framelessContentRef}>
+                    {children}
+                </div>
+            </Modal>
+        );
+    }
+
     const shouldShowHeader =
         showHeader ?? Boolean(headerIcon || headerAction || headerDescription);
     // Mirrors when `Modal` renders its desktop close button.

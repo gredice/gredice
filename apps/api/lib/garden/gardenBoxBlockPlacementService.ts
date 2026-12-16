@@ -1,6 +1,7 @@
 import type { BlockData } from '@gredice/directory-types';
 import { resolveCurrentTerrainBlockName } from '@gredice/js/blocks';
 import { isAppearanceVariantEntityName } from '@gredice/js/entityAppearanceVariants';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import type { GardenBlockPlacementResult } from '@gredice/js/gardenBlocks';
 import {
     AccountDeletionInProgressError,
@@ -68,6 +69,7 @@ export type GardenBoxBlockPlacementDependencies<Transaction> = Readonly<{
         blockName: string,
         transaction: Transaction,
         paidSunflowers: number | null,
+        rotation: number,
     ) => Promise<string>;
     createGardenStack: (
         gardenId: number,
@@ -528,6 +530,9 @@ export function createGardenBoxBlockPlacementService<Transaction>(
                                                 blockName,
                                                 operationTransaction,
                                                 paidSunflowers,
+                                                getDefaultGardenBlockRotation(
+                                                    blockName,
+                                                ),
                                             );
                                         await dependencies.updateGardenStack(
                                             command.gardenId,
@@ -631,9 +636,16 @@ export function createGardenBoxBlockPlacementService<Transaction>(
 const defaultDependencies: GardenBoxBlockPlacementDependencies<GardenPlacementTransaction> =
     {
         consumeGardenBoxInventoryItem,
-        createGardenBlock: (gardenId, blockName, transaction, paidSunflowers) =>
+        createGardenBlock: (
+            gardenId,
+            blockName,
+            transaction,
+            paidSunflowers,
+            rotation,
+        ) =>
             createGardenBlock(gardenId, blockName, null, transaction, {
                 paidSunflowers,
+                rotation,
             }),
         createGardenStack,
         getBlockData,

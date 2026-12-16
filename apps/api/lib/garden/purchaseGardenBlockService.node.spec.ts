@@ -205,6 +205,7 @@ function makeHarness(options: HarnessOptions = {}) {
             variant,
             receivedTransaction,
             paidSunflowers,
+            rotation,
         ) => {
             assert.equal(receivedTransaction, transaction);
             const id = `placed-${nextBlockId.toString()}`;
@@ -213,7 +214,7 @@ function makeHarness(options: HarnessOptions = {}) {
                 id,
                 name: requestedBlockName,
                 paidSunflowers,
-                rotation: null,
+                rotation: rotation ?? null,
                 variant,
             });
             calls.push('create-block');
@@ -423,6 +424,40 @@ function makeHarness(options: HarnessOptions = {}) {
 }
 
 describe('purchaseGardenBlock', () => {
+    it('saves the default only for omitted rotations and preserves the original replay payload', async () => {
+        for (const position of [undefined, { x: 0, y: 0 }]) {
+            for (const rotation of position
+                ? [undefined, 0, -1]
+                : [undefined]) {
+                const harness = makeHarness({ blockName: 'LemonadeStand' });
+                const command = harness.command({
+                    position,
+                    rotation,
+                    expectedExistingBlocks: undefined,
+                });
+                const result = await harness.service(command);
+                assert.ok(result.ok);
+                assert.equal(
+                    harness.state().blocks.at(-1)?.rotation,
+                    rotation ?? 2,
+                );
+                assert.deepEqual(await harness.service(command), {
+                    ...result,
+                    replayed: true,
+                });
+                if (position && rotation === undefined) {
+                    const changed = await harness.service({
+                        ...command,
+                        rotation: 2,
+                    });
+                    assert.ok(!changed.ok);
+                    assert.equal(changed.code, 'OPERATION_CONFLICT');
+                }
+                assert.equal(harness.state().debits.length, 1);
+            }
+        }
+    });
+
     it('rejects tap and drag under an elevated 3 × 2 block before writing or charging', async () => {
         for (const rotation of [0, undefined]) {
             const harness = makeHarness({ withCanopy: true });
