@@ -1,4 +1,5 @@
 import type { BlockData } from '@gredice/directory-types';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import { resolveGardenBlockPlacement } from '@gredice/js/gardenBlocks';
 import { resolveGardenPackLineVariant } from '@gredice/js/gardenPackAppearanceVariant';
 import {
@@ -57,6 +58,7 @@ export type GardenPackPlacementDependencies<Transaction> = {
         name: string,
         variant: number | null,
         tx: Transaction,
+        options?: { rotation: number },
     ) => Promise<string>;
     createStack: (
         gardenId: number,
@@ -181,7 +183,11 @@ export function createGardenPackPlacementService<Transaction>(
                                     404,
                                     'Odaberi vlastiti aktivni vrt.',
                                 );
+                            const rotation = getDefaultGardenBlockRotation(
+                                unit.modelName,
+                            );
                             const placement = resolveGardenBlockPlacement({
+                                requestedRotation: rotation,
                                 blockName: unit.modelName,
                                 stacks: snapshot.stacks.map((stack) => ({
                                     ...stack,
@@ -246,6 +252,7 @@ export function createGardenPackPlacementService<Transaction>(
                                 unit.modelName,
                                 variant,
                                 gardenTx,
+                                { rotation },
                             );
                             await dependencies.updateStack(
                                 command.gardenId,

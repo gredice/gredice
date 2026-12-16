@@ -33,11 +33,12 @@ export function EntitySandboxViewer({
     debugHud,
     entityName,
     localSandboxStorageKey,
-    rotation = 0,
+    rotation,
     variant,
     ...rest
 }: EntitySandboxViewerProps) {
-    const normalizedRotation = ((rotation % 4) + 4) % 4;
+    const normalizedRotation =
+        rotation === undefined ? undefined : ((rotation % 4) + 4) % 4;
     const blockNames = useMemo(
         () => (entityName ? [entityName] : [...localSandboxBlockNames]),
         [entityName],

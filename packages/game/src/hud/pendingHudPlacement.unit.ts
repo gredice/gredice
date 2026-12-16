@@ -10,6 +10,17 @@ import {
 
 const gameOptions = { appBaseUrl: '', freezeTime: null, isMock: true };
 
+test('turns from the block default and keeps an explicit zero on confirmation', () => {
+    const store = createPendingHudPlacementStore();
+    store
+        .getState()
+        .begin({ blockName: 'LemonadeStand', cell: { x: 0, z: 0 } });
+    assert.equal(store.getState().placement?.rotation, 2);
+    store.getState().rotate('right');
+    store.getState().rotate('right');
+    assert.equal(store.getState().take()?.rotation, 0);
+});
+
 test('a tapped item waits at its cell, facing 0, until it is moved or turned', () => {
     const store = createPendingHudPlacementStore();
 

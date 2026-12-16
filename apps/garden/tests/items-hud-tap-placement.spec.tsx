@@ -431,11 +431,19 @@ test.describe('phone tap-then-confirm placement', () => {
             .tap();
         await expect(confirm).toBeEnabled();
         await expect(page.getByTestId('pending-placement-state')).toHaveText(
-            'LemonadeStand@12,-8:r0',
+            'LemonadeStand@12,-8:r2',
         );
         await page.getByRole('button', { name: 'Okreni predmet lijevo' }).tap();
         await expect(confirm).toBeDisabled();
         expect(requests).toEqual([]);
+
+        await page.getByRole('button', { name: 'Okreni predmet desno' }).tap();
+        await confirm.tap();
+        await expect.poll(() => requests.length).toBe(1);
+        expect(requests[0].body).toMatchObject({
+            blockName: 'LemonadeStand',
+            rotation: 2,
+        });
     });
 
     test('Odustani brings the sheet back and closing it places and charges nothing', async ({

@@ -348,6 +348,7 @@ describe('createOptimisticBlockPlacement', () => {
         );
 
         assert.equal(placement?.stacks[0]?.blocks[0]?.variant, 1);
+        assert.equal(placement?.stacks[0]?.blocks[0]?.rotation, 2);
     });
 
     it('places a pot on top of the stackable display table', () => {

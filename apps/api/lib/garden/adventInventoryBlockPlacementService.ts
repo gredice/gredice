@@ -3,6 +3,7 @@ import {
     adventTreeBlockName,
     isAdventGiftBoxBlockName,
 } from '@gredice/js/adventGiftBoxes';
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import {
     AccountDeletionInProgressError,
     AccountNotFoundError,
@@ -155,7 +156,10 @@ async function placeInventoryRewardUnderLock(
         blockName,
         isAdventGiftBoxBlockName(blockName) ? advent2026GiftBoxVariant : null,
         tx,
-        { paidSunflowers: 0 },
+        {
+            paidSunflowers: 0,
+            rotation: getDefaultGardenBlockRotation(blockName),
+        },
     );
     await updateGardenStack(
         gardenId,
