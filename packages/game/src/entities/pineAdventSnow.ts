@@ -14,16 +14,16 @@ export const adventPineSnow = {
     noiseInfluence: 0.03,
 };
 
-// The smooth model has steeper sides than the folded sprays. Give each
-// crown its own threshold while leaving the hanging tips green.
+// The smooth model has steeper sides than the folded sprays. Let snow
+// reach partway down each tier while leaving the hanging tips green.
 export const adventPineSnowSlopes = {
     clustered: overlaySlopeRangeForScale(
-        [0.52, 0.82],
+        [0.43, 0.73],
         adventPineScale[0],
         adventPineScale[1],
     ),
     classic: overlaySlopeRangeForScale(
-        [0.29, 0.58],
+        [0.22, 0.51],
         adventPineScale[0],
         adventPineScale[1],
     ),

@@ -13,7 +13,7 @@ import {
 const winterGardens: WinterMode[] = ['winter', 'holiday'];
 
 describe('advent pine snow', () => {
-    it('keeps hanging tips green and catches snow on the shoulders of both crowns', () => {
+    it('covers the shoulders, dusts the sides and leaves green tips on both crowns', () => {
         // The source normals already account for the narrow pine scale.
         // The overlay applies the object matrix again, before interpolation.
         const [width, height] = adventPineScale;
@@ -22,12 +22,13 @@ describe('advent pine snow', () => {
             const y = up * height * height;
             return Math.fround(y / Math.hypot(x, y));
         }
-        for (const [range, tip, shoulder] of [
-            [adventPineSnowSlopes.classic, 0.24, 0.65],
-            [adventPineSnowSlopes.clustered, 0.45, 0.86],
+        for (const [range, tip, side, shoulder] of [
+            [adventPineSnowSlopes.classic, 0.2, 0.24, 0.65],
+            [adventPineSnowSlopes.clustered, 0.4, 0.45, 0.86],
         ] as const) {
             assert.ok(facingUp(tip) < Math.fround(range[0]));
-            assert.ok(Math.fround(range[0]) < Math.fround(range[1]));
+            assert.ok(facingUp(side) > Math.fround(range[0]));
+            assert.ok(facingUp(side) < Math.fround(range[1]));
             assert.ok(facingUp(shoulder) > Math.fround(range[1]));
         }
         assert.ok(
