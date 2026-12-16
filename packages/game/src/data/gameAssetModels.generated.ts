@@ -21,7 +21,7 @@ export const gameAssetModels = {
     AutumnWreathPost: {
         url: '/assets/models/AutumnWreathPost.glb?v=40028aadfe30',
     },
-    AutumnGarland: { url: '/assets/models/AutumnGarland.glb?v=9e5df1c9e26c' },
+    AutumnGarland: { url: '/assets/models/AutumnGarland.glb?v=fa18b40c574d' },
     AutumnFenceGate: {
         url: '/assets/models/AutumnFenceGate.glb?v=42a7a3d22b3e',
     },

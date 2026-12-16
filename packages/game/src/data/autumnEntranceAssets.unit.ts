@@ -160,7 +160,7 @@ describe('Autumn entrance release', () => {
                 item.name === 'AutumnWreathPost'
                     ? 2476
                     : item.name === 'AutumnGarland'
-                      ? 1960
+                      ? 2550
                       : 2348,
             );
             assert.equal(

@@ -22,6 +22,10 @@ from mathutils import Vector
 
 import party_style
 from autumn_props import (
+    ACORN_CAP_COLOUR,
+    ACORN_CAP_LIGHT,
+    ACORN_NUT_COLOUR,
+    ACORN_NUT_LIGHT,
     BARK,
     BARK_RIDGES,
     END_PALE,
@@ -2010,4 +2014,167 @@ def build_roof_tile_lantern(tiles, core, glow):
     for obj in (core, glow):
         for attribute in list(obj.data.color_attributes):
             obj.data.color_attributes.remove(attribute)
+    return triangles
+
+
+# --------------------------------------------------------- autumn entrances
+# Built by party-pass-autumn.py. The garland and the wreath hang on the +Y
+# face of their posts, toward the camera. The game sways them about the
+# points in `autumnEntranceSway` (packages/js/src/autumnEntrances), so the
+# ends of the rope stay exactly there.
+ENTRANCE_POST = albedo("timber_light")
+ENTRANCE_END = mix(albedo("timber_light"), albedo("end_grain"), 0.75)
+GARLAND_POSTS = 0.34  # The two posts stand this far from the middle.
+GARLAND_POST = (0.1, 0.9)  # Width and height of a post.
+GARLAND_HOOK = (0.07, 0.84)  # Y and Z of both rope ends: the sway roots.
+GARLAND_SAG = 0.17
+GARLAND_ROPE = 0.009
+GARLAND_STATIONS = 22
+# Small pumpkins hang under the fringe of leaves, where they show against
+# the garden: (place along the rope from 0 to 1, radius, length of string).
+GARLAND_PUMPKINS = [(0.25, 0.05, 0.075), (0.5, 0.064, 0.085), (0.75, 0.052, 0.07)]
+# Acorns: (place along the rope, side of it, length of the stalk).
+GARLAND_ACORNS = [(0.11, 1, 0.06), (0.365, 1, 0.1), (0.4, -1, 0.07), (0.6, -1, 0.075), (0.635, 1, 0.105), (0.89, 1, 0.065)]
+GARLAND_REACH = 0.425
+PUMPKIN = albedo("pumpkin")
+PUMPKIN_GROOVE = albedo("pumpkin_shade") * 0.92
+PUMPKIN_LIGHT = albedo("pumpkin_light")
+PUMPKIN_STEM = mix(albedo("trunk"), albedo("crop_leaf"), 0.35) * 0.8
+
+
+def entrance_post(model, x, width, high):
+    """A square post straight into the ground, pale end grain on top."""
+    faces = timber(model, (x, 0.0, 0.0), (x, 0.0, high), width, width, ENTRANCE_POST, ends=ENTRANCE_END, radius=0.03)
+    sides = [face for face in faces if abs(face.normal.z) <= 0.9]
+    # Weathered darker toward the ground.
+    model.paint_verts(sides, lambda co: ENTRANCE_POST * mix(0.8, 1.04, smooth(co.z / high)))
+
+
+def rope_round_post(model, x, width, z, turns=2):
+    """Rope wound round a square post: one closed loop a turn."""
+    reach = width / 2 + GARLAND_ROPE * 0.8
+    for turn in range(turns):
+        loop = []
+        for step in range(16):
+            angle = math.tau * step / 16
+            cosine, sine = math.cos(angle), math.sin(angle)
+            # A rounded square, as the post is.
+            loop.append(Vector((
+                x + reach * math.copysign(abs(cosine) ** 0.45, cosine),
+                reach * math.copysign(abs(sine) ** 0.45, sine),
+                z + (turn - (turns - 1) / 2) * GARLAND_ROPE * 2.1,
+            )))
+        twisted(model, loop, GARLAND_ROPE, ROPE, segments=5, closed=True, turns=0.5)
+
+
+def small_acorn(model, top, length, radius, stalk):
+    """An acorn hanging by its stalk from `top`, cap up."""
+    top = Vector(top)
+    tip = top - UP * (stalk + length)
+    nut, _ = model.lathe(
+        tip, [(0.0, 0.0), (0.3 * radius, 0.03 * length), (0.78 * radius, 0.2 * length), (radius, 0.42 * length),
+              (0.95 * radius, 0.6 * length), (0.0, 0.64 * length)],
+        ACORN_NUT_COLOUR, segments=7,
+    )
+    model.paint_verts(nut, lambda co: mix(ACORN_NUT_LIGHT, ACORN_NUT_COLOUR * 0.92, smooth((co.z - tip.z) / (length * 0.5))))
+    tones = iter([ACORN_CAP_COLOUR * 0.85, ACORN_CAP_LIGHT, ACORN_CAP_COLOUR, ACORN_CAP_LIGHT])
+    model.lathe(
+        tip, [(1.1 * radius, 0.55 * length), (1.2 * radius, 0.68 * length), (1.02 * radius, 0.85 * length),
+              (0.5 * radius, 0.96 * length), (0.0, length)],
+        lambda _radius, _height: next(tones), segments=7,
+    )
+    model.tube([tip + UP * length * 0.97, top], 0.005, ACORN_CAP_COLOUR * 0.8, segments=3, caps="flat")
+
+
+def small_pumpkin(model, hook, radius, string, turn=0.0):
+    """A little pumpkin hanging by its stem on a string from `hook`."""
+    hook = Vector(hook)
+    top = hook - UP * string
+    model.tube([hook, top], 0.004, ROPE * 0.9, segments=3, caps="flat")
+    high = radius * 0.8
+    centre = top - UP * (high + radius * 0.5)
+    lobes = 6
+
+    def ribbed(direction):
+        angle = math.atan2(direction.y, direction.x) - turn
+        return 1.0 - 0.1 * (0.5 - 0.5 * math.cos(lobes * angle))
+
+    def shade(co):
+        angle = math.atan2(co.y - centre.y, co.x - centre.x) - turn
+        groove = 0.5 - 0.5 * math.cos(lobes * angle)
+        height = (co.z - centre.z) / high
+        return mix(mix(PUMPKIN, PUMPKIN_LIGHT, max(0.0, height) * 0.5), PUMPKIN_GROOVE, groove * 0.85)
+
+    faces = model.blob(
+        centre, (radius, radius, high), PUMPKIN, segments=lobes * 2, rings=6, shape=ribbed,
+        matrix=None,
+    )
+    model.paint_verts(faces, shade)
+    model.tube(
+        [centre + UP * high * 0.86, centre + UP * (high + radius * 0.22), top],
+        [radius * 0.24, radius * 0.17, radius * 0.13], PUMPKIN_STEM, segments=5, caps="flat",
+    )
+
+
+def garland_point(place):
+    """The rope from the left hook to the right, `place` from 0 to 1."""
+    return Vector((
+        -GARLAND_POSTS + 2 * GARLAND_POSTS * place,
+        GARLAND_HOOK[0],
+        GARLAND_HOOK[1] - GARLAND_SAG * (1.0 - (2.0 * place - 1.0) ** 2),
+    ))
+
+
+def build_autumn_garland(support, foliage):
+    rng = Random(61)
+    wood, leaves = Model(), Model()
+    for side in (-1, 1):
+        entrance_post(wood, side * GARLAND_POSTS, *GARLAND_POST)
+        rope_round_post(wood, side * GARLAND_POSTS, GARLAND_POST[0], GARLAND_HOOK[1])
+
+    faces = twisted(
+        leaves, [garland_point(step / GARLAND_STATIONS) for step in range(GARLAND_STATIONS + 1)],
+        GARLAND_ROPE, ROPE, segments=5, turns=1.0, across=(0.0, 1.0, 0.0),
+    )
+    leaves.paint(faces[-2:], ROPE * 0.8)
+    for place, radius, string in GARLAND_PUMPKINS:
+        small_pumpkin(leaves, garland_point(place), radius, string, turn=place * 7.0)
+    for place, side, stalk in GARLAND_ACORNS:
+        small_acorn(
+            leaves, garland_point(place) + Vector((0.0, side * 0.014, -GARLAND_ROPE * 0.5)), 0.082, 0.028, stalk,
+        )
+
+    # The fringe: folded leaves all along the rope, on its front and back,
+    # swinging left and right of straight down.
+    stations = 19
+    roles = [0, 2, 1, 3, 0, 1, 2, 0, 3, 1]
+    for station in range(stations):
+        place = 0.05 + 0.9 * station / (stations - 1)
+        for side in (1, -1):
+            turn = station * 2 + (side > 0)
+            swing = math.radians((28.0 if turn % 2 else -28.0) + rng.uniform(-16.0, 16.0))
+            root = garland_point(place + rng.uniform(-0.012, 0.012)) + Vector((0.0, side * 0.01, -0.002))
+            leaves.leaf(
+                root, Vector((math.sin(swing), side * 0.16, -math.cos(swing))),
+                Vector((math.sin(swing) * 0.3, side, 0.2)), rng.uniform(0.1, 0.14),
+                LEAF_ROLES[roles[turn % len(roles)]],
+                half_width=0.4, fold=0.8, arch=0.05, value=rng.uniform(0.9, 1.05),
+            )
+        # Shorter leaves stand up off the rope and hide it, front and back by turns.
+        side = 1 if station % 2 else -1
+        swing = math.radians(180.0 + (55.0 if station % 4 < 2 else -55.0) + rng.uniform(-18.0, 18.0))
+        root = garland_point(place + 0.024) + Vector((0.0, side * 0.008, 0.002))
+        leaves.leaf(
+            root, Vector((math.sin(swing), side * 0.2, -math.cos(swing))),
+            Vector((0.0, side, -0.25)), rng.uniform(0.075, 0.095),
+            LEAF_ROLES[roles[(station * 3 + 1) % len(roles)]],
+            half_width=0.4, fold=0.8, arch=0.05, value=rng.uniform(0.92, 1.05),
+        )
+
+    low, high = leaves.bounds()
+    if max(-low.x, high.x, -low.y, high.y) > GARLAND_REACH or high.z > GARLAND_POST[1]:
+        raise RuntimeError(f"AutumnGarland foliage: {low} to {high}")
+    triangles = wood.commit(support) + leaves.commit(foliage)
+    vertex_coloured(support.data.materials[0], 0.55)
+    vertex_coloured(foliage.data.materials[0], 0.55, double_sided=True)
     return triangles

@@ -116,7 +116,7 @@
             "name": "AutumnGarland",
             "source": "AutumnGarland.blend",
             "output": "AutumnGarland.glb",
-            "version": "9e5df1c9e26c",
+            "version": "fa18b40c574d",
             "preload": "lazy",
             "objects": [
                 "AutumnGarland_Support",

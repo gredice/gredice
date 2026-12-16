@@ -10,8 +10,8 @@
     },
     {
       "path": "assets/game-assets/AutumnGarland.blend",
-      "bytes": 122774,
-      "sha256": "61100911ce0641648f549290bce31ec47b1d1bbd981af1e4f39f9bcd8077eb16"
+      "bytes": 138511,
+      "sha256": "7e705e0a605aa1a41aed2aaea8fe08407b846d8b6f6ffdbe2dab1f6462150c5e"
     },
     {
       "path": "assets/game-assets/AutumnFenceGate.blend",
@@ -33,10 +33,10 @@
     {
       "name": "AutumnGarland",
       "path": "apps/garden/public/assets/models/AutumnGarland.glb",
-      "bytes": 50284,
-      "sha256": "9e5df1c9e26cdb502ece6850f30b362bf2be176bd05f8f589d492f63b9123dad",
-      "url": "https://vrt.gredice.com/assets/models/AutumnGarland.glb?v=9e5df1c9e26c",
-      "triangles": 1960,
+      "bytes": 82028,
+      "sha256": "fa18b40c574d805f8ad5b1084f3bc0cc01c901bb675e15e8990fc5aba60c505c",
+      "url": "https://vrt.gredice.com/assets/models/AutumnGarland.glb?v=fa18b40c574d",
+      "triangles": 2550,
       "meshCount": 2,
       "materialCount": 2
     },
@@ -154,53 +154,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland.webp",
-          "bytes": 6156,
-          "sha256": "9dfa3e991ce8354498785cafbe3ee2ddc4d600f097a699de91eed3ac0192492b"
+          "bytes": 8338,
+          "sha256": "df6cea7f21f1b881802ec91294ec58465e851362a52faed3b5b944dbfc2bebc3"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_1.webp",
-          "bytes": 6156,
-          "sha256": "9dfa3e991ce8354498785cafbe3ee2ddc4d600f097a699de91eed3ac0192492b"
+          "bytes": 8338,
+          "sha256": "df6cea7f21f1b881802ec91294ec58465e851362a52faed3b5b944dbfc2bebc3"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_2.webp",
-          "bytes": 6484,
-          "sha256": "60a841db9430823bb7caf7c42d8fad035ce269ecf2a4b5528c3d22ef29345192"
+          "bytes": 8884,
+          "sha256": "9c02430f32087adec866759de8fd3d5e095c9ea94003f6a0a95ac124ccb855e3"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_3.webp",
-          "bytes": 6710,
-          "sha256": "229b19fb20fcaefb36548a4e3e2277145760a1942fe3f09f317df3ee1cd89d6d"
+          "bytes": 9020,
+          "sha256": "7107d0ee2cbaeb33b99f71af276a213d4594accea638c9adee8e3150853f378f"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_4.webp",
-          "bytes": 7216,
-          "sha256": "85bbc3e3a8fe5956e5d5c33b694d05284c8177a59aee6cfa50296534f9c1cc6d"
+          "bytes": 9846,
+          "sha256": "4af21770279d04a96a580bc00536427e15cb48440b782d1fda97e8b2199548b6"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland.webp",
-          "bytes": 1870,
-          "sha256": "c2d610d547d81b82b7ee6cd0604e441ec88053400ac8c3d59fa073e74a0670de"
+          "bytes": 3154,
+          "sha256": "c835dab904f620ddc56eef319a30608fb420e1cbbfd1db0728fe176258054751"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_1.webp",
-          "bytes": 1870,
-          "sha256": "c2d610d547d81b82b7ee6cd0604e441ec88053400ac8c3d59fa073e74a0670de"
+          "bytes": 3154,
+          "sha256": "c835dab904f620ddc56eef319a30608fb420e1cbbfd1db0728fe176258054751"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_2.webp",
-          "bytes": 1362,
-          "sha256": "bcec03b7f5df46efe0be590c4a71f46323a36546267e5eb5fdd866a1e7dc8fd3"
+          "bytes": 3522,
+          "sha256": "ad5428d8839100c4ae228eac1b67a7e26ce97c1f20fd06cf8ee063d44ad535ed"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_3.webp",
-          "bytes": 1726,
-          "sha256": "213bcc97ccb83f62c62e09ef39fd9344ed555abcaa9384a365df362d0b4d23fd"
+          "bytes": 2982,
+          "sha256": "2b240b9ec94a0a6b79a7fc92902fa4264be4cf52ec7712faa08c2e87d4106b9e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_4.webp",
-          "bytes": 1244,
-          "sha256": "db1cd1f2e86391af7ec343311466128e721bd021f7f2b1a08ccaa6fdf91880e2"
+          "bytes": 3554,
+          "sha256": "61536e640410dd8797e4350bb64f2705ba55a336b72db036bc91099f044483eb"
         }
       ]
     },

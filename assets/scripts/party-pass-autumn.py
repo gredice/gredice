@@ -850,31 +850,7 @@ def hanging_leaf(builder, point, angle, hex_value, group, size=(0.2, 0.12, 0.036
 
 
 def restyle_autumn_garland():
-    set_materials({"Material.AutumnEntrance.Timber": SATIN, "Material.AutumnEntrance.Leaves": SATIN})
-    builder = Builder()
-    for side in (-1, 1):
-        x = side * 0.34
-        add_box(builder, (x - 0.06, -0.06, 0.0), (x + 0.06, 0.06, 0.9), 0.036, ENTRANCE_POST, f"Post{side}", sharp_sides=("-z",))
-    builder.commit(obj("AutumnGarland_Support"))
-
-    builder = Builder()
-    stations = 20
-    cord = [
-        (-0.34 + 0.68 * t / stations, 0.07, 0.84 - 0.19 * math.sin(math.pi * t / stations))
-        for t in range(stations + 1)
-    ]
-    add_tube(builder, cord, 0.024, ENTRANCE_TWIG, "Cord", segments=8)
-    count = 9
-    for index in range(count):
-        t = (index + 0.5) / count
-        x = -0.34 + 0.68 * t
-        z = 0.84 - 0.19 * math.sin(math.pi * t)
-        angle = -math.pi / 2 + (0.42 if index % 2 else -0.42)
-        hanging_leaf(
-            builder, (x, 0.07, z - 0.01), angle, ENTRANCE_LEAVES[index % 3],
-            f"GarlandLeaf{index}", y_offset=0.006 * (1 if index % 2 else -1),
-        )
-    builder.commit(obj("AutumnGarland_Foliage"))
+    redesign_round2.build_autumn_garland(obj("AutumnGarland_Support"), obj("AutumnGarland_Foliage"))
 
 
 def restyle_autumn_wreath_post():
