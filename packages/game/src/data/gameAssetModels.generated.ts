@@ -198,7 +198,7 @@ export const gameAssetModels = {
         url: '/assets/models/GardenRobotAvatar.glb?v=a883ad4ba31f',
     },
     WoodenRobotAvatar: {
-        url: '/assets/models/WoodenRobotAvatar.glb?v=e4264ae228c1',
+        url: '/assets/models/WoodenRobotAvatar.glb?v=2134125dd299',
     },
     ButterflyAvatar: {
         url: '/assets/models/ButterflyAvatar.glb?v=a4c4d69dd8cd',

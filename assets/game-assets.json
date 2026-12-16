@@ -2718,7 +2718,7 @@
             "name": "WoodenRobotAvatar",
             "source": "WoodenRobotAvatar.blend",
             "output": "WoodenRobotAvatar.glb",
-            "version": "e4264ae228c1",
+            "version": "2134125dd299",
             "preload": "lazy",
             "objects": [
                 "WoodenRobotAvatar_ElbowPivot_L",
