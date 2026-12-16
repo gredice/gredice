@@ -1,3 +1,4 @@
+import { getDefaultGardenBlockRotation } from '@gredice/js/gardenBlockDefaultRotation';
 import {
     type GardenBlockDataLike,
     type GardenBlockStack,
@@ -163,7 +164,7 @@ export function createOptimisticBlockPlacement<
     const optimisticBlock = {
         id: blockId,
         name: blockName,
-        rotation: options.rotation ?? 0,
+        rotation: options.rotation ?? getDefaultGardenBlockRotation(blockName),
         ...(options.variant === undefined ? {} : { variant: options.variant }),
     };
     const stacks = garden.stacks.map((stack) => {

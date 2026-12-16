@@ -25,6 +25,10 @@ Use this guide for database, storage, background jobs, payments, notifications, 
 - Payment, checkout, delivery, inventory, notification, and cron code must be safe to retry.
 - Prefer idempotent updates keyed by durable IDs from Stripe, carts, operations, notifications, or events.
 - Validate external metadata before trusting it.
+- For new garden blocks, use `getDefaultGardenBlockRotation` when the request
+  omits rotation. Validate and write the same footprint. Keep the original
+  request for replay checks, including the distinction between omission and
+  explicit zero. Never apply placement defaults when reading stored blocks.
 - Log enough context to diagnose failures without logging secrets or unnecessary personal data.
 - Keep partial failure behavior explicit: skipped, retryable, failed, or completed.
 

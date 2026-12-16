@@ -18,7 +18,8 @@
     "globalPassThroughEnv": [
         "NODE_OPTIONS",
         "COREPACK_HOME",
-        "COREPACK_ENABLE_NETWORK"
+        "COREPACK_ENABLE_NETWORK",
+        "GREDICE_HEAVY_CHECK_DIR"
     ],
     "globalDependencies": [
         "scripts/blob-test-fixtures.mjs",

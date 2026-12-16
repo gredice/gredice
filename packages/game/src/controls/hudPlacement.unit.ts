@@ -94,6 +94,34 @@ const blockData = [
 ];
 
 describe('resolveHudPlacementPreview', () => {
+    it('uses the same orientation for the model, footprint and optimistic block', () => {
+        const garden = { stacks: [createStack(0, 2, 'StoneLarge')] };
+        for (const rotation of [undefined, 0, 2, 3]) {
+            const preview = resolveHudPlacementPreview({
+                blockData,
+                blockName: 'LemonadeStand',
+                garden,
+                position: { x: 0, z: 0 },
+                rotation,
+            });
+            assert.equal(preview?.rotation, rotation ?? 2);
+            assert.equal(preview?.isBlocked, rotation === 3);
+            const placement = createOptimisticBlockPlacement(
+                garden,
+                blockData,
+                'LemonadeStand',
+                'stand',
+                { requestedPosition: { x: 0, y: 0 }, rotation },
+            );
+            if (rotation === 3) assert.equal(placement, null);
+            else
+                assert.equal(
+                    placement?.stacks.at(-1)?.blocks[0].rotation,
+                    rotation ?? 2,
+                );
+        }
+    });
+
     it('agrees on tap and drag under an elevated 3 × 2 footprint and just outside it', () => {
         const catalog = [
             ...blockData,

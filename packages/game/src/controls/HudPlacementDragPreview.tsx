@@ -129,17 +129,16 @@ export function HudPlacementPreviewModel({
     blockName,
     isBlocked,
     placementPreview,
-    rotation = 0,
     showPlaceableFootprint = false,
     variant,
 }: {
     blockName: string;
     isBlocked: boolean;
     placementPreview: HudPlacementPreview;
-    rotation?: number;
     showPlaceableFootprint?: boolean;
     variant?: number;
 }) {
+    const { rotation } = placementPreview;
     const block = useMemo<Block>(
         () => ({
             id: `hud-placement-preview:${blockName}`,
