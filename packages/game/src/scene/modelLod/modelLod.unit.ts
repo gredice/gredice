@@ -37,6 +37,7 @@ const origin = new Vector3();
 
 test('a pan under Adaptive High preserves pine detail, but a real zoom still changes it', async () => {
     const shape = new SphereGeometry(0.42);
+    shape.attributes.uv.array.fill(0);
     const pine = createFoliagePreview(
         shape,
         'pine',
@@ -65,6 +66,7 @@ test('a pan under Adaptive High preserves pine detail, but a real zoom still cha
     }
     view(1, 0.98);
     const [, , far] = await getModelLodGeometries(pine);
+    assert.notEqual(far, pine);
     view(1, 0.98);
     view(1, 0.98);
     assert.equal(mesh.geometry, far);
