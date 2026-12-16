@@ -4,7 +4,6 @@ import {
     getPublishedCmsNewsPageOfResults,
     getPublishedCmsPageBySlug,
     parseCmsPageContent,
-    type SelectCmsPage,
 } from '@gredice/storage';
 import { z } from 'zod';
 import { publicSecurity } from '../../../lib/docs/security';
@@ -22,6 +21,10 @@ import {
     paginationQuery,
     paginationResponse,
 } from '../../../lib/http/pagination';
+
+type PublishedCmsPage = NonNullable<
+    Awaited<ReturnType<typeof getPublishedCmsPageBySlug>>
+>;
 
 const route = defineApiRoute();
 
@@ -56,7 +59,7 @@ function parsePublishedAfter(value: string | undefined) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function newsEntrySlug(page: Pick<SelectCmsPage, 'contentKind' | 'slug'>) {
+function newsEntrySlug(page: Pick<PublishedCmsPage, 'contentKind' | 'slug'>) {
     if (page.contentKind === 'changelog') {
         return page.slug.startsWith(changelogSlugPrefix)
             ? page.slug.slice(changelogSlugPrefix.length)
@@ -100,7 +103,7 @@ function sectionExcerpt(section: Record<string, unknown>) {
     return null;
 }
 
-function pageExcerpt(page: SelectCmsPage) {
+function pageExcerpt(page: PublishedCmsPage) {
     if (page.metaDescription) {
         return textExcerpt(page.metaDescription);
     }
@@ -120,7 +123,7 @@ function pageExcerpt(page: SelectCmsPage) {
     return null;
 }
 
-function pageContent(page: SelectCmsPage) {
+function pageContent(page: PublishedCmsPage) {
     try {
         return parseCmsPageContent(page.content);
     } catch {
@@ -132,7 +135,7 @@ function pageContent(page: SelectCmsPage) {
     }
 }
 
-function newsPageSummary(page: SelectCmsPage) {
+function newsPageSummary(page: PublishedCmsPage) {
     return {
         id: page.id,
         contentKind: page.contentKind as CmsNewsContentKind,
@@ -156,7 +159,7 @@ function newsPageSummary(page: SelectCmsPage) {
     };
 }
 
-function newsPageDetail(page: SelectCmsPage) {
+function newsPageDetail(page: PublishedCmsPage) {
     const content = pageContent(page);
     return {
         ...newsPageSummary(page),

@@ -70,6 +70,8 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
         [
             cacheKeys.cmsPagesList('published'),
             'cms:published-slugs:v1',
+            // Normalized nested paths only. Longer paths remain build-local.
+            /^cms:published-page:v1:(?=.{1,200}$)[a-z0-9]+(?:[/-][a-z0-9]+)*$/u,
             'cms:news-list:v1',
             /^cms:news-article:v1:(?=.{1,200}$)novosti\/(?!(?:sto-je-novo|archive-filter)$)(?:sto-je-novo\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/u,
         ],

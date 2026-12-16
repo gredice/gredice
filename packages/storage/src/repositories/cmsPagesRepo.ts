@@ -10,7 +10,6 @@ import {
     count,
     desc,
     eq,
-    getTableColumns,
     gt,
     isNotNull,
     lt,
@@ -480,39 +479,96 @@ export async function getCmsPages(options: GetCmsPagesOptions = {}) {
     return readDirectoryCache();
 }
 
+// Keep the public list and detail payloads independent of new CMS columns.
+// Bump cms:published-page:v1 when changing the shared detail contract.
+function publishedCmsPageColumns() {
+    return {
+        id: cmsPages.id,
+        slug: cmsPages.slug,
+        title: cmsPages.title,
+        contentKind: cmsPages.contentKind,
+        category: cmsPages.category,
+        tags: cmsPages.tags,
+        state: cmsPages.state,
+        publishedAt: cmsPages.publishedAt,
+        metaTitle: cmsPages.metaTitle,
+        metaDescription: cmsPages.metaDescription,
+        metaImageUrl: cmsPages.metaImageUrl,
+        metaImagePoiX: cmsPages.metaImagePoiX,
+        metaImagePoiY: cmsPages.metaImagePoiY,
+        seoImageUrl: cmsPages.seoImageUrl,
+        canonicalPath: cmsPages.canonicalPath,
+        noIndex: cmsPages.noIndex,
+        updatedAt: cmsPages.updatedAt,
+    };
+}
+
+// A scheduled row can enter a page without a write. Apply the cutoff before
+// pagination, and use the same instant to find when the cached page expires.
+async function cachedPublishedCmsList<T>(
+    key: string,
+    read: (now: Date) => Promise<T[]>,
+) {
+    const maxCutoffs = 128;
+    const result = await publicReadCached(
+        `cms:due-list:v1:${key}`,
+        async () => {
+            const now = new Date();
+            const [rows, scheduled] = await Promise.all([
+                read(now),
+                storage()
+                    .selectDistinct({ date: cmsPages.publishedAt })
+                    .from(cmsPages)
+                    .where(
+                        and(
+                            publishedCmsPageFilter(),
+                            gt(cmsPages.publishedAt, now),
+                        ),
+                    )
+                    .orderBy(cmsPages.publishedAt)
+                    .limit(maxCutoffs + 1),
+            ]);
+            return {
+                rows,
+                cutoffs: scheduled.flatMap(({ date }) =>
+                    date ? [date.getTime()] : [],
+                ),
+            };
+        },
+        ['cms_pages'],
+        86_400,
+        async () => ({ rows: await read(new Date()), cutoffs: [] }),
+    );
+    // After publication, the latest elapsed cutoff selects a revision-checked
+    // replacement. Never reuse an incomplete schedule past its overflow marker.
+    const now = new Date();
+    const cutoff = result.cutoffs.findLastIndex(
+        (time) => time <= now.getTime(),
+    );
+    if (cutoff < 0) return result.rows;
+    if (cutoff >= maxCutoffs) return read(now);
+    return publicReadCached(
+        `cms:due-list:v1:after:${result.cutoffs[cutoff]}:${key}`,
+        () => read(now),
+        ['cms_pages'],
+    );
+}
+
 export function listPublishedCmsPages(page: {
     beforeId?: number;
     limit: number;
 }) {
-    return publicReadCached(
+    return cachedPublishedCmsList(
         JSON.stringify(['cms-published-page', page.beforeId, page.limit]),
-        async () =>
+        async (now) =>
             storage()
-                .select({
-                    id: cmsPages.id,
-                    slug: cmsPages.slug,
-                    title: cmsPages.title,
-                    contentKind: cmsPages.contentKind,
-                    category: cmsPages.category,
-                    tags: cmsPages.tags,
-                    state: cmsPages.state,
-                    publishedAt: cmsPages.publishedAt,
-                    metaTitle: cmsPages.metaTitle,
-                    metaDescription: cmsPages.metaDescription,
-                    metaImageUrl: cmsPages.metaImageUrl,
-                    metaImagePoiX: cmsPages.metaImagePoiX,
-                    metaImagePoiY: cmsPages.metaImagePoiY,
-                    seoImageUrl: cmsPages.seoImageUrl,
-                    canonicalPath: cmsPages.canonicalPath,
-                    noIndex: cmsPages.noIndex,
-                    updatedAt: cmsPages.updatedAt,
-                })
+                .select(publishedCmsPageColumns())
                 .from(cmsPages)
                 .where(
                     and(
                         sql`${cmsPages.isDeleted} = false`,
                         sql`${cmsPages.state} = 'published'`,
-                        isNotNull(cmsPages.publishedAt),
+                        lte(cmsPages.publishedAt, now),
                         page.beforeId === undefined
                             ? undefined
                             : lt(cmsPages.id, page.beforeId),
@@ -520,7 +576,6 @@ export function listPublishedCmsPages(page: {
                 )
                 .orderBy(desc(cmsPages.id))
                 .limit(page.limit),
-        ['cms_pages'],
     );
 }
 
@@ -575,7 +630,12 @@ export async function getPublishedCmsNewsPages(
     const rows = await storage()
         .select()
         .from(cmsPages)
-        .where(newsPagePublicWhere(options))
+        .where(
+            and(
+                newsPagePublicWhere(options),
+                lte(cmsPages.publishedAt, new Date()),
+            ),
+        )
         .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id))
         .limit(limit);
 
@@ -603,7 +663,7 @@ export async function getPublishedCmsNewsPageOfResults(
     );
     const boundary =
         options.cursor === undefined ? undefined : codec.decode(options.cursor);
-    const rows = await publicReadCached(
+    const rows = await cachedPublishedCmsList(
         JSON.stringify([
             'cms-news-page',
             options.contentKind,
@@ -613,17 +673,18 @@ export async function getPublishedCmsNewsPageOfResults(
             boundary,
             options.limit,
         ]),
-        async () =>
+        async (now) =>
             storage()
                 .select({
-                    ...getTableColumns(cmsPages),
+                    ...publishedCmsPageColumns(),
+                    content: cmsPages.content,
                     cursorTimestamp: sql<string>`to_char(${cmsPages.publishedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
                 })
                 .from(cmsPages)
                 .where(
                     and(
                         newsPagePublicWhere(options),
-                        isNotNull(cmsPages.publishedAt),
+                        lte(cmsPages.publishedAt, now),
                         boundary
                             ? sql`(${cmsPages.publishedAt}, ${cmsPages.id}) < (${boundary.publishedAt}::timestamp, ${boundary.id})`
                             : undefined,
@@ -631,7 +692,6 @@ export async function getPublishedCmsNewsPageOfResults(
                 )
                 .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id))
                 .limit(options.limit + 1),
-        ['cms_pages'],
     );
     const page = cursorPage(rows, options.limit, (row) =>
         codec.encode({ publishedAt: row.cursorTimestamp, id: row.id }),
@@ -830,19 +890,28 @@ async function readPublishedCmsSlugs() {
 
 export function getPublishedCmsPageBySlug(slug: string) {
     const normalizedSlug = normalizeCmsPageSlug(slug);
-    const readPage = async () =>
-        (await storage().query.cmsPages.findFirst({
-            where: and(
-                eq(cmsPages.slug, normalizedSlug),
-                publishedCmsPageFilter(),
-            ),
-        })) ?? null;
+    const readPage = async () => {
+        const [page] = await storage()
+            .select({ ...publishedCmsPageColumns(), content: cmsPages.content })
+            .from(cmsPages)
+            .where(
+                and(
+                    eq(cmsPages.slug, normalizedSlug),
+                    publishedCmsPageFilter(),
+                    lte(cmsPages.publishedAt, new Date()),
+                ),
+            )
+            .limit(1);
+        return page ?? null;
+    };
 
-    // Warm pages still need just one probe. On a miss, share one revisioned
-    // index across arbitrary paths. publicReadCached never stores a null page.
+    // The index includes scheduled slugs. Never cache a null detail, so the
+    // publication time can pass without a write or an index refresh.
+    const lookup: PublicReadCacheObservation = { outcome: 'fallback' };
     return publicReadCached(
-        `cms:published:${normalizedSlug}`,
+        `cms:published-page:v1:${normalizedSlug}`,
         async () => {
+            if (lookup.outcome !== 'miss') return readPage();
             const slugs = await publicReadCached(
                 'cms:published-slugs:v1',
                 readPublishedCmsSlugs,
@@ -856,6 +925,7 @@ export function getPublishedCmsPageBySlug(slug: string) {
         ['cms_pages'],
         86_400,
         readPage,
+        lookup,
     );
 }
 
