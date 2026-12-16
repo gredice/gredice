@@ -174,7 +174,8 @@ const CLOSEUP_ENTITIES = new Set<string>([
 const CLOSEUP_ENTITY_ZOOM = new Map<string, number>([
     ['SummerHat', 105],
     ['BeachBall', 175],
-    ['SandcastleSmallA', 145],
+    // The larger sandcastle and its sand spill would be cut off at the bottom.
+    ['SandcastleSmallA', 125],
     ['WhiteFence', 135],
     ['StoneFence', 135],
     ['PolishedStoneFence', 135],
