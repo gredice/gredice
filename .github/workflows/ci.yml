@@ -246,6 +246,7 @@ jobs:
               - scripts/ci-api-fixtures.mjs
               - apps/status/**
               - apps/www/components/**
+              - packages/js/**
               - packages/ui/**
             app_desktop:
               - .github/workflows/desktop-release-*.yml
