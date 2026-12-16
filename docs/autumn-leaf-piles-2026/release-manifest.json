@@ -5,33 +5,33 @@
   "sources": [
     {
       "path": "assets/game-assets/AutumnLeafPileMound.blend",
-      "bytes": 126918,
-      "sha256": "550f6028164a9147060591a83567b3277d309ee25dfa7041843f3d08379af8f6"
+      "bytes": 134337,
+      "sha256": "d1f8e400f63c0afda042f0d23bc4359f8138eebaf34d5561e9f86e317b56a549"
     },
     {
       "path": "assets/game-assets/AutumnLeafPileCrescent.blend",
-      "bytes": 127530,
-      "sha256": "ce51adb32d693a310a012f0fc33dd673197046588175072e9a8ebb6c8d6fc4f0"
+      "bytes": 133568,
+      "sha256": "ef343db67f564b81930b3282d908a58a4c3cc344b20c6e97fad8e6d65922ccd7"
     }
   ],
   "models": [
     {
       "name": "AutumnLeafPileMound",
       "path": "apps/garden/public/assets/models/AutumnLeafPileMound.glb",
-      "bytes": 54040,
-      "sha256": "02cd0fcbdd269d3572c665bfe1c2eee42f586a482a32b58c4229389275413bbb",
-      "url": "https://vrt.gredice.com/assets/models/AutumnLeafPileMound.glb?v=02cd0fcbdd26",
-      "triangles": 2174,
+      "bytes": 43288,
+      "sha256": "517486e874fc6f3af1cb3b0f467aa7218ca85b62b37d5ffc79c48475de2bb8b3",
+      "url": "https://vrt.gredice.com/assets/models/AutumnLeafPileMound.glb?v=517486e874fc",
+      "triangles": 946,
       "meshCount": 1,
       "materialCount": 1
     },
     {
       "name": "AutumnLeafPileCrescent",
       "path": "apps/garden/public/assets/models/AutumnLeafPileCrescent.glb",
-      "bytes": 56976,
-      "sha256": "efbdb61d1cfffd0f4918f2f26e73a1cc23bb03366b9eb5e7f7a1fe3cf6fcaa86",
-      "url": "https://vrt.gredice.com/assets/models/AutumnLeafPileCrescent.glb?v=efbdb61d1cff",
-      "triangles": 2302,
+      "bytes": 41216,
+      "sha256": "7da44947f79afc884cc21fd7da72c87c1cbdb42cb0c678e558cb96e6d222675c",
+      "url": "https://vrt.gredice.com/assets/models/AutumnLeafPileCrescent.glb?v=7da44947f79a",
+      "triangles": 917,
       "meshCount": 1,
       "materialCount": 1
     }
@@ -46,8 +46,8 @@
       },
       "attributes": {
         "type": "decoration",
-        "height": 0.18,
-        "hitboxHeight": 0.18,
+        "height": 0.3,
+        "hitboxHeight": 0.3,
         "hitboxWidth": 0.9,
         "hitboxDepth": 0.9,
         "spanWidth": 1,
@@ -63,53 +63,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileMound.webp",
-          "bytes": 9164,
-          "sha256": "08521eeeb74d8b063080255f51bb86288bb4bf107c6b183e0a6943140e05b8f2"
+          "bytes": 14462,
+          "sha256": "2c79fe583941141ee2fa6f04156afd97e730fba14a210b7828b272ff3b0441b7"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileMound_1.webp",
-          "bytes": 9164,
-          "sha256": "08521eeeb74d8b063080255f51bb86288bb4bf107c6b183e0a6943140e05b8f2"
+          "bytes": 14462,
+          "sha256": "2c79fe583941141ee2fa6f04156afd97e730fba14a210b7828b272ff3b0441b7"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileMound_2.webp",
-          "bytes": 9204,
-          "sha256": "8783f57081f7e2f56490d5421ce42c5a6aaffde36f98b8cfb451ed0de590944a"
+          "bytes": 14320,
+          "sha256": "98b3daba49b227ae4f15e22a98303849be56f6b9894779687fe4602521c1dfc3"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileMound_3.webp",
-          "bytes": 9144,
-          "sha256": "caafd131dd1a812506170d78ebd8549067f08e487c3af5e4685df069b5b5d05e"
+          "bytes": 13480,
+          "sha256": "5a5b74335df77edf87ba19a59bad58ef5039cea7df8540b017c99f7f12b93079"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileMound_4.webp",
-          "bytes": 9268,
-          "sha256": "3e0c0b365d784d5ae4a9e6ee97831405f38ba808e14d65e711a5cea08989e855"
+          "bytes": 14058,
+          "sha256": "a170b1840b2204d7f6b2135eb96370594979f615e5918ba4adf3724ff571cafc"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileMound.webp",
-          "bytes": 6442,
-          "sha256": "0ec255eae01fd51289e98b6f616fbf58ff17e0f2f705081b2e5c8ce71610ebfe"
+          "bytes": 9724,
+          "sha256": "39cce2336c6359687f45011e5965c11517ce929397b733a2e31776a33244b31a"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileMound_1.webp",
-          "bytes": 6442,
-          "sha256": "0ec255eae01fd51289e98b6f616fbf58ff17e0f2f705081b2e5c8ce71610ebfe"
+          "bytes": 9724,
+          "sha256": "39cce2336c6359687f45011e5965c11517ce929397b733a2e31776a33244b31a"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileMound_2.webp",
-          "bytes": 6122,
-          "sha256": "2ac512da07a70cf68d248e58d3732755fb96061ac1dda4014a2096148885269a"
+          "bytes": 9862,
+          "sha256": "5ed3f05d2df0be012935d6c87bb9f70c37423c98e31d34c92995da8bca593539"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileMound_3.webp",
-          "bytes": 5646,
-          "sha256": "ff2c7d7052aae3a3896d944e8e7a3b794f7aefcd30621c8df0e9970885441372"
+          "bytes": 9844,
+          "sha256": "9fc9859150f379b336d3402838de04a6597d30aa4367a68cf6f176fe83ea7a86"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileMound_4.webp",
-          "bytes": 5984,
-          "sha256": "163096380f3b21bd2e845b118dae69451746fdbac009e50d71c30df188ab49b2"
+          "bytes": 9780,
+          "sha256": "038f1303e890b3e260e4b304fc91dd55cc69d43a91f7027d8f17ab6b826006dd"
         }
       ]
     },
@@ -122,8 +122,8 @@
       },
       "attributes": {
         "type": "decoration",
-        "height": 0.18,
-        "hitboxHeight": 0.18,
+        "height": 0.24,
+        "hitboxHeight": 0.24,
         "hitboxWidth": 0.9,
         "hitboxDepth": 0.9,
         "spanWidth": 1,
@@ -139,53 +139,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileCrescent.webp",
-          "bytes": 8012,
-          "sha256": "5dd1ac26b82eb55a572952a3511b6c3b6073e2ae997b9d54da4f5c6e5c06550a"
+          "bytes": 13346,
+          "sha256": "f8cf4950496df90d6b3db1e5d14f45719a587b9087c4d2c13ada8da6555a81e7"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileCrescent_1.webp",
-          "bytes": 8012,
-          "sha256": "5dd1ac26b82eb55a572952a3511b6c3b6073e2ae997b9d54da4f5c6e5c06550a"
+          "bytes": 13346,
+          "sha256": "f8cf4950496df90d6b3db1e5d14f45719a587b9087c4d2c13ada8da6555a81e7"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileCrescent_2.webp",
-          "bytes": 8600,
-          "sha256": "68c2f319f1753d2b8a3948ebe21e7401b71301952c2275316f5ea83e6a14793d"
+          "bytes": 12974,
+          "sha256": "6cd2d9a57959ad973e6c55ff5560256a7c00e2860e9f4624fc6dbe88ba7ece07"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileCrescent_3.webp",
-          "bytes": 7896,
-          "sha256": "de292d6a3cc49ebf8ac4add20c7494de2ae897c63b71285e599c4552c36479e5"
+          "bytes": 12522,
+          "sha256": "eefe5082fa3bcfbf3c99f28488a6e43d3a2ae093fb77de7d2ce7642cbff58d23"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnLeafPileCrescent_4.webp",
-          "bytes": 7904,
-          "sha256": "e5d46e5706a0d3aee67414c420fcdfd89d5ef2781b697b711b21f788a7fc7710"
+          "bytes": 12374,
+          "sha256": "784a918eaf8b9723223f6f603f2c040fa58c3e7c225be40309288e75f3f55ef9"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileCrescent.webp",
-          "bytes": 5010,
-          "sha256": "c15c79de9da91a540a0d9ee0495392d3d01c84873738893afcd1234cca509a10"
+          "bytes": 8548,
+          "sha256": "a6c9e1cc3bd9463a573e5fe6ab014ad6173058a068075e5c45f008ca223471c1"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileCrescent_1.webp",
-          "bytes": 5010,
-          "sha256": "c15c79de9da91a540a0d9ee0495392d3d01c84873738893afcd1234cca509a10"
+          "bytes": 8548,
+          "sha256": "a6c9e1cc3bd9463a573e5fe6ab014ad6173058a068075e5c45f008ca223471c1"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileCrescent_2.webp",
-          "bytes": 5128,
-          "sha256": "4295f55c68e2bd487efa42faeb378adb70e9478c6b3a8ee6c89f478832b55278"
+          "bytes": 8346,
+          "sha256": "e3618e87645040f06d67b47a79493fc246a86d2bd13748eee06815b45e7db2b0"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileCrescent_3.webp",
-          "bytes": 4952,
-          "sha256": "eef2ad9e0366ec9953a7d832b0f43e870b0e35db6fe7d23fa242ecb395424e48"
+          "bytes": 7998,
+          "sha256": "b19019d48f43a2c29304cfacf8e55ccc46aaa5a84356bfd9572bcf89c1098aa5"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnLeafPileCrescent_4.webp",
-          "bytes": 4928,
-          "sha256": "37dc826836023f294b4d273c087d25eabb478275baa9c951e25754d024b1ea6f"
+          "bytes": 7970,
+          "sha256": "99c527682ce1ba8011bc31b25a465b81a0ca1a28c6e92646f163e0212c222845"
         }
       ]
     }

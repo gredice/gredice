@@ -124,6 +124,10 @@
     "Stick": {
         "Material.Planks": "timber_dark"
     },
+    "StoneFenceGate": {
+        "Material.Planks": "timber_dark",
+        "Material.StoneFenceGate.Ledges": "timber_light"
+    },
     "Stool": {
         "Material.Planks": "timber_dark"
     },

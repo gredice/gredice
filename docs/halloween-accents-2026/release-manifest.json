@@ -5,33 +5,33 @@
   "sources": [
     {
       "path": "assets/game-assets/FriendlyGhost.blend",
-      "bytes": 115405,
-      "sha256": "19021a532f2b7fec83365500a07cacf62e6b9bf9b7f3f72caa31d9793bbfe967"
+      "bytes": 114036,
+      "sha256": "8a0e2735e7e8646d295b55d85da6baffd8143938700f1566fd075bb0ea5e75b1"
     },
     {
       "path": "assets/game-assets/SupportedCobweb.blend",
-      "bytes": 119526,
-      "sha256": "d8bdef968ccbdd8b632db79115d036899393bac1254d6ad617227b41be5e6fc8"
+      "bytes": 119143,
+      "sha256": "2f557662ff6b21c635d24037b858bba328ba8c0a101889ee5999982dbe6b3d22"
     }
   ],
   "models": [
     {
       "name": "FriendlyGhost",
       "path": "apps/garden/public/assets/models/FriendlyGhost.glb",
-      "bytes": 48420,
-      "sha256": "d56c6521ed7b0e172ef215efd3f1f5137cf1aa279c7e277d5753650b0e97d853",
-      "url": "https://vrt.gredice.com/assets/models/FriendlyGhost.glb?v=d56c6521ed7b",
-      "triangles": 1656,
+      "bytes": 45776,
+      "sha256": "d2a217310540ae931abc96cc79b2a44f626e2e4ad9280323bf7999e65a02efcf",
+      "url": "https://vrt.gredice.com/assets/models/FriendlyGhost.glb?v=d2a217310540",
+      "triangles": 1568,
       "meshCount": 1,
       "materialCount": 1
     },
     {
       "name": "SupportedCobweb",
       "path": "apps/garden/public/assets/models/SupportedCobweb.glb",
-      "bytes": 52152,
-      "sha256": "97b051e66b73ce5e7c3b1f7f3325551312d3c7d7247832052d6729bf23827135",
-      "url": "https://vrt.gredice.com/assets/models/SupportedCobweb.glb?v=97b051e66b73",
-      "triangles": 1780,
+      "bytes": 50840,
+      "sha256": "fc4cbfc1cbe5a1958a35e5bd4806e089a5391a0f6fe47892daa9c90aad0fffe8",
+      "url": "https://vrt.gredice.com/assets/models/SupportedCobweb.glb?v=fc4cbfc1cbe5",
+      "triangles": 1736,
       "meshCount": 1,
       "materialCount": 1
     }
@@ -63,53 +63,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/FriendlyGhost.webp",
-          "bytes": 8174,
-          "sha256": "af4b9415fac4a6e3e425729121d8fa9e768771fd5c6a957e525da7d4ad4e25f4"
+          "bytes": 6260,
+          "sha256": "67a8a420315fb92d6d4064bfb0e7344137e42eaa56a6104fbe37422357a4203f"
         },
         {
           "path": "apps/www/public/assets/blocks/FriendlyGhost_1.webp",
-          "bytes": 8024,
-          "sha256": "ae8b42f42b9915f3459982ead49e41c9180f2fd2eecb719a88f62dfbc4dbce98"
+          "bytes": 5428,
+          "sha256": "f550230459140600a44c16ca5ae882abeac9742fda1221e7cd8fb3d35ba43361"
         },
         {
           "path": "apps/www/public/assets/blocks/FriendlyGhost_2.webp",
-          "bytes": 7416,
-          "sha256": "bec6a45efd666f89af270dfbe181955cc2cac5a06be37bbd331b1849cd887d6b"
+          "bytes": 6012,
+          "sha256": "63091e136d4288493d0d7b7bd5d7f05fecfb2d483ac94ae51217abf3c11d355c"
         },
         {
           "path": "apps/www/public/assets/blocks/FriendlyGhost_3.webp",
-          "bytes": 8174,
-          "sha256": "af4b9415fac4a6e3e425729121d8fa9e768771fd5c6a957e525da7d4ad4e25f4"
+          "bytes": 6260,
+          "sha256": "67a8a420315fb92d6d4064bfb0e7344137e42eaa56a6104fbe37422357a4203f"
         },
         {
           "path": "apps/www/public/assets/blocks/FriendlyGhost_4.webp",
-          "bytes": 7346,
-          "sha256": "ba236b9da4ac1aff67c1f181f3ce1b09a7106bbb91ee44fd0a7da7ba6683a999"
+          "bytes": 5744,
+          "sha256": "e9f569aabdc11876514fec927170812bc761e0d016e22980c298b18cb1d6c09e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FriendlyGhost.webp",
-          "bytes": 3406,
-          "sha256": "43244d0115ec59a09ef1740cf3abd0f13b994221f7edcf413fd054dc7b3daf60"
+          "bytes": 2536,
+          "sha256": "ac6d6dc655b1d57bd18b5f47f7a7d25e56fdf1cb2b4a1e54af0e5f1ed7a9c573"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FriendlyGhost_1.webp",
-          "bytes": 3406,
-          "sha256": "43244d0115ec59a09ef1740cf3abd0f13b994221f7edcf413fd054dc7b3daf60"
+          "bytes": 2536,
+          "sha256": "ac6d6dc655b1d57bd18b5f47f7a7d25e56fdf1cb2b4a1e54af0e5f1ed7a9c573"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FriendlyGhost_2.webp",
-          "bytes": 2958,
-          "sha256": "c2813c8acf18da004ed55dfb53aa919b55f37211a97e532b575a335154d55d2c"
+          "bytes": 2704,
+          "sha256": "cde4467d9e1a58fad2f18b11c39a99bf13aa59a5e39db07f0dad404e76664dfb"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FriendlyGhost_3.webp",
-          "bytes": 3116,
-          "sha256": "04ac348fa9bf0cd97f534db73d55c95ab5a074ec5fd50ee58d45d746f7e2e7bc"
+          "bytes": 2722,
+          "sha256": "228b36d5a159aabfa92dd17a54ce8e6a64dde34c42f1c6ab11ca5f71978e91f5"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/FriendlyGhost_4.webp",
-          "bytes": 3260,
-          "sha256": "7678b07e70d6590840f75b957c5182e2310c8da3074ce37c8ce9dcf54d902c5d"
+          "bytes": 2590,
+          "sha256": "49d5a97a383dbeb88ba8a500c2c89ecb77d6939a7f37757ccbd9e2ed0de80184"
         }
       ]
     },
@@ -139,53 +139,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/SupportedCobweb.webp",
-          "bytes": 12228,
-          "sha256": "6c566773f4d234531fd92fb59196f9f5aaea82a21782d1f9b7759a5dc3d7ca3b"
+          "bytes": 8880,
+          "sha256": "a8bbaa843bd4ca17c87cbcf92258169cf903a81ddfb90c6e05ae4ed5241ed2a3"
         },
         {
           "path": "apps/www/public/assets/blocks/SupportedCobweb_1.webp",
-          "bytes": 9728,
-          "sha256": "70d23265a09a7a4604d9220d7f7ae52ca3c789b65e0e77dda464d086eed6b158"
+          "bytes": 7356,
+          "sha256": "166ba96ac1ebe1c34d3ae01151cd21da76370da86801667b89c322ab81d2a553"
         },
         {
           "path": "apps/www/public/assets/blocks/SupportedCobweb_2.webp",
-          "bytes": 6630,
-          "sha256": "8126905993ad2a14acb5f9684b9964db056f5e0a7c27437d83bcf95191dac109"
+          "bytes": 4692,
+          "sha256": "b754d68f363e2ea68fda4a919efc0beeee46f0dd7a29b7d1be49f37738a1b0e3"
         },
         {
           "path": "apps/www/public/assets/blocks/SupportedCobweb_3.webp",
-          "bytes": 12228,
-          "sha256": "6c566773f4d234531fd92fb59196f9f5aaea82a21782d1f9b7759a5dc3d7ca3b"
+          "bytes": 8880,
+          "sha256": "a8bbaa843bd4ca17c87cbcf92258169cf903a81ddfb90c6e05ae4ed5241ed2a3"
         },
         {
           "path": "apps/www/public/assets/blocks/SupportedCobweb_4.webp",
-          "bytes": 6250,
-          "sha256": "03d83709262a73444264f9432fbadd2e6b1acd276bcba78a33133b1793c09530"
+          "bytes": 3806,
+          "sha256": "975d3138b3cfb4da90d45f47fa67a7afb5aaf946c8230660bb0da01f78c8f19f"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SupportedCobweb.webp",
-          "bytes": 4238,
-          "sha256": "a7ca81d3aa2cb6c2e834711a59f680fc0548268b1aa9e7e3a62345fd46e7c143"
+          "bytes": 2482,
+          "sha256": "80fea038b1bca239529148dbae036a0af480cf90b9518a52f56b49f917cd0c0b"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SupportedCobweb_1.webp",
-          "bytes": 4238,
-          "sha256": "a7ca81d3aa2cb6c2e834711a59f680fc0548268b1aa9e7e3a62345fd46e7c143"
+          "bytes": 2482,
+          "sha256": "80fea038b1bca239529148dbae036a0af480cf90b9518a52f56b49f917cd0c0b"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SupportedCobweb_2.webp",
-          "bytes": 4432,
-          "sha256": "3d0d6efc9d8037acaf314d1a4358951e72b9f8e6dd2b7d9b333df42a9fde2c6c"
+          "bytes": 3224,
+          "sha256": "2e38f4d5fc0b2a97bd17b8ed4923ddcf00c4731cf69b5cde23871c1cf1f56d34"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SupportedCobweb_3.webp",
-          "bytes": 4452,
-          "sha256": "439093d367da7bb7e627e31f553ad8a1ff7c5b2e268bdde995d963141cc7a2c7"
+          "bytes": 3488,
+          "sha256": "ee34a96ad3417fe4dd8b226b6fc156f01beb3657483a9b22aff3ead9f7a9efa9"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SupportedCobweb_4.webp",
-          "bytes": 4200,
-          "sha256": "8bf21bff4fbab216c66a0871c586d90e579b93001ad962b5e3be058848a5d166"
+          "bytes": 2224,
+          "sha256": "f2019d1f159225391bdac821f37ff8cea3ed351365a1d3b3f954ed858ad191ee"
         }
       ]
     }

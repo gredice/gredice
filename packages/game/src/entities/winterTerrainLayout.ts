@@ -17,11 +17,13 @@ import {
     type Triangle3,
 } from './blockFaceCoverage';
 import {
+    cornerOffset,
     createTerrainColumnLookup,
     mod4,
     rotateQuarter,
     sideOffsets,
     terrainBlockSideHeights,
+    terrainColumnCornerHeight,
     terrainNeighbourSideHeights,
 } from './terrainRim/terrainShapes';
 
@@ -158,16 +160,79 @@ export function getIndividualSnowFaceCoverage(
     return indexBlockFaces(faces);
 }
 
-const trackSnowSources = new WeakMap<BufferGeometry, BufferGeometry>();
+// Local sides in the same order as sideOffsets (+X, -Z, -X, +Z).
+function trackEnds(name: string) {
+    switch (name) {
+        case 'WinterSledTrack':
+            return 0b1010;
+        case 'WinterSledTrackCurve':
+            return 0b0011;
+        case 'WinterSledTrack_Angle':
+            return 0b0101;
+        default:
+            return 0;
+    }
+}
+
+// A buried wall need not meet a runner, and the ramp toe has no wall.
+// Match the two ends in world space at their actual walking heights.
+export function getWinterTrackJoins(
+    stacks: readonly GardenStack[],
+    data: BlockData[] | null | undefined,
+    position: Pick<GardenStack['position'], 'x' | 'z'>,
+    base: number,
+    name: string,
+    rotation: number,
+) {
+    const columns = getTerrainColumns(stacks, data);
+    const ends = trackEnds(name);
+    let joins = 0;
+    for (let side = 0; side < sideOffsets.length; side++) {
+        if (!(ends & (1 << side))) continue;
+        const worldSide = mod4(side + rotation);
+        const offset = sideOffsets[worldSide];
+        const neighbour = columns.columnAt(
+            position.x + offset.x,
+            position.z + offset.z,
+        );
+        const toe = name === 'WinterSledTrack_Angle' && side === 2;
+        const height = base + (toe ? 0 : winterTileHeight);
+        if (
+            neighbour?.some((tile) => {
+                const opposite = mod4(worldSide + 2 - tile.rotation);
+                return (
+                    (trackEnds(tile.block.name) & (1 << opposite)) !== 0 &&
+                    Math.abs(
+                        terrainBlockSideHeights(tile, worldSide + 2)[0] -
+                            height,
+                    ) < epsilon
+                );
+            })
+        )
+            joins |= 1 << side;
+    }
+    return joins;
+}
+
+const trackSnowSources = new WeakMap<
+    BufferGeometry,
+    Map<number, BufferGeometry>
+>();
 const trackSnowAlbedo = new Color(seasonalRoles.snow.albedo);
 
 export function getWinterSnowSurfaceGeometry(
     source: BufferGeometry,
     hiddenSides: number,
     track?: 'flat' | 'ramp',
+    joins = 0,
 ) {
     if (track) {
-        let painted = trackSnowSources.get(source);
+        let variants = trackSnowSources.get(source);
+        if (!variants) {
+            variants = new Map();
+            trackSnowSources.set(source, variants);
+        }
+        let painted = variants.get(joins);
         if (!painted) {
             painted = source.clone();
             const position = source.getAttribute('position');
@@ -177,17 +242,16 @@ export function getWinterSnowSurfaceGeometry(
             for (let i = 0; i < position.count; i++) {
                 const x = position.getX(i);
                 const z = position.getZ(i);
-                // Keep the groove tint underneath the snow and fade it to
-                // the plain snow colour at the tile boundary.
+                // Carry the pressed ice through joins. Fade into plain snow
+                // only where a run ends.
+                const edge = Math.max(
+                    joins & 1 ? 0 : x,
+                    joins & 2 ? 0 : -z,
+                    joins & 4 ? 0 : -x,
+                    joins & 8 ? 0 : z,
+                );
                 const share = paint
-                    ? 0.35 *
-                      Math.min(
-                          1,
-                          Math.max(
-                              0,
-                              0.5 - Math.max(Math.abs(x), Math.abs(z)),
-                          ) * 16,
-                      )
+                    ? 0.65 * Math.min(1, Math.max(0, 0.5 - edge) * 16)
                     : 0;
                 if (paint) {
                     tint.push(
@@ -218,7 +282,7 @@ export function getWinterSnowSurfaceGeometry(
                     new Float32BufferAttribute(distances, 1),
                 );
             }
-            trackSnowSources.set(source, painted);
+            variants.set(joins, painted);
             const resource = painted;
             source.addEventListener('dispose', () => resource.dispose());
         }
@@ -240,6 +304,7 @@ export function getWinterTerrainLayout(
     position: Pick<GardenStack['position'], 'x' | 'z'>,
     base: number,
     rotation: number,
+    cliff = false,
 ) {
     const columns = getTerrainColumns(stacks, data);
     const { x, z } = position;
@@ -264,18 +329,44 @@ export function getWinterTerrainLayout(
         );
         return Math.max(0, Math.min(winterTileHeight, top - highest));
     });
+    // A cliff side is exposed once the neighbour is clearly lower.
+    const open = clearance.reduce(
+        (mask, gap, side) => (gap > 0.03 ? mask | (1 << side) : mask),
+        0,
+    );
+    // An exposed run normally ends flush against the next run. Where the
+    // diagonal also reaches the cap it turns into an inside corner instead.
+    let inner = 0;
+    if (cliff) {
+        for (let corner = 0; corner < 4; corner++) {
+            const previous = mod4(corner - 1);
+            if (((open >> corner) & 1) === ((open >> previous) & 1)) continue;
+            const world = mod4(corner + rotation);
+            const offset = cornerOffset(world);
+            const diagonal = columns.columnAt(x + offset.x, z + offset.z);
+            if (terrainColumnCornerHeight(diagonal, world + 2) >= top - epsilon)
+                inner |= 1 << corner;
+        }
+    }
     const isolated = shore === 15;
     // Keep an isolated tile recognisable. On a pond the bubbles collect
     // sparsely along its banks, without repeating a highlight on each tile.
     const seed = Math.imul(x, 73856093) ^ Math.imul(z, 19349663);
     const glints = isolated || (shore !== 0 && Math.abs(seed) % 3 === 0);
-    return { shore, clearance, glints, detailTurn: isolated ? 0 : mod4(seed) };
+    return {
+        shore,
+        clearance,
+        open,
+        inner,
+        glints,
+        detailTurn: isolated ? 0 : mod4(seed),
+    };
 }
 
 export function icicleScale(clearance: number) {
-    // The exported edge hangs from y=.319 to y=.03. Leave a small gap
-    // above the next terrace and suppress tiny tips hidden by the shelf.
-    return clearance < 0.15 ? 0 : Math.min(1, (clearance - 0.095) / 0.289);
+    // The icicles hang from y=.29 to y=.03. Leave 0.015 above the next
+    // terrace and keep the blue ledge at the same height around the corner.
+    return clearance < 0.15 ? 0 : Math.min(1, (clearance - 0.125) / 0.26);
 }
 
 // A cut through the frosted bank that rims a pond, from the ice out to the

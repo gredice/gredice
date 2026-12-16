@@ -8,8 +8,8 @@ Before production rollout:
 2. Confirm the Play app-signing fingerprint still matches `apps/garden/public/.well-known/assetlinks.json`.
 3. Install from the Play internal track and verify that Garden opens as a fullscreen TWA, not a Custom Tab.
 4. Review Data safety after the native location-delegation permission removal.
-5. Check the four carried-forward phone screenshots against the current production UI and replace any outdated screen with a genuine capture.
+5. Check the four phone screenshots against the current production UI and replace any outdated screen with a genuine capture.
 
-The generated feature graphic is original Gredice artwork. The phone screenshots are the genuine assets served by the live Play listing on 2026-08-03; their source URLs and checksums are recorded in `google-play/hr-HR/review/asset-provenance.md`.
+The generated feature graphic is original Gredice artwork. Screenshots 01 and 02 show local captures of the Garden scene and controls inside the original listing frames. Screenshots 03 and 04 come from the live Play listing on 2026-08-03. See [asset provenance](google-play/hr-HR/review/asset-provenance.md) for sources and checksums.
 
 See [`docs/android-play-release.md`](../../../docs/android-play-release.md) for the signed handoff and track-promotion procedure.

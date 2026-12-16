@@ -190,7 +190,7 @@ describe('Garden brazier release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, 2424);
+            assert.equal(triangles, 1570);
             // One colour per part from the seasonal roles: iron bowl and
             // legs, steel rim and handles, conker charcoal.
             assert.ok(

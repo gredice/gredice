@@ -46,10 +46,11 @@ function overviewIndices(meshName: string, triangles: number) {
         locks[max] = 1;
     }
     if (meshName === 'SeasonalMaple_Wood') {
-        // Keep every vertex below the fork. The upper branches nest inside
-        // the full crown and can use a coarser profile.
+        // Keep every vertex of the trunk, up to under its fork at 0.6.
+        // The boughs nest inside the full crown and can use a coarser
+        // profile.
         for (let i = 0; i < position.count; i++) {
-            if (position.getY(i) < 0.75) locks[i] = 1;
+            if (position.getY(i) < 0.45) locks[i] = 1;
         }
     }
     const [indices] = MeshoptSimplifier.simplifyWithAttributes(
@@ -72,7 +73,7 @@ function overviewIndices(meshName: string, triangles: number) {
 }
 const overview = {
     SeasonalMaple_Full: overviewIndices('SeasonalMaple_Full', 300),
-    SeasonalMaple_Wood: overviewIndices('SeasonalMaple_Wood', 188),
+    SeasonalMaple_Wood: overviewIndices('SeasonalMaple_Wood', 299),
 };
 const overviewPath =
     'packages/game/src/entities/seasonalMapleOverview.generated.ts';

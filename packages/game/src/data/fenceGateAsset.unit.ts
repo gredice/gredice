@@ -63,11 +63,8 @@ const gateFamilyMaterials = {
 const gateLeafFamilyMaterials = {
     FenceGate: ['Material.Planks'],
     WhiteFenceGate: ['Material.WhitePaint'],
-    StoneFenceGate: [
-        'Material.StoneFence.Large',
-        'Material.StoneFence.Mid',
-        'Material.StoneFence.Dark',
-    ],
+    // A plank gate between the stone posts since the 2026 garden redesign.
+    StoneFenceGate: ['Material.Planks', 'Material.StoneFenceGate.Ledges'],
     PolishedStoneFenceGate: ['Material.WhitePaint'],
 } as const;
 

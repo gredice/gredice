@@ -27,6 +27,11 @@ What changes:
   rebuilt parts show one clean colour instead of sampled shading. Timber uses
   the same three roles in every season.
 
+Four of them were redesigned on 2026-12-16 and are built from scratch by
+`autumn_props.py`, in role colours: the acorns and conkers (no leaf disc,
+large nuts with their leaves), the hedgehog shelter and the garden brazier
+(`REDESIGNED`). Their meshes no longer keep vertex groups.
+
 What does not change:
 
 - Object, mesh and material names, origins, parents, effect anchors,
@@ -58,12 +63,14 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector, kdtree
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import autumn_props  # noqa: E402
 import party_style  # noqa: E402
+import touchup_batch4  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS_DIR = ROOT / "assets" / "game-assets"
@@ -132,40 +139,6 @@ COLOUR_OVERRIDES = {
 }
 
 
-def bowl_rim(_name, centre, _normal):
-    """The brazier bowl is iron; its rolled rim is the lighter steel."""
-    radius = math.hypot(centre.x, centre.y)
-    return "steel" if centre.z > 0.445 and radius > 0.29 else "iron"
-
-
-def conker_hilum(_name, centre, _normal):
-    """One conker colour with the pale hilum on top, not shaded bands."""
-    return "cream" if centre.z > 0.188 else "conker"
-
-
-def basket_cap(_name, _centre, normal):
-    """Basket mushroom caps: brown on top, cream gills underneath.
-
-    The caps take the conker brown: small round caps catch more of the cool
-    sky fill than a flat top face, and on acorn_cap they read as muted tan
-    on screen (saturation about 0.44 against the 0.55 floor).
-    """
-    return "cream" if normal.z < -0.5 else "conker"
-
-
-# Cap colour of each woodland mushroom (old #895735, #b08054, #bca578,
-# #965d30 and #79563c), and the height of its gills. The lighter caps take
-# nut caramel rather than acorn_cap, which reads as muted tan on a small
-# round cap in the game.
-WOODLAND_CAPS = {1: "conker", 2: "nut_caramel", 3: "cream", 4: "conker", 5: "nut_caramel"}
-
-
-def woodland_cap(name, centre, _normal):
-    index = int(name.split("_")[1])
-    stem = WOODLAND_MUSHROOMS[index - 1][2]
-    return "cream" if centre.z < stem - 0.003 else WOODLAND_CAPS[index]
-
-
 # One role per part, by vertex-group pattern (first match wins). A callable
 # picks the role per face (or per point) from its position and normal. Parts
 # not listed keep their colours mapped one by one.
@@ -191,13 +164,6 @@ PART_ROLES = {
         ("Smile*", "ink_violet"),
     ],
     "SupportedCobweb": [("Arc*", "ghost_lilac"), ("Spoke*", "ghost_lilac")],
-    "GardenBrazier": [
-        ("SteelBowl", bowl_rim),
-        ("Handle*", "steel"),
-        ("Leg*", "iron"),
-        ("Foot*", "iron"),
-        ("CharredBillet*", "conker"),
-    ],
     "FriendlyGhost": [
         ("Foot*", "timber_deep"),
         ("Pole", "timber_dark"),
@@ -208,34 +174,14 @@ PART_ROLES = {
         ("Post", "timber_dark"),
         ("TopBeam", "timber_light"),
     ],
-    "HedgehogShelter": [
-        ("ArchedRoof", "timber_light"),
-        ("Side*", "timber_dark"),
-        ("Back", "timber_deep"),
-        ("Bedding", "hay"),
-    ],
-    # Leaf beds take the gold leaf colour: leaf_pile is too close to the
-    # nuts and conkers lying on it to keep them readable.
-    "WoodlandAcorns": [
-        ("LeafBed", "autumn_gold"),
-        ("Acorn*Nut", "nut_caramel"),
-        # Conker brown: on acorn_cap the small caps read as muted tan.
-        ("Acorn*Cap", "conker"),
-        ("Acorn*Stem", "trunk"),
-    ],
-    "WoodlandConkers": [
-        ("LeafBed", "autumn_gold"),
-        ("Conker*", conker_hilum),
-        ("OpenHusk*", "crop_leaf_light"),
-    ],
-    "WoodlandMushroomBasket": [
-        ("BasketBand*", "hay"),
-        ("BasketHandle*", "hay_shade"),
-        ("Basket", "hay_shade"),
-        ("Mushroom*Cap", basket_cap),
-        ("Mushroom*Stem", "cream"),
-    ],
-    "WoodlandMushrooms": [("Stem_*", "cream"), ("Cap_*", woodland_cap)],
+}
+
+# The woodland cluster in touchup_garden.py and the props in autumn_props.py
+# keep their own role colours and only take the glow below.
+REDESIGNED = {
+    "HarvestCrate", "HarvestCrateOrchard", "HarvestWheelbarrow",
+    "WoodlandMushrooms", "WoodlandAcorns", "WoodlandConkers", "GardenBrazier", "HedgehogShelter",
+    "WoodlandMushroomBasket",
 }
 
 # Glowing materials take the emissive colour of their glow role.
@@ -282,7 +228,7 @@ def recolour(asset):
             emissive = party_style.hex_to_linear(party_style.SEASONAL_EMISSIVE[glow])
             shader.inputs["Emission Color"].default_value = (*emissive, 1.0)
     for obj in bpy.data.objects:
-        if obj.type == "MESH":
+        if obj.type == "MESH" and asset not in REDESIGNED:
             recolour_vertices(obj, asset, kept)
     if kept:
         print(f"  kept as authored: {sorted(kept)}")
@@ -1453,53 +1399,18 @@ def restyle_lantern(asset):
 
 # -------------------------------------------------------------------- crates
 CRATE_PUMPKINS = [
-    # (radius, height, x, y, cream) from generate-harvest-crates.py.
-    (0.19, 0.34, -0.175, 0.06, False),
-    (0.165, 0.30, 0.185, 0.105, True),
-    (0.14, 0.265, 0.09, -0.19, False),
+    # (radius, height, x, y, cream) fitted between the inner battens.
+    (0.183, 0.34, -0.166, 0.06, False),
+    (0.160, 0.30, 0.185, 0.105, True),
+    (0.133, 0.265, 0.078, -0.155, False),
 ]
-ORCHARD_FRUIT = [
-    # (x, y, radius, height, pear) from generate-harvest-crates.py.
-    (-0.205, -0.145, 0.135, 0.27, False),
-    (0.065, -0.16, 0.14, 0.28, False),
-    (0.22, 0.095, 0.125, 0.255, False),
-    (-0.17, 0.135, 0.14, 0.385, True),
-    (0.07, 0.085, 0.115, 0.36, True),
-]
-PEAR_PROFILE = [(0, 0.38), (0.10, 0.80), (0.28, 1), (0.48, 0.93), (0.66, 0.64), (0.83, 0.37), (0.96, 0.26), (1, 0.12)]
-APPLE_PROFILE = [(0, 0.30), (0.10, 0.69), (0.30, 0.94), (0.57, 1), (0.80, 0.93), (0.96, 0.66), (0.90, 0.18)]
 CRATE_FLOOR = 0.06
-
-
-def orchard_fruit(bm, x, y, radius, height, pear, sides=16, rings=9):
-    control = PEAR_PROFILE if pear else APPLE_PROFILE
-    resampled = catmull_rom(control, rings)
-    profile = [(0.0, 0.0)] + [(t * height, r * radius) for t, r in resampled]
-    top = control[-1][0] * height
-    profile.append((top + (0.004 if pear else -0.012), 0.0))
-
-    def lobes(angle, _height):
-        return 1 + 0.04 * math.cos(5 * angle)
-
-    def bend(h):
-        return (0.025 * (h / height) ** 2, 0.0, 0.0) if pear else (0.0, 0.0, 0.0)
-
-    return revolve(bm, profile, sides, origin=(x, y, CRATE_FLOOR), radial=lobes, offset=bend)
-
-
-def restyle_crate_timber(asset):
-    for role in ("Timber", "Frame"):
-        rebuilder = Rebuilder(bpy.data.objects[f"{asset}_{role}"])
-        # Slats and handle strips get chunkier toward the inside, so the
-        # crate keeps its footprint.
-        rebuilder.rebox(rebuilder.parts, thicken=1.4, thin=0.059, min_thickness=0.035, grow="inward")
-        rebuilder.finish()
-        set_roughness(f"Material.{asset}.{role}", SATIN)
 
 
 def restyle_harvest_crate():
     asset = "HarvestCrate"
-    restyle_crate_timber(asset)
+    detail = touchup_batch4.crate(asset)
+    touchup_batch4.packing_straw(detail)
 
     def produce(cream):
         def build(bm):
@@ -1510,15 +1421,12 @@ def restyle_harvest_crate():
             return faces
         return build
 
-    def stems(bm):
-        faces = []
-        for radius, height, x, y, _ in CRATE_PUMPKINS:
-            faces += pumpkin_stem(bm, radius, height, x, y, z=CRATE_FLOOR)
-        return faces
+    for radius, height, x, y, _ in CRATE_PUMPKINS:
+        touchup_batch4.crate_stem(detail, pumpkin_stem(detail.bm, radius, height, x, y, z=CRATE_FLOOR))
+    touchup_batch4.finish_crate(asset, detail)
 
     rebuild_material_object(bpy.data.objects[f"{asset}_ProducePrimary"], produce(False))
     rebuild_material_object(bpy.data.objects[f"{asset}_ProduceSecondary"], produce(True))
-    rebuild_material_object(bpy.data.objects[f"{asset}_Stems"], stems)
     set_roughness(f"Material.{asset}.ProducePrimary", GLOSS)
     set_roughness(f"Material.{asset}.ProduceSecondary", GLOSS)
     set_roughness(f"Material.{asset}.Stems", SATIN)
@@ -1526,26 +1434,7 @@ def restyle_harvest_crate():
 
 def restyle_orchard_crate():
     asset = "HarvestCrateOrchard"
-    restyle_crate_timber(asset)
-
-    def produce(pear):
-        def build(bm):
-            faces = []
-            for x, y, radius, height, is_pear in ORCHARD_FRUIT:
-                if is_pear == pear:
-                    faces += orchard_fruit(bm, x, y, radius, height, pear)
-            return faces
-        return build
-
-    rebuild_material_object(bpy.data.objects[f"{asset}_ProducePrimary"], produce(False))
-    rebuild_material_object(bpy.data.objects[f"{asset}_ProduceSecondary"], produce(True))
-    stems = Rebuilder(bpy.data.objects[f"{asset}_Stems"])
-    rods = [part for part in stems.parts if len(part.verts) > 8]
-    leaves = [part for part in stems.parts if len(part.verts) <= 8]
-    stems.retube(rods, min_radius=0.016, sides=6, caps=("flat", "round"))
-    # Paper-thin leaves become small soft lozenges.
-    stems.reblob(leaves, sides=8, rings=4, min_radius=0.015)
-    stems.finish()
+    touchup_batch4.orchard_crate(revolve, rebuild_material_object, CRATE_FLOOR)
     set_roughness(f"Material.{asset}.ProducePrimary", GLOSS)
     set_roughness(f"Material.{asset}.ProduceSecondary", GLOSS)
     set_roughness(f"Material.{asset}.Stems", SATIN)
@@ -1563,6 +1452,8 @@ WHEEL_X, WHEEL_Z, WHEEL_RADIUS = -0.69, 0.24, 0.24
 
 
 def restyle_wheelbarrow():
+    from touchup_batch3 import order_bevel_faces
+
     name = "HarvestWheelbarrow"
     objects = {role: bpy.data.objects[f"{name}_{role}"] for role in ("Timber", "Frame", "Hardware", "Pumpkins", "Cream", "Stems")}
 
@@ -1570,12 +1461,15 @@ def restyle_wheelbarrow():
     hub = [part for part in timber.parts if len(part.verts) > 30 and len(part.verts) != 24]
     timber.retube(hub, min_radius=0.0, sides=16, caps=("flat", "flat"))
     timber.rebox([part for part in timber.parts if part not in hub], thicken=1.35, thin=0.06, min_thickness=0.035, grow="inward")
+    order_bevel_faces(timber.out)
+    detail = touchup_batch4.barrow_slats(timber.out, WHEELBARROW_TILT)
     timber.finish()
 
     frame = Rebuilder(objects["Frame"])
     spokes = [part for part in frame.parts if len(part.verts) not in (8, 24)]
     frame.retube(spokes, min_radius=0.03, sides=8, caps=("flat", "flat"))
     frame.rebox([part for part in frame.parts if part not in spokes], thicken=1.25, thin=0.09, min_thickness=0.035, grow="inward")
+    order_bevel_faces(frame.out)
     frame.finish()
 
     hardware = Rebuilder(objects["Hardware"])
@@ -1603,19 +1497,18 @@ def restyle_wheelbarrow():
             return faces
         return build
 
-    def stems(bm):
-        faces = []
-        for x, y, radius, height, _ in WHEELBARROW_PUMPKINS:
-            faces += pumpkin_stem(bm, radius, height, x, y, z=0.055)
-        verts = list({vert for face in faces for vert in face.verts})
-        bmesh.ops.transform(bm, matrix=WHEELBARROW_TILT, verts=verts)
-        return faces
+    for x, y, radius, height, _ in WHEELBARROW_PUMPKINS:
+        stalk = pumpkin_stem(detail.bm, radius, height, x, y, z=0.055)
+        touchup_batch4.crate_stem(detail, stalk)
+        verts = autumn_props.unique(v for face in stalk if face.is_valid for v in face.verts)
+        bmesh.ops.transform(detail.bm, matrix=WHEELBARROW_TILT, verts=verts)
+    touchup_batch4.finish_crate(name, detail)
+    touchup_batch4.barrow_hardware(objects["Hardware"])
 
     rebuild_material_object(objects["Pumpkins"], load(False))
     rebuild_material_object(objects["Cream"], load(True))
-    rebuild_material_object(objects["Stems"], stems)
     for role, roughness in (
-        ("Timber", SATIN), ("Frame", SATIN), ("Hardware", STEEL),
+        ("Timber", SATIN), ("Frame", SATIN),
         ("Pumpkins", GLOSS), ("Cream", GLOSS), ("Stems", SATIN),
     ):
         set_roughness(f"Material.{name}.{role}", roughness)
@@ -1636,158 +1529,33 @@ def lathe(bm, x, y, profile, sides, corner=0.0, smooth=0, offset=None, steps=1):
     return revolve(bm, points, sides, origin=(x, y, 0.0), offset=offset)
 
 
-def leaf_bed(rebuilder):
-    part = rebuilder.find("LeafBed")
-    rebuilder.remove(part)
-    faces = lathe(
-        rebuilder.out, 0, 0,
-        [(0, 0), (0.31, 0), (0.39, 0.012), (0.34, 0.027), (0, 0.031)],
-        32, corner=0.02,
-    )
-    rebuilder.paint(faces, part)
-
-
-ACORNS = [(-0.16, -0.11, 0.10), (0.12, -0.12, 0.115), (0, 0.13, 0.13)]
-CONKERS = [(-0.17, -0.12, 0.105), (0.11, -0.15, 0.12), (-0.02, 0.13, 0.13), (0.20, 0.09, 0.08)]
-BASKET_SIDES = 24
-BASKET_MUSHROOMS = [(-0.13, -0.10, 0.34, 0.115), (0.13, -0.09, 0.38, 0.12), (0, 0.13, 0.43, 0.13)]
-
-
 def restyle_acorns():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandAcorns_Arrangement"])
-    leaf_bed(rebuilder)
-    for index, (x, y, r) in enumerate(ACORNS):
-        nut = rebuilder.find(f"Acorn{index}Nut")
-        cap = rebuilder.find(f"Acorn{index}Cap")
-        rebuilder.remove(nut + cap)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, 0.03), (r * 0.6, 0.045), (r, 0.12), (r * 0.95, 0.21), (0, 0.22)],
-            20, smooth=9,
-        )
-        rebuilder.paint(faces, nut)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, 0.20), (r * 1.08, 0.20), (r * 1.12, 0.235), (r * 0.60, 0.275), (0, 0.285)],
-            20, corner=0.018,
-        )
-        rebuilder.paint(faces, cap)
-        rebuilder.retube(rebuilder.find(f"Acorn{index}Stem"), min_radius=0.018, sides=8, caps=("flat", "round"))
-    rebuilder.finish()
-    set_roughness("Material.Woodland.Arrangement", SATIN)
+    autumn_props.build_woodland_acorns(
+        bpy.data.objects["WoodlandAcorns_Arrangement"],
+        bpy.data.materials["Material.Woodland.Arrangement"],
+    )
 
 
 def restyle_conkers():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandConkers_Arrangement"])
-    leaf_bed(rebuilder)
-    for index, (x, y, r) in enumerate(CONKERS):
-        part = rebuilder.find(f"Conker{index}")
-        rebuilder.remove(part)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, 0.03), (r * 0.72, 0.045), (r, 0.10), (r * 0.8, 0.19), (r * 0.40, 0.22), (0, 0.223)],
-            22, smooth=10,
-        )
-        rebuilder.paint(faces, part)
-    # The open husks were single flat wedges; they become chunky wedges.
-    for index, x in enumerate((-0.21, 0.23)):
-        part = rebuilder.find(f"OpenHusk{index}")
-        outline = [(x - 0.075, 0.18, 0.025), (x + 0.075, 0.18, 0.025), (x + 0.07, 0.28, 0.04), (x, 0.28, 0.17), (x - 0.07, 0.28, 0.04)]
-        normal = (Vector(outline[1]) - Vector(outline[0])).cross(Vector(outline[3]) - Vector(outline[0])).normalized()
-        rebuilder.remove(part)
-        faces = prism(rebuilder.out, outline, normal, -0.016, 0.016, 0.012, segments=2)
-        rebuilder.paint(faces, part)
-    rebuilder.finish()
-    set_roughness("Material.Woodland.Arrangement", SATIN)
+    autumn_props.build_woodland_conkers(
+        bpy.data.objects["WoodlandConkers_Arrangement"],
+        bpy.data.materials["Material.Woodland.Arrangement"],
+    )
 
 
 def restyle_mushroom_basket():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandMushroomBasket_Arrangement"])
-    basket = rebuilder.find("Basket")
-    rebuilder.remove(basket)
-    faces = lathe(
-        rebuilder.out, 0, 0,
-        [(0, 0), (0.24, 0), (0.29, 0.04), (0.34, 0.23), (0.34, 0.27), (0.30, 0.27), (0.27, 0.08), (0, 0.08)],
-        BASKET_SIDES, corner=0.018,
+    import redesign_round2
+
+    redesign_round2.build_woodland_mushroom_basket(
+        bpy.data.objects["WoodlandMushroomBasket_Arrangement"],
+        bpy.data.materials["Material.Woodland.Arrangement"],
     )
-    rebuilder.paint(faces, basket)
-    for index, z in enumerate((0.075, 0.145, 0.215)):
-        band = rebuilder.find(f"BasketBand{index}")
-        radius = 0.29 + (z - 0.04) * 0.05 / 0.19
-        rebuilder.remove(band)
-        # Only the two outer corners show; the inner ones sit in the wall.
-        loop = [(z, radius - 0.006)]
-        loop += fillet([(z, radius - 0.006), (z, radius + 0.014), (z + 0.032, radius + 0.016), (z + 0.032, radius - 0.006)], 0.008, steps=0)[1:-1]
-        faces = ring_revolve(rebuilder.out, loop, BASKET_SIDES, (0, 0, 0), Z)
-        rebuilder.paint(faces, band)
-    for index, (x, y, h, r) in enumerate(BASKET_MUSHROOMS):
-        stem = rebuilder.find(f"Mushroom{index}Stem")
-        cap = rebuilder.find(f"Mushroom{index}Cap")
-        rebuilder.remove(stem + cap)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0.042, 0.08), (0.044, h - 0.07), (0, h - 0.06)],
-            12, corner=0.01,
-        )
-        rebuilder.paint(faces, stem)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, h - 0.065), (r, h - 0.065), (r * 0.86, h - 0.015), (r * 0.45, h + 0.025), (0, h + 0.035)],
-            14, corner=0.02,
-        )
-        rebuilder.paint(faces, cap)
-    handle = sorted(rebuilder.find("BasketHandle*"), key=lambda part: int(part.name[len("BasketHandle"):]))
-    rebuilder.resweep(handle, 0.028, sides=8, smooth=1, count=16)
-    rebuilder.finish()
-    set_roughness("Material.Woodland.Arrangement", SATIN)
-
-
-WOODLAND_MUSHROOMS = [
-    # (x, y, stem, radius, dome) from generate-woodland-mushrooms.py.
-    (-0.105, 0.015, 0.245, 0.19, 0.135),
-    (0.205, 0.12, 0.17, 0.155, 0.11),
-    (-0.25, -0.205, 0.105, 0.14, 0.09),
-    (0.10, -0.205, 0.085, 0.125, 0.085),
-    (-0.07, 0.285, 0.11, 0.12, 0.095),
-]
 
 
 def restyle_woodland_mushrooms():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandMushrooms_Cluster"])
-    for index, (x, y, stem, radius, dome) in enumerate(WOODLAND_MUSHROOMS, 1):
-        lean = 0.045 if index % 2 else -0.04
-        stem_part = rebuilder.find(f"Stem_{index}")
-        cap_part = rebuilder.find(f"Cap_{index}")
-        rebuilder.remove(stem_part + cap_part)
-        # Stems are a little chunkier; the top hides inside the cap.
-        thick = 1.2
-        profile = [
-            (0.0, 0.0),
-            (0.0, radius * 0.25 * thick),
-            (0.008, radius * 0.29 * thick),
-            (0.025, radius * 0.30 * thick),
-            (stem * 0.65, radius * 0.22 * thick),
-            (stem + 0.018, radius * 0.24 * thick),
-            (stem + 0.018, 0.0),
-        ]
-        faces = revolve(rebuilder.out, profile, 10, origin=(x, y, 0), offset=lambda h, lean=lean: (lean * h, 0, 0))
-        rebuilder.paint(faces, stem_part)
-        dome_points = catmull_rom(
-            [
-                (stem, radius * 0.94),
-                (stem + dome * 0.18, radius),
-                (stem + dome * 0.62, radius * 0.78),
-                (stem + dome * 0.92, radius * 0.40),
-                (stem + dome, radius * 0.12),
-            ],
-            6,
-        )
-        profile = [(stem - 0.012, 0.0), (stem - 0.012, radius * 0.22), (stem - 0.006, radius * 0.8)]
-        profile += dome_points + [(stem + dome + 0.004, 0.0)]
-        faces = revolve(rebuilder.out, profile, 16, origin=(x + lean * stem, y, 0))
-        rebuilder.paint(faces, cap_part)
-    rebuilder.finish()
-    set_roughness("Material.WoodlandMushrooms.Palette", SATIN)
+    import touchup_garden
+
+    touchup_garden.woodland_mushrooms(bpy.data.objects["WoodlandMushrooms_Cluster"])
 
 
 # --------------------------------------------------------- Halloween accents
@@ -1798,7 +1566,8 @@ GHOST_SHEET = [(0.29, 0.26, 0.17), (0.43, 0.24, 0.16), (0.59, 0.34, 0.17), (0.77
 
 def restyle_ghost():
     rebuilder = Rebuilder(bpy.data.objects["FriendlyGhost_Arrangement"])
-    rebuilder.rebox(rebuilder.find("FootX", "FootY"))
+    # The pole goes straight into the ground, with no cross foot under it.
+    rebuilder.remove(rebuilder.find("FootX", "FootY"))
     # A sturdier stand: the pole and arm were 0.065 thick.
     rebuilder.rebox(rebuilder.find("Pole", "CrossArm"), thicken=1.35, thin=0.07)
     sheet = rebuilder.find("Sheet")
@@ -1846,7 +1615,8 @@ def web_point(radius, angle):
 
 def restyle_cobweb():
     rebuilder = Rebuilder(bpy.data.objects["SupportedCobweb_Arrangement"])
-    rebuilder.rebox(rebuilder.find("Foot"))
+    # The post goes straight into the ground, with no slab under it.
+    rebuilder.remove(rebuilder.find("Foot"))
     rebuilder.rebox(rebuilder.find("Post", "TopBeam"), thicken=1.3, thin=0.09)
     # Strands were 0.017 thick; they become round 0.03 cords. The two along
     # the frame stay straight; the inner three follow the billow.
@@ -1893,33 +1663,12 @@ def restyle_cobweb():
 
 # ------------------------------------------------------------------- brazier
 def restyle_brazier():
-    metal = Rebuilder(bpy.data.objects["GardenBrazier_Metal"])
-    bowl = metal.find("SteelBowl")
-    metal.remove(bowl)
-    faces = lathe(
-        metal.out, 0, 0,
-        [(0, 0.22), (0.15, 0.22), (0.28, 0.31), (0.34, 0.45), (0.34, 0.485), (0.30, 0.485), (0.265, 0.335), (0, 0.305)],
-        32, corner=0.02,
+    autumn_props.build_garden_brazier(
+        bpy.data.objects["GardenBrazier_Metal"],
+        bpy.data.materials["Material.GardenBrazier.Metal"],
+        bpy.data.objects["GardenBrazier_Embers"],
+        bpy.data.materials["Material.GardenBrazier.Embers"],
     )
-    metal.paint(faces, bowl)
-    metal.rebox(metal.find("Leg*"), thicken=1.3, thin=0.07)
-    metal.rebox(metal.find("Foot*"))
-    for side in (-1, 1):
-        handle = metal.find(f"Handle{side}_*")
-        metal.remove(handle)
-        points = [
-            Vector((side * (0.377 + 0.045 * math.cos(math.tau * i / 16)), 0, 0.412 + 0.045 * math.sin(math.tau * i / 16)))
-            for i in range(16)
-        ]
-        faces = sweep(metal.out, points, 0.016, sides=8, closed=True)
-        metal.paint(faces, handle)
-    metal.finish()
-    embers = Rebuilder(bpy.data.objects["GardenBrazier_Embers"])
-    embers.rebox(embers.parts, radius=0.022, segments=2)
-    embers.finish()
-    set_roughness("Material.GardenBrazier.Metal", STEEL)
-    # Charred billets are wood, so satin.
-    set_roughness("Material.GardenBrazier.Embers", SATIN)
 
 
 # ---------------------------------------------------------------------- cart
@@ -1976,39 +1725,16 @@ def restyle_cart():
 
 
 def restyle_shelter():
-    rebuilder = Rebuilder(bpy.data.objects["HedgehogShelter_Arrangement"])
-    roof = rebuilder.find("ArchedRoof")
-    rebuilder.remove(roof)
-    steps = 16
-    outline = [(0.4 * math.cos(math.pi * i / steps), 0, 0.18 + 0.3 * math.sin(math.pi * i / steps)) for i in range(steps + 1)]
-    outline += [(0.32 * math.cos(math.pi * i / steps), 0, 0.18 + 0.22 * math.sin(math.pi * i / steps)) for i in range(steps, -1, -1)]
-    faces = prism(rebuilder.out, outline, Vector((0, 1, 0)), -0.37, 0.37, 0.025, segments=2)
-    rebuilder.paint(faces, roof)
-    rebuilder.rebox(rebuilder.find("Side*", "Back"))
-    bedding = rebuilder.find("Bedding")
-    rebuilder.remove(bedding)
-    faces = lathe(rebuilder.out, 0, 0, [(0, 0.004), (0.25, 0.004), (0.27, 0.018), (0, 0.026)], 24, corner=0.01)
-    rebuilder.paint(faces, bedding)
-    rebuilder.finish()
-    set_roughness("Material.HedgehogShelter.Palette", SATIN)
+    autumn_props.build_hedgehog_shelter(
+        bpy.data.objects["HedgehogShelter_Arrangement"],
+        bpy.data.materials["Material.HedgehogShelter.Palette"],
+    )
 
 
 # ----------------------------------------------------------------- scarecrow
-def hat_ring(cx, z, rx, ry, curl, sides, shift):
-    """One tilted elliptical ring, as hat_ring in generate-garden-scarecrow.py."""
-    if rx < 1e-6:
-        return [Vector((cx, 0, z - shift))]
-    return [
-        Vector((
-            cx + rx * math.cos(math.tau * i / sides),
-            ry * math.sin(math.tau * i / sides),
-            z + 0.035 * math.cos(math.tau * i / sides) + curl * max(0.0, math.cos(math.tau * i / sides)) - shift,
-        ))
-        for i in range(sides)
-    ]
-
-
 def restyle_scarecrow():
+    from touchup_batch3 import order_bevel_faces, scarecrow_hat_ring as hat_ring, scarecrow_straw
+
     objects = {role: bpy.data.objects[f"GardenScarecrow_{role}"] for role in ("Timber", "Straw", "Linen", "Shirt", "Patch", "Face")}
     linen = Rebuilder(objects["Linen"])
     head = max(linen.parts, key=lambda part: (lambda b: (b[1] - b[0]).length)(linen.bounds([part])))
@@ -2034,8 +1760,7 @@ def restyle_scarecrow():
 
     straw = Rebuilder(objects["Straw"])
     straws = [part for part in straw.parts if len(part.verts) == 30]
-    # Thin straws need one cap ring; this keeps the prop near the 1x1 budget.
-    straw.retube(straws, min_radius=0.016, sides=6, taper=False, cap_rings=1)
+    scarecrow_straw(straw, straws, tube, shift)
     brim = [part for part in straw.parts if len(part.verts) == 24]
     crown = [part for part in straw.parts if len(part.verts) == 36]
     straw.remove(brim + crown)
@@ -2069,6 +1794,7 @@ def restyle_scarecrow():
     body = [part for part in shirt.parts if len(part.verts) == 16]
     shirt.round_kept(body, 0.035, segments=2, angle=30)
     shirt.rebox([part for part in shirt.parts if part not in body], radius=0.04)
+    order_bevel_faces(shirt.out)
     shirt.finish()
 
     face = Rebuilder(objects["Face"])

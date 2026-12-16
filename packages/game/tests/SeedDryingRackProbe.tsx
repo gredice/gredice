@@ -1,13 +1,12 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
-import {
-    Box3,
-    Mesh,
-    MeshStandardMaterial,
-    ShaderMaterial,
-    Vector3,
-} from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+    decorationNeighborTargets,
+} from './autumnDecorationProbe';
 
 export function SeedDryingRackProbe({
     onReady,
@@ -30,6 +29,8 @@ export function SeedDryingRackProbe({
             if (node instanceof Mesh) cropMeshes++;
         });
         if (!cropMeshes) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (weather === 'rain' && !rainDrops) return;
         scene.updateMatrixWorld(true);
         const clusters = ['rack'].map((id) => {
             const root = scene.getObjectByName(`SeedDryingRack:${id}`);
@@ -45,17 +46,6 @@ export function SeedDryingRackProbe({
             const point = root
                 .localToWorld(new Vector3(0, 0.935, 0))
                 .project(camera);
-            let snow = 0;
-            let rain = 0;
-            root.traverse((node) => {
-                if (node.name === 'SnowOverlay') snow++;
-                if (
-                    node instanceof Mesh &&
-                    node.material instanceof ShaderMaterial &&
-                    'uWetness' in node.material.uniforms
-                )
-                    rain++;
-            });
             return {
                 id,
                 rotation: root.rotation.y,
@@ -73,33 +63,15 @@ export function SeedDryingRackProbe({
                 triangles:
                     (mesh.geometry.index?.count ??
                         mesh.geometry.getAttribute('position').count) / 3,
-                snow,
-                rain,
+                ...countDecorationOverlays(root),
                 x: ((point.x + 1) * size.width) / 2,
                 y: ((1 - point.y) * size.height) / 2,
             };
         });
-        if (weather === 'rain' && clusters.some((item) => !item.rain)) return;
         if (weather === 'snow' && clusters.some((item) => !item.snow)) return;
-        const neighbors = [
-            { id: 'lantern', name: 'review:lantern' },
-            { id: 'bench', name: 'review:bench' },
-        ].map(({ id, name }) => {
-            const object = scene.getObjectByName(name);
-            if (!object) throw new Error(`Missing neighbor ${name}`);
-            const bounds = new Box3().setFromObject(object);
-            const point = bounds
-                .getCenter(new Vector3())
-                .setY(bounds.max.y - 0.005)
-                .project(camera);
-            return {
-                id,
-                x: ((point.x + 1) * size.width) / 2,
-                y: ((1 - point.y) * size.height) / 2,
-            };
-        });
+        const neighbors = decorationNeighborTargets(scene, camera, size);
         reported.current = true;
-        onReady(JSON.stringify({ cropMeshes, clusters, neighbors }));
+        onReady(JSON.stringify({ rainDrops, cropMeshes, clusters, neighbors }));
     });
     return null;
 }

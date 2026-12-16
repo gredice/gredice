@@ -30,6 +30,22 @@ export function broadLeafPoints(
     point(0.46, 0, 0.225, 1.27);
 }
 
+// A maple leaf on the same nine vertices: two basal points, two side points
+// and the tip, with a notch either side of the tip. The even vertices are
+// the root, the side points and the tip, so both reduced fans keep them.
+export function mapleLeafPoints(
+    point: (along: number, side: number, lift: number, light: number) => void,
+) {
+    point(0.14, -0.9, 0.04, 0.9);
+    point(0.66, -1.12, 0.105, 0.86);
+    point(0.56, -0.42, 0.15, 1.2);
+    point(1.1, 0.06, 0.115, 1.3);
+    point(0.56, 0.42, 0.15, 1.08);
+    point(0.66, 1.07, 0.105, 0.74);
+    point(0.14, 0.86, 0.04, 0.82);
+    point(0.44, 0, 0.225, 1.27);
+}
+
 // Keep the lit fold and tip of each blade. A flat outline drops the
 // brightest vertices and makes a whole crown darken as the camera recedes.
 // The folded inner leaves of a round crown and the pine apex stay intact

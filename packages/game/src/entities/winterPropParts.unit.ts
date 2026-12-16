@@ -22,6 +22,17 @@ test('the advent wreath takes snow only on top of its greenery', () => {
     assert.ok(greenery.snow.slopeRange[0] >= 0.7);
 });
 
+test('a snowbank keeps its joined crest without a second weather cap', () => {
+    const straight = getWinterPropParts('WinterSnowBorder', {
+        WinterSnowBorder_Matte: {},
+    });
+    const bend = getWinterPropParts('WinterSnowBorderCurve', {
+        WinterSnowBorderCurve_Matte: {},
+    });
+    assert.equal(straight[0]?.snow.coverageMultiplier, 0);
+    assert.equal(bend[0]?.snow.coverageMultiplier, 0);
+});
+
 test('snow lies in one sheet over a tread and its ice nosing', () => {
     const [tread, nosing] = getWinterPropParts('WinterSnowSteps', {
         WinterSnowSteps_Matte: {},

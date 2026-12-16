@@ -72,7 +72,10 @@ export function WeatheredEntityPart({
             visible={node.visible}
         >
             {children}
-            {snow && !preview ? (
+            {/* A part that takes no snow (the banks are snow already) gets no
+                overlay. Its cutoff would scale to 0 and keep one, unseen,
+                on every tier in every weather. */}
+            {snow && snow.coverageMultiplier !== 0 && !preview ? (
                 <SnowOverlay
                     geometry={node.geometry}
                     minCoverage={

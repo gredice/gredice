@@ -217,6 +217,90 @@ test('clusters fill a rounded canopy from all sides using leaves alone at every 
     }
 });
 
+test('a maple crown of separate masses grows leaves round each one and counts a loose leaf to the nearest', () => {
+    // Two pads far apart, as on SeasonalMaple.glb, and one loose leaf
+    // beside the second: a fan of three triangles.
+    function crownOf(parts: BufferGeometry[]) {
+        const positions: number[] = [];
+        const normals: number[] = [];
+        const indices: number[] = [];
+        for (const part of parts) {
+            const first = positions.length / 3;
+            positions.push(...part.getAttribute('position').array);
+            normals.push(...part.getAttribute('normal').array);
+            assert.ok(part.index);
+            for (const index of part.index.array) indices.push(first + index);
+        }
+        const crown = new BufferGeometry();
+        crown.setAttribute(
+            'position',
+            new Float32BufferAttribute(positions, 3),
+        );
+        crown.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+        crown.setIndex(indices);
+        return crown;
+    }
+    const left = new SphereGeometry(0.2, 12, 8).translate(-0.5, 1, 0);
+    const right = new SphereGeometry(0.2, 12, 8).translate(0.5, 1, 0);
+    const leaf = new BufferGeometry();
+    leaf.setAttribute(
+        'position',
+        new Float32BufferAttribute(
+            [0.7, 1, 0, 0.9, 1.05, 0, 0.95, 1, 0, 0.9, 0.95, 0],
+            3,
+        ),
+    );
+    leaf.setAttribute(
+        'normal',
+        new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3),
+    );
+    leaf.setIndex([0, 1, 2, 0, 2, 3]);
+    function reach(crown: BufferGeometry) {
+        const grown = createFoliagePreview(
+            crown,
+            'maple',
+            'clusters',
+            'pads',
+            1,
+        );
+        const position = grown.getAttribute('position');
+        let low = Infinity;
+        let high = -Infinity;
+        let middle = 0;
+        for (let i = 0; i < position.count; i++) {
+            low = Math.min(low, position.getX(i));
+            high = Math.max(high, position.getX(i));
+            if (Math.abs(position.getX(i)) < 0.05) middle++;
+        }
+        grown.dispose();
+        return { low, high, middle, vertices: position.count };
+    }
+    const pads = reach(crownOf([left, right]));
+    // Leaves round both pads and none in the gap between them, where one
+    // envelope over the whole crown would put the most.
+    assert.ok(pads.low < -0.7 && pads.high > 0.7);
+    assert.equal(pads.middle, 0);
+    // Other crowns keep one envelope over every part.
+    const whole = createFoliagePreview(
+        crownOf([left, right]),
+        'tree',
+        'clusters',
+        'pads',
+        1,
+    );
+    const position = whole.getAttribute('position');
+    let middle = 0;
+    for (let i = 0; i < position.count; i++)
+        if (Math.abs(position.getX(i) * 0.5) < 0.05) middle++;
+    assert.ok(middle > 0);
+    whole.dispose();
+    const leafy = reach(crownOf([left, right, leaf]));
+    assert.ok(leafy.high > pads.high + 0.1);
+    assert.ok(Math.abs(leafy.low - pads.low) < 0.05);
+    assert.equal(leafy.middle, 0);
+    assert.ok(leafy.vertices > pads.vertices);
+});
+
 test('thinning and sparse crowns shed leaves at every zoom and keep the last coloured blades', async () => {
     // Keep the envelope fixed so reductions come from shedding leaves,
     // independent of the smaller meshes used by each seasonal asset.

@@ -137,8 +137,8 @@ describe('timber asset proportions', () => {
             GardenBox: 2400,
             RaisedBed: 3127,
             Shade: 5258,
-            Stool: 511,
-            WaterWell: 1408,
+            Stool: 974,
+            WaterWell: 1243,
         } satisfies Record<string, number>;
 
         for (const [assetName, expectedCount] of Object.entries(

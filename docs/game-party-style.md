@@ -1077,7 +1077,8 @@ Catalogue:
   petal yellow `#ffd31c`, petal yellow shade `#ffb300`, carrot orange
   `#ff8a1c` and water `#35b4ff`. Models use reachable stand-ins.
 - Hitbox heights in `utils/blockHitbox.ts` are a little under the new
-  models: Shade is 1.05 for a 1.08 model and WaterWell 1.36 for 1.371.
+  models: Shade is 1.05 for a 1.08 model. WaterWell's 1.36 covers its
+  1.401 model, which the game draws at 0.78 scale (1.09).
   `outletProductSignFaceDepth` in `viewers/OutletGardenProductSigns.tsx` is
   0.0225, but the wooden sign's board faces are now at about ±0.032.
 - Some party-pass scripts (animal homes, harvest) give the same shapes but

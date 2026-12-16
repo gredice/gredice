@@ -92,7 +92,7 @@ const blockSpecs = [
             'Mali obor s kaljužom koji u vrt dovodi razigranog praščića.',
         fullDescription:
             'Postavi niski obor od pruća s koritom i kaljužom pa će u vrt stići razigrani praščić. Njuškat će po zemlji, valjati se u blatu i vraćati se u svoj zaklon.',
-        height: 0.78,
+        height: 0.82,
         hitboxDepth: 0.89,
         hitboxWidth: 0.94,
     }),

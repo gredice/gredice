@@ -297,8 +297,17 @@ export function resolveMulchPatchConnectionMask(
     return getMulchPatchConnectionMask(connections);
 }
 
-function getMulchPatchPerimeter(connections: MulchPatchConnections) {
-    const isolatedHalfSize = isolatedMulchPatchHalfSize;
+// Only the fine mulch under the loose chips draws this far. Keep the
+// layout's original extent so the outer pieces spill onto the ground.
+const looseMulchHalfSize = 0.255;
+
+function getMulchPatchPerimeter(
+    connections: MulchPatchConnections,
+    loose = false,
+) {
+    const isolatedHalfSize = loose
+        ? looseMulchHalfSize
+        : isolatedMulchPatchHalfSize;
     const connectedHalfSize = connectedMulchPatchHalfSize;
     const minX = connections.s ? -connectedHalfSize : -isolatedHalfSize;
     const maxX = connections.n ? connectedHalfSize : isolatedHalfSize;
@@ -309,7 +318,9 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
         (maxX - minX) / 3,
         (maxZ - minZ) / 3,
     );
-    const innerCornerRadius = mulchPatchInnerCornerRadius;
+    // Where an L meets a gap, the arc must end exactly where the exposed
+    // side of the adjoining patch ends, even after a quarter turn.
+    const innerCornerRadius = connectedHalfSize - isolatedHalfSize;
 
     function getCorner({
         diagonal,
@@ -375,6 +386,27 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
         perimeter.push(point);
     }
 
+    // Split only exposed spans. Their ends still meet the next tile at
+    // the same height and inset, whichever way its layout is turned.
+    function addSide(end: MulchPatchPoint, joined: boolean) {
+        const start = perimeter.at(-1);
+        if (loose && !joined && start) {
+            const dx = end.x - start.x;
+            const dz = end.z - start.z;
+            const length = Math.hypot(dx, dz);
+            const steps = length > 0.5 ? 7 : 4;
+            const phase = start.x * 11 + start.z * 5;
+            for (let i = 1; i < steps; i++) {
+                const drift = 0.038 * Math.sin(2.5 * i + phase);
+                addPoint({
+                    x: start.x + (dx * i) / steps + (dz / length) * drift,
+                    z: start.z + (dz * i) / steps - (dx / length) * drift,
+                });
+            }
+        }
+        addPoint(end);
+    }
+
     function addCornerArc({
         center,
         endAngle,
@@ -386,7 +418,7 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
         radius: number;
         startAngle: number;
     }) {
-        const segmentCount = 5;
+        const segmentCount = loose && radius === outerCornerRadius ? 2 : 5;
 
         if (radius <= 0) {
             return;
@@ -403,7 +435,7 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
     }
 
     addPoint({ x: minX + southEastCorner.radius, z: minZ });
-    addPoint({ x: maxX - northEastCorner.radius, z: minZ });
+    addSide({ x: maxX - northEastCorner.radius, z: minZ }, connections.e);
     addCornerArc({
         center:
             northEastCorner.kind === 'inner'
@@ -416,7 +448,7 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
         radius: northEastCorner.radius,
         startAngle: northEastCorner.kind === 'inner' ? Math.PI : -Math.PI / 2,
     });
-    addPoint({ x: maxX, z: maxZ - northWestCorner.radius });
+    addSide({ x: maxX, z: maxZ - northWestCorner.radius }, connections.n);
     addCornerArc({
         center:
             northWestCorner.kind === 'inner'
@@ -429,7 +461,7 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
         radius: northWestCorner.radius,
         startAngle: northWestCorner.kind === 'inner' ? -Math.PI / 2 : 0,
     });
-    addPoint({ x: minX + southWestCorner.radius, z: maxZ });
+    addSide({ x: minX + southWestCorner.radius, z: maxZ }, connections.w);
     addCornerArc({
         center:
             southWestCorner.kind === 'inner'
@@ -442,7 +474,7 @@ function getMulchPatchPerimeter(connections: MulchPatchConnections) {
         radius: southWestCorner.radius,
         startAngle: southWestCorner.kind === 'inner' ? 0 : Math.PI / 2,
     });
-    addPoint({ x: minX, z: minZ + southEastCorner.radius });
+    addSide({ x: minX, z: minZ + southEastCorner.radius }, connections.s);
     addCornerArc({
         center:
             southEastCorner.kind === 'inner'
@@ -797,6 +829,8 @@ function mulchPieceFitsPatch(
 }
 
 export type MulchPatchPieceLayout = {
+    /** Taper the layer underneath the outer pieces down into the soil. */
+    looseEdges?: boolean;
     /** The colour of the bed under the pieces, as albedo. */
     bedColor: ColorRepresentation;
     /**
@@ -949,6 +983,7 @@ export function createMulchPatchGeometry({
     /** Without a layout the patch is the plain bed, with no colour of its own. */
     layout?: MulchPatchPieceLayout;
 }) {
+    const loose = layout?.looseEdges === true;
     const topY = mulchPatchTopY;
     const bottomY = 0;
     const positions: number[] = [];
@@ -956,8 +991,10 @@ export function createMulchPatchGeometry({
     const boundsAttributes: number[] = [];
     const exposedEdgeAttributes: number[] = [];
     const innerCornerAttributes: number[] = [];
-    const { bounds, outerCornerRadius, perimeter } =
-        getMulchPatchPerimeter(connections);
+    const { bounds, outerCornerRadius, perimeter } = getMulchPatchPerimeter(
+        connections,
+        loose,
+    );
     const exposedEdges = [
         connections.n ? 0 : 1,
         connections.e ? 0 : 1,
@@ -1035,6 +1072,14 @@ export function createMulchPatchGeometry({
         }
     }
 
+    // The lip banks down to the soil. Its ends stay on the seam at ±0.5.
+    function foot(point: MulchPatchPoint) {
+        if (!loose) return point;
+        const flare = (v: number) =>
+            v * (1 + 0.78 * (connectedMulchPatchHalfSize - Math.abs(v)));
+        return { x: flare(point.x), z: flare(point.z) };
+    }
+
     for (const [index, current] of perimeter.entries()) {
         const next = perimeter[(index + 1) % perimeter.length];
         if (!next) {
@@ -1049,15 +1094,16 @@ export function createMulchPatchGeometry({
                 next,
             })
         ) {
-            addTriangle(current, topY, 1, next, topY, 1, next, bottomY, 1);
+            const nextFoot = foot(next);
+            addTriangle(current, topY, 1, next, topY, 1, nextFoot, bottomY, 1);
             addTriangle(
                 current,
                 topY,
                 1,
-                next,
+                nextFoot,
                 bottomY,
                 1,
-                current,
+                foot(current),
                 bottomY,
                 1,
             );
@@ -1086,8 +1132,27 @@ export function createMulchPatchGeometry({
             }
 
             const firstVertex = positions.length / 3;
-            positions.push(...laid.positions);
+
             for (let vertex = 0; vertex < laid.positions.length; vertex += 3) {
+                const x = laid.positions[vertex] ?? 0;
+                const y = laid.positions[vertex + 1] ?? 0;
+                const z = laid.positions[vertex + 2] ?? 0;
+                // Settle the feet into the soil first. Stalks and the
+                // crowns of chips slope less, keeping their thickness.
+                const reach = Math.max(
+                    connections.n ? 0 : x,
+                    connections.s ? 0 : -x,
+                    connections.w ? 0 : z,
+                    connections.e ? 0 : -z,
+                );
+                const fall = loose
+                    ? Math.min(
+                          1,
+                          Math.max(0, (reach - looseMulchHalfSize) / 0.11),
+                      )
+                    : 0;
+                const drop = y < topY ? y : 0.012;
+                positions.push(x, y - drop * fall, z);
                 // Pieces take no edge shade from the bed's shader.
                 edgeShades.push(0);
                 boundsAttributes.push(0, 0, 0, 0);
@@ -1168,6 +1233,7 @@ export function createMulchBlockPatchGeometry({
         connections: getMulchPatchConnectionsFromMask(mask),
         layout: {
             bedColor: mulchBedColors[blockName],
+            looseEdges: !pieceWallInset,
             overhang: pieceOverhang,
             pieces:
                 detail === 'reduced'

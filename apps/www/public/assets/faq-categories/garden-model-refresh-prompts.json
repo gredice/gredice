@@ -1,0 +1,14 @@
+{
+    "mode": "Built-in image_gen",
+    "processing": "Remove alpha below 4/255, trim empty margins, fit the generated artwork inside 480 × 480 and center on 512 × 512. Mask the new surface into the original soil only, preserving the original seedlings, timber and silhouette. Encode WebP at quality 90 and alpha quality 100.",
+    "assets": [
+        {
+            "file": "using-beds.webp",
+            "references": [
+                "apps/www/public/assets/faq-categories/using-beds.webp at c4615946f (edit target)",
+                "apps/www/public/assets/blocks/Raised_Bed.webp at c4615946f"
+            ],
+            "prompt": "Use case: precise-object-edit. Image 1 is the Gredice FAQ category using-beds icon, the edit target. Replace only the rough bumpy brown soil surface between the three green seedlings with a single smooth, flat, uninterrupted and evenly dark chocolate brown substrate. Image 2 is the updated in-game raised bed reference for the flat soil only. No clods, pebbles, spots, furrows or grooves. Keep a little soft contact shading where the three stems and inner wooden rails touch the soil. Preserve exactly the current square bed proportions, two honey-coloured timber rails on each face, all four posts, three seedlings, leaf shapes, leaf count, positions, elevated three-quarter camera, matte bevels, lighting, palette, composition, scale and margins from Image 1. No changes outside the brown soil. Keep the whole icon centered in a square, with real transparent alpha outside the artwork, no external shadow or ground, no added objects or text."
+        }
+    ]
+}

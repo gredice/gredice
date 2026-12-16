@@ -56,6 +56,8 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style  # noqa: E402
+import redesign_round2  # noqa: E402
+import redesign_stones  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 EXPORT_SCRIPT = Path(__file__).resolve().parents[1] / "export-game-assets.py"
@@ -586,6 +588,7 @@ def restyle_white_fence():
 
 
 WHITE_GATE_POST_DEPTH = 0.09
+WHITE_GATE_POST_WIDTH = 0.14
 WHITE_LEAF_PICKET = 0.17
 WHITE_LEAF_LIFT = 0.04
 
@@ -596,21 +599,18 @@ def restyle_white_fence_gate():
     posts = bpy.data.objects["WhiteFenceGate_Posts"]
     set_slots(posts, ["Material.WhitePaint"])
     bm = bmesh.new()
-    for side in (-1, 1):
-        picket(
-            bm, side * GATE_HALF_WIDTH, 0.0, True, 0, depth=WHITE_GATE_POST_DEPTH
-        )
+    # FenceGate places this post only at ends without a WhiteFence picket.
+    picket(bm, 0, 0, True, 0, width=WHITE_GATE_POST_WIDTH, depth=WHITE_GATE_POST_DEPTH)
     finish(posts, bm)
 
     leaf = bpy.data.objects["WhiteFenceGate_Leaf"]
     set_slots(leaf, ["Material.WhitePaint", "Material.WhiteFenceGate.Hardware"])
     bm = bmesh.new()
-    post_half = PICKET_WIDTH / 2
-    leaf_end = GATE_SPAN - post_half - GATE_LATCH_GAP
-    free = leaf_end - post_half
-    gap = (free - 3 * WHITE_LEAF_PICKET) / 4
-    for index in range(3):
-        x = post_half + gap * (index + 1) + WHITE_LEAF_PICKET * (index + 0.5)
+    # Keep the fence's quarter-tile pitch through the gate. The latch ends
+    # just short of the adjoining picket centred on the tile boundary.
+    leaf_end = GATE_HALF_WIDTH + 0.5 - PICKET_WIDTH / 2 - GATE_LATCH_GAP
+    for index in (-1, 0, 1):
+        x = GATE_HALF_WIDTH + index * PICKET_SPACING
         picket(
             bm,
             x,
@@ -776,16 +776,14 @@ def restyle_stone_fence_gate():
         rough_pillar(bm, side * GATE_HALF_WIDTH, 0.0, 0.0, (0, 1, 2))
     finish(posts, bm)
 
-    # The leaf keeps its slot order (mid, dark, large): the runtime draws one
-    # primitive per slot.
-    leaf = bpy.data.objects["StoneFenceGate_Leaf"]
-    leaf_slots = [STONE_SLOTS[1], STONE_SLOTS[2], STONE_SLOTS[0]]
-    set_slots(leaf, leaf_slots)
-    bm = bmesh.new()
-    leaf_end = GATE_SPAN - PILLAR / 2 - GATE_LATCH_GAP
-    # Slot indices into the leaf's own order: large=2, mid=0, dark=1.
-    rough_arm(bm, (1, 0), 0.0, leaf_end, 0.0, (2, 0, 1))
-    finish(leaf, bm)
+    # A plank gate in three primitives, as the runtime draws one per slot:
+    # boards, ledges (timber, from assets/timber-materials.json) and steel.
+    redesign_stones.build_stone_fence_gate_leaf(
+        bpy.data.objects["StoneFenceGate_Leaf"],
+        leaf_end=GATE_SPAN - PILLAR / 2 - GATE_LATCH_GAP,
+        post_half=PILLAR / 2,
+    )
+    paint("Material.FenceGate.Hardware", "steel")
 
 
 # ------------------------------------------------------ polished stone fence
@@ -1307,11 +1305,14 @@ COMPOSTER_BOARD_GAP = 0.016
 
 
 def restyle_composter():
+    import touchup_garden
+
     obj = bpy.data.objects["Composter"]
     paint_albedo("Material.Dirt", *BED_SOIL_ALBEDO)
     # The runtime draws primitive one as soil and two as planks.
     set_slots(obj, ["Material.Dirt", "Material.Planks"])
-    bm = bmesh.new()
+    model = touchup_garden.Model()
+    bm = model.bm
     post_centre = COMPOSTER_HALF - COMPOSTER_POST / 2
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -1338,11 +1339,7 @@ def restyle_composter():
                 low[1 - axis] = -reach
                 high[1 - axis] = reach
                 rbox(bm, low, high, 1, 0.03, sharp=("-z",) if level == 0 else ())
-    # One soft mound of compost instead of loose cubes.
-    mound = party_style.add_blob(
-        bm, (0.0, 0.0, 0.3), (0.3, 0.3, 0.27), subdivisions=3, bump=0.05, seed=2.3, floor=0.0
-    )
-    party_style.assign(mound, 0)
+    touchup_garden.compost(model, BED_SOIL_ALBEDO[0])
     finish(obj, bm)
 
 
@@ -1352,9 +1349,6 @@ WELL_STONE_OUTER = 0.44
 WELL_COURSE = 0.22
 WELL_STONES_PER_COURSE = 7
 WELL_STONE_GAP = 0.012
-WELL_ROOF_BOARDS = 3
-WELL_ROOF_GAP = 0.016
-WELL_ROOF_THICKNESS = 0.07
 
 
 def well_stone_ring():
@@ -1390,46 +1384,6 @@ def well_stone_ring():
         finish(obj, meshes[obj.name])
 
 
-def well_roof_boards(bm):
-    """Merges the narrow roof planks into a few wide boards per side."""
-    planks = []
-    for faces in split_components(list(bm.faces)):
-        bounds = oriented_bounds(faces)
-        if not is_box(faces, bounds):
-            continue
-        ordered = sorted(bounds[2])
-        if abs(ordered[1] - 0.105) < 0.01 and ordered[2] > 0.5:
-            planks.append((faces, bounds))
-    sides = {}
-    for faces, bounds in planks:
-        sides.setdefault(bounds[1].x > 0, []).append(bounds)
-        bmesh.ops.delete(bm, geom=faces_verts(faces), context="VERTS")
-    for items in sides.values():
-        axes, centre, size = items[0]
-        width_axis = max(range(3), key=lambda index: abs(axes[index].y))
-        thick_axis = min(range(3), key=lambda index: size[index])
-        long_axis = 3 - width_axis - thick_axis
-        ys = [item[1].y for item in items]
-        low = min(ys) - size[width_axis] / 2
-        high = max(ys) + size[width_axis] / 2
-        width = (high - low - (WELL_ROOF_BOARDS - 1) * WELL_ROOF_GAP) / WELL_ROOF_BOARDS
-        for board in range(WELL_ROOF_BOARDS):
-            board_centre = centre.copy()
-            board_centre.y = low + width / 2 + board * (width + WELL_ROOF_GAP)
-            board_size = list(size)
-            board_size[width_axis] = width
-            board_size[thick_axis] = WELL_ROOF_THICKNESS
-            board_size[long_axis] += 0.03
-            faces = rbox(
-                bm,
-                [-value / 2 for value in board_size],
-                [value / 2 for value in board_size],
-                0,
-                0.0,
-            )
-            transform(bm, faces, frame_matrix(axes, board_centre))
-
-
 def restyle_water_well():
     paint("Material.Stone", "stone_mid")
     paint("Material.Stone.001", "stone_light")
@@ -1438,41 +1392,9 @@ def restyle_water_well():
     paint("Material.Water", "water")
     well_stone_ring()
 
-    frame = pristine(bpy.data.objects["WaterWell_Wood_Frame"])
-    bm = bmesh.new()
-    bm.from_mesh(frame.data)
-    well_roof_boards(bm)
-
-    def frame_rule(size, centre, axes):
-        # Roof boards are already sized; posts, beams, braces and the ridge
-        # grow by half.
-        if sorted(size)[1] > 0.2:
-            return size
-        return [value * 1.5 if value < 0.09 else value for value in size]
-
-    def frame_segments(size):
-        return 2 if min(size) > 0.1 or sorted(size)[1] > 0.2 else 1
-
-    bm, others = rebuild_parts(frame, rule=frame_rule, segments=frame_segments, bm=bm)
-    for faces in others:
-        round_sharp_edges(bm, faces, 0.012)
-    finish(frame, bm)
-
-    rope = pristine(bpy.data.objects["WaterWell_Rope"])
-    bm = bmesh.new()
-    bm.from_mesh(rope.data)
-    for faces in split_components(list(bm.faces)):
-        span = aabb_size(faces)
-        if span[2] > 0.2:
-            # The hanging rope: thicker around its vertical axis.
-            factor = 0.034 / span[0]
-            scale_part(faces, (factor, factor, 1.0))
-        else:
-            # The coil on the axle: wider along the axle.
-            scale_part(faces, (0.055 / span[0], 1.0, 1.0))
-        for face in faces:
-            face.smooth = True
-    finish(rope, bm)
+    redesign_round2.build_water_well(
+        bpy.data.objects["WaterWell_Wood_Frame"], bpy.data.objects["WaterWell_Rope"]
+    )
 
     # The water is a thin flat disc: flat shading keeps its top facing up,
     # where smooth shading would tilt it toward the rim.
@@ -1810,96 +1732,16 @@ def restyle_moon_rain_barrel():
 
 
 # -------------------------------------------------------- hazel light arch
-# Structural timber is at least 0.12 thick (GAME_ART.md); the posts were 0.1.
-HAZEL_POLE_WIDTH = 0.12
-
-
-def tube_axis(faces):
-    """Centre, unit axis and half length of a round pole part."""
-    verts = faces_verts(faces)
-    centre = sum((vert.co for vert in verts), Vector()) / len(verts)
-    size = aabb_size(faces)
-    axis = Vector((0.0, 0.0, 0.0))
-    axis[max(range(3), key=lambda index: size[index])] = 1.0
-    # Power iteration on the spread of the vertices finds the long axis.
-    for _ in range(32):
-        spread = Vector((0.0, 0.0, 0.0))
-        for vert in verts:
-            offset = vert.co - centre
-            spread += offset * offset.dot(axis)
-        axis = spread.normalized()
-    half = max(abs((vert.co - centre).dot(axis)) for vert in verts)
-    return centre, axis, half
-
-
-def distance_to_axis(point, tube):
-    centre, axis, half = tube
-    offset = point - centre
-    along = max(-half, min(half, offset.dot(axis)))
-    return (offset - axis * along).length
-
-
-def grow_about_axis(verts, tube, factor):
-    centre, axis, _ = tube
-    for vert in verts:
-        offset = vert.co - centre
-        along = axis * offset.dot(axis)
-        vert.co = centre + along + (offset - along) * factor
-
-
 def restyle_hazel_light_arch():
     paint("Material.HazelLightArch.Terracotta", "terracotta")
-    paint("Material.HazelLightArch.DarkCord", "rope")
     # Bulbs are drawn with their own emissive material at runtime.
     party_style.set_surface(material("Material.HazelLightArch.Glow"), 0.3)
-
-    # Every round pole grows by the same factor about its own axis, so the
-    # posts reach the 0.12 timber minimum and the beams and braces keep their
-    # proportion. The cord bindings around them grow with them. The whole
-    # frame then narrows and lowers slightly so the posts' outer faces and
-    # the top of the beam stay where they were.
-    poles = pristine(bpy.data.objects["HazelLightArch_Poles"])
-    bm = bmesh.new()
-    bm.from_mesh(poles.data)
-    pole_parts = split_components(list(bm.faces))
-    reach = max(abs(vert.co.y) for vert in bm.verts)
-    top = max(vert.co.z for vert in bm.verts)
-    factor = HAZEL_POLE_WIDTH / max(aabb_size(faces)[0] for faces in pole_parts)
-    tubes = [tube_axis(faces) for faces in pole_parts]
-    for faces, tube in zip(pole_parts, tubes):
-        grow_about_axis(faces_verts(faces), tube, factor)
-    narrow = reach / max(abs(vert.co.y) for vert in bm.verts)
-    lower = top / max(vert.co.z for vert in bm.verts)
-    for vert in bm.verts:
-        vert.co.y *= narrow
-        vert.co.z *= lower
-    for faces in pole_parts:
-        round_sharp_edges(bm, faces, 0.014, angle=70)
-    finish(poles, bm)
-
-    # Cords and the shade rims grow to the 0.03 minimum.
-    for name, target, follow_poles in (
-        ("HazelLightArch_Cords", 0.03, True),
-        ("HazelLightArch_TerracottaShades", 0.03, False),
-        ("HazelLightArch_Bulbs", 0.0, False),
-    ):
-        obj = pristine(bpy.data.objects[name])
-        bm = bmesh.new()
-        bm.from_mesh(obj.data)
-        for faces in split_components(list(bm.faces)):
-            if follow_poles:
-                verts = faces_verts(faces)
-                centre = sum((vert.co for vert in verts), Vector()) / len(verts)
-                nearest = min(tubes, key=lambda tube: distance_to_axis(centre, tube))
-                grow_about_axis(verts, nearest, factor)
-                for vert in verts:
-                    vert.co.y *= narrow
-                    vert.co.z *= lower
-            if target:
-                faces = inflate(bm, faces, target)
-            for face in faces:
-                face.smooth = True
-        finish(obj, bm)
+    redesign_round2.build_hazel_light_arch(
+        *(
+            bpy.data.objects[f"HazelLightArch_{part}"]
+            for part in ("Poles", "TerracottaShades", "Cords", "Bulbs")
+        )
+    )
 
 
 RESTYLERS = {

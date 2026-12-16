@@ -178,10 +178,10 @@ describe('Woodland arrangement release', () => {
             assert.equal(
                 triangles,
                 asset === 'WoodlandAcorns'
-                    ? 2400
+                    ? 1392
                     : asset === 'WoodlandConkers'
-                      ? 1936
-                      : 2852,
+                      ? 1548
+                      : 3348,
             );
             assert.ok(bytes.length < 250_000);
             for (const material of document.materials) {

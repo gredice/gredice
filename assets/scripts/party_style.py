@@ -548,8 +548,17 @@ def apply_timber_palette(asset, check_only=False):
             "Metallic": (0.0,),
             "Roughness": (roughness,),
         }
+        # On the stool the bench pegs tint the shared plank, on the water
+        # well its boards and end grain do, on the hazel arch each rod.
+        # Update the constant of the multiply node without disconnecting
+        # its Color layer.
+        tint = None
+        if asset in ("Stool", "WaterWell", "HazelLightArch") and inputs["Base Color"].is_linked:
+            source = inputs["Base Color"].links[0].from_node
+            if source.name == f"{asset} timber":
+                tint = source
         for key, values in expected.items():
-            socket = inputs[key]
+            socket = tint.inputs[6] if tint and key == "Base Color" else inputs[key]
             value = socket.default_value
             actual = (value,) if len(values) == 1 else value
             if socket.is_linked or any(
@@ -557,7 +566,11 @@ def apply_timber_palette(asset, check_only=False):
             ):
                 drift.append(name)
                 if not check_only:
-                    set_flat_colour(material, albedo, roughness)
+                    if tint:
+                        tint.inputs[6].default_value = (*albedo, 1.0)
+                        set_surface(material, roughness)
+                    else:
+                        set_flat_colour(material, albedo, roughness)
                     material.diffuse_color = (*albedo, 1.0)
                     material.roughness = roughness
                     material.metallic = 0.0

@@ -87,6 +87,8 @@ type GroundPatchPreset = {
 export const groundSurfaceColors = {
     /** Warm, pale sand. */
     sand: '#968353',
+    /** The bed_soil role, #8f5530 on a sunlit face. */
+    raisedBedSoil: '#583928',
     /** The winter snow role: clean blue-white, never pure white. */
     snow: seasonalRoles.snow.albedo,
     /** Warm wet earth with a moss tint (#b98025 on a sunlit top face). */
@@ -127,11 +129,14 @@ const groundPatchPresets = {
         mode: 2,
         roughness: 0.8,
     },
+    // One even substrate, without lighter or darker patches.
     raisedBedSoil: {
-        darkColor: '#4f2c16',
-        darkStrength: 0.26,
-        lightColor: '#7f5130',
-        lightStrength: 0.26,
+        baseColor: groundSurfaceColors.raisedBedSoil,
+        roughness: 0.85,
+        darkColor: groundSurfaceColors.raisedBedSoil,
+        darkStrength: 0,
+        lightColor: groundSurfaceColors.raisedBedSoil,
+        lightStrength: 0,
         mode: 3,
     },
     snow: {
@@ -344,34 +349,8 @@ vec2 groundPatchMasks(vec3 worldPosition) {
         return vec2(lightMask, darkMask);
     }
 
-    if (uGroundPatchMode < 3.5) {
-        vec2 flow = vec2(
-            groundPatchFbm(p * vec3(1.1, 0.16, 1.3) + vec3(2.2, 0.0, 6.4)),
-            groundPatchFbm(p * vec3(1.24, 0.16, 1.04) + vec3(8.1, 3.0, 1.7))
-        ) - 0.5;
-        vec3 soilP = p + vec3(flow.x * 0.22, 0.0, flow.y * 0.22);
-        float warmGranules = groundPatchFbm(
-            soilP * vec3(8.0, 2.0, 8.0) + vec3(4.6, 1.3, 9.2)
-        );
-        float paleDust = groundPatchFbm(
-            soilP * vec3(16.0, 3.0, 16.0) + vec3(1.8, 5.6, 2.7)
-        );
-        float darkGrain = groundPatchFbm(
-            soilP * vec3(11.0, 2.5, 11.0) + vec3(7.8, 3.3, 5.1)
-        );
-        float dryClods = groundPatchFbm(
-            soilP * vec3(3.4, 0.9, 3.4) + vec3(6.0, 0.0, 12.0)
-        );
-        float lightMask =
-            smoothstep(0.58, 0.86, warmGranules) * 0.44 +
-            smoothstep(0.72, 0.96, paleDust) * 0.36;
-        float darkMask =
-            smoothstep(0.46, 0.76, dryClods) * 0.28 +
-            smoothstep(0.66, 0.9, darkGrain) * 0.3;
-        darkMask *= 1.0 - lightMask * 0.36;
-
-        return vec2(clamp(lightMask, 0.0, 1.0), clamp(darkMask, 0.0, 1.0));
-    }
+    // Raised-bed soil is even.
+    if (uGroundPatchMode < 3.5) return vec2(0.0);
 
     vec2 snowFlow = vec2(
         groundPatchFbm(p * vec3(0.54, 0.14, 0.62) + vec3(6.4, 2.0, 11.3)),

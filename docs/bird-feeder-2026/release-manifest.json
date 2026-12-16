@@ -4,19 +4,19 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/BirdFeeder.blend",
-    "bytes": 115656,
-    "sha256": "b01bc11c007a826abd53642dc5113372acb4a6eaa96b239852dad7bfe5b65928"
+    "bytes": 112428,
+    "sha256": "16ad60378a085ebfd1ad48b2e73c4b9ffe7a866b3fc2ad72316cc7a33ace4200"
   },
   "models": [
     {
       "name": "BirdFeeder",
       "path": "apps/garden/public/assets/models/BirdFeeder.glb",
-      "bytes": 46864,
-      "sha256": "367351b404d38f5f46d2a5c92ccd8336c944ee8ec25ba83d71fb891c6601018b",
-      "url": "https://vrt.gredice.com/assets/models/BirdFeeder.glb?v=367351b404d3",
-      "triangles": 1828,
+      "bytes": 42776,
+      "sha256": "6ed371ee77a899126e920210756320c8beae845d993361a4496cc33d7d2ca266",
+      "url": "https://vrt.gredice.com/assets/models/BirdFeeder.glb?v=6ed371ee77a8",
+      "triangles": 1332,
       "trianglesByMesh": {
-        "BirdFeeder_Arrangement": 1828
+        "BirdFeeder_Arrangement": 1332
       },
       "meshCount": 1,
       "materialCount": 1
@@ -49,53 +49,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/BirdFeeder.webp",
-          "bytes": 13204,
-          "sha256": "411d7e1fcd9115b8934e8f80dbc5467a3b6fa7dfd7970dac2c6f224071b8f096"
+          "bytes": 15630,
+          "sha256": "1c7fbce059cd06574659ff50286c688fee5dd5977a1dfe4694adff60c5a67406"
         },
         {
           "path": "apps/www/public/assets/blocks/BirdFeeder_1.webp",
-          "bytes": 13204,
-          "sha256": "411d7e1fcd9115b8934e8f80dbc5467a3b6fa7dfd7970dac2c6f224071b8f096"
+          "bytes": 15630,
+          "sha256": "1c7fbce059cd06574659ff50286c688fee5dd5977a1dfe4694adff60c5a67406"
         },
         {
           "path": "apps/www/public/assets/blocks/BirdFeeder_2.webp",
-          "bytes": 13278,
-          "sha256": "54bebc99541122e326d037c90724824dabf76a664b62d43cab37f47bd19600e6"
+          "bytes": 15686,
+          "sha256": "819bef0fe98f5131d91e7ea2efaf5059e36eea47d4a944ce22d9537cfb5c88ca"
         },
         {
           "path": "apps/www/public/assets/blocks/BirdFeeder_3.webp",
-          "bytes": 13194,
-          "sha256": "c8e19719cc3f72332f21dc0353fc22969ff8b028a931c73d5de7598a7f03be93"
+          "bytes": 15816,
+          "sha256": "30b1381aec1f50d03d49b58149289225ffb1a5fdc63e666d8f0bbe2dd8ab47e6"
         },
         {
           "path": "apps/www/public/assets/blocks/BirdFeeder_4.webp",
-          "bytes": 13298,
-          "sha256": "9f78af47b127313203355d2169019a8ace4923e42af3151f25201d5834e61d02"
+          "bytes": 15572,
+          "sha256": "3e8305109c9011878b1ecf9e65c061aa13e0686d0d0b7396ce023fdcba4ad3e1"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/BirdFeeder.webp",
-          "bytes": 6638,
-          "sha256": "366721ef21adc2130a2eb96304a15e701986159384906e3d43064c573917e5d8"
+          "bytes": 8412,
+          "sha256": "c1d6908310f71061f4b1904814af073c6c4e3f12c9cb2b29348945a43e05143f"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/BirdFeeder_1.webp",
-          "bytes": 6638,
-          "sha256": "366721ef21adc2130a2eb96304a15e701986159384906e3d43064c573917e5d8"
+          "bytes": 8412,
+          "sha256": "c1d6908310f71061f4b1904814af073c6c4e3f12c9cb2b29348945a43e05143f"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/BirdFeeder_2.webp",
-          "bytes": 6312,
-          "sha256": "d9ec48aea108511e5925ef54330591d44f463625a06d430f3f2116faeb0e9d05"
+          "bytes": 7334,
+          "sha256": "6e982cca187f3cda5f5f23fbee858d251788c17ad8348d68110d88dffd4d15d0"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/BirdFeeder_3.webp",
-          "bytes": 6298,
-          "sha256": "299b156e984d018a10c5bf6d88d3d5ecaa50394bb986e687b6260f59faedc56c"
+          "bytes": 7546,
+          "sha256": "961957b4789b1a6b38e50bcbdc749374adef7904908dd9e32f3166c18afb5517"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/BirdFeeder_4.webp",
-          "bytes": 6302,
-          "sha256": "13bddec1a38ab276a709bce84436698b5493f8199080d9bbe5ff57760aecedb5"
+          "bytes": 7554,
+          "sha256": "f9e48e3552768a4f63be571d7eabe32eebd1bd891f46b46a360c0699b7ee9e84"
         }
       ]
     }

@@ -1,0 +1,14 @@
+{
+    "mode": "Built-in image_gen",
+    "processing": "Clear pixels below 4/255 alpha and trim the transparent margin. Fit the generated artwork inside 320 × 320 with 8 px of outer padding, then mask only the opening into the original icon to preserve the arrow and woodwork. Keep the original alpha channel. Encode the 336 × 336 WebP with cwebp -q 90 -alpha_q 100.",
+    "assets": [
+        {
+            "file": "block-recycle.webp",
+            "references": [
+                "apps/garden/public/assets/hud/block-recycle.webp at c4615946f (edit target)",
+                "apps/www/public/assets/blocks/Composter.webp at c4615946f"
+            ],
+            "prompt": "Use case: precise-object-edit. Image 1 is the Gredice garden HUD Recycle icon to edit. Image 2 is the current Composter game model. Change ONLY the dark compost visible in the small opening of the crate in Image 1. Nestle a tiny red-and-cream apple core with a short brown stem and a leaf, orange peel, one small broken eggshell and a green leaf into the existing soft brown clods, based on Image 2. Make them simple rounded matte toy shapes that read clearly at icon size. Keep them below the crate rim, completely within the opening. Leave some dark compost visible. Do not cover the arrow or the rails. Preserve the exact large C-shaped green arrow, its single arrowhead pointing down into the crate, blunt tail, positions, proportions, three honey timber slats, corner posts, original camera angle and all the lighting and shading from Image 1. Change nothing outside the compost. Keep the existing square framing, margins, silhouette, style, palette, and a real transparent background. No additional arrows, no writing or letters, no external shadow or other objects."
+        }
+    ]
+}

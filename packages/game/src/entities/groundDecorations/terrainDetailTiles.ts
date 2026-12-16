@@ -22,9 +22,13 @@ const surfaces = {
     swampDirt: 'swamp',
     swampWater: 'swamp',
     sand: 'sand',
+    // Both use the wind-swept surface marks switch. The magic snowfall
+    // and sled tracks supply their own cover and stay clear.
+    snow: 'sand',
     dirt: 'soil',
     dryDirt: 'soil',
     stone: 'stone',
+    polishedStone: 'stone',
     gravel: 'stone',
 } as const;
 
@@ -62,15 +66,16 @@ export function terrainDetailChunks(
         const { x, z } = stack.position;
         const id = key(x, z);
         const block = stack.blocks.at(-1);
+        // Raised-bed soil is one even substrate. Keep the ground below both
+        // halves of the bed clear.
         for (const item of stack.blocks) {
             if (item.name !== 'Raised_Bed') continue;
             for (const { offset } of getRaisedBedFootprintSegments(
                 item.rotation,
-            )) {
+            ))
                 beds.add(
                     key(x + Math.round(offset.x), z + Math.round(offset.z)),
                 );
-            }
         }
         // Leave the entire footprint clear under props, mulch and moving stacks.
         if (
@@ -105,7 +110,12 @@ export function terrainDetailChunks(
             if (shape.shape === 'stairs' || shape.shape === 'stairsCorner')
                 continue;
             const name = shape.surface;
-            if (name === 'grass' || name === 'polishedStone' || name === 'snow')
+            if (
+                name === 'grass' ||
+                (name === 'snow' &&
+                    (!block.name.startsWith('Block_Snow') ||
+                        block.name === 'Block_Snow_Falling'))
+            )
                 continue;
             surface = name;
             if (!settings[surfaces[surface]]) continue;

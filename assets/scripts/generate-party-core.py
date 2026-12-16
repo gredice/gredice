@@ -27,6 +27,8 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style  # noqa: E402
+import redesign_homes  # noqa: E402
+import redesign_stones  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 TEXTURES_DIR = Path(__file__).resolve().parents[1] / "game-textures"
@@ -80,9 +82,10 @@ MATERIAL_ROLES = {
         "Material.BushBranches": "branch",
     },
     "BirdHouse.blend": {},
-    "StoneSmall.blend": {"Material.Stone": "stone"},
-    "StoneMedium.blend": {"Material.Stone.001": "stone"},
-    "StoneLarge.blend": {"Material.Stone.002": "stone"},
+    # The stones carry vertex colours: redesign_stones.py sets their material.
+    "StoneSmall.blend": {},
+    "StoneMedium.blend": {},
+    "StoneLarge.blend": {},
     "Fence.blend": {},
 }
 
@@ -857,36 +860,6 @@ def restyle_bush():
     twigs.modifiers.clear()
 
 
-# ------------------------------------------------------------------- stones
-def restyle_stone(object_name, seed):
-    obj = bpy.data.objects[object_name]
-    scale = obj.scale
-    # Keep the footprint and height the model already had.
-    half_x, half_y, height = (
-        obj.dimensions.x / 2,
-        obj.dimensions.y / 2,
-        obj.dimensions.z,
-    )
-    bm = bmesh.new()
-    faces = add_blob(
-        bm,
-        (0.0, 0.0, height * 0.42),
-        (half_x, half_y, height * 0.6),
-        bump=0.09,
-        seed=seed,
-        floor=0.0,
-    )
-    assign(faces, 0)
-    bmesh.ops.transform(
-        bm,
-        matrix=Matrix.Diagonal((1 / scale.x, 1 / scale.y, 1 / scale.z, 1.0)),
-        verts=bm.verts,
-    )
-    replace_mesh(obj, bm)
-    # A pebble has no flat faces to protect.
-    obj.modifiers.clear()
-
-
 # -------------------------------------------------------------------- fence
 FENCE_POST = 0.18
 FENCE_HEIGHT = 0.55
@@ -996,12 +969,10 @@ def restyle_fence():
 
 # ---------------------------------------------------------------- bird house
 # Bevel width per part, in metres. Thin parts get a smaller bevel.
+# redesign_homes.py builds the roof, the cabin and the supports rounded.
 BIRDHOUSE_BEVELS = {
-    "Birdhouse_Angled_Supports": 0.012,
-    "Birdhouse_Cabin_Walls": 0.022,
     "Birdhouse_Center_Post": 0.02,
     "Birdhouse_Ridge_Cap": 0.012,
-    "Birdhouse_Roof_Panels": 0.016,
     "Birdhouse_Upper_Platform": 0.02,
 }
 # Width of the centre post, in metres. The original is 0.075.
@@ -1055,6 +1026,7 @@ def restyle_birdhouse():
     roof.diffuse_color = roof_red
     roof.roughness = BIRDHOUSE_ROOF_ROUGHNESS
     roof.metallic = 0.0
+    redesign_homes.build_bird_house()
 
     for name, width in BIRDHOUSE_BEVELS.items():
         obj = bpy.data.objects[name]
@@ -1079,9 +1051,9 @@ RESTYLERS = {
     "Fence.blend": restyle_fence,
     "RaisedBed.blend": restyle_raised_bed,
     "Tree.blend": restyle_tree,
-    "StoneSmall.blend": lambda: restyle_stone("Stone Small", 1.3),
-    "StoneMedium.blend": lambda: restyle_stone("Stone Medium", 4.1),
-    "StoneLarge.blend": lambda: restyle_stone("Stone Large", 7.7),
+    "StoneSmall.blend": lambda: redesign_stones.build_garden_stone(bpy.data.objects["Stone Small"]),
+    "StoneMedium.blend": lambda: redesign_stones.build_garden_stone(bpy.data.objects["Stone Medium"]),
+    "StoneLarge.blend": lambda: redesign_stones.build_garden_stone(bpy.data.objects["Stone Large"]),
 }
 
 

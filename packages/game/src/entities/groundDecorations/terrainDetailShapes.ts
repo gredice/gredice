@@ -29,6 +29,8 @@ export function detailShapes(
     gardenId: number,
     density: number,
 ) {
+    // Snow and polished slabs share the marks batch without solid instances.
+    if (tile.surface === 'snow' || tile.surface === 'polishedStone') return [];
     const rng = new SeededRNG(`surface:${gardenId}:${tile.x}:${tile.z}`);
     const random = () => rng.nextFloat();
     const pick = (colors: string[]) =>
@@ -74,11 +76,12 @@ export function detailShapes(
         palette: string[],
         size: number,
         n: number,
+        scatter = 0.11,
     ) {
         for (let i = 0; i < n; i++) {
             const angle = random() * tau;
             const r = (0.45 + random() * 0.65) * size;
-            const off = random() * 0.11;
+            const off = random() * scatter;
             shape(
                 x + Math.cos(angle) * off,
                 0.004,
@@ -119,7 +122,7 @@ export function detailShapes(
     }
     if (surface === 'swampWater') {
         // Keep open water between small rafts. Pink blooms are occasional.
-        if (random() > (edges ? 0.6 : 0.14)) return parts;
+        if (random() > (edges ? 0.36 : 0.085)) return parts;
         const a = random() * tau;
         const x = 0.115 * Math.sin(a),
             z = 0.115 * Math.cos(a);
@@ -153,10 +156,12 @@ export function detailShapes(
             shape(x, 0.063, z, 0.034, 0.03, 0.034, '#f1a925');
         }
     } else if (surface === 'swampDirt') {
+        // About half the inland tiles stay open mud. Shores keep more clumps.
+        if (random() > (shore ? 0.75 : 0.46)) return parts;
         const { x, z } = edge(shore || edges, shore ? 0.24 : 0.19);
-        cluster(x, z, moss, 0.123, full ? 6 : 3);
+        cluster(x, z, moss, 0.123, full ? 4 : 2);
         if (shore || random() < 0.59) {
-            fan(x, z, 0.79 + random() * 0.45, reeds, full ? 9 : 5);
+            fan(x, z, 0.79 + random() * 0.45, reeds, full ? 7 : 3);
             if (shore ? random() < 0.83 : random() < 0.25) {
                 const stems = full && random() < 0.55 ? 2 : 1;
                 for (let i = 0; i < stems; i++) {
@@ -174,15 +179,6 @@ export function detailShapes(
                     );
                 }
             }
-        }
-        if (full) {
-            const p = edge(edges, 0.26);
-            if (Math.hypot(p.x - x, p.z - z) < 0.34) {
-                p.x = -x;
-                p.z = -z;
-            }
-            cluster(p.x, p.z, moss, 0.095, 5);
-            if (shore || random() < 0.56) fan(p.x, p.z, 0.72, reeds, 7);
         }
     } else if (surface === 'sand') {
         const dryEdge = edges & ~shore;
@@ -209,8 +205,8 @@ export function detailShapes(
             }
         }
     } else if (surface === 'stone') {
-        // Seams in the stone mesh run along the two centre axes.
-        if (random() < 0.94) {
+        // Keep moss on about one in three tiles, along a centre seam.
+        if (random() < 0.31) {
             const a = (random() - 0.5) * 0.56;
             const [x, z] = random() < 0.5 ? [a, 0] : [0, a];
             cluster(x, z, moss, 0.096, full ? 6 : 3);

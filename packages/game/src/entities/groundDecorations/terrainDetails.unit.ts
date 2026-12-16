@@ -32,7 +32,7 @@ function tiles(stacks: Stack[], settings = all) {
     ].flat();
 }
 
-test('each switch adds only its own exposed surfaces, with clean stairs, paving, snow and ice', () => {
+test('sand controls snow, stone controls slabs and stairs, ice and sled tracks stay clear', () => {
     const columns = [
         'Block_Swamp_Ground',
         'Block_Swamp_Water',
@@ -45,6 +45,9 @@ test('each switch adds only its own exposed surfaces, with clean stairs, paving,
         'Block_Stone_Stairs',
         'Block_Polished_Stone',
         'Block_Snow',
+        'Block_Snow_Falling',
+        'WinterSledTrack',
+        'Block_Polished_Stone_Stairs',
         'Block_Ice',
         'Block_Grass',
     ].map((name, x) => stack(x, 0, name));
@@ -59,7 +62,14 @@ test('each switch adds only its own exposed surfaces, with clean stairs, paving,
             'dryDirt',
             'stone',
             'gravel',
+            'polishedStone',
+            'snow',
         ],
+    );
+    assert.equal(baseline.find((t) => t.surface === 'snow')?.feature, 'sand');
+    assert.equal(
+        baseline.find((t) => t.surface === 'polishedStone')?.feature,
+        'stone',
     );
     for (const key of ['swamp', 'sand', 'soil', 'stone', 'meadow'] as const) {
         assert.deepEqual(
@@ -69,7 +79,7 @@ test('each switch adds only its own exposed surfaces, with clean stairs, paving,
     }
 });
 
-test('excludes props, both raised bed tiles, covered earth, local snow and lifted blocks', () => {
+test('excludes props, ground below both bed halves, covered earth, local snow and lifted blocks', () => {
     const stacks = [
         stack(0, 0, 'Block_Stone', 'Bush'),
         stack(1, 0, 'Block_Sand', 'Raised_Bed'),
@@ -84,18 +94,66 @@ test('excludes props, both raised bed tiles, covered earth, local snow and lifte
         blocks,
         all,
         [{ x: 4, z: 0, halfDepth: 0.5, halfWidth: 0.5 }],
-        new Set(['5:0:0']),
+        new Set(['5:0:0', '1:0:1']),
     );
     assert.equal(chunks.size, 0);
     assert.deepEqual(
-        tiles(stacks).map((t) => t.x),
-        [4, 5],
+        tiles(stacks)
+            .map((t) => t.surface)
+            .sort(),
+        ['dryDirt', 'gravel'],
     );
     assert.equal(
         terrainDetailChunks([stacks[6]], blocks, all, [], new Set(['5:0:0']))
             .size,
         0,
     );
+});
+
+test('raised-bed soil stays even, without marks or clods, and masks the ground below both halves', () => {
+    for (const rotation of [0, 1, 2, 3]) {
+        const bed = stack(7, 7, 'Block_Ground', 'Block_Sand', 'Raised_Bed');
+        bed.blocks[2].rotation = rotation;
+        const vertical = rotation % 2 === 1;
+        const other = stack(vertical ? 8 : 7, vertical ? 7 : 8, 'Block_Sand');
+        assert.deepEqual(tiles([bed, other]), []);
+    }
+});
+
+test('stone moss picks the same sparse seams at each density and skips polished slabs', () => {
+    const [stone, polished] = tiles([
+        stack(0, 0, 'Block_Stone'),
+        stack(1, 0, 'Block_Polished_Stone'),
+    ]);
+    let covered = 0;
+    for (let x = 0; x < 512; x++) {
+        const tile = { ...stone, x };
+        const full = detailShapes(tile, 99991, 1);
+        const reduced = detailShapes(tile, 99991, 0.5);
+        if (full.length) covered++;
+        assert.deepEqual(reduced, full.slice(0, 3));
+        assert.deepEqual(detailShapes({ ...polished, x }, 99991, 1), []);
+    }
+    assert.ok(covered > 512 * 0.25 && covered < 512 * 0.37);
+});
+
+test('swamp leaves open mud and water while retaining cattails, pad pairs and occasional blooms', () => {
+    const [mud, water] = tiles([
+        stack(0, 0, 'Block_Swamp_Ground'),
+        stack(1, 0, 'Block_Swamp_Water'),
+    ]);
+    const sample = Array.from({ length: 256 }, (_, i) => i);
+    const land = sample.flatMap((x) => detailShapes({ ...mud, x }, 99991, 1));
+    const pond = sample.map((x) => detailShapes({ ...water, x }, 99991, 1));
+    assert.ok(land.length / sample.length < 20);
+    assert.ok(land.some((part) => part.height > 0.18 && !part.tilt));
+    const rafts = pond.filter((parts) => parts.length > 0);
+    assert.ok(
+        rafts.length > 0.25 * sample.length &&
+            rafts.length < 0.45 * sample.length,
+    );
+    assert.ok(rafts.some((parts) => parts.length === 2));
+    assert.ok(rafts.some((parts) => parts.length > 2));
 });
 
 test('a waterline crosses chunk boundaries, respects elevation and survives unrelated switches', () => {
@@ -127,13 +185,18 @@ test('marks use two conforming triangles per tile even on rotated corners and st
         stack(0, 0, 'Block_Ground', 'Block_Sand_Angle'),
         stack(1, 0, 'Block_Dry_Ground_Reverse_Corner'),
         stack(2, 0, 'Block_Ground_Corner'),
+        stack(3, 0, 'Block_Snow_Reverse_Corner'),
+        stack(4, 0, 'Block_Snow_Corner'),
+        stack(5, 0, 'Block_Polished_Stone_Angle'),
     ];
     for (const rotation of [0, 1, 2, 3]) {
         for (const s of stacks) for (const b of s.blocks) b.rotation = rotation;
         const batch = tiles(stacks);
         const geo = createMarkGeometry(batch);
         assert.ok(geo);
-        assert.equal(geo.index?.count, 18);
+        assert.equal(geo.index?.count, stacks.length * 6);
+        for (const tile of batch.slice(3))
+            assert.deepEqual(detailShapes(tile, 99991, 1), []);
         const position = geo.getAttribute('position');
         for (const [i, tile] of batch.entries()) {
             for (let v = i * 4; v < i * 4 + 4; v++) {

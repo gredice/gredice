@@ -23,7 +23,11 @@ self.onmessage = async ({ data }) => {
         await MeshoptSimplifier.ready;
         const source = unpackMeshGeometry(data.geometry);
         source.groups = data.groups;
-        const result = simplifyModelTopology(source, MeshoptSimplifier);
+        const result = simplifyModelTopology(
+            source,
+            MeshoptSimplifier,
+            data.budget,
+        );
         const transfer: Transferable[] = [];
         for (const level of result) {
             if (level && level.index.buffer instanceof ArrayBuffer)

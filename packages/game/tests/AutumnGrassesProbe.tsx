@@ -1,13 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
-import {
-    Box3,
-    Mesh,
-    MeshStandardMaterial,
-    ShaderMaterial,
-    Vector3,
-} from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { useSceneTimeInvalidation } from '../src/scene/SceneTime';
+import {
+    countAutumnRainDrops,
+    countDecorationOverlays,
+} from './autumnDecorationProbe';
 
 export function AutumnGrassesProbe({
     onReady,
@@ -30,6 +28,8 @@ export function AutumnGrassesProbe({
             if (node instanceof Mesh) cropMeshes++;
         });
         if (!cropMeshes) return;
+        const rainDrops = countAutumnRainDrops(scene);
+        if (weather === 'rain' && !rainDrops) return;
         scene.updateMatrixWorld(true);
         const clusters = ['grass-tuft', 'seed-heads'].map((id) => {
             const root = scene.getObjectByName(`AutumnGrass:${id}`);
@@ -44,28 +44,11 @@ export function AutumnGrassesProbe({
                 !(mesh.material instanceof MeshStandardMaterial)
             )
                 throw new Error('Missing grass cluster geometry/material');
-            const base = root.getObjectByName(
-                id === 'grass-tuft'
-                    ? 'AutumnGrassTuft_Base'
-                    : 'AutumnSeedHeads_Base',
-            );
-            if (!(base instanceof Mesh)) throw new Error('Missing gravel base');
             const bounds = new Box3().setFromObject(root);
             const anchor = root.getObjectByName(`AutumnGrass:selection:${id}`);
             if (!anchor) throw new Error('Missing static selection anchor');
             const anchorPosition = anchor.getWorldPosition(new Vector3());
             const point = anchorPosition.clone().project(camera);
-            let snow = 0;
-            let rain = 0;
-            root.traverse((node) => {
-                if (node.name === 'SnowOverlay') snow++;
-                if (
-                    node instanceof Mesh &&
-                    node.material instanceof ShaderMaterial &&
-                    'uWetness' in node.material.uniforms
-                )
-                    rain++;
-            });
             return {
                 id,
                 rotation: root.rotation.y,
@@ -79,21 +62,15 @@ export function AutumnGrassesProbe({
                 colorCount: mesh.geometry.getAttribute('color')?.count,
                 triangles:
                     (mesh.geometry.index?.count ??
-                        mesh.geometry.getAttribute('position').count) /
-                        3 +
-                    (base.geometry.index?.count ??
-                        base.geometry.getAttribute('position').count) /
-                        3,
-                snow,
-                rain,
+                        mesh.geometry.getAttribute('position').count) / 3,
+                ...countDecorationOverlays(root),
                 x: ((point.x + 1) * size.width) / 2,
                 y: ((1 - point.y) * size.height) / 2,
             };
         });
-        if (weather === 'rain' && clusters.some((item) => !item.rain)) return;
         if (weather === 'snow' && clusters.some((item) => !item.snow)) return;
         reported.current = true;
-        onReady(JSON.stringify({ cropMeshes, clusters }));
+        onReady(JSON.stringify({ rainDrops, cropMeshes, clusters }));
     });
     return null;
 }

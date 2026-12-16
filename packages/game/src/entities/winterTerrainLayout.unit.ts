@@ -21,6 +21,7 @@ import {
     getSnowTileOverlayPreset,
     getWinterSnowSurfaceGeometry,
     getWinterTerrainLayout,
+    getWinterTrackJoins,
     hideSnowTileSides,
     icicleScale,
     winterShoreProfile,
@@ -97,7 +98,37 @@ test('a snow tile hides both triangles of the opposite batched wall', () => {
     batch.dispose();
 });
 
-test('track snow stays on the terrain mesh and fades the groove tint at joins', () => {
+test('a rotated track matches only facing runners at the toe and crest heights', () => {
+    for (const [turn, [x, z]] of [
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+        [0, 1],
+    ].entries()) {
+        const slope = cell(0, 0, 'Block_Snow', 'WinterSledTrack_Angle');
+        slope.blocks[1].rotation = turn;
+        const toe = cell(-x, -z, 'WinterSledTrack');
+        toe.blocks[0].rotation = turn + 1;
+        const crest = cell(x, z, 'Block_Snow', 'WinterSledTrackCurve');
+        crest.blocks[1].rotation = turn + 2;
+        const joins = () =>
+            getWinterTrackJoins(
+                [slope, toe, crest],
+                data,
+                slope.position,
+                0.4,
+                'WinterSledTrack_Angle',
+                turn,
+            );
+        assert.equal(joins(), 0b0101);
+        toe.blocks[0].rotation = turn;
+        assert.equal(joins(), 0b0001);
+        crest.blocks.shift();
+        assert.equal(joins(), 0);
+    }
+});
+
+test('track snow preserves the tint through joins and fades into plain snow', () => {
     const source = new BufferGeometry();
     source.setAttribute(
         'position',
@@ -123,6 +154,11 @@ test('track snow stays on the terrain mesh and fades the groove tint at joins', 
     assert.equal(tint.getX(0), 1);
     assert.notEqual(tint.getX(1), 1);
     assert.equal(tint.getX(2), 1);
+    const joined = getWinterSnowSurfaceGeometry(source, 0, 'ramp', 0b0101);
+    const through = joined.getAttribute('aSnowTerrainTint');
+    assert.equal(through.getX(0), tint.getX(1));
+    assert.equal(through.getX(2), tint.getX(1));
+    assert.equal(tint.getX(0), 1);
     const distance = snowy.getAttribute('aSnowTopDistance');
     assert.equal(distance.getX(0), 0);
     assert.ok(Math.abs(distance.getX(1) - 0.013) < 1e-6);

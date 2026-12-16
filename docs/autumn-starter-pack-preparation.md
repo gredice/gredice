@@ -475,6 +475,37 @@ images and three public previews matched the archive byte for byte. Only
 Git provenance differed in the six capture records. The evidence and pilot
 selection now track the new hashes for `ModelLodProvider.tsx` and `modelLod.ts`.
 
+The [autumn prop recapture](autumn-starter-pack-review-2026/autumn-props-recapture-2026-12-16.json)
+covers the redesigned autumn garden props. Woodland Path includes the crescent
+leaf pile, so its 24 scenes, public preview and two capture records were
+refreshed from clean `be254ba7f`; the leaf pile is the only object that differs
+in the records. Harvest Corner and Evening Seat include none of the redesigned
+props, and their 50 images matched the archive byte for byte, so their files
+stay in place. The layouts are unchanged. The new images await owner review and
+the promotions remain retired.
+
+The [base removal comparison](autumn-starter-pack-review-2026/base-removal-input-check-2026-12-16.json)
+covers the eleven autumn and winter props that lost their bases. No arrangement
+includes them, and all 75 images matched the archive byte for byte. The asset
+list and the generated model versions changed, so the evidence and the pilot
+selection track their new hashes.
+
+The December 2026 garden model review changes two included models. EnamelGardenLamp
+lost its limestone foot, and StoneMedium is a faceted stone instead of a smooth blob.
+Their covers and top-down images were rendered again, and the evidence and the pilot
+selection track the new hashes. The reviewed arrangements are captured again once the
+remaining review models that appear in them are final; until then the archived images
+show the earlier lamp.
+
+The [model review recapture](autumn-starter-pack-review-2026/model-review-recapture-2026-12-16.json)
+captures the three arrangements again with the final models of the December
+2026 garden model review, from clean `0d3e57d71`. Harvest Corner shows the new
+scarecrow and orchard crate, Woodland Path the new fallen log, mushrooms and
+faceted stone, and Evening Seat the lamp without its foot. All 72 scenes, the
+three public previews and the six capture records were refreshed, and the
+evidence and pilot selection track the new hashes. The layouts are unchanged.
+The new images await owner review and the promotions remain retired.
+
 The [pine camera comparison](autumn-starter-pack-review-2026/pine-camera-input-check-2026-12-16.json)
 checked the changes to pine detail during camera movement and snow on the
 Advent pine. All 72 scene images and three public previews matched the archive

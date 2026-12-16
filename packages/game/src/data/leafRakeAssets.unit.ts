@@ -178,7 +178,7 @@ describe('Leaf rake release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, 2658);
+            assert.equal(triangles, 1794);
             assert.ok(
                 palette.size >= 8,
                 'Leaf, wood and metal colours share one material',

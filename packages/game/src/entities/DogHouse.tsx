@@ -36,12 +36,14 @@ const wallMaterial = {
     side: DoubleSide,
 };
 
-// The roof red every animal home shares with the bird house.
+// The roof red every animal home shares with the bird house. The shingles
+// carry their shades as vertex colours, which tint it board by board.
 const roofMaterial = {
     color: animalHomeRoofColor,
     metalness: 0,
     roughness: animalHomeRoofRoughness,
     side: DoubleSide,
+    vertexColors: true,
 };
 
 const trimMaterial = {

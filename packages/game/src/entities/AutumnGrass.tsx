@@ -3,13 +3,12 @@ import {
     autumnGrassWind,
     getAutumnGrass,
 } from '@gredice/js/autumnGrasses';
-import { usePlantModel } from '../hooks/usePlantModel';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
+import { useGameGLTF } from '../utils/useGameGLTF';
 import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
-import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 import { WindWeatheredEntityPart } from './helpers/WindWeatheredEntityPart';
 
 export function AutumnGrass({
@@ -19,15 +18,11 @@ export function AutumnGrass({
     weatherDisabled,
 }: EntityInstanceProps) {
     const modelName = getAutumnGrass(block.name)?.name ?? 'AutumnGrassTuft';
-    const { nodes } = usePlantModel(modelName);
+    const { nodes } = useGameGLTF(modelName);
     const node =
         modelName === 'AutumnGrassTuft'
             ? nodes.AutumnGrassTuft_Foliage
             : nodes.AutumnSeedHeads_Foliage;
-    const base =
-        modelName === 'AutumnGrassTuft'
-            ? nodes.AutumnGrassTuft_Base
-            : nodes.AutumnSeedHeads_Base;
     const height = useStackHeight(stack, block);
     const yaw = useAnimatedEntityYaw(rotation);
     const globallyDisabled = useGameState(
@@ -51,16 +46,6 @@ export function AutumnGrass({
                     position={position}
                 />
             ))}
-            <WeatheredEntityPart
-                node={base}
-                material={base.material}
-                snow={
-                    disabled
-                        ? false
-                        : { maxThickness: 0.008, coverageMultiplier: 0.3 }
-                }
-                rain={disabled ? false : { glossiness: 0.1 }}
-            />
             <group
                 name={`AutumnGrass:wind-foliage:${block.id}`}
                 userData={{ role: 'ornamental-grass', ...autumnGrassWind }}

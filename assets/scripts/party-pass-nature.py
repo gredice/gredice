@@ -33,6 +33,8 @@ from mathutils import Matrix, Vector
 SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 import party_style as ps  # noqa: E402
+import redesign_round2  # noqa: E402
+import redesign_stones  # noqa: E402
 
 _core_spec = importlib.util.spec_from_file_location(
     "generate_party_core", SCRIPTS_DIR / "generate-party-core.py"
@@ -49,7 +51,6 @@ ROLES = {
     "canopy_light": "canopy_light",
     "leaf": "crop_leaf",
     "trunk": "trunk",
-    "dead_bark": "trunk",
     "palm_trunk": "path",
     "palm_band": "trunk",
     "coconut": "trunk",
@@ -64,11 +65,8 @@ ROLES = {
 # through the tone mapper, so these sit just below that ceiling. Each one
 # round-trips through party_style exactly.
 ONE_OFF = {
-    "desert_stone": "#dcc5a8",
-    "desert_pebble": "#ccb59a",
     "rose_outer": "#ee3a5c",
     "rose_inner": "#f25f77",
-    "rose_centre": "#c8243c",
     "petal_yellow": "#f0c21d",
     "petal_amber": "#eda514",
     "flower_seeds": "#a8622f",
@@ -83,12 +81,6 @@ def part_albedo(part):
     return ps.screen_to_albedo(ONE_OFF[part])
 
 
-# Painted bark from assets/game-textures, with the linear average colour the
-# texture was corrected to (as generate-party-core.py's TEXTURED_ROLES).
-BARK = ("bark.webp", (0.462, 0.145, 0.045))
-BARK_DENSITY = core.TEXTURE_DENSITY
-
-
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--asset", action="append", default=[])
@@ -100,15 +92,6 @@ def parse_args():
 def paint(material_name, role, roughness):
     material = bpy.data.materials[material_name]
     ps.set_flat_colour(material, part_albedo(role), roughness)
-
-
-def paint_bark(material_name, role, roughness=0.6):
-    """Bark texture multiplied down to the role's albedo."""
-    material = bpy.data.materials[material_name]
-    albedo = part_albedo(role)
-    shader = ps.principled(material)
-    ps.set_surface(material, roughness)
-    core.apply_texture(material, shader, albedo, *BARK)
 
 
 def palette_material(material_name, tint, roughness):
@@ -356,28 +339,6 @@ def add_flat_ellipsoid(bm, centre, axes, radii, segments=16, rings=4, cup=0.0):
     return faces
 
 
-def add_boulder(bm, centre, radii, roundness=2.6, bump=0.0, seed=0.0, floor=None, subdivisions=3):
-    """A rounded-box rock: a superellipsoid, softly lumpy, cut flat at `floor`.
-
-    `roundness` 2 is an ellipsoid; higher values square off the sides and top
-    while every edge stays round.
-    """
-    result = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0)
-    centre = Vector(centre)
-    for vert in result["verts"]:
-        d = vert.co.normalized()
-        scale = (abs(d.x) ** roundness + abs(d.y) ** roundness + abs(d.z) ** roundness) ** (-1 / roundness)
-        if bump:
-            scale *= 1 + bump * (
-                math.sin(d.x * 3.1 + seed) * math.sin(d.y * 2.7 + seed * 1.7)
-                + 0.7 * math.sin(d.z * 4.3 + seed * 0.6)
-            )
-        vert.co = centre + Vector((d.x * radii[0], d.y * radii[1], d.z * radii[2])) * scale
-        if floor is not None and vert.co.z < floor:
-            vert.co.z = floor
-    return list({face for vert in result["verts"] for face in vert.link_faces})
-
-
 def add_stud(bm, base, normal, radius, height, sides=6):
     """A small rounded bump standing on a surface (areoles, seeds)."""
     base = Vector(base)
@@ -584,81 +545,23 @@ def restyle_palm():
 
 
 # --------------------------------------------------------------- dead trees
-def resample(values, count):
-    """`count` values spread evenly along the piecewise-linear `values`."""
-    result = []
-    for index in range(count):
-        at = index / (count - 1) * (len(values) - 1)
-        low = min(int(at), len(values) - 2)
-        result.append(lerp(values[low], values[low + 1], at - low))
-    return result
-
-
-def dead_limb(obj_name, start, control, end, base_radius, tip_radius, sides=12):
-    """A smooth tapered branch; enough rings and sides to stay round."""
-    bm = bmesh.new()
-    points = core.bezier_points(start, control, end, 6)
-    radii = [lerp(base_radius, tip_radius, i / 5) for i in range(6)]
-    core.add_limb(bm, points, radii, sides=sides, uv_density=BARK_DENSITY)
-    write_world(bpy.data.objects[obj_name], bm)
-
-
 def restyle_dead_tree_tall():
-    paint_bark("Material.DeadTree.Bark", "dead_bark")
-    # A tapered, slightly leaning trunk with a rounded top.
-    bm = bmesh.new()
-    path = core.bezier_points((0.0, 0.0, -0.02), (0.03, 0.0, 0.95), (0.13, 0.03, 1.72), 12)
-    # The first radius flares the root where the trunk meets the ground.
-    # The resampled flare keeps the base rounded instead of a cone step.
-    radii = [0.25, 0.205] + resample([0.18, 0.155, 0.135, 0.115, 0.1, 0.088], 10)
-    core.add_limb(bm, path, radii, sides=16, base_cap=True, uv_density=BARK_DENSITY, uv_wraps=2)
-    write_world(bpy.data.objects["DeadTreeTall_Trunk"], bm)
-    # Branch reach stays inside the 0.9 tile at the entity's 0.92 scale:
-    # about 0.48 m either side of the pivot.
-    dead_limb("DeadTreeTall_LeftBranch", (0.02, 0.02, 0.78), (-0.16, 0.06, 0.98), (-0.35, 0.09, 1.14), 0.078, 0.056)
-    dead_limb("DeadTreeTall_LeftSubBranch", (-0.25, 0.07, 1.04), (-0.37, 0.02, 1.24), (-0.43, -0.04, 1.44), 0.052, 0.04)
-    dead_limb("DeadTreeTall_LeftTip", (-0.32, 0.08, 1.12), (-0.3, 0.13, 1.38), (-0.27, 0.17, 1.6), 0.048, 0.036)
-    dead_limb("DeadTreeTall_RightBranch", (0.08, 0.02, 1.02), (0.22, 0.09, 1.2), (0.36, 0.15, 1.27), 0.074, 0.052)
-    dead_limb("DeadTreeTall_RightSubBranch", (0.29, 0.12, 1.22), (0.38, 0.13, 1.44), (0.42, 0.13, 1.62), 0.05, 0.038)
-    dead_limb("DeadTreeTall_RightTip", (0.35, 0.14, 1.26), (0.4, 0.24, 1.34), (0.43, 0.33, 1.42), 0.044, 0.035)
+    names = ["Trunk", *redesign_round2.TALL_LIMBS]
+    redesign_round2.build_dead_tree_tall(
+        {name: bpy.data.objects[f"DeadTreeTall_{name}"] for name in names},
+        bpy.data.materials["Material.DeadTree.Bark"],
+    )
 
 
 def restyle_dead_tree_stump():
-    paint_bark("Material.DeadTree.Bark", "dead_bark")
-    paint_bark("Material.DeadTree.Bark.001", "dead_bark")
-
-    def wobble(theta, index, r, z):
-        return r * (1 + 0.05 * math.sin(3 * theta + 0.4) + 0.03 * math.sin(5 * theta)), z
-
-    bm = bmesh.new()
-    revolve(
-        bm,
-        [
-            (0.0, -0.02),
-            (0.25, -0.02),
-            (0.242, 0.02),
-            (0.23, 0.05),
-            (0.214, 0.11),
-            (0.2, 0.18),
-            (0.191, 0.3),
-            (0.185, 0.45),
-            (0.175, 0.64),
-            (0.168, 0.69),
-            (0.155, 0.72),
-            (0.12, 0.745),
-            (0.06, 0.742),
-            (0.0, 0.73),
-        ],
-        24,
-        modulate=wobble,
-        uv_density=BARK_DENSITY,
-        uv_wraps=2,
+    objects = bpy.data.objects
+    redesign_round2.build_dead_tree_stump(
+        objects["DeadTreeStump_Trunk"],
+        objects["DeadTreeStump_BrokenTop"],
+        objects["DeadTreeStump_BrokenTop.001"],
+        objects["DeadTreeStump_SideStub"],
+        bpy.data.materials["Material.DeadTree.Bark"],
     )
-    write_world(bpy.data.objects["DeadTreeStump_Trunk"], bm)
-    # Splintered top and a broken side branch, all with rounded ends.
-    dead_limb("DeadTreeStump_BrokenTop", (0.03, -0.05, 0.6), (0.04, -0.1, 0.74), (0.06, -0.15, 0.84), 0.1, 0.045)
-    dead_limb("DeadTreeStump_BrokenTop.001", (0.02, 0.06, 0.34), (0.015, 0.22, 0.44), (0.0, 0.35, 0.56), 0.07, 0.048)
-    dead_limb("DeadTreeStump_SideStub", (0.0, 0.02, 0.46), (-0.1, 0.05, 0.54), (-0.2, 0.08, 0.62), 0.065, 0.05)
 
 
 # -------------------------------------------------------------------- cacti
@@ -825,62 +728,10 @@ def restyle_cactus_prickly_pear():
 
 
 # ------------------------------------------------------------ desert stones
-# Original rock bounds (x and y min/max, height), so the footprint and height
-# stay as they were.
-DESERT_BOUNDS = {
-    "DesertStoneSmall": ((-1.273, 1.273), (-0.909, 0.909), 1.194),
-    "DesertStoneMedium": ((-1.356, 1.441), (-1.073, 1.073), 1.197),
-    "DesertStoneLarge": ((-1.597, 1.483), (-0.928, 0.859), 1.472),
-}
-
-
-def restyle_desert_stone(prefix, seed):
-    paint("Material.DesertStone.Body", "desert_stone", 0.6)
-    paint("Material.DesertStone.Groove", "desert_pebble", 0.6)
-    body = bpy.data.objects[f"{prefix}_Body"]
-    (x0, x1), (y0, y1), height = DESERT_BOUNDS[prefix]
-    centre = Vector(((x0 + x1) / 2, (y0 + y1) / 2, 0.0))
-    half_x, half_y = (x1 - x0) / 2, (y1 - y0) / 2
-    bm = bmesh.new()
-    # Subdivision 4 keeps the outline and broad faces smooth up close.
-    add_boulder(
-        bm,
-        (centre.x, centre.y, height * 0.4),
-        (half_x * 0.88, half_y * 0.88, height * 0.58),
-        roundness=2.7,
-        bump=0.06,
-        seed=seed,
-        floor=0.0,
-        subdivisions=4,
+def restyle_desert_stone(prefix):
+    redesign_stones.build_desert_stone(
+        prefix, bpy.data.objects[f"{prefix}_Body"], bpy.data.objects[f"{prefix}_Crevices"],
     )
-    rock = [vert.co.copy() for vert in bm.verts]
-    write_world(body, bm)
-    # Two pebbles at the foot, out in the corners the rounded rock leaves
-    # free, so they read as pebbles and stay inside the old bounds.
-    bm = bmesh.new()
-    pebble = min(half_x, half_y) * 0.3
-    for angle, scale in ((-0.7, 1.0), (2.5, 0.8)):
-        radius = pebble * scale
-        direction = Vector((math.cos(angle), math.sin(angle), 0.0))
-        # How far the rock reaches within the pebble's lane, at any height.
-        reach = max(
-            (co - centre).dot(direction)
-            for co in rock
-            if abs((co - centre).cross(direction).z) < radius
-        )
-        at = centre + direction * (reach + radius * 0.3)
-        at.x = min(max(at.x, x0 + radius), x1 - radius)
-        at.y = min(max(at.y, y0 + radius * 0.85), y1 - radius * 0.85)
-        core.add_blob(
-            bm,
-            (at.x, at.y, radius * 0.45),
-            (radius, radius * 0.85, radius * 0.7),
-            subdivisions=3,
-            bump=0.06,
-            seed=seed + angle,
-            floor=0.0,
-        )
-    write_world(bpy.data.objects[f"{prefix}_Crevices"], bm)
 
 
 # --------------------------------------------------------------------- rose
@@ -922,9 +773,9 @@ def rose_stem_path(index):
 def restyle_rose():
     paint("Rose_Stem_Material", "canopy", 0.55)
     paint("Rose_Leaf_Material", "leaf", 0.5)
-    paint("Rose_Petal_Outer_Material", "rose_outer", 0.45)
-    paint("Rose_Petal_Inner_Material", "rose_inner", 0.45)
-    paint("Rose_Center_Material", "rose_centre", 0.45)
+    paint("Rose_Petal_Outer_Material", "rose_outer", 0.6)
+    paint("Rose_Petal_Inner_Material", "rose_inner", 0.6)
+    paint("Rose_Center_Material", "rose_outer", 0.6)
 
     stems = bmesh.new()
     paths = []
@@ -932,6 +783,8 @@ def restyle_rose():
         path = rose_stem_path(index)
         paths.append(path)
         core.add_limb(stems, path, [0.024, 0.023, 0.022, 0.021, 0.02], sides=6, tip=False)
+    for vert in stems.verts:
+        vert.co.z = max(0, vert.co.z)
     write_world(bpy.data.objects["Rose_Stems"], stems)
 
     leaves = bmesh.new()
@@ -956,44 +809,9 @@ def restyle_rose():
         )
     write_world(bpy.data.objects["Rose_Leaves"], leaves)
 
-    outer, inner, centres = bmesh.new(), bmesh.new(), bmesh.new()
-    rim = [0.0, 0.0, 0.3, 0.7, 1.0, 1.0, 0.6, 0.0]
-    for index, head in enumerate(ROSE_HEADS):
-        x, y, z = head
-        phase = index * 0.9
+    import touchup_batch3
 
-        def petals(theta, i, r, height, phase=phase):
-            wave = math.cos(5 * theta + phase)
-            return r * (1 + 0.13 * rim[i] * wave), height + 0.022 * rim[i] * wave
-
-        revolve(
-            outer,
-            [
-                (0.0, z - 0.07),
-                (0.06, z - 0.066),
-                (0.115, z - 0.04),
-                (0.15, z - 0.005),
-                (0.162, z + 0.025),
-                (0.145, z + 0.045),
-                (0.1, z + 0.04),
-                (0.0, z + 0.03),
-            ],
-            20,
-            centre=(x, y, 0.0),
-            modulate=petals,
-        )
-        # The bud: a soft three-lobed swirl, lighter than the outer petals.
-        core.add_lobed_blob(
-            inner,
-            (x, y, z + 0.045),
-            (0.092, 0.092, 0.055),
-            [
-                ((math.cos(phase + k * 2.1), math.sin(phase + k * 2.1), 0.5), 0.22)
-                for k in range(3)
-            ],
-            subdivisions=2,
-        )
-        core.add_blob(centres, (x, y, z + 0.088), (0.042, 0.042, 0.028), subdivisions=2)
+    outer, inner, centres = touchup_batch3.rose_blooms(ROSE_HEADS, core)
     write_world(bpy.data.objects["Rose_Petals_Outer"], outer)
     write_world(bpy.data.objects["Rose_Petals_Inner"], inner)
     write_world(bpy.data.objects["Rose_Centers"], centres)
@@ -1383,9 +1201,9 @@ RESTYLERS = {
     "CactusBarrel.blend": restyle_cactus_barrel,
     "CactusColumnCluster.blend": restyle_cactus_columns,
     "CactusPricklyPear.blend": restyle_cactus_prickly_pear,
-    "DesertStoneSmall.blend": lambda: restyle_desert_stone("DesertStoneSmall", 2.3),
-    "DesertStoneMedium.blend": lambda: restyle_desert_stone("DesertStoneMedium", 5.2),
-    "DesertStoneLarge.blend": lambda: restyle_desert_stone("DesertStoneLarge", 8.6),
+    "DesertStoneSmall.blend": lambda: restyle_desert_stone("DesertStoneSmall"),
+    "DesertStoneMedium.blend": lambda: restyle_desert_stone("DesertStoneMedium"),
+    "DesertStoneLarge.blend": lambda: restyle_desert_stone("DesertStoneLarge"),
     "Rose.blend": restyle_rose,
     "Tulip.blend": restyle_tulip,
     "GardenFlower.blend": restyle_garden_flower,

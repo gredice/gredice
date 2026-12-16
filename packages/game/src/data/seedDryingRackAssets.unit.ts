@@ -180,7 +180,7 @@ describe('Seed drying rack release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, 2868);
+            assert.equal(triangles, 2846);
             assert.ok(
                 // One colour per part from the GAME_ART roles: light and dark
                 // timber, hay, hay shade and nut caramel seed heads.

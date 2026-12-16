@@ -173,7 +173,7 @@ describe('Hedgehog shelter release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            assert.equal(triangles, 888);
+            assert.equal(triangles, 1182);
             assert.ok(
                 palette.size >= 4,
                 'Roof, supports and bedding share one opaque palette',

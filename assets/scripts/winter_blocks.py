@@ -135,75 +135,6 @@ def aurora(m):
             loop[uv].uv = coordinate
 
 
-def track(m, i):
-    """A straight run (27), a quarter bend (42) or a ramp from 0 up to 0.4 (43).
-
-    The same cross-section follows all three. Square ends let the grooves
-    meet, even at the crest and toe of a slope.
-    """
-    turn, ramp = i == 42, i == 43
-    section = [(-0.5, 0.4)]
-    for x in (-0.2, 0.2):
-        section.extend(
-            [
-                (x - 0.055, 0.4),
-                (x - 0.036, 0.387),
-                (x + 0.036, 0.387),
-                (x + 0.055, 0.4),
-            ]
-        )
-    section.append((0.5, 0.4))
-
-    def point(x, t, z):
-        if ramp:
-            # Runs along x. The toe is one welded row on the ground.
-            return (t - 0.5, x, z - 0.4 * (1 - t))
-        if not turn:
-            return (x, 0.5 - t, z)
-        a = pi * t / 2
-        return (0.5 - (0.5 - x) * cos(a), 0.5 - (0.5 - x) * sin(a), z)
-
-    samples = [j / 16 for j in range(17)] if turn else [0, 0.0625, 0.9375, 1]
-    for (x, z), (u, h) in pairwise(section):
-        colour = "snow" if z == h == 0.4 else "rime"
-        rows = []
-        for t in samples:
-            # A shallow recess in the middle, flush at the joints.
-            rows.append(
-                [
-                    m.bm.verts.new(point(w, t, 0.4 if t in (0, 1) else v))
-                    for w, v in ((x, z), (u, h))
-                ]
-            )
-        faces = []
-        if turn and x == -0.5:
-            corner = m.bm.verts.new((-0.5, -0.5, 0.4))
-        for left, right in pairwise(rows):
-            quad = (left[0], right[0], right[1], left[1])
-            faces.append(m.bm.faces.new(quad[:3] if turn and u == 0.5 else quad))
-            if turn and x == -0.5:
-                faces.append(m.bm.faces.new((corner, right[0], left[0])))
-        for face in faces:
-            face.normal_update()
-            if face.normal.z < 0:
-                face.normal_flip()
-        m.part("Track", colour, faces)
-    # One snow body under the sheet, with flat sides that join the next tile.
-    if ramp:
-        flat(
-            m,
-            "Snowpack",
-            "snow",
-            [
-                ([(-0.5, y, 0), (0.5, y, 0), (0.5, y, 0.4)], (0, y, 0))
-                for y in (-0.5, 0.5)
-            ]
-            + walls((-0.5, -0.5, 0), (0.5, 0.5, 0.4), "+x"),
-        )
-    else:
-        flat(m, "Snowpack", "snow", walls((-0.5, -0.5, 0), (0.5, 0.5, 0.4), "-x+x-y+y"))
-
-
 def hollow_trunk(m):
     """The hollow tree's trunk, bark and hollow as one welded skin.
 
@@ -218,6 +149,8 @@ def hollow_trunk(m):
     columns of the grid, deep over its own part of the height and swaying a
     little on the way up.
     """
+    from touchup_batch3 import hollow_tree_bark
+
     centre_z, bore = 0.85, 0.248  # the owl looks out at this height
     half_w, half_h = 0.15, 0.2  # the mouth, along the bark and up
     window_u, window_v = 0.235, 0.3
@@ -358,6 +291,7 @@ def hollow_trunk(m):
     bmesh.ops.recalc_face_normals(m.bm, faces=trunk + bark + dark)
     m.part("Trunk", "trunk", trunk)
     m.part("Bark", "trunk", bark)
+    hollow_tree_bark(m, grid, columns, rings, radius)
     m.part("Hollow", "timber_deep", dark)
 
 
@@ -386,8 +320,6 @@ def build(i, m):
                     (size, 0.021, 0.006),
                     (0, 0, 0.63),
                 )
-    elif i in (27, 42, 43):
-        track(m, i)
     elif i == 28:
         # One stair body. Each tread ends in a rounded ice nosing that also
         # shows on the side, so the rise reads from every direction.
@@ -509,6 +441,7 @@ def build(i, m):
                 0.009,
             )
     elif i == 32:
+        from touchup_batch3 import hollow_tree_snow, order_bevel_faces
         from winter_decorations import stem
 
         hollow_trunk(m)
@@ -546,18 +479,9 @@ def build(i, m):
         )
         ball("Perch", "trunk", (0.378, -0.257, 0.564), 0.064)
         rod("Cut", "end_grain", (0, 0, 1.14), (0, 0, 1.185), 0.235)
-        m.part(
-            "Crown",
-            "snow",
-            style.add_lobed_blob(
-                m.bm,
-                (0, 0.02, 1.2),
-                (0.272, 0.262, 0.112),
-                [((-0.75, 0.4, 0.25), 0.13), ((0.62, 0.42, 0.25), 0.1), ((0.3, -0.8, 0.25), 0.11)],
-                subdivisions=3,
-            ),
-        )
+        hollow_tree_snow(m)
         # One cushion of moss hugging the bark.
-        ball("Moss", "moss", (-0.158, -0.188, 0.42), (0.14, 0.04, 0.085), (0, 0, -0.7))
+        ball("Moss", "moss", (-0.158, -0.188, 0.42), (0.14, 0.04, 0.085), (0, 0, -0.7), detail=False)
+        order_bevel_faces(m.bm)
     else:
         raise ValueError(i)

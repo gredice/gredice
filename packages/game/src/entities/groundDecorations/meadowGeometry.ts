@@ -19,7 +19,12 @@ import {
 import type { CameraFrame } from '../../spatial/cameraFrame';
 import { rotateQuarter } from '../terrainRim/terrainShapes';
 import { terrainVergeCrest } from '../terrainRim/terrainVergeGeometry';
-import { type MeadowTile, meadowHeight } from './meadowTiles';
+import {
+    type MeadowTile,
+    meadowHeight,
+    meadowMargin,
+    propDistance,
+} from './meadowTiles';
 import { createVisibleInstances, terrainTileBounds } from './terrainBatch';
 
 const settleRange = resolveSnowSettleAmountRange(grassSettleCm, 1);
@@ -87,15 +92,27 @@ function tuftGeometry() {
     return geometry;
 }
 
-function clearance({ edges, radius }: MeadowTile, x: number, z: number) {
+function nearestProp(tile: MeadowTile, x: number, z: number) {
+    let distance = propDistance(tile, x, z);
+    if (tile.neighbors)
+        for (const other of tile.neighbors)
+            distance = Math.min(
+                distance,
+                propDistance(other, tile.x - other.x + x, tile.z - other.z + z),
+            );
+    return distance;
+}
+
+function clearance(tile: MeadowTile, x: number, z: number) {
+    const { edges } = tile;
     const distance = Math.min(
         edges & 1 ? 0.5 - x : 1,
         edges & 2 ? 0.5 + z : 1,
         edges & 4 ? 0.5 + x : 1,
         edges & 8 ? 0.5 - z : 1,
-        radius ? Math.sqrt(x * x + z * z) - radius : 1,
+        nearestProp(tile, x, z),
     );
-    return MathUtils.clamp((distance - 0.031) * 7.26, 0, 1);
+    return MathUtils.clamp((distance - meadowMargin) * 7.26, 0, 1);
 }
 
 // The first 3, 6 and 8 samples cover the whole bank at each detail level.
@@ -212,6 +229,11 @@ export function createMeadowGeometry(
                         ],
                         verge.turn,
                     );
+                    if (
+                        (tile.footprint?.lowCover || tile.neighbors) &&
+                        nearestProp(tile, dx, dz) <= meadowMargin
+                    )
+                        continue;
                     addRoot(
                         index,
                         tile.x + dx,

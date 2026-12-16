@@ -228,9 +228,9 @@ test('local sandbox exposes animal catalogue blocks used by the item HUD', () =>
         {
             name: 'PigletPen',
             label: 'Obor za praščića',
-            height: 0.78,
+            height: 0.82,
             hitboxDepth: 0.89,
-            hitboxHeight: 0.78,
+            hitboxHeight: 0.82,
             hitboxWidth: 0.94,
         },
         {
@@ -508,9 +508,9 @@ test('local sandbox exposes the new walkway and lighting blocks with catalog dim
         {
             name: 'WoodenHandLantern',
             label: 'Drveni ručni fenjer',
-            height: 0.66,
+            height: 0.75,
             hitboxDepth: 0.4,
-            hitboxHeight: 0.66,
+            hitboxHeight: 0.75,
             hitboxWidth: 0.44,
             placeableOnWater: false,
             spanDepth: 1,

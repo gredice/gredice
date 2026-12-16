@@ -51,12 +51,14 @@ async function checkClusters(
             release.models.find((entry) => entry.name === model)?.triangles,
         );
         expect(item.anchor).toEqual(
-            item.id === 'pile-mound' ? [0, 0.1, 0] : [0.24, 0.1, 0],
+            item.id === 'pile-mound' ? [0, 0.2, 0] : [0.24, 0.18, 0],
         );
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
-        expect(item.height).toBeGreaterThan(0.12);
-        expect(item.height).toBeLessThanOrEqual(0.18);
+        expect(item.height).toBeGreaterThan(0.2);
+        expect(item.height).toBeLessThanOrEqual(
+            item.id === 'pile-mound' ? 0.3 : 0.24,
+        );
         expect(item.width).toBeLessThanOrEqual(0.9);
         expect(item.depth).toBeLessThanOrEqual(0.9);
         expect(item.wetOverlays).toBe(0);

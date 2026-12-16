@@ -4,20 +4,20 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/GardenBrazier.blend",
-    "bytes": 127079,
-    "sha256": "c70659236b7b9dfdea1878d1fb6c24b45996433c1f6d02e8ea896a9dc9a12a40"
+    "bytes": 115498,
+    "sha256": "3ef7b2c32db34ed4bb09393c92f0be6a4d8f38f4dcaca63f5eca904cacada760"
   },
   "models": [
     {
       "name": "GardenBrazier",
       "path": "apps/garden/public/assets/models/GardenBrazier.glb",
-      "bytes": 74396,
-      "sha256": "76b54faf0aa7e0c10d233654b26fa0b10fa78307b4f077d8286ee257bd539db6",
-      "url": "https://vrt.gredice.com/assets/models/GardenBrazier.glb?v=76b54faf0aa7",
-      "triangles": 2424,
+      "bytes": 52972,
+      "sha256": "2a1dc9cf360d00981f3a105642781b11d32bc8f7f9fe3aca8cbd10dfcbe52023",
+      "url": "https://vrt.gredice.com/assets/models/GardenBrazier.glb?v=2a1dc9cf360d",
+      "triangles": 1570,
       "trianglesByMesh": {
-        "GardenBrazier_Embers": 432,
-        "GardenBrazier_Metal": 1992
+        "GardenBrazier_Embers": 462,
+        "GardenBrazier_Metal": 1108
       },
       "meshCount": 2,
       "materialCount": 2
@@ -50,53 +50,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/GardenBrazier.webp",
-          "bytes": 9136,
-          "sha256": "a67980fe28c6aaa4c139326e584ddce29ed3add794148e4e380be192400a47df"
+          "bytes": 12358,
+          "sha256": "b1d66c9052b3c6f75aaf8af40c6d7c373f8ccf4f0b4dd688edcfd1e2f5caa6ac"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenBrazier_1.webp",
-          "bytes": 9136,
-          "sha256": "a67980fe28c6aaa4c139326e584ddce29ed3add794148e4e380be192400a47df"
+          "bytes": 12358,
+          "sha256": "b1d66c9052b3c6f75aaf8af40c6d7c373f8ccf4f0b4dd688edcfd1e2f5caa6ac"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenBrazier_2.webp",
-          "bytes": 9740,
-          "sha256": "284e06492d9328cd388085832eac71fb9fc8fc908d06d43915f2e81fce2f57e2"
+          "bytes": 12644,
+          "sha256": "5091865822614b5c7c1acbdd987fc23ff35caf20df5f8ae08f5f6bb97dcad4c9"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenBrazier_3.webp",
-          "bytes": 9484,
-          "sha256": "ebe1eda628f72e4efa92b2c247dca60d272853279cbb424e00b3b9f4c94f2451"
+          "bytes": 12478,
+          "sha256": "68116d6994b1d5a2e56cc1d1786168f425e5a9fd3238d5102f55708d8f0d3f2d"
         },
         {
           "path": "apps/www/public/assets/blocks/GardenBrazier_4.webp",
-          "bytes": 9656,
-          "sha256": "341dabd449065642fac0539f7f496f2a7c8f99b5e691167d801cabf434e12ba9"
+          "bytes": 12470,
+          "sha256": "a456c188642c8c114e03587fbe41875aa6e3d024c957f009d9f09300f1771bce"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenBrazier.webp",
-          "bytes": 6588,
-          "sha256": "a60b122aff991e8d3710863028bb24970956a14f89685c17550bcdd870b02f74"
+          "bytes": 8050,
+          "sha256": "06fb930390cc0ca35273e226cc01e908907b162f4f1def11f71616bf8028c59f"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenBrazier_1.webp",
-          "bytes": 6588,
-          "sha256": "a60b122aff991e8d3710863028bb24970956a14f89685c17550bcdd870b02f74"
+          "bytes": 8050,
+          "sha256": "06fb930390cc0ca35273e226cc01e908907b162f4f1def11f71616bf8028c59f"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenBrazier_2.webp",
-          "bytes": 6920,
-          "sha256": "bddb2f05db8db96591bcc4cf31ae4bb302167d87ad92eb83aa99ee9e4c968f54"
+          "bytes": 8038,
+          "sha256": "b777204b4c1960d3628d0024cb5bfc6e678f2ae0c8d732f1d5a06da23eb6db12"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenBrazier_3.webp",
-          "bytes": 6468,
-          "sha256": "d7ccf03d915d5794942aee88cf219d634f08353fe5f62062c4266886eae038c6"
+          "bytes": 7592,
+          "sha256": "cde13fd420a0badd5bc7c9b268c13326a0afbfe0262ab857aeb0c42ed6edaaeb"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/GardenBrazier_4.webp",
-          "bytes": 6694,
-          "sha256": "c08fa2912038d88f5673e27d291f86895b49361752224c8d639da11231d3d8e5"
+          "bytes": 7536,
+          "sha256": "f54b8a99611480c2cc0a859bad6027818582bbfe1c55b60db23be736346f38bd"
         }
       ]
     }

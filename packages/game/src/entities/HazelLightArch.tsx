@@ -20,6 +20,17 @@ const archRain = {
     topSurfaceBias: 2.4,
 };
 
+/**
+ * Snow caps the crown of each shade and leaves its brim clear. The hazel
+ * rods take none: they are thinner than a line of snow is wide, and a rod
+ * with a white top reads as split lengthwise against the snowy ground.
+ */
+const archShadeSnow = {
+    ...snowPresets.tool,
+    maxThickness: 0.02,
+    slopeRange: [0.84, 0.95],
+} as const;
+
 export function HazelLightArch({
     stack,
     block,
@@ -44,13 +55,12 @@ export function HazelLightArch({
                 material={materials['Material.HazelLightArch.HazelWood']}
                 node={nodes.HazelLightArch_Poles}
                 rain={archRain}
-                snow={{ ...snowPresets.tool, maxThickness: 0.035 }}
             />
             <WeatheredEntityPart
                 material={materials['Material.HazelLightArch.Terracotta']}
                 node={nodes.HazelLightArch_TerracottaShades}
                 rain={archRain}
-                snow={{ ...snowPresets.tool, maxThickness: 0.025 }}
+                snow={archShadeSnow}
             />
             <WeatheredEntityPart
                 material={materials['Material.HazelLightArch.DarkCord']}

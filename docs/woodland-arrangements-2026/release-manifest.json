@@ -5,48 +5,48 @@
   "sources": [
     {
       "path": "assets/game-assets/WoodlandAcorns.blend",
-      "bytes": 125771,
-      "sha256": "709b56e6d3046f6e74dc7ac151825024b41297873082009d9d43569a865bebc4"
+      "bytes": 115023,
+      "sha256": "3f415fcd8bcf75cb1098acc46b58240956ddf2b2242b3927185f691d2f0f6e31"
     },
     {
       "path": "assets/game-assets/WoodlandConkers.blend",
-      "bytes": 118464,
-      "sha256": "a8dfa0536994fb8158d8886841c4110b9861250eccea2a4a09287090b0843a7c"
+      "bytes": 121339,
+      "sha256": "48ff37a2fd1fc93d8ce171435feb1ddaeb68caf180c1b6b6029417035d624190"
     },
     {
       "path": "assets/game-assets/WoodlandMushroomBasket.blend",
-      "bytes": 130958,
-      "sha256": "183f22003a917f8ec2eb24f3246b7ff7fd185644fdc95e5a9214f15f3acc7747"
+      "bytes": 143627,
+      "sha256": "a57ad8d3d14f66d6c0c9ebb790ca5f860ead8980595b4b742375be98b4246ec7"
     }
   ],
   "models": [
     {
       "name": "WoodlandAcorns",
       "path": "apps/garden/public/assets/models/WoodlandAcorns.glb",
-      "bytes": 59628,
-      "sha256": "c14ae09b7867cd52830d220391ccb20b5e013cae8938ebaae109214e73ea6c20",
-      "url": "https://vrt.gredice.com/assets/models/WoodlandAcorns.glb?v=c14ae09b7867",
-      "triangles": 2400,
+      "bytes": 45804,
+      "sha256": "1e4da357e4d61e538051e98aee1ff436c9557eddb4a70012fb58ff0d5d49e1eb",
+      "url": "https://vrt.gredice.com/assets/models/WoodlandAcorns.glb?v=1e4da357e4d6",
+      "triangles": 1392,
       "meshCount": 1,
       "materialCount": 1
     },
     {
       "name": "WoodlandConkers",
       "path": "apps/garden/public/assets/models/WoodlandConkers.glb",
-      "bytes": 51468,
-      "sha256": "603818a16166e7ecce213e557fb16353442168c948cd8da2cc2077a11a8ea834",
-      "url": "https://vrt.gredice.com/assets/models/WoodlandConkers.glb?v=603818a16166",
-      "triangles": 1936,
+      "bytes": 73512,
+      "sha256": "25299667190f55ce65e31dbc80f9635de1daf21fc77d79ca79ea84c163196da7",
+      "url": "https://vrt.gredice.com/assets/models/WoodlandConkers.glb?v=25299667190f",
+      "triangles": 1548,
       "meshCount": 1,
       "materialCount": 1
     },
     {
       "name": "WoodlandMushroomBasket",
       "path": "apps/garden/public/assets/models/WoodlandMushroomBasket.glb",
-      "bytes": 71868,
-      "sha256": "9292e124e9f22dc7d5353023a3bf29954c9d4e01558016f96790a56615b4829f",
-      "url": "https://vrt.gredice.com/assets/models/WoodlandMushroomBasket.glb?v=9292e124e9f2",
-      "triangles": 2852,
+      "bytes": 88632,
+      "sha256": "5d6a80dd313fef23dac8edb6cbb11c73208cab5852d48be2e3f262dd1a85c95c",
+      "url": "https://vrt.gredice.com/assets/models/WoodlandMushroomBasket.glb?v=5d6a80dd313f",
+      "triangles": 3348,
       "meshCount": 1,
       "materialCount": 1
     }
@@ -78,53 +78,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/WoodlandAcorns.webp",
-          "bytes": 10396,
-          "sha256": "8a8baac0378a21aad2250c26aae9387cf1e6bc85528377de99fb28aa544209b9"
+          "bytes": 8246,
+          "sha256": "2b1e6ae7b7293bfa360d014e7b12e419910cc52ef02c4ca719e8deb52e768ad1"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandAcorns_1.webp",
-          "bytes": 10396,
-          "sha256": "8a8baac0378a21aad2250c26aae9387cf1e6bc85528377de99fb28aa544209b9"
+          "bytes": 8246,
+          "sha256": "2b1e6ae7b7293bfa360d014e7b12e419910cc52ef02c4ca719e8deb52e768ad1"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandAcorns_2.webp",
-          "bytes": 10300,
-          "sha256": "df35081e9050ee13fa60b43b0d900e24218a0c1e0feed80a5367adbba1605196"
+          "bytes": 8050,
+          "sha256": "2447e248bd49c6b9acf4654c8de387b634be74ba3e3724b6272dce33ecd63b23"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandAcorns_3.webp",
-          "bytes": 10346,
-          "sha256": "b6a8ceb39306f5f8f167adf55d045a4d889ed668c8f7f1cd6f793b85498298ca"
+          "bytes": 8264,
+          "sha256": "c939ff1f2adaa3276084f84140dd59d71f5c07310761eb41eadd7183dcc82287"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandAcorns_4.webp",
-          "bytes": 9916,
-          "sha256": "ca479596dc24ab5a31a4f9297d2ecd867561ba869d69f51df6f27597977805b3"
+          "bytes": 8954,
+          "sha256": "380d1eadbd93c55227e57e96ab7289447af404d0b65574b538aa87542de3c2d1"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandAcorns.webp",
-          "bytes": 6932,
-          "sha256": "21846491d1c5aebe65e64381db8f1416fd24faa7e857614de183bbb07e59a03f"
+          "bytes": 4908,
+          "sha256": "88f3007659f60ad30a20882539e1df7f1caa04774a6a08803c2ee1b62ae7b309"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandAcorns_1.webp",
-          "bytes": 6932,
-          "sha256": "21846491d1c5aebe65e64381db8f1416fd24faa7e857614de183bbb07e59a03f"
+          "bytes": 4908,
+          "sha256": "88f3007659f60ad30a20882539e1df7f1caa04774a6a08803c2ee1b62ae7b309"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandAcorns_2.webp",
-          "bytes": 6884,
-          "sha256": "51944949fb81df7f69e0e7297146b363af20cf753dd0924ee47b1e21a38255c9"
+          "bytes": 5304,
+          "sha256": "711835cf26a15c55893101058e0f953b0baafc2e1f253779a8e8c693f0777074"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandAcorns_3.webp",
-          "bytes": 6908,
-          "sha256": "8fd5db417b1535fdb67c31cd4344be4a62c5850f47bd880ebc2720e1c32d7ca8"
+          "bytes": 5200,
+          "sha256": "5dc2bd85a42f681839d3683a9ade231e5620769f8632e750c45c605532d7d7b1"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandAcorns_4.webp",
-          "bytes": 7160,
-          "sha256": "119a1e0521b83c0c2f73a47e6872c9845332edca01b1cf6b572d27f22d3abb8a"
+          "bytes": 5154,
+          "sha256": "15962cbd7a5b0a88ca1f5d82706b8c9dffcae5ff662ae5c2109611e862d07ff3"
         }
       ]
     },
@@ -154,53 +154,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/WoodlandConkers.webp",
-          "bytes": 11068,
-          "sha256": "6d66f2db7c8890e03ca971de25abb29158c3c833ffc11b0298eb1c5cf160afac"
+          "bytes": 9210,
+          "sha256": "25380b55005b78fc571bcf8505a153246ff27c94456cac398990008fa6a5cb70"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandConkers_1.webp",
-          "bytes": 11068,
-          "sha256": "6d66f2db7c8890e03ca971de25abb29158c3c833ffc11b0298eb1c5cf160afac"
+          "bytes": 9210,
+          "sha256": "25380b55005b78fc571bcf8505a153246ff27c94456cac398990008fa6a5cb70"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandConkers_2.webp",
-          "bytes": 11328,
-          "sha256": "4cae5afbe0ae76fbccc813503345db4b18d05bb56b18f5ff79b806b1289ca386"
+          "bytes": 10114,
+          "sha256": "d8fa6c6f2f3f25518ba23b027f99760a5955753453fa96f4f88d7a40d22f0615"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandConkers_3.webp",
-          "bytes": 11282,
-          "sha256": "93e49b66a27f11b4ea24dc2ebe6c664a8e3ed516e81a8245d5d8f71f5934a647"
+          "bytes": 9482,
+          "sha256": "5e76ec8a67e9d28119b4ccbc9cd6a32daadbf26a0be027999db6117274d7409d"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandConkers_4.webp",
-          "bytes": 11048,
-          "sha256": "d5bd5836a7b30cc0c2adfb52628651148224f108a509f8185bf5e96c8e734ee3"
+          "bytes": 9688,
+          "sha256": "98f91c2c1eec71bd639d1f5890b7563d465da15940a924d8b90948f71ec86bfe"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandConkers.webp",
-          "bytes": 8292,
-          "sha256": "1e975f0074ab4c8e92212b9327515c698ce1b4cca8915bf7301d0607f1a1f119"
+          "bytes": 6404,
+          "sha256": "134e3313ae77948f379392089edeaffe386ca63cf32f6050379ca6d4b39abf71"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandConkers_1.webp",
-          "bytes": 8292,
-          "sha256": "1e975f0074ab4c8e92212b9327515c698ce1b4cca8915bf7301d0607f1a1f119"
+          "bytes": 6404,
+          "sha256": "134e3313ae77948f379392089edeaffe386ca63cf32f6050379ca6d4b39abf71"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandConkers_2.webp",
-          "bytes": 8118,
-          "sha256": "89fde505538a793efa5af68c80a13fa90eb211f4953cfc282e6346f062758779"
+          "bytes": 6512,
+          "sha256": "557f7cd70f27c937fb8e8808e69c5ae65a7cd4bb2ba118c965db642fb3507a98"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandConkers_3.webp",
-          "bytes": 8260,
-          "sha256": "ca60edf5e866eec0492be871f840554a25fcadc5130486e3731ed07207f9fb09"
+          "bytes": 6312,
+          "sha256": "611ec1fc519821bd2c53f83853f2b7c8810bac7d4504cc6354030bfaf05e78eb"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandConkers_4.webp",
-          "bytes": 8212,
-          "sha256": "76364ebe0d945d27af49abf27a6844b7da8843550994877a93451093ae375ea7"
+          "bytes": 6820,
+          "sha256": "4c4f95443d99ac1c797b1db17f257581bd5cf3aa69867ce8deda54daeabe0fb7"
         }
       ]
     },
@@ -230,53 +230,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket.webp",
-          "bytes": 13306,
-          "sha256": "792f1e1680c4655394e16c1a50fa27a2187a812e8c7c82748110443ddbb27e83"
+          "bytes": 13990,
+          "sha256": "95efaf791491c4807caf0d3e429660330b67f941cbcffac0ccd112b8463a24b7"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_1.webp",
-          "bytes": 13306,
-          "sha256": "792f1e1680c4655394e16c1a50fa27a2187a812e8c7c82748110443ddbb27e83"
+          "bytes": 13990,
+          "sha256": "95efaf791491c4807caf0d3e429660330b67f941cbcffac0ccd112b8463a24b7"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_2.webp",
-          "bytes": 12818,
-          "sha256": "96a568ded61ec22dee6215162b6e456fa317cab32444918892daf50c98f7588f"
+          "bytes": 13584,
+          "sha256": "5efdc3b75e81c540855eae6a7a106a05483629dd338026e2c4cec0083d202349"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_3.webp",
-          "bytes": 13220,
-          "sha256": "d62961ca3b7a5c8dce8bde5ef1a1bb6645b619660ddd8f016d6da9e72689c5c9"
+          "bytes": 13582,
+          "sha256": "52590ddda9a0b0edba3ee4d1a40eb64ef5e153c33f3c5133fc67945b0f5beda7"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_4.webp",
-          "bytes": 12984,
-          "sha256": "0a24850a6a47ccd047eec693da8ee9f83d3fcbe8cdd683fbc46c6ed1c6becdb9"
+          "bytes": 13618,
+          "sha256": "de4783250426dffadc67057996e7cec3f10b4c3e960104d98d1ad469d8dcc7b6"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket.webp",
-          "bytes": 7038,
-          "sha256": "6d2aa10f095b061004b124f2cd10a83475e71d188877c24132127c9185a97ee2"
+          "bytes": 8354,
+          "sha256": "b0ec2785760393b6cd9e9a98b470859e6b3fcf27b0697ae32e324d7aac236ac2"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_1.webp",
-          "bytes": 7038,
-          "sha256": "6d2aa10f095b061004b124f2cd10a83475e71d188877c24132127c9185a97ee2"
+          "bytes": 8354,
+          "sha256": "b0ec2785760393b6cd9e9a98b470859e6b3fcf27b0697ae32e324d7aac236ac2"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_2.webp",
-          "bytes": 7052,
-          "sha256": "d2d6194a94089b486742c3bd9e38db05417991ec4d5ac43d34399862a455ad44"
+          "bytes": 7550,
+          "sha256": "3d1697b9d8e7b697f6f479d5cf34295855878692ec4a15c11efacd5e0e0ffda8"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_3.webp",
-          "bytes": 7092,
-          "sha256": "8d637feca111a457d2c4519145b2bc504fc7502bdcf79a96971a898ecc31d643"
+          "bytes": 7676,
+          "sha256": "3d7547dcf03283fe7a05941b82b235d0fb697d3cfa5bbac9f5add76806c8b6cc"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_4.webp",
-          "bytes": 7138,
-          "sha256": "213937464bc1d7b56ebf64c6829147fb3ff9394333d2ddbffdf7dc0ce9497681"
+          "bytes": 7786,
+          "sha256": "e690409453a23eb4bda3aeee279433771e89ebe7cc70c9396dd8471963fbf4d2"
         }
       ]
     }

@@ -1,10 +1,21 @@
 const variants = [
-    { name: 'AutumnLeafPileMound', label: 'niska hrpa', price: 25 },
-    { name: 'AutumnLeafPileCrescent', label: 'pometeni polumjesec', price: 30 },
+    {
+        name: 'AutumnLeafPileMound',
+        label: 'niska hrpa',
+        price: 25,
+        height: 0.3,
+    },
+    {
+        name: 'AutumnLeafPileCrescent',
+        label: 'pometeni polumjesec',
+        price: 30,
+        height: 0.24,
+    },
 ] satisfies {
     name: 'AutumnLeafPileMound' | 'AutumnLeafPileCrescent';
     label: string;
     price: number;
+    height: number;
 }[];
 
 export const autumnLeafPiles = variants.map((variant) => ({
@@ -18,8 +29,8 @@ export const autumnLeafPiles = variants.map((variant) => ({
     },
     attributes: {
         type: 'decoration',
-        height: 0.18,
-        hitboxHeight: 0.18,
+        height: variant.height,
+        hitboxHeight: variant.height,
         hitboxWidth: 0.9,
         hitboxDepth: 0.9,
         spanWidth: 1,
@@ -39,6 +50,7 @@ export function getAutumnLeafPile(name: string) {
 // Stable Y-up model-local anchors reserved for the later cosmetic activity (#4995).
 // The entity group supplies placement height and rotation; these create no action.
 export const autumnLeafPileInteractionAnchors = {
-    AutumnLeafPileMound: [0, 0.1, 0],
-    AutumnLeafPileCrescent: [0.24, 0.1, 0],
+    // On the heaped leaves: the mound's crown and the crescent's belly.
+    AutumnLeafPileMound: [0, 0.2, 0],
+    AutumnLeafPileCrescent: [0.24, 0.18, 0],
 } satisfies Record<(typeof variants)[number]['name'], [number, number, number]>;

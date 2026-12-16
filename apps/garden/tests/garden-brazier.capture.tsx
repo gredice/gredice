@@ -1,5 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
+import release from '../../../docs/garden-brazier-2026/release-manifest.json' with {
+    type: 'json',
+};
 import { GardenBrazierFixture } from '../../../packages/game/tests/GardenBrazierFixture';
+import { captureAnimatedDecoration } from './autumnDecorationCapture';
 import { expect, test } from './webglSnapshotTest';
 
 async function checkBrazier(
@@ -11,6 +15,7 @@ async function checkBrazier(
 ) {
     await expect(fixture).toHaveAttribute('data-ready', /.+/);
     const data: {
+        rainDrops: number;
         cropMeshes: number;
         neighbors: { id: string; x: number; y: number }[];
         clusters: {
@@ -33,12 +38,13 @@ async function checkBrazier(
             colorCount: number;
             triangles: number;
             snow: number;
-            rain: number;
+            wetOverlays: number;
             x: number;
             y: number;
         }[];
     } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
     expect(data.cropMeshes).toBeGreaterThan(0);
+    if (weather === 'rain') expect(data.rainDrops).toBeGreaterThan(0);
     expect(data.clusters).toHaveLength(1);
     expect(new Set(data.clusters.map((item) => item.materialId)).size).toBe(1);
     for (const item of data.clusters) {
@@ -48,18 +54,21 @@ async function checkBrazier(
         expect(item.sharesEmberGeometry).toBe(true);
         expect(item.sourceEmissive).toBeGreaterThan(0);
         expect(item.colorCount).toBeGreaterThan(0);
-        expect(item.triangles).toBe(1088);
+        expect(item.triangles).toBe(
+            release.models.find((entry) => entry.name === 'GardenBrazier')
+                ?.triangles,
+        );
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
-        expect(item.height).toBeGreaterThan(0.48);
-        expect(item.height).toBeLessThanOrEqual(0.5);
+        expect(item.height).toBeGreaterThan(0.45);
+        expect(item.height).toBeLessThanOrEqual(0.48);
         expect(item.width).toBeLessThanOrEqual(0.9);
         expect(item.depth).toBeLessThanOrEqual(0.9);
         expect(item.minX).toBeGreaterThanOrEqual(-2.45);
         expect(item.minZ).toBeGreaterThanOrEqual(-1.45);
         expect(item.maxX).toBeLessThanOrEqual(-1.55);
         expect(item.maxZ).toBeLessThanOrEqual(-0.55);
-        if (weather === 'rain') expect(item.rain).toBeGreaterThan(0);
+        expect(item.wetOverlays).toBe(0);
         if (weather === 'snow') expect(item.snow).toBeGreaterThan(0);
         await fixture
             .locator('canvas')
@@ -129,9 +138,7 @@ for (const light of ['cloudy', 'dusk', 'rain', 'snow'] satisfies (
         );
         await checkBrazier(fixture, page, 0, light);
         if (light === 'rain' || light === 'snow') {
-            await fixture.screenshot({
-                path: `../../docs/garden-brazier-2026/${light}.png`,
-            });
+            await captureAnimatedDecoration(fixture, `${light}.png`);
         } else {
             await expect(fixture).toHaveScreenshot(`${light}.png`, {
                 maxDiffPixels: 250,
@@ -167,10 +174,8 @@ test('garden brazier remains unlit with weather disabled', async ({
         <GardenBrazierFixture rotation={0} light="rain" weatherDisabled />,
     );
     await checkBrazier(fixture, page, 0);
-    const data: { clusters: { snow: number; rain: number }[] } = JSON.parse(
+    const data: { clusters: { snow: number }[] } = JSON.parse(
         (await fixture.getAttribute('data-ready')) ?? '{}',
     );
-    expect(data.clusters.map(({ snow, rain }) => ({ snow, rain }))).toEqual([
-        { snow: 0, rain: 0 },
-    ]);
+    expect(data.clusters.map(({ snow }) => snow)).toEqual([0]);
 });

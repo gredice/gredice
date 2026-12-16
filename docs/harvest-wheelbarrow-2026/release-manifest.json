@@ -3,17 +3,17 @@
   "publicationIssue": 5000,
   "source": {
     "path": "assets/game-assets/HarvestWheelbarrow.blend",
-    "bytes": 162361,
-    "sha256": "3f7b4499eca0d83372958a8ac316719152950f3c5a021b73fc9d957b08128930"
+    "bytes": 171996,
+    "sha256": "5eac9d269a40de0937962b7018e2f3346102dd40a4e51c9711a624a0317cff51"
   },
   "models": [
     {
       "name": "HarvestWheelbarrow",
       "path": "apps/garden/public/assets/models/HarvestWheelbarrow.glb",
-      "bytes": 104908,
-      "sha256": "d03c44a680a4edf8a79d179781f3288e02c3f3a752c2566cba9ad910e5c7789a",
-      "url": "https://vrt.gredice.com/assets/models/HarvestWheelbarrow.glb?v=d03c44a680a4",
-      "triangles": 4824,
+      "bytes": 125100,
+      "sha256": "d73b0a1b763513545d9c0739d99ed5c6bd9da481d81d11d87719b38dfbe716ac",
+      "url": "https://vrt.gredice.com/assets/models/HarvestWheelbarrow.glb?v=d73b0a1b7635",
+      "triangles": 5256,
       "meshCount": 6,
       "materialCount": 6
     }
@@ -45,53 +45,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow.webp",
-          "bytes": 28366,
-          "sha256": "c66d582f87743b03ac2694966cfe3d2a8080c0b940c28c9241c7425a5c4fabbc"
+          "bytes": 28394,
+          "sha256": "74e7ff6366dd45171f4ecebb5945379c48d1dfe2168158204bf552a143ec94bd"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_1.webp",
-          "bytes": 21838,
-          "sha256": "fe438c32c40e09e96a6c7be6488ced0ae189244a38357cfcdfa08be84a61ac39"
+          "bytes": 22014,
+          "sha256": "01ab034c753398532c515434b66c5dc062309fd1932779047aea2cc188ebf802"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_2.webp",
-          "bytes": 28366,
-          "sha256": "c66d582f87743b03ac2694966cfe3d2a8080c0b940c28c9241c7425a5c4fabbc"
+          "bytes": 28394,
+          "sha256": "74e7ff6366dd45171f4ecebb5945379c48d1dfe2168158204bf552a143ec94bd"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_3.webp",
-          "bytes": 25482,
-          "sha256": "0dfc95259d0aed2116596bcedff527ea6e453e1e5ceaa8bd2bed2865b6394721"
+          "bytes": 25542,
+          "sha256": "828b3f41bc650f17aef269ec9dcd8a7a94215113dbd5ea6dba9d99b392d57d9b"
         },
         {
           "path": "apps/www/public/assets/blocks/HarvestWheelbarrow_4.webp",
-          "bytes": 23224,
-          "sha256": "9d5f71e3facb0b95fb4aa938f68fe6e9b5b8a0625560a0e9a050c299b7f82d51"
+          "bytes": 23514,
+          "sha256": "8cec9943ef04cfd31f1d2e783fdeef80508296d1d19570e16ea1395cc8acb0fd"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow.webp",
-          "bytes": 4484,
-          "sha256": "71a247f6fa4a4bd19dc791a5d46f9e8a2943a5a77965757cac421fc71c55cd88"
+          "bytes": 4410,
+          "sha256": "bf6ecb4031370fffb982014b39f4c797307a77a95982cf804f57976007c4780e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_1.webp",
-          "bytes": 4484,
-          "sha256": "71a247f6fa4a4bd19dc791a5d46f9e8a2943a5a77965757cac421fc71c55cd88"
+          "bytes": 4410,
+          "sha256": "bf6ecb4031370fffb982014b39f4c797307a77a95982cf804f57976007c4780e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_2.webp",
-          "bytes": 4532,
-          "sha256": "ba9f788d5c45778c65defe9cce4e6a33cf3454e09eaba713372c12602d8ec45c"
+          "bytes": 4488,
+          "sha256": "63b67000351d16963c9c792a579e60d1048f898833016f864a50ac0703ae2411"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_3.webp",
-          "bytes": 4800,
-          "sha256": "d223e0d3b8dd9700d85fab985e7bd17561d7fa95fc5e7cab7246c3b8875756de"
+          "bytes": 4824,
+          "sha256": "3355907f2a12f6ac8d493d06c95e75605fafe5d0a6d8df8e4fa119b424f57915"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/HarvestWheelbarrow_4.webp",
-          "bytes": 4256,
-          "sha256": "123e49b5953d8572b326cbcba8e44ff5df912c3e7f8dfd0a84569bcb8ef6f30f"
+          "bytes": 4230,
+          "sha256": "10de5f296f77df1f0167d7343c982b9b20a65e942a5d20f521cd03a9eed703f1"
         }
       ]
     }

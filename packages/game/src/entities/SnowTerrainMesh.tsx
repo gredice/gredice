@@ -48,6 +48,7 @@ export function SnowTerrainMesh({
     material,
     weatherDisabled,
     track,
+    trackJoins,
     hiddenSides = 0,
     blockId,
     terrainOrigin,
@@ -58,6 +59,7 @@ export function SnowTerrainMesh({
     material: Material | Material[];
     weatherDisabled?: boolean;
     track?: 'flat' | 'ramp';
+    trackJoins?: number;
     hiddenSides?: number;
     blockId: string;
     terrainOrigin: [number, number, number];
@@ -142,7 +144,12 @@ export function SnowTerrainMesh({
             {...mesh}
             geometry={
                 snowMaterial
-                    ? getWinterSnowSurfaceGeometry(geometry, hiddenSides, track)
+                    ? getWinterSnowSurfaceGeometry(
+                          geometry,
+                          hiddenSides,
+                          track,
+                          trackJoins,
+                      )
                     : hideSnowTileSides(geometry, hiddenSides)
             }
             material={snowMaterial ?? material}

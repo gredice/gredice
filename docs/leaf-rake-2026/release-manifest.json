@@ -4,19 +4,19 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/LeafRake.blend",
-    "bytes": 135872,
-    "sha256": "d0b684ca441db0dc79fff83c22466600aff2b9d2734cb503e71c4939f46081d7"
+    "bytes": 148761,
+    "sha256": "b305423ffe0a7c494e2d676cd56a3c0f500db8e2dcfc56d06179718ce12d9570"
   },
   "models": [
     {
       "name": "LeafRake",
       "path": "apps/garden/public/assets/models/LeafRake.glb",
-      "bytes": 66280,
-      "sha256": "e31c988238e06f9060c3a510c779ef9a7e4242799800b7ffc3b189297404f6ba",
-      "url": "https://vrt.gredice.com/assets/models/LeafRake.glb?v=e31c988238e0",
-      "triangles": 2658,
+      "bytes": 63724,
+      "sha256": "72b9b39385f810cdeca02795749d394eac4792aed6bcf79e8801e05ceb523761",
+      "url": "https://vrt.gredice.com/assets/models/LeafRake.glb?v=72b9b39385f8",
+      "triangles": 1794,
       "trianglesByMesh": {
-        "LeafRake_Arrangement": 2658
+        "LeafRake_Arrangement": 1794
       },
       "meshCount": 1,
       "materialCount": 1
@@ -49,53 +49,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/LeafRake.webp",
-          "bytes": 11274,
-          "sha256": "f6a665d51a0efa934c05004af28c9935b631eb254723bdb41fc715aa7c3357ca"
+          "bytes": 14520,
+          "sha256": "02cdaae5887ef5f6eb5bb9bb5350b16ad68984829ed62432c223cde77e4f3cc9"
         },
         {
           "path": "apps/www/public/assets/blocks/LeafRake_1.webp",
-          "bytes": 11274,
-          "sha256": "f6a665d51a0efa934c05004af28c9935b631eb254723bdb41fc715aa7c3357ca"
+          "bytes": 14520,
+          "sha256": "02cdaae5887ef5f6eb5bb9bb5350b16ad68984829ed62432c223cde77e4f3cc9"
         },
         {
           "path": "apps/www/public/assets/blocks/LeafRake_2.webp",
-          "bytes": 9600,
-          "sha256": "1781cdb87687c20b8d7f202cb4d0c5f64cacd338ca23195a84fd31a0a8b74002"
+          "bytes": 12494,
+          "sha256": "ef1fc29e2300bd46b4dd8841faedd61496dc178d28bdf783d9bc7982e7edd6f5"
         },
         {
           "path": "apps/www/public/assets/blocks/LeafRake_3.webp",
-          "bytes": 10528,
-          "sha256": "af69655a58c253ed5d981c7ea57d53a24ce539d421d2c2fbc07783ead4f8edfc"
+          "bytes": 12954,
+          "sha256": "b8ce57ab52ec3c18faca05dd0652670f3499753a39bba679a9dbcf8b13075937"
         },
         {
           "path": "apps/www/public/assets/blocks/LeafRake_4.webp",
-          "bytes": 10896,
-          "sha256": "abb174d9869bc7e560479bc70e400937ce824a73d3f3556bee2a93505d5679a1"
+          "bytes": 14016,
+          "sha256": "fe56be8922212836789025de80865adbe80c3ee9afac90c5238105e0f0155018"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/LeafRake.webp",
-          "bytes": 5812,
-          "sha256": "8ad7496a678542f80c3359ec24a9d107db118c6be12d177fad13f788b3608c87"
+          "bytes": 7940,
+          "sha256": "bf729b9e482a7455bba94e4020ef5ee11832f28aa670b392986e9f2cebc25235"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/LeafRake_1.webp",
-          "bytes": 5812,
-          "sha256": "8ad7496a678542f80c3359ec24a9d107db118c6be12d177fad13f788b3608c87"
+          "bytes": 7940,
+          "sha256": "bf729b9e482a7455bba94e4020ef5ee11832f28aa670b392986e9f2cebc25235"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/LeafRake_2.webp",
-          "bytes": 5956,
-          "sha256": "d5fb42f0e6f6ce82a1f75bf40d56fb98aa8a0907e9303992f1db2220379d5ed7"
+          "bytes": 7886,
+          "sha256": "86e62878425b4f74b9a64c9f8291b7367798bd75a3398104eaa374bf7d0e47db"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/LeafRake_3.webp",
-          "bytes": 5728,
-          "sha256": "f74b47a3c7de22dff7e43bbe624bced7383c72b107833657d7107d6feb6aeeb3"
+          "bytes": 8004,
+          "sha256": "baa4c9d8bbf2fee659de01b2c07561036dc0edbb2244b2e121745246c661303e"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/LeafRake_4.webp",
-          "bytes": 5998,
-          "sha256": "cc613cdddb74c18e39fd4423e1037a2bdc461539428a9628f7d13f98f6215c17"
+          "bytes": 8326,
+          "sha256": "935366edc169b91386940cd7e93ab716a4deb90a89de8cece42ac393f8f6213e"
         }
       ]
     }

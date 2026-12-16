@@ -27,7 +27,7 @@ export function LeafRake({
         >
             <group
                 name={`LeafRake:rake-anchor:${block.id}`}
-                position={[0, 0.08, 0]}
+                position={[0, 0.18, 0]}
             />
             {/* Static decoration: the later cosmetic activity is separate from farm operations. */}
             <WeatheredEntityPart

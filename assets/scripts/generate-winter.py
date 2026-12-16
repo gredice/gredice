@@ -334,10 +334,14 @@ class Model:
                 for obj in bpy.context.collection.objects
             },
         )
-        bpy.ops.wm.save_as_mainfile(
-            filepath=str(SCRIPTS.parent / "game-assets" / (name + ".blend")),
-            compress=True,
-        )
+        save_source(name)
+
+
+def save_source(name):
+    bpy.ops.wm.save_as_mainfile(
+        filepath=str(SCRIPTS.parent / "game-assets" / (name + ".blend")),
+        compress=True,
+    )
 
 
 def build(i):
@@ -353,12 +357,44 @@ def build(i):
         runner = runpy.run_path(str(SCRIPTS / "party-animals.py"), run_name="party_animals_runner")
         runner["run"](name, argparse.Namespace(out_dir=None, glb_dir=None, no_checks=False))
         return
-    model = Model(name)
-    if i <= 15 or name == "WinterSnowBorderCurve":
+    if name == "WinterSnowdrops":
         import winter_decorations
 
-        winter_decorations.build(min(i, 15), model, curved=i > 40)
-    elif 26 <= i <= 32 or name.startswith("WinterSledTrack"):
+        mesh = bpy.data.meshes.new(name + "_Model")
+        obj = bpy.data.objects.new(mesh.name, mesh)
+        bpy.context.collection.objects.link(obj)
+        material = Model.band_material("satin")
+        mesh.materials.append(material)
+        winter_decorations.build_snowdrops(obj, material)
+        save_source(name)
+        return
+    if name == "WinterBerryShrub":
+        import redesign_round2
+
+        parts = []
+        for suffix, band in (("Model", "satin"), ("Gloss", "gloss")):
+            mesh = bpy.data.meshes.new(f"{name}_{suffix}")
+            obj = bpy.data.objects.new(mesh.name, mesh)
+            bpy.context.collection.objects.link(obj)
+            mesh.materials.append(Model.band_material(band))
+            parts.append(obj)
+        redesign_round2.build_winter_berry_shrub(*parts)
+        save_source(name)
+        return
+    model = Model(name)
+    if name.startswith("WinterSnowBorder"):
+        import touchup_winter
+
+        touchup_winter.snow_bank(model, curve=i == 41)
+    elif i < 15:
+        import winter_decorations
+
+        winter_decorations.build(i, model)
+    elif name.startswith("WinterSledTrack"):
+        import touchup_winter
+
+        touchup_winter.sled_track(model, curve=i == 42, ramp=i == 43)
+    elif 26 <= i <= 32:
         import winter_blocks
 
         winter_blocks.build(i, model)

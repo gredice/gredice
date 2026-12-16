@@ -46,7 +46,7 @@ export function AutumnLeafPile({
                 snow={
                     disabled
                         ? false
-                        : { maxThickness: 0.03, coverageMultiplier: 0.7 }
+                        : { maxThickness: 0.014, coverageMultiplier: 0.35 }
                 }
                 rain={disabled ? false : { glossiness: 0.15 }}
             />

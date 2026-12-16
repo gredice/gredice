@@ -16,6 +16,7 @@ import {
     createMulchBlockPatchGeometry,
     createMulchPatchGeometry,
     fullMulchPatchConnectionMask,
+    getMulchPatchConnectionMask,
     getMulchPatchConnectionsFromMask,
 } from './mulchPatchGeometry';
 
@@ -221,6 +222,51 @@ function createChipModel() {
     model.setIndex(Array.from({ length: positions.length / 3 }, (_, i) => i));
     return model;
 }
+
+test('chips settle outside the fine mulch on open edges and meet across joins', () => {
+    const model = createChipModel();
+    const patch = (n: boolean, s: boolean, e = false) =>
+        createMulchBlockPatchGeometry({
+            blockName: 'MulchWood',
+            mask: getMulchPatchConnectionMask({ n, s, e, w: false }),
+            model,
+        });
+    const isolated = patch(false, false);
+    const position = isolated.getAttribute('position');
+    const bounds = isolated.getAttribute('mulchBounds');
+    // Only the bed has non-zero bounds. Chips extend past it and their
+    // feet reach the ground, clear of the slope underneath.
+    let bedReach = 0;
+    let footReach = 0;
+    for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i);
+        if (bounds.getX(i) !== 0) bedReach = Math.max(bedReach, x);
+        else if (position.getY(i) === 0) footReach = Math.max(footReach, x);
+    }
+    assert.ok(bedReach > 0 && footReach > bedReach);
+
+    // Where a row turns, one tile has a concave corner and its neighbour
+    // an open side. Both the top and the slope must match along their seam.
+    function seam(geometry: BufferGeometry, x: number) {
+        const points = geometry.getAttribute('position');
+        const profile = new Set<string>();
+        for (let i = 0; i < points.count; i++) {
+            if (points.getX(i) === x) {
+                profile.add([points.getY(i), points.getZ(i)].join());
+            }
+        }
+        return profile;
+    }
+    const corner = patch(true, false, true);
+    const end = patch(false, true);
+    const profile = seam(corner, 0.5);
+    assert.ok(profile.size > 0);
+    assert.deepEqual(profile, seam(end, -0.5));
+    isolated.dispose();
+    corner.dispose();
+    end.dispose();
+    model.dispose();
+});
 
 function countDisposals(geometry: BufferGeometry) {
     const disposals = { count: 0 };

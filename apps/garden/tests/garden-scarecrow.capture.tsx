@@ -47,7 +47,8 @@ for (const night of [false, true]) {
             expect(data.cropHeight).toBeGreaterThan(0.05);
             expect(data.rotationY).toBeCloseTo((rotation * Math.PI) / 2, 5);
             expect(data.minY).toBeCloseTo(0.4, 3);
-            expect(data.height).toBeGreaterThan(1.4);
+            // The hat tilts back since the 2026-12 model review.
+            expect(data.height).toBeGreaterThan(1.38);
             expect(data.height).toBeLessThanOrEqual(1.41);
             const canvas = fixture.locator('canvas');
             await canvas.click({ position: { x: data.x, y: data.y } });

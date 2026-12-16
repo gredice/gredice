@@ -152,7 +152,7 @@ const blockSpecs = [
                 'https://www.gredice.com/assets/blocks/RoofTileLantern.webp',
             ),
             'information.fullDescription':
-                'Fenjer složen od starih crvenih crjepova skriva toplo svjetlo u kamenoj jezgri. Postavi ga uz rub staze ili gredice kao nizak svjetleći orijentir.',
+                'Fenjer od četiri stara crvena crijepa, naslonjena jedan na drugi, skriva toplo svjetlo svijeće. Postavi ga uz rub staze ili gredice kao nizak svjetleći orijentir.',
             'information.label': 'Fenjer od starog crijepa',
             'information.name': 'RoofTileLantern',
             'information.shortDescription':
@@ -190,9 +190,9 @@ const blockSpecs = [
     {
         name: 'WoodenHandLantern',
         attributes: {
-            'attributes.height': '0.66',
+            'attributes.height': '0.75',
             'attributes.hitboxDepth': '0.4',
-            'attributes.hitboxHeight': '0.66',
+            'attributes.hitboxHeight': '0.75',
             'attributes.hitboxWidth': '0.44',
             'attributes.nightOnlyPurchase': 'false',
             'attributes.placeableOnWater': 'false',

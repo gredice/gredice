@@ -288,17 +288,6 @@ def circle_shape(theta):
     return math.cos(theta), math.sin(theta)
 
 
-def squircle_shape(power):
-    def shape(theta):
-        c, s = math.cos(theta), math.sin(theta)
-        return (
-            math.copysign(abs(c) ** (2 / power), c),
-            math.copysign(abs(s) ** (2 / power), s),
-        )
-
-    return shape
-
-
 def add_lathe(
     bm,
     profile,
@@ -545,32 +534,17 @@ STOOL_HALF = 0.32
 
 
 def restyle_stool():
+    import touchup_garden
+
     obj = bpy.data.objects["Stool"]
     set_slots(obj, ["Material.Planks"])
-    bm = bmesh.new()
-    faces = add_box(
-        bm,
-        (-STOOL_HALF, -STOOL_HALF, STOOL_TOP - 0.11),
-        (STOOL_HALF, STOOL_HALF, STOOL_TOP),
-        radius=0.045,
-        segments=3,
-    )
-    # Four chunky legs, splayed a little, tucked into the seat.
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            faces += add_frustum_box(
-                bm,
-                STOOL_FLOOR,
-                STOOL_TOP - 0.09,
-                (sx * 0.235, sy * 0.235, 0.12, 0.12),
-                (sx * 0.2, sy * 0.2, 0.11, 0.11),
-                radius=0.026,
-                segments=2,
-            )
-    assign(faces)
-    box_uvs(bm, faces)
+    bm = touchup_garden.stool(STOOL_FLOOR, STOOL_TOP, STOOL_HALF, add_frustum_box)
+    box_uvs(bm, list(bm.faces))
     write_mesh(obj, bm)
     obj.data.name = "Stool"
+    touchup_garden.vertex_colour(obj.data.materials[0], tint_name="Stool timber")
+    obj.data.color_attributes.active_color_name = "Color"
+    obj.data.color_attributes.render_color_index = obj.data.color_attributes.find("Color")
 
 
 # --------------------------------------------------------------------- bucket
@@ -751,67 +725,14 @@ def restyle_giftbox():
 
 
 # ---------------------------------------------------------------- cat pillow
-# Half the cushion's length and depth. With the piping (0.026 proud) the
-# pillow is 1.442 x 1.082 here, 0.894 x 0.671 at the game scale of 0.62, so
-# it stays inside the 0.9 x 0.9 a 1x1 prop may use. It was 0.944 long before.
-PILLOW_HALF = (0.695, 0.515)
-PILLOW_FLOOR = 0.012
-PILLOW_SEAM = 0.135
-PILLOW_TOP = 0.355
-
-
-def pillow_profile():
-    """Fraction of the footprint against height, bottom to top."""
-    points = [(0.0, PILLOW_FLOOR), (0.6, PILLOW_FLOOR), (0.82, PILLOW_FLOOR + 0.004)]
-    # Lower bulge up to the seam.
-    for step in range(1, 6):
-        angle = step / 5 * math.pi / 2
-        points.append(
-            (
-                0.82 + math.sin(angle) * 0.18,
-                PILLOW_FLOOR + 0.004 + (1 - math.cos(angle)) * (PILLOW_SEAM - PILLOW_FLOOR - 0.004),
-            )
-        )
-    # Upper roll from the seam onto a soft dome.
-    for step in range(1, 7):
-        angle = step / 6 * math.pi / 2
-        points.append(
-            (
-                0.78 + math.cos(angle) * 0.22,
-                PILLOW_SEAM + math.sin(angle) * 0.15,
-            )
-        )
-    for fraction in (0.6, 0.4, 0.2):
-        dome = 1 - (fraction / 0.78) ** 2
-        points.append((fraction, PILLOW_SEAM + 0.15 + dome * (PILLOW_TOP - PILLOW_SEAM - 0.15)))
-    points.append((0.0, PILLOW_TOP))
-    return points
-
-
 def restyle_cat_pillow():
+    import redesign_round2
+
     paint("CatPillow_Fabric_Red", "pillow_red", double_sided=True)
     paint("CatPillow_Seam_DarkRed", "cream", double_sided=True)
-    shape = squircle_shape(4)
-    cushion = bpy.data.objects["CatPillow_Cushion"]
-    bm = bmesh.new()
-    faces = add_lathe(bm, pillow_profile(), 44, scale=PILLOW_HALF, shape=shape)
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    assign(faces)
-    write_mesh(cushion, bm)
-
-    seam = bpy.data.objects["CatPillow_Seam"]
-    bm = bmesh.new()
-    faces = add_torus(
-        bm,
-        (0.0, 0.0, PILLOW_SEAM),
-        (PILLOW_HALF[0] + 0.002, PILLOW_HALF[1] + 0.002),
-        0.024,
-        segments=44,
-        minor_segments=8,
-        shape=shape,
+    redesign_round2.build_cat_pillow(
+        bpy.data.objects["CatPillow_Cushion"], bpy.data.objects["CatPillow_Seam"]
     )
-    assign(faces)
-    write_mesh(seam, bm, weighted=False)
 
 
 # ---------------------------------------------------------------- summer hat
@@ -1549,42 +1470,9 @@ ROLLER_SCALE = 0.352
 
 
 def restyle_paint_roller():
-    paint("Material.PaintRoller.Sleeve", "cream")
-    paint("Material.PaintRoller.SleeveShadow", "cream")
-    paint("Material.PaintRoller.Yellow", "holiday_gold")
-    paint("Material.PaintRoller.Handle", "holiday_gold")
-    paint("Material.PaintRoller.Orange", "enamel_orange")
-    paint("Material.PaintRoller.Frame", "steel")
-    axis_x = (1.0, 0.0, 0.0)
-    axis_z = (0.0, 0.0, 1.0)
-    parts = {
-        # name: (centre, axis, radius, length, segments, bevel, top radius)
-        "PaintRoller_Sleeve": ((-0.15, 0.02, 1.82), axis_x, 0.25, 1.52, 24, 0.07, None),
-        # Was a darker copy painted over the sleeve; now a core hidden inside.
-        "PaintRoller_Sleeve_Shadow": ((-0.15, 0.02, 1.82), axis_x, 0.18, 1.3, 10, 0.0, None),
-        "PaintRoller_EndCap_Left": ((-0.94, 0.02, 1.82), axis_x, 0.2, 0.08, 20, 0.03, None),
-        "PaintRoller_EndCap_Right": ((0.655, 0.02, 1.82), axis_x, 0.21, 0.08, 20, 0.03, None),
-        "PaintRoller_EndHub": ((0.715, 0.02, 1.82), axis_x, 0.12, 0.1, 16, 0.03, None),
-        "PaintRoller_Handle": ((0.3, 0.02, 0.4), axis_z, 0.15, 0.6, 20, 0.04, 0.14),
-        "PaintRoller_Handle_Collar_Top": ((0.31, 0.02, 0.73), axis_z, 0.17, 0.11, 20, 0.035, None),
-        "PaintRoller_Handle_Collar_Bottom": ((0.3, 0.02, 0.05), axis_z, 0.17, 0.1, 20, 0.035, None),
-    }
-    for name, (centre, axis, radius, length, segments, bevel, top) in parts.items():
-        obj = bpy.data.objects[name]
-        bm = bmesh.new()
-        faces = add_cylinder(
-            bm, centre, axis, radius, length, segments, bevel, 2, radius_top=top
-        )
-        assign(faces)
-        write_mesh(obj, bm, weighted=bevel > 0)
-    frame = bpy.data.objects["PaintRoller_Frame"]
-    frame.data.bevel_depth = 0.055
-    frame.data.bevel_resolution = 2
-    frame.data.resolution_u = 6
-    for spline in frame.data.splines:
-        spline.resolution_u = 6
-        spline.use_smooth = True
-    frame.data.use_fill_caps = True
+    from touchup_fixes import paint_roller
+
+    paint_roller(paint, add_cylinder, assign, write_mesh)
 
 
 # ----------------------------------------------------------- harvest basket
@@ -1593,7 +1481,7 @@ BASKET_FLOOR = 0.19  # inner floor the produce slots sit on
 
 
 def weave_profile():
-    points = [(0.0, 0.02), (0.2, 0.02), (0.232, 0.026), (0.25, 0.045)]
+    points = [(0.0, 0.0), (0.2, 0.0), (0.232, 0.012), (0.25, 0.045)]
     bands = 4
     bottom, top = 0.045, 0.245
     for band in range(bands):
@@ -1607,6 +1495,8 @@ def weave_profile():
 
 
 def restyle_harvest_basket():
+    from touchup_batch3 import basket_handle, basket_lugs, basket_pins
+
     paint("Material.BasketWeave", "hay_shade")
     paint("Material.BasketRim", "timber_dark")
     paint("Material.BasketInner", "hay_shade")
@@ -1628,7 +1518,8 @@ def restyle_harvest_basket():
 
     part(
         "HarvestBasket_Weave",
-        lambda bm: add_lathe(bm, weave_profile(), 24, scale=(1.0, BASKET_Y)),
+        lambda bm: add_lathe(bm, weave_profile(), 24, scale=(1.0, BASKET_Y))
+        + basket_lugs(bm, add_box),
         weighted=True,
     )
     part(
@@ -1646,24 +1537,17 @@ def restyle_harvest_basket():
         weighted=True,
     )
 
-    def handle(bm):
-        path = []
-        for step in range(17):
-            angle = math.pi * step / 16
-            path.append((math.cos(angle) * 0.3, 0.0, 0.135 + math.sin(angle) * 0.42))
-        return add_sweep(bm, path, rounded_rect_profile(0.042, 0.062, 0.016, 2), up=(0, 1, 0))
+    part(
+        "HarvestBasket_Handle",
+        lambda bm: basket_handle(bm, add_sweep, rounded_rect_profile),
+        weighted=True,
+    )
 
-    part("HarvestBasket_Handle", handle, weighted=True)
-
-    def pins(bm):
-        faces = []
-        for side in (-1, 1):
-            faces += add_cylinder(
-                bm, (side * 0.322, 0.0, 0.2), (side, 0, 0), 0.026, 0.03, 10, 0.012, 1
-            )
-        return faces
-
-    part("HarvestBasket_Pin", pins, weighted=True)
+    part(
+        "HarvestBasket_Pin",
+        lambda bm: basket_pins(bm, add_lathe, frame_for),
+        weighted=True,
+    )
 
     # Produce: origins at the resting bottom, about 1.25 times larger.
     part("HarvestBasket_Tomato", lambda bm: add_blob(bm, (0, 0, 0.053), (0.06, 0.06, 0.053), 2))

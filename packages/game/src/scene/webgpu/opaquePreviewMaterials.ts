@@ -131,19 +131,9 @@ const groundPatchMasks = wgslFn(
         return vec2f(lightMask, darkMask * (1.0 - lightMask * 0.42));
     }
 
+    // Raised-bed soil is even.
     if (mode < 3.5) {
-        let flow = vec2f(
-            grediceGroundPatchFbm(p * vec3f(1.1, 0.16, 1.3) + vec3f(2.2, 0.0, 6.4)),
-            grediceGroundPatchFbm(p * vec3f(1.24, 0.16, 1.04) + vec3f(8.1, 3.0, 1.7))
-        ) - 0.5;
-        let soilP = p + vec3f(flow.x * 0.22, 0.0, flow.y * 0.22);
-        let warmGranules = grediceGroundPatchFbm(soilP * vec3f(8.0, 2.0, 8.0) + vec3f(4.6, 1.3, 9.2));
-        let paleDust = grediceGroundPatchFbm(soilP * vec3f(16.0, 3.0, 16.0) + vec3f(1.8, 5.6, 2.7));
-        let darkGrain = grediceGroundPatchFbm(soilP * vec3f(11.0, 2.5, 11.0) + vec3f(7.8, 3.3, 5.1));
-        let dryClods = grediceGroundPatchFbm(soilP * vec3f(3.4, 0.9, 3.4) + vec3f(6.0, 0.0, 12.0));
-        let lightMask = smoothstep(0.58, 0.86, warmGranules) * 0.44 + smoothstep(0.72, 0.96, paleDust) * 0.36;
-        let darkMask = smoothstep(0.46, 0.76, dryClods) * 0.28 + smoothstep(0.66, 0.9, darkGrain) * 0.3;
-        return clamp(vec2f(lightMask, darkMask * (1.0 - lightMask * 0.36)), vec2f(0.0), vec2f(1.0));
+        return vec2f(0.0);
     }
 
     let snowFlow = vec2f(

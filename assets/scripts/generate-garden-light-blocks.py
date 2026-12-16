@@ -551,9 +551,6 @@ def generate_enamel_garden_lamp(output_dir: Path) -> None:
         metallic=0.55,
         roughness=0.38,
     )
-    limestone = material(
-        "Material.EnamelGardenLamp.Limestone", "#D5C6A3", roughness=0.9
-    )
     glow = material(
         "Material.EnamelGardenLamp.Glow",
         "#FFD88A",
@@ -562,19 +559,8 @@ def generate_enamel_garden_lamp(output_dir: Path) -> None:
     )
 
     wood_parts = [
-        box("post", (0.125, 0.125, 1.08), (-0.08, 0, 0.65), wood, bevel_width=0.017),
+        box("post", (0.125, 0.125, 1.19), (-0.08, 0, 0.595), wood, bevel_width=0.017),
         cone("post_cap", 0.086, 0.065, 0.07, (-0.08, 0, 1.225), wood, vertices=8),
-    ]
-    limestone_parts = [
-        box(
-            "limestone_foot",
-            (0.265, 0.265, 0.12),
-            (-0.08, 0, 0.06),
-            limestone,
-            rotation=(0, 0, 0.08),
-            bevel_width=0.028,
-        ),
-        cone("limestone_socket", 0.10, 0.075, 0.075, (-0.08, 0, 0.155), limestone, vertices=8),
     ]
     shade_parts = [
         cone("shade", 0.17, 0.068, 0.13, (0.13, 0, 1.15), enamel, vertices=14),
@@ -595,11 +581,6 @@ def generate_enamel_garden_lamp(output_dir: Path) -> None:
 
     final = [
         join_objects(wood_parts, "EnamelGardenLamp_WoodPost", wood),
-        join_objects(
-            limestone_parts,
-            "EnamelGardenLamp_LimestoneFoot",
-            limestone,
-        ),
         join_objects(shade_parts, "EnamelGardenLamp_EnamelShade", enamel),
         join_objects(trim_parts, "EnamelGardenLamp_MetalTrim", metal),
         join_objects(bulb_parts, "EnamelGardenLamp_Bulb", glow),
@@ -611,9 +592,6 @@ def generate_double_garden_light_pole(output_dir: Path) -> None:
     """Build the symmetric 1x1 Outlet and garden path light pole."""
     name = "DoubleGardenLightPole"
     reset_scene(name)
-    limestone = material(
-        "Material.DoubleGardenLightPole.Limestone", "#D5C6A3", roughness=0.9
-    )
     # Match Material.WoodenWalkway.WarmWood, the repository's canonical
     # timber profile. This keeps the pole visually related to the Outlet's
     # tables and benches instead of reading as brown-painted metal.
@@ -650,17 +628,9 @@ def generate_double_garden_light_pole(output_dir: Path) -> None:
         emission_strength=2.5,
     )
 
-    base = join_objects(
-        [
-            cylinder("base lower", 0.19, 0.10, (0, 0, 0.05), limestone, vertices=8),
-            cylinder("base upper", 0.145, 0.10, (0, 0, 0.145), limestone, vertices=8),
-        ],
-        f"{name}_LimestoneBase",
-        limestone,
-    )
     pole = join_objects(
         [
-            cylinder("upright", 0.052, 1.91, (0, 0, 1.105), warm_wood, vertices=8),
+            cylinder("upright", 0.052, 2.06, (0, 0, 1.03), warm_wood, vertices=8),
             cylinder(
                 "crossarm",
                 0.043,
@@ -693,7 +663,6 @@ def generate_double_garden_light_pole(output_dir: Path) -> None:
     )
     trim = join_objects(
         [
-            cylinder("base collar", 0.067, 0.055, (0, 0, 0.215), dark_metal),
             cylinder("top cap", 0.062, 0.05, (0, 0, 2.16), dark_metal),
             cylinder("left rim", 0.151, 0.025, (-0.32, 0, 1.85), dark_metal),
             cylinder("right rim", 0.151, 0.025, (0.32, 0, 1.85), dark_metal),
@@ -717,7 +686,7 @@ def generate_double_garden_light_pole(output_dir: Path) -> None:
     save_asset(
         name,
         output_dir,
-        [base, pole, shades, trim, left_bulb, right_bulb],
+        [pole, shades, trim, left_bulb, right_bulb],
     )
 
 

@@ -20,29 +20,131 @@ type Branch = {
     ) => void;
 };
 
+/** A loose leaf of the model has fewer vertices than this. */
+const massVertices = 24;
+
+// The separate masses of a crown model: the bounds of each connected part,
+// in the order of their first vertex. A loose leaf is not a mass. It
+// widens the mass nearest to it.
+function crownMasses(source: BufferGeometry) {
+    const position = source.getAttribute('position');
+    const parent = Array.from({ length: position.count }, (_, i) => i);
+    function find(i: number) {
+        while (parent[i] !== i) {
+            parent[i] = parent[parent[i]];
+            i = parent[i];
+        }
+        return i;
+    }
+    const index = source.index;
+    const count = index?.count ?? position.count;
+    for (let i = 0; i < count; i += 3) {
+        const a = find(index?.getX(i) ?? i);
+        for (let k = 1; k < 3; k++) {
+            const b = find(index?.getX(i + k) ?? i + k);
+            parent[Math.max(a, b)] = Math.min(a, b);
+        }
+    }
+    const parts = new Map<number, { bounds: Box3; vertices: number }>();
+    const point = new Vector3();
+    for (let i = 0; i < position.count; i++) {
+        const root = find(i);
+        let part = parts.get(root);
+        if (!part) {
+            part = { bounds: new Box3(), vertices: 0 };
+            parts.set(root, part);
+        }
+        part.bounds.expandByPoint(point.fromBufferAttribute(position, i));
+        part.vertices++;
+    }
+    const all = Array.from(parts.values());
+    const masses = all.filter((part) => part.vertices >= massVertices);
+    const grown = masses.map((mass) => mass.bounds.clone());
+    for (const leaf of all) {
+        if (leaf.vertices >= massVertices || !masses.length) continue;
+        leaf.bounds.getCenter(point);
+        let nearest = 0;
+        for (let i = 1; i < masses.length; i++)
+            if (
+                masses[i].bounds.distanceToPoint(point) <
+                masses[nearest].bounds.distanceToPoint(point)
+            )
+                nearest = i;
+        grown[nearest].union(leaf.bounds);
+    }
+    return grown;
+}
+
 // The source supplies only the envelope and seasonal palette. Distribute
 // bunches at golden-angle intervals so adjacent rows never form a seam.
+// A crown of several masses (`masses`, the seasonal maple) gets them round
+// each mass, less the ones that another mass covers.
 export function growRoundCrown(
-    { rng, detail, anchor, out, addLeaf }: Branch,
+    branch: Branch,
     source: BufferGeometry,
     scale: Vector3,
     small: boolean,
     broadLength: number,
     stage: LeafyStage,
+    masses = false,
 ) {
     const position = source.getAttribute('position');
-    const bounds = new Box3();
+    // The crowns are coloured by height. Sort once and walk downward
+    // with the groups, including when the maple switches to its overview.
+    const byHeight = Array.from({ length: position.count }, (_, i) => i).sort(
+        (a, b) => position.getY(b) - position.getY(a),
+    );
+    const whole = new Box3();
     const point = new Vector3();
     for (let i = 0; i < position.count; i++)
-        bounds.expandByPoint(point.fromBufferAttribute(position, i));
-    if (bounds.isEmpty()) return;
-    const radius = bounds
-        .getSize(new Vector3())
-        .multiply(scale)
-        .multiplyScalar(0.5);
-    const centre = bounds.getCenter(new Vector3()).multiply(scale);
-    if (Math.min(radius.x, radius.y, radius.z) <= 0) return;
+        whole.expandByPoint(point.fromBufferAttribute(position, i));
+    const parts = masses ? crownMasses(source) : [];
+    const envelopes = (parts.length > 1 ? parts : [whole]).flatMap((bounds) => {
+        if (bounds.isEmpty()) return [];
+        const radius = bounds
+            .getSize(new Vector3())
+            .multiply(scale)
+            .multiplyScalar(0.5);
+        if (Math.min(radius.x, radius.y, radius.z) <= 0) return [];
+        const centre = bounds.getCenter(new Vector3()).multiply(scale);
+        return [{ bounds, radius, centre }];
+    });
+    for (const envelope of envelopes)
+        growMass(
+            branch,
+            envelope,
+            envelopes,
+            position,
+            byHeight,
+            scale,
+            small,
+            broadLength,
+            stage,
+        );
+}
+
+type Envelope = { bounds: Box3; radius: Vector3; centre: Vector3 };
+
+function growMass(
+    { rng, detail, anchor, out, addLeaf }: Branch,
+    { bounds, radius, centre }: Envelope,
+    envelopes: Envelope[],
+    position: BufferGeometry['attributes'][string],
+    byHeight: number[],
+    scale: Vector3,
+    small: boolean,
+    broadLength: number,
+    stage: LeafyStage,
+) {
+    // Measure the cover of the other masses before this one grows taller.
+    const others = envelopes
+        .filter((other) => other.bounds !== bounds)
+        .map(({ centre, radius }) => ({ centre, radius: radius.clone() }));
+    const point = new Vector3();
+    const inner = new Vector3();
     const originalHeight = radius.y;
+    radius = radius.clone();
+    centre = centre.clone();
     radius.y *= small ? 1.14 : 1.04;
     centre.y += radius.y - originalHeight;
     const size = (small ? 0.82 : 1) * 1.2;
@@ -59,11 +161,10 @@ export function growRoundCrown(
     const offset = rng.nextFloat() * Math.PI * 2;
 
     const down = new Vector3();
-    const innerLength = 7.9 * Math.sqrt(area / groups) * density;
-    // The crowns are coloured by height. Sort once and walk downward
-    // with the groups, including when the maple switches to its overview.
-    const byHeight = Array.from({ length: position.count }, (_, i) => i).sort(
-        (a, b) => position.getY(b) - position.getY(a),
+    // A small mass of a crown cannot hide a leaf as long as itself.
+    const innerLength = Math.min(
+        7.9 * Math.sqrt(area / groups) * density,
+        1.1 * Math.sqrt(area),
     );
     let row = 0;
     for (let k = 0; k < groups; k++) {
@@ -74,6 +175,18 @@ export function growRoundCrown(
             z = r * Math.sin(azimuth);
         out.set(x, y, z).divide(radius).normalize();
         point.set(x, y, z).multiply(radius).add(centre);
+        // Bunches inside a neighbouring mass would never be seen.
+        if (
+            others.some(
+                (other) =>
+                    inner
+                        .copy(point)
+                        .sub(other.centre)
+                        .divide(other.radius)
+                        .lengthSq() < 0.7,
+            )
+        )
+            continue;
         const taper = MathUtils.smoothstep(y, 0.12, 0.96);
         const angle = rng.nextRange(-0.74, 0.74);
         down.set(0, -1, 0)

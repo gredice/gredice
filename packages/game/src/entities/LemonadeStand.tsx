@@ -2,9 +2,7 @@ import { useMemo } from 'react';
 import { Vector3 } from 'three';
 import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
-import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { animated } from '../scene/sceneSpring';
-import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
@@ -21,26 +19,13 @@ function getFootprintCenterOffset(rotation: number) {
         : new Vector3(1, 0, 0.5);
 }
 
-function isLiquidNode(name: string) {
-    return name.includes('_liquid');
-}
-
-function isGlassNode(name: string) {
-    return name.includes('_glass');
-}
-
-function receivesWeatherOverlay(name: string) {
-    const lowerName = name.toLowerCase();
-    return (
-        !isLiquidNode(lowerName) &&
-        !isGlassNode(lowerName) &&
-        !lowerName.includes('lemon') &&
-        !lowerName.includes('leaf') &&
-        !lowerName.includes('flower') &&
-        !lowerName.includes('line') &&
-        !lowerName.includes('cup')
-    );
-}
+// One mesh per material and class: `LemonadeStand_Body_*` is the cart,
+// `LemonadeStand_Goods_*` the lemons, cups, flowers, leaves and menu writing,
+// kept apart so that snow can be given to the body alone. Neither class has a
+// snow overlay. The dispenser's liquid and glass and the eight
+// `LemonadeStand_plant_leaf_*` leaves (see `plantFoliage.ts`) stay single nodes.
+const liquidNode = 'LemonadeStand_dispenser_liquid';
+const glassNode = 'LemonadeStand_dispenser_glass_outer';
 
 function LemonadeStandPart({
     name,
@@ -49,9 +34,8 @@ function LemonadeStandPart({
     name: string;
     node: LemonadeStandNode;
 }) {
-    const liquid = isLiquidNode(name);
-    const glass = isGlassNode(name);
-    const weathered = receivesWeatherOverlay(name);
+    const liquid = name === liquidNode;
+    const glass = name === glassNode;
 
     return (
         <mesh
@@ -84,22 +68,6 @@ function LemonadeStandPart({
                     opacity={0.38}
                     depthWrite={false}
                 />
-            )}
-            {weathered && (
-                <>
-                    <SnowOverlay
-                        geometry={node.geometry}
-                        maxThickness={0.06}
-                        slopeExponent={2.7}
-                        noiseScale={3.2}
-                        coverageMultiplier={0.58}
-                    />
-                    <RainWetOverlay
-                        geometry={node.geometry}
-                        topSurfaceBias={2.2}
-                        glossiness={0.7}
-                    />
-                </>
             )}
         </mesh>
     );

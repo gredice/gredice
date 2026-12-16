@@ -67,6 +67,19 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   flowers by 1.2× to 1.4×, and shorten tall thin shapes.
 - No visible part is thinner than 0.03 units, which is 3 pixels at the default
   zoom. Structural timber is at least 0.12 thick.
+- Loose leaves and dry grass on props are the exception to the bevel and
+  thickness rules. They are single open faces with a double-sided material,
+  like the leaves and blades the game draws on trees and lawns: a folded leaf
+  of eight triangles, or a tapered blade that arches outward, dark at the root
+  and bright at the tip. Pile them over a closed inner mass and give them
+  normals that follow it, so a heap shades as one soft form. `Model.leaf` and
+  `Model.blade` in `assets/scripts/autumn_props.py` build both.
+- Props grow from or lie on the ground itself. Do not put a gravel island, a
+  leaf bed, a patch of snow or any other base under plants, leaves, nuts,
+  figures or tools: it reads as a coaster on a lawn and hides the tile the
+  player chose. A post goes straight into the ground, with no plinth, slab or
+  cross under it. This holds in every season. A pedestal that carries the
+  object, such as the leg of a round table, is part of it and stays.
 - Model the large detail: a plank gap, a lip, a cap. Paint the small detail:
   grain, blades, pebbles. See [Textures](#textures).
 - Check the silhouette at the far zoom of 75 and in all four rotations.
@@ -287,11 +300,11 @@ options; wood stays as built.
   | Patch | Wood | Coconut | Hay |
   | --- | --- | --- | --- |
   | Ground tile alone | 182 / 246 | 238 / 292 | 166 / 232 |
-  | Joined on one side | 182–198 / 262–278 | 224–233 / 287–311 | 152–164 / 232–264 |
-  | Joined on two sides in a line | 198 / 294 | 210–219 / 297–306 | 138–152 / 234–272 |
-  | Joined on two sides at a corner | 197–213 / 293–309 | 225–234 / 309–321 | 157–171 / 265–291 |
-  | Joined on two sides round an inner corner | 212–228 / 308–324 | 240–249 / 324–336 | 166–186 / 266–306 |
-  | Joined on three sides | 228 / 340 | 235–244 / 322–331 | 164–176 / 290–322 |
+  | Joined on one side | 209–225 / 289–305 | 251–260 / 314–338 | 179–191 / 259–291 |
+  | Joined on two sides in a line | 234 / 330 | 246–255 / 333–342 | 174–188 / 270–308 |
+  | Joined on two sides at a corner | 224–240 / 320–336 | 252–261 / 336–348 | 184–198 / 292–318 |
+  | Joined on two sides round an inner corner | 239–255 / 335–351 | 267–276 / 351–363 | 193–213 / 293–333 |
+  | Joined on three sides | 246 / 358 | 253–262 / 340–349 | 182–194 / 308–340 |
   | Joined on every side | 226 / 386 | 230 / 356 | 198 / 362 |
   | Whole raised bed | 450 / 770 | 458 / 710 | 394 / 722 |
   | Raised-bed field, alone and among mulched fields | 134 and 66 | 94 and 92 | 86 and 78 |
@@ -464,16 +477,16 @@ dull weathered metal such as the [watering can](#watering-can). Steel stays
 the role for bright tools and blades.
 
 Plate grey is the painted metal of the
-[raised bed number plate](#raised-bed-number-plate): a warm dark neutral at
-the dark end of the value range, so a cream number reads on it. It is warm
-because the plate mostly hangs on a shaded wall, where the shade veil turns
-a cool grey such as iron bright blue.
+[raised bed number plate](#raised-bed-number-plate) and the garden brazier: a
+warm dark neutral at the dark end of the value range, so a cream number or a
+bed of embers reads on it. It is warm because the plate mostly hangs on a
+shaded wall, where the shade veil turns a cool grey such as iron bright blue.
 
 Moss is softer and lighter than the canopy, so a moss cushion reads apart
 from leaves and lawn. End grain is the cut face of a round log, with nut
 caramel rings: paler than the timber roles, so it reads as fresh wood rather
 than orange, and saturated enough to stay warm under the shade veil, where
-cream turns lilac. Split firewood keeps the timber roles.
+cream turns lilac. The faces of split firewood mix light timber with it.
 
 ### Seasonal roles
 
@@ -497,7 +510,7 @@ albedo to author, and `AUTUMN_REMAP` and `SEASONAL_REMAP` in
 | Autumn | Textile rust | `#e45f3a` | 0.8 | Blanket stripes, patches, bunting |
 | Autumn | Cream (neutral) | `#f2e4c6` | 0.8 | Linen, paper, mushroom stems, ribbons |
 | Autumn | Enamel blue | `#3f8ff0` | 0.35 | The cool accent next to warm props: enamel, a work shirt |
-| Autumn | Iron (neutral) | `#8a95b5` | 0.4 | Dark metal: rake heads, pans, wheels, braziers |
+| Autumn | Iron (neutral) | `#8a95b5` | 0.4 | Dark metal: rake heads, pans, wheels |
 | Autumn | Lantern glow | `#f2b84a`, emissive `#ffb43a` | 0.5 | Lanterns, embers, pumpkin lanterns |
 | Halloween | Purple, lime | `#9a4ce0`, `#b4e22e` | 0.4, 0.45 | Halloween accents, beside the pumpkin roles |
 | Halloween | Ghost lilac (neutral) | `#e2d4f2` | 0.75 | Ghost sheet, cobweb |
@@ -627,7 +640,13 @@ Scene code owns these. Assets must not compensate for them.
   half the midday key, so tops sit at about 0.8 of their midday value.
 - Shadows are soft, tinted blue by the fill, and never black.
 - Every standing object has a soft contact shadow, including on the quality
-  tier without shadow maps.
+  tier without shadow maps. Give a group of small parts one small blob each,
+  so the ground between them stays bright.
+- Meadow grass (the `enableGardenMeadow` flag) keeps clear of a prop's
+  footprint. Set a wide, low or off-centre prop's shape in `meadowFootprints`
+  (`packages/game/src/entities/groundDecorations/meadowTiles.ts`), so blades
+  touch its edge without growing through it. Other props clear a circle of
+  0.18 units.
 - Every time of day stays light and colourful. Dawn, sunrise, morning,
   sunset, dusk and night are brighter versions of their mood, never dark,
   murky or grey. See [Time of day and seasons](#time-of-day-and-seasons).
@@ -2263,7 +2282,8 @@ edited by hand. How the artwork sits in the HUD is in [GAME_UI.md](./GAME_UI.md)
 - [ ] Shows three distinct values at midday. Checked at dawn, dusk, night
       and overcast, and stays light and colourful in each.
 - [ ] Seasonal colours come from the seasonal roles, not a muted palette.
-- [ ] Has a contact shadow.
+- [ ] Has a contact shadow, and stands on the ground without a base disc.
+- [ ] Looks right in the meadow and with the detail flags off.
 - [ ] Motion follows the timing rules, including reduced motion.
 - [ ] Crops are recognisable as their species.
 - [ ] Footprint, pivot and exported object names are unchanged.

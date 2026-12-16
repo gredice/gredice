@@ -6,7 +6,7 @@ Restyles these sources in `assets/game-assets` to the look in GAME_ART.md:
   WoodenHandLantern, RoofTileLantern, FireflyJar. Rebuilt from rounded lathe
   profiles, rounded boxes and swept tubes with chunkier parts. Shades and
   housings move to saturated enamel colours, metal trims to the light steel
-  role and stone feet to a warm limestone neutral.
+  role. The two wooden posts go straight into the ground.
 - Summer: BeachBall, BeachTowelStriped, BeachUmbrella, InflatablePoolSmall,
   SandcastleSmallA. Smooth gores and tubes with exact normals, glossy plastic
   colours, and a sandcastle in warm sand built from soft rounded masses.
@@ -17,6 +17,9 @@ Restyles these sources in `assets/game-assets` to the look in GAME_ART.md:
 
 Object names, origins, rotations, material names, material slot order and
 animations stay as they were, so the runtime keeps finding the same nodes.
+The two stands and the sandcastle are the exception: their parts are rebuilt
+one by one and then joined into one mesh per material and class
+(`join_parts.py`), which is what the game loads.
 Some non-uniform object scales are baked into the mesh, which renders the
 same. Every wood material is set to one of the shared plank profiles
 (`assets/timber-materials.json`, checked by `timberAssetPalette.unit.ts`).
@@ -25,7 +28,7 @@ Every mesh is rebuilt from parameters, so running the script again gives the
 same result. The older generators for these models
 (`generate-garden-light-blocks.py`, `generate-fishing-boat.py`) rebuild the
 look from before this pass; run this script after them, and expect
-`audit-garden-light-blocks.py` to report the old thin-weave and five-wood
+`audit-garden-light-blocks.py` to report the old thin-weave
 contracts. Run from the repository root, then export and bump the assets:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b \
@@ -46,7 +49,12 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import join_parts  # noqa: E402
 import party_style as ps  # noqa: E402
+import touchup_batch4  # noqa: E402
+from autumn_props import ROLES  # noqa: E402
+from touchup_batch3 import order_bevel_faces  # noqa: E402
+from touchup_fixes import jar_fireflies, jar_grass, remove_lamp_foot  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 
@@ -82,8 +90,6 @@ SCREEN = {
     "towel_blue": "#2f8fe0",
     "towel_blue_light": "#4fb0f0",
     "sand": ps.SCREEN_ROLES["path"][0],
-    "sand_light": "#efbd6b",
-    "sand_deep": "#c98a4e",
     "sand_pale": "#f2c470",
     "stone_light": "#cfd6e6",
     "waffle": "#f0b84a",
@@ -102,7 +108,7 @@ SCREEN = {
     "vanilla": "#f5d27a",
     "strawberry": "#f2607e",
     "chalkboard": "#3f8c70",
-    "tire": "#7d7f99",
+    "tire": ROLES["plate_grey"][0],
     "stone": ps.SCREEN_ROLES["stone"][0],
     "rope": "#e9c78f",
     "net": "#4fbf8f",
@@ -504,7 +510,8 @@ def rebuild(name, build, material_index=0, **kwargs):
 def report():
     total = 0
     for obj in bpy.data.objects:
-        if obj.type != "MESH":
+        # Source parts of a joined model are kept outside the scene.
+        if obj.type != "MESH" or not obj.users_scene:
             continue
         count = ps.evaluated_triangles(obj)
         total += count
@@ -516,29 +523,14 @@ def report():
 # ------------------------------------------------------------------ lights
 def double_garden_light_pole():
     prefix = "DoubleGardenLightPole"
-    paint(f"Material.{prefix}.Limestone", "limestone", "satin")
     paint(f"Material.{prefix}.WarmEnamel", "enamel_red", "gloss")
     paint(f"Material.{prefix}.DarkMetal", "steel", "gloss")
     zero_metal(f"Material.{prefix}.Glow")
     # WarmWood keeps the shared wood profile.
     shade_x = 0.30
 
-    def base(bm):
-        return add_lathe(
-            bm,
-            [
-                (0, 0, 0),
-                (0.2, 0, 0.012),
-                (0.2, 0.095, 0.04),
-                (0.15, 0.118, 0.02),
-                (0.15, 0.2, 0.035),
-                (0, 0.2, 0),
-            ],
-            segments=18,
-        )
-
     def wood(bm):
-        faces = add_lathe(bm, [(0, 0.19, 0), (0.066, 0.19, 0), (0.066, 2.04, 0), (0, 2.04, 0)], segments=14)
+        faces = add_lathe(bm, [(0, 0, 0), (0.066, 0, 0), (0.066, 2.04, 0), (0, 2.04, 0)], segments=14)
         faces += add_tube(bm, [(-shade_x, 0, 2.06), (shade_x, 0, 2.06)], 0.05, sides=12)
         faces += add_box(bm, (-0.085, -0.068, 1.995), (0.085, 0.068, 2.135), 0.035, segments=2)
         return faces
@@ -560,8 +552,7 @@ def double_garden_light_pole():
         )
 
     def metal(bm):
-        faces = add_lathe(bm, [(0, 0.185, 0), (0.09, 0.185, 0.02), (0.09, 0.27, 0.025), (0, 0.27, 0)], segments=14)
-        faces += add_lathe(bm, [(0, 2.12, 0), (0.068, 2.12, 0.015), (0.068, 2.15, 0.03), (0, 2.19, 0)], segments=14)
+        faces = add_lathe(bm, [(0, 2.12, 0), (0.068, 2.12, 0.015), (0.068, 2.15, 0.03), (0, 2.19, 0)], segments=14)
         for x in (-shade_x, shade_x):
             faces += add_torus(bm, (x, 0, 1.852), 0.122, 0.02, 18, 6)
         return faces
@@ -584,7 +575,7 @@ def double_garden_light_pole():
             steps=1,
         )
 
-    rebuild(f"{prefix}_LimestoneBase", base)
+    remove_lamp_foot(f"{prefix}_LimestoneBase")
     rebuild(f"{prefix}_Wood", wood)
     rebuild(f"{prefix}_Shades", lambda bm: shade(bm, -shade_x) + shade(bm, shade_x))
     rebuild(f"{prefix}_DarkMetal", metal)
@@ -594,25 +585,14 @@ def double_garden_light_pole():
 
 def enamel_garden_lamp():
     prefix = "EnamelGardenLamp"
-    paint(f"Material.{prefix}.Limestone", "limestone", "satin")
     paint(f"Material.{prefix}.BlueEnamel", "enamel_blue", "gloss")
     paint(f"Material.{prefix}.DarkMetal", "enamel_cream", "gloss")
     zero_metal(f"Material.{prefix}.Glow")
     post_x = -0.08
     shade_x = 0.13
 
-    def foot(bm):
-        faces = add_box(bm, (post_x - 0.145, -0.145, 0), (post_x + 0.145, 0.145, 0.13), 0.04, segments=2)
-        faces += add_lathe(
-            bm,
-            [(0, 0.12, 0), (0.105, 0.12, 0.01), (0.1, 0.15, 0.02), (0.085, 0.2, 0.02), (0, 0.2, 0)],
-            center=(post_x, 0, 0),
-            segments=16,
-        )
-        return faces
-
     def post(bm):
-        faces = add_box(bm, (post_x - 0.075, -0.075, 0.18), (post_x + 0.075, 0.075, 1.21), 0.035, segments=2)
+        faces = add_box(bm, (post_x - 0.075, -0.075, 0), (post_x + 0.075, 0.075, 1.21), 0.035, segments=2)
         faces += add_lathe(
             bm,
             [(0, 1.19, 0), (0.1, 1.19, 0.012), (0.1, 1.225, 0.02), (0.05, 1.275, 0.03), (0, 1.285, 0)],
@@ -667,7 +647,7 @@ def enamel_garden_lamp():
             steps=1,
         )
 
-    rebuild(f"{prefix}_LimestoneFoot", foot)
+    remove_lamp_foot(f"{prefix}_LimestoneFoot")
     rebuild(f"{prefix}_WoodPost", post)
     rebuild(f"{prefix}_EnamelShade", shade)
     rebuild(f"{prefix}_MetalTrim", trim)
@@ -675,109 +655,15 @@ def enamel_garden_lamp():
 
 
 def roof_tile_lantern():
+    import redesign_round2
+
     prefix = "RoofTileLantern"
     paint(f"Material.{prefix}.Terracotta", "terracotta", "satin")
     paint(f"Material.{prefix}.Limestone", "limestone", "satin")
     zero_metal(f"Material.{prefix}.Glow")
-    tile_base = 0.07
-    height = 0.3
-    thickness = 0.04
-    outline_points = 20
-
-    def petal_point(u, v, side, angle):
-        t = max(0.0, min(1.0, v / height))
-        smooth_t = t * t * (3 - 2 * t)
-        crown = 0.012 * max(0.0, 1 - (u / 0.11) ** 2)
-        radial = 0.132 + 0.03 * smooth_t + 0.012 * t ** 3 + crown + side * thickness / 2
-        return Vector(
-            (
-                radial * math.cos(angle) - u * math.sin(angle),
-                radial * math.sin(angle) + u * math.cos(angle),
-                tile_base + v,
-            )
-        )
-
-    def outline(index):
-        theta = index * math.tau / outline_points
-        c, s = math.cos(theta), math.sin(theta)
-        exponent = 2 / 2.8
-        v = height / 2 + height / 2 * math.copysign(abs(s) ** exponent, s)
-        t = v / height
-        u = (0.084 + 0.026 * t) * math.copysign(abs(c) ** exponent, c)
-        return u, v
-
-    def opening(index):
-        theta = index * math.tau / outline_points
-        c, s = math.cos(theta), math.sin(theta)
-        u = 0.035 * c * (1 - 0.3 * s * s)
-        v = 0.17 + 0.068 * s
-        return u, v
-
-    def petal(bm, angle):
-        """A thick curved tile with a leaf-shaped opening and rounded rims."""
-        shells = {}
-        for side in (-1, 1):
-            loops = []
-            for blend in (0.0, 0.5, 1.0):
-                loop = []
-                for index in range(outline_points):
-                    ou, ov = outline(index)
-                    iu, iv = opening(index)
-                    loop.append(bm.verts.new(petal_point(ou + (iu - ou) * blend, ov + (iv - ov) * blend, side, angle)))
-                loops.append(loop)
-            shells[side] = loops
-        faces = []
-        for loops in shells.values():
-            faces += bridge_rings(bm, loops)
-
-        def rim(points, centre, bulge):
-            # A middle ring pushed out from the edge rounds the rim.
-            ring = []
-            for index in range(outline_points):
-                u, v = points(index)
-                direction = Vector((u - centre[0], v - centre[1])).normalized() * bulge
-                ring.append(bm.verts.new(petal_point(u + direction.x, v + direction.y, 0, angle)))
-            return ring
-
-        outer_mid = rim(outline, (0.0, height / 2), thickness * 0.45)
-        inner_mid = rim(opening, (0.0, 0.17), -thickness * 0.35)
-        faces += bridge_rings(bm, [shells[-1][0], outer_mid, shells[1][0]])
-        faces += bridge_rings(bm, [shells[-1][2], inner_mid, shells[1][2]])
-        bmesh.ops.recalc_face_normals(bm, faces=faces)
-        return faces
-
-    def tiles(bm):
-        faces = []
-        for index in range(4):
-            faces += petal(bm, index * math.pi / 2)
-        return faces
-
-    def core(bm):
-        faces = add_box(bm, (-0.22, -0.22, 0), (0.22, 0.22, 0.08), 0.035, segments=3)
-        faces += add_lathe(
-            bm,
-            [(0, 0.07, 0), (0.062, 0.07, 0.01), (0.056, 0.1, 0.015), (0.046, 0.18, 0.02), (0, 0.19, 0)],
-            segments=16,
-        )
-        return faces
-
-    def ember(bm):
-        return add_lathe(
-            bm,
-            [
-                (0, 0.09, 0),
-                (0.042, 0.1, 0.015),
-                (0.06, 0.145, 0.02),
-                (0.056, 0.19, 0.02),
-                (0.03, 0.24, 0.015),
-                (0, 0.258, 0),
-            ],
-            segments=16,
-        )
-
-    rebuild(f"{prefix}_Tiles", tiles)
-    rebuild(f"{prefix}_LimestoneCore", core)
-    rebuild(f"{prefix}_Glow", ember)
+    redesign_round2.build_roof_tile_lantern(
+        *(bpy.data.objects[f"{prefix}_{part}"] for part in ("Tiles", "LimestoneCore", "Glow"))
+    )
 
 
 def wicker_garden_lantern():
@@ -843,55 +729,19 @@ def wicker_garden_lantern():
 
 
 def wooden_hand_lantern():
+    from touchup_batch3 import hand_lantern
+
     prefix = "WoodenHandLantern"
     # Glass and glow are drawn by WoodenHandLantern.tsx.
     paint(f"Material.{prefix}.DarkMetal", "steel", "gloss")
     paint(f"Material.{prefix}.Glass", "glass_warm", "wet")
     zero_metal(f"Material.{prefix}.Glow")
 
-    def frame(bm):
-        faces = add_box(bm, (-0.19, -0.16, 0), (0.19, 0.16, 0.09), 0.035, segments=2)
-        for x in (-0.155, 0.155):
-            for y in (-0.125, 0.125):
-                faces += add_box(bm, (x - 0.0325, y - 0.0325, 0.07), (x + 0.0325, y + 0.0325, 0.35), 0.022, segments=2)
-        faces += add_box(bm, (-0.185, -0.155, 0.33), (0.185, 0.155, 0.4), 0.03, segments=2)
-        faces += add_frustum(bm, (-0.195, -0.165, 0.385), (0.195, 0.165, 0.47), (0.36, 0.3), 0.028, segments=2)
-        return faces
-
-    def handle(bm):
-        path = [
-            (0.13 * math.cos(math.pi * i / 16), 0, 0.43 + 0.15 * math.sin(math.pi * i / 16))
-            for i in range(17)
-        ]
-        return add_tube(bm, path, 0.03, sides=10, caps=("flat", "flat"))
-
-    def metal(bm):
-        faces = []
-        for x in (-0.13, 0.13):
-            faces += add_ellipsoid(bm, (x, 0, 0.45), (0.042, 0.045, 0.04), segments=14, rings=8)
-        faces += add_box(bm, (0.12, -0.2, 0.17), (0.17, -0.165, 0.25), 0.012, segments=2)
-        return faces
-
-    def glass(bm):
-        return add_box(bm, (-0.14, -0.11, 0.08), (0.14, 0.11, 0.34), 0.03, segments=2)
-
-    def glow(bm):
-        return add_lathe(
-            bm,
-            [(0, 0.09, 0), (0.07, 0.095, 0.015), (0.072, 0.25, 0.03), (0.05, 0.3, 0.02), (0, 0.315, 0)],
-            segments=16,
-        )
-
-    rebuild(f"{prefix}_Frame", frame)
-    rebuild(f"{prefix}_Handle", handle)
-    rebuild(f"{prefix}_Metal", metal)
-    rebuild(f"{prefix}_Glass", glass)
-    rebuild(f"{prefix}_Glow", glow)
+    hand_lantern(rebuild, add_box, add_frustum, add_tube, add_lathe)
 
 
 def firefly_jar():
-    # FireflyJar.tsx draws every part with its own materials; the GLB colours
-    # below only matter for previews of the raw model.
+    # The game supplies its own glass, lid and firefly materials.
     paint("FJ_soft_transparent_glass", "glass_warm", "wet")
     paint("FJ_flat_brass_lid", "enamel_red", "gloss")
     paint("FJ_soft_firefly_wings", "summer_cream", "wet")
@@ -925,30 +775,12 @@ def firefly_jar():
             segments=20,
         )
 
-    def body(bm):
-        faces = add_ellipsoid(bm, (0.015, 0.0, 0.278), (0.022, 0.02, 0.03), segments=12, rings=8)
-        return faces
-
-    def abdomen(bm):
-        return add_ellipsoid(bm, (0.02, 0.028, 0.25), (0.022, 0.026, 0.024), segments=12, rings=8)
-
-    def wings(bm):
-        faces = []
-        for x, tilt in ((-0.018, 0.35), (0.048, -0.35)):
-            wing = add_ellipsoid(bm, (0, 0, 0), (0.034, 0.018, 0.006), segments=12, rings=6)
-            verts = list({vert for face in wing for vert in face.verts})
-            bmesh.ops.rotate(bm, verts=verts, cent=(0, 0, 0), matrix=Matrix.Rotation(tilt, 3, "Y"))
-            bmesh.ops.translate(bm, verts=verts, vec=(x, 0.012, 0.302))
-            faces += wing
-        return faces
-
     rebuild("FireflyJar_Glass_Jar", jar, keep_uv=False)
     rebuild("FireflyJar_Glass_Base_Thickness", base, keep_uv=False)
     rebuild("FireflyJar_Glass_Top_Rim", rim, keep_uv=False)
     rebuild("FireflyJar_Lid", lid, keep_uv=False)
-    rebuild("FireflyJar_Firefly_Body", body, keep_uv=False)
-    rebuild("FireflyJar_Firefly_Glow_Abdomen", abdomen, keep_uv=False)
-    rebuild("FireflyJar_Firefly_Wings", wings, keep_uv=False)
+    jar_fireflies(rebuild, add_ellipsoid)
+    jar_grass()
 
 
 # ------------------------------------------------------------------ summer
@@ -1231,10 +1063,13 @@ def inflatable_pool_small():
 
 
 def sandcastle_small_a():
+    import touchup_garden
+
     prefix = "SandcastleSmallA"
-    paint(f"{prefix}_SandMain", "sand_light", "matte")
+    join_parts.restore(prefix)
+    paint(f"{prefix}_SandMain", "sand", "matte")
     paint(f"{prefix}_SandLight", "sand_pale", "matte")
-    paint(f"{prefix}_SandDeep", "sand_deep", "matte")
+    ps.set_flat_colour(material(f"{prefix}_SandDeep"), ps.role_albedo("bed_soil")[0], ROUGH["matte"])
     paint(f"{prefix}_Pole", "timber_light", "satin")
     paint(f"{prefix}_Flag", "enamel_red", "satin")
     for obj in bpy.data.objects:
@@ -1242,14 +1077,18 @@ def sandcastle_small_a():
             bake_scale(obj)
     towers = {"Central": (0.0, 0.019), "LeftTower": (-1.05, -0.02), "RightTower": (1.05, -0.02)}
 
-    rebuild(f"{prefix}_Gatehouse", lambda bm: add_box(bm, (-0.775, -0.475, 0), (0.775, 0.475, 0.996), 0.16, segments=2))
-    rebuild(f"{prefix}_GateArchRecess", lambda bm: add_box(bm, (-0.22, -0.5, 0), (0.22, -0.36, 0.64), 0.14, segments=2))
+    touchup_garden.castle_arch(
+        rebuild, f"{prefix}_Gatehouse", f"{prefix}_GateArchRecess",
+        lambda bm: add_box(bm, (-0.775, -0.475, 0), (0.775, 0.475, 0.996), 0.14, sharp_sides=("-z",)),
+        0, -0.475, 0.007, 0.728, 0.263, 0.205,
+    )
     for side, x in (("Left", -1.05), ("Right", 1.05)):
-        rebuild(
-            f"{prefix}_{side}TowerTowerBody",
+        touchup_garden.castle_arch(
+            rebuild, f"{prefix}_{side}TowerTowerBody", f"{prefix}_{side}TowerWindowRecess",
             lambda bm, x=x: add_lathe(
                 bm, [(0, 0, 0), (0.36, 0, 0.02), (0.36, 1.1, 0.06), (0, 1.1, 0)], center=(x, -0.02, 0), segments=16, steps=1
             ),
+            x, -0.38, 0.288, 0.77, 0.129, 0.138, radius=0.36,
         )
         rebuild(
             f"{prefix}_{side}TowerBattlementRing",
@@ -1257,15 +1096,12 @@ def sandcastle_small_a():
                 bm, [(0, 1.05, 0), (0.44, 1.05, 0.04), (0.44, 1.19, 0.05), (0, 1.19, 0)], center=(x, -0.02, 0), segments=16, steps=1
             ),
         )
-        rebuild(
-            f"{prefix}_{side}TowerWindowRecess",
-            lambda bm, x=x: add_box(bm, (x - 0.1, -0.4, 0.3), (x + 0.1, -0.3, 0.6), 0.08, segments=1),
-        )
-    rebuild(
-        f"{prefix}_CentralTower",
+    touchup_garden.castle_arch(
+        rebuild, f"{prefix}_CentralTower", f"{prefix}_UpperWindowRecess",
         lambda bm: add_lathe(
             bm, [(0, 0.95, 0), (0.42, 0.95, 0.02), (0.42, 1.88, 0.06), (0, 1.88, 0)], center=(0, 0.019, 0), segments=16, steps=1
         ),
+        0, -0.401, 1.212, 1.711, 0.148, 0.15, radius=0.42,
     )
     rebuild(
         f"{prefix}_CentralTowerBattlementBase",
@@ -1277,7 +1113,6 @@ def sandcastle_small_a():
             steps=1,
         ),
     )
-    rebuild(f"{prefix}_UpperWindowRecess", lambda bm: add_box(bm, (-0.085, -0.44, 1.42), (0.085, -0.33, 1.72), 0.07, segments=1))
     rebuild(
         f"{prefix}_ConeRoof",
         lambda bm: add_lathe(
@@ -1324,9 +1159,12 @@ def sandcastle_small_a():
                 return place_verts(bm, faces, matrix)
 
             rebuild(name, crenel)
-    for name in ("SandBlock05", "SandBlock06"):
-        low, high = world_bounds(f"{prefix}_{name}")
-        rebuild(f"{prefix}_{name}", lambda bm, low=low, high=high: add_box(bm, low, high, 0.025, segments=1))
+    rebuild(f"{prefix}_SandBlock05", lambda bm: touchup_garden.sand_spill(bm, add_lathe))
+    touchup_garden.scallop_shell(bpy.data.objects[f"{prefix}_SandBlock06"])
+    # One mesh per sand colour. The flag, its pole and the vertex-coloured
+    # shell are single parts already.
+    single = {f"{prefix}_Flag", f"{prefix}_FlagPole", f"{prefix}_SandBlock06"}
+    join_parts.join(prefix, lambda obj: None if obj.name in single else obj.active_material.name)
 
 
 # ----------------------------------------------------------------- holiday
@@ -1366,7 +1204,7 @@ STAND_ROLES = {
         "gray": ("stone_light", "satin"),
         "tire": ("tire", "matte"),
         "gold": ("waffle", "satin"),
-        "metal": ("steel", "gloss"),
+        "metal": ("tire", "gloss"),
         "white": ("summer_cream", "satin"),
         "darkgray": ("steel", "gloss"),
         "vanilla": ("vanilla", "gloss"),
@@ -1385,7 +1223,7 @@ STAND_ROLES = {
         "green": ("leaf", "satin"),
         "green_dark": ("canopy", "satin"),
         "tire": ("tire", "matte"),
-        "metal": ("steel", "gloss"),
+        "metal": ("tire", "gloss"),
         "white": ("summer_cream", "satin"),
         "lemon": ("summer_yellow", "gloss"),
         "liquid": ("lemonade", "wet"),
@@ -1500,11 +1338,11 @@ def stand_part(obj, scale=STAND_SCALE):
     big = game_min >= 0.07 and game_max >= 0.5 and min(sorted(size)[1] * scale, 1) >= 0.5
     bm = bmesh.new()
     kind = shape["kind"]
-    if "mint_chip" in obj.name:
-        # A soft chocolate chip instead of a cube, 0.03 across its flats.
-        widen = 1 / math.cos(math.pi / 6)
-        add_ellipsoid(bm, centre, (size.x / 2 * widen, size.y / 2 * widen, size.z / 2), segments=6, rings=3)
-    elif kind == "box" and any(rod in obj.name for rod in STAND_RODS):
+    if touchup_batch4.stand_piece(bm, obj, add_lathe, add_ellipsoid, add_prism):
+        order_bevel_faces(bm)
+        finish(obj, bm)
+        return
+    if kind == "box" and any(rod in obj.name for rod in STAND_RODS):
         add_rod(bm, low, high, sides=6)
     elif kind == "box":
         add_box(bm, low, high, radius, segments=2 if big else 1)
@@ -1568,6 +1406,10 @@ def stand_part(obj, scale=STAND_SCALE):
         place_verts(bm, faces, Matrix.Translation(start) @ axis_rotation(axis, 1))
     for face in bm.faces:
         face.material_index = 0
+    touchup_batch4.align_stand_part(bm, obj)
+    if obj.name.startswith("LemonadeStand_"):
+        touchup_batch4.lemonade_counter(bm, obj, add_lathe, add_tube, add_ellipsoid)
+    order_bevel_faces(bm)
     finish(obj, bm, local=True)
 
 
@@ -1652,10 +1494,37 @@ def menu_lines(name, scale=STAND_SCALE):
             bm = bmesh.new()
             faces = add_box(bm, (x0, -thickness / 2, -thickness / 2), (x1, thickness / 2, thickness / 2), radius, segments=1)
             place_verts(bm, faces, Matrix.Translation((0, y, z)) @ rotation)
+            order_bevel_faces(bm)
             finish(obj, bm)
 
 
+# The small things on and around each cart, by a word in the part's name:
+# what is sold, the menu writing, leaves and flowers. The carts' TSX tells
+# them from the cart's body by the class in the joined node's name.
+STAND_SMALL = {
+    "IceCreamCart": (
+        "Treats",
+        ("icecream", "scoop", "mint_chip", "waffle", "cone", "syrup", "takeaway", "menu_color_dot", "menu_line"),
+    ),
+    "LemonadeStand": ("Goods", ("lemon", "leaf", "flower", "line", "cup")),
+}
+# Parts LemonadeStand.tsx finds by name: it draws the liquid and the glass
+# with its own materials, and rebuilds each plant leaf in the leaf's own space.
+STAND_SINGLE = ("dispenser_liquid", "dispenser_glass_outer", "plant_leaf_")
+
+
+def stand_class(name, obj):
+    """`<name>_<class>_<material>`, the joined mesh a part goes into."""
+    part = obj.name.removeprefix(f"{name}_")
+    if part.startswith(STAND_SINGLE):
+        return None
+    small, words = STAND_SMALL[name]
+    kind = small if any(word in part for word in words) else "Body"
+    return f"{name}_{kind}_{obj.active_material.name}"
+
+
 def stand(name):
+    join_parts.restore(name)
     for material_name, (role, band) in STAND_ROLES[name].items():
         paint(material_name, role, band)
     for obj in bpy.data.objects:
@@ -1668,8 +1537,10 @@ def stand(name):
             lemon_slice_segment(obj, name)
         elif "menu_line" not in obj.name:
             stand_part(obj)
-    # Last, so they can make room for the rebuilt icons and colour dots.
+    # After the other parts, so they can make room for the rebuilt icons and
+    # colour dots.
     menu_lines(name)
+    join_parts.join(name, lambda obj: stand_class(name, obj))
 
 
 # -------------------------------------------------------------------- boat
@@ -1705,29 +1576,11 @@ def rounded_rect(half_width, half_height, radius, steps=2):
     return round_closed(corners, radius, steps)
 
 
-def add_sweep(bm, path, profiles):
-    """Sweeps closed 2D profiles (u across, v up) along a path with flat ends."""
-    path = [Vector(point) for point in path]
-    rings = []
-    up = Vector((0, 0, 1))
-    for index, point in enumerate(path):
-        tangent = (path[min(index + 1, len(path) - 1)] - path[max(index - 1, 0)]).normalized()
-        across = tangent.cross(up).normalized()
-        local_up = across.cross(tangent).normalized()
-        rings.append([bm.verts.new(point + across * u + local_up * v) for u, v in profiles[index]])
-    rings.insert(0, [bm.verts.new(path[0])])
-    rings.append([bm.verts.new(path[-1])])
-    faces = bridge_rings(bm, rings)
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    return faces
-
-
 def fishing_boat():
     prefix = "Material.FishingBoat"
     paint(f"{prefix}.Rope", "rope", "matte")
     paint(f"{prefix}.Net", "net", "matte")
     paint(f"{prefix}.FloatGold", "summer_orange", "gloss")
-    paint(f"{prefix}.DarkMetal", "steel", "gloss")
     ps.set_surface(material(f"{prefix}.Ripple"), ROUGH["wet"])
 
     # (y, half width, keel z, chine z, sheer z), from generate-fishing-boat.py.
@@ -1777,55 +1630,26 @@ def fishing_boat():
         bmesh.ops.recalc_face_normals(bm, faces=faces)
         return faces
 
-    # (y, outer half width, bottom z, top z)
-    rail_sections = [
-        (-0.78, 0.30, 0.32, 0.48),
-        (-0.55, 0.41, 0.31, 0.49),
-        (0.18, 0.43, 0.32, 0.51),
-        (0.59, 0.34, 0.40, 0.57),
-        (0.80, 0.14, 0.49, 0.62),
-    ]
+    trim = touchup_batch4.Model()
+    rail_heights = (0.494, 0.487, 0.506, 0.555, 0.62)
 
     def hull_wood(bm):
-        faces = []
-        sections = catmull_rom(rail_sections, 3)
-        for side in (-1, 1):
-            path = []
-            profiles = []
-            for y, outer, bottom, top in sections:
-                half_height = (top - bottom + 0.015) / 2
-                path.append((side * (outer - 0.0525), y, bottom - 0.015 + half_height))
-                profiles.append(rounded_rect(0.0525, half_height, 0.04))
-            faces += add_sweep(bm, path, profiles)
-        faces += add_prism(
-            bm, round_closed([(-0.15, 0.77), (0.15, 0.77), (0.045, 0.9), (-0.045, 0.9)], 0.03), 0.52, 0.62, 0.025
-        )
-        faces += add_box(bm, (-0.3, -0.845, 0.33), (0.3, -0.735, 0.51), 0.04, segments=2)
-        return faces
-
-    def interior(bm):
-        outline = round_closed([(-0.27, -0.57), (0.27, -0.57), (0.3, 0.32), (0.2, 0.57), (-0.2, 0.57), (-0.3, 0.32)], 0.05)
-        return add_prism(bm, outline, 0.31, 0.35, 0.012)
+        stations = [(*section, height) for section, height in zip(hull_sections, rail_heights)]
+        touchup_batch4.hull_sides(bm, catmull_rom(stations, 4), trim, bridge_rings, rounded_rect)
 
     def benches(bm):
         faces = add_box(bm, (-0.32, -0.535, 0.42), (0.32, -0.385, 0.49), 0.025, segments=2)
-        faces += add_box(bm, (-0.285, 0.27, 0.465), (0.285, 0.41, 0.535), 0.025, segments=2)
+        faces += add_box(bm, (-0.285, 0.23, 0.465), (0.285, 0.47, 0.535), 0.025, segments=2)
+        order_bevel_faces(bm)
         return faces
 
     def oars(bm):
-        faces = []
-        for side in (-1, 1):
-            faces += add_tube(bm, [(side * 0.25, -0.57, 0.525), (side * 0.33, 0.57, 0.575)], 0.024, sides=8, cap_steps=1)
-            blade = add_box(bm, (-0.0575, -0.1375, -0.02), (0.0575, 0.1375, 0.02), 0.018, segments=2)
-            faces += place_verts(
-                bm, blade, Matrix.Translation((side * 0.34, 0.69, 0.59)) @ Matrix.Rotation(-side * 0.055, 4, "Z")
-            )
-        return faces
+        touchup_batch4.boat_oars(bm, add_tube)
 
     def rope(bm):
-        faces = add_torus(bm, (0.13, 0.53, 0.605), 0.1, 0.022, 16, 6)
-        faces += add_torus(bm, (0.13, 0.53, 0.607), 0.056, 0.02, 12, 6)
-        faces += add_tube(bm, [(0.05, 0.53, 0.605), (-0.03, 0.44, 0.575)], 0.018, sides=6, cap_steps=1)
+        faces = add_torus(bm, (0.13, 0.35, 0.554), 0.1, 0.022, 16, 6)
+        faces += add_torus(bm, (0.13, 0.35, 0.556), 0.056, 0.02, 12, 6)
+        faces += add_tube(bm, [(0.05, 0.35, 0.554), (-0.03, 0.26, 0.551)], 0.018, sides=6, cap_steps=1)
         return faces
 
     def net(bm):
@@ -1843,16 +1667,8 @@ def fishing_boat():
             )
         return faces
 
-    def metal(bm):
-        faces = []
-        for side in (-1, 1):
-            faces += add_box(bm, (side * 0.25 - 0.0425, 0.6725, 0.5725), (side * 0.25 + 0.0425, 0.7075, 0.6075), 0.012, segments=2)
-        ring = add_torus(bm, (0, 0, 0), 0.03, 0.012, 12, 6)
-        faces += place_verts(bm, ring, Matrix.Translation((0, -0.855, 0.49)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
-        return faces
-
     def ripples(bm):
-        faces = add_torus(bm, (0, 0.03, 0), 0.608, 0.014, 28, 5, scale=(0.76, 1.48))
+        faces = add_torus(bm, (0, 0, 0), 0.608, 0.014, 28, 5, scale=(0.75, 1.47))
         faces += add_torus(bm, (0, -0.02, 0), 0.501, 0.012, 28, 5, scale=(0.72, 1.43))
         # Flat rings lying on the water; the lowest point stays exactly at 0.
         verts = list({vert for face in faces for vert in face.verts})
@@ -1863,13 +1679,13 @@ def fishing_boat():
 
     rebuild("FishingBoat_HullWoodDark", hull)
     rebuild("FishingBoat_HullWood", hull_wood)
-    rebuild("FishingBoat_InteriorWood", interior)
+    rebuild("FishingBoat_InteriorWood", lambda bm: touchup_batch4.floorboards(bm, bridge_rings, rounded_rect))
     rebuild("FishingBoat_Benches", benches)
     rebuild("FishingBoat_Oars", oars)
     rebuild("FishingBoat_Rope", rope)
     rebuild("FishingBoat_Net", net)
     rebuild("FishingBoat_Floats", floats)
-    rebuild("FishingBoat_Metal", metal)
+    touchup_batch4.boat_hardware(trim, add_torus, place_verts)
     rebuild("FishingBoat_Ripples", ripples)
 
 

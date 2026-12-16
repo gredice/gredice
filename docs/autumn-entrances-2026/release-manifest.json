@@ -5,13 +5,13 @@
   "sources": [
     {
       "path": "assets/game-assets/AutumnWreathPost.blend",
-      "bytes": 132669,
-      "sha256": "f2c7f269c34e07d5a2f42fdab9ced3c76bd3b2bacdf69f704c73643b98f86c04"
+      "bytes": 136921,
+      "sha256": "9ce21edf9d3fd5be3b1aaea3982991aff95f06f91766ff312e78c374157b87e7"
     },
     {
       "path": "assets/game-assets/AutumnGarland.blend",
-      "bytes": 124869,
-      "sha256": "cbe94190e35d836ceff4ef02bc8e8f60f6b36c4b53b4bfdbd284d3a8bd91b38e"
+      "bytes": 143794,
+      "sha256": "2c7292cfe507817370c5325770c51671a0abf1b4fad39194c40c9cd985b0d090"
     },
     {
       "path": "assets/game-assets/AutumnFenceGate.blend",
@@ -23,20 +23,20 @@
     {
       "name": "AutumnWreathPost",
       "path": "apps/garden/public/assets/models/AutumnWreathPost.glb",
-      "bytes": 65280,
-      "sha256": "1a54ebb4017bfaa92426bfed37be84fc325ab39b7a88b088d154cf4dae8ad0fc",
-      "url": "https://vrt.gredice.com/assets/models/AutumnWreathPost.glb?v=1a54ebb4017b",
-      "triangles": 2584,
+      "bytes": 57348,
+      "sha256": "7a85ff07faf6bd4bf7d291959a9c1c440cc78e3dc875dce612736af26aa563a5",
+      "url": "https://vrt.gredice.com/assets/models/AutumnWreathPost.glb?v=7a85ff07faf6",
+      "triangles": 1650,
       "meshCount": 2,
       "materialCount": 2
     },
     {
       "name": "AutumnGarland",
       "path": "apps/garden/public/assets/models/AutumnGarland.glb",
-      "bytes": 55592,
-      "sha256": "523ff6c89285b728f9c2a04564ce3c5fe2cc2d2d2fff2ffac301919cde411dc7",
-      "url": "https://vrt.gredice.com/assets/models/AutumnGarland.glb?v=523ff6c89285",
-      "triangles": 2176,
+      "bytes": 82028,
+      "sha256": "820d4dab306ec35794cbe9fe048aca85a85c269d1fcb1534fce3e7c775ce2111",
+      "url": "https://vrt.gredice.com/assets/models/AutumnGarland.glb?v=820d4dab306e",
+      "triangles": 2550,
       "meshCount": 2,
       "materialCount": 2
     },
@@ -78,53 +78,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnWreathPost.webp",
-          "bytes": 8004,
-          "sha256": "bfcf109cea8b36e4ad9331cc8a063f6e3e35f87df9272aca4476c70e4d42e3c1"
+          "bytes": 6864,
+          "sha256": "ff89f04d619fd347b4be83868a417b3ac77def060316bc9a53aaf4df78f0b418"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnWreathPost_1.webp",
-          "bytes": 8004,
-          "sha256": "bfcf109cea8b36e4ad9331cc8a063f6e3e35f87df9272aca4476c70e4d42e3c1"
+          "bytes": 6864,
+          "sha256": "ff89f04d619fd347b4be83868a417b3ac77def060316bc9a53aaf4df78f0b418"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnWreathPost_2.webp",
-          "bytes": 7974,
-          "sha256": "9e39cfac625dcdedb217f8f7af829f88fdd01a7fe85ead36dd75ac57873cfacb"
+          "bytes": 7260,
+          "sha256": "b9700cae0ca394679765f9e28cb9f4655100df2f11632df5a9ec65c477e73f26"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnWreathPost_3.webp",
-          "bytes": 8168,
-          "sha256": "f7db464ea4505ca6f743aac265c5aad11a40f2117eccbaf6cb6d2ddaaf699a47"
+          "bytes": 8714,
+          "sha256": "2f325660276eb871b73271e97a0ce960da494b9d661429e11fd746f7f2b2bbbf"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnWreathPost_4.webp",
-          "bytes": 8712,
-          "sha256": "ee41115ee322c020a077a1be9a4a0b2f4190e97502a6acee91867718975563bb"
+          "bytes": 10340,
+          "sha256": "ac74888538295dc003d144bb5b30aa9f337f7ee3aa97cd3687eca1cffd8d38f9"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnWreathPost.webp",
-          "bytes": 2452,
-          "sha256": "bb83bc0ef1551a109b01d4e857a610b6db60ad616a9ff325e8b0730dadeaad72"
+          "bytes": 2478,
+          "sha256": "a4cec78f0d8430682491e308554bc40a73e4f17134eb0d676ab6bdb6310b06c0"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnWreathPost_1.webp",
-          "bytes": 2452,
-          "sha256": "bb83bc0ef1551a109b01d4e857a610b6db60ad616a9ff325e8b0730dadeaad72"
+          "bytes": 2478,
+          "sha256": "a4cec78f0d8430682491e308554bc40a73e4f17134eb0d676ab6bdb6310b06c0"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnWreathPost_2.webp",
-          "bytes": 1886,
-          "sha256": "818fe5fbbc3080140f8e7a6f691f371ec0a5827e34a205c37e0fa020fb183991"
+          "bytes": 2392,
+          "sha256": "3638c30892e7245caa508cfc8b7cd6dded7edb281abe75e1fd62d31fe0876f9b"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnWreathPost_3.webp",
-          "bytes": 2270,
-          "sha256": "c2147937798b59c3500bfedee94c9d2f692f69bb98f48dad5a492c8a2913eae1"
+          "bytes": 2590,
+          "sha256": "f10991beb9fd33dcac2102c7e02d0720e2e3053bcfd76a791119f4d9db1f5154"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnWreathPost_4.webp",
-          "bytes": 2060,
-          "sha256": "5c8c188938738d23275ab9eb173208a4d8fedcf598750f6d35c0292ae4116605"
+          "bytes": 2670,
+          "sha256": "795a862d62c738e2981db11951ccec3cf1813b54aa3e3a8bd0fc71807871a434"
         }
       ]
     },
@@ -154,53 +154,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland.webp",
-          "bytes": 8092,
-          "sha256": "01e5159e5bf4cbb68970088c5e6be7a98e42f20a9258435716c2a1ea9ce419be"
+          "bytes": 8528,
+          "sha256": "45b002fb43cb9ebc88ebbe6e019d348742f150733eb62e07ab86bcd656fa096e"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_1.webp",
-          "bytes": 8092,
-          "sha256": "01e5159e5bf4cbb68970088c5e6be7a98e42f20a9258435716c2a1ea9ce419be"
+          "bytes": 8528,
+          "sha256": "45b002fb43cb9ebc88ebbe6e019d348742f150733eb62e07ab86bcd656fa096e"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_2.webp",
-          "bytes": 8234,
-          "sha256": "22c5eb620322c408c5b552f8526cafc075acdb3aa89fd1b84245b728b4982b52"
+          "bytes": 8848,
+          "sha256": "e07a99e7fd41cdeeffce96f51da55983d8dd4edb04fa0f33d4e064c2be74ebb2"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_3.webp",
-          "bytes": 8598,
-          "sha256": "b779412aae3dc4e8b1fb28ae755d4b16533f03417e549427c6dfa446806c53fb"
+          "bytes": 9188,
+          "sha256": "23aa635e544f8eafe35db7f6401e3be544789f94fe7066f1df80ffeb9182995d"
         },
         {
           "path": "apps/www/public/assets/blocks/AutumnGarland_4.webp",
-          "bytes": 8972,
-          "sha256": "545b1d2b34ee8b28787f084e176ea0c78d8426266f80f56f4e40bdcf9ad71233"
+          "bytes": 9838,
+          "sha256": "522d8e1f5c803cf460f87826b4c1a30af0bc68bcb3a6a409aab6653cc51ab8ce"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland.webp",
-          "bytes": 2372,
-          "sha256": "175b9e3ca4da898ebf92c63bd6b37d2ccd1c369b54c96604c32cf687ca98f604"
+          "bytes": 3244,
+          "sha256": "8cc3a261aee3d5f95ae5d29bd3ae5f1ae511222908542a3e4f991696f309c654"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_1.webp",
-          "bytes": 2372,
-          "sha256": "175b9e3ca4da898ebf92c63bd6b37d2ccd1c369b54c96604c32cf687ca98f604"
+          "bytes": 3244,
+          "sha256": "8cc3a261aee3d5f95ae5d29bd3ae5f1ae511222908542a3e4f991696f309c654"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_2.webp",
-          "bytes": 1902,
-          "sha256": "d4b97621c5a6fe661f3a0a213ab9abf7c8b6d8e57003201676f594923b37e948"
+          "bytes": 3500,
+          "sha256": "27cd6fdb8ee2a8cf87a15d4c07e9f19c846d6ddfe02246cfb7c0087e7c1246b3"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_3.webp",
-          "bytes": 2294,
-          "sha256": "8bd53815089b72f24b61ae7f969f85afd639123902ec75eb7ffcf83920b06830"
+          "bytes": 3160,
+          "sha256": "2764ac6398349a78751b1d1c135e96ee759909c03f16a93c8c15e234f30b18c9"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/AutumnGarland_4.webp",
-          "bytes": 1924,
-          "sha256": "e7009ae2f8b0285fc270c7b2174da328f6bdc43a120f4088eae0853e4730deec"
+          "bytes": 3654,
+          "sha256": "a598f057883c412da3ccd812cd6060109c20475395778829e0aa93efa73c58d1"
         }
       ]
     },

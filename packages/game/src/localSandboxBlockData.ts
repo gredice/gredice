@@ -553,7 +553,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         MulchCoconut: 0.01,
         MulchHey: 0.01,
         MulchWood: 0.01,
-        PaintRoller: 0.9,
+        PaintRoller: 0.19,
         BeachUmbrella: 1.8,
         LemonadeStand: 1.9,
         IceCreamCart: 1.9,
@@ -573,7 +573,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         PolishedStoneFenceGate: 0.68,
         PalmTree: 1.5,
         BeachBall: 0.32,
-        SandcastleSmallA: 0.35,
+        SandcastleSmallA: 0.58,
         SmallWoodenBridge: 0.38,
         WoodenWalkway: 0.1,
         Stool: 0.39,
@@ -583,7 +583,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         HazelLightArch: 1.65,
         RoofTileLantern: 0.4,
         WickerGardenLantern: 0.7,
-        WoodenHandLantern: 0.66,
+        WoodenHandLantern: 0.75,
         MoonRainBarrel: 1,
         ChickenCoop: 0.86,
         RabbitHutch: 0.971,
@@ -592,7 +592,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         GoatShelter: 1,
         SheepFold: 1.445,
         Goat: 0.72,
-        PigletPen: 0.78,
+        PigletPen: 0.82,
         Cow: 1.26,
         Rabbit: 0.456,
         Horse: 1.46,
@@ -602,7 +602,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         Raised_Bed: 0.35,
         Snowman: 0.5,
         Sunflower: 1,
-        Rose: 1,
+        Rose: 1.16,
     };
 
 type LocalSandboxHitboxAttributes = Partial<
@@ -703,7 +703,7 @@ const localSandboxHitboxAttributes: LocalSandboxHitboxAttributes = {
     },
     WoodenHandLantern: {
         hitboxDepth: 0.4,
-        hitboxHeight: 0.66,
+        hitboxHeight: 0.75,
         hitboxWidth: 0.44,
     },
     MoonRainBarrel: {
@@ -778,7 +778,7 @@ const localSandboxHitboxAttributes: LocalSandboxHitboxAttributes = {
     },
     PigletPen: {
         hitboxDepth: 0.89,
-        hitboxHeight: 0.78,
+        hitboxHeight: 0.82,
         hitboxWidth: 0.94,
     },
     RabbitHutch: {

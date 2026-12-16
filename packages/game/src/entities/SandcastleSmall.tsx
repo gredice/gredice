@@ -12,9 +12,8 @@ import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 type SandcastleSmallModelName = Extract<GameAssetName, 'SandcastleSmallA'>;
 type SandcastleSmallNode = GLTFResult['nodes'][keyof GLTFResult['nodes']];
 
-// 1.2x the original 0.1286 so crenels and the flag pole stay at least 0.03
-// units thick; the castle still fits well inside its tile.
-const sandcastleSmallScale = 0.1543;
+// The authored castle is 2.775 units high, or 0.57 above the ground.
+const sandcastleSmallScale = 0.2057;
 
 function SandcastleSmallPart({ node }: { node: SandcastleSmallNode }) {
     return (
@@ -59,7 +58,7 @@ function SandcastleSmall({
             ),
         [modelName, nodes],
     );
-    const position = stack.position.clone().setY(currentStackHeight + 0.006);
+    const position = stack.position.clone().setY(currentStackHeight);
 
     return (
         <animated.group
