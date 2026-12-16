@@ -9,6 +9,7 @@ import {
     getPublicGardenCard,
     getUser,
     getUserAchievementLeaderboard,
+    publicProfileDataTables,
     publicProfileTables,
     publicReadCached,
     touchTemporaryUserActivity,
@@ -77,11 +78,11 @@ export async function checkProfileInvalidation(
         await updateGarden({ id: gardenId, isPublic: false });
     });
 
-    const profile = (userId: string, version = 2) =>
+    const profile = (userId: string, version = 3) =>
         publicReadCached(
             `profile:v${version}:${userId}`,
             async () => (await getUser(userId))?.displayName,
-            publicProfileTables,
+            version === 3 ? publicProfileDataTables : publicProfileTables,
         );
     const leaders = () =>
         publicReadCached(
@@ -176,7 +177,7 @@ export async function checkProfileInvalidation(
     // Race a cold fill against two commits. Neither bucket may be lost,
     // and a late fill must not overwrite the updated profile.
     const raced = (read: () => Promise<string>) =>
-        publicReadCached(`profile:v2:${id}`, read, publicProfileTables, 60);
+        publicReadCached(`profile:v3:${id}`, read, publicProfileDataTables, 60);
     const started = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
     const fill = raced(async () => {

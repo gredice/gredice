@@ -2,6 +2,8 @@ import { cacheKeys } from './directoriesCached';
 import {
     publicCatalogTables,
     publicGardenTables,
+    publicProfileDataTables,
+    publicProfileLabelTables,
     publicProfileTables,
 } from './publicReadTables';
 
@@ -20,12 +22,20 @@ const cards = [
     'garden_previews',
 ];
 
-const profileKey =
-    /^profile:v2:([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/u;
+const profileKey = (version: 2 | 3) =>
+    new RegExp(
+        `^profile:v${version}:([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$`,
+        'u',
+    );
+const legacyProfileKey = profileKey(2);
+const profileDataKey = profileKey(3);
+const profileDataDependencies = publicReadDependencies(publicProfileDataTables);
 const profileDependencies = publicReadDependencies(publicProfileTables);
 
 export function publicProfileId(key: string, deps: string) {
-    return deps === profileDependencies ? profileKey.exec(key)?.[1] : undefined;
+    if (deps === profileDataDependencies) return profileDataKey.exec(key)?.[1];
+    if (deps === profileDependencies) return legacyProfileKey.exec(key)?.[1];
+    return undefined;
 }
 
 // Pin each reviewed public projection to its exact dependency set and caller
@@ -79,8 +89,14 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
             // when the recognized achievement keys used for scoring change.
             'users:public-leaderboard:v1',
             // publicIdToUserId returns a canonical lowercase UUID.
-            profileKey,
+            legacyProfileKey,
         ],
+    ],
+    [profileDataDependencies, [profileDataKey]],
+    [
+        publicReadDependencies(publicProfileLabelTables),
+        // One sorted batch for the six most recently improved pages.
+        [/^profile-labels:v1:-?[1-9]\d{0,9}(?:,-?[1-9]\d{0,9}){0,5}$/u],
     ],
     [
         publicReadDependencies([

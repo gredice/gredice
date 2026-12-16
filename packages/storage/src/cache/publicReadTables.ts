@@ -10,8 +10,8 @@ export const publicCatalogTables = [
     'entity_search_documents',
 ] as const;
 
-export const publicProfileTables = [
-    ...publicCatalogTables,
+// Only applied requests supply contribution counts and page references.
+export const publicProfileDataTables = [
     'accounts',
     'users',
     'account_users',
@@ -19,6 +19,20 @@ export const publicProfileTables = [
     'gardens',
     'garden_previews',
     'community_edit_requests',
+] as const;
+
+// getEntityDisplayLabels reads these tables even for soft-deleted entities.
+export const publicProfileLabelTables = [
+    'entities',
+    'entity_types',
+    'attribute_values',
+    'attribute_definitions',
+] as const;
+
+// Preserve the original dependencies for the leaderboard, v2 and gardens.
+export const publicProfileTables = [
+    ...publicCatalogTables,
+    ...publicProfileDataTables,
     'community_edit_request_changes',
 ] as const;
 
