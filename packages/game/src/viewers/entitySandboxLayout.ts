@@ -1,4 +1,7 @@
-import { getGardenBlockSpan } from '@gredice/js/gardenBlocks';
+import {
+    getDefaultGardenBlockRotation,
+    getGardenBlockSpan,
+} from '@gredice/js/gardenBlocks';
 import { Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../localSandboxBlockData';
 import type { Block } from '../types/Block';
@@ -30,7 +33,7 @@ export function createEntitySandboxStacks({
 }: {
     blockNames: readonly string[];
     columns: number;
-    rotation: number;
+    rotation?: number;
     variant?: number;
 }): Stack[] {
     if (blockNames.length === 1) {
@@ -41,7 +44,8 @@ export function createEntitySandboxStacks({
                     createEntitySandboxBlock(
                         blockNames[0],
                         0,
-                        rotation,
+                        rotation ??
+                            getDefaultGardenBlockRotation(blockNames[0]),
                         variant,
                     ),
                 ],
@@ -55,7 +59,6 @@ export function createEntitySandboxStacks({
         ? Math.max(1, Math.floor(columns))
         : 1;
     const stacks: Stack[] = [];
-    const turned = Math.abs(Math.round(rotation)) % 2 === 1;
     // A block is anchored at the first occupied tile, not at the middle of
     // its hitbox. Keep anchors integral and allow room for overhanging roofs.
     let nextRow = 0;
@@ -63,6 +66,8 @@ export function createEntitySandboxStacks({
     for (let start = 0; start < blockNames.length; start += count) {
         const row = blockNames.slice(start, start + count).map((name) => {
             const data = catalog.get(name);
+            const turns = rotation ?? getDefaultGardenBlockRotation(name);
+            const turned = Math.abs(Math.round(turns)) % 2 === 1;
             const span = getGardenBlockSpan(
                 name === 'Raised_Bed'
                     ? {
@@ -72,11 +77,12 @@ export function createEntitySandboxStacks({
                           },
                       }
                     : data,
-                rotation,
+                turns,
             );
             const box = getBlockHitboxSize(data);
             return {
                 name,
+                turns,
                 span,
                 // At the diagonal camera angle the tops of tall props can hide
                 // the row behind them even when their ground tiles are clear.
@@ -96,7 +102,7 @@ export function createEntitySandboxStacks({
         );
         let nextColumn = -row[0].overhangX;
         let right = 0;
-        for (const { name, span, overhangX, overhangZ, gap } of row) {
+        for (const { name, turns, span, overhangX, overhangZ, gap } of row) {
             const left = Math.ceil(nextColumn + overhangX);
             stacks.push({
                 position: new Vector3(left, 0, top),
@@ -104,7 +110,7 @@ export function createEntitySandboxStacks({
                     createEntitySandboxBlock(
                         name,
                         stacks.length,
-                        rotation,
+                        turns,
                         variant,
                     ),
                 ],

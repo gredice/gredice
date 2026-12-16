@@ -9,11 +9,30 @@ import { getBlockHitboxSize } from '../utils/blockHitbox';
 import { getRaisedBedFootprintSegments } from '../utils/raisedBedBlocks';
 import { createEntitySandboxStacks } from './entitySandboxLayout';
 
+test('debug pages use each block default unless a rotation was requested', () => {
+    for (const blockNames of [
+        ['LemonadeStand'],
+        ['LemonadeStand', 'Tree', 'IceCreamCart'],
+    ]) {
+        for (const rotation of [undefined, 0, 1]) {
+            const stacks = createEntitySandboxStacks({
+                blockNames,
+                columns: 3,
+                rotation,
+            });
+            assert.deepEqual(
+                stacks.map((stack) => stack.blocks[0].rotation),
+                blockNames.map((name) => rotation ?? (name === 'Tree' ? 0 : 2)),
+            );
+        }
+    }
+});
+
 test('the entire sandbox catalog reserves each rotated footprint and any hitbox overhang', () => {
     const catalog = new Map(
         getLocalSandboxBlockData().map((data) => [data.information.name, data]),
     );
-    for (const rotation of [0, 1, 2, 3]) {
+    for (const rotation of [undefined, 0, 1, 2, 3]) {
         const stacks = createEntitySandboxStacks({
             blockNames: localSandboxBlockNames,
             rotation,
@@ -27,10 +46,10 @@ test('the entire sandbox catalog reserves each rotated footprint and any hitbox 
             assert.ok(Number.isInteger(x) && Number.isInteger(z));
             const data = catalog.get(block.name);
             assert.ok(data);
-            const span = getGardenBlockSpan(data, rotation);
+            const span = getGardenBlockSpan(data, block.rotation);
             if (block.name === 'Raised_Bed') {
                 for (const { offset } of getRaisedBedFootprintSegments(
-                    rotation,
+                    block.rotation,
                 )) {
                     span.width = Math.max(span.width, 1 + Math.round(offset.x));
                     span.depth = Math.max(span.depth, 1 + Math.round(offset.z));
@@ -43,11 +62,11 @@ test('the entire sandbox catalog reserves each rotated footprint and any hitbox 
                 z: z + (span.depth - 1) / 2,
                 width: Math.max(
                     span.width,
-                    rotation % 2 ? box.depth : box.width,
+                    block.rotation % 2 ? box.depth : box.width,
                 ),
                 depth: Math.max(
                     span.depth,
-                    rotation % 2 ? box.width : box.depth,
+                    block.rotation % 2 ? box.width : box.depth,
                 ),
             };
         });

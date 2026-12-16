@@ -1,10 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    getDefaultGardenBlockRotation,
+    getGardenBlockSpan,
+} from '@gredice/js/gardenBlocks';
+import { arrowSignNames } from '../entities/signageConfig';
+import { getLocalSandboxBlockData } from '../localSandboxBlockData';
+import {
     canRotatePlacedBlock,
     didPointerLeaveRotationTarget,
     isRotationTapDrag,
 } from './blockRotation';
+
+test('defaults keep rotation locks and the unturned footprint of spanning blocks', () => {
+    for (const block of getLocalSandboxBlockData()) {
+        const name = block.information.name;
+        const rotation = getDefaultGardenBlockRotation(name);
+        if (!canRotatePlacedBlock(name)) assert.equal(rotation, 0, name);
+        assert.deepEqual(
+            getGardenBlockSpan(block, rotation),
+            getGardenBlockSpan(block),
+            name,
+        );
+    }
+    for (const sign of arrowSignNames)
+        assert.equal(getDefaultGardenBlockRotation(sign), 2, sign);
+    // These already include a half turn in the garden renderer.
+    for (const name of ['BirdHouse', 'GardenBox', 'Goat', 'Sheep'])
+        assert.equal(getDefaultGardenBlockRotation(name), 0, name);
+    assert.equal(getDefaultGardenBlockRotation('Unknown'), 0);
+});
 
 test('keeps multi-cell entity footprints locked after placement', () => {
     assert.equal(canRotatePlacedBlock('Cow'), false);

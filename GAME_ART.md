@@ -70,6 +70,10 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
 - Model the large detail: a plank gap, a lip, a cap. Paint the small detail:
   grain, blades, pebbles. See [Textures](#textures).
 - Check the silhouette at the far zoom of 75 and in all four rotations.
+- Check directional props from the garden camera at `[-100, 100, -100]`.
+  If a new prop shows its back, add its initial quarter turns to the table
+  used by `getDefaultGardenBlockRotation` in `@gredice/js/gardenBlocks`.
+  Prefer a half turn to keep the footprint. Keep model axes and saved rotations intact.
 - Footprint, pivot and object names do not change when an asset is reshaped.
   Keep a 1×1 prop inside 0.9×0.9 units, as in
   [docs/autumn-art-direction-2026.md](./docs/autumn-art-direction-2026.md).

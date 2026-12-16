@@ -1,6 +1,7 @@
 import {
     type GardenBlockDataLike,
     type GardenBlockStack,
+    getDefaultGardenBlockRotation,
     resolveGardenBlockPlacement,
 } from '@gredice/js/gardenBlocks';
 import { validateNewRotatedBlockPlacement } from '@gredice/js/rotatedBlockPlacement';
@@ -131,6 +132,7 @@ export function resolveBlockPlacement<TGarden extends GardenWithStacks>(
         blockRotationById: createBlockRotationById(garden.stacks),
         blockDataByName: createBlockDataByName(blockData),
         preferredPosition: options.preferredPosition ?? undefined,
+        requestedRotation: options.rotation,
     });
 }
 
@@ -163,7 +165,7 @@ export function createOptimisticBlockPlacement<
     const optimisticBlock = {
         id: blockId,
         name: blockName,
-        rotation: options.rotation ?? 0,
+        rotation: options.rotation ?? getDefaultGardenBlockRotation(blockName),
         ...(options.variant === undefined ? {} : { variant: options.variant }),
     };
     const stacks = garden.stacks.map((stack) => {

@@ -134,6 +134,78 @@ export type GardenBlockPlacementValidator = {
 const gardenBlockQuarterTurns = [0, 1, 2, 3] as const;
 export type GardenBlockQuarterTurns = (typeof gardenBlockQuarterTurns)[number];
 
+// Initial placement only. The default camera looks from (-X, +Y, -Z).
+// Half turns expose the front without swapping width and depth.
+const defaultPlacementRotations = new Map<string, GardenBlockQuarterTurns>([
+    ['WateringCan', 2],
+    ['LemonadeStand', 2],
+    ['IceCreamCart', 2],
+    ['SummerHat', 2],
+    ['BeachChair', 2],
+    ['SandcastleSmallA', 2],
+    ['EnamelGardenLamp', 2],
+    ['MoonRainBarrel', 2],
+    ['Sunflower', 2],
+    ['Rabbit', 2],
+    ['WinterSled', 2],
+    ['WinterSnowHare', 2],
+    ['WinterSnowFort', 2],
+    ['WinterSkis', 2],
+    ['WinterColdFrame', 2],
+    ['WinterIceLantern', 2],
+    ['WinterIceSwan', 2],
+    ['WinterFir', 2],
+    ['WinterWheat', 2],
+    ['WinterGate', 2],
+    ['WinterLogReindeer', 2],
+    ['WinterFrituleStall', 2],
+    ['WinterPostbox', 2],
+    ['WinterHollowTree', 2],
+    ['WinterFox', 2],
+    ['WinterRobin', 2],
+    ['WinterOwl', 2],
+    ['WinterRoeDeer', 2],
+    ['WinterStoat', 2],
+    ['WinterWoodpecker', 2],
+    ['WinterReindeer', 2],
+    ['WinterPenguin', 2],
+    ['ArrowSignWhiteLeft', 2],
+    ['ArrowSignRedLeft', 2],
+    ['ArrowSignBlueLeft', 2],
+    ['ArrowSignGreenLeft', 2],
+    ['ArrowSignWoodLeft', 2],
+    ['ArrowSignWhiteRight', 2],
+    ['ArrowSignRedRight', 2],
+    ['ArrowSignBlueRight', 2],
+    ['ArrowSignGreenRight', 2],
+    ['ArrowSignWoodRight', 2],
+    ['ArrowSignWhiteUp', 2],
+    ['ArrowSignRedUp', 2],
+    ['ArrowSignBlueUp', 2],
+    ['ArrowSignGreenUp', 2],
+    ['ArrowSignWoodUp', 2],
+    ['ArrowSignWhiteDown', 2],
+    ['ArrowSignRedDown', 2],
+    ['ArrowSignBlueDown', 2],
+    ['ArrowSignGreenDown', 2],
+    ['ArrowSignWoodDown', 2],
+    ['LiquidPreparationBottlePestControl', 2],
+    ['LiquidPreparationBottleAphidControl', 2],
+    ['LiquidPreparationBottleSlugControl', 2],
+    ['LiquidPreparationBottleTomatoEggplantResistance', 2],
+    ['LiquidPreparationBottleFertilizer', 2],
+    ['LiquidPreparationBottleDiseaseControl', 2],
+    ['LiquidPreparationBottleWeevilControl', 2],
+    ['LiquidPreparationBottleVoleControl', 2],
+    ['LiquidPreparationBottleBeetleControl', 2],
+]);
+
+export function getDefaultGardenBlockRotation(
+    blockName: string,
+): GardenBlockQuarterTurns {
+    return defaultPlacementRotations.get(blockName) ?? 0;
+}
+
 /**
  * Stored rotations are any int32 or null, and rotating sends `rotation + 1`
  * without wrapping. Copies and batch writes use quarter turns 0–3.
@@ -586,6 +658,7 @@ function isGroundBlock(blockName: string) {
 }
 
 function isWaterPlacement(params: {
+    requestedRotation?: number;
     blockName: string;
     placement: GardenBlockPlacement;
     index: PlacementIndex;
@@ -594,7 +667,10 @@ function isWaterPlacement(params: {
     const { blockName, placement, index, blockDataByName } = params;
     const blockData = blockDataByName.get(blockName);
 
-    return getGardenBlockFootprintOffsets(blockData).some((offset) => {
+    return getGardenBlockFootprintOffsets(
+        blockData,
+        params.requestedRotation,
+    ).some((offset) => {
         const stack = getIndexedStack(index, addPositions(placement, offset));
 
         return stack?.some((blockId) => {
@@ -831,6 +907,7 @@ function toGardenBlockPlacementResult(
 }
 
 function resolveAutomaticGardenBlockPlacement(params: {
+    requestedRotation: number;
     blockName: string;
     index: PlacementIndex;
     searchOrigin: Position;
@@ -847,6 +924,7 @@ function resolveAutomaticGardenBlockPlacement(params: {
                 blockName,
                 index,
                 position: candidatePosition,
+                requestedRotation: params.requestedRotation,
                 blockDataByName,
             }),
         );
@@ -857,6 +935,7 @@ function resolveAutomaticGardenBlockPlacement(params: {
         if (
             isWaterPlacement({
                 blockName,
+                requestedRotation: params.requestedRotation,
                 placement: placement.placement,
                 index,
                 blockDataByName,
@@ -994,6 +1073,7 @@ export function resolveGardenBlockPlacement(params: {
         blockRotationById,
         preferredPosition,
         requestedPosition,
+        requestedRotation = getDefaultGardenBlockRotation(blockName),
     } = params;
     const index = createPlacementIndex({
         blockDataByName,
@@ -1008,7 +1088,7 @@ export function resolveGardenBlockPlacement(params: {
                 blockName,
                 index,
                 position: requestedPosition,
-                requestedRotation: params.requestedRotation,
+                requestedRotation,
                 blockDataByName,
             }),
         );
@@ -1016,6 +1096,7 @@ export function resolveGardenBlockPlacement(params: {
 
     return resolveAutomaticGardenBlockPlacement({
         blockName,
+        requestedRotation,
         index,
         blockDataByName,
         searchOrigin: preferredPosition

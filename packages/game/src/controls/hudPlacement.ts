@@ -1,5 +1,8 @@
 import type { BlockData } from '@gredice/client';
-import { getGardenBlockFootprintOffsets } from '@gredice/js/gardenBlocks';
+import {
+    getDefaultGardenBlockRotation,
+    getGardenBlockFootprintOffsets,
+} from '@gredice/js/gardenBlocks';
 import { resolveExactBlockPlacement } from '../hooks/optimisticBlockPlacement';
 import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';
@@ -18,6 +21,7 @@ export type HudPlacementPreview = {
     hoverHeight: number;
     isBlocked: boolean;
     position: HudPlacementGridPosition;
+    rotation: number;
 };
 
 type GardenWithStacks = {
@@ -76,9 +80,8 @@ function getHudPlacementSupport({
 }
 
 /**
- * The preview of a new item at an exact cell. `rotation` (quarter turns,
- * default 0) is the way it will face once placed: the support under it
- * follows the turned footprint, and a turn that would not fit blocks it.
+ * Resolve the initial quarter turns once so the model, support height and
+ * occupied cells all use the same orientation.
  */
 export function resolveHudPlacementPreview({
     blockData,
@@ -100,7 +103,9 @@ export function resolveHudPlacementPreview({
     const blockEntity = blockData.find(
         (block) => block.information.name === blockName,
     );
-    const turns = canRotatePlacedBlock(blockName) ? (rotation ?? 0) : 0;
+    const turns = canRotatePlacedBlock(blockName)
+        ? (rotation ?? getDefaultGardenBlockRotation(blockName))
+        : 0;
     const placement = resolveExactBlockPlacement(
         garden,
         blockData,
@@ -128,5 +133,6 @@ export function resolveHudPlacementPreview({
         error: placement.valid ? null : placement.error,
         isBlocked: !placement.valid,
         position,
+        rotation: turns,
     };
 }

@@ -202,7 +202,7 @@ export function GardenOverview2DMap({
             ? getGardenOverview2DGridArea({
                   block: {
                       name: activeHudPlacementDrag.blockName,
-                      rotation: 0,
+                      rotation: placementPreview.rotation,
                   },
                   blockDataByName,
                   position: placementPreview.position,

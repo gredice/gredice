@@ -110,9 +110,11 @@ function integrationService({
                 blockName,
                 transaction,
                 paidSunflowers,
+                rotation,
             ) =>
                 createGardenBlock(gardenId, blockName, null, transaction, {
                     paidSunflowers,
+                    rotation,
                 }),
             createGardenStack,
             getBlockData: async () => blockData,

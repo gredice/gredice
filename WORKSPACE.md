@@ -158,6 +158,11 @@ URL. **Vrati zadano** in the launcher clears the scene options. In a sandbox
 it resets that sandbox's locally saved state. Use **Odaberi prizor** on
 `/debug/animals` to load a different animal preset.
 
+`/debug/entities` and `/debug/entities/<Name>` start with each block’s placement
+rotation. Compare `/debug/entities/LemonadeStand` with
+`/debug/entities/LemonadeStand?rotation=0` to check the original orientation.
+Use **Vrati zadano** if a saved sandbox hides the initial view.
+
 ### Feature flag overrides
 
 Sign in with a Gredice admin account and open `/debug/flags` in Garden, Farm

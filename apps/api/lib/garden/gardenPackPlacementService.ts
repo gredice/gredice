@@ -1,5 +1,8 @@
 import type { BlockData } from '@gredice/directory-types';
-import { resolveGardenBlockPlacement } from '@gredice/js/gardenBlocks';
+import {
+    getDefaultGardenBlockRotation,
+    resolveGardenBlockPlacement,
+} from '@gredice/js/gardenBlocks';
 import { resolveGardenPackLineVariant } from '@gredice/js/gardenPackAppearanceVariant';
 import {
     AccountDeletionInProgressError,
@@ -57,6 +60,7 @@ export type GardenPackPlacementDependencies<Transaction> = {
         name: string,
         variant: number | null,
         tx: Transaction,
+        options?: { rotation: number },
     ) => Promise<string>;
     createStack: (
         gardenId: number,
@@ -246,6 +250,11 @@ export function createGardenPackPlacementService<Transaction>(
                                 unit.modelName,
                                 variant,
                                 gardenTx,
+                                {
+                                    rotation: getDefaultGardenBlockRotation(
+                                        unit.modelName,
+                                    ),
+                                },
                             );
                             await dependencies.updateStack(
                                 command.gardenId,

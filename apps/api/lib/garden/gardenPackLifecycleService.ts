@@ -81,6 +81,8 @@ export function createGardenPackLifecycleService(
                     throw new Error('Odaberi vlastitu vrtnu kutiju.');
                 const placement = resolveGardenBlockPlacement({
                     blockName: unit.modelName,
+                    // Retrieving an existing unit resets its stored rotation to zero.
+                    requestedRotation: 0,
                     stacks: snapshot.stacks.map((stack) => ({
                         ...stack,
                         blocks: [...stack.blocks],

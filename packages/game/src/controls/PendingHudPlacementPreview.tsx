@@ -125,7 +125,6 @@ export function PendingHudPlacementPreview({
                 blockName={placement.blockName}
                 isBlocked={isBlocked}
                 placementPreview={placementPreview}
-                rotation={placement.rotation}
                 showPlaceableFootprint
                 variant={placement.variant}
             />
@@ -135,7 +134,7 @@ export function PendingHudPlacementPreview({
                 cell={placement.cell}
                 hoverHeight={placementPreview.hoverHeight}
                 isBlocked={isBlocked}
-                rotation={placement.rotation}
+                rotation={placementPreview.rotation}
             />
         </group>
     );
