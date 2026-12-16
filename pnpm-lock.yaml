@@ -620,8 +620,8 @@ importers:
         specifier: 2.0.0
         version: 2.0.0
       '@vercel/oidc':
-        specifier: 5.0.0
-        version: 5.0.0
+        specifier: 6.0.0
+        version: 6.0.0
       next:
         specifier: 16.5.0
         version: 16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
@@ -1018,8 +1018,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/js
       '@vercel/oidc':
-        specifier: 5.0.0
-        version: 5.0.0
+        specifier: 6.0.0
+        version: 6.0.0
       next:
         specifier: 16.5.0
         version: 16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
@@ -1817,8 +1817,8 @@ importers:
         specifier: 2.9.0
         version: 2.9.0
       '@vercel/oidc':
-        specifier: 5.0.0
-        version: 5.0.0
+        specifier: 6.0.0
+        version: 6.0.0
       ai:
         specifier: 7.0.187
         version: 7.0.187(zod@4.6.7)
