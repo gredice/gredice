@@ -63,6 +63,7 @@ export function registerFoliageLod(
     geometry: BufferGeometry,
     scale: Vector3,
     leaves: LeafKind[],
+    kind: 'crown' | 'default' = 'default',
 ) {
     const source = geometry.index;
     if (!source || !leaves.length) return;
@@ -96,8 +97,10 @@ export function registerFoliageLod(
     // These crowns fill one tile. Measure that footprint instead of the
     // trunk height and keep both lobes of the same shrub in step.
     const radius = 0.5 / Math.max(scale.x, scale.y, scale.z);
-    registerProceduralModelLod(geometry, radius, () => [
-        reduce(middle),
-        reduce(far),
-    ]);
+    registerProceduralModelLod(
+        geometry,
+        radius,
+        () => [reduce(middle), reduce(far)],
+        kind,
+    );
 }

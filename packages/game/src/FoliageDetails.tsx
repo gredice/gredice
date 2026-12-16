@@ -15,6 +15,12 @@ export function foliageDetail(scale: number) {
     return scale > 1 ? 1 : scale >= 1 ? 0.65 : 0;
 }
 
+// Even on constrained profiles pines need a pointed, layered silhouette.
+// The sparse budget is specific to conifers, not every tree or crop.
+export function pineDetail(scale: number) {
+    return foliageDetail(scale) || 0.35;
+}
+
 export function foliageDefaults(flags: GameFeatureFlags): FoliageSettings {
     const clusters = flags.foliagePreview === 'clusters';
     return {

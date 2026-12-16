@@ -16,11 +16,13 @@ import {
 } from '../scene/gameQuality';
 import { useIdleBreathingBlockMaterial } from '../scene/IdleBreathingMotion';
 import { SceneBlockDataBoundary } from '../scene/SceneBlockDataBoundary';
+import { useSnowOverlayVisible } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import { groundSnowLift } from '../snow/useGroundSnowSurface';
 import {
     useLocalSnowCoverCapsAny,
     useLocalSnowCoverPresent,
+    useLocalSnowCoverReachesAny,
 } from '../snow/useLocalSnowCover';
 import type { Stack } from '../types/Stack';
 import { useGameState } from '../useGameState';
@@ -57,6 +59,7 @@ import { StaticContactShadows } from './helpers/StaticContactShadows';
 import { bridgeWeatherCreases } from './helpers/weatherCreaseBridges';
 import { MagicSnowCover } from './MagicSnowCover';
 import { magicSnowBlockName } from './magicSnowfallAreas';
+import { expandModelInstances, modelInstancePart } from './modelInstanceParts';
 import { MulchPatchInstances } from './raisedBed/MulchPatch';
 import { resolveMulchPieceDetail } from './raisedBed/mulchPatchGeometry';
 import { RaisedBedGeneratedPlantFieldBatches } from './raisedBed/RaisedBedGeneratedPlantFieldBatches';
@@ -272,7 +275,7 @@ type EntityInstancesAssetBlockProps = Omit<
     material: (gltf: GLTFResult) => Material | Material[];
 };
 
-type PineSnowProps = Pick<
+type PlantSnowProps = Pick<
     EntityInstancesBlockBaseProps,
     'renderSnow' | 'snowOverlayMinCoverage'
 >;
@@ -280,7 +283,7 @@ type PineSnowProps = Pick<
 function PineInstances({
     stacks,
     ...snow
-}: PineSnowProps & { stacks: Stack[] | undefined }) {
+}: PlantSnowProps & { stacks: Stack[] | undefined }) {
     const instances = useEntityBlockInstances({
         name: 'Pine',
         stacks,
@@ -300,7 +303,7 @@ function PineBatch({
     seed,
     instances,
     ...snow
-}: PineSnowProps & { seed: PineSeed; instances: EntityBlockInstance[] }) {
+}: PlantSnowProps & { seed: PineSeed; instances: EntityBlockInstance[] }) {
     const { geometry, material } = usePineModel(seed);
     const snowLoaded = useLocalSnowCoverCapsAny(instances);
     const breathingMaterial = useIdleBreathingBlockMaterial(
@@ -324,6 +327,80 @@ function PineBatch({
             snowLift={0.002}
         />
     );
+}
+
+const tulipParts = tulipBouquetStems.map(modelInstancePart);
+const emptyTulips: EntityBlockInstance[] = [];
+
+function TulipInstances({
+    stacks,
+    ...snow
+}: PlantSnowProps & { stacks: Stack[] | undefined }) {
+    const { nodes } = usePlantModel('Tulip');
+    const instances =
+        useEntityBlockInstances({ name: 'Tulip', stacks }) ?? emptyTulips;
+    const capped = useLocalSnowCoverCapsAny(instances);
+    const localSnow = useLocalSnowCoverReachesAny(instances);
+    const weatherSnow = useSnowOverlayVisible({
+        ...snowPresets.flower,
+        minCoverage: snow.snowOverlayMinCoverage,
+    });
+    const petals = nodes.Tulip;
+    const leaves = nodes.Tulip_Leaves;
+    const flowerMaterial = useIdleBreathingBlockMaterial(
+        'Tulip',
+        petals.geometry,
+        petals.material,
+        !capped,
+    );
+    const leafMaterial = useIdleBreathingBlockMaterial(
+        'Tulip',
+        leaves.geometry,
+        leaves.material,
+        !capped,
+    );
+
+    // Static packets and snow shells have a single transform per source.
+    // Live flowers use instance matrices, so stems with the same LOD can
+    // share one draw per chunk without baking away their breathing pivot.
+    const batch =
+        flowerMaterial !== petals.material &&
+        leafMaterial !== leaves.material &&
+        !(snow.renderSnow !== false && (localSnow || weatherSnow));
+    const expanded = useMemo(
+        () => (batch ? expandModelInstances(instances, tulipParts) : instances),
+        [batch, instances],
+    );
+    return [petals, leaves].map((mesh) => {
+        const material =
+            (mesh === petals ? flowerMaterial : leafMaterial) ?? mesh.material;
+        const common = {
+            instanceKey: 'Tulip',
+            instances: expanded,
+            geometry: mesh.geometry,
+            material,
+            castShadow: true,
+            receiveShadow: true,
+        };
+        return batch ? (
+            <EntityInstancesGeometry key={mesh.name} {...common} />
+        ) : (
+            tulipBouquetStems.map((stem) => (
+                <EntityInstancesGeometry
+                    key={`${mesh.name}:${stem.key}`}
+                    {...common}
+                    batchStaticMaterial
+                    staticOpaqueCacheGroup="static-props"
+                    localPosition={stem.position}
+                    localRotation={stem.rotation}
+                    scale={stem.scale}
+                    snow={snowPresets.flower}
+                    snowLift={0.002}
+                    {...snow}
+                />
+            ))
+        );
+    });
 }
 
 function LoadedEntityInstancesAssetBlock({
@@ -832,40 +909,11 @@ export function EntityInstances({
                     stacks={stacks}
                     {...commonSnowProps}
                 />
-                {tulipBouquetStems.map((stem) => (
-                    <EntityInstancesAssetBlock
-                        key={`Tulip-${stem.key}`}
-                        assetName="Tulip"
-                        stacks={stacks}
-                        name="Tulip"
-                        staticOpaqueCacheGroup="static-props"
-                        localPosition={stem.position}
-                        localRotation={stem.rotation}
-                        scale={stem.scale}
-                        geometry={(gltf) => gltf.nodes.Tulip.geometry}
-                        material={(gltf) => gltf.nodes.Tulip.material}
-                        snow={snowPresets.flower}
-                        snowLift={0.002}
-                        {...commonSnowProps}
-                    />
-                ))}
-                {tulipBouquetStems.map((stem) => (
-                    <EntityInstancesAssetBlock
-                        key={`TulipLeaves-${stem.key}`}
-                        assetName="Tulip"
-                        stacks={stacks}
-                        name="Tulip"
-                        staticOpaqueCacheGroup="static-props"
-                        localPosition={stem.position}
-                        localRotation={stem.rotation}
-                        scale={stem.scale}
-                        geometry={(gltf) => gltf.nodes.Tulip_Leaves.geometry}
-                        material={(gltf) => gltf.nodes.Tulip_Leaves.material}
-                        snow={snowPresets.flower}
-                        snowLift={0.002}
-                        {...commonSnowProps}
-                    />
-                ))}
+                <EntityBlockPresenceGate names={['Tulip']} stacks={stacks}>
+                    <GardenInitialAssetBoundary blockName="Tulip">
+                        <TulipInstances stacks={stacks} {...commonSnowProps} />
+                    </GardenInitialAssetBoundary>
+                </EntityBlockPresenceGate>
                 <EntityBlockPresenceGate names={['Bush']} stacks={stacks}>
                     <BushCanopyInstances stacks={stacks} {...commonSnowProps} />
                 </EntityBlockPresenceGate>

@@ -1,0 +1,48 @@
+{
+  "recordedAt": "2026-12-15T23:40:06.600Z",
+  "scope": "Verify the archived autumn arrangements and previews after changing mobile canopy LOD selection and pine detail handling. The comparison uses the capture defaults.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/winter-release-input-check-2026-12-15.json"
+    },
+    "candidate": {
+      "commit": "5d2fba5c3899645780835edc098864b1bc52a060",
+      "tree": "8071667afb8838015ed609b16322cff8abb52433",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32891 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Compare the 72 rendered scenes and three public previews byte for byte with Git. Compare all six desktop and mobile records after excluding only their top-level Git source. Restore the original records after comparison."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "manifestSha256": "315d8eab1c6fbc50db1b93ab1a15df8bcb533058ce474b8ddecab27123e5a581",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "cddbffcd18dbec6cedf65e504591798ae73996bb437fadb71a892bad4f521f28",
+      "currentSha256": "82588e177062dd8989070b59e6402362c1d1abe4b1d165a5d5428e7513d7f9d9"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
+      "previousSha256": "d799dba3ce074fbda2e04c37e57bd321ec872311e30133880237fedbc99221fe",
+      "currentSha256": "c3051a56d2f6ab9c01f15ec3bbaa3c6f585880e12d39b95fa1e3afa81d0d413e"
+    },
+    {
+      "path": "packages/game/src/scene/modelLod/modelLod.ts",
+      "previousSha256": "283066a67d91bc7e89058e91628dce5332b579a3b31bfec5f3e036953b9c7baf",
+      "currentSha256": "9a3b86c62857547352f6c262bb66b7896c9d7dc775fc52e8e0d628e1662cfbba"
+    }
+  ]
+}

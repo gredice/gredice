@@ -4,6 +4,7 @@ import { useDeferredSingleClick } from '../controls/useDeferredSingleClick';
 import type { GameAssetName } from '../data/models';
 import { useBlockVariant } from '../hooks/useBlockVariant';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import { usePlantModel } from '../hooks/usePlantModel';
 import type { GLTFResult } from '../models/GameAssets';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { useSceneRenderRequest } from '../scene/SceneTime';
@@ -12,7 +13,7 @@ import { SnowOverlay } from '../snow/SnowOverlay';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
-import { useGameGLTF } from '../utils/useGameGLTF';
+
 import {
     type FenceGateBlockName,
     isFenceGateBlockName,
@@ -98,7 +99,7 @@ function getFenceGateConfig(name: string) {
 
 export function FenceGate({ stack, block, rotation }: EntityInstanceProps) {
     const config = getFenceGateConfig(block.name);
-    const { nodes } = useGameGLTF(config.assetName);
+    const { nodes } = usePlantModel(config.assetName);
     const gl = useThree((state) => state.gl);
     const requestRender = useSceneRenderRequest();
     const { data: garden } = useCurrentGarden();

@@ -351,7 +351,7 @@ function DetailControls({
     const id = useId();
     const surfacesAvailable = profile?.groundDecorationsEnabled;
     const foliageAvailable = foliageDetail(profile?.modelDetailScale ?? 0) > 0;
-    const available = surfacesAvailable || foliageAvailable;
+    const available = surfacesAvailable || Boolean(profile);
     return (
         <div className="space-y-1.5 rounded-md border border-border/50 bg-card/60 px-2 py-1.5">
             <div className="flex items-center gap-1.5 text-xs font-medium">
@@ -375,9 +375,11 @@ function DetailControls({
                             size="sm"
                             checked={settings[feature]}
                             disabled={
-                                isFoliage(feature)
-                                    ? !foliageAvailable
-                                    : !surfacesAvailable
+                                feature === 'trees'
+                                    ? !profile
+                                    : feature === 'plants'
+                                      ? !foliageAvailable
+                                      : !surfacesAvailable
                             }
                             onCheckedChange={(enabled) =>
                                 onChange(feature, enabled)
@@ -388,7 +390,8 @@ function DetailControls({
             </div>
             {!foliageAvailable && (
                 <div className="text-[11px] text-muted-foreground">
-                    Use Medium or High to compare plants.
+                    Only pines use tree detail below Medium. Use Medium or High
+                    to compare plants.
                 </div>
             )}
             {available ? (

@@ -60,7 +60,8 @@ function tuftGeometry() {
                 const scale = curved ? 1.24 : 1.28;
                 positions.push(
                     scale * (dx * v * distance - dz * width * u),
-                    t * height * (curved ? 1.54 : 1.44),
+                    // Lower both blade profiles without thinning the field or the verge.
+                    t * height * (curved ? 1.23 : 1.15),
                     scale * (dz * v * distance + dx * width * u),
                 );
                 normals.push(

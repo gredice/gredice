@@ -181,7 +181,7 @@ export function createFoliagePreview(
         result.setAttribute('color', new Float32BufferAttribute(colors, 3));
         if (uv) result.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
         result.setIndex(indices);
-        if (clustered) registerFoliageLod(result, scale, leaves);
+        if (clustered) registerFoliageLod(result, scale, leaves, 'crown');
         else inheritModelLodRadius(result, source);
         return result;
     }

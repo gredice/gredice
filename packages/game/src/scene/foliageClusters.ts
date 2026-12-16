@@ -202,6 +202,33 @@ export function groupPinesBySeed<T extends { block: { id: string } }>(
     return groups;
 }
 
+// Base, evergreen radius, slender radius and height in garden units.
+const pineSkirts = [
+    [-0.575, 0.435, 0.377, 0.59],
+    [-0.17, 0.36, 0.314, 0.56],
+    [0.22, 0.28, 0.26, 0.535],
+    [0.575, 0.218, 0.218, 0.54],
+] as const;
+
+function pineRadius(radius: number, curve: number, t: number) {
+    return radius * (1 - t) * (1 + t * curve);
+}
+
+// Advent uses the broad evergreen. Follow the outermost overlapping
+// skirt, including the slight drop and raised fold of the hanging leaves.
+export function adventPineRadius(y: number) {
+    let reach = 0;
+    for (const [base, radius, , height] of pineSkirts) {
+        const t = (y - base) / height;
+        if (t < -0.1 || t > 1) continue;
+        reach = Math.max(
+            reach,
+            pineRadius(radius, base > 0.5 ? -0.21 : 0.26, t),
+        );
+    }
+    return reach + 0.035;
+}
+
 // Four overlapping skirts of drooping sprays. Each starts in shade
 // beneath the skirt above and flares out into a bright scalloped hem.
 export function growPineBoughs(
@@ -210,19 +237,17 @@ export function growPineBoughs(
     seed: string,
 ) {
     const slender = seed === 'slender';
-    for (const [base, radius, height] of [
-        [-0.575, slender ? 0.377 : 0.435, 0.59],
-        [-0.17, slender ? 0.314 : 0.36, 0.56],
-        [0.22, slender ? 0.26 : 0.28, 0.535],
-        [0.575, 0.218, 0.54],
-    ]) {
+    const compact = detail < 0.65;
+    for (const [base, broad, slim, height] of pineSkirts) {
+        const radius = slender ? slim : broad;
         const upper = base > 0.5;
-        const bands = upper ? 5 : 4;
+        const bands = upper ? 5 : compact ? 3 : 4;
         // Fill the shoulders under each overhang with wider sprays. Both
         // shapes keep the same taper and width on the exposed top tier.
         const spread = upper ? 1 : slender ? 1.1 : 1.24;
         const curve = upper ? -0.21 : slender ? 0 : 0.26;
-        const profile = (t: number) => radius * (1 - t) * (1 + t * curve);
+        const profile = (t: number) => pineRadius(radius, curve, t);
+        const spacing = compact ? 0.65 : detail < 1 ? 0.55 : 0.46;
         const phase = rng.nextRange(0, Math.PI * 2);
         for (let band = 0; band < bands; band++) {
             const tip = upper && band === bands - 1;
@@ -234,8 +259,7 @@ export function growPineBoughs(
             const count = Math.max(
                 7,
                 Math.ceil(
-                    (Math.PI * 2 * nextRadius) /
-                        (reach * spread * (detail < 1 ? 0.55 : 0.46)),
+                    (Math.PI * 2 * nextRadius) / (reach * spread * spacing),
                 ),
             );
             for (let j = 0; j < count; j++) {
@@ -267,11 +291,12 @@ export function growPineBoughs(
                     length,
                     tone * 0.87,
                     tint,
-                    tip ? 0.19 : 0.325 * spread,
+                    tip ? 0.19 : (compact ? 0.4 : 0.325) * spread,
                     tip ? -0.135 : 0,
                     tip ? 'tip' : 'bough',
                 );
-                if (band < bands - 1 && (detail >= 1 || j % 2 === 0)) {
+                const needleStride = compact ? 3 : detail < 1 ? 2 : 1;
+                if (band < bands - 1 && j % needleStride === 0) {
                     const side = j % 2 ? 1 : -1;
                     addLeaf(
                         i,
