@@ -21,8 +21,9 @@ once, so existing durable claims, idempotency, provider-submission fences, batch
 limits and recovery scans remain required. The minute dispatcher can take up to
 two minutes to discover newly eligible work, before worker processing time.
 
-Status checkpoints its activity buffer and runs retention at minute zero. Between
-checkpoints, its five-minute pressure check reads Redis and drains the buffer
+Status flushes its system activity buffer and runs retention at minute zero.
+Domain activity arrives through the API dispatcher. The hourly SQL checkpoint
+schedule has been retired. Between flushes, its five-minute pressure check reads Redis and drains the buffer
 early only when needed. See [Status buffering](../apps/status/README.md#buffered-ingestion-and-rollout).
 
 The [farm weather cron](weather-history.md) shares minute zero and the
