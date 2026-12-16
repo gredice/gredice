@@ -102,12 +102,11 @@ export function getUsersWithBirthdayOn(month: number, day: number) {
 }
 
 export function updateUser(user: { id: string } & Partial<UpdateUserInfo>) {
+    const { id, ...changes } = user;
     return storage()
         .update(users)
-        .set({
-            ...user,
-        })
-        .where(eq(users.id, user.id));
+        .set({ ...changes, updatedAt: new Date() })
+        .where(eq(users.id, id));
 }
 
 export async function getUserDefaultGarden(

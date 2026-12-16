@@ -20,6 +20,14 @@ const cards = [
     'garden_previews',
 ];
 
+const profileKey =
+    /^profile:v2:([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/u;
+const profileDependencies = publicReadDependencies(publicProfileTables);
+
+export function publicProfileId(key: string, deps: string) {
+    return deps === profileDependencies ? profileKey.exec(key)?.[1] : undefined;
+}
+
 // Pin each reviewed public projection to its exact dependency set and caller
 // key version. Bump that key for incompatible data or visibility changes.
 // See docs/infrastructure-cost-verification.md for review and rollback rules.
@@ -60,13 +68,13 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
         ['statistics:plants:v1'],
     ],
     [
-        publicReadDependencies(publicProfileTables),
+        profileDependencies,
         [
             // Both public users routes ignore viewer identity. Bump both keys
             // when the recognized achievement keys used for scoring change.
             'users:public-leaderboard:v1',
             // publicIdToUserId returns a canonical lowercase UUID.
-            /^profile:v1:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+            profileKey,
         ],
     ],
     [

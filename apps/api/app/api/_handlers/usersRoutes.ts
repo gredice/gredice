@@ -182,7 +182,7 @@ const app = {
 
             const profile = await readCachedPublicResponse(
                 context,
-                `profile:v1:${userId}`,
+                `profile:v2:${userId}`,
                 async () => {
                     const dbUser = await getUser(userId);
                     if (!dbUser) {

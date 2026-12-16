@@ -36,6 +36,7 @@ import {
     publicProfileTables,
 } from '../src/cache/publicReadTables';
 import { publicMutationTables } from '../src/cache/publicWriteFence';
+import { checkProfileInvalidation } from './helpers/publicProfileInvalidation';
 import { createTestGarden, ensureFarmId } from './helpers/testHelpers';
 import { createTestDb } from './testDb';
 
@@ -430,7 +431,7 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
         'both public user projections follow every reviewed revision across builds',
         async () => {
             const keys = [
-                `profile:v1:${randomUUID()}`,
+                `profile:v2:${randomUUID()}`,
                 'users:public-leaderboard:v1',
             ];
             const readUsers = (value: string) =>
@@ -463,6 +464,11 @@ test('public reads, committed writes, cold-fill races, and unavailable Redis', a
                 }
             }
         },
+    );
+
+    await t.test(
+        'profile updates narrow only reviewed standalone writes',
+        (t) => checkProfileInvalidation(t, stores),
     );
 
     const slug = `novosti/dual-witness-${randomUUID()}`;

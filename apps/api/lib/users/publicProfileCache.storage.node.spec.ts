@@ -49,7 +49,7 @@ function installCache(t: TestContext) {
             'eval',
             async (_script: string, [, key]: string[], args: string[]) => {
                 const tables: string[] = JSON.parse(args[0]);
-                if (args.length === 2) {
+                if (args.length === 2 || args.length === 3) {
                     for (const table of tables) versions.set(table, args[1]);
                     return ['epoch'];
                 }
@@ -59,7 +59,12 @@ function installCache(t: TestContext) {
                 }
                 const revision = [
                     'epoch',
-                    ...tables.map((table) => versions.get(table) ?? '-'),
+                    ...tables.map(
+                        (table) =>
+                            versions.get(
+                                table.startsWith('users:') ? 'users' : table,
+                            ) ?? '-',
+                    ),
                 ].join('/');
                 const cached = payloads.get(key);
                 return cached?.[0] === revision ? cached : [revision];
