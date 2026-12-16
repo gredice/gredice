@@ -3555,7 +3555,7 @@
             "name": "WaterWell",
             "source": "WaterWell.blend",
             "output": "WaterWell.glb",
-            "version": "4a737c6684ab",
+            "version": "0ba20f4f04ed",
             "preload": "lazy",
             "objects": [
                 "WaterWell_Stone_Mid",

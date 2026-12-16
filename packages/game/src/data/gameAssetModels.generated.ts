@@ -257,7 +257,7 @@ export const gameAssetModels = {
     FieldworkClipboard: {
         url: '/assets/models/FieldworkClipboard.glb?v=2d95bb660be2',
     },
-    WaterWell: { url: '/assets/models/WaterWell.glb?v=4a737c6684ab' },
+    WaterWell: { url: '/assets/models/WaterWell.glb?v=0ba20f4f04ed' },
     LemonadeStand: { url: '/assets/models/LemonadeStand.glb?v=be2d95c44c5c' },
     IceCreamCart: { url: '/assets/models/IceCreamCart.glb?v=fa75207dc78d' },
     SummerHat: { url: '/assets/models/SummerHat.glb?v=4f6b659bd080' },

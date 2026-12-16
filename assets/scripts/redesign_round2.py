@@ -35,13 +35,14 @@ from autumn_props import (
     UP,
     Model,
     albedo,
+    beam,
     mix,
     moss_cushion,
     smooth,
     surface,
     tone,
 )
-from touchup_garden import mushroom
+from touchup_garden import mushroom, vertex_colour
 
 
 # ---------------------------------------------------------------- materials
@@ -1389,3 +1390,235 @@ def build_bale_hay(obj, material):
     if max(-low.x, high.x) > BALE_REACH[0] or max(-low.y, high.y) > BALE_REACH[1] or high.z > BALE_TOP:
         raise RuntimeError(f"BaleHey: {low} to {high}")
     return model.commit(obj)
+
+
+# --------------------------------------------------------------- water well
+# Built by party-pass-structures.py, which keeps the stone ring and the
+# water. The frame keeps the shared plank material and the rope its own: the
+# `Color` of each mesh multiplies the material's colour, as on the stool, so
+# every tone below is a share of the default plank (or of the rope).
+TIMBER = albedo("timber_dark")
+
+
+def over_timber(colour, value=1.0):
+    """The tint that shows `colour` on the default plank material."""
+    return Vector([value * c / base for c, base in zip(colour, TIMBER)])
+
+
+PLANK = Vector((1.0, 1.0, 1.0))
+PLANK_LIGHT = over_timber(albedo("timber_light"))
+PLANK_DEEP = over_timber(albedo("timber_deep"))
+PLANK_END = over_timber(mix(albedo("timber_dark"), albedo("end_grain"), 0.7))
+WELL_RIDGE = 1.36  # Top of the roof boards where the two slopes meet.
+WELL_PITCH = math.radians(30.0)
+WELL_EAVE = 0.6  # The boards end this far from the middle.
+# Half the length of the roof along its ridge. The garden camera looks in
+# under the gable, and a longer roof would hide the bucket.
+WELL_GABLE = 0.4
+WELL_BOARDS = 5  # Boards on each slope.
+WELL_BOARD = 0.042  # Thickness of a roof board.
+WELL_SEAM = 0.014
+WELL_POST = 0.52  # The two posts stand this far either side of the well.
+WELL_PLATE = 0.89  # The middle of the beam each post carries.
+WELL_AXLE = 0.76
+WELL_BUCKET = (0.37, 0.56)  # Foot and rim of the bucket: it dips into the water at 0.39.
+WELL_BUCKET_RADII = (0.082, 0.106)
+WELL_STAVES = 10
+WELL_REACH = (0.612, 0.445)
+WELL_TOP = 1.405
+BOARD_TONES = [(0.0, 1.0), (0.4, 0.9), (0.15, 0.86), (0.55, 0.94), (0.25, 0.8)]  # (share of light timber, value)
+STAVE_VALUES = (1.0, 0.84, 0.94, 0.8, 0.9)
+
+
+def timber(model, start, end, width, depth, tone, ends=PLANK_END, radius=0.016, roll=0.0):
+    """A bevelled timber. Its two cut ends show paler end grain, unless
+    `ends` is None because they sit inside other timber."""
+    faces = beam(model, start, end, width, depth, tone, radius=radius, roll=roll)
+    if ends is not None:
+        axis = (Vector(end) - Vector(start)).normalized()
+        for face in faces:
+            face.normal_update()
+            if abs(face.normal.dot(axis)) > 0.9:
+                model.paint([face], ends)
+    return faces
+
+
+def round_timber(model, start, length, axis, radius, tone, segments=10):
+    """A round log along `axis`: growth rings show on both cut ends."""
+    edge = radius * 0.2
+
+    def shade(at, _height):
+        if at > radius * 0.9:
+            return tone
+        return PLANK_END * (0.72 if at > radius * 0.55 else 1.0)
+
+    profile = [
+        (0.0, 0.0), (radius * 0.45, 0.0), (radius * 0.8, 0.0), (radius, edge),
+        (radius, length - edge), (radius * 0.8, length), (radius * 0.45, length), (0.0, length),
+    ]
+    return model.lathe(start, profile, shade, segments=segments, axis=axis)
+
+
+def well_slope(side, across, down, out=0.0):
+    """A point of one roof slope (`side` is 1 for +X): `across` from the
+    -Y gable, `down` the slope from the ridge, `out` above the boards."""
+    cosine, sine = math.cos(WELL_PITCH), math.sin(WELL_PITCH)
+    return Vector((
+        side * (down * cosine + out * sine),
+        across - WELL_GABLE,
+        WELL_RIDGE - down * sine + out * cosine,
+    ))
+
+
+def well_roof(model, rng):
+    """Boards from the ridge down to the eave on a thin deck, a barge board
+    at each gable and a round ridge log over the joint."""
+    run = WELL_EAVE / math.cos(WELL_PITCH)
+    length = 2 * WELL_GABLE
+    inset = 0.02  # The barge boards cover this much at each gable.
+    width = (length - 2 * inset - (WELL_BOARDS - 1) * WELL_SEAM) / WELL_BOARDS
+    for side in (-1, 1):
+        # The deck shows in the seams, a tone deeper.
+        timber(
+            model, well_slope(side, length / 2, 0.012, -WELL_BOARD - 0.011),
+            well_slope(side, length / 2, run - 0.03, -WELL_BOARD - 0.011),
+            length - 0.03, 0.024, PLANK * 0.5, ends=None, radius=0.008,
+        )
+        for index in range(WELL_BOARDS):
+            light, value = BOARD_TONES[(index + (2 if side > 0 else 0)) % len(BOARD_TONES)]
+            across = inset + width / 2 + index * (width + WELL_SEAM)
+            thick = WELL_BOARD + rng.uniform(-0.004, 0.006)
+            timber(
+                model, well_slope(side, across, 0.004, thick / 2 - WELL_BOARD),
+                well_slope(side, across, run + rng.uniform(-0.014, 0.01), thick / 2 - WELL_BOARD),
+                width, thick, mix(PLANK, PLANK_LIGHT, light) * value * rng.uniform(0.97, 1.03),
+            )
+        for across in (-0.012, length + 0.012):
+            timber(
+                model, well_slope(side, across, 0.0, -0.032), well_slope(side, across, run + 0.008, -0.032),
+                0.05, 0.094, mix(PLANK, PLANK_DEEP, 0.35),
+            )
+    reach = WELL_GABLE + 0.04
+    round_timber(model, (0.0, -reach, WELL_RIDGE - 0.002), 2 * reach, (0.0, 1.0, 0.0), 0.043, mix(PLANK, PLANK_DEEP, 0.3), segments=8)
+
+
+def well_frame(model):
+    """Two posts, a beam on each with knee braces, and a truss under each
+    gable: tie beam, king post and the ridge beam between them."""
+    plate = WELL_PLATE
+    tie = plate + 0.075
+    under_ridge = WELL_RIDGE - 0.105
+    for side in (-1, 1):
+        x = side * WELL_POST
+        timber(model, (x, 0.0, 0.0), (x, 0.0, plate - 0.04), 0.13, 0.13, PLANK, ends=None, radius=0.02)
+        timber(model, (x, -WELL_GABLE, plate), (x, WELL_GABLE, plate), 0.11, 0.08, PLANK * 0.92)
+        for end in (-1, 1):
+            timber(
+                model, (x, end * 0.05, plate - 0.27), (x, end * 0.275, plate - 0.035), 0.06, 0.06,
+                mix(PLANK, PLANK_LIGHT, 0.5) * 0.92, ends=None, radius=0.012,
+            )
+    for end in (-1, 1):
+        y = end * (WELL_GABLE - 0.05)
+        timber(model, (-WELL_POST + 0.045, y, tie), (WELL_POST - 0.045, y, tie), 0.08, 0.07, PLANK * 0.92, ends=None)
+        timber(model, (0.0, y, tie + 0.035), (0.0, y, under_ridge - 0.04), 0.07, 0.07, PLANK, ends=None, radius=0.012)
+    timber(model, (0.0, -WELL_GABLE - 0.03, under_ridge), (0.0, WELL_GABLE + 0.03, under_ridge), 0.08, 0.08, PLANK * 0.92)
+
+
+def well_windlass(model, cord):
+    """The axle through both posts, and the rope wound round its middle."""
+    reach = WELL_REACH[0] - 0.007
+    round_timber(model, (-reach, 0.0, WELL_AXLE), 2 * reach, (1.0, 0.0, 0.0), 0.04, mix(PLANK, PLANK_DEEP, 0.45))
+    turns, pitch = 6, 0.028
+    profile = [(0.038, 0.0)]
+    for turn in range(turns):
+        profile += [(0.058, (turn + 0.5) * pitch), (0.049, (turn + 1) * pitch)]
+    profile[-1] = (0.038, turns * pitch)
+    cord.lathe(
+        (-turns * pitch / 2, 0.0, WELL_AXLE), profile,
+        lambda _radius, along: PLANK * (1.0 if int(along / pitch * 2) % 2 == 0 else 0.8),
+        segments=10, axis=(1.0, 0.0, 0.0),
+    )
+
+
+def well_bucket(model, cord):
+    """A stave bucket on the rope: two dark hoops, two staves that stand up
+    as ears, and a rope bail knotted to the rope from the axle."""
+    foot, rim = WELL_BUCKET
+    floor = foot + 0.03
+    wall = 0.016
+
+    def radius_at(z):
+        return mix(WELL_BUCKET_RADII[0], WELL_BUCKET_RADII[1], (z - foot) / (rim - foot))
+
+    def corner(index, z, inside=0.0):
+        angle = math.tau * index / WELL_STAVES
+        return Vector((math.cos(angle), math.sin(angle), 0.0)) * (radius_at(z) - inside) + UP * z
+
+    ears = []
+    for index in range(WELL_STAVES):
+        middle = math.tau * (index + 0.5) / WELL_STAVES
+        ear = abs(math.cos(middle)) < 0.2
+        top = rim + (0.04 if ear else 0.0)
+        tone = PLANK_LIGHT * STAVE_VALUES[(index * 3) % len(STAVE_VALUES)]
+        a, b = index, index + 1
+        quads = [
+            ([corner(a, foot), corner(b, foot), corner(b, top), corner(a, top)], tone),
+            ([corner(a, top), corner(b, top), corner(b, top, wall), corner(a, top, wall)], mix(tone, PLANK_END, 0.6)),
+            ([corner(a, top, wall), corner(b, top, wall), corner(b, floor, wall), corner(a, floor, wall)], tone * 0.5),
+        ]
+        if ear:
+            ears.append((corner(a, top - 0.012, wall / 2) + corner(b, top - 0.012, wall / 2)) / 2)
+            for at in (a, b):
+                quads.append(([corner(at, rim), corner(at, top), corner(at, top, wall), corner(at, rim, wall)], tone * 0.9))
+        out = Vector((math.cos(middle), math.sin(middle), 0.0))
+        for points, shade in quads:
+            face = model.bm.faces.new([model.bm.verts.new(point) for point in points])
+            model.paint([face], shade)
+            centre = face.calc_center_median()
+            inside = (Vector((centre.x, centre.y, 0.0)).length < radius_at(centre.z) - wall * 0.75)
+            face.normal_update()
+            flat = abs(face.normal.z) > 0.7
+            want = UP if flat else (-out if inside else out)
+            if len(points) == 4 and not flat and abs(face.normal.dot(out)) < 0.5:
+                # The side of an ear faces round the bucket, away from the ear.
+                want = centre - (corner(a, centre.z) + corner(b, centre.z)) / 2
+            if face.normal.dot(want) < 0:
+                face.normal_flip()
+    model.rings(
+        [[Vector((0.0, 0.0, floor))], [corner(index, floor, wall) for index in range(WELL_STAVES)]],
+        colours=[PLANK_LIGHT * 0.42],
+    )
+    hoop = mix(PLANK_DEEP, PLANK, 0.1) * 0.8
+    for share in (0.2, 0.72):
+        z = mix(foot, rim, share)
+        model.rings([
+            [corner(index, z + rise, -grow) for index in range(WELL_STAVES)]
+            for rise, grow in ((-0.017, 0.0), (-0.011, 0.008), (0.011, 0.008), (0.017, 0.0))
+        ], colours=[hoop, hoop, hoop])
+    # The rope: down from the coil to a knot, and from the knot to each ear.
+    knot = Vector((0.0, 0.0, rim + 0.075))
+    twisted(
+        cord, [Vector((0.0, 0.0, WELL_AXLE - 0.045)), (knot + Vector((0.0, 0.0, WELL_AXLE - 0.045))) / 2, knot],
+        0.014, PLANK * 0.92, segments=5, turns=1.0, across=(0.0, 1.0, 0.0),
+    )
+    cord.blob(knot, (0.023, 0.023, 0.02), PLANK * 0.86, segments=6, rings=4)
+    for ear in ears:
+        faces = twisted(cord, [knot, (knot + ear) / 2, ear], 0.011, PLANK * 0.92, segments=4, turns=1.0, across=(1.0, 0.0, 0.0))
+        cord.paint(faces[-2:], PLANK * 0.8)
+
+
+def build_water_well(frame, rope):
+    """`frame` takes all the timber and the bucket, `rope` the rope."""
+    rng = Random(47)
+    wood, cord = Model(), Model()
+    well_frame(wood)
+    well_roof(wood, rng)
+    well_windlass(wood, cord)
+    well_bucket(wood, cord)
+    low, high = wood.bounds()
+    if max(-low.x, high.x) > WELL_REACH[0] or max(-low.y, high.y) > WELL_REACH[1] or high.z > WELL_TOP or low.z < -1e-6:
+        raise RuntimeError(f"WaterWell: {low} to {high}")
+    triangles = wood.commit(frame) + cord.commit(rope)
+    for obj in (frame, rope):
+        vertex_colour(obj.data.materials[0], tint_name=f"WaterWell {'timber' if obj == frame else 'rope'}")
+    return triangles

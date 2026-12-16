@@ -548,12 +548,13 @@ def apply_timber_palette(asset, check_only=False):
             "Metallic": (0.0,),
             "Roughness": (roughness,),
         }
-        # On the stool the bench pegs tint the shared plank. Update the
-        # constant of the multiply node without disconnecting its Color layer.
+        # On the stool the bench pegs tint the shared plank, on the water
+        # well its boards and end grain do. Update the constant of the
+        # multiply node without disconnecting its Color layer.
         tint = None
-        if asset == "Stool" and inputs["Base Color"].is_linked:
+        if asset in ("Stool", "WaterWell") and inputs["Base Color"].is_linked:
             source = inputs["Base Color"].links[0].from_node
-            if source.name == "Stool timber":
+            if source.name == f"{asset} timber":
                 tint = source
         for key, values in expected.items():
             socket = tint.inputs[6] if tint and key == "Base Color" else inputs[key]
