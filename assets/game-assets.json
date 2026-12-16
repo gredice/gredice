@@ -38,7 +38,7 @@
             "name": "FriendlyGhost",
             "source": "FriendlyGhost.blend",
             "output": "FriendlyGhost.glb",
-            "version": "d56c6521ed7b",
+            "version": "d2a217310540",
             "preload": "lazy",
             "objects": [
                 "FriendlyGhost_Arrangement"
@@ -48,7 +48,7 @@
             "name": "SupportedCobweb",
             "source": "SupportedCobweb.blend",
             "output": "SupportedCobweb.glb",
-            "version": "97b051e66b73",
+            "version": "fc4cbfc1cbe5",
             "preload": "lazy",
             "objects": [
                 "SupportedCobweb_Arrangement"
@@ -92,7 +92,7 @@
             "name": "SeasonalMaple",
             "source": "SeasonalMaple.blend",
             "output": "SeasonalMaple.glb",
-            "version": "6f76ef8a1aae",
+            "version": "84a4993a9792",
             "preload": "lazy",
             "objects": [
                 "SeasonalMaple_Wood",
@@ -105,7 +105,7 @@
             "name": "AutumnWreathPost",
             "source": "AutumnWreathPost.blend",
             "output": "AutumnWreathPost.glb",
-            "version": "1a54ebb4017b",
+            "version": "40028aadfe30",
             "preload": "lazy",
             "objects": [
                 "AutumnWreathPost_Support",
@@ -116,7 +116,7 @@
             "name": "AutumnGarland",
             "source": "AutumnGarland.blend",
             "output": "AutumnGarland.glb",
-            "version": "523ff6c89285",
+            "version": "9e5df1c9e26c",
             "preload": "lazy",
             "objects": [
                 "AutumnGarland_Support",
@@ -4988,7 +4988,7 @@
             "name": "WinterSkis",
             "source": "WinterSkis.blend",
             "output": "WinterSkis.glb",
-            "version": "14957703fab6",
+            "version": "cac6c7d29698",
             "preload": "lazy",
             "objects": [
                 "WinterSkis_Model",
@@ -5021,11 +5021,10 @@
             "name": "WinterSnowdrops",
             "source": "WinterSnowdrops.blend",
             "output": "WinterSnowdrops.glb",
-            "version": "c4133fd54e5f",
+            "version": "5e1f6e10b453",
             "preload": "lazy",
             "objects": [
-                "WinterSnowdrops_Model",
-                "WinterSnowdrops_Matte"
+                "WinterSnowdrops_Model"
             ]
         },
         {
@@ -5044,7 +5043,7 @@
             "name": "WinterBerryShrub",
             "source": "WinterBerryShrub.blend",
             "output": "WinterBerryShrub.glb",
-            "version": "2a7f058df248",
+            "version": "8e684c26e66f",
             "preload": "lazy",
             "objects": [
                 "WinterBerryShrub_Model",
@@ -5103,7 +5102,7 @@
             "name": "WinterIceSwan",
             "source": "WinterIceSwan.blend",
             "output": "WinterIceSwan.glb",
-            "version": "7c99a5e7a224",
+            "version": "b05c01a89ad3",
             "preload": "lazy",
             "objects": [
                 "WinterIceSwan_Wet",
@@ -5195,7 +5194,7 @@
             "name": "WinterLicitarStand",
             "source": "WinterLicitarStand.blend",
             "output": "WinterLicitarStand.glb",
-            "version": "d2c83de81bc4",
+            "version": "c316c1a97671",
             "preload": "lazy",
             "objects": [
                 "WinterLicitarStand_Model",
@@ -5231,7 +5230,7 @@
             "name": "WinterPostbox",
             "source": "WinterPostbox.blend",
             "output": "WinterPostbox.glb",
-            "version": "ad6e913976d4",
+            "version": "f5f3c3e34d6d",
             "preload": "lazy",
             "objects": [
                 "WinterPostbox_Model",

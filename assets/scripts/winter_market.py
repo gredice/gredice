@@ -560,8 +560,8 @@ def build(i, m):
             ball("Sugar", "cream", (x, -0.241, 0.762), (0.037, 0.037, 0.024), detail=False)
     elif i == 22:
         for s in SIDES:
-            box("Foot", "timber_deep", (0.316 * s, 0, 0.05), (0.132, 0.432, 0.1))
-            box("Post", "timber_dark", (0.316 * s, 0, 0.465), (0.12, 0.12, 0.838))
+            # The posts go straight into the ground.
+            box("Post", "timber_dark", (0.316 * s, 0, 0.442), (0.12, 0.12, 0.884))
         lobe = [
             (0, 0.059),
             (0.033, 0.098),
@@ -671,8 +671,8 @@ def build(i, m):
             )
             dot("Roll", "timber_deep", 0.133 + j * 0.068, 0.347, 0.56, 0.018)
     elif i == 25:
-        box("Foot", "timber_deep", (0, 0, 0.055), (0.385, 0.342, 0.11))
-        box("Post", "timber_dark", (0, 0, 0.318), (0.135, 0.138, 0.522))
+        # The post goes straight into the ground.
+        box("Post", "timber_dark", (0, 0, 0.29), (0.135, 0.138, 0.58))
         box("Box", "holiday_red", (0, 0, 0.638), (0.588, 0.438, 0.312), 0.047)
         box("Back", "holiday_red", (0, 0.054, 0.838), (0.588, 0.33, 0.204), 0.045)
         box("Brow", "holiday_red", (0, 0, 0.937), (0.588, 0.438, 0.124), 0.033)

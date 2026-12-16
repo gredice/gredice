@@ -1723,7 +1723,8 @@ GHOST_SHEET = [(0.29, 0.26, 0.17), (0.43, 0.24, 0.16), (0.59, 0.34, 0.17), (0.77
 
 def restyle_ghost():
     rebuilder = Rebuilder(bpy.data.objects["FriendlyGhost_Arrangement"])
-    rebuilder.rebox(rebuilder.find("FootX", "FootY"))
+    # The pole goes straight into the ground, with no cross foot under it.
+    rebuilder.remove(rebuilder.find("FootX", "FootY"))
     # A sturdier stand: the pole and arm were 0.065 thick.
     rebuilder.rebox(rebuilder.find("Pole", "CrossArm"), thicken=1.35, thin=0.07)
     sheet = rebuilder.find("Sheet")
@@ -1771,7 +1772,8 @@ def web_point(radius, angle):
 
 def restyle_cobweb():
     rebuilder = Rebuilder(bpy.data.objects["SupportedCobweb_Arrangement"])
-    rebuilder.rebox(rebuilder.find("Foot"))
+    # The post goes straight into the ground, with no slab under it.
+    rebuilder.remove(rebuilder.find("Foot"))
     rebuilder.rebox(rebuilder.find("Post", "TopBeam"), thicken=1.3, thin=0.09)
     # Strands were 0.017 thick; they become round 0.03 cords. The two along
     # the frame stay straight; the inner three follow the billow.

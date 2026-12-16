@@ -99,8 +99,8 @@ export const winterCollection = [
         'Visibabe',
         35,
         0.5,
-        'Bijele visibabe proviruju iz snijega.',
-        'Visibabe se probijaju kroz snijeg i najavljuju proljeće. Ukras zauzima jedno polje, ne raste i nije kupnja stvarne biljke.',
+        'Busen bijelih visibaba koji najavljuje proljeće.',
+        'Busen bijelih visibaba raste ravno iz zemlje i najavljuje proljeće. Ukras zauzima jedno polje, ne raste i nije kupnja stvarne biljke.',
     ),
     winterItem(
         'WinterColdFrame',
@@ -156,9 +156,9 @@ export const winterCollection = [
         'WinterIceSwan',
         'Ledeni labud',
         80,
-        0.72,
+        0.6,
         'Labud isklesan od leda.',
-        'Labud isklesan od leda, povijena vrata i podignutih krila, na ledenom postolju. Ne topi se ni kad zima prođe. Zauzima jedno polje.',
+        'Labud isklesan od leda, povijena vrata i podignutih krila. Ne topi se ni kad zima prođe. Zauzima jedno polje.',
     ),
     winterItem(
         'WinterSnowBorder',

@@ -334,10 +334,14 @@ class Model:
                 for obj in bpy.context.collection.objects
             },
         )
-        bpy.ops.wm.save_as_mainfile(
-            filepath=str(SCRIPTS.parent / "game-assets" / (name + ".blend")),
-            compress=True,
-        )
+        save_source(name)
+
+
+def save_source(name):
+    bpy.ops.wm.save_as_mainfile(
+        filepath=str(SCRIPTS.parent / "game-assets" / (name + ".blend")),
+        compress=True,
+    )
 
 
 def build(i):
@@ -352,6 +356,17 @@ def build(i):
 
         runner = runpy.run_path(str(SCRIPTS / "party-animals.py"), run_name="party_animals_runner")
         runner["run"](name, argparse.Namespace(out_dir=None, glb_dir=None, no_checks=False))
+        return
+    if name == "WinterSnowdrops":
+        import winter_decorations
+
+        mesh = bpy.data.meshes.new(name + "_Model")
+        obj = bpy.data.objects.new(mesh.name, mesh)
+        bpy.context.collection.objects.link(obj)
+        material = Model.band_material("satin")
+        mesh.materials.append(material)
+        winter_decorations.build_snowdrops(obj, material)
+        save_source(name)
         return
     model = Model(name)
     if i <= 15 or name == "WinterSnowBorderCurve":

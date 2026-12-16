@@ -2879,7 +2879,6 @@ export type GLTFResult = GLTF & {
         WinterSnowBorderCurve_EndB: THREE.Mesh;
         WinterSnowBorderCurve_Ends: THREE.Mesh;
         WinterSnowBorderCurve_Matte: THREE.Mesh;
-        WinterSnowdrops_Matte: THREE.Mesh;
         WinterSnowdrops_Model: THREE.Mesh;
         WinterSnowFort_Matte: THREE.Mesh;
         WinterSnowHare_Matte: THREE.Mesh;

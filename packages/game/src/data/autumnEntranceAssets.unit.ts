@@ -158,9 +158,9 @@ describe('Autumn entrance release', () => {
             assert.equal(
                 triangles,
                 item.name === 'AutumnWreathPost'
-                    ? 2584
+                    ? 2476
                     : item.name === 'AutumnGarland'
-                      ? 2176
+                      ? 1960
                       : 2348,
             );
             assert.equal(

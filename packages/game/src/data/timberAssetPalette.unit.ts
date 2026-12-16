@@ -167,7 +167,12 @@ describe('timber asset palette', () => {
         HedgehogShelter: 'Palette',
         SupportedCobweb: 'Palette',
     })) {
-        it(`${assetName} keeps all three timber roles in its vertex colours`, async () => {
+        // Plain posts with no foot have no deep timber.
+        const roles =
+            assetName === 'FriendlyGhost' || assetName === 'SupportedCobweb'
+                ? (['timber_dark', 'timber_light'] as const)
+                : Array.from(timberRoles.keys());
+        it(`${assetName} keeps its timber roles in its vertex colours`, async () => {
             const model = readModel(assetName);
             const { scene } = await new GLTFLoader().parseAsync(
                 new Uint8Array(model).buffer,
@@ -195,9 +200,10 @@ describe('timber asset palette', () => {
                     colours.add(`#${colour.getHexString()}`);
                 }
             });
-            for (const { albedo } of timberRoles.values()) {
+            for (const role of roles) {
+                const albedo = timberRoles.get(role)?.albedo;
                 assert.ok(
-                    colours.has(albedo),
+                    albedo && colours.has(albedo),
                     `Missing ${albedo} on ${assetName}`,
                 );
             }

@@ -24,7 +24,6 @@ export const plantLeafParts: Partial<Record<GameAssetName, string>> = {
     WinterAdventWreath: 'WinterAdventWreath_Model',
     WinterGate: 'WinterGate_Leaf',
     WinterColdFrame: 'WinterColdFrame_Model',
-    WinterSnowdrops: 'WinterSnowdrops_Model',
     WinterWheat: 'WinterWheat_Model',
     LemonadeStand: 'LemonadeStand_plant_leaf_',
 };
@@ -390,35 +389,6 @@ export function createPlantFoliage(
             name.startsWith('LemonadeStand_plant_leaf_')
         ) {
             flower(blades, name, points, tint);
-        } else if (
-            name === 'WinterSnowdrops_Model' &&
-            // The hooked stems share the leaf tint and start at the same
-            // height. Only the six basal leaves stop below the bells.
-            box.min.y < 0.07 &&
-            box.max.y < 0.28 &&
-            size.y > 0.18
-        ) {
-            // Leaves grow in pairs at the foot of the arching stalk.
-            // Twist them apart so they don't disappear behind the bells.
-            const { start, tip } = endpoints(points);
-            const side = Math.sign(tip.x - start.x);
-            tip.x += side * 0.04;
-            tip.z += 0.028;
-            blades.push({
-                start,
-                tip,
-                width: 0.069,
-                arch: 0.02,
-                roll: side * 0.91,
-                color: tint,
-            });
-            blades.push({
-                start,
-                tip: start.clone().add(new Vector3(side * 0.062, 0.12, -0.09)),
-                width: 0.055,
-                arch: 0.032,
-                color: tint,
-            });
         } else if (
             // The three rows of blades start above the dish. Keep the
             // bound sheaf below them and the apple and stalk at the top.

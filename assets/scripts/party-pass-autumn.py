@@ -1155,8 +1155,8 @@ def restyle_autumn_blanket_bench():
 
 # ------------------------------------------------------ autumn entrances
 ENTRANCE_LEAVES = ["autumn_orange", "autumn_gold", "autumn_red"]
+# Posts go straight into the ground: no plinth or feet.
 ENTRANCE_POST = "timber_light"
-ENTRANCE_FOOT = "timber_dark"
 ENTRANCE_TWIG = "trunk"
 
 
@@ -1177,8 +1177,7 @@ def restyle_autumn_garland():
     builder = Builder()
     for side in (-1, 1):
         x = side * 0.34
-        add_box(builder, (x - 0.07, -0.125, 0.0), (x + 0.07, 0.125, 0.07), 0.03, ENTRANCE_FOOT, f"Foot{side}", sharp_sides=("-z",))
-        add_box(builder, (x - 0.052, -0.052, 0.04), (x + 0.052, 0.052, 0.9), 0.034, ENTRANCE_POST, f"Post{side}")
+        add_box(builder, (x - 0.06, -0.06, 0.0), (x + 0.06, 0.06, 0.9), 0.036, ENTRANCE_POST, f"Post{side}", sharp_sides=("-z",))
     builder.commit(obj("AutumnGarland_Support"))
 
     builder = Builder()
@@ -1204,8 +1203,7 @@ def restyle_autumn_garland():
 def restyle_autumn_wreath_post():
     set_materials({"Material.AutumnEntrance.Timber": SATIN, "Material.AutumnEntrance.Leaves": SATIN})
     builder = Builder()
-    add_box(builder, (-0.15, -0.16, 0.0), (0.15, 0.16, 0.075), 0.034, ENTRANCE_FOOT, "GroundFoot", sharp_sides=("-z",))
-    add_box(builder, (-0.06, -0.06, 0.04), (0.06, 0.06, 0.94), 0.04, ENTRANCE_POST, "Upright")
+    add_box(builder, (-0.07, -0.07, 0.0), (0.07, 0.07, 0.94), 0.042, ENTRANCE_POST, "Upright", sharp_sides=("-z",))
     builder.commit(obj("AutumnWreathPost_Support"))
 
     builder = Builder()
@@ -1347,9 +1345,13 @@ def restyle_seasonal_maple():
         "Material.SeasonalMaple.Wood": ("trunk", TRUNK),
     })
     builder = Builder(colours=False)
-    add_dome(builder, (0.0, 0.0, 0.0), (0.15, 0.15, 0.09), None, "Roots", segments=14, rings=3,
-             lobes=[((math.cos(a), math.sin(a), 0), 0.18) for a in (0.5, 2.6, 4.7)], sharpness=6)
-    add_tube(builder, [(0.0, 0.0, 0.0), (0.0, 0.0, 0.16), (0.01, 0.0, 0.52), (0.0, 0.0, 0.98)], [0.105, 0.098, 0.088, 0.074], None, "Trunk", segments=12, round_start=False)
+    # The trunk widens into the ground by itself: no disc or ring at its foot.
+    add_tube(
+        builder,
+        [(0.0, 0.0, 0.0), (0.0, 0.0, 0.035), (0.0, 0.0, 0.1), (0.0, 0.0, 0.2), (0.01, 0.0, 0.52), (0.0, 0.0, 0.98)],
+        [0.142, 0.126, 0.109, 0.099, 0.088, 0.074],
+        None, "Trunk", segments=12, round_start=False,
+    )
     for end in MAPLE_BRANCHES:
         start = (0.0, 0.0, 0.82 + 0.1 * (end[2] > 1.4))
         mid = (end[0] * 0.5, end[1] * 0.5, (start[2] + end[2]) / 2 + 0.04)

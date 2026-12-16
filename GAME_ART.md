@@ -75,8 +75,11 @@ One tile is one unit. The default camera zoom is 100 pixels per unit.
   normals that follow it, so a heap shades as one soft form. `Model.leaf` and
   `Model.blade` in `assets/scripts/autumn_props.py` build both.
 - Props grow from or lie on the ground itself. Do not put a gravel island, a
-  leaf bed or any other base disc under plants, leaves, nuts or tools: it
-  reads as a coaster on a lawn and hides the tile the player chose.
+  leaf bed, a patch of snow or any other base under plants, leaves, nuts,
+  figures or tools: it reads as a coaster on a lawn and hides the tile the
+  player chose. A post goes straight into the ground, with no plinth, slab or
+  cross under it. This holds in every season. A pedestal that carries the
+  object, such as the leg of a round table, is part of it and stays.
 - Model the large detail: a plank gap, a lip, a cap. Paint the small detail:
   grain, blades, pebbles. See [Textures](#textures).
 - Check the silhouette at the far zoom of 75 and in all four rotations.

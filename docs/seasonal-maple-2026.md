@@ -4,11 +4,11 @@ The decorative maple has a narrow forked trunk and a rounded, lobed crown. It oc
 
 ## Art and source
 
-The first-party Tree cover informed the broad crown highlights, AutumnShrub the seasonal colours and DeadTreeTall the branching silhouette. Five branches rise from a tapered trunk. The thinning crown separates into two masses and the sparse stage leaves a single small clump among the exposed branches. The maple uses original geometry and no textures.
+The first-party Tree cover informed the broad crown highlights, AutumnShrub the seasonal colours and DeadTreeTall the branching silhouette. Five branches rise from a tapered trunk that widens into the ground by itself, with no ring of roots at its foot. The thinning crown separates into two masses and the sparse stage leaves a single small clump among the exposed branches. The maple uses original geometry and no textures.
 
 `assets/scripts/generate-seasonal-maple.py` creates the initial editable `SeasonalMaple.blend`. The subsequent `assets/scripts/party-pass-autumn.py` pass defines the current shapes and colours. Export through `pnpm generate:game-assets`. The GLB contains Wood and three mutually exclusive Full/Thinning/Sparse meshes with two opaque satin materials and no lights or animations. The leaves use summer canopy green `#30712C` at roughness 0.55 and the wood uses trunk brown `#6E442D` at 0.6. In autumn the canopy passes the shared gold, amber, orange and red stops.
 
-The GLB stores 3,364 triangles in 64,476 bytes. Wood and the selected foliage mesh use two base draws. The authored totals are 2,112 triangles for full foliage, 1,368 for thinning and 1,084 for sparse. Actual bounds are 0.828 × 0.830 × 1.741 (X/Z/Y), with the base on its support plane. Covers and top-down images include all four rotations.
+The GLB stores 3,330 triangles in 63,816 bytes. Wood and the selected foliage mesh use two base draws. The authored totals are 2,078 triangles for full foliage, 1,334 for thinning and 1,050 for sparse. Actual bounds are 0.828 × 0.830 × 1.741 (X/Z/Y), with the base on its support plane. Covers and top-down images include all four rotations.
 
 ### Overview geometry
 
