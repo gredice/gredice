@@ -1,5 +1,10 @@
-import { type ReactNode, useMemo, useRef } from 'react';
-import { DoubleSide, type Group, type MeshStandardMaterial } from 'three';
+import { useContext, useMemo, useRef } from 'react';
+import {
+    AdditiveBlending,
+    DoubleSide,
+    type Group,
+    type MeshStandardMaterial,
+} from 'three';
 import type { GLTFResult } from '../models/GameAssets';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { useSceneFrame } from '../scene/SceneFrameProvider';
@@ -12,17 +17,23 @@ import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { SnowOverlay } from '../snow/SnowOverlay';
 import { snowPresets } from '../snow/snowPresets';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
+import { useGameState } from '../useGameState';
 import { useStackHeight } from '../utils/getStackHeight';
 import { useGameGLTF } from '../utils/useGameGLTF';
+import { EntityPreviewContext } from './helpers/EntityPreviewContext';
 import { GardenNightLight } from './helpers/GardenNightLight';
-import { getNightGardenLightPhase } from './helpers/nightGardenLight';
+import { getGardenLightHaloTexture } from './helpers/gardenLightHalo';
+import {
+    getNightGardenGlowAmount,
+    getNightGardenLightPhase,
+} from './helpers/nightGardenLight';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
 type FireflyJarNodeName = Extract<
     keyof GLTFResult['nodes'],
     `FireflyJar_${string}`
 >;
-type FireflyJarNode = GLTFResult['nodes'][FireflyJarNodeName];
 
 const glassNodeNames = [
     'FireflyJar_Glass_Jar',
@@ -36,15 +47,14 @@ const fireflyBodyNodeNames = [
 ] satisfies FireflyJarNodeName[];
 
 const fireflyJarScale = 1.55;
-const fireflyScale = 1.7;
-const fireflyCenter = [0.015, 0.255, -0.018] as const;
-const fireflyVerticalBaseOffset = -0.095;
-const fireflyVerticalPrimaryAmplitude = 0.068;
-const fireflyVerticalSecondaryAmplitude = 0.014;
-// The warm lamp glow role: its day colour on the abdomen, its emissive at
-// night. Albedo colours below are the authored values that show the party
-// palette under the scene lighting.
-const glowColor = seasonalEmissive.lampWarm;
+const fireflyCenter = [0, 0.19, 0] as const;
+// Centres of the three abdomens from jar_fireflies, in the moving group's space.
+const fireflyHalos = [
+    [-0.0713, 0.193, -0.0269],
+    [0.0295, 0.141, -0.0653],
+    [0.0421, 0.163, 0.0295],
+] as const;
+const glowColor = seasonalRoles.halloweenLime.screen;
 const glowSource = seasonalRoles.lampWarm;
 const bodyColor = '#3c476a';
 const wingColor = '#b3c2c9';
@@ -54,35 +64,15 @@ const lidMetalMaterial = {
     roughness: 0.35,
     side: DoubleSide,
 };
-function FireflyJarPart({
-    castShadow = true,
-    children,
-    node,
-    receiveShadow = true,
-}: {
-    castShadow?: boolean;
-    children: ReactNode;
-    node: FireflyJarNode;
-    receiveShadow?: boolean;
-}) {
-    return (
-        <mesh
-            castShadow={castShadow}
-            geometry={node.geometry}
-            position={node.position}
-            receiveShadow={receiveShadow}
-            rotation={node.rotation}
-            scale={node.scale}
-        >
-            {children}
-        </mesh>
-    );
-}
 
 export function FireflyJar({ stack, block, rotation }: EntityInstanceProps) {
     const { nodes } = useGameGLTF('FireflyJar');
     const [animatedRotation] = useAnimatedEntityRotation(rotation);
     const currentStackHeight = useStackHeight(stack, block);
+    const preview = useContext(EntityPreviewContext);
+    const glow = useGameState((state) =>
+        getNightGardenGlowAmount(state.timeOfDay),
+    );
     const fireflyGroupRef = useRef<Group>(null);
     const glowMaterialRef = useRef<MeshStandardMaterial>(null);
     const emissiveMaterialRefs = useMemo(() => [glowMaterialRef], []);
@@ -98,24 +88,13 @@ export function FireflyJar({ stack, block, rotation }: EntityInstanceProps) {
         const elapsed = (fixedTimeSeconds ?? frameElapsed) + phase;
         const fireflyGroup = fireflyGroupRef.current;
         if (fireflyGroup) {
-            const verticalOffset =
-                fireflyVerticalBaseOffset +
-                Math.sin(elapsed * 0.16 + 0.8) *
-                    fireflyVerticalPrimaryAmplitude +
-                Math.sin(elapsed * 0.07 + 2.1) *
-                    fireflyVerticalSecondaryAmplitude;
-
+            // The wing tips and the tufts leave a small space for hovering.
             fireflyGroup.position.set(
-                Math.sin(elapsed * 0.23) * 0.055 +
-                    Math.sin(elapsed * 0.11 + 1.3) * 0.025,
-                verticalOffset,
-                Math.cos(elapsed * 0.19 + 1.9) * 0.045,
+                Math.sin(elapsed * 0.23) * 0.009,
+                Math.sin(elapsed * 0.16 + 0.8) * 0.018,
+                Math.cos(elapsed * 0.19 + 1.9) * 0.009,
             );
-            fireflyGroup.rotation.set(
-                Math.sin(elapsed * 0.17) * 0.12,
-                Math.sin(elapsed * 0.21 + 0.7) * 0.22,
-                Math.cos(elapsed * 0.13 + 0.2) * 0.08,
-            );
+            fireflyGroup.rotation.y = Math.sin(elapsed * 0.21 + 0.7) * 0.45;
         }
     });
 
@@ -129,7 +108,7 @@ export function FireflyJar({ stack, block, rotation }: EntityInstanceProps) {
                 const node = nodes[nodeName];
 
                 return (
-                    <FireflyJarPart
+                    <WeatheredEntityPart
                         castShadow={false}
                         key={nodeName}
                         node={node}
@@ -139,15 +118,19 @@ export function FireflyJar({ stack, block, rotation }: EntityInstanceProps) {
                             color="#d7f4ff"
                             depthWrite={false}
                             metalness={0}
-                            opacity={0.34}
+                            opacity={
+                                nodeName === 'FireflyJar_Glass_Jar'
+                                    ? 0.19
+                                    : 0.34
+                            }
                             roughness={0.12}
                             side={DoubleSide}
                             transparent
                         />
-                    </FireflyJarPart>
+                    </WeatheredEntityPart>
                 );
             })}
-            <FireflyJarPart node={nodes.FireflyJar_Lid}>
+            <WeatheredEntityPart node={nodes.FireflyJar_Lid}>
                 <meshStandardMaterial {...lidMetalMaterial} />
                 <SnowOverlay
                     geometry={nodes.FireflyJar_Lid.geometry}
@@ -159,63 +142,81 @@ export function FireflyJar({ stack, block, rotation }: EntityInstanceProps) {
                     darkness={0.82}
                     glossiness={0.88}
                 />
-            </FireflyJarPart>
-            <group ref={fireflyGroupRef}>
-                <group
-                    position={[
-                        (1 - fireflyScale) * fireflyCenter[0],
-                        (1 - fireflyScale) * fireflyCenter[1],
-                        (1 - fireflyScale) * fireflyCenter[2],
-                    ]}
-                    scale={fireflyScale}
+            </WeatheredEntityPart>
+            <WeatheredEntityPart
+                material={nodes.FireflyJar_Grass.material}
+                node={nodes.FireflyJar_Grass}
+            />
+            {/* Draw the emissive centres after the tinted glass, before the
+                halos. They still write depth so meadow flowers stay behind. */}
+            <group ref={fireflyGroupRef} renderOrder={1}>
+                {fireflyBodyNodeNames.map((nodeName) => {
+                    const node = nodes[nodeName];
+                    const isWing = nodeName === 'FireflyJar_Firefly_Wings';
+                    return (
+                        <WeatheredEntityPart
+                            castShadow={false}
+                            key={nodeName}
+                            node={node}
+                            receiveShadow={false}
+                        >
+                            <meshStandardMaterial
+                                color={isWing ? wingColor : bodyColor}
+                                depthWrite={!isWing}
+                                metalness={0}
+                                opacity={isWing ? 0.58 : 1}
+                                roughness={isWing ? 0.15 : 0.55}
+                                side={DoubleSide}
+                                transparent={isWing}
+                            />
+                        </WeatheredEntityPart>
+                    );
+                })}
+                <WeatheredEntityPart
+                    castShadow={false}
+                    node={nodes.FireflyJar_Firefly_Glow_Abdomen}
+                    receiveShadow={false}
                 >
-                    {fireflyBodyNodeNames.map((nodeName) => {
-                        const node = nodes[nodeName];
-                        const isWing = nodeName === 'FireflyJar_Firefly_Wings';
-
-                        return (
-                            <FireflyJarPart
-                                castShadow={false}
-                                key={nodeName}
-                                node={node}
-                                receiveShadow={false}
-                            >
-                                <meshStandardMaterial
-                                    color={isWing ? wingColor : bodyColor}
-                                    depthWrite={!isWing}
-                                    metalness={0}
-                                    opacity={isWing ? 0.58 : 1}
-                                    roughness={isWing ? 0.15 : 0.55}
-                                    side={DoubleSide}
-                                    transparent={isWing}
-                                />
-                            </FireflyJarPart>
-                        );
-                    })}
-                    <FireflyJarPart
-                        castShadow={false}
-                        node={nodes.FireflyJar_Firefly_Glow_Abdomen}
-                        receiveShadow={false}
-                    >
-                        <meshStandardMaterial
-                            color={glowSource.albedo}
-                            emissive={glowColor}
-                            emissiveIntensity={0.35}
-                            metalness={0}
-                            ref={glowMaterialRef}
-                            roughness={glowSource.roughness}
-                        />
-                    </FireflyJarPart>
-                </group>
+                    <meshStandardMaterial
+                        color={glowSource.albedo}
+                        transparent
+                        emissive={glowColor}
+                        emissiveIntensity={0.35}
+                        metalness={0}
+                        ref={glowMaterialRef}
+                        roughness={glowSource.roughness}
+                    />
+                </WeatheredEntityPart>
+                {!preview &&
+                    glow > 0 &&
+                    fireflyHalos.map((position) => (
+                        <sprite
+                            key={position[0]}
+                            position={position}
+                            renderOrder={2}
+                            scale={0.115}
+                        >
+                            <spriteMaterial
+                                blending={AdditiveBlending}
+                                color={glowColor}
+                                depthWrite={false}
+                                fog={false}
+                                map={getGardenLightHaloTexture()}
+                                opacity={0.59 * glow}
+                                transparent
+                            />
+                        </sprite>
+                    ))}
             </group>
             <GardenNightLight
-                color={glowColor}
-                decay={2}
-                distance={3.2}
+                color={seasonalEmissive.lampWarm}
+                decay={1.25}
+                distance={1.4}
                 emissiveBaseIntensity={0.35}
                 emissiveMaterialRefs={emissiveMaterialRefs}
-                emissivePeakIntensity={4.6}
-                lightIntensity={1.05}
+                emissivePeakIntensity={42}
+                halo={false}
+                lightIntensity={0.215}
                 lightKey={`FireflyJar:${block.id}`}
                 position={fireflyCenter}
             />

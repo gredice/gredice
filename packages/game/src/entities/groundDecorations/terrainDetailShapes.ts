@@ -1,5 +1,9 @@
 import { SeededRNG } from '../../generators/plant/lib/rng';
-import { sideOffsets, terrainTopY } from '../terrainRim/terrainShapes';
+import {
+    rotateQuarter,
+    sideOffsets,
+    terrainTopY,
+} from '../terrainRim/terrainShapes';
 import type { DetailTile } from './terrainDetailTiles';
 
 export type DetailShape = {
@@ -29,6 +33,8 @@ export function detailShapes(
     gardenId: number,
     density: number,
 ) {
+    // Snow and polished slabs share the marks batch without solid instances.
+    if (tile.surface === 'snow' || tile.surface === 'polishedStone') return [];
     const rng = new SeededRNG(`surface:${gardenId}:${tile.x}:${tile.z}`);
     const random = () => rng.nextFloat();
     const pick = (colors: string[]) =>
@@ -74,11 +80,12 @@ export function detailShapes(
         palette: string[],
         size: number,
         n: number,
+        scatter = 0.11,
     ) {
         for (let i = 0; i < n; i++) {
             const angle = random() * tau;
             const r = (0.45 + random() * 0.65) * size;
-            const off = random() * 0.11;
+            const off = random() * scatter;
             shape(
                 x + Math.cos(angle) * off,
                 0.004,
@@ -119,7 +126,7 @@ export function detailShapes(
     }
     if (surface === 'swampWater') {
         // Keep open water between small rafts. Pink blooms are occasional.
-        if (random() > (edges ? 0.6 : 0.14)) return parts;
+        if (random() > (edges ? 0.36 : 0.085)) return parts;
         const a = random() * tau;
         const x = 0.115 * Math.sin(a),
             z = 0.115 * Math.cos(a);
@@ -154,9 +161,9 @@ export function detailShapes(
         }
     } else if (surface === 'swampDirt') {
         const { x, z } = edge(shore || edges, shore ? 0.24 : 0.19);
-        cluster(x, z, moss, 0.123, full ? 6 : 3);
+        cluster(x, z, moss, 0.123, full ? 4 : 2);
         if (shore || random() < 0.59) {
-            fan(x, z, 0.79 + random() * 0.45, reeds, full ? 9 : 5);
+            fan(x, z, 0.79 + random() * 0.45, reeds, full ? 7 : 3);
             if (shore ? random() < 0.83 : random() < 0.25) {
                 const stems = full && random() < 0.55 ? 2 : 1;
                 for (let i = 0; i < stems; i++) {
@@ -175,14 +182,15 @@ export function detailShapes(
                 }
             }
         }
-        if (full) {
+        // A second clump is occasional, leaving stretches of visible mud.
+        if (full && random() < 0.4) {
             const p = edge(edges, 0.26);
             if (Math.hypot(p.x - x, p.z - z) < 0.34) {
                 p.x = -x;
                 p.z = -z;
             }
-            cluster(p.x, p.z, moss, 0.095, 5);
-            if (shore || random() < 0.56) fan(p.x, p.z, 0.72, reeds, 7);
+            cluster(p.x, p.z, moss, 0.095, 4);
+            if (shore || random() < 0.56) fan(p.x, p.z, 0.72, reeds, 5);
         }
     } else if (surface === 'sand') {
         const dryEdge = edges & ~shore;
@@ -235,6 +243,14 @@ export function detailShapes(
             const p = edge(edges, 0.337);
             cluster(p.x, p.z, gravel, 0.07, mid ? 4 : 2);
         }
+    } else if (surface === 'raisedBedSoil') {
+        // Tuck small clods between the three rows of plants. The cluster
+        // stays below the 0.026 mulch surface, inside the U-shaped frame.
+        const [x, z] = rotateQuarter(
+            [random() < 0.5 ? -0.115 : 0.165, random() < 0.5 ? -0.135 : 0.135],
+            top.rotation,
+        );
+        cluster(x, z, clods, 0.045, full ? 2 : 1, 0.065);
     } else {
         // Leave stretches of open earth between clumps. Only the exposed
         // verge attracts tufts; internal grid lines should never collect them.

@@ -33,6 +33,7 @@ from mathutils import Matrix, Vector
 SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 import party_style as ps  # noqa: E402
+import redesign_stones  # noqa: E402
 
 _core_spec = importlib.util.spec_from_file_location(
     "generate_party_core", SCRIPTS_DIR / "generate-party-core.py"
@@ -64,8 +65,6 @@ ROLES = {
 # through the tone mapper, so these sit just below that ceiling. Each one
 # round-trips through party_style exactly.
 ONE_OFF = {
-    "desert_stone": "#dcc5a8",
-    "desert_pebble": "#ccb59a",
     "rose_outer": "#ee3a5c",
     "rose_inner": "#f25f77",
     "rose_centre": "#c8243c",
@@ -354,28 +353,6 @@ def add_flat_ellipsoid(bm, centre, axes, radii, segments=16, rings=4, cup=0.0):
         faces.append(bm.faces.new((bands[-1][following], bands[-1][side], bottom)))
     bmesh.ops.recalc_face_normals(bm, faces=faces)
     return faces
-
-
-def add_boulder(bm, centre, radii, roundness=2.6, bump=0.0, seed=0.0, floor=None, subdivisions=3):
-    """A rounded-box rock: a superellipsoid, softly lumpy, cut flat at `floor`.
-
-    `roundness` 2 is an ellipsoid; higher values square off the sides and top
-    while every edge stays round.
-    """
-    result = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0)
-    centre = Vector(centre)
-    for vert in result["verts"]:
-        d = vert.co.normalized()
-        scale = (abs(d.x) ** roundness + abs(d.y) ** roundness + abs(d.z) ** roundness) ** (-1 / roundness)
-        if bump:
-            scale *= 1 + bump * (
-                math.sin(d.x * 3.1 + seed) * math.sin(d.y * 2.7 + seed * 1.7)
-                + 0.7 * math.sin(d.z * 4.3 + seed * 0.6)
-            )
-        vert.co = centre + Vector((d.x * radii[0], d.y * radii[1], d.z * radii[2])) * scale
-        if floor is not None and vert.co.z < floor:
-            vert.co.z = floor
-    return list({face for vert in result["verts"] for face in vert.link_faces})
 
 
 def add_stud(bm, base, normal, radius, height, sides=6):
@@ -825,62 +802,10 @@ def restyle_cactus_prickly_pear():
 
 
 # ------------------------------------------------------------ desert stones
-# Original rock bounds (x and y min/max, height), so the footprint and height
-# stay as they were.
-DESERT_BOUNDS = {
-    "DesertStoneSmall": ((-1.273, 1.273), (-0.909, 0.909), 1.194),
-    "DesertStoneMedium": ((-1.356, 1.441), (-1.073, 1.073), 1.197),
-    "DesertStoneLarge": ((-1.597, 1.483), (-0.928, 0.859), 1.472),
-}
-
-
-def restyle_desert_stone(prefix, seed):
-    paint("Material.DesertStone.Body", "desert_stone", 0.6)
-    paint("Material.DesertStone.Groove", "desert_pebble", 0.6)
-    body = bpy.data.objects[f"{prefix}_Body"]
-    (x0, x1), (y0, y1), height = DESERT_BOUNDS[prefix]
-    centre = Vector(((x0 + x1) / 2, (y0 + y1) / 2, 0.0))
-    half_x, half_y = (x1 - x0) / 2, (y1 - y0) / 2
-    bm = bmesh.new()
-    # Subdivision 4 keeps the outline and broad faces smooth up close.
-    add_boulder(
-        bm,
-        (centre.x, centre.y, height * 0.4),
-        (half_x * 0.88, half_y * 0.88, height * 0.58),
-        roundness=2.7,
-        bump=0.06,
-        seed=seed,
-        floor=0.0,
-        subdivisions=4,
+def restyle_desert_stone(prefix):
+    redesign_stones.build_desert_stone(
+        prefix, bpy.data.objects[f"{prefix}_Body"], bpy.data.objects[f"{prefix}_Crevices"],
     )
-    rock = [vert.co.copy() for vert in bm.verts]
-    write_world(body, bm)
-    # Two pebbles at the foot, out in the corners the rounded rock leaves
-    # free, so they read as pebbles and stay inside the old bounds.
-    bm = bmesh.new()
-    pebble = min(half_x, half_y) * 0.3
-    for angle, scale in ((-0.7, 1.0), (2.5, 0.8)):
-        radius = pebble * scale
-        direction = Vector((math.cos(angle), math.sin(angle), 0.0))
-        # How far the rock reaches within the pebble's lane, at any height.
-        reach = max(
-            (co - centre).dot(direction)
-            for co in rock
-            if abs((co - centre).cross(direction).z) < radius
-        )
-        at = centre + direction * (reach + radius * 0.3)
-        at.x = min(max(at.x, x0 + radius), x1 - radius)
-        at.y = min(max(at.y, y0 + radius * 0.85), y1 - radius * 0.85)
-        core.add_blob(
-            bm,
-            (at.x, at.y, radius * 0.45),
-            (radius, radius * 0.85, radius * 0.7),
-            subdivisions=3,
-            bump=0.06,
-            seed=seed + angle,
-            floor=0.0,
-        )
-    write_world(bpy.data.objects[f"{prefix}_Crevices"], bm)
 
 
 # --------------------------------------------------------------------- rose
@@ -1383,9 +1308,9 @@ RESTYLERS = {
     "CactusBarrel.blend": restyle_cactus_barrel,
     "CactusColumnCluster.blend": restyle_cactus_columns,
     "CactusPricklyPear.blend": restyle_cactus_prickly_pear,
-    "DesertStoneSmall.blend": lambda: restyle_desert_stone("DesertStoneSmall", 2.3),
-    "DesertStoneMedium.blend": lambda: restyle_desert_stone("DesertStoneMedium", 5.2),
-    "DesertStoneLarge.blend": lambda: restyle_desert_stone("DesertStoneLarge", 8.6),
+    "DesertStoneSmall.blend": lambda: restyle_desert_stone("DesertStoneSmall"),
+    "DesertStoneMedium.blend": lambda: restyle_desert_stone("DesertStoneMedium"),
+    "DesertStoneLarge.blend": lambda: restyle_desert_stone("DesertStoneLarge"),
     "Rose.blend": restyle_rose,
     "Tulip.blend": restyle_tulip,
     "GardenFlower.blend": restyle_garden_flower,

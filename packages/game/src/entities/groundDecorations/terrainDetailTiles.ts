@@ -5,6 +5,7 @@ import {
 } from '../../snow/localSnowCover';
 import type { Stack } from '../../types/Stack';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
+import { getStackHeight } from '../../utils/stackHeightCore';
 import { chunkInstanceKey } from '../chunkedMeshGeometry';
 import {
     isTerrainRimBlockName,
@@ -22,9 +23,14 @@ const surfaces = {
     swampDirt: 'swamp',
     swampWater: 'swamp',
     sand: 'sand',
+    // Both use the wind-swept surface marks switch. The magic snowfall
+    // and sled tracks supply their own cover and stay clear.
+    snow: 'sand',
     dirt: 'soil',
     dryDirt: 'soil',
+    raisedBedSoil: 'soil',
     stone: 'stone',
+    polishedStone: 'stone',
     gravel: 'stone',
 } as const;
 
@@ -54,7 +60,7 @@ export function terrainDetailChunks(
     snow: readonly LocalSnowCoverRect[],
     lifted: ReadonlySet<string>,
 ) {
-    const beds = new Set<string>();
+    const beds = new Map<string, DetailTile | undefined>();
     const water = new Map<string, number>();
     const tiles = new Map<string, DetailTile>();
     const chunks = new Map<string, DetailTile[]>();
@@ -64,12 +70,44 @@ export function terrainDetailChunks(
         const block = stack.blocks.at(-1);
         for (const item of stack.blocks) {
             if (item.name !== 'Raised_Bed') continue;
-            for (const { offset } of getRaisedBedFootprintSegments(
-                item.rotation,
-            )) {
-                beds.add(
-                    key(x + Math.round(offset.x), z + Math.round(offset.z)),
-                );
+            const exposed =
+                settings.soil && item === block && !lifted.has(item.id);
+            const base = exposed ? getStackHeight(blockData, stack, item) : 0;
+            for (const {
+                offset,
+                shapeRotation,
+            } of getRaisedBedFootprintSegments(item.rotation)) {
+                const bx = x + Math.round(offset.x);
+                const bz = z + Math.round(offset.z);
+                const id = key(bx, bz);
+                // Both U halves use the owner's height, even across a chunk
+                // boundary. Always mask the ground below the second half.
+                if (
+                    !exposed ||
+                    snow.some(
+                        (area) => resolveLocalSnowCover(area, bx, bz) >= 0.12,
+                    )
+                ) {
+                    beds.set(id, undefined);
+                    continue;
+                }
+                beds.set(id, {
+                    x: bx,
+                    z: bz,
+                    surface: 'raisedBedSoil',
+                    feature: 'soil',
+                    top: {
+                        block: item,
+                        blockIndex: stack.blocks.length - 1,
+                        base,
+                        // Raised_Bed_U_1 has a +1 node offset and a -0.75 soil top.
+                        height: 0.25,
+                        shape: 'flat',
+                        rotation: shapeRotation,
+                    },
+                    shore: 0,
+                    edges: 0,
+                });
             }
         }
         // Leave the entire footprint clear under props, mulch and moving stacks.
@@ -105,7 +143,12 @@ export function terrainDetailChunks(
             if (shape.shape === 'stairs' || shape.shape === 'stairsCorner')
                 continue;
             const name = shape.surface;
-            if (name === 'grass' || name === 'polishedStone' || name === 'snow')
+            if (
+                name === 'grass' ||
+                (name === 'snow' &&
+                    (!block.name.startsWith('Block_Snow') ||
+                        block.name === 'Block_Snow_Falling'))
+            )
                 continue;
             surface = name;
             if (!settings[surfaces[surface]]) continue;
@@ -122,7 +165,10 @@ export function terrainDetailChunks(
             edges: 0,
         });
     }
-    for (const id of beds) tiles.delete(id);
+    for (const [id, bed] of beds) {
+        if (bed) tiles.set(id, bed);
+        else tiles.delete(id);
+    }
     for (const tile of tiles.values()) {
         const { x, z, top } = tile;
         for (const [side, d] of sideOffsets.entries()) {

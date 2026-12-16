@@ -708,7 +708,7 @@ const fenceGateCollisionProfiles: Record<
     },
     StoneFenceGate: {
         height: 0.68,
-        leafThickness: 0.18,
+        leafThickness: 0.1,
         postDepth: 0.28,
         postWidth: 0.28,
     },

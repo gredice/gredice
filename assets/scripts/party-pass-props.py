@@ -1549,42 +1549,9 @@ ROLLER_SCALE = 0.352
 
 
 def restyle_paint_roller():
-    paint("Material.PaintRoller.Sleeve", "cream")
-    paint("Material.PaintRoller.SleeveShadow", "cream")
-    paint("Material.PaintRoller.Yellow", "holiday_gold")
-    paint("Material.PaintRoller.Handle", "holiday_gold")
-    paint("Material.PaintRoller.Orange", "enamel_orange")
-    paint("Material.PaintRoller.Frame", "steel")
-    axis_x = (1.0, 0.0, 0.0)
-    axis_z = (0.0, 0.0, 1.0)
-    parts = {
-        # name: (centre, axis, radius, length, segments, bevel, top radius)
-        "PaintRoller_Sleeve": ((-0.15, 0.02, 1.82), axis_x, 0.25, 1.52, 24, 0.07, None),
-        # Was a darker copy painted over the sleeve; now a core hidden inside.
-        "PaintRoller_Sleeve_Shadow": ((-0.15, 0.02, 1.82), axis_x, 0.18, 1.3, 10, 0.0, None),
-        "PaintRoller_EndCap_Left": ((-0.94, 0.02, 1.82), axis_x, 0.2, 0.08, 20, 0.03, None),
-        "PaintRoller_EndCap_Right": ((0.655, 0.02, 1.82), axis_x, 0.21, 0.08, 20, 0.03, None),
-        "PaintRoller_EndHub": ((0.715, 0.02, 1.82), axis_x, 0.12, 0.1, 16, 0.03, None),
-        "PaintRoller_Handle": ((0.3, 0.02, 0.4), axis_z, 0.15, 0.6, 20, 0.04, 0.14),
-        "PaintRoller_Handle_Collar_Top": ((0.31, 0.02, 0.73), axis_z, 0.17, 0.11, 20, 0.035, None),
-        "PaintRoller_Handle_Collar_Bottom": ((0.3, 0.02, 0.05), axis_z, 0.17, 0.1, 20, 0.035, None),
-    }
-    for name, (centre, axis, radius, length, segments, bevel, top) in parts.items():
-        obj = bpy.data.objects[name]
-        bm = bmesh.new()
-        faces = add_cylinder(
-            bm, centre, axis, radius, length, segments, bevel, 2, radius_top=top
-        )
-        assign(faces)
-        write_mesh(obj, bm, weighted=bevel > 0)
-    frame = bpy.data.objects["PaintRoller_Frame"]
-    frame.data.bevel_depth = 0.055
-    frame.data.bevel_resolution = 2
-    frame.data.resolution_u = 6
-    for spline in frame.data.splines:
-        spline.resolution_u = 6
-        spline.use_smooth = True
-    frame.data.use_fill_caps = True
+    from touchup_fixes import paint_roller
+
+    paint_roller(paint, add_cylinder, assign, write_mesh)
 
 
 # ----------------------------------------------------------- harvest basket

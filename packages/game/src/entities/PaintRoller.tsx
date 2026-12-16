@@ -31,17 +31,6 @@ const allNodeNames = [
     'PaintRoller_Handle_Collar_Bottom',
 ] satisfies PaintRollerNodeName[];
 
-const overlayNodeNames = new Set<PaintRollerNodeName>([
-    'PaintRoller_Sleeve',
-    'PaintRoller_EndCap_Left',
-    'PaintRoller_EndCap_Right',
-    'PaintRoller_EndHub',
-    'PaintRoller_Frame',
-    'PaintRoller_Handle',
-    'PaintRoller_Handle_Collar_Top',
-    'PaintRoller_Handle_Collar_Bottom',
-]);
-
 const paintRollerScale = 0.352;
 
 function PaintRollerPart({
@@ -106,24 +95,19 @@ export function PaintRoller({ stack, block, rotation }: EntityInstanceProps) {
             >
                 {allNodeNames.map((nodeName) => {
                     const node = nodes[nodeName];
-                    const withWeatherOverlays = overlayNodeNames.has(nodeName);
 
                     return (
                         <PaintRollerPart key={nodeName} node={node}>
-                            {withWeatherOverlays && (
-                                <>
-                                    <SnowOverlay
-                                        geometry={node.geometry}
-                                        {...snowPresets.tool}
-                                    />
-                                    <RainWetOverlay
-                                        geometry={node.geometry}
-                                        topSurfaceBias={2.6}
-                                        darkness={0.78}
-                                        glossiness={0.88}
-                                    />
-                                </>
-                            )}
+                            <SnowOverlay
+                                geometry={node.geometry}
+                                {...snowPresets.tool}
+                            />
+                            <RainWetOverlay
+                                geometry={node.geometry}
+                                topSurfaceBias={2.6}
+                                darkness={0.78}
+                                glossiness={0.88}
+                            />
                         </PaintRollerPart>
                     );
                 })}

@@ -710,7 +710,7 @@
             "name": "StoneSmall",
             "source": "StoneSmall.blend",
             "output": "StoneSmall.glb",
-            "version": "5ba5ea4b9122",
+            "version": "3a2ee8bc3543",
             "preload": "primary",
             "objects": [
                 "Stone Small"
@@ -3509,7 +3509,7 @@
             "name": "PaintRoller",
             "source": "PaintRoller.blend",
             "output": "PaintRoller.glb",
-            "version": "5b6121688fcf",
+            "version": "6190ca00e88a",
             "preload": "lazy",
             "objects": [
                 "PaintRoller_Sleeve",
@@ -4130,12 +4130,13 @@
             "name": "FireflyJar",
             "source": "FireflyJar.blend",
             "output": "FireflyJar.glb",
-            "version": "f03d227802f1",
+            "version": "2e9653b13809",
             "preload": "lazy",
             "objects": [
                 "FireflyJar_Glass_Jar",
                 "FireflyJar_Glass_Base_Thickness",
                 "FireflyJar_Glass_Top_Rim",
+                "FireflyJar_Grass",
                 "FireflyJar_Lid",
                 "FireflyJar_Firefly_Body",
                 "FireflyJar_Firefly_Glow_Abdomen",
@@ -4324,11 +4325,10 @@
             "name": "EnamelGardenLamp",
             "source": "EnamelGardenLamp.blend",
             "output": "EnamelGardenLamp.glb",
-            "version": "64507d068c92",
+            "version": "0e7666204a88",
             "preload": "lazy",
             "objects": [
                 "EnamelGardenLamp_WoodPost",
-                "EnamelGardenLamp_LimestoneFoot",
                 "EnamelGardenLamp_EnamelShade",
                 "EnamelGardenLamp_MetalTrim",
                 "EnamelGardenLamp_Bulb"
@@ -4338,10 +4338,9 @@
             "name": "DoubleGardenLightPole",
             "source": "DoubleGardenLightPole.blend",
             "output": "DoubleGardenLightPole.glb",
-            "version": "7dec13046169",
+            "version": "1fd4c22e7a40",
             "preload": "lazy",
             "objects": [
-                "DoubleGardenLightPole_LimestoneBase",
                 "DoubleGardenLightPole_Wood",
                 "DoubleGardenLightPole_Shades",
                 "DoubleGardenLightPole_DarkMetal",
@@ -4517,7 +4516,7 @@
             "name": "WhiteFenceGate",
             "source": "WhiteFenceGate.blend",
             "output": "WhiteFenceGate.glb",
-            "version": "084147ed5097",
+            "version": "564784e48223",
             "preload": "lazy",
             "objects": [
                 "WhiteFenceGate_Posts",
@@ -4528,7 +4527,7 @@
             "name": "StoneFenceGate",
             "source": "StoneFenceGate.blend",
             "output": "StoneFenceGate.glb",
-            "version": "fc781c095b4c",
+            "version": "7c15b02425e3",
             "preload": "lazy",
             "objects": [
                 "StoneFenceGate_Posts",
@@ -4612,7 +4611,7 @@
             "name": "StoneMedium",
             "source": "StoneMedium.blend",
             "output": "StoneMedium.glb",
-            "version": "7fb239c52fa7",
+            "version": "250a4aa2e3af",
             "preload": "lazy",
             "objects": [
                 "Stone Medium"
@@ -4622,7 +4621,7 @@
             "name": "StoneLarge",
             "source": "StoneLarge.blend",
             "output": "StoneLarge.glb",
-            "version": "7e50b081ea99",
+            "version": "b65b4099157c",
             "preload": "lazy",
             "objects": [
                 "Stone Large"
@@ -4632,7 +4631,7 @@
             "name": "DesertStoneSmall",
             "source": "DesertStoneSmall.blend",
             "output": "DesertStoneSmall.glb",
-            "version": "fabb487360f4",
+            "version": "708a9e7ea1de",
             "preload": "lazy",
             "objects": [
                 "DesertStoneSmall_Body",
@@ -4643,7 +4642,7 @@
             "name": "DesertStoneMedium",
             "source": "DesertStoneMedium.blend",
             "output": "DesertStoneMedium.glb",
-            "version": "7b021b7f03c4",
+            "version": "46cd2a36dc77",
             "preload": "lazy",
             "objects": [
                 "DesertStoneMedium_Body",
@@ -4654,7 +4653,7 @@
             "name": "DesertStoneLarge",
             "source": "DesertStoneLarge.blend",
             "output": "DesertStoneLarge.glb",
-            "version": "459dba734cef",
+            "version": "3371a379757b",
             "preload": "lazy",
             "objects": [
                 "DesertStoneLarge_Body",
@@ -5047,8 +5046,7 @@
             "preload": "lazy",
             "objects": [
                 "WinterBerryShrub_Model",
-                "WinterBerryShrub_Gloss",
-                "WinterBerryShrub_Matte"
+                "WinterBerryShrub_Gloss"
             ]
         },
         {
@@ -5161,7 +5159,7 @@
             "name": "WinterGate",
             "source": "WinterGate.blend",
             "output": "WinterGate.glb",
-            "version": "6c883d7ca173",
+            "version": "9b08f416dbbf",
             "preload": "lazy",
             "objects": [
                 "WinterGate_Model",
@@ -5233,7 +5231,6 @@
             "version": "f5f3c3e34d6d",
             "preload": "lazy",
             "objects": [
-                "WinterPostbox_Model",
                 "WinterPostbox_Gloss",
                 "WinterPostbox_Matte"
             ]

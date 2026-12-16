@@ -27,6 +27,7 @@ import {
     swampGroundDecorationTint,
 } from './groundDecorationConfig';
 import { Meadow } from './Meadow';
+import { meadowFlowerMask } from './meadowTiles';
 import { TerrainDetails } from './TerrainDetails';
 import { useTerrainFeatures } from './terrainFeatures';
 
@@ -190,6 +191,11 @@ export function GroundBlockDecorations({
             ? preview
             : null;
     });
+    const flowerCovered = useMemo(
+        () =>
+            meadow && stacks ? meadowFlowerMask(stacks, blockData) : undefined,
+        [meadow, stacks, blockData],
+    );
     const computedDecorationInstances = useMemo(() => {
         const instances: GroundDecorationInstance[] = [];
 
@@ -228,6 +234,16 @@ export function GroundBlockDecorations({
                 const rotatedX = localX * cos + localZ * sin;
                 const rotatedZ = -localX * sin + localZ * cos;
 
+                if (
+                    placement.kind === 'flower' &&
+                    flowerCovered?.(
+                        stack.position.x + rotatedX,
+                        baseHeight + localY,
+                        stack.position.z + rotatedZ,
+                    )
+                )
+                    continue;
+
                 instances.push({
                     alphaTest: placement.kind === 'flower' ? 0.05 : 0.06,
                     height:
@@ -255,7 +271,7 @@ export function GroundBlockDecorations({
         }
 
         return instances;
-    }, [activeDragPreview, blockData, decorationBlocks, meadow]);
+    }, [activeDragPreview, blockData, decorationBlocks, meadow, flowerCovered]);
     const decorationInstances = useStableDecorationInstances(
         computedDecorationInstances,
     );

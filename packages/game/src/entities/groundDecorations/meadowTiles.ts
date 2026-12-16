@@ -5,11 +5,13 @@ import {
 } from '../../dragPreviewIdentity';
 import type { GardenStack } from '../../types/Stack';
 import { getRaisedBedFootprintSegments } from '../../utils/raisedBedBlocks';
+import { getStackHeight } from '../../utils/stackHeightCore';
 import { chunkInstanceKey } from '../chunkedMeshGeometry';
 import { isMulchBlockName } from '../raisedBed/mulchPatchGeometry';
 import {
     mod4,
     resolveTerrainColumn,
+    rotateQuarter,
     sideOffsets,
     type TerrainColumnBlock,
     terrainBlockSideHeights,
@@ -19,16 +21,100 @@ import type { TerrainVergePlacement } from '../terrainRim/terrainVergePlacements
 import { isWaterBlockName } from '../waterBlockNames';
 import { resolveGroundDecorationSurface } from './groundDecorationConfig';
 
+type MeadowBox = Readonly<{
+    halfWidth: number;
+    halfDepth: number;
+    offsetX?: number;
+    offsetZ?: number;
+}>;
+
 type MeadowFootprint = Readonly<
     {
-        offsetX?: number;
-        offsetZ?: number;
-    } & ({ radius: number } | { halfWidth: number; halfDepth: number })
+        lowCover?: boolean;
+    } & (
+        | { radius: number; offsetX?: number; offsetZ?: number }
+        | MeadowBox
+        | { parts: readonly MeadowBox[] }
+    )
 >;
 
 // Keep grass clear of overhanging parts too, even where the shadow core
 // only covers the feet. Offsets and half sizes are in the prop's local frame.
 const meadowFootprints = new Map<string, MeadowFootprint>([
+    // The paving meets all four edges. The planks run along local Z.
+    ['StoneWalkway', { halfWidth: 0.5, halfDepth: 0.5, lowCover: true }],
+    ['WoodenWalkway', { halfWidth: 0.43, halfDepth: 0.489, lowCover: true }],
+    [
+        'WinterSteppingStones',
+        {
+            // Include the blue lips, leaving grass between the two treads.
+            parts: [
+                {
+                    halfWidth: 0.35,
+                    halfDepth: 0.18,
+                    offsetX: -0.045,
+                    offsetZ: -0.255,
+                },
+                {
+                    halfWidth: 0.345,
+                    halfDepth: 0.18,
+                    offsetX: 0.05,
+                    offsetZ: 0.258,
+                },
+            ],
+            lowCover: true,
+        },
+    ],
+    // World extents after the summer entities' model scales, including
+    // the chair's rear rail, towel fringe and outer inflatable ring.
+    [
+        'BeachChair',
+        {
+            halfWidth: 0.3,
+            halfDepth: 0.45,
+            offsetZ: -0.043,
+            lowCover: true,
+        },
+    ],
+    [
+        'BeachTowelStriped',
+        { halfWidth: 0.75, halfDepth: 0.282, lowCover: true },
+    ],
+    ['InflatablePoolSmall', { radius: 0.59, lowCover: true }],
+    ['SummerHat', { radius: 0.398, lowCover: true }],
+    [
+        'PaintRoller',
+        {
+            // Roller, handle and the steel frame arching between them.
+            parts: [
+                {
+                    halfWidth: 0.308,
+                    halfDepth: 0.092,
+                    offsetX: -0.038,
+                    offsetZ: 0.275,
+                },
+                {
+                    halfWidth: 0.06,
+                    halfDepth: 0.139,
+                    offsetX: 0.106,
+                    offsetZ: -0.217,
+                },
+                {
+                    halfWidth: 0.125,
+                    halfDepth: 0.155,
+                    offsetX: 0.235,
+                    offsetZ: 0.065,
+                },
+            ],
+            lowCover: true,
+        },
+    ],
+    ['StoneSmall', { radius: 0.25, offsetX: 0.005, offsetZ: -0.005 }],
+    ['StoneMedium', { radius: 0.35 }],
+    ['StoneLarge', { halfWidth: 0.43, halfDepth: 0.41 }],
+    ['DesertStoneSmall', { halfWidth: 0.21, halfDepth: 0.15 }],
+    ['DesertStoneMedium', { halfWidth: 0.31, halfDepth: 0.22 }],
+    ['DesertStoneLarge', { halfWidth: 0.38, halfDepth: 0.29 }],
     ['StackedFirewood', { halfWidth: 0.39, halfDepth: 0.37 }],
     ['SeedDryingRack', { halfWidth: 0.43, halfDepth: 0.31 }],
     ['BirdFeeder', { radius: 0.33 }],
@@ -61,6 +147,7 @@ export type MeadowTile = {
     top: TerrainColumnBlock;
     footprint?: MeadowFootprint;
     propRotation: number;
+    neighbors?: NeighborFootprint[];
     edges: number;
     lifted: boolean;
     vergeOnly: boolean;
@@ -69,6 +156,84 @@ export type MeadowTile = {
         'turn' | 'variant' | 'taperStart' | 'taperEnd'
     >[];
 };
+
+type NeighborFootprint = {
+    x: number;
+    z: number;
+    footprint: MeadowFootprint;
+    propRotation: number;
+};
+
+export const meadowMargin = 0.031;
+
+function boxDistance(box: MeadowBox, x: number, z: number) {
+    const dx = Math.max(0, Math.abs(x - (box.offsetX ?? 0)) - box.halfWidth);
+    const dz = Math.max(0, Math.abs(z - (box.offsetZ ?? 0)) - box.halfDepth);
+    return Math.sqrt(dx * dx + dz * dz);
+}
+
+export function propDistance(
+    { footprint, propRotation }: Pick<MeadowTile, 'footprint' | 'propRotation'>,
+    x: number,
+    z: number,
+) {
+    if (!footprint) return 1;
+    if (propRotation) [x, z] = rotateQuarter([x, z], -propRotation);
+    if ('parts' in footprint) {
+        let distance = 1;
+        for (const part of footprint.parts)
+            distance = Math.min(distance, boxDistance(part, x, z));
+        return distance;
+    }
+    if ('radius' in footprint) {
+        x -= footprint.offsetX ?? 0;
+        z -= footprint.offsetZ ?? 0;
+        return Math.sqrt(x * x + z * z) - footprint.radius;
+    }
+    return boxDistance(footprint, x, z);
+}
+
+// Only low, broad objects displace the seeded blooms. Use the same
+// world-space test for the sprite and its pollinator target, including
+// overhanging fringe on the next tile. Other flowers keep their IDs.
+export function meadowFlowerMask(
+    stacks: readonly GardenStack[],
+    blockData: BlockData[] | null | undefined,
+) {
+    const props = new Map<string, NeighborFootprint & { height: number }>();
+    for (const stack of stacks) {
+        const { x, z } = stack.position;
+        for (const block of stack.blocks) {
+            const footprint = meadowFootprints.get(block.name);
+            if (!footprint?.lowCover) continue;
+            props.set(`${x}|${z}`, {
+                x,
+                z,
+                footprint,
+                propRotation: mod4(block.rotation),
+                height: getStackHeight(blockData, stack, block),
+            });
+            break;
+        }
+    }
+    if (!props.size) return undefined;
+    return (x: number, y: number, z: number) => {
+        const col = Math.round(x),
+            row = Math.round(z);
+        for (const d of flowerOffsets) {
+            const prop = props.get(`${col + d.x}|${row + d.z}`);
+            if (
+                prop &&
+                Math.abs(y - prop.height) < 0.2 &&
+                propDistance(prop, x - prop.x, z - prop.z) <= meadowMargin
+            )
+                return true;
+        }
+        return false;
+    };
+}
+
+const flowerOffsets = [{ x: 0, z: 0 }, ...sideOffsets];
 
 export function meadowHeight({ top }: MeadowTile, x: number, z: number) {
     return terrainTopY(top, x, z);
@@ -90,6 +255,7 @@ export function meadowChunks(
     verges: readonly TerrainVergePlacement[] = [],
 ) {
     const tiles = new Map<string, MeadowTile>();
+    const overhangs = new Map<string, NeighborFootprint & { height: number }>();
     const beds = new Set<string>();
     const chunks = new Map<string, MeadowTile[]>();
     if (!blockData) return chunks;
@@ -106,11 +272,20 @@ export function meadowChunks(
                 );
             }
         }
-        if (
-            !top ||
-            top.height <= 0 ||
-            resolveGroundDecorationSurface(top.block.name) !== 'grass'
-        )
+        if (!top || top.height <= 0) continue;
+        const prop = stack.blocks[top.blockIndex + 1];
+        const footprint = prop && meadowFootprints.get(prop.name);
+        const propRotation = footprint ? mod4(prop.rotation) : 0;
+        // A towel or pool can reach grass even from a neighbouring sand tile.
+        if (footprint?.lowCover)
+            overhangs.set(`${x}|${z}`, {
+                x,
+                z,
+                footprint,
+                propRotation,
+                height: top.base + top.height,
+            });
+        if (resolveGroundDecorationSurface(top.block.name) !== 'grass')
             continue;
         const above = stack.blocks.slice(top.blockIndex + 1);
         if (
@@ -119,8 +294,6 @@ export function meadowChunks(
             )
         )
             continue;
-        const prop = above[0];
-        const footprint = prop && meadowFootprints.get(prop.name);
         const lifted = Boolean(
             findActiveDragPreviewTargetOffset(targets, {
                 blockId: top.block.id,
@@ -133,7 +306,7 @@ export function meadowChunks(
             z,
             top,
             footprint: footprint ?? defaultFootprint(prop?.name),
-            propRotation: footprint ? mod4(prop.rotation) : 0,
+            propRotation,
             lifted,
             edges: 0,
             verges: [],
@@ -157,8 +330,22 @@ export function meadowChunks(
     for (const tile of tiles.values()) {
         const { x, z } = tile;
         for (const [side, offset] of sideOffsets.entries()) {
-            const other = tiles.get(`${x + offset.x}|${z + offset.z}`);
+            const key = `${x + offset.x}|${z + offset.z}`;
+            const other = tiles.get(key);
             if (!other || !joined(tile, other, side)) tile.edges |= 1 << side;
+            const prop = overhangs.get(key);
+            if (
+                prop &&
+                !tile.lifted &&
+                !other?.lifted &&
+                Math.abs(
+                    prop.height -
+                        meadowHeight(tile, offset.x / 2, offset.z / 2),
+                ) < 0.001
+            ) {
+                tile.neighbors ??= [];
+                tile.neighbors.push(prop);
+            }
         }
         const key = tile.lifted
             ? `drag:${x}:${z}`
@@ -183,6 +370,18 @@ export function sameMeadowTiles(left: MeadowTile[], right: MeadowTile[]) {
                 // Footprints are shared constants, independent of server objects.
                 a.footprint === b.footprint &&
                 a.propRotation === b.propRotation &&
+                a.neighbors?.length === b.neighbors?.length &&
+                (!a.neighbors ||
+                    a.neighbors.every((prop, j) => {
+                        const other = b.neighbors?.[j];
+                        return (
+                            other &&
+                            prop.x === other.x &&
+                            prop.z === other.z &&
+                            prop.footprint === other.footprint &&
+                            prop.propRotation === other.propRotation
+                        );
+                    })) &&
                 a.vergeOnly === b.vergeOnly &&
                 a.verges.length === b.verges.length &&
                 a.verges.every((v, j) => {

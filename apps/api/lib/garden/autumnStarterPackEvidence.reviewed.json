@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "767a4f30a9ca82f6d614b76fd4a5eab0641b7f9241476ad96970a6046b05cff9"
+                "sha256": "80d4bc6d35b1b3b76f70cc3db1cca11aa39fb641e0235fb55c3da6b99b951ea0"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -738,7 +738,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "48fd32434e16285a06c4cd9e4121c965afd17fbf330ab82347b61e73ea5e950a"
+                "sha256": "2b6d3fc2e707477457166aa2df09e2bb4562cf675eceeccbb7f179f476fcc168"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -1574,7 +1574,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/StoneMedium.glb",
-                "sha256": "7fb239c52fa7b44d29aa7159574f97bf24bbf03318a0a8ecc8ff5ab0ffe69e44"
+                "sha256": "250a4aa2e3af2c4ff55b43af832ab321c70ed8ec958baaedcc242cc00418f5a1"
             },
             {
                 "path": "apps/garden/public/assets/models/StoneWalkway.glb",
@@ -1606,7 +1606,7 @@
             },
             {
                 "path": "assets/game-assets/StoneMedium.blend",
-                "sha256": "bb89c9b623c90fa640e3e6ab242fcd0a6404b03a8b73d6078fe2045d5b80c7d7"
+                "sha256": "483974b22fbab4444babc864972b671fdbe8274fdeb0dbcc9d043e1590110981"
             },
             {
                 "path": "assets/game-assets/StoneWalkway.blend",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "767a4f30a9ca82f6d614b76fd4a5eab0641b7f9241476ad96970a6046b05cff9"
+                "sha256": "80d4bc6d35b1b3b76f70cc3db1cca11aa39fb641e0235fb55c3da6b99b951ea0"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1726,7 +1726,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "48fd32434e16285a06c4cd9e4121c965afd17fbf330ab82347b61e73ea5e950a"
+                "sha256": "2b6d3fc2e707477457166aa2df09e2bb4562cf675eceeccbb7f179f476fcc168"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",
@@ -2555,7 +2555,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/EnamelGardenLamp.glb",
-                "sha256": "64507d068c921c0e366d52a940de338bd9ca3cdbf603868388ee6bdcc9e28edb"
+                "sha256": "0e7666204a88c2c318c7a84ed5beb271f3bacca776978d26584cf8760adc06db"
             },
             {
                 "path": "apps/garden/public/assets/models/GardenTeaTable.glb",
@@ -2587,7 +2587,7 @@
             },
             {
                 "path": "assets/game-assets/EnamelGardenLamp.blend",
-                "sha256": "3582a291bc4975e8fc4f95ae112fb0484b884ff8cc97f73f1cfda47c1783c811"
+                "sha256": "dcae3dabbdfc89e7533e2124e5421dadcf1e7caea2d6071ff7d688700cf2a17c"
             },
             {
                 "path": "assets/game-assets/GardenTeaTable.blend",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "767a4f30a9ca82f6d614b76fd4a5eab0641b7f9241476ad96970a6046b05cff9"
+                "sha256": "80d4bc6d35b1b3b76f70cc3db1cca11aa39fb641e0235fb55c3da6b99b951ea0"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2627,7 +2627,7 @@
             },
             {
                 "path": "packages/game/src/entities/EnamelGardenLamp.tsx",
-                "sha256": "dbab87150356ce60c1c25c87fd134a2552910504000eb323428f460111dc4192"
+                "sha256": "4b2d19de3e3f184df2f8f660ae965927961c508cdd3146c2de46f0646321d6a9"
             },
             {
                 "path": "packages/game/src/entities/EntityFactory.tsx",
@@ -2711,7 +2711,7 @@
             },
             {
                 "path": "packages/game/src/localSandboxBlockData.ts",
-                "sha256": "48fd32434e16285a06c4cd9e4121c965afd17fbf330ab82347b61e73ea5e950a"
+                "sha256": "2b6d3fc2e707477457166aa2df09e2bb4562cf675eceeccbb7f179f476fcc168"
             },
             {
                 "path": "packages/game/src/rain/RainWetOverlay.tsx",

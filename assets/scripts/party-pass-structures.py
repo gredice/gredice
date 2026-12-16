@@ -56,6 +56,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style  # noqa: E402
+import redesign_stones  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 EXPORT_SCRIPT = Path(__file__).resolve().parents[1] / "export-game-assets.py"
@@ -586,6 +587,7 @@ def restyle_white_fence():
 
 
 WHITE_GATE_POST_DEPTH = 0.09
+WHITE_GATE_POST_WIDTH = 0.14
 WHITE_LEAF_PICKET = 0.17
 WHITE_LEAF_LIFT = 0.04
 
@@ -596,21 +598,18 @@ def restyle_white_fence_gate():
     posts = bpy.data.objects["WhiteFenceGate_Posts"]
     set_slots(posts, ["Material.WhitePaint"])
     bm = bmesh.new()
-    for side in (-1, 1):
-        picket(
-            bm, side * GATE_HALF_WIDTH, 0.0, True, 0, depth=WHITE_GATE_POST_DEPTH
-        )
+    # FenceGate places this post only at ends without a WhiteFence picket.
+    picket(bm, 0, 0, True, 0, width=WHITE_GATE_POST_WIDTH, depth=WHITE_GATE_POST_DEPTH)
     finish(posts, bm)
 
     leaf = bpy.data.objects["WhiteFenceGate_Leaf"]
     set_slots(leaf, ["Material.WhitePaint", "Material.WhiteFenceGate.Hardware"])
     bm = bmesh.new()
-    post_half = PICKET_WIDTH / 2
-    leaf_end = GATE_SPAN - post_half - GATE_LATCH_GAP
-    free = leaf_end - post_half
-    gap = (free - 3 * WHITE_LEAF_PICKET) / 4
-    for index in range(3):
-        x = post_half + gap * (index + 1) + WHITE_LEAF_PICKET * (index + 0.5)
+    # Keep the fence's quarter-tile pitch through the gate. The latch ends
+    # just short of the adjoining picket centred on the tile boundary.
+    leaf_end = GATE_HALF_WIDTH + 0.5 - PICKET_WIDTH / 2 - GATE_LATCH_GAP
+    for index in (-1, 0, 1):
+        x = GATE_HALF_WIDTH + index * PICKET_SPACING
         picket(
             bm,
             x,
@@ -776,16 +775,14 @@ def restyle_stone_fence_gate():
         rough_pillar(bm, side * GATE_HALF_WIDTH, 0.0, 0.0, (0, 1, 2))
     finish(posts, bm)
 
-    # The leaf keeps its slot order (mid, dark, large): the runtime draws one
-    # primitive per slot.
-    leaf = bpy.data.objects["StoneFenceGate_Leaf"]
-    leaf_slots = [STONE_SLOTS[1], STONE_SLOTS[2], STONE_SLOTS[0]]
-    set_slots(leaf, leaf_slots)
-    bm = bmesh.new()
-    leaf_end = GATE_SPAN - PILLAR / 2 - GATE_LATCH_GAP
-    # Slot indices into the leaf's own order: large=2, mid=0, dark=1.
-    rough_arm(bm, (1, 0), 0.0, leaf_end, 0.0, (2, 0, 1))
-    finish(leaf, bm)
+    # A plank gate in three primitives, as the runtime draws one per slot:
+    # boards, ledges (timber, from assets/timber-materials.json) and steel.
+    redesign_stones.build_stone_fence_gate_leaf(
+        bpy.data.objects["StoneFenceGate_Leaf"],
+        leaf_end=GATE_SPAN - PILLAR / 2 - GATE_LATCH_GAP,
+        post_half=PILLAR / 2,
+    )
+    paint("Material.FenceGate.Hardware", "steel")
 
 
 # ------------------------------------------------------ polished stone fence

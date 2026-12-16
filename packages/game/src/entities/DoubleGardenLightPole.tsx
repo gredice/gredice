@@ -40,12 +40,6 @@ export function DoubleGardenLightPole({
             rotation={animatedRotation as unknown as [number, number, number]}
         >
             <WeatheredEntityPart
-                material={materials['Material.DoubleGardenLightPole.Limestone']}
-                node={nodes.DoubleGardenLightPole_LimestoneBase}
-                rain={poleRain}
-                snow={{ ...snowPresets.stone, maxThickness: 0.035 }}
-            />
-            <WeatheredEntityPart
                 material={materials['Material.DoubleGardenLightPole.WarmWood']}
                 node={nodes.DoubleGardenLightPole_Wood}
                 rain={poleRain}

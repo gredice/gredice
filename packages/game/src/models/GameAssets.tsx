@@ -2004,12 +2004,10 @@ export type GLTFResult = GLTF & {
         DoubleGardenLightPole_BulbLeft: THREE.Mesh;
         DoubleGardenLightPole_BulbRight: THREE.Mesh;
         DoubleGardenLightPole_DarkMetal: THREE.Mesh;
-        DoubleGardenLightPole_LimestoneBase: THREE.Mesh;
         DoubleGardenLightPole_Shades: THREE.Mesh;
         DoubleGardenLightPole_Wood: THREE.Mesh;
         EnamelGardenLamp_Bulb: THREE.Mesh;
         EnamelGardenLamp_EnamelShade: THREE.Mesh;
-        EnamelGardenLamp_LimestoneFoot: THREE.Mesh;
         EnamelGardenLamp_MetalTrim: THREE.Mesh;
         EnamelGardenLamp_WoodPost: THREE.Mesh;
         FallenLog_Timber: THREE.Mesh;
@@ -2048,6 +2046,7 @@ export type GLTFResult = GLTF & {
         FireflyJar_Glass_Base_Thickness: THREE.Mesh;
         FireflyJar_Glass_Jar: THREE.Mesh;
         FireflyJar_Glass_Top_Rim: THREE.Mesh;
+        FireflyJar_Grass: THREE.Mesh;
         FireflyJar_Lid: THREE.Mesh;
         FishingBoat_Benches: THREE.Mesh;
         FishingBoat_Floats: THREE.Mesh;
@@ -2740,7 +2739,6 @@ export type GLTFResult = GLTF & {
         WinterAdventWreath_Glow: THREE.Mesh;
         WinterAdventWreath_Model: THREE.Mesh;
         WinterBerryShrub_Gloss: THREE.Mesh;
-        WinterBerryShrub_Matte: THREE.Mesh;
         WinterBerryShrub_Model: THREE.Mesh;
         WinterCliff_Cap: THREE.Mesh;
         WinterCliff_Edges: THREE.Mesh;
@@ -2820,7 +2818,6 @@ export type GLTFResult = GLTF & {
         WinterPenguin_WingR: THREE.Mesh;
         WinterPostbox_Gloss: THREE.Mesh;
         WinterPostbox_Matte: THREE.Mesh;
-        WinterPostbox_Model: THREE.Mesh;
         WinterReindeer_Body: THREE.Mesh;
         WinterReindeer_Head: THREE.Mesh;
         WinterReindeer_EarL: THREE.Mesh;
@@ -3226,13 +3223,11 @@ export type GLTFResult = GLTF & {
         'Material.DogHouse.WarmTrim': THREE.MeshStandardMaterial;
         'Material.DoubleGardenLightPole.DarkMetal': THREE.MeshStandardMaterial;
         'Material.DoubleGardenLightPole.Glow': THREE.MeshStandardMaterial;
-        'Material.DoubleGardenLightPole.Limestone': THREE.MeshStandardMaterial;
         'Material.DoubleGardenLightPole.WarmEnamel': THREE.MeshStandardMaterial;
         'Material.DoubleGardenLightPole.WarmWood': THREE.MeshStandardMaterial;
         'Material.EnamelGardenLamp.BlueEnamel': THREE.MeshStandardMaterial;
         'Material.EnamelGardenLamp.DarkMetal': THREE.MeshStandardMaterial;
         'Material.EnamelGardenLamp.Glow': THREE.MeshStandardMaterial;
-        'Material.EnamelGardenLamp.Limestone': THREE.MeshStandardMaterial;
         'Material.EnamelGardenLamp.Wood': THREE.MeshStandardMaterial;
         'Material.FallenLog.Palette': THREE.MeshStandardMaterial;
         'Material.FarmerAvatar.Boots': THREE.MeshStandardMaterial;
@@ -3278,6 +3273,7 @@ export type GLTFResult = GLTF & {
         'Material.FieldworkClipboard.Paper': THREE.MeshStandardMaterial;
         'Material.FieldworkClipboard.PencilWood': THREE.MeshStandardMaterial;
         'Material.FieldworkClipboard.PencilYellow': THREE.MeshStandardMaterial;
+        'Material.FireflyJar.Grass': THREE.MeshStandardMaterial;
         'Material.FishingBoat.DarkMetal': THREE.MeshStandardMaterial;
         'Material.FishingBoat.DarkWarmWood': THREE.MeshStandardMaterial;
         'Material.FishingBoat.FloatGold': THREE.MeshStandardMaterial;
@@ -3711,6 +3707,7 @@ export type GLTFResult = GLTF & {
         'Material.StoneFence.Dark': THREE.MeshStandardMaterial;
         'Material.StoneFence.Large': THREE.MeshStandardMaterial;
         'Material.StoneFence.Mid': THREE.MeshStandardMaterial;
+        'Material.StoneFenceGate.Ledges': THREE.MeshStandardMaterial;
         'Material.StoneWalkway.LightStone': THREE.MeshStandardMaterial;
         'Material.StoneWalkway.MidStone': THREE.MeshStandardMaterial;
         'Material.StoneWalkway.WarmStone': THREE.MeshStandardMaterial;

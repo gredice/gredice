@@ -424,7 +424,7 @@ def build(i, m):
         for j in range(4):
             box(
                 "Picket",
-                "timber_light",
+                "timber_dark",
                 ((j - 1.5) * 0.145, 0, 0.335),
                 (0.11, 0.09, 0.53),
                 0.035,

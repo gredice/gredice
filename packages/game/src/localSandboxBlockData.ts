@@ -553,7 +553,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         MulchCoconut: 0.01,
         MulchHey: 0.01,
         MulchWood: 0.01,
-        PaintRoller: 0.9,
+        PaintRoller: 0.19,
         BeachUmbrella: 1.8,
         LemonadeStand: 1.9,
         IceCreamCart: 1.9,

@@ -836,7 +836,7 @@ test('open gate leaf collision follows the rendered hinge through every rotation
     }
 });
 
-test('stone gate collision encloses the masonry leaf when closed and open', () => {
+test('stone gate collision encloses the plank leaf when closed and open', () => {
     for (const rotation of [0, 1, 2, 3]) {
         for (const variant of [0, 1]) {
             const surfaces = gateSurfaces('StoneFenceGate', rotation, variant);
@@ -855,7 +855,7 @@ test('stone gate collision encloses the masonry leaf when closed and open', () =
                 [leaf.halfWidth, leaf.halfDepth].sort(
                     (left, right) => (left ?? 0) - (right ?? 0),
                 ),
-                [0.09, 0.43],
+                [0.05, 0.43],
             );
         }
     }

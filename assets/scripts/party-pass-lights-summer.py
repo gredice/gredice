@@ -6,7 +6,7 @@ Restyles these sources in `assets/game-assets` to the look in GAME_ART.md:
   WoodenHandLantern, RoofTileLantern, FireflyJar. Rebuilt from rounded lathe
   profiles, rounded boxes and swept tubes with chunkier parts. Shades and
   housings move to saturated enamel colours, metal trims to the light steel
-  role and stone feet to a warm limestone neutral.
+  role. The two wooden posts go straight into the ground.
 - Summer: BeachBall, BeachTowelStriped, BeachUmbrella, InflatablePoolSmall,
   SandcastleSmallA. Smooth gores and tubes with exact normals, glossy plastic
   colours, and a sandcastle in warm sand built from soft rounded masses.
@@ -25,7 +25,7 @@ Every mesh is rebuilt from parameters, so running the script again gives the
 same result. The older generators for these models
 (`generate-garden-light-blocks.py`, `generate-fishing-boat.py`) rebuild the
 look from before this pass; run this script after them, and expect
-`audit-garden-light-blocks.py` to report the old thin-weave and five-wood
+`audit-garden-light-blocks.py` to report the old thin-weave
 contracts. Run from the repository root, then export and bump the assets:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b \
@@ -47,6 +47,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style as ps  # noqa: E402
+from touchup_fixes import jar_fireflies, jar_grass, remove_lamp_foot  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 
@@ -516,29 +517,14 @@ def report():
 # ------------------------------------------------------------------ lights
 def double_garden_light_pole():
     prefix = "DoubleGardenLightPole"
-    paint(f"Material.{prefix}.Limestone", "limestone", "satin")
     paint(f"Material.{prefix}.WarmEnamel", "enamel_red", "gloss")
     paint(f"Material.{prefix}.DarkMetal", "steel", "gloss")
     zero_metal(f"Material.{prefix}.Glow")
     # WarmWood keeps the shared wood profile.
     shade_x = 0.30
 
-    def base(bm):
-        return add_lathe(
-            bm,
-            [
-                (0, 0, 0),
-                (0.2, 0, 0.012),
-                (0.2, 0.095, 0.04),
-                (0.15, 0.118, 0.02),
-                (0.15, 0.2, 0.035),
-                (0, 0.2, 0),
-            ],
-            segments=18,
-        )
-
     def wood(bm):
-        faces = add_lathe(bm, [(0, 0.19, 0), (0.066, 0.19, 0), (0.066, 2.04, 0), (0, 2.04, 0)], segments=14)
+        faces = add_lathe(bm, [(0, 0, 0), (0.066, 0, 0), (0.066, 2.04, 0), (0, 2.04, 0)], segments=14)
         faces += add_tube(bm, [(-shade_x, 0, 2.06), (shade_x, 0, 2.06)], 0.05, sides=12)
         faces += add_box(bm, (-0.085, -0.068, 1.995), (0.085, 0.068, 2.135), 0.035, segments=2)
         return faces
@@ -560,8 +546,7 @@ def double_garden_light_pole():
         )
 
     def metal(bm):
-        faces = add_lathe(bm, [(0, 0.185, 0), (0.09, 0.185, 0.02), (0.09, 0.27, 0.025), (0, 0.27, 0)], segments=14)
-        faces += add_lathe(bm, [(0, 2.12, 0), (0.068, 2.12, 0.015), (0.068, 2.15, 0.03), (0, 2.19, 0)], segments=14)
+        faces = add_lathe(bm, [(0, 2.12, 0), (0.068, 2.12, 0.015), (0.068, 2.15, 0.03), (0, 2.19, 0)], segments=14)
         for x in (-shade_x, shade_x):
             faces += add_torus(bm, (x, 0, 1.852), 0.122, 0.02, 18, 6)
         return faces
@@ -584,7 +569,7 @@ def double_garden_light_pole():
             steps=1,
         )
 
-    rebuild(f"{prefix}_LimestoneBase", base)
+    remove_lamp_foot(f"{prefix}_LimestoneBase")
     rebuild(f"{prefix}_Wood", wood)
     rebuild(f"{prefix}_Shades", lambda bm: shade(bm, -shade_x) + shade(bm, shade_x))
     rebuild(f"{prefix}_DarkMetal", metal)
@@ -594,25 +579,14 @@ def double_garden_light_pole():
 
 def enamel_garden_lamp():
     prefix = "EnamelGardenLamp"
-    paint(f"Material.{prefix}.Limestone", "limestone", "satin")
     paint(f"Material.{prefix}.BlueEnamel", "enamel_blue", "gloss")
     paint(f"Material.{prefix}.DarkMetal", "enamel_cream", "gloss")
     zero_metal(f"Material.{prefix}.Glow")
     post_x = -0.08
     shade_x = 0.13
 
-    def foot(bm):
-        faces = add_box(bm, (post_x - 0.145, -0.145, 0), (post_x + 0.145, 0.145, 0.13), 0.04, segments=2)
-        faces += add_lathe(
-            bm,
-            [(0, 0.12, 0), (0.105, 0.12, 0.01), (0.1, 0.15, 0.02), (0.085, 0.2, 0.02), (0, 0.2, 0)],
-            center=(post_x, 0, 0),
-            segments=16,
-        )
-        return faces
-
     def post(bm):
-        faces = add_box(bm, (post_x - 0.075, -0.075, 0.18), (post_x + 0.075, 0.075, 1.21), 0.035, segments=2)
+        faces = add_box(bm, (post_x - 0.075, -0.075, 0), (post_x + 0.075, 0.075, 1.21), 0.035, segments=2)
         faces += add_lathe(
             bm,
             [(0, 1.19, 0), (0.1, 1.19, 0.012), (0.1, 1.225, 0.02), (0.05, 1.275, 0.03), (0, 1.285, 0)],
@@ -667,7 +641,7 @@ def enamel_garden_lamp():
             steps=1,
         )
 
-    rebuild(f"{prefix}_LimestoneFoot", foot)
+    remove_lamp_foot(f"{prefix}_LimestoneFoot")
     rebuild(f"{prefix}_WoodPost", post)
     rebuild(f"{prefix}_EnamelShade", shade)
     rebuild(f"{prefix}_MetalTrim", trim)
@@ -890,8 +864,7 @@ def wooden_hand_lantern():
 
 
 def firefly_jar():
-    # FireflyJar.tsx draws every part with its own materials; the GLB colours
-    # below only matter for previews of the raw model.
+    # The game supplies its own glass, lid and firefly materials.
     paint("FJ_soft_transparent_glass", "glass_warm", "wet")
     paint("FJ_flat_brass_lid", "enamel_red", "gloss")
     paint("FJ_soft_firefly_wings", "summer_cream", "wet")
@@ -925,30 +898,12 @@ def firefly_jar():
             segments=20,
         )
 
-    def body(bm):
-        faces = add_ellipsoid(bm, (0.015, 0.0, 0.278), (0.022, 0.02, 0.03), segments=12, rings=8)
-        return faces
-
-    def abdomen(bm):
-        return add_ellipsoid(bm, (0.02, 0.028, 0.25), (0.022, 0.026, 0.024), segments=12, rings=8)
-
-    def wings(bm):
-        faces = []
-        for x, tilt in ((-0.018, 0.35), (0.048, -0.35)):
-            wing = add_ellipsoid(bm, (0, 0, 0), (0.034, 0.018, 0.006), segments=12, rings=6)
-            verts = list({vert for face in wing for vert in face.verts})
-            bmesh.ops.rotate(bm, verts=verts, cent=(0, 0, 0), matrix=Matrix.Rotation(tilt, 3, "Y"))
-            bmesh.ops.translate(bm, verts=verts, vec=(x, 0.012, 0.302))
-            faces += wing
-        return faces
-
     rebuild("FireflyJar_Glass_Jar", jar, keep_uv=False)
     rebuild("FireflyJar_Glass_Base_Thickness", base, keep_uv=False)
     rebuild("FireflyJar_Glass_Top_Rim", rim, keep_uv=False)
     rebuild("FireflyJar_Lid", lid, keep_uv=False)
-    rebuild("FireflyJar_Firefly_Body", body, keep_uv=False)
-    rebuild("FireflyJar_Firefly_Glow_Abdomen", abdomen, keep_uv=False)
-    rebuild("FireflyJar_Firefly_Wings", wings, keep_uv=False)
+    jar_fireflies(rebuild, add_ellipsoid)
+    jar_grass()
 
 
 # ------------------------------------------------------------------ summer

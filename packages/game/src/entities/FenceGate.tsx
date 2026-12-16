@@ -1,5 +1,5 @@
 import { useThree } from '@react-three/fiber';
-import { useCallback } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { useDeferredSingleClick } from '../controls/useDeferredSingleClick';
 import type { GameAssetName } from '../data/models';
 import { useBlockVariant } from '../hooks/useBlockVariant';
@@ -18,10 +18,15 @@ import {
     type FenceGateBlockName,
     isFenceGateBlockName,
 } from './fenceConnections';
-import { getToggledFenceGateVariant, isFenceGateOpen } from './fenceGateState';
+import {
+    getToggledFenceGateVariant,
+    getWhiteGatePosts,
+    isFenceGateOpen,
+} from './fenceGateState';
 import { AutumnGateDecor } from './helpers/AutumnGateDecor';
 import { FenceGatePostsPart } from './helpers/FenceGatePostsPart';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
+import { useEntityNeighbors } from './helpers/useEntityNeighbors';
 
 type FenceGateNodeName = Extract<
     keyof GLTFResult['nodes'],
@@ -29,6 +34,26 @@ type FenceGateNodeName = Extract<
 >;
 
 const gateHalfWidth = 0.43;
+
+function WhiteGatePosts({
+    block,
+    children,
+    rotation,
+    stack,
+}: EntityInstanceProps & { children: ReactNode }) {
+    const fences = useEntityNeighbors(
+        stack,
+        block,
+        (name) => name === 'WhiteFence',
+    );
+    const { hinge, latch } = getWhiteGatePosts(fences, rotation);
+    return (
+        <>
+            {hinge && <group position-x={-gateHalfWidth}>{children}</group>}
+            {latch && <group position-x={gateHalfWidth}>{children}</group>}
+        </>
+    );
+}
 
 const fenceGateConfigs = {
     WinterGate: {
@@ -156,7 +181,7 @@ export function FenceGate({ stack, block, rotation }: EntityInstanceProps) {
         >
             {config.postsNodeNames.map((nodeName) => {
                 const node = nodes[nodeName];
-                return (
+                const posts = (
                     <FenceGatePostsPart
                         key={nodeName}
                         node={node}
@@ -165,6 +190,17 @@ export function FenceGate({ stack, block, rotation }: EntityInstanceProps) {
                         covered={covered}
                         snowThickness={config.snowThickness}
                     />
+                );
+                if (nodeName !== 'WhiteFenceGate_Posts') return posts;
+                return (
+                    <WhiteGatePosts
+                        key={nodeName}
+                        block={block}
+                        rotation={rotation}
+                        stack={stack}
+                    >
+                        {posts}
+                    </WhiteGatePosts>
                 );
             })}
             {block.name === 'AutumnFenceGate' && (

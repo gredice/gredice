@@ -32,7 +32,6 @@ const assetSpecs = [
         name: 'EnamelGardenLamp',
         objects: [
             'EnamelGardenLamp_WoodPost',
-            'EnamelGardenLamp_LimestoneFoot',
             'EnamelGardenLamp_EnamelShade',
             'EnamelGardenLamp_MetalTrim',
             'EnamelGardenLamp_Bulb',
@@ -41,7 +40,6 @@ const assetSpecs = [
             'Material.EnamelGardenLamp.BlueEnamel',
             'Material.EnamelGardenLamp.DarkMetal',
             'Material.EnamelGardenLamp.Glow',
-            'Material.EnamelGardenLamp.Limestone',
             'Material.EnamelGardenLamp.Wood',
         ],
         horizontalLimit: 0.5,
@@ -52,7 +50,6 @@ const assetSpecs = [
     {
         name: 'DoubleGardenLightPole',
         objects: [
-            'DoubleGardenLightPole_LimestoneBase',
             'DoubleGardenLightPole_Wood',
             'DoubleGardenLightPole_Shades',
             'DoubleGardenLightPole_DarkMetal',
@@ -62,7 +59,6 @@ const assetSpecs = [
         materials: [
             'Material.DoubleGardenLightPole.DarkMetal',
             'Material.DoubleGardenLightPole.Glow',
-            'Material.DoubleGardenLightPole.Limestone',
             'Material.DoubleGardenLightPole.WarmWood',
             'Material.DoubleGardenLightPole.WarmEnamel',
         ],

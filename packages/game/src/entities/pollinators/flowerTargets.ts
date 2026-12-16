@@ -11,6 +11,7 @@ import {
 import { getCactusVariantConfig } from '../Cactus';
 import { getBlockSurfaceDecorations } from '../groundDecorations/getBlockSurfaceDecorations';
 import { resolveGroundDecorationSurface } from '../groundDecorations/groundDecorationConfig';
+import { meadowFlowerMask } from '../groundDecorations/meadowTiles';
 import { tulipBouquetStems } from '../tulipBouquet';
 
 export type PollinatorRaisedBedField = {
@@ -248,6 +249,9 @@ function createGroundFlowerTargets({
 
     const targets: PollinatorFlowerTarget[] = [];
     const gardenId = garden.id ?? null;
+    const flowerCovered = meadow
+        ? meadowFlowerMask(garden.stacks, blockData)
+        : undefined;
 
     for (const stack of garden.stacks) {
         for (const block of stack.blocks) {
@@ -281,6 +285,14 @@ function createGroundFlowerTargets({
                     ),
                     block.rotation,
                 );
+                if (
+                    flowerCovered?.(
+                        stack.position.x + offset.x,
+                        blockBaseY + placement.position[1],
+                        stack.position.z + offset.z,
+                    )
+                )
+                    return;
                 targets.push({
                     id: `ground-flower-${block.id}-${index}`,
                     blockIds: [block.id],

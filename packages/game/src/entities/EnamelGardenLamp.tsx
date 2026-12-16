@@ -43,12 +43,6 @@ export function EnamelGardenLamp({
                 snow={snowPresets.tool}
             />
             <WeatheredEntityPart
-                material={materials['Material.EnamelGardenLamp.Limestone']}
-                node={nodes.EnamelGardenLamp_LimestoneFoot}
-                rain={lampRain}
-                snow={{ ...snowPresets.stone, maxThickness: 0.035 }}
-            />
-            <WeatheredEntityPart
                 material={materials['Material.EnamelGardenLamp.BlueEnamel']}
                 node={nodes.EnamelGardenLamp_EnamelShade}
                 rain={lampRain}

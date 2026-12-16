@@ -11,44 +11,48 @@ import {
     storage,
     upsertAttributeValue,
 } from '../src';
-import {
-    type DraftBlock,
-    getDraftBlockSpecs,
-} from './lib/upsertDraftBlockEntities';
+import { getBlockSizeSpecs } from './lib/blockSizes';
+import { getDraftBlockSpecs } from './lib/upsertDraftBlockEntities';
 
 /**
  * Brings published blocks in line with their source after a model changes:
  * descriptions and attributes such as height. Prices, images and functions
  * are never written here, because the shop may have changed them on purpose.
+ * The `sizes` source holds the hitboxes and visual heights kept in
+ * lib/blockSizes.ts, for blocks outside the seasonal collections.
  *
  * pnpm exec tsx --conditions=react-server --env-file=<env> \
- *   ./scripts/syncPublishedBlockValues.ts <collection...> [--apply]
+ *   ./scripts/syncPublishedBlockValues.ts <source...> [--only=Name,Name] [--apply]
  *
  * Without --apply it only lists the differences.
  */
-const collections: Record<string, DraftBlock[]> = {
-    autumnGrasses,
-    autumnLeafPiles,
-    winterCollection,
+const sources = {
+    autumnGrasses: () => getDraftBlockSpecs(autumnGrasses),
+    autumnLeafPiles: () => getDraftBlockSpecs(autumnLeafPiles),
+    winterCollection: () => getDraftBlockSpecs(winterCollection),
+    sizes: getBlockSizeSpecs,
 };
 
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
-const names = args.filter((arg) => arg !== '--apply');
-const unknown = names.filter((name) => !(name in collections));
-if (names.length === 0 || unknown.length > 0) {
-    throw new Error(
-        `Name one or more collections: ${Object.keys(collections).join(', ')}.`,
-    );
+const only = args
+    .find((arg) => arg.startsWith('--only='))
+    ?.slice('--only='.length)
+    .split(',');
+const names = args.filter((arg) => !arg.startsWith('--'));
+const sourceNames = Object.keys(sources);
+if (names.length === 0 || names.some((name) => !sourceNames.includes(name))) {
+    throw new Error(`Name one or more sources: ${sourceNames.join(', ')}.`);
 }
 
 const synced = (path: string) =>
     path !== 'information.name' &&
     (path.startsWith('information.') || path.startsWith('attributes.'));
 
-const specs = getDraftBlockSpecs(
-    names.flatMap((name) => collections[name] ?? []),
-);
+const specs = Object.entries(sources)
+    .filter(([name]) => names.includes(name))
+    .flatMap(([, getSpecs]) => getSpecs())
+    .filter(({ name }) => !only || only.includes(name));
 const actor = { id: 'claude', name: 'Claude' };
 
 try {

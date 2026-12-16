@@ -25,6 +25,9 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import party_style
+
 
 FAILURES: list[str] = []
 
@@ -251,6 +254,18 @@ def audit_stone() -> None:
     )
 
 
+def audit_enamel_lamp() -> None:
+    asset = "EnamelGardenLamp"
+    objects = load(asset)
+    check(f"{asset}_LimestoneFoot" not in objects, f"{asset}.no-stone-foot")
+    post = objects[f"{asset}_WoodPost"][1]
+    assert_solid(f"{asset}.post", post)
+    check(
+        abs(min(part.bounds_min.z for part in post)) <= 0.002,
+        f"{asset}.post-grounded",
+    )
+
+
 def audit_double_pole() -> None:
     asset = "DoubleGardenLightPole"
     objects = load(asset)
@@ -258,13 +273,12 @@ def audit_double_pole() -> None:
         f"{asset}_BulbLeft",
         f"{asset}_BulbRight",
         f"{asset}_DarkMetal",
-        f"{asset}_LimestoneBase",
         f"{asset}_Shades",
         f"{asset}_Wood",
     }
     check(
         set(objects) == expected_names,
-        f"{asset}.exact-six-objects",
+        f"{asset}.exact-five-objects",
         f"actual={sorted(objects)}",
     )
     check(
@@ -291,11 +305,15 @@ def audit_double_pole() -> None:
         f"materials={wood_material_names}",
     )
     check(
-        len(wood_components) == 5,
-        f"{asset}.five-wood-structural-components",
+        len(wood_components) == 3,
+        f"{asset}.post-crossarm-and-brace",
         f"count={len(wood_components)}",
     )
     assert_solid(f"{asset}.wood-structure", wood_components)
+    check(
+        abs(min(part.bounds_min.z for part in wood_components)) <= 0.002,
+        f"{asset}.post-grounded",
+    )
 
     wood_material = bpy.data.materials.get(warm_wood_name)
     principled = (
@@ -309,6 +327,7 @@ def audit_double_pole() -> None:
         f"{asset}.wood-principled-shader",
     )
     if principled is not None:
+        albedo, roughness = party_style.role_albedo("timber_dark")
         base_input = principled.inputs.get("Base Color")
         metallic_input = principled.inputs.get("Metallic")
         roughness_input = principled.inputs.get("Roughness")
@@ -318,7 +337,7 @@ def audit_double_pole() -> None:
                 abs(actual - expected) <= 0.000_01
                 for actual, expected in zip(
                     base_input.default_value[:3],
-                    (0.205, 0.058, 0.016),
+                    albedo,
                     strict=True,
                 )
             ),
@@ -333,7 +352,7 @@ def audit_double_pole() -> None:
         )
         check(
             roughness_input is not None
-            and abs(roughness_input.default_value - 0.78) <= 0.000_001,
+            and abs(roughness_input.default_value - roughness) <= 0.000_001,
             f"{asset}.canonical-wood-roughness",
             f"actual={roughness_input.default_value if roughness_input else None}",
         )
@@ -694,6 +713,7 @@ def audit_wooden_hand() -> None:
 
 for audit in (
     audit_stone,
+    audit_enamel_lamp,
     audit_double_pole,
     audit_hazel,
     audit_roof,
