@@ -2,13 +2,21 @@ import 'server-only';
 import { and, desc, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { storage } from '..';
+import { pricePublicationEvent } from '../cache/publicEventScopes';
 import { publicReadCached } from '../cache/publicReadCache';
 import { signalAutomationEventWrite } from '../dueWork';
 import { priceListCsv, priceListFilename } from '../helpers/priceListCsv';
 import { events } from '../schema';
 import { getPublicServicePriceList } from './publicPriceCatalogRepo';
 
-const type = 'pricing.catalog.published';
+const dependencies = ['events:price-list'];
+const publicationId = z.int32().positive();
+const archiveEntry = z.object({ id: publicationId, createdAt: z.date() });
+const archiveSchema = z.array(archiveEntry);
+const downloadSchema = archiveEntry.extend({
+    version: z.int32(),
+    csv: z.string(),
+});
 const aggregateId = 'public-service-price-list';
 const version = 2;
 const snapshotSchema = z.object({
@@ -23,14 +31,33 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit',
 });
 
-function toPriceList(row: typeof events.$inferSelect) {
-    const snapshot = snapshotSchema.parse(row.data);
+function publicationScope() {
+    return and(
+        eq(events.type, pricePublicationEvent),
+        eq(events.aggregateId, aggregateId),
+    );
+}
+
+function download(row: typeof events.$inferSelect) {
+    return {
+        id: row.id,
+        createdAt: row.createdAt,
+        version: row.version,
+        csv: snapshotSchema.parse(row.data).csv,
+    };
+}
+
+function withFilename(row: ReturnType<typeof download>) {
     return {
         id: row.id,
         createdAt: row.createdAt,
         filename: priceListFilename(row),
-        csv: snapshot.csv,
+        csv: row.csv,
     };
+}
+
+function toPriceList(row: typeof events.$inferSelect) {
+    return withFilename(download(row));
 }
 
 export async function publishPublicPriceList() {
@@ -47,9 +74,7 @@ export async function publishPublicPriceList() {
         const [latest] = await tx
             .select()
             .from(events)
-            .where(
-                and(eq(events.type, type), eq(events.aggregateId, aggregateId)),
-            )
+            .where(publicationScope())
             .orderBy(desc(events.id))
             .limit(1);
         if (latest) {
@@ -71,7 +96,7 @@ export async function publishPublicPriceList() {
             tx
                 .insert(events)
                 .values({
-                    type,
+                    type: pricePublicationEvent,
                     aggregateId,
                     version,
                     createdAt: now,
@@ -92,8 +117,7 @@ export async function getPublishedPriceLists(now = new Date()) {
         .from(events)
         .where(
             and(
-                eq(events.type, type),
-                eq(events.aggregateId, aggregateId),
+                publicationScope(),
                 inArray(
                     events.id,
                     index.map((entry) => entry.id),
@@ -111,39 +135,39 @@ export async function getPublishedPriceListArchive(now = new Date()) {
     start.setUTCHours(0, 0, 0, 0);
     const end = new Date(now);
     end.setUTCHours(24, 0, 0, 0);
-    const prices = await publicReadCached(
-        `published-price-list-archive:v2:${start.toISOString()}`,
-        async () => {
-            const db = storage();
-            const scope = and(
-                eq(events.type, type),
-                eq(events.aggregateId, aggregateId),
-            );
-            // Include the list in effect when the window opened, even if
-            // there were no publications for more than 30 days.
-            const preceding = db
-                .select({ id: events.id })
-                .from(events)
-                .where(and(scope, lt(events.createdAt, start)))
-                .orderBy(desc(events.id))
-                .limit(1);
-            return db
-                .select({ id: events.id, createdAt: events.createdAt })
-                .from(events)
-                .where(
-                    and(
-                        scope,
-                        lte(events.createdAt, end),
-                        or(
-                            gte(events.createdAt, start),
-                            inArray(events.id, preceding),
-                        ),
+    const read = async () => {
+        const db = storage();
+        const scope = publicationScope();
+        // Include the list in effect when the window opened, even if
+        // there were no publications for more than 30 days.
+        const preceding = db
+            .select({ id: events.id })
+            .from(events)
+            .where(and(scope, lt(events.createdAt, start)))
+            .orderBy(desc(events.id))
+            .limit(1);
+        return db
+            .select({ id: events.id, createdAt: events.createdAt })
+            .from(events)
+            .where(
+                and(
+                    scope,
+                    lte(events.createdAt, end),
+                    or(
+                        gte(events.createdAt, start),
+                        inArray(events.id, preceding),
                     ),
-                )
-                .orderBy(desc(events.id));
-        },
-        ['events:price-list'],
+                ),
+            )
+            .orderBy(desc(events.id));
+    };
+    const cached = await publicReadCached(
+        `published-price-list-archive:v2:${start.toISOString()}`,
+        read,
+        dependencies,
     );
+    const parsed = archiveSchema.safeParse(cached);
+    const prices = parsed.success ? parsed.data : await read();
 
     // The publisher serializes writes. In descending event ID order the
     // previous row replaced this one, even for matching timestamps.
@@ -158,19 +182,34 @@ export async function getPublishedPriceListArchive(now = new Date()) {
 }
 
 export async function getPublishedPriceList(id?: number) {
-    return publicReadCached(`published-price-list:${id ?? 'latest'}`, async () => {
+    if (id !== undefined && !publicationId.safeParse(id).success) return null;
+
+    const read = async () => {
         const [row] = await storage()
             .select()
             .from(events)
             .where(
                 and(
-                    eq(events.type, type),
-                    eq(events.aggregateId, aggregateId),
+                    publicationScope(),
                     id === undefined ? undefined : eq(events.id, id),
                 ),
             )
             .orderBy(desc(events.id))
             .limit(1);
-        return row ? toPriceList(row) : null;
-    }, ['events:price-list']);
+        return row ? download(row) : null;
+    };
+    // Share only the published bytes and metadata. Build the attachment name
+    // locally and never serve a different event at an immutable URL.
+    const cached = await publicReadCached(
+        `published-price-list:v1:${id ?? 'latest'}`,
+        read,
+        dependencies,
+    );
+    if (cached === null) return null;
+    const parsed = downloadSchema.safeParse(cached);
+    const snapshot =
+        parsed.success && (id === undefined || parsed.data.id === id)
+            ? parsed.data
+            : await read();
+    return snapshot ? withFilename(snapshot) : null;
 }
