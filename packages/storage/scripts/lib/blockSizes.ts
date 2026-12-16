@@ -129,6 +129,7 @@ export const blockVisualHeights = {
     // Model heights from the 2026 garden redesign.
     PaintRoller: 0.19,
     DeadTreeStump: 0.6,
+    CatPillow: 0.25,
     StoneSmall: 0.24,
     StoneMedium: 0.37,
     StoneLarge: 0.69,

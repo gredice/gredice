@@ -1622,3 +1622,122 @@ def build_water_well(frame, rope):
     for obj in (frame, rope):
         vertex_colour(obj.data.materials[0], tint_name=f"WaterWell {'timber' if obj == frame else 'rope'}")
     return triangles
+
+
+# --------------------------------------------------------------- cat pillow
+# Built by party-pass-props.py. The entity gives both meshes its own flat
+# materials, red fabric and cream piping, so neither carries colours. The
+# cat lies 0.387 above the ground here (0.24 at the game's 0.62): just
+# under the top of the pillow, which plumps up round the dent it lies in.
+PILLOW_HALF = (0.695, 0.515)  # With the piping 0.894 x 0.671 in the game: inside 0.9.
+PILLOW_SQUARE = 4.0  # Exponent of the outline: the higher, the squarer.
+PILLOW_SEAM = 0.15  # Height of the seam the piping runs along.
+PILLOW_PLUMP = 0.275  # The filling lifts the top this far above the seam.
+PILLOW_DENT = (0.1, 0.36)  # Depth in the middle, and how far out it reaches.
+PILLOW_PINCH = 0.4  # The share of its thickness the pillow loses at a corner.
+PILLOW_PIPING = 0.024
+PILLOW_SEGMENTS = 40
+PILLOW_TOP = 0.403  # The hitbox is 0.25 high in the game.
+PILLOW_RINGS_OVER = (0.985, 0.95, 0.9, 0.82, 0.72, 0.6, 0.47, 0.34, 0.2, 0.08)
+PILLOW_RINGS_UNDER = (0.985, 0.95, 0.88, 0.75, 0.5)
+# The paw print: (x, y, half width, half height, turn) of the pad and toes.
+# The toes point to -Y, away from the garden camera on a pillow not turned.
+PILLOW_PAW = [
+    (0.0, 0.075, 0.15, 0.108, math.pi),
+    (0.175, -0.05, 0.05, 0.064, math.pi + 0.5), (0.062, -0.145, 0.05, 0.066, math.pi + 0.15),
+    (-0.062, -0.145, 0.05, 0.066, math.pi - 0.15), (-0.175, -0.05, 0.05, 0.064, math.pi - 0.5),
+]
+PILLOW_STITCHES = 28
+PILLOW_STITCH_RING = 0.7  # The quilting seam runs this share of the way out.
+
+
+def pillow_swell(x, y):
+    """How far out (0 in the middle, 1 at the seam) a point lies, and how
+    plump the pillow is there against the same distance out on a side."""
+    a, b = abs(x / PILLOW_HALF[0]), abs(y / PILLOW_HALF[1])
+    out = (a ** PILLOW_SQUARE + b ** PILLOW_SQUARE) ** (1 / PILLOW_SQUARE)
+    if out < 1e-9:
+        return 0.0, 1.0
+    # 1 toward a corner, 0 toward the middle of a side; it only counts
+    # near the seam, so the top stays one smooth dome.
+    corner = 2 * (a / out) ** 2 * (b / out) ** 2
+    out = min(1.0, out)
+    return out, 1 - PILLOW_PINCH * corner * corner * out ** 3
+
+
+def pillow_top(x, y, lift=0.0):
+    out, plump = pillow_swell(x, y)
+    dome = PILLOW_PLUMP * math.sqrt(max(0.0, 1 - out ** 4)) * plump
+    depth, wide = PILLOW_DENT
+    return Vector((x, y, PILLOW_SEAM + dome - depth * math.exp(-((out / wide) ** 2)) + lift))
+
+
+def pillow_under(x, y):
+    out, plump = pillow_swell(x, y)
+    return Vector((x, y, PILLOW_SEAM * (1 - math.sqrt(max(0.0, 1 - out ** 4)) * plump)))
+
+
+def pillow_outline(turn, share=1.0, grow=0.0):
+    cosine, sine = math.cos(turn), math.sin(turn)
+    power = 2.0 / PILLOW_SQUARE
+    return (
+        (PILLOW_HALF[0] * share + grow) * math.copysign(abs(cosine) ** power, cosine),
+        (PILLOW_HALF[1] * share + grow) * math.copysign(abs(sine) ** power, sine),
+    )
+
+
+def build_cat_pillow(cushion, seam):
+    """`cushion` takes the pillow, `seam` everything sewn on in cream: the
+    piping, a ring of quilting stitches and the paw print in the dent."""
+    white = Vector((1.0, 1.0, 1.0))
+    turns = [math.tau * index / PILLOW_SEGMENTS for index in range(PILLOW_SEGMENTS)]
+    fabric = Model()
+    rings = [[Vector((0.0, 0.0, 0.0))]]
+    rings += [[pillow_under(*pillow_outline(turn, share)) for turn in turns] for share in reversed(PILLOW_RINGS_UNDER)]
+    rings.append([Vector((*pillow_outline(turn), PILLOW_SEAM)) for turn in turns])
+    rings += [[pillow_top(*pillow_outline(turn, share)) for turn in turns] for share in PILLOW_RINGS_OVER]
+    rings.append([pillow_top(0.0, 0.0)])
+    fabric.rings(rings, colours=white)
+
+    sewn = Model()
+    twisted(
+        sewn, [Vector((*pillow_outline(turn, grow=0.004), PILLOW_SEAM)) for turn in turns],
+        PILLOW_PIPING, white, segments=6, closed=True,
+    )
+    # Quilting stitches: short dashes round the dent, each lying on the fabric.
+    for index in range(PILLOW_STITCHES):
+        turn = math.tau * (index + 0.5) / PILLOW_STITCHES
+        half = math.tau / PILLOW_STITCHES * 0.3
+        row = []
+        for at in (turn - half, turn, turn + half):
+            row.append([
+                pillow_top(*pillow_outline(at, share), 0.006)
+                for share in (PILLOW_STITCH_RING - 0.013, PILLOW_STITCH_RING + 0.013)
+            ])
+        made = [[sewn.bm.verts.new(point) for point in pair] for pair in row]
+        faces = [sewn.bm.faces.new((a[0], a[1], b[1], b[0])) for a, b in zip(made, made[1:])]
+        sewn.paint(faces, white)
+        face_out(faces, lambda _at: UP)
+    # The paw print: each pad a low cushion of its own.
+    for x, y, wide, high, turn in PILLOW_PAW:
+        cosine, sine = math.cos(turn), math.sin(turn)
+        rim = []
+        for corner in range(12):
+            angle = math.tau * corner / 12
+            # The big pad is broader at its foot than at the toes.
+            u = wide * math.cos(angle) * (1 - (0.2 * math.sin(angle) if wide > 0.1 else 0.0))
+            v = high * math.sin(angle)
+            rim.append(pillow_top(x + u * cosine - v * sine, y + u * sine + v * cosine, 0.005))
+        inner = [pillow_top(mix(x, point.x, 0.6), mix(y, point.y, 0.6), 0.016) for point in rim]
+        bands, _caps, _made = sewn.rings([rim, inner, [pillow_top(x, y, 0.018)]], colours=white)
+        face_out([face for band in bands for face in band], lambda _at: UP)
+
+    low, high = fabric.bounds()
+    sewn_low, sewn_high = sewn.bounds()
+    if high.z > PILLOW_TOP or sewn_high.z > PILLOW_TOP or low.z < -1e-6 or sewn_high.x > 0.726 or sewn_high.y > 0.546:
+        raise RuntimeError(f"CatPillow: {low} to {high}, piping to {sewn_high}")
+    triangles = fabric.commit(cushion) + sewn.commit(seam)
+    for obj in (cushion, seam):
+        for attribute in list(obj.data.color_attributes):
+            obj.data.color_attributes.remove(attribute)
+    return triangles

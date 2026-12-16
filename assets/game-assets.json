@@ -4147,7 +4147,7 @@
             "name": "CatPillow",
             "source": "CatPillow.blend",
             "output": "CatPillow.glb",
-            "version": "b93310c7d89e",
+            "version": "63247a9e589c",
             "preload": "lazy",
             "objects": [
                 "CatPillow_Cushion",

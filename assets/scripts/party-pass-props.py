@@ -288,17 +288,6 @@ def circle_shape(theta):
     return math.cos(theta), math.sin(theta)
 
 
-def squircle_shape(power):
-    def shape(theta):
-        c, s = math.cos(theta), math.sin(theta)
-        return (
-            math.copysign(abs(c) ** (2 / power), c),
-            math.copysign(abs(s) ** (2 / power), s),
-        )
-
-    return shape
-
-
 def add_lathe(
     bm,
     profile,
@@ -736,67 +725,14 @@ def restyle_giftbox():
 
 
 # ---------------------------------------------------------------- cat pillow
-# Half the cushion's length and depth. With the piping (0.026 proud) the
-# pillow is 1.442 x 1.082 here, 0.894 x 0.671 at the game scale of 0.62, so
-# it stays inside the 0.9 x 0.9 a 1x1 prop may use. It was 0.944 long before.
-PILLOW_HALF = (0.695, 0.515)
-PILLOW_FLOOR = 0.012
-PILLOW_SEAM = 0.135
-PILLOW_TOP = 0.355
-
-
-def pillow_profile():
-    """Fraction of the footprint against height, bottom to top."""
-    points = [(0.0, PILLOW_FLOOR), (0.6, PILLOW_FLOOR), (0.82, PILLOW_FLOOR + 0.004)]
-    # Lower bulge up to the seam.
-    for step in range(1, 6):
-        angle = step / 5 * math.pi / 2
-        points.append(
-            (
-                0.82 + math.sin(angle) * 0.18,
-                PILLOW_FLOOR + 0.004 + (1 - math.cos(angle)) * (PILLOW_SEAM - PILLOW_FLOOR - 0.004),
-            )
-        )
-    # Upper roll from the seam onto a soft dome.
-    for step in range(1, 7):
-        angle = step / 6 * math.pi / 2
-        points.append(
-            (
-                0.78 + math.cos(angle) * 0.22,
-                PILLOW_SEAM + math.sin(angle) * 0.15,
-            )
-        )
-    for fraction in (0.6, 0.4, 0.2):
-        dome = 1 - (fraction / 0.78) ** 2
-        points.append((fraction, PILLOW_SEAM + 0.15 + dome * (PILLOW_TOP - PILLOW_SEAM - 0.15)))
-    points.append((0.0, PILLOW_TOP))
-    return points
-
-
 def restyle_cat_pillow():
+    import redesign_round2
+
     paint("CatPillow_Fabric_Red", "pillow_red", double_sided=True)
     paint("CatPillow_Seam_DarkRed", "cream", double_sided=True)
-    shape = squircle_shape(4)
-    cushion = bpy.data.objects["CatPillow_Cushion"]
-    bm = bmesh.new()
-    faces = add_lathe(bm, pillow_profile(), 44, scale=PILLOW_HALF, shape=shape)
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    assign(faces)
-    write_mesh(cushion, bm)
-
-    seam = bpy.data.objects["CatPillow_Seam"]
-    bm = bmesh.new()
-    faces = add_torus(
-        bm,
-        (0.0, 0.0, PILLOW_SEAM),
-        (PILLOW_HALF[0] + 0.002, PILLOW_HALF[1] + 0.002),
-        0.024,
-        segments=44,
-        minor_segments=8,
-        shape=shape,
+    redesign_round2.build_cat_pillow(
+        bpy.data.objects["CatPillow_Cushion"], bpy.data.objects["CatPillow_Seam"]
     )
-    assign(faces)
-    write_mesh(seam, bm, weighted=False)
 
 
 # ---------------------------------------------------------------- summer hat
