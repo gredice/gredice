@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
+import { liveEventCatalog } from '@gredice/js/liveActivity';
 import type { ActivityDelivery } from './activityDelivery';
-import { liveEventCatalog } from './eventCatalog';
 
 export const HOUR_MS = 60 * 60 * 1000;
 export const LIVE_WINDOW_HOURS = 3;

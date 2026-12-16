@@ -307,7 +307,56 @@ markers are removed together. Investigate `bounded: true` and repeat the
 authenticated run if cleanup falls behind. Neither retention nor flushing
 touches the transactional `events` table in Azure mode.
 
-**Domain activity.** The hourly `live-checkpoint` schedule calls
+### Domain publication
+
+Migration `0101_live_domain_outbox` records a marker in the business transaction
+for inserts, deletes and changes to type, ID or creation time touching the 50
+domain types. It seeds the initial projection and schedules future timestamps.
+The trigger covers old deployments, direct bulk writes and account cleanup. No
+event data or business identifiers enter the queue. Change the SQL allowlist
+and shared catalog together. PostgreSQL owns business history.
+
+New storage writers signal the existing API minute dispatcher after commit.
+The UTC hourly recovery preflight checks the earliest pending marker, covering
+old writers and missing hints. An idle healthy minute only checks Redis.
+Missing Redis follows dispatcher fail-open recovery. A due batch selects up
+to 4,096 visible markers before ranking the entire three-hour window by time
+and ID, newest 96 per category. Deletion or correction can reveal older rows.
+A transaction advisory lock orders snapshot versions from the outbox sequence.
+It is released before HTTP. Only markers selected by ID are acknowledged after
+the exact successful receipt, even if an earlier insert commits late.
+
+The API signs the public projection for `POST /api/live/domain`. Status checks
+the production host, HMAC, age, allowed fields, types and bounds. The checkpoint
+identity replaces one `domain/published` row in LiveDomainActivity under ETag.
+Older versions cannot overwrite it. A timeout, collision or lost ACK leaves
+work for another minute. Retry uses a fresh version and current projection.
+A complete empty row is valid. Readers discard expired events even when no
+changes arrive for hours. The old hourly writer only touches numeric keys.
+
+1. Check the production migration journal ends at 0100. Review only the
+   additive 0101 migration and deploy via the normal API production build.
+   Configure the same independent 32-byte random hex `STATUS_DOMAIN_SECRET`
+   on API and Status as production-only sensitive variables. Keep the Status
+   reader hourly, with its limited SQL credential intact.
+2. Confirm publication and queue drain. Sign the body `parity:<unix-ms>`
+   with the same domain signature within 30 seconds. Send it as a POST to
+   the same route with the hex signature in `x-status-domain`. This shadow
+   check compares Azure via the reader to the legacy query at the identical
+   cutoff. Require `matched: true` and check fresh events and backlog again.
+3. Set `STATUS_DOMAIN_READ=published` on Status and redeploy. Verify both
+   public paths and the active deployment. This disables SQL parity and
+   checkpoint work. Retire the schedule and production read URL after parity.
+   Preserve the old deployment for rollback. Never reset the sequence, rows
+   or Redis keys. During publisher downtime the last projection ages out.
+4. To roll back, restore the last hourly Status deployment with its limited
+   URL and schedule. Verify a fresh numeric checkpoint. The API can keep
+   publishing independently. If also reverting API, leave the trigger in
+   place and monitor queue growth until dispatch resumes. Repeat parity
+   before switching back. No operation here changes system ingestion,
+   legacy cleanup policy, or availability probes.
+
+**Legacy domain checkpoint.** The hourly `live-checkpoint` schedule calls
 `GET /api/live/checkpoint` at minute zero, alongside existing API maintenance.
 All live jobs require the `CRON_SECRET` bearer token. A claim for the UTC
 hour precedes any SQL. A healthy hour performs **one read of PostgreSQL**

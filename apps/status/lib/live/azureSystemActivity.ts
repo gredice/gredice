@@ -2,12 +2,12 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import type { TableClient, TransactionAction } from '@azure/data-tables';
+import { liveEventCatalog } from '@gredice/js/liveActivity';
 import {
     type ActivityDelivery,
     decodeActivityDelivery,
     FLUSH_BATCH_SIZE,
 } from './activityDelivery';
-import { liveEventCatalog } from './eventCatalog';
 import { getRow, rowRange, statusIs, transact } from './liveTables';
 import {
     HOUR_MS,

@@ -651,6 +651,43 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
     assert.ok(roles.includes('checkpoint') && roles.includes('writer'));
     for await (const row of tables.domain.listEntities())
         assert.doesNotMatch(JSON.stringify(row), /987654321|private|fixture/);
+    const { POST: receive } = await import('../app/api/live/domain/route');
+    const { domainPulse, domainSignature } = await import(
+        '@gredice/js/liveActivity'
+    );
+    const { queryDomainEvents } = await import(
+        '../lib/live/getLiveActivitySnapshot'
+    );
+    const cutoff = Date.now();
+    const events = (await queryDomainEvents(new Date(cutoff))).map(domainPulse);
+    process.env.VERCEL_ENV = 'production';
+    process.env.STATUS_DOMAIN_SECRET = 'fixture';
+    const send = (body: string) =>
+        receive(
+            new Request('https://status.gredice.com/api/live/domain', {
+                method: 'POST',
+                body,
+                headers: {
+                    host: 'status.gredice.com',
+                    'content-length': String(body.length),
+                    'x-status-domain': domainSignature('fixture', body),
+                },
+            }),
+        );
+    const payload = JSON.stringify({ version: '1', cutoff, events });
+    assert.equal(await (await send(payload)).text(), '1');
+    assert.deepEqual(await (await send(`parity:${Date.now()}`)).json(), {
+        matched: true,
+        cutoff,
+        count: 1,
+    });
+    process.env.STATUS_DOMAIN_READ = 'published';
+    const after = acquisitions;
+    assert.equal((await poll()).sourceTotals.gredice, 1);
+    assert.equal((await (await checkpoint(cron)).json()).status, 'disabled');
+    assert.equal((await send(`parity:${Date.now()}`)).status, 404);
+    assert.equal(acquisitions, after);
+    delete process.env.STATUS_DOMAIN_READ;
     redisOffline = false;
     process.env.GREDICE_LIVE_STORAGE = 'verify';
     assert.equal((await github('private-rollback')).status, 202);
@@ -660,4 +697,52 @@ test('signed routes migrate pending Redis deliveries and isolate the single doma
             .rowCount,
         3,
     );
+});
+
+test('versioned domain row survives lost ACKs, concurrent writers, hourly rollback and idle expiration', async (t) => {
+    const { domain } = await emulator(t);
+    const { publishDomain, readPublication, parsePublication } = await import(
+        '../lib/live/azureDomainActivity'
+    );
+    const cutoff = Date.now();
+    const events = [
+        {
+            id: 'abcdefgh1234',
+            type: 'garden.create',
+            occurredAt: new Date(cutoff).toISOString(),
+            lane: 2,
+            intensity: 1,
+        },
+    ];
+    const initial = parsePublication(
+        JSON.stringify({ version: '1', cutoff, events }),
+        cutoff,
+    );
+    assert.equal(await publishDomain(domain, initial), true);
+    assert.equal(await publishDomain(domain, initial), true);
+    assert.equal(
+        await publishDomain(domain, { ...initial, events: [] }),
+        false,
+    );
+    await checkpointDomain(domain, async () => [], cutoff);
+    assert.deepEqual(await readAzureDomain(domain, cutoff), []);
+    const previous = { ...process.env };
+    t.after(() => {
+        process.env = previous;
+    });
+    process.env.STATUS_DOMAIN_READ = 'published';
+    assert.equal((await readAzureDomain(domain, cutoff)).length, 1);
+    assert.deepEqual(
+        await readAzureDomain(domain, cutoff + 3 * HOUR_MS + 1),
+        [],
+    );
+    const newest = { ...initial, version: '10', events: [] };
+    await Promise.allSettled([
+        publishDomain(domain, { ...initial, version: '9' }),
+        publishDomain(domain, newest),
+    ]);
+    assert.equal(await publishDomain(domain, newest), true);
+    assert.equal(await publishDomain(domain, initial), false);
+    await checkpointDomain(domain, async () => [], cutoff + 6 * HOUR_MS);
+    assert.deepEqual(await readPublication(domain), newest);
 });

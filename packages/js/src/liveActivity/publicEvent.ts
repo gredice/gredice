@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
+import type {
+    LiveActivityEvent,
+    LiveActivitySource,
+} from '../liveActivityTypes';
 import { liveEventCatalog } from './eventCatalog';
-import type { LiveActivityEvent, LiveActivitySource } from './types';
 
 export type LiveEventRow = {
     id: string;

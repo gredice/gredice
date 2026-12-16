@@ -11,6 +11,7 @@
 
 import { sql } from 'drizzle-orm';
 import {
+    bigserial,
     index,
     integer,
     jsonb,
@@ -45,4 +46,16 @@ export const events = pgTable(
                 sql`${table.type} in ('raisedBed.aiAnalysis', 'raisedBedField.aiAnalysis')`,
             ),
     ],
+);
+
+// Append-only invalidations. Only the publisher removes acknowledged rows.
+export const liveDomainOutbox = pgTable(
+    'live_domain_outbox',
+    {
+        id: bigserial('id', { mode: 'bigint' }).primaryKey(),
+        dueAt: timestamp('due_at', { withTimezone: true })
+            .notNull()
+            .defaultNow(),
+    },
+    (table) => [index('live_domain_outbox_due_idx').on(table.dueAt)],
 );

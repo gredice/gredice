@@ -3,6 +3,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { TableClient, TransactionAction } from '@azure/data-tables';
+import { liveEventCatalog, toPublicEvent } from '@gredice/js/liveActivity';
 import { configuredActivityBuffer } from './activityBuffer';
 import { FLUSH_BATCH_SIZE } from './activityDelivery';
 import { readDomainCheckpoint } from './azureDomainActivity';
@@ -16,10 +17,8 @@ import {
     replayMs,
 } from './azureSystemActivity';
 import { createLiveActivityPool } from './createLiveActivityPool';
-import { liveEventCatalog } from './eventCatalog';
 import { queryDomainEvents } from './getLiveActivitySnapshot';
 import { liveTables, rowRange, transact } from './liveTables';
-import { toPublicEvent } from './publicEvent';
 import { HOUR_MS, systemActivityId } from './recentSystemActivity';
 
 const maxMarkers = 100_000;

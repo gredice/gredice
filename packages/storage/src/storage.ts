@@ -21,9 +21,9 @@ import { publicWriteFence } from './cache/publicReadCache';
 import { standaloneUserUpdate } from './cache/publicUserScopes';
 import {
     fencedPublicMutation,
-    publicMutationTables,
+    mutationEffects,
 } from './cache/publicWriteFence';
-import { withDueWorkCommitSignals } from './dueWork';
+import { signalDueWork, withDueWorkCommitSignals } from './dueWork';
 import { neonPoolErrorDetails } from './neonPoolError';
 import * as schema from './schema';
 
@@ -232,11 +232,22 @@ function installDueWorkTransactionSignals(
         const prepare = session.prepareQuery.bind(session);
         session.prepareQuery = (...args) => {
             const prepared = prepare(...args);
-            const tables = publicMutationTables(
+            const { tables, signalDomain } = mutationEffects(
                 args[0].sql,
                 args[5],
                 args[0].params,
             );
+            // Also covers bulk writes and corrections outside createEvent.
+            // Inside a transaction the hint is buffered until COMMIT. Standalone
+            // writes with no cache scopes resolve after PostgreSQL autocommit.
+            if (signalDomain) {
+                const execute = prepared.execute.bind(prepared);
+                prepared.execute = async (...params) => {
+                    const value = await execute(...params);
+                    await signalDueWork('live-domain');
+                    return value;
+                };
+            }
             if (tables.length) {
                 const execute = prepared.execute.bind(prepared);
                 prepared.execute = (...params) => {

@@ -1,13 +1,18 @@
 import 'server-only';
 
 import type { TableClient } from '@azure/data-tables';
-import { liveEventCatalog } from './eventCatalog';
+import {
+    type DomainPublication,
+    domainCategoryLimit,
+    domainPulse,
+    type LiveEventRow,
+    liveEventCatalog,
+} from '@gredice/js/liveActivity';
 import { getRow, rowRange, statusIs, transact } from './liveTables';
-import { type LiveEventRow, toPublicEvent } from './publicEvent';
 import { HOUR_MS, LIVE_WINDOW_HOURS } from './recentSystemActivity';
 import type { LiveActivityEvent } from './types';
 
-export const EVENTS_PER_CATEGORY = 96;
+export const EVENTS_PER_CATEGORY = domainCategoryLimit;
 const partitionKey = 'domain';
 const key = (hour: number) => String(hour).padStart(10, '0');
 const maxPages = 5; // garden, care, journey, community and exchange
@@ -63,39 +68,14 @@ export async function checkpointDomain(
     let published = 0;
     if (lease.status === 'claimed') {
         const rows = await query(new Date(now));
-        const events = rows.map((row) => {
-            const event = toPublicEvent(row);
-            if (event?.source !== 'gredice')
-                throw new Error('Invalid domain event.');
-            return {
-                id: event.id,
-                type: row.type,
-                occurredAt: event.occurredAt,
-                lane: event.lane,
-                intensity: event.intensity,
-            };
-        });
-        // Split string properties, not entities. One replace publishes the
-        // complete snapshot, including an authoritative empty window.
-        const pages = Math.ceil(events.length / EVENTS_PER_CATEGORY);
-        if (pages > maxPages) throw new Error('Oversized domain checkpoint.');
-        const data: Record<string, string> = {};
-        for (let i = 0; i < pages; i++) {
-            data[`page${i}`] = JSON.stringify(
-                events.slice(
-                    i * EVENTS_PER_CATEGORY,
-                    (i + 1) * EVENTS_PER_CATEGORY,
-                ),
-            );
-        }
+        const events = rows.map(domainPulse);
         await table.updateEntity(
             {
                 partitionKey,
                 rowKey,
                 complete: true,
                 cutoff: String(now),
-                pages,
-                ...data,
+                ...encodePages(events),
             },
             'Replace',
             { etag: lease.etag, abortSignal: signal },
@@ -163,7 +143,11 @@ function decodeEvent(value: unknown): LiveActivityEvent {
 }
 
 export async function readAzureDomain(table: TableClient, now: number) {
-    return (await readDomainCheckpoint(table, now)).events.filter((event) => {
+    const snapshot =
+        process.env.STATUS_DOMAIN_READ === 'published'
+            ? await readPublication(table)
+            : await readDomainCheckpoint(table, now);
+    return snapshot.events.filter((event) => {
         const time = Date.parse(event.occurredAt);
         return time >= now - LIVE_WINDOW_HOURS * HOUR_MS && time <= now;
     });
@@ -180,9 +164,17 @@ export async function readDomainCheckpoint(table: TableClient, now: number) {
         AbortSignal.timeout(6000),
     );
     const row = rows.findLast((row) => row.complete === true);
+    if (!row || !/^\d{10}$/.test(row.rowKey))
+        throw new Error('No current domain snapshot.');
+    return {
+        events: decodePages(row),
+        hour: Number(row.rowKey),
+        cutoff: Number(row.cutoff),
+    };
+}
+
+function decodePages(row: Record<string, unknown>) {
     if (
-        !row ||
-        !/^\d{10}$/.test(row.rowKey) ||
         typeof row.pages !== 'number' ||
         !Number.isInteger(row.pages) ||
         row.pages < 0 ||
@@ -200,5 +192,126 @@ export async function readDomainCheckpoint(table: TableClient, now: number) {
             events.push(decodeEvent(value));
         }
     }
-    return { events, hour: Number(row.rowKey), cutoff: Number(row.cutoff) };
+    return events;
+}
+
+function encodePages(events: DomainPublication['events']) {
+    // Split string properties, not entities. One replace publishes the
+    // complete snapshot, including an authoritative empty window.
+    const pages = Math.ceil(events.length / EVENTS_PER_CATEGORY);
+    if (pages > maxPages) throw new Error('Oversized domain checkpoint.');
+    const data: Record<string, string> = {};
+    for (let i = 0; i < pages; i++) {
+        data[`page${i}`] = JSON.stringify(
+            events.slice(
+                i * EVENTS_PER_CATEGORY,
+                (i + 1) * EVENTS_PER_CATEGORY,
+            ),
+        );
+    }
+    return { pages, ...data };
+}
+
+// A nonnumeric key is outside both the legacy query and its retention range.
+const currentKey = 'published';
+function validVersion(value: unknown): value is string {
+    return typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value);
+}
+
+export async function readPublication(table: TableClient) {
+    const row = await getRow(
+        table,
+        partitionKey,
+        currentKey,
+        AbortSignal.timeout(6000),
+    );
+    if (
+        !row ||
+        !validVersion(row.version) ||
+        !Number.isSafeInteger(Number(row.cutoff))
+    )
+        throw new Error('Missing publication.');
+    return {
+        version: row.version,
+        cutoff: Number(row.cutoff),
+        events: decodePages(row),
+    };
+}
+
+export function parsePublication(body: string, now: number): DomainPublication {
+    const value: unknown = JSON.parse(body);
+    if (
+        !value ||
+        typeof value !== 'object' ||
+        Object.keys(value).length !== 3 ||
+        !('version' in value) ||
+        !validVersion(value.version) ||
+        !('cutoff' in value) ||
+        typeof value.cutoff !== 'number' ||
+        !Number.isSafeInteger(value.cutoff) ||
+        value.cutoff > now + 15000 ||
+        value.cutoff < now - 90000 ||
+        !('events' in value) ||
+        !Array.isArray(value.events) ||
+        value.events.length > maxPages * EVENTS_PER_CATEGORY
+    )
+        throw new Error('Invalid publication.');
+    const { cutoff, version } = value;
+    const counts = new Map<string, number>();
+    const ids = new Set<string>();
+    const events = value.events.map((raw: unknown) => {
+        const event = decodeEvent(raw);
+        const time = Date.parse(event.occurredAt);
+        const count = (counts.get(event.category) ?? 0) + 1;
+        if (
+            !raw ||
+            typeof raw !== 'object' ||
+            Object.keys(raw).length !== 5 ||
+            !('type' in raw) ||
+            typeof raw.type !== 'string' ||
+            time > cutoff ||
+            time < cutoff - LIVE_WINDOW_HOURS * HOUR_MS ||
+            ids.has(event.id) ||
+            count > EVENTS_PER_CATEGORY
+        )
+            throw new Error('Invalid pulse.');
+        counts.set(event.category, count);
+        ids.add(event.id);
+        const { id, occurredAt, lane, intensity } = event;
+        return { id, type: raw.type, occurredAt, lane, intensity };
+    });
+    return { version, cutoff, events };
+}
+
+export async function publishDomain(
+    table: TableClient,
+    publication: DomainPublication,
+) {
+    const signal = AbortSignal.timeout(10000);
+    const { version, cutoff, events } = publication;
+    const entity = {
+        partitionKey,
+        rowKey: currentKey,
+        version,
+        cutoff: String(cutoff),
+        ...encodePages(events),
+    };
+    const row = await getRow(table, partitionKey, currentKey, signal);
+    if (!row) {
+        await table.createEntity(entity, { abortSignal: signal });
+        return true;
+    }
+    if (!row.etag || !validVersion(row.version))
+        throw new Error('Invalid domain version.');
+    if (BigInt(row.version) >= BigInt(version)) {
+        return (
+            row.version === version &&
+            Object.entries(entity).every(([key, value]) => row[key] === value)
+        );
+    }
+    await table.updateEntity(entity, 'Replace', {
+        etag: row.etag,
+        abortSignal: signal,
+    });
+    return true;
 }
