@@ -113,6 +113,7 @@ export * from './repositories/invoicesRepo';
 export * from './repositories/knowledgeInboxRepo';
 export * from './repositories/knowledgePersonalViewsRepo';
 export * from './repositories/knowledgeRepo';
+export * from './repositories/liveDomainRepo';
 export * from './repositories/newsletterRepo';
 export * from './repositories/notificationSettingsRepo';
 export * from './repositories/notificationsRepo';

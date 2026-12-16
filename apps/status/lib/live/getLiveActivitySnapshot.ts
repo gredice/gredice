@@ -1,18 +1,11 @@
 import 'server-only';
 
+import { toPublicEvent } from '@gredice/js/liveActivity';
 import { unstable_cache } from 'next/cache';
-import type pg from 'pg';
 import { configuredActivityBuffer } from './activityBuffer';
-import { EVENTS_PER_CATEGORY, readAzureDomain } from './azureDomainActivity';
+import { readAzureDomain } from './azureDomainActivity';
 import { readAzureSystem } from './azureSystemActivity';
-import {
-    createLiveActivityPool,
-    recordLiveDatabaseAttempt,
-} from './createLiveActivityPool';
-import { domainLiveEventTypeEntries } from './eventCatalog';
-import { liveStorage } from './liveStorage';
 import { liveTables } from './liveTables';
-import { type LiveEventRow, toPublicEvent } from './publicEvent';
 import {
     HOUR_MS,
     LIVE_WINDOW_HOURS,
@@ -27,22 +20,6 @@ import {
 } from './types';
 
 const CACHE_SECONDS = 30;
-
-type DomainEventRow = {
-    id: number;
-    type: string;
-    created_at: Date;
-};
-
-type SystemEventRow = {
-    id: string;
-    source: string;
-    type: string;
-    occurred_at: Date;
-    event_count: number;
-};
-
-let pool: pg.Pool | undefined;
 
 function emptyCategoryTotals(): Record<LiveActivityCategory, number> {
     return {
@@ -77,73 +54,6 @@ function unavailableSnapshot(): LiveActivitySnapshot {
     };
 }
 
-function getPool() {
-    const connectionString = process.env.GREDICE_LIVE_DATABASE_URL?.trim();
-    if (!connectionString) {
-        return null;
-    }
-
-    pool ??= createLiveActivityPool(connectionString, 'read');
-
-    return pool;
-}
-
-export async function queryDomainEvents(
-    cutoff = new Date(),
-): Promise<LiveEventRow[]> {
-    const database = getPool();
-    if (!database) throw new Error('Missing live domain reader.');
-    const sourceTypes = domainLiveEventTypeEntries.map((entry) => entry.type);
-    const sourceCategories = domainLiveEventTypeEntries.map(
-        (entry) => entry.category,
-    );
-    recordLiveDatabaseAttempt('domain');
-    const result = await database.query<DomainEventRow>(
-        `
-            with typed_events(type, category) as (
-                select * from unnest($2::text[], $3::text[])
-            ),
-            ranked_events as (
-                select
-                    events.id,
-                    events.type,
-                    events.created_at,
-                    row_number() over (
-                        partition by typed_events.category
-                        order by events.created_at desc, events.id desc
-                    ) as category_rank
-                from events
-                inner join typed_events on typed_events.type = events.type
-                where events.created_at >= $5::timestamptz - ($1 * interval '1 hour')
-                    and events.created_at <= $5::timestamptz
-            )
-            select id, type, created_at
-            from ranked_events
-            where category_rank <= $4
-            order by created_at asc, id asc
-        `,
-        [
-            LIVE_WINDOW_HOURS,
-            sourceTypes,
-            sourceCategories,
-            EVENTS_PER_CATEGORY,
-            cutoff,
-        ],
-    );
-
-    return result.rows.map((row) => ({
-        id: String(row.id),
-        source: 'gredice',
-        type: row.type,
-        occurredAt: row.created_at,
-        eventCount: 1,
-    }));
-}
-
-function isSystemSource(source: string): source is 'vercel' | 'github' {
-    return source === 'vercel' || source === 'github';
-}
-
 function configuredSystemSources(): Array<'vercel' | 'github'> {
     const sources: Array<'vercel' | 'github'> = [];
 
@@ -158,78 +68,11 @@ function configuredSystemSources(): Array<'vercel' | 'github'> {
     return sources;
 }
 
-async function querySystemEvents(database: pg.Pool): Promise<LiveEventRow[]> {
-    recordLiveDatabaseAttempt('system');
-    const result = await database.query<SystemEventRow>(
-        `
-            select id, source, type, occurred_at, event_count
-            from (
-                select id, source, type, occurred_at, event_count
-                from status_live_events
-                where occurred_at >= now() - ($1 * interval '1 hour')
-                    and occurred_at <= now()
-                order by occurred_at desc, id desc
-                limit $2
-            ) as recent_system_events
-            order by occurred_at asc, id asc
-        `,
-        [LIVE_WINDOW_HOURS, SYSTEM_EVENT_LIMIT],
-    );
-
-    return result.rows.flatMap((row) =>
-        isSystemSource(row.source)
-            ? [
-                  {
-                      id: row.id,
-                      source: row.source,
-                      type: row.type,
-                      occurredAt: row.occurred_at,
-                      eventCount: row.event_count,
-                  },
-              ]
-            : [],
-    );
-}
-
 function reportSourceFailure(source: LiveActivitySource, reason: unknown) {
     console.warn('Unable to load one live activity source.', {
         errorName: reason instanceof Error ? reason.name : 'UnknownError',
         source,
     });
-}
-
-async function queryLiveActivitySnapshot(): Promise<LiveActivitySnapshot> {
-    const database = getPool();
-    if (!database) {
-        return unavailableSnapshot();
-    }
-
-    const [domainResult, systemResult] = await Promise.allSettled([
-        queryDomainEvents(),
-        querySystemEvents(database),
-    ]);
-    const connectedSources: LiveActivitySource[] = [];
-    const rows: LiveEventRow[] = [];
-
-    if (domainResult.status === 'fulfilled') {
-        connectedSources.push('gredice');
-        rows.push(...domainResult.value);
-    } else {
-        reportSourceFailure('gredice', domainResult.reason);
-    }
-
-    if (systemResult.status === 'fulfilled') {
-        connectedSources.push(...configuredSystemSources());
-        rows.push(...systemResult.value);
-    } else {
-        reportSourceFailure('vercel', systemResult.reason);
-        reportSourceFailure('github', systemResult.reason);
-    }
-
-    const events = rows
-        .map(toPublicEvent)
-        .filter((event): event is LiveActivityEvent => event !== null);
-    return buildSnapshot(connectedSources, events);
 }
 
 function buildSnapshot(
@@ -266,16 +109,6 @@ function buildSnapshot(
         sourceTotals,
         connectedSources,
     };
-}
-
-// Key by UTC hour so the maintenance job and the public feed share one
-// PostgreSQL read even when the most recent request arrived late in the hour.
-export function getActivityCheckpoint(hour = Math.floor(Date.now() / HOUR_MS)) {
-    return unstable_cache(
-        queryLiveActivitySnapshot,
-        ['status-live-checkpoint-v1', String(hour)],
-        { revalidate: 3600 },
-    )();
 }
 
 export function mergeRecentActivity(
@@ -351,14 +184,14 @@ const getAzureCheckpoint = unstable_cache(
         } else reportSourceFailure('vercel', pulses.reason);
         return buildSnapshot(sources, events);
     },
-    ['status-live-azure-v1'],
+    ['status-live-azure-v1', 'published'],
     { revalidate: CACHE_SECONDS },
 );
 
-async function getBufferedSnapshot(azure: boolean) {
+export async function getLiveActivitySnapshot() {
     const now = Date.now();
     const [checkpoint, recent] = await Promise.allSettled([
-        azure ? getAzureCheckpoint() : getActivityCheckpoint(),
+        getAzureCheckpoint(),
         getRecentActivity(),
     ]);
     if (checkpoint.status === 'rejected')
@@ -373,21 +206,4 @@ async function getBufferedSnapshot(azure: boolean) {
         recent.status === 'fulfilled' ? configuredSystemSources() : [],
         now,
     );
-}
-
-const getCachedLiveActivitySnapshot = unstable_cache(
-    queryLiveActivitySnapshot,
-    ['status-live-activity-v4'],
-    { revalidate: CACHE_SECONDS },
-);
-
-export async function getLiveActivitySnapshot() {
-    try {
-        const storage = liveStorage();
-        return storage.buffered
-            ? getBufferedSnapshot(storage.readAzure)
-            : getCachedLiveActivitySnapshot();
-    } catch {
-        return unavailableSnapshot();
-    }
 }

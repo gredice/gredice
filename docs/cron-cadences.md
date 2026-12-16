@@ -21,15 +21,15 @@ once, so existing durable claims, idempotency, provider-submission fences, batch
 limits and recovery scans remain required. The minute dispatcher can take up to
 two minutes to discover newly eligible work, before worker processing time.
 
-Status checkpoints its activity buffer and runs retention at minute zero. Between
-checkpoints, its five-minute pressure check reads Redis and drains the buffer
-early only when needed. See [Status buffering](../apps/status/README.md#buffered-ingestion-and-rollout).
+Status flushes its system activity buffer and runs retention at minute zero.
+Domain activity arrives through the API dispatcher. Between flushes,
+the five-minute pressure check reads Redis and drains the buffer early only
+when needed. See [Status buffering](../apps/status/README.md#buffered-ingestion).
 
 The [farm weather cron](weather-history.md) shares minute zero and the
 public farm projection with the current weather and alert endpoints.
 Weather history has a separate, opt-in Azure cutover. Farm snow changes and
-notification state stay in PostgreSQL. See [live database attribution](../apps/status/README.md#live-database-attribution)
-to distinguish actual Status database attempts from idle pressure checks.
+notification state stay in PostgreSQL.
 
 New production schedules start active; new Preview schedules start inactive.
 Keep previews inactive unless explicitly testing their isolated environment.
@@ -96,6 +96,7 @@ Redis stores only a job generation, due timestamp and recovery timestamp.
 
 | Worker | Signal / next due time | Normal delay / recovery |
 | --- | --- | --- |
+| Status domain activity | Committed marker or future release in `live_domain_outbox` | Production API dispatches within a minute when configured. Hourly recovery checks pending work for legacy writes and missed hints. |
 | Automations | Definition edits, committed new runs and retries; remaining runnable event backlog and stale run locks | Eligible events/runs within one minute plus the existing bounded processing time. Calendar schedule discovery and missed signals recover each UTC hour. |
 | Order-confirmation email | Paid-cart outbox commit, safe retry and provider-reconciliation transitions | Within one minute after enqueue/retry eligibility. Claim expiry and uncertain-provider reconciliation remain scheduled; uncertainty never causes a resend. |
 | Checkout notification | Durable operation/delivery outbox commit and safe retry | Within one minute after eligibility; existing claims, recipient ordering, idempotency and uncertain-send fences apply. |
@@ -153,7 +154,7 @@ for 200 and `https://app.gredice.com/admin` for an unauthenticated 401.
 These requests and customer traffic can wake the database. Keep equivalent
 outage and authentication coverage when evaluating lighter endpoints.
 The [status runbook](../apps/status/README.md#availability-rollout) describes
-Azure history, the 45-minute freshness limit, independent alerts and rollback.
+Azure history, the 45-minute freshness limit and independent alerts.
 
 After merge, verify the exact production deployment SHA and deployed schedule
 configuration and shared producer credentials without logging their values.

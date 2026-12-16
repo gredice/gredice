@@ -18,7 +18,9 @@ import {
 import {
     getModelLodRadius,
     getProceduralModelLod,
+    type ModelDetailScales,
     type ModelLodLevel,
+    modelDetailScaleFor,
     modelOverviewThreshold,
     projectedModelDiameter,
     selectModelLod,
@@ -182,7 +184,7 @@ export function trackModelLodGroup(
     let dirty = true;
     let lastFrame: CameraFrame | undefined;
     let lastVersion = -1;
-    let lastScale = -1;
+    let lastScale: ModelDetailScales | number = -1;
     let timeSinceMeasure = 0;
     let activeFade = false;
     let hadDebugMaterials = false;
@@ -343,7 +345,7 @@ export function trackModelLodGroup(
     function update(
         frame: CameraFrame,
         delta: number,
-        detailScale: number,
+        detailScale: ModelDetailScales | number,
         debugMaterials?: ModelLodDebugMaterials,
         updatedMatrices = new Set<Object3D>(),
         pass?: ModelLodPass,
@@ -396,7 +398,13 @@ export function trackModelLodGroup(
             // An in-flight fade may reverse with an actor or a zoom gesture.
             // Only its two existing draws need a projection during motion.
             if (shouldMeasure || (pass?.advancing ? part.fade : dirty))
-                measure(mesh, part, frame, detailScale, updatedMatrices);
+                measure(
+                    mesh,
+                    part,
+                    frame,
+                    modelDetailScaleFor(part.source, detailScale),
+                    updatedMatrices,
+                );
             const levels = part.levels;
             if (!levels) continue;
             if (part.fade) {

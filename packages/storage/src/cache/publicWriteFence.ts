@@ -1,3 +1,4 @@
+import { domainLiveEventTypeEntries } from '@gredice/js/liveActivity';
 import { sql } from 'drizzle-orm';
 import type { storage } from '../storage';
 import { publicEventScopes } from './publicEventScopes';
@@ -34,7 +35,19 @@ function insertedEventTypes(statement: string, params: unknown[]) {
     return types.length ? types : null;
 }
 
+const publicDomainTypes = new Set(
+    domainLiveEventTypeEntries.map((entry) => entry.type),
+);
+
 export function publicMutationTables(
+    sql: string,
+    metadata?: { type: string; tables: string[] },
+    params: unknown[] = [],
+) {
+    return mutationEffects(sql, metadata, params).tables;
+}
+
+export function mutationEffects(
     sql: string,
     metadata?: { type: string; tables: string[] },
     params: unknown[] = [],
@@ -46,14 +59,16 @@ export function publicMutationTables(
     // data-changing CTEs have no outer mutation metadata, so cover them too.
     const statement = sql.replace(/\/\*[\s\S]*?\*\/|--[^\r\n]*/g, ' ');
     if (/(?:^|;)\s*(?:truncate|alter\s+table|drop\s+table)\b/i.test(statement))
-        return [...trackedPublicTables];
+        return { tables: [...trackedPublicTables], signalDomain: false };
     const writes =
         /\b(?:insert\s+into|update|delete\s+from|merge\s+into)\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?([a-z_][a-z_0-9]*)"?/gi;
     for (const match of statement.matchAll(writes)) targets.add(match[1]);
+    let signalDomain = false;
     if (targets.has('events')) {
-        for (const scope of publicEventScopes(
-            insertedEventTypes(statement, params),
-        )) {
+        const types = insertedEventTypes(statement, params);
+        signalDomain =
+            !types || types.some((type) => publicDomainTypes.has(type));
+        for (const scope of publicEventScopes(types)) {
             targets.add(scope);
         }
     }
@@ -65,7 +80,10 @@ export function publicMutationTables(
         }
         if (targets.has('users')) targets.add('garden_likes');
     }
-    return [...targets].filter((table) => trackedPublicTables.has(table));
+    return {
+        tables: [...targets].filter((table) => trackedPublicTables.has(table)),
+        signalDomain,
+    };
 }
 
 export async function fencedPublicMutation<T>(

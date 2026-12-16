@@ -2,12 +2,12 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import type { TableClient, TransactionAction } from '@azure/data-tables';
+import { liveEventCatalog } from '@gredice/js/liveActivity';
 import {
     type ActivityDelivery,
     decodeActivityDelivery,
     FLUSH_BATCH_SIZE,
 } from './activityDelivery';
-import { liveEventCatalog } from './eventCatalog';
 import { getRow, rowRange, statusIs, transact } from './liveTables';
 import {
     HOUR_MS,
@@ -15,14 +15,14 @@ import {
     systemActivityId,
 } from './recentSystemActivity';
 
-export const partitionKey = 'system';
-export const historyHours = 24;
-export const replayMs = 7 * 24 * HOUR_MS;
+const partitionKey = 'system';
+const historyHours = 24;
+const replayMs = 7 * 24 * HOUR_MS;
 const maxCount = 2_147_483_647;
 const minuteMs = 60_000;
-export const hourKey = (hour: number) => `h${String(hour).padStart(10, '0')}`;
+const hourKey = (hour: number) => `h${String(hour).padStart(10, '0')}`;
 const marker = (id: string) => ({ partitionKey, rowKey: `d${id}` });
-export const expiryKey = (time: number, ids: string) =>
+const expiryKey = (time: number, ids: string) =>
     `x${time}-${createHash('sha256').update(ids).digest('base64url')}`;
 
 // At most 60 signed-32-bit counts per allowlisted type. Even a completely
@@ -53,7 +53,7 @@ function parseHour(raw: unknown) {
     return counts;
 }
 
-export async function hours(
+async function hours(
     table: TableClient,
     first: number,
     last: number,
@@ -115,7 +115,7 @@ export async function readAzureSystem(table: TableClient, now: number) {
     return events;
 }
 
-export function markerActions(keys: string[], now: number) {
+function markerActions(keys: string[], now: number) {
     const ids = keys.join(',');
     const actions: TransactionAction[] = keys.map((id) => [
         'create',

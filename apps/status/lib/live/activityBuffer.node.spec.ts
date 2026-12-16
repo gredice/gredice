@@ -15,7 +15,6 @@ import {
     MAX_DELIVERY_EVENTS,
 } from './activityDelivery';
 import { flushSystemActivity } from './flushSystemActivity';
-import { storeActivityBatch } from './storeSystemActivity';
 
 const event = {
     source: 'vercel',
@@ -70,22 +69,21 @@ test('buffer isolates production and preview deployment keys', () => {
     );
 });
 
-test('missing or invalid buffer configuration fails closed before any Postgres connection', async (t) => {
+test('missing buffer URL or token fails closed', async (t) => {
     const previous = { ...process.env };
     t.after(() => {
         process.env = previous;
     });
-    process.env.GREDICE_LIVE_INGEST_DATABASE_URL =
-        'postgres://private:secret@database.invalid/db';
     delete process.env.GREDICE_LIVE_BUFFER_REST_API_URL;
     delete process.env.GREDICE_LIVE_BUFFER_REST_API_TOKEN;
-    process.env.GREDICE_LIVE_INGEST_MODE = 'buffered';
+    process.env.STATUS_AZURE_TENANT_ID = 'fixture';
+    process.env.STATUS_LIVE_AZURE_WRITER_ID = 'fixture';
     process.env.CRON_SECRET = 'test-cron';
     assert.equal(
         await acceptSystemActivity('vercel', 'delivery', [event]),
         'unavailable',
     );
-    process.env.GREDICE_LIVE_INGEST_MODE = 'invalid';
+    process.env.GREDICE_LIVE_BUFFER_REST_API_URL = 'https://buffer.invalid';
     assert.equal(
         await acceptSystemActivity('vercel', 'delivery', [event]),
         'unavailable',
@@ -142,7 +140,7 @@ function memoryBuffer(
     };
 }
 
-test('empty flush and empty persistence never access Postgres', async () => {
+test('empty flush never calls the Azure writer', async () => {
     let persistenceCalls = 0;
     const result = await flushSystemActivity(memoryBuffer(), async () => {
         persistenceCalls += 1;
@@ -150,10 +148,6 @@ test('empty flush and empty persistence never access Postgres', async () => {
     });
     assert.equal(result.status, 'empty');
     assert.equal(persistenceCalls, 0);
-    assert.deepEqual(await storeActivityBatch([]), {
-        deliveries: 0,
-        buckets: 0,
-    });
 });
 
 test('failed persistence leaves deliveries queued for a safe retry', async () => {
@@ -360,7 +354,8 @@ test('a partially admitted oversized delivery can retry without losing or double
         process.env = previous;
         globalThis.fetch = previousFetch;
     });
-    process.env.GREDICE_LIVE_INGEST_MODE = 'buffered';
+    process.env.STATUS_AZURE_TENANT_ID = 'fixture';
+    process.env.STATUS_LIVE_AZURE_WRITER_ID = 'fixture';
     process.env.CRON_SECRET = 'test';
     process.env.GREDICE_LIVE_BUFFER_REST_API_URL = 'https://buffer.invalid';
     process.env.GREDICE_LIVE_BUFFER_REST_API_TOKEN = 'test';

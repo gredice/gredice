@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "5e4c66667594026b0bcd237cbc450572b072c5146d2fc9dbc03f559f54b849b6"
+                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -754,7 +754,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "2264d53a584b8d9f35200bf7cd00a5364ebeefc21709aee49c42d929e73ad48f"
+                "sha256": "6f6dc01ee6f0652d3d6949391b7fb0918de53774c69dc2fc9c7f02ee041a4224"
             },
             {
                 "path": "packages/game/src/scene/SceneFrameProvider.tsx",
@@ -818,7 +818,7 @@
             },
             {
                 "path": "packages/game/src/utils/useGameGLTF.ts",
-                "sha256": "00a03a261afc5e8d3f5a936641aa04e5089216b9558d21a4cf9533cbe44ae2c5"
+                "sha256": "c7d0eb603fa02fcf2e089b3d818b140b291a64b88a1f520d2900687613a4e5cd"
             },
             {
                 "path": "packages/game/tests/AutumnArrangementFixture.tsx",
@@ -942,7 +942,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "c3051a56d2f6ab9c01f15ec3bbaa3c6f585880e12d39b95fa1e3afa81d0d413e"
+                "sha256": "e3676d9c4a79b1c8725f74d9abd6e65e2210378a70a30b78839b08221900af5a"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -950,7 +950,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "9a3b86c62857547352f6c262bb66b7896c9d7dc775fc52e8e0d628e1662cfbba"
+                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "5e4c66667594026b0bcd237cbc450572b072c5146d2fc9dbc03f559f54b849b6"
+                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1742,7 +1742,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "2264d53a584b8d9f35200bf7cd00a5364ebeefc21709aee49c42d929e73ad48f"
+                "sha256": "6f6dc01ee6f0652d3d6949391b7fb0918de53774c69dc2fc9c7f02ee041a4224"
             },
             {
                 "path": "packages/game/src/scene/SceneFrameProvider.tsx",
@@ -1806,7 +1806,7 @@
             },
             {
                 "path": "packages/game/src/utils/useGameGLTF.ts",
-                "sha256": "00a03a261afc5e8d3f5a936641aa04e5089216b9558d21a4cf9533cbe44ae2c5"
+                "sha256": "c7d0eb603fa02fcf2e089b3d818b140b291a64b88a1f520d2900687613a4e5cd"
             },
             {
                 "path": "packages/game/tests/AutumnArrangementFixture.tsx",
@@ -1930,7 +1930,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "c3051a56d2f6ab9c01f15ec3bbaa3c6f585880e12d39b95fa1e3afa81d0d413e"
+                "sha256": "e3676d9c4a79b1c8725f74d9abd6e65e2210378a70a30b78839b08221900af5a"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -1938,7 +1938,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "9a3b86c62857547352f6c262bb66b7896c9d7dc775fc52e8e0d628e1662cfbba"
+                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "5e4c66667594026b0bcd237cbc450572b072c5146d2fc9dbc03f559f54b849b6"
+                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2727,7 +2727,7 @@
             },
             {
                 "path": "packages/game/src/scene/Scene.tsx",
-                "sha256": "2264d53a584b8d9f35200bf7cd00a5364ebeefc21709aee49c42d929e73ad48f"
+                "sha256": "6f6dc01ee6f0652d3d6949391b7fb0918de53774c69dc2fc9c7f02ee041a4224"
             },
             {
                 "path": "packages/game/src/scene/SceneFrameProvider.tsx",
@@ -2791,7 +2791,7 @@
             },
             {
                 "path": "packages/game/src/utils/useGameGLTF.ts",
-                "sha256": "00a03a261afc5e8d3f5a936641aa04e5089216b9558d21a4cf9533cbe44ae2c5"
+                "sha256": "c7d0eb603fa02fcf2e089b3d818b140b291a64b88a1f520d2900687613a4e5cd"
             },
             {
                 "path": "packages/game/tests/AutumnArrangementFixture.tsx",
@@ -2919,7 +2919,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "c3051a56d2f6ab9c01f15ec3bbaa3c6f585880e12d39b95fa1e3afa81d0d413e"
+                "sha256": "e3676d9c4a79b1c8725f74d9abd6e65e2210378a70a30b78839b08221900af5a"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -2927,7 +2927,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLod.ts",
-                "sha256": "9a3b86c62857547352f6c262bb66b7896c9d7dc775fc52e8e0d628e1662cfbba"
+                "sha256": "35f4718def822c33f95ed198beb7f3c2b23266f93810aec29a344571b6b518f7"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodDebug.ts",
