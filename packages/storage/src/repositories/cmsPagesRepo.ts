@@ -479,6 +479,30 @@ export async function getCmsPages(options: GetCmsPagesOptions = {}) {
     return readDirectoryCache();
 }
 
+// Keep the public list and detail payloads independent of new CMS columns.
+// Bump cms:published-page:v1 when changing the shared detail contract.
+function publishedCmsPageColumns() {
+    return {
+        id: cmsPages.id,
+        slug: cmsPages.slug,
+        title: cmsPages.title,
+        contentKind: cmsPages.contentKind,
+        category: cmsPages.category,
+        tags: cmsPages.tags,
+        state: cmsPages.state,
+        publishedAt: cmsPages.publishedAt,
+        metaTitle: cmsPages.metaTitle,
+        metaDescription: cmsPages.metaDescription,
+        metaImageUrl: cmsPages.metaImageUrl,
+        metaImagePoiX: cmsPages.metaImagePoiX,
+        metaImagePoiY: cmsPages.metaImagePoiY,
+        seoImageUrl: cmsPages.seoImageUrl,
+        canonicalPath: cmsPages.canonicalPath,
+        noIndex: cmsPages.noIndex,
+        updatedAt: cmsPages.updatedAt,
+    };
+}
+
 export function listPublishedCmsPages(page: {
     beforeId?: number;
     limit: number;
@@ -487,25 +511,7 @@ export function listPublishedCmsPages(page: {
         JSON.stringify(['cms-published-page', page.beforeId, page.limit]),
         async () =>
             storage()
-                .select({
-                    id: cmsPages.id,
-                    slug: cmsPages.slug,
-                    title: cmsPages.title,
-                    contentKind: cmsPages.contentKind,
-                    category: cmsPages.category,
-                    tags: cmsPages.tags,
-                    state: cmsPages.state,
-                    publishedAt: cmsPages.publishedAt,
-                    metaTitle: cmsPages.metaTitle,
-                    metaDescription: cmsPages.metaDescription,
-                    metaImageUrl: cmsPages.metaImageUrl,
-                    metaImagePoiX: cmsPages.metaImagePoiX,
-                    metaImagePoiY: cmsPages.metaImagePoiY,
-                    seoImageUrl: cmsPages.seoImageUrl,
-                    canonicalPath: cmsPages.canonicalPath,
-                    noIndex: cmsPages.noIndex,
-                    updatedAt: cmsPages.updatedAt,
-                })
+                .select(publishedCmsPageColumns())
                 .from(cmsPages)
                 .where(
                     and(
@@ -795,19 +801,28 @@ async function readPublishedCmsSlugs() {
 
 export function getPublishedCmsPageBySlug(slug: string) {
     const normalizedSlug = normalizeCmsPageSlug(slug);
-    const readPage = async () =>
-        (await storage().query.cmsPages.findFirst({
-            where: and(
-                eq(cmsPages.slug, normalizedSlug),
-                publishedCmsPageFilter(),
-            ),
-        })) ?? null;
+    const readPage = async () => {
+        const [page] = await storage()
+            .select({ ...publishedCmsPageColumns(), content: cmsPages.content })
+            .from(cmsPages)
+            .where(
+                and(
+                    eq(cmsPages.slug, normalizedSlug),
+                    publishedCmsPageFilter(),
+                    lte(cmsPages.publishedAt, new Date()),
+                ),
+            )
+            .limit(1);
+        return page ?? null;
+    };
 
-    // Warm pages still need just one probe. On a miss, share one revisioned
-    // index across arbitrary paths. publicReadCached never stores a null page.
+    // The index includes scheduled slugs. Never cache a null detail, so the
+    // publication time can pass without a write or an index refresh.
+    const lookup: PublicReadCacheObservation = { outcome: 'fallback' };
     return publicReadCached(
-        `cms:published:${normalizedSlug}`,
+        `cms:published-page:v1:${normalizedSlug}`,
         async () => {
+            if (lookup.outcome !== 'miss') return readPage();
             const slugs = await publicReadCached(
                 'cms:published-slugs:v1',
                 readPublishedCmsSlugs,
@@ -821,6 +836,7 @@ export function getPublishedCmsPageBySlug(slug: string) {
         ['cms_pages'],
         86_400,
         readPage,
+        lookup,
     );
 }
 

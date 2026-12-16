@@ -49,7 +49,8 @@ const renderCard = unstable_cache(
         );
         return Buffer.from(await image.arrayBuffer()).toString('base64');
     },
-    ['cms-og-card-v1', process.env.VERCEL_GIT_COMMIT_SHA ?? 'local'],
+    // Bump when CmsOgImage, its dimensions or bundled assets change.
+    ['cms-og-card-v2'],
     { revalidate: 86400 },
 );
 
