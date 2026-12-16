@@ -126,14 +126,15 @@ CAPS = {
 }
 
 
-def mushroom(model, root, height, radius, form, colour, axis, segments):
+def mushroom(model, root, height, radius, form, colour, axis, segments, stem_axis=UP):
+    """`stem_axis` leans the stem, for a picked mushroom lying down."""
     root = Vector(root)
     thick = radius * (0.46 if form == "young" else 0.34)
     stem, _ = model.lathe(root, [
         (0, 0), (0.82 * thick, 0), (thick, height * 0.16),
         (0.77 * thick, height * 0.72), (0.8 * thick, height), (0, height),
-    ], "cream", segments=min(10, segments))
-    cap, rings = model.lathe(root + UP * height, [
+    ], "cream", segments=min(10, segments), axis=stem_axis)
+    cap, rings = model.lathe(root + Vector(stem_axis).normalized() * height, [
         (r * radius, h * radius) for r, h in CAPS[form]
     ], colour, segments=segments, axis=axis)
     if form != "young":

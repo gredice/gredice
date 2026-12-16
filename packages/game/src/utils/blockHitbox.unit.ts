@@ -141,7 +141,7 @@ describe('getBlockHitboxSize', () => {
                     fullDescription: 'Obor za praščića.',
                 },
             }),
-            { width: 0.94, height: 0.78, depth: 0.89 },
+            { width: 0.94, height: 0.82, depth: 0.89 },
         );
     });
 

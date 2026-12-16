@@ -65,7 +65,7 @@ function DeadTreeMeshes({
                 castShadow
                 receiveShadow
                 geometry={geometry}
-                // Bark-textured Material.DeadTree.Bark from the model.
+                // Material.DeadTree.Bark from the model, with its vertex colours.
                 material={node.material}
                 position={[node.position.x, node.position.y, node.position.z]}
                 rotation={[node.rotation.x, node.rotation.y, node.rotation.z]}

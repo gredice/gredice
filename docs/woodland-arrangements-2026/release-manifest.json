@@ -15,8 +15,8 @@
     },
     {
       "path": "assets/game-assets/WoodlandMushroomBasket.blend",
-      "bytes": 130958,
-      "sha256": "183f22003a917f8ec2eb24f3246b7ff7fd185644fdc95e5a9214f15f3acc7747"
+      "bytes": 143627,
+      "sha256": "a57ad8d3d14f66d6c0c9ebb790ca5f860ead8980595b4b742375be98b4246ec7"
     }
   ],
   "models": [
@@ -43,10 +43,10 @@
     {
       "name": "WoodlandMushroomBasket",
       "path": "apps/garden/public/assets/models/WoodlandMushroomBasket.glb",
-      "bytes": 71868,
-      "sha256": "9292e124e9f22dc7d5353023a3bf29954c9d4e01558016f96790a56615b4829f",
-      "url": "https://vrt.gredice.com/assets/models/WoodlandMushroomBasket.glb?v=9292e124e9f2",
-      "triangles": 2852,
+      "bytes": 88632,
+      "sha256": "5d6a80dd313fef23dac8edb6cbb11c73208cab5852d48be2e3f262dd1a85c95c",
+      "url": "https://vrt.gredice.com/assets/models/WoodlandMushroomBasket.glb?v=5d6a80dd313f",
+      "triangles": 3348,
       "meshCount": 1,
       "materialCount": 1
     }
@@ -230,53 +230,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket.webp",
-          "bytes": 13306,
-          "sha256": "792f1e1680c4655394e16c1a50fa27a2187a812e8c7c82748110443ddbb27e83"
+          "bytes": 13990,
+          "sha256": "95efaf791491c4807caf0d3e429660330b67f941cbcffac0ccd112b8463a24b7"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_1.webp",
-          "bytes": 13306,
-          "sha256": "792f1e1680c4655394e16c1a50fa27a2187a812e8c7c82748110443ddbb27e83"
+          "bytes": 13990,
+          "sha256": "95efaf791491c4807caf0d3e429660330b67f941cbcffac0ccd112b8463a24b7"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_2.webp",
-          "bytes": 12818,
-          "sha256": "96a568ded61ec22dee6215162b6e456fa317cab32444918892daf50c98f7588f"
+          "bytes": 13584,
+          "sha256": "5efdc3b75e81c540855eae6a7a106a05483629dd338026e2c4cec0083d202349"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_3.webp",
-          "bytes": 13220,
-          "sha256": "d62961ca3b7a5c8dce8bde5ef1a1bb6645b619660ddd8f016d6da9e72689c5c9"
+          "bytes": 13582,
+          "sha256": "52590ddda9a0b0edba3ee4d1a40eb64ef5e153c33f3c5133fc67945b0f5beda7"
         },
         {
           "path": "apps/www/public/assets/blocks/WoodlandMushroomBasket_4.webp",
-          "bytes": 12984,
-          "sha256": "0a24850a6a47ccd047eec693da8ee9f83d3fcbe8cdd683fbc46c6ed1c6becdb9"
+          "bytes": 13618,
+          "sha256": "de4783250426dffadc67057996e7cec3f10b4c3e960104d98d1ad469d8dcc7b6"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket.webp",
-          "bytes": 7038,
-          "sha256": "6d2aa10f095b061004b124f2cd10a83475e71d188877c24132127c9185a97ee2"
+          "bytes": 8354,
+          "sha256": "b0ec2785760393b6cd9e9a98b470859e6b3fcf27b0697ae32e324d7aac236ac2"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_1.webp",
-          "bytes": 7038,
-          "sha256": "6d2aa10f095b061004b124f2cd10a83475e71d188877c24132127c9185a97ee2"
+          "bytes": 8354,
+          "sha256": "b0ec2785760393b6cd9e9a98b470859e6b3fcf27b0697ae32e324d7aac236ac2"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_2.webp",
-          "bytes": 7052,
-          "sha256": "d2d6194a94089b486742c3bd9e38db05417991ec4d5ac43d34399862a455ad44"
+          "bytes": 7550,
+          "sha256": "3d1697b9d8e7b697f6f479d5cf34295855878692ec4a15c11efacd5e0e0ffda8"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_3.webp",
-          "bytes": 7092,
-          "sha256": "8d637feca111a457d2c4519145b2bc504fc7502bdcf79a96971a898ecc31d643"
+          "bytes": 7676,
+          "sha256": "3d7547dcf03283fe7a05941b82b235d0fb697d3cfa5bbac9f5add76806c8b6cc"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/WoodlandMushroomBasket_4.webp",
-          "bytes": 7138,
-          "sha256": "213937464bc1d7b56ebf64c6829147fb3ff9394333d2ddbffdf7dc0ce9497681"
+          "bytes": 7786,
+          "sha256": "e690409453a23eb4bda3aeee279433771e89ebe7cc70c9396dd8471963fbf4d2"
         }
       ]
     }

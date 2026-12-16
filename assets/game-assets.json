@@ -92,7 +92,7 @@
             "name": "SeasonalMaple",
             "source": "SeasonalMaple.blend",
             "output": "SeasonalMaple.glb",
-            "version": "84a4993a9792",
+            "version": "35460f49e13b",
             "preload": "lazy",
             "objects": [
                 "SeasonalMaple_Wood",
@@ -159,7 +159,7 @@
             "name": "WoodlandMushroomBasket",
             "source": "WoodlandMushroomBasket.blend",
             "output": "WoodlandMushroomBasket.glb",
-            "version": "9292e124e9f2",
+            "version": "5d6a80dd313f",
             "preload": "lazy",
             "objects": [
                 "WoodlandMushroomBasket_Arrangement"
@@ -668,7 +668,7 @@
             "name": "DeadTreeTall",
             "source": "DeadTreeTall.blend",
             "output": "DeadTreeTall.glb",
-            "version": "0b71291626bd",
+            "version": "98b7396e40c1",
             "preload": "lazy",
             "objects": [
                 "DeadTreeTall_Trunk",
@@ -684,7 +684,7 @@
             "name": "DeadTreeStump",
             "source": "DeadTreeStump.blend",
             "output": "DeadTreeStump.glb",
-            "version": "b098c665b118",
+            "version": "e01194a239e7",
             "preload": "lazy",
             "objects": [
                 "DeadTreeStump_Trunk",

@@ -62,6 +62,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import autumn_props  # noqa: E402
 import party_style  # noqa: E402
+import redesign_round2  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 
@@ -1003,56 +1004,15 @@ def restyle_autumn_shrub():
 
 
 # --------------------------------------------------------- seasonal maple
-MAPLE_CROWN_LOBES = [
-    ((math.cos(angle), math.sin(angle), 0.3), 0.22)
-    for angle in [index * math.tau / 7 + 0.4 for index in range(7)]
-] + [
-    ((math.cos(angle) * 0.55, math.sin(angle) * 0.55, 1.0), 0.17)
-    for angle in (0.9, 3.0, 5.1)
-]
-MAPLE_BRANCHES = [(-0.2, -0.06, 1.12), (0.21, 0.03, 1.18), (-0.06, 0.17, 1.33), (0.1, -0.16, 1.42), (0.02, 0.01, 1.6)]
-
-
 def restyle_seasonal_maple():
     # The leaf colour is the summer canopy green; the runtime turns it through
     # the autumn canopy stops (scene/autumnPalette.ts), as on the core tree.
-    set_material_roles({
-        "Material.SeasonalMaple.Leaves": ("canopy", SATIN),
-        "Material.SeasonalMaple.Wood": ("trunk", TRUNK),
-    })
-    builder = Builder(colours=False)
-    # The trunk widens into the ground by itself: no disc or ring at its foot.
-    add_tube(
-        builder,
-        [(0.0, 0.0, 0.0), (0.0, 0.0, 0.035), (0.0, 0.0, 0.1), (0.0, 0.0, 0.2), (0.01, 0.0, 0.52), (0.0, 0.0, 0.98)],
-        [0.142, 0.126, 0.109, 0.099, 0.088, 0.074],
-        None, "Trunk", segments=12, round_start=False,
+    set_material_roles({"Material.SeasonalMaple.Leaves": ("canopy", SATIN)})
+    redesign_round2.build_seasonal_maple(
+        obj("SeasonalMaple_Wood"),
+        {stage: obj(f"SeasonalMaple_{stage}") for stage in ("Full", "Thinning", "Sparse")},
+        bpy.data.materials["Material.SeasonalMaple.Wood"],
     )
-    for end in MAPLE_BRANCHES:
-        start = (0.0, 0.0, 0.82 + 0.1 * (end[2] > 1.4))
-        mid = (end[0] * 0.5, end[1] * 0.5, (start[2] + end[2]) / 2 + 0.04)
-        add_tube(builder, [start, mid, end], [0.05, 0.04, 0.032], None, "Branch", segments=8)
-    builder.commit(obj("SeasonalMaple_Wood"))
-
-    stages = {
-        "SeasonalMaple_Full": [((0.0, 0.0, 1.27), (0.355, 0.355, 0.415), 36, 22, 0.88)],
-        "SeasonalMaple_Thinning": [
-            ((-0.05, 0.03, 1.33), (0.27, 0.27, 0.3), 22, 14, None),
-            ((0.21, -0.1, 1.18), (0.13, 0.13, 0.12), 14, 8, None),
-        ],
-        # One small remnant clump nestled among the branches on one side,
-        # so most branches show bare: a ball on every branch tip read as
-        # toadstools on stalks.
-        "SeasonalMaple_Sparse": [((-0.08, 0.06, 1.36), (0.17, 0.16, 0.13), 22, 12, None)],
-    }
-    for name, masses in stages.items():
-        builder = Builder(colours=False)
-        for centre, radii, segments, rings, floor in masses:
-            add_lobed_sphere(
-                builder, centre, radii, None, name, lobes=MAPLE_CROWN_LOBES,
-                segments=segments, rings=rings, sharpness=10, floor=floor,
-            )
-        builder.commit(obj(name))
 
 
 # ------------------------------------------------------ autumn fence gate

@@ -181,7 +181,7 @@ describe('Woodland arrangement release', () => {
                     ? 1392
                     : asset === 'WoodlandConkers'
                       ? 1548
-                      : 2852,
+                      : 3348,
             );
             assert.ok(bytes.length < 250_000);
             for (const material of document.materials) {

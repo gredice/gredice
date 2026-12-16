@@ -236,7 +236,7 @@ const staticContactShadowProfiles: Readonly<
     RoofTileLantern: [round(0.2)],
     Rose: [round(0.2)],
     SandcastleSmallA: [box(0.36, 0.17)],
-    SeasonalMaple: trunkAndCrown(0.12, 0.32, 0.5, { deciduous: true }),
+    SeasonalMaple: trunkAndCrown(0.14, 0.4, 0.5, { deciduous: true }),
     SeedDryingRack: [box(0.4, 0.28, { strength: 0.65 })],
     SheepFold: [
         box(0.61, 0.51, { offsetX: -0.08, offsetZ: 0.06, radius: 0.23 }),

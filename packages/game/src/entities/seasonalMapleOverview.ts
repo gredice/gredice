@@ -1,7 +1,7 @@
 import { type Camera, type Mesh, OrthographicCamera } from 'three';
 import { mapleOverviewIndices } from './seasonalMapleOverview.generated';
 
-// At 120 CSS pixels per tile, the 0.83-tile crown is still under 100 px
+// At 120 CSS pixels per tile, the 0.85-tile crown is just over 100 px
 // across. Close-ups and perspective views retain the authored detail.
 export function usesMapleOverview(camera: Camera) {
     return camera instanceof OrthographicCamera && camera.zoom <= 120;

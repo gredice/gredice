@@ -139,16 +139,6 @@ COLOUR_OVERRIDES = {
 }
 
 
-def basket_cap(_name, _centre, normal):
-    """Basket mushroom caps: brown on top, cream gills underneath.
-
-    The caps take the conker brown: small round caps catch more of the cool
-    sky fill than a flat top face, and on acorn_cap they read as muted tan
-    on screen (saturation about 0.44 against the 0.55 floor).
-    """
-    return "cream" if normal.z < -0.5 else "conker"
-
-
 # One role per part, by vertex-group pattern (first match wins). A callable
 # picks the role per face (or per point) from its position and normal. Parts
 # not listed keep their colours mapped one by one.
@@ -184,13 +174,6 @@ PART_ROLES = {
         ("Post", "timber_dark"),
         ("TopBeam", "timber_light"),
     ],
-    "WoodlandMushroomBasket": [
-        ("BasketBand*", "hay"),
-        ("BasketHandle*", "hay_shade"),
-        ("Basket", "hay_shade"),
-        ("Mushroom*Cap", basket_cap),
-        ("Mushroom*Stem", "cream"),
-    ],
 }
 
 # The woodland cluster in touchup_garden.py and the props in autumn_props.py
@@ -198,6 +181,7 @@ PART_ROLES = {
 REDESIGNED = {
     "HarvestCrate", "HarvestCrateOrchard", "HarvestWheelbarrow",
     "WoodlandMushrooms", "WoodlandAcorns", "WoodlandConkers", "GardenBrazier", "HedgehogShelter",
+    "WoodlandMushroomBasket",
 }
 
 # Glowing materials take the emissive colour of their glow role.
@@ -1545,10 +1529,6 @@ def lathe(bm, x, y, profile, sides, corner=0.0, smooth=0, offset=None, steps=1):
     return revolve(bm, points, sides, origin=(x, y, 0.0), offset=offset)
 
 
-BASKET_SIDES = 24
-BASKET_MUSHROOMS = [(-0.13, -0.10, 0.34, 0.115), (0.13, -0.09, 0.38, 0.12), (0, 0.13, 0.43, 0.13)]
-
-
 def restyle_acorns():
     autumn_props.build_woodland_acorns(
         bpy.data.objects["WoodlandAcorns_Arrangement"],
@@ -1564,44 +1544,12 @@ def restyle_conkers():
 
 
 def restyle_mushroom_basket():
-    rebuilder = Rebuilder(bpy.data.objects["WoodlandMushroomBasket_Arrangement"])
-    basket = rebuilder.find("Basket")
-    rebuilder.remove(basket)
-    faces = lathe(
-        rebuilder.out, 0, 0,
-        [(0, 0), (0.24, 0), (0.29, 0.04), (0.34, 0.23), (0.34, 0.27), (0.30, 0.27), (0.27, 0.08), (0, 0.08)],
-        BASKET_SIDES, corner=0.018,
+    import redesign_round2
+
+    redesign_round2.build_woodland_mushroom_basket(
+        bpy.data.objects["WoodlandMushroomBasket_Arrangement"],
+        bpy.data.materials["Material.Woodland.Arrangement"],
     )
-    rebuilder.paint(faces, basket)
-    for index, z in enumerate((0.075, 0.145, 0.215)):
-        band = rebuilder.find(f"BasketBand{index}")
-        radius = 0.29 + (z - 0.04) * 0.05 / 0.19
-        rebuilder.remove(band)
-        # Only the two outer corners show; the inner ones sit in the wall.
-        loop = [(z, radius - 0.006)]
-        loop += fillet([(z, radius - 0.006), (z, radius + 0.014), (z + 0.032, radius + 0.016), (z + 0.032, radius - 0.006)], 0.008, steps=0)[1:-1]
-        faces = ring_revolve(rebuilder.out, loop, BASKET_SIDES, (0, 0, 0), Z)
-        rebuilder.paint(faces, band)
-    for index, (x, y, h, r) in enumerate(BASKET_MUSHROOMS):
-        stem = rebuilder.find(f"Mushroom{index}Stem")
-        cap = rebuilder.find(f"Mushroom{index}Cap")
-        rebuilder.remove(stem + cap)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0.042, 0.08), (0.044, h - 0.07), (0, h - 0.06)],
-            12, corner=0.01,
-        )
-        rebuilder.paint(faces, stem)
-        faces = lathe(
-            rebuilder.out, x, y,
-            [(0, h - 0.065), (r, h - 0.065), (r * 0.86, h - 0.015), (r * 0.45, h + 0.025), (0, h + 0.035)],
-            14, corner=0.02,
-        )
-        rebuilder.paint(faces, cap)
-    handle = sorted(rebuilder.find("BasketHandle*"), key=lambda part: int(part.name[len("BasketHandle"):]))
-    rebuilder.resweep(handle, 0.028, sides=8, smooth=1, count=16)
-    rebuilder.finish()
-    set_roughness("Material.Woodland.Arrangement", SATIN)
 
 
 def restyle_woodland_mushrooms():

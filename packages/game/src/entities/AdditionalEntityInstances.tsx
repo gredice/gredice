@@ -2556,7 +2556,7 @@ function LoadedDeadTreeVariant({
                         stacks={stacks}
                         name={name}
                         geometry={node.geometry}
-                        // Bark-textured model material, as DeadTree.tsx.
+                        // The model material with its vertex colours, as DeadTree.tsx.
                         material={node.material}
                         yOffset={-config.groundSink}
                         renderRainWetOverlay

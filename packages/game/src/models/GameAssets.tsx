@@ -3203,7 +3203,6 @@ export type GLTFResult = GLTF & {
         'Material.CowShelter.Timber': THREE.MeshStandardMaterial;
         'Material.CowShelter.Water': THREE.MeshStandardMaterial;
         'Material.DeadTree.Bark': THREE.MeshStandardMaterial;
-        'Material.DeadTree.Bark.001': THREE.MeshStandardMaterial;
         'Material.DesertStone.Body': THREE.MeshStandardMaterial;
         'Material.DesertStone.Groove': THREE.MeshStandardMaterial;
         'Material.Dirt': THREE.MeshStandardMaterial;

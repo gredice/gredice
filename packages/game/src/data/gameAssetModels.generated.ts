@@ -17,7 +17,7 @@ export const gameAssetModels = {
         url: '/assets/models/PumpkinLanternWink.glb?v=f1ccddfd35e6',
     },
     BirdFeeder: { url: '/assets/models/BirdFeeder.glb?v=6ed371ee77a8' },
-    SeasonalMaple: { url: '/assets/models/SeasonalMaple.glb?v=84a4993a9792' },
+    SeasonalMaple: { url: '/assets/models/SeasonalMaple.glb?v=35460f49e13b' },
     AutumnWreathPost: {
         url: '/assets/models/AutumnWreathPost.glb?v=40028aadfe30',
     },
@@ -30,7 +30,7 @@ export const gameAssetModels = {
         url: '/assets/models/WoodlandConkers.glb?v=25299667190f',
     },
     WoodlandMushroomBasket: {
-        url: '/assets/models/WoodlandMushroomBasket.glb?v=9292e124e9f2',
+        url: '/assets/models/WoodlandMushroomBasket.glb?v=5d6a80dd313f',
     },
     SeedDryingRack: { url: '/assets/models/SeedDryingRack.glb?v=766790938604' },
     AutumnGrassTuft: {
@@ -122,8 +122,8 @@ export const gameAssetModels = {
     Stick: { url: '/assets/models/Stick.glb?v=13cbed3ac7fa' },
     Tree: { url: '/assets/models/Tree.glb?v=3a98882321c7' },
     Pine: { url: '/assets/models/Pine.glb?v=0e3e4a511176' },
-    DeadTreeTall: { url: '/assets/models/DeadTreeTall.glb?v=0b71291626bd' },
-    DeadTreeStump: { url: '/assets/models/DeadTreeStump.glb?v=b098c665b118' },
+    DeadTreeTall: { url: '/assets/models/DeadTreeTall.glb?v=98b7396e40c1' },
+    DeadTreeStump: { url: '/assets/models/DeadTreeStump.glb?v=e01194a239e7' },
     Bush: { url: '/assets/models/Bush.glb?v=0ea27180fe55' },
     StoneSmall: { url: '/assets/models/StoneSmall.glb?v=3a2ee8bc3543' },
     MulchHey: { url: '/assets/models/MulchHey.glb?v=2ef0d1fdbef6' },

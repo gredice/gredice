@@ -4,31 +4,31 @@
   "snapshotDate": "2026-10-22T12:00:00+02:00",
   "source": {
     "path": "assets/game-assets/SeasonalMaple.blend",
-    "bytes": 147693,
-    "sha256": "41f9b12b282cfd6507c234274881c3b6e26361909610ee46fa2abaa148c6130a"
+    "bytes": 169469,
+    "sha256": "19af8d4f540400a60a87ddd33e845b167d0ef0283dbfd702e3b0b39d5f3c3e8f"
   },
   "overview": {
     "path": "packages/game/src/entities/seasonalMapleOverview.generated.ts",
-    "bytes": 7779,
-    "sha256": "0f7514b84b4bb99d789960ecec26a2978e60a7856e280056d5443b5e24103f25",
+    "bytes": 9608,
+    "sha256": "103d8b259e0cdedb4528da46fd321cdf91ae538934f943cf9484dbac2c81d897",
     "trianglesByMesh": {
       "SeasonalMaple_Full": 300,
-      "SeasonalMaple_Wood": 188
+      "SeasonalMaple_Wood": 299
     }
   },
   "models": [
     {
       "name": "SeasonalMaple",
       "path": "apps/garden/public/assets/models/SeasonalMaple.glb",
-      "bytes": 63816,
-      "sha256": "84a4993a979292c05ceaa65633e282fabd91042cbe573dee4fc82220afe4db30",
-      "url": "https://vrt.gredice.com/assets/models/SeasonalMaple.glb?v=84a4993a9792",
-      "triangles": 3330,
+      "bytes": 81032,
+      "sha256": "35460f49e13b3e737fd288f4aa9e8ec45f6469441036c8987c5378b7c33e80f5",
+      "url": "https://vrt.gredice.com/assets/models/SeasonalMaple.glb?v=35460f49e13b",
+      "triangles": 3715,
       "trianglesByMesh": {
-        "SeasonalMaple_Full": 1512,
-        "SeasonalMaple_Sparse": 484,
-        "SeasonalMaple_Thinning": 768,
-        "SeasonalMaple_Wood": 566
+        "SeasonalMaple_Full": 1220,
+        "SeasonalMaple_Sparse": 660,
+        "SeasonalMaple_Thinning": 900,
+        "SeasonalMaple_Wood": 935
       },
       "meshCount": 4,
       "materialCount": 2
@@ -61,53 +61,53 @@
       "images": [
         {
           "path": "apps/www/public/assets/blocks/SeasonalMaple.webp",
-          "bytes": 5292,
-          "sha256": "bcfc219dad231e9fb9ad7f08d8bb3705756c160c8b2c34e14f41f7d39095fb4e"
+          "bytes": 7166,
+          "sha256": "420247ec4147078c5b33786a3aec89ece662ff9338c1b799856f9317be1d31e7"
         },
         {
           "path": "apps/www/public/assets/blocks/SeasonalMaple_1.webp",
-          "bytes": 5292,
-          "sha256": "bcfc219dad231e9fb9ad7f08d8bb3705756c160c8b2c34e14f41f7d39095fb4e"
+          "bytes": 7166,
+          "sha256": "420247ec4147078c5b33786a3aec89ece662ff9338c1b799856f9317be1d31e7"
         },
         {
           "path": "apps/www/public/assets/blocks/SeasonalMaple_2.webp",
-          "bytes": 5336,
-          "sha256": "556663300773efb375a4c7c56bb5b3d7fdf4c4c50cbe6ddbca0f46eb238000d7"
+          "bytes": 7036,
+          "sha256": "f3f7ce1a080a9749c62325e0797953f7578f76395b36f31610c14d156d3b0010"
         },
         {
           "path": "apps/www/public/assets/blocks/SeasonalMaple_3.webp",
-          "bytes": 5428,
-          "sha256": "a3871738f66e5cf847638f947b8425d54de99a092f7125d15a01d25e0d1f51e2"
+          "bytes": 7218,
+          "sha256": "132acdf3739b3b8bb4151e3ea77de1397aa157aeca0f9fc7c5f3ca5864e1c18f"
         },
         {
           "path": "apps/www/public/assets/blocks/SeasonalMaple_4.webp",
-          "bytes": 5478,
-          "sha256": "045cce969e62755a34304bcae48f6b90dee5ae91e2f24e1fa454c641b4cf7475"
+          "bytes": 7140,
+          "sha256": "3c59ff6c1c11fe2ac545dcc8363f4f4651fc80d7b2c76843582161f19eb790b9"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeasonalMaple.webp",
-          "bytes": 3200,
-          "sha256": "7080fd7987b12e37ee74e0cb99d4d960c7794de10a2aee155dbb91206d7181cf"
+          "bytes": 3924,
+          "sha256": "4bb94fc5ab4d1af3e4f4fde5767cf428d6e3d316374c872ec7124412855672bc"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeasonalMaple_1.webp",
-          "bytes": 3200,
-          "sha256": "7080fd7987b12e37ee74e0cb99d4d960c7794de10a2aee155dbb91206d7181cf"
+          "bytes": 3924,
+          "sha256": "4bb94fc5ab4d1af3e4f4fde5767cf428d6e3d316374c872ec7124412855672bc"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeasonalMaple_2.webp",
-          "bytes": 3270,
-          "sha256": "3522ade3301ab69c94c01c65839d8acdaa5bc6db2ce17473d378702b8641f68e"
+          "bytes": 3876,
+          "sha256": "afab55fe394bffc3645283d35c977b429476dfeb7de272bc5f4fb96b4af24abc"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeasonalMaple_3.webp",
-          "bytes": 3244,
-          "sha256": "edab09b1f5daa4662168b244b5f287b3c70f4056ca0f0a229b8c248c19bb566d"
+          "bytes": 4282,
+          "sha256": "79b0cca5093964c686e360cca283ea1e2c5a36ea3f487f1fbc0d69edf9166274"
         },
         {
           "path": "apps/garden/public/assets/blocks/top-down/SeasonalMaple_4.webp",
-          "bytes": 3222,
-          "sha256": "31460094ceef1710d58d867fe43a9922334efe99b0a4675662c642242f920d7e"
+          "bytes": 3968,
+          "sha256": "a731b7436cdd2dd4db8f2b9b47d8a56931cb627c12e2983afb78241b4d1c63ea"
         }
       ]
     }

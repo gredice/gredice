@@ -33,6 +33,7 @@ from mathutils import Matrix, Vector
 SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 import party_style as ps  # noqa: E402
+import redesign_round2  # noqa: E402
 import redesign_stones  # noqa: E402
 
 _core_spec = importlib.util.spec_from_file_location(
@@ -50,7 +51,6 @@ ROLES = {
     "canopy_light": "canopy_light",
     "leaf": "crop_leaf",
     "trunk": "trunk",
-    "dead_bark": "trunk",
     "palm_trunk": "path",
     "palm_band": "trunk",
     "coconut": "trunk",
@@ -81,12 +81,6 @@ def part_albedo(part):
     return ps.screen_to_albedo(ONE_OFF[part])
 
 
-# Painted bark from assets/game-textures, with the linear average colour the
-# texture was corrected to (as generate-party-core.py's TEXTURED_ROLES).
-BARK = ("bark.webp", (0.462, 0.145, 0.045))
-BARK_DENSITY = core.TEXTURE_DENSITY
-
-
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--asset", action="append", default=[])
@@ -98,15 +92,6 @@ def parse_args():
 def paint(material_name, role, roughness):
     material = bpy.data.materials[material_name]
     ps.set_flat_colour(material, part_albedo(role), roughness)
-
-
-def paint_bark(material_name, role, roughness=0.6):
-    """Bark texture multiplied down to the role's albedo."""
-    material = bpy.data.materials[material_name]
-    albedo = part_albedo(role)
-    shader = ps.principled(material)
-    ps.set_surface(material, roughness)
-    core.apply_texture(material, shader, albedo, *BARK)
 
 
 def palette_material(material_name, tint, roughness):
@@ -560,81 +545,23 @@ def restyle_palm():
 
 
 # --------------------------------------------------------------- dead trees
-def resample(values, count):
-    """`count` values spread evenly along the piecewise-linear `values`."""
-    result = []
-    for index in range(count):
-        at = index / (count - 1) * (len(values) - 1)
-        low = min(int(at), len(values) - 2)
-        result.append(lerp(values[low], values[low + 1], at - low))
-    return result
-
-
-def dead_limb(obj_name, start, control, end, base_radius, tip_radius, sides=12):
-    """A smooth tapered branch; enough rings and sides to stay round."""
-    bm = bmesh.new()
-    points = core.bezier_points(start, control, end, 6)
-    radii = [lerp(base_radius, tip_radius, i / 5) for i in range(6)]
-    core.add_limb(bm, points, radii, sides=sides, uv_density=BARK_DENSITY)
-    write_world(bpy.data.objects[obj_name], bm)
-
-
 def restyle_dead_tree_tall():
-    paint_bark("Material.DeadTree.Bark", "dead_bark")
-    # A tapered, slightly leaning trunk with a rounded top.
-    bm = bmesh.new()
-    path = core.bezier_points((0.0, 0.0, -0.02), (0.03, 0.0, 0.95), (0.13, 0.03, 1.72), 12)
-    # The first radius flares the root where the trunk meets the ground.
-    # The resampled flare keeps the base rounded instead of a cone step.
-    radii = [0.25, 0.205] + resample([0.18, 0.155, 0.135, 0.115, 0.1, 0.088], 10)
-    core.add_limb(bm, path, radii, sides=16, base_cap=True, uv_density=BARK_DENSITY, uv_wraps=2)
-    write_world(bpy.data.objects["DeadTreeTall_Trunk"], bm)
-    # Branch reach stays inside the 0.9 tile at the entity's 0.92 scale:
-    # about 0.48 m either side of the pivot.
-    dead_limb("DeadTreeTall_LeftBranch", (0.02, 0.02, 0.78), (-0.16, 0.06, 0.98), (-0.35, 0.09, 1.14), 0.078, 0.056)
-    dead_limb("DeadTreeTall_LeftSubBranch", (-0.25, 0.07, 1.04), (-0.37, 0.02, 1.24), (-0.43, -0.04, 1.44), 0.052, 0.04)
-    dead_limb("DeadTreeTall_LeftTip", (-0.32, 0.08, 1.12), (-0.3, 0.13, 1.38), (-0.27, 0.17, 1.6), 0.048, 0.036)
-    dead_limb("DeadTreeTall_RightBranch", (0.08, 0.02, 1.02), (0.22, 0.09, 1.2), (0.36, 0.15, 1.27), 0.074, 0.052)
-    dead_limb("DeadTreeTall_RightSubBranch", (0.29, 0.12, 1.22), (0.38, 0.13, 1.44), (0.42, 0.13, 1.62), 0.05, 0.038)
-    dead_limb("DeadTreeTall_RightTip", (0.35, 0.14, 1.26), (0.4, 0.24, 1.34), (0.43, 0.33, 1.42), 0.044, 0.035)
+    names = ["Trunk", *redesign_round2.TALL_LIMBS]
+    redesign_round2.build_dead_tree_tall(
+        {name: bpy.data.objects[f"DeadTreeTall_{name}"] for name in names},
+        bpy.data.materials["Material.DeadTree.Bark"],
+    )
 
 
 def restyle_dead_tree_stump():
-    paint_bark("Material.DeadTree.Bark", "dead_bark")
-    paint_bark("Material.DeadTree.Bark.001", "dead_bark")
-
-    def wobble(theta, index, r, z):
-        return r * (1 + 0.05 * math.sin(3 * theta + 0.4) + 0.03 * math.sin(5 * theta)), z
-
-    bm = bmesh.new()
-    revolve(
-        bm,
-        [
-            (0.0, -0.02),
-            (0.25, -0.02),
-            (0.242, 0.02),
-            (0.23, 0.05),
-            (0.214, 0.11),
-            (0.2, 0.18),
-            (0.191, 0.3),
-            (0.185, 0.45),
-            (0.175, 0.64),
-            (0.168, 0.69),
-            (0.155, 0.72),
-            (0.12, 0.745),
-            (0.06, 0.742),
-            (0.0, 0.73),
-        ],
-        24,
-        modulate=wobble,
-        uv_density=BARK_DENSITY,
-        uv_wraps=2,
+    objects = bpy.data.objects
+    redesign_round2.build_dead_tree_stump(
+        objects["DeadTreeStump_Trunk"],
+        objects["DeadTreeStump_BrokenTop"],
+        objects["DeadTreeStump_BrokenTop.001"],
+        objects["DeadTreeStump_SideStub"],
+        bpy.data.materials["Material.DeadTree.Bark"],
     )
-    write_world(bpy.data.objects["DeadTreeStump_Trunk"], bm)
-    # Splintered top and a broken side branch, all with rounded ends.
-    dead_limb("DeadTreeStump_BrokenTop", (0.03, -0.05, 0.6), (0.04, -0.1, 0.74), (0.06, -0.15, 0.84), 0.1, 0.045)
-    dead_limb("DeadTreeStump_BrokenTop.001", (0.02, 0.06, 0.34), (0.015, 0.22, 0.44), (0.0, 0.35, 0.56), 0.07, 0.048)
-    dead_limb("DeadTreeStump_SideStub", (0.0, 0.02, 0.46), (-0.1, 0.05, 0.54), (-0.2, 0.08, 0.62), 0.065, 0.05)
 
 
 # -------------------------------------------------------------------- cacti

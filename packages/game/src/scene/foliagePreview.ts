@@ -8,6 +8,7 @@ import {
     broadLeafPoints,
     type LeafKind,
     leafRimSize,
+    mapleLeafPoints,
     registerFoliageLod,
 } from './foliageLod';
 import { inheritModelLodRadius } from './modelLod/modelLod';
@@ -58,6 +59,7 @@ export function createFoliagePreview(
     const rng = new SeededRNG(crown + seed);
     const scale = scales[crown];
     const pine = crown === 'pine';
+    const maple = crown === 'maple';
     const clustered = style === 'clusters';
     const shape = clustered ? styles.layers : styles[style];
     const position = source.getAttribute('position');
@@ -151,7 +153,7 @@ export function createFoliagePreview(
         // the exposed broad leaves an extra bend on either side.
         point(0, 0, -0.09, 0.48);
         if (broad) {
-            broadLeafPoints(point);
+            (maple ? mapleLeafPoints : broadLeafPoints)(point);
         } else if (blade) {
             point(0.33, -0.85, 0.07, 0.91);
             point(0.65, -0.76, 0.115, 1.07);
@@ -196,6 +198,7 @@ export function createFoliagePreview(
                 small,
                 styles.layers.length,
                 stage,
+                maple,
             );
             return finish();
         }

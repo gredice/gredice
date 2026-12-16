@@ -231,8 +231,9 @@ describe('Deciduous seasonal maple release', () => {
                             object.geometry.getAttribute('position').count) / 3;
                 }
             });
-            // The sparse stage is one remnant clump since 2026-11-23.
-            assert.equal(triangles, 3330);
+            // Five crown pads, five thinner ones and three sparse tufts since
+            // the 2026-12 redesign.
+            assert.equal(triangles, 3715);
             assert.ok(bytes.length < 250_000);
             for (const material of document.materials) {
                 assert.equal(material.pbrMetallicRoughness.metallicFactor, 0);
