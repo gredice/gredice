@@ -7,7 +7,7 @@ import { NotificationsContainer } from '@gredice/ui/notifications';
 import { NuqsAdapter } from '@gredice/ui/nuqs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
-import type { PropsWithChildren } from 'react';
+import { type PropsWithChildren, useState } from 'react';
 import { markReturningUser } from '../../lib/auth/returningUser';
 import { TemporaryAccountLoginModal } from '../auth/TemporaryAccountLoginModal';
 import { GardenThemeProvider } from './GardenThemeProvider';
@@ -59,9 +59,8 @@ async function currentUserFactory() {
     return user;
 }
 
-const queryClient = new QueryClient();
-
 export function ClientAppProvider({ children }: PropsWithChildren) {
+    const [queryClient] = useState(() => new QueryClient());
     const pathname = usePathname();
     const publicSample =
         isKestenijadaPublicSamplePath(pathname) ||

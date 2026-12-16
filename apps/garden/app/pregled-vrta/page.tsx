@@ -50,6 +50,7 @@ async function GardenOverview() {
                 <GardenOverview2DWithAnalytics
                     flags={flags}
                     mockGarden
+                    authenticatedGardenQueriesEnabled={false}
                     hideHud
                 />
             </SignedOut>

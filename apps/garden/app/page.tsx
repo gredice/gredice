@@ -64,6 +64,7 @@ async function GardenHome() {
                     <GameSceneWithAnalytics
                         flags={flags}
                         mockGarden
+                        authenticatedGardenQueriesEnabled={false}
                         hideHud
                         deferDetails
                         gpuFramePacing
