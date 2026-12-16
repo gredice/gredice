@@ -17,6 +17,9 @@ Restyles these sources in `assets/game-assets` to the look in GAME_ART.md:
 
 Object names, origins, rotations, material names, material slot order and
 animations stay as they were, so the runtime keeps finding the same nodes.
+The two stands and the sandcastle are the exception: their parts are rebuilt
+one by one and then joined into one mesh per material and class
+(`join_parts.py`), which is what the game loads.
 Some non-uniform object scales are baked into the mesh, which renders the
 same. Every wood material is set to one of the shared plank profiles
 (`assets/timber-materials.json`, checked by `timberAssetPalette.unit.ts`).
@@ -46,6 +49,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import join_parts  # noqa: E402
 import party_style as ps  # noqa: E402
 import touchup_batch4  # noqa: E402
 from autumn_props import ROLES  # noqa: E402
@@ -506,7 +510,8 @@ def rebuild(name, build, material_index=0, **kwargs):
 def report():
     total = 0
     for obj in bpy.data.objects:
-        if obj.type != "MESH":
+        # Source parts of a joined model are kept outside the scene.
+        if obj.type != "MESH" or not obj.users_scene:
             continue
         count = ps.evaluated_triangles(obj)
         total += count
@@ -1061,6 +1066,7 @@ def sandcastle_small_a():
     import touchup_garden
 
     prefix = "SandcastleSmallA"
+    join_parts.restore(prefix)
     paint(f"{prefix}_SandMain", "sand", "matte")
     paint(f"{prefix}_SandLight", "sand_pale", "matte")
     ps.set_flat_colour(material(f"{prefix}_SandDeep"), ps.role_albedo("bed_soil")[0], ROUGH["matte"])
@@ -1155,6 +1161,10 @@ def sandcastle_small_a():
             rebuild(name, crenel)
     rebuild(f"{prefix}_SandBlock05", lambda bm: touchup_garden.sand_spill(bm, add_lathe))
     touchup_garden.scallop_shell(bpy.data.objects[f"{prefix}_SandBlock06"])
+    # One mesh per sand colour. The flag, its pole and the vertex-coloured
+    # shell are single parts already.
+    single = {f"{prefix}_Flag", f"{prefix}_FlagPole", f"{prefix}_SandBlock06"}
+    join_parts.join(prefix, lambda obj: None if obj.name in single else obj.active_material.name)
 
 
 # ----------------------------------------------------------------- holiday
@@ -1488,7 +1498,33 @@ def menu_lines(name, scale=STAND_SCALE):
             finish(obj, bm)
 
 
+# The small things on and around each cart, by a word in the part's name:
+# what is sold, the menu writing, leaves and flowers. The carts' TSX tells
+# them from the cart's body by the class in the joined node's name.
+STAND_SMALL = {
+    "IceCreamCart": (
+        "Treats",
+        ("icecream", "scoop", "mint_chip", "waffle", "cone", "syrup", "takeaway", "menu_color_dot", "menu_line"),
+    ),
+    "LemonadeStand": ("Goods", ("lemon", "leaf", "flower", "line", "cup")),
+}
+# Parts LemonadeStand.tsx finds by name: it draws the liquid and the glass
+# with its own materials, and rebuilds each plant leaf in the leaf's own space.
+STAND_SINGLE = ("dispenser_liquid", "dispenser_glass_outer", "plant_leaf_")
+
+
+def stand_class(name, obj):
+    """`<name>_<class>_<material>`, the joined mesh a part goes into."""
+    part = obj.name.removeprefix(f"{name}_")
+    if part.startswith(STAND_SINGLE):
+        return None
+    small, words = STAND_SMALL[name]
+    kind = small if any(word in part for word in words) else "Body"
+    return f"{name}_{kind}_{obj.active_material.name}"
+
+
 def stand(name):
+    join_parts.restore(name)
     for material_name, (role, band) in STAND_ROLES[name].items():
         paint(material_name, role, band)
     for obj in bpy.data.objects:
@@ -1501,8 +1537,10 @@ def stand(name):
             lemon_slice_segment(obj, name)
         elif "menu_line" not in obj.name:
             stand_part(obj)
-    # Last, so they can make room for the rebuilt icons and colour dots.
+    # After the other parts, so they can make room for the rebuilt icons and
+    # colour dots.
     menu_lines(name)
+    join_parts.join(name, lambda obj: stand_class(name, obj))
 
 
 # -------------------------------------------------------------------- boat

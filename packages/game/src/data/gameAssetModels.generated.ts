@@ -258,8 +258,8 @@ export const gameAssetModels = {
         url: '/assets/models/FieldworkClipboard.glb?v=2d95bb660be2',
     },
     WaterWell: { url: '/assets/models/WaterWell.glb?v=0ba20f4f04ed' },
-    LemonadeStand: { url: '/assets/models/LemonadeStand.glb?v=be2d95c44c5c' },
-    IceCreamCart: { url: '/assets/models/IceCreamCart.glb?v=fa75207dc78d' },
+    LemonadeStand: { url: '/assets/models/LemonadeStand.glb?v=1ff7eea0bd38' },
+    IceCreamCart: { url: '/assets/models/IceCreamCart.glb?v=fed5956bd29e' },
     SummerHat: { url: '/assets/models/SummerHat.glb?v=4f6b659bd080' },
     BeachTowelStriped: {
         url: '/assets/models/BeachTowelStriped.glb?v=96888b3e9e71',
@@ -275,7 +275,7 @@ export const gameAssetModels = {
     PalmTree: { url: '/assets/models/PalmTree.glb?v=2cd925892989' },
     BeachBall: { url: '/assets/models/BeachBall.glb?v=d2911336d3fd' },
     SandcastleSmallA: {
-        url: '/assets/models/SandcastleSmallA.glb?v=7ee1903de325',
+        url: '/assets/models/SandcastleSmallA.glb?v=671b8534b768',
     },
     Composter: { url: '/assets/models/Composter.glb?v=7b4b20810950' },
     BirdHouse: { url: '/assets/models/BirdHouse.glb?v=52d35ae3f7cf' },
