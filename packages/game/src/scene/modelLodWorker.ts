@@ -4,6 +4,7 @@ import {
     packMeshGeometry,
 } from './compiler/meshBuffers';
 import {
+    type ModelLodBudget,
     type ModelLodSource,
     type ModelLodTopology,
     simplifyModelTopology,
@@ -26,13 +27,14 @@ function stop() {
  */
 export async function requestModelLodTopology(
     source: BufferGeometry,
+    budget?: ModelLodBudget,
 ): Promise<ModelLodTopology | null> {
     if (typeof document === 'undefined') {
         // Geometry tools also use the same simplifier outside the browser.
         const { MeshoptSimplifier } = await import('meshoptimizer/simplifier');
         if (!MeshoptSimplifier.supported) return null;
         await MeshoptSimplifier.ready;
-        return simplifyModelTopology(source, MeshoptSimplifier);
+        return simplifyModelTopology(source, MeshoptSimplifier, budget);
     }
     if (unavailable || typeof Worker === 'undefined') return null;
     clearTimeout(retire);
@@ -46,7 +48,11 @@ export async function requestModelLodTopology(
         // The scene and its shadow pass may still be reading every one of
         // these attributes. Transfer only copies, never the source arrays.
         const geometry = packMeshGeometry(source);
-        const message: ModelLodSource = { geometry, groups: source.groups };
+        const message: ModelLodSource = {
+            geometry,
+            groups: source.groups,
+            budget,
+        };
         return await new Promise<ModelLodTopology | null>((resolve, reject) => {
             timeout = setTimeout(reject, workerTimeoutMs);
             target.onmessage = ({

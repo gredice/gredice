@@ -4,7 +4,12 @@ import {
     type InterleavedBufferAttribute,
     StaticDrawUsage,
 } from 'three';
-import { getProceduralModelLod } from './modelLod/modelLod';
+import {
+    getModelLodProfile,
+    getModelLodRadius,
+    getProceduralModelLod,
+} from './modelLod/modelLod';
+import { resolveModelLodBudget } from './modelLod/modelLodProfiles';
 import {
     type ModelLodIndex,
     type ModelLodTopology,
@@ -125,7 +130,14 @@ export function getModelLodGeometries(
         if (disposed) return;
         await nextIdleSlot();
         if (disposed) return;
-        const topology = await requestModelLodTopology(source);
+        const profile = getModelLodProfile(source);
+        const radius = getModelLodRadius(source);
+        const topology = await requestModelLodTopology(
+            source,
+            profile && radius
+                ? resolveModelLodBudget(profile, radius)
+                : undefined,
+        );
         if (!disposed && topology) levels = applyTopology(source, topology);
     });
     // Unsupported or malformed meshes keep their authored detail.

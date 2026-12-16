@@ -3,6 +3,7 @@ import type { CameraFrame } from '../../spatial/cameraFrame';
 
 import type { GameState } from '../../useGameState';
 import type { ModelLodTopology } from '../modelLodTopology';
+import type { ModelLodProfile } from './modelLodProfiles';
 
 export function deferBedFocusModelLod(
     state: Pick<
@@ -23,6 +24,14 @@ export type ModelLodLevel = 0 | 1 | 2;
 const nearPixels = 200;
 const mediumPixels = 80;
 const hysteresis = 0.12;
+/**
+ * The widest the medium and far tiers are drawn, in CSS pixels at a detail
+ * scale of 1, including the margin that keeps a tier through small reversals.
+ */
+export const modelLodTierWidestPixels = {
+    medium: nearPixels * (1 + hysteresis),
+    far: mediumPixels * (1 + hysteresis),
+} as const;
 const crowns = new WeakSet<BufferGeometry>();
 
 // Leaf clusters cover one tile. On a phone the overview can keep their
@@ -84,6 +93,7 @@ export function projectedModelDiameter(
 }
 
 const sourceRadii = new WeakMap<BufferGeometry, number>();
+const sourceProfiles = new WeakMap<BufferGeometry, ModelLodProfile>();
 const registeredModels = new WeakSet<Object3D>();
 const authoredOnly = new WeakSet<BufferGeometry>();
 const proceduralTopologies = new WeakMap<
@@ -107,8 +117,14 @@ export function getProceduralModelLod(source: BufferGeometry) {
     return proceduralTopologies.get(source);
 }
 
-/** All parts of one authored model share its size, even if they are mounted as individual meshes. */
-export function registerModelLodSource(root: Object3D) {
+/**
+ * All parts of one authored model share its size, even if they are mounted
+ * as individual meshes. A profile sets the model's own screen-space budget.
+ */
+export function registerModelLodSource(
+    root: Object3D,
+    profile?: ModelLodProfile,
+) {
     if (registeredModels.has(root)) return;
     registeredModels.add(root);
     const bounds = new Box3().setFromObject(root);
@@ -116,6 +132,13 @@ export function registerModelLodSource(root: Object3D) {
     if (!Number.isFinite(radius) || radius <= 0) return;
     root.traverse((node) => {
         if (!(node instanceof Mesh)) return;
+        if (profile) sourceProfiles.set(node.geometry, profile);
+        if (
+            profile?.authoredParts?.some((part) =>
+                node.name.includes(`_${part}`),
+            )
+        )
+            authoredOnly.add(node.geometry);
         const scale = node.matrixWorld.getMaxScaleOnAxis();
         if (scale > 0) {
             const previous = sourceRadii.get(node.geometry) ?? 0;
@@ -142,12 +165,18 @@ export function getModelLodRadius(geometry: BufferGeometry) {
     return authoredOnly.has(geometry) ? undefined : sourceRadii.get(geometry);
 }
 
-/** A derived primitive retains its model's size in the derived geometry's coordinate space. */
+export function getModelLodProfile(geometry: BufferGeometry) {
+    return sourceProfiles.get(geometry);
+}
+
+/** A derived primitive retains its model's size in the derived geometry's coordinate space, and its profile. */
 export function inheritModelLodRadius(
     derived: BufferGeometry,
     source: BufferGeometry,
     bakedScale = 1,
 ) {
+    const profile = sourceProfiles.get(source);
+    if (profile) sourceProfiles.set(derived, profile);
     const radius = getModelLodRadius(source);
     if (radius)
         sourceRadii.set(
