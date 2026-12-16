@@ -12,9 +12,9 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> },
 ) {
     const { id } = await params;
+    if (!/^[1-9]\d{0,9}$/.test(id)) return notFound();
     const eventId = Number(id);
-    if (!/^\d+$/.test(id) || eventId < 1 || eventId > 2_147_483_647)
-        return notFound();
+    if (eventId > 2_147_483_647) return notFound();
     const snapshot = await getPublishedPriceList(eventId);
     if (!snapshot) return notFound();
     return new Response(snapshot.csv, {
