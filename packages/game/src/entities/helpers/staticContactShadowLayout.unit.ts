@@ -198,15 +198,18 @@ describe('static contact shadow layout', () => {
         assert.ok(shelter.halfWidth > 0.5, 'a 2x2 shelter gets a wide blob');
     });
 
-    it('turns part offsets with the block', () => {
+    it('turns the dog bowl separately from the house about the same pivot', () => {
         const stacks = island(-2, 2);
         place(stacks, 0, 0, block('DogHouse', 1));
-        const instance = only(resolve(stacks));
+        const instances = resolve(stacks);
+        assert.equal(instances.length, 2);
+        const [house, bowl] = instances;
 
-        // DogHouse is offset (+0.1, -0.06) locally; a quarter turn about +Y
-        // maps local (x, z) to world (z, -x).
-        assert.ok(Math.abs(instance.x - -0.06) < 1e-6);
-        assert.ok(Math.abs(instance.z - -0.1) < 1e-6);
+        // A quarter turn about +Y maps local (x, z) to world (z, -x).
+        assert.equal(house.x, -0.02);
+        assert.ok(Math.abs(house.z) < 1e-6);
+        assert.equal(bowl.x, -0.36);
+        assert.equal(bowl.z, -0.475);
     });
 
     it('lays a raised bed along its two cells', () => {

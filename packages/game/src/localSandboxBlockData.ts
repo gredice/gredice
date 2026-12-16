@@ -592,7 +592,7 @@ const localSandboxStackHeights: Partial<Record<LocalSandboxBlockName, number>> =
         GoatShelter: 1,
         SheepFold: 1.445,
         Goat: 0.72,
-        PigletPen: 0.78,
+        PigletPen: 0.82,
         Cow: 1.26,
         Rabbit: 0.456,
         Horse: 1.46,
@@ -778,7 +778,7 @@ const localSandboxHitboxAttributes: LocalSandboxHitboxAttributes = {
     },
     PigletPen: {
         hitboxDepth: 0.89,
-        hitboxHeight: 0.78,
+        hitboxHeight: 0.82,
         hitboxWidth: 0.94,
     },
     RabbitHutch: {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getGardenBlockSpan } from '@gredice/js/gardenBlocks';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { getLocalSandboxBlockData } from '../../localSandboxBlockData';
 import { LocalSnowCoverField } from '../../snow/localSnowCover';
@@ -315,6 +316,67 @@ test('winter treads leave grass in the gap and rotate their staggered edges toge
                 ),
             );
         });
+    }
+});
+
+test('grass grows between the crossed feet of the bird house', () => {
+    const [tile] = tiles(stack(0, 0, grass, 'BirdHouse'));
+    checkClearance(tile, (x, z) => {
+        const along = Math.max(Math.abs(x), Math.abs(z));
+        const across = Math.min(Math.abs(x), Math.abs(z));
+        return Math.hypot(
+            Math.max(0, along - 0.33),
+            Math.max(0, across - 0.055),
+        );
+    });
+});
+
+test('straw floors and cart trim clear grass and flowers across all occupied cells in every turn', () => {
+    // Measured bounds in model space after the entity scale.
+    for (const [name, x0, x1, z0, z1] of [
+        ['CowShelter', -0.622, 0.735, -0.423, 0.596],
+        ['HorseStable', -0.633, 0.708, -0.487, 0.642],
+        ['SheepFold', -0.71, 0.532, -0.468, 0.598],
+        ['GoatShelter', -0.375, 0.322, -0.279, 0.392],
+        ['PigletPen', -0.408, 0.099, -0.07, 0.405],
+        ['IceCreamCart', -1.13, 1.13, -0.427, 0.427],
+        ['LemonadeStand', -1.114, 1.114, -0.427, 0.427],
+    ] as const) {
+        const block = blocks.find((b) => b.information.name === name);
+        assert.ok(block, name);
+        const owner = stack(7, 7, grass, name);
+        const garden = Array.from({ length: 9 }, (_, i) =>
+            i ? stack(7 + (i % 3), 7 + Math.floor(i / 3)) : owner,
+        );
+        for (const turn of [0, 1, 2, 3]) {
+            owner.blocks[1].rotation = turn;
+            const span = getGardenBlockSpan(block, turn);
+            const cx = 7 + (span.width - 1) / 2;
+            const cz = 7 + (span.depth - 1) / 2;
+            const { geometry, counts } = createMeadowGeometry(
+                tiles(...garden),
+                42,
+            );
+            const roots = geometry.getAttribute('meadowRoot');
+            assert.ok(counts[64] > 0, name);
+            for (let i = 0; i < counts[64]; i++) {
+                const [x, z] = rotateQuarter(
+                    [roots.getX(i) - cx, roots.getZ(i) - cz],
+                    -turn,
+                );
+                assert.ok(x < x0 || x > x1 || z < z0 || z > z1, name);
+            }
+            geometry.dispose();
+            const covered = meadowFlowerMask(garden, blocks);
+            assert.ok(covered);
+            for (const x of [x0, x1]) {
+                for (const z of [z0, z1]) {
+                    const [dx, dz] = rotateQuarter([x, z], turn);
+                    assert.ok(covered(cx + dx, 0.4, cz + dz), name);
+                }
+            }
+            assert.equal(covered(9, 0.4, 9), false);
+        }
     }
 });
 

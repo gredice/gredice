@@ -228,9 +228,9 @@ test('local sandbox exposes animal catalogue blocks used by the item HUD', () =>
         {
             name: 'PigletPen',
             label: 'Obor za praščića',
-            height: 0.78,
+            height: 0.82,
             hitboxDepth: 0.89,
-            hitboxHeight: 0.78,
+            hitboxHeight: 0.82,
             hitboxWidth: 0.94,
         },
         {

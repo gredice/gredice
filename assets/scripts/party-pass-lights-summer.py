@@ -1288,7 +1288,7 @@ STAND_ROLES = {
         "gray": ("stone_light", "satin"),
         "tire": ("tire", "matte"),
         "gold": ("waffle", "satin"),
-        "metal": ("steel", "gloss"),
+        "metal": ("tire", "gloss"),
         "white": ("summer_cream", "satin"),
         "darkgray": ("steel", "gloss"),
         "vanilla": ("vanilla", "gloss"),
@@ -1307,7 +1307,7 @@ STAND_ROLES = {
         "green": ("leaf", "satin"),
         "green_dark": ("canopy", "satin"),
         "tire": ("tire", "matte"),
-        "metal": ("steel", "gloss"),
+        "metal": ("tire", "gloss"),
         "white": ("summer_cream", "satin"),
         "lemon": ("summer_yellow", "gloss"),
         "liquid": ("lemonade", "wet"),
@@ -1490,8 +1490,9 @@ def stand_part(obj, scale=STAND_SCALE):
         place_verts(bm, faces, Matrix.Translation(start) @ axis_rotation(axis, 1))
     for face in bm.faces:
         face.material_index = 0
-    if "_emblem_" in obj.name:
-        touchup_batch4.fit_badge(bm, obj)
+    touchup_batch4.align_stand_part(bm, obj)
+    if obj.name.startswith("LemonadeStand_"):
+        touchup_batch4.lemonade_counter(bm, obj, add_lathe, add_tube, add_ellipsoid)
     order_bevel_faces(bm)
     finish(obj, bm, local=True)
 
@@ -1631,29 +1632,11 @@ def rounded_rect(half_width, half_height, radius, steps=2):
     return round_closed(corners, radius, steps)
 
 
-def add_sweep(bm, path, profiles):
-    """Sweeps closed 2D profiles (u across, v up) along a path with flat ends."""
-    path = [Vector(point) for point in path]
-    rings = []
-    up = Vector((0, 0, 1))
-    for index, point in enumerate(path):
-        tangent = (path[min(index + 1, len(path) - 1)] - path[max(index - 1, 0)]).normalized()
-        across = tangent.cross(up).normalized()
-        local_up = across.cross(tangent).normalized()
-        rings.append([bm.verts.new(point + across * u + local_up * v) for u, v in profiles[index]])
-    rings.insert(0, [bm.verts.new(path[0])])
-    rings.append([bm.verts.new(path[-1])])
-    faces = bridge_rings(bm, rings)
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    return faces
-
-
 def fishing_boat():
     prefix = "Material.FishingBoat"
     paint(f"{prefix}.Rope", "rope", "matte")
     paint(f"{prefix}.Net", "net", "matte")
     paint(f"{prefix}.FloatGold", "summer_orange", "gloss")
-    paint(f"{prefix}.DarkMetal", "steel", "gloss")
     ps.set_surface(material(f"{prefix}.Ripple"), ROUGH["wet"])
 
     # (y, half width, keel z, chine z, sheer z), from generate-fishing-boat.py.
@@ -1703,55 +1686,26 @@ def fishing_boat():
         bmesh.ops.recalc_face_normals(bm, faces=faces)
         return faces
 
-    # (y, outer half width, bottom z, top z)
-    rail_sections = [
-        (-0.78, 0.30, 0.32, 0.48),
-        (-0.55, 0.41, 0.31, 0.49),
-        (0.18, 0.43, 0.32, 0.51),
-        (0.59, 0.34, 0.40, 0.57),
-        (0.80, 0.14, 0.49, 0.62),
-    ]
+    trim = touchup_batch4.Model()
+    rail_heights = (0.494, 0.487, 0.506, 0.555, 0.62)
 
     def hull_wood(bm):
-        faces = []
-        sections = catmull_rom(rail_sections, 3)
-        for side in (-1, 1):
-            path = []
-            profiles = []
-            for y, outer, bottom, top in sections:
-                half_height = (top - bottom + 0.015) / 2
-                path.append((side * (outer - 0.0525), y, bottom - 0.015 + half_height))
-                profiles.append(rounded_rect(0.0525, half_height, 0.04))
-            faces += add_sweep(bm, path, profiles)
-        faces += add_prism(
-            bm, round_closed([(-0.15, 0.77), (0.15, 0.77), (0.045, 0.9), (-0.045, 0.9)], 0.03), 0.52, 0.62, 0.025
-        )
-        faces += add_box(bm, (-0.3, -0.845, 0.33), (0.3, -0.735, 0.51), 0.04, segments=2)
-        return faces
-
-    def interior(bm):
-        outline = round_closed([(-0.27, -0.57), (0.27, -0.57), (0.3, 0.32), (0.2, 0.57), (-0.2, 0.57), (-0.3, 0.32)], 0.05)
-        return add_prism(bm, outline, 0.31, 0.35, 0.012)
+        stations = [(*section, height) for section, height in zip(hull_sections, rail_heights)]
+        touchup_batch4.hull_sides(bm, catmull_rom(stations, 4), trim, bridge_rings, rounded_rect)
 
     def benches(bm):
         faces = add_box(bm, (-0.32, -0.535, 0.42), (0.32, -0.385, 0.49), 0.025, segments=2)
-        faces += add_box(bm, (-0.285, 0.27, 0.465), (0.285, 0.41, 0.535), 0.025, segments=2)
+        faces += add_box(bm, (-0.285, 0.23, 0.465), (0.285, 0.47, 0.535), 0.025, segments=2)
+        order_bevel_faces(bm)
         return faces
 
     def oars(bm):
-        faces = []
-        for side in (-1, 1):
-            faces += add_tube(bm, [(side * 0.25, -0.57, 0.525), (side * 0.33, 0.57, 0.575)], 0.024, sides=8, cap_steps=1)
-            blade = add_box(bm, (-0.0575, -0.1375, -0.02), (0.0575, 0.1375, 0.02), 0.018, segments=2)
-            faces += place_verts(
-                bm, blade, Matrix.Translation((side * 0.34, 0.69, 0.59)) @ Matrix.Rotation(-side * 0.055, 4, "Z")
-            )
-        return faces
+        touchup_batch4.boat_oars(bm, add_tube)
 
     def rope(bm):
-        faces = add_torus(bm, (0.13, 0.53, 0.605), 0.1, 0.022, 16, 6)
-        faces += add_torus(bm, (0.13, 0.53, 0.607), 0.056, 0.02, 12, 6)
-        faces += add_tube(bm, [(0.05, 0.53, 0.605), (-0.03, 0.44, 0.575)], 0.018, sides=6, cap_steps=1)
+        faces = add_torus(bm, (0.13, 0.35, 0.554), 0.1, 0.022, 16, 6)
+        faces += add_torus(bm, (0.13, 0.35, 0.556), 0.056, 0.02, 12, 6)
+        faces += add_tube(bm, [(0.05, 0.35, 0.554), (-0.03, 0.26, 0.551)], 0.018, sides=6, cap_steps=1)
         return faces
 
     def net(bm):
@@ -1769,16 +1723,8 @@ def fishing_boat():
             )
         return faces
 
-    def metal(bm):
-        faces = []
-        for side in (-1, 1):
-            faces += add_box(bm, (side * 0.25 - 0.0425, 0.6725, 0.5725), (side * 0.25 + 0.0425, 0.7075, 0.6075), 0.012, segments=2)
-        ring = add_torus(bm, (0, 0, 0), 0.03, 0.012, 12, 6)
-        faces += place_verts(bm, ring, Matrix.Translation((0, -0.855, 0.49)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
-        return faces
-
     def ripples(bm):
-        faces = add_torus(bm, (0, 0.03, 0), 0.608, 0.014, 28, 5, scale=(0.76, 1.48))
+        faces = add_torus(bm, (0, 0, 0), 0.608, 0.014, 28, 5, scale=(0.75, 1.47))
         faces += add_torus(bm, (0, -0.02, 0), 0.501, 0.012, 28, 5, scale=(0.72, 1.43))
         # Flat rings lying on the water; the lowest point stays exactly at 0.
         verts = list({vert for face in faces for vert in face.verts})
@@ -1789,13 +1735,13 @@ def fishing_boat():
 
     rebuild("FishingBoat_HullWoodDark", hull)
     rebuild("FishingBoat_HullWood", hull_wood)
-    rebuild("FishingBoat_InteriorWood", interior)
+    rebuild("FishingBoat_InteriorWood", lambda bm: touchup_batch4.floorboards(bm, bridge_rings, rounded_rect))
     rebuild("FishingBoat_Benches", benches)
     rebuild("FishingBoat_Oars", oars)
     rebuild("FishingBoat_Rope", rope)
     rebuild("FishingBoat_Net", net)
     rebuild("FishingBoat_Floats", floats)
-    rebuild("FishingBoat_Metal", metal)
+    touchup_batch4.boat_hardware(trim, add_torus, place_verts)
     rebuild("FishingBoat_Ripples", ripples)
 
 

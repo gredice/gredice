@@ -5,9 +5,8 @@
 `build_bird_house`, for the nine homes touched up on 2026-12-16.
 
 A roof is a thin deck with courses of boards on it, as a shingled shed has.
-Every board is a wedge: it lies on the deck at its upper end, where the
-course above covers it, and stands a board's thickness proud at its lower
-end, the butt. Courses break joint like brickwork, and each board has its
+Each board is a shallow wedge with a rounded lip over the next course.
+Courses break joint like brickwork, and each board has its
 own length, a slight tilt and its own shade, so the roof reads as laid by
 hand from the garden camera. The whole roof stays inside the plain slab it
 replaces: same underside, same eaves, same height.
@@ -27,6 +26,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 import party_style
+from touchup_homes2 import shingle_heights
 
 TINT_NODE = "Home tint"
 
@@ -35,9 +35,6 @@ BOARD_TONES = (1.0, 0.86, 0.95, 0.8, 1.06, 0.9)
 # The deck shows in the joints and under the eaves, a tone deeper.
 DECK_TONE = 0.7
 RIDGE_TONE = 0.9
-# Neighbours in a course run this far into each other, so no light shows
-# through a joint from any side; their chamfers draw the line between them.
-BOARD_JOINT = 0.004
 END_CHAMFER = 0.6
 
 
@@ -166,17 +163,21 @@ def course_joints(width, count, shift, rng):
     return joints + [width]
 
 
-def shingles(bm, matrix, width, run, courses, split, thickness, seed, top=0.0, radius=0.018, lap=0.35, rise=0.012):
+def shingles(bm, matrix, width, run, courses, split, thickness, seed, top=0.0, radius=0.018, lap=0.35):
     """Courses of boards over a `width` x `run` slope, eave at s = run.
 
     `split` is the number of boards across a course. `top` is where the
     highest course starts, under a ridge or a trim board. A board runs
-    `lap` of a course under the course above and is `rise` thick there.
+    `lap` of a course under the course above.
     """
     rng = Random(seed)
     exposure = (run - top) / courses
+    # Meet on the upper part of the end chamfers so snow crosses the joint
+    # even where two boards tilt away from each other.
+    overlap = radius * END_CHAMFER * 0.7
     faces = []
     for course in range(courses):
+        heights = shingle_heights(thickness, radius, course == courses - 1)
         butt = run - course * exposure
         start = max(top, butt - exposure * (1 + lap))
         joints = course_joints(width, split, (0.5, 0.0, 0.3, 0.7)[course % 4], rng)
@@ -188,8 +189,8 @@ def shingles(bm, matrix, width, run, courses, split, thickness, seed, top=0.0, r
             turn = (rng.uniform(-0.012, 0.012), rng.uniform(-0.01, 0.01))
             faces += board(
                 bm, matrix,
-                (left - (BOARD_JOINT / 2 if index else 0.0), right + (BOARD_JOINT / 2 if right < width else 0.0)),
-                (start, butt - cut), (rise, thickness - 0.004), radius, tone, turn=turn,
+                (left - (overlap if index else 0.0), right + (overlap if right < width else 0.0)),
+                (start, butt - cut), heights, radius, tone, turn=turn,
             )
     return faces
 
@@ -271,7 +272,7 @@ def deck_box(bm, matrix, width, run, thickness, inset=0.014, radius=0.012):
 
 
 # -------------------------------------------------------------------- roofs
-def gable_roof(bm, gable, y0, y1, courses, split, seed, deck=0.045, radius=0.018, rise=0.012):
+def gable_roof(bm, gable, y0, y1, courses, split, seed, deck=0.045, radius=0.018):
     """Shingles on both slopes of a `Gable` from party-pass-homes.py.
 
     The deck keeps the gable's underside, so the walls still meet it, and
@@ -307,7 +308,7 @@ def gable_roof(bm, gable, y0, y1, courses, split, seed, deck=0.045, radius=0.018
         matrix = frame((0.0, y0 if side > 0 else y1, apex), (0.0, side, 0.0), (side * cos, 0.0, -sin))
         faces += shingles(
             bm, matrix, y1 - y0, run, courses, split, thickness, seed + (0 if side > 0 else 7),
-            radius=radius, rise=rise,
+            radius=radius,
         )
     return faces
 
@@ -559,7 +560,7 @@ def build_bird_house():
     wood = party_style.role_albedo("timber_dark")[0]
     roof = bpy.data.objects["Birdhouse_Roof_Panels"]
     bm = bmesh.new()
-    gable_roof(bm, BIRD_ROOF, *BIRD_ROOF_ENDS, 3, 2, 17, deck=0.016, radius=0.011, rise=0.006)
+    gable_roof(bm, BIRD_ROOF, *BIRD_ROOF_ENDS, 3, 2, 17, deck=0.016, radius=0.011)
     write(roof, bm)
     white_tints(bpy.data.objects["Birdhouse_Ridge_Cap"])
 

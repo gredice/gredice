@@ -77,7 +77,7 @@ export const blockHitboxes = {
     MulchWood: { width: 0.96, height: 0.08, depth: 0.96 },
     Pine: { width: 1.12, height: 2.77, depth: 1.12 },
     PineAdvent: { width: 1.12, height: 2.77, depth: 1.12 },
-    PigletPen: { width: 0.94, height: 0.78, depth: 0.89 },
+    PigletPen: { width: 0.94, height: 0.82, depth: 0.89 },
     PotBulbousNeck: { width: 0.56, height: 0.47, depth: 0.56 },
     PotHourglass: { width: 0.52, height: 0.43, depth: 0.5 },
     PotLowBowl: { width: 0.58, height: 0.22, depth: 0.58 },
@@ -124,7 +124,7 @@ export const blockVisualHeights = {
     GoatShelter: 1,
     SheepFold: 1.445,
     Goat: 0.72,
-    PigletPen: 0.78,
+    PigletPen: 0.82,
     Stool: 0.39,
     // Model heights from the 2026 garden redesign.
     PaintRoller: 0.19,

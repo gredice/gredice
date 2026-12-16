@@ -3570,7 +3570,7 @@
             "name": "LemonadeStand",
             "source": "LemonadeStand.blend",
             "output": "LemonadeStand.glb",
-            "version": "b64ed8d51e80",
+            "version": "be2d95c44c5c",
             "preload": "lazy",
             "objects": [
                 "LemonadeStand_cart_body_cream",
@@ -3728,7 +3728,7 @@
             "name": "IceCreamCart",
             "source": "IceCreamCart.blend",
             "output": "IceCreamCart.glb",
-            "version": "4298cb54f36a",
+            "version": "fa75207dc78d",
             "preload": "lazy",
             "objects": [
                 "IceCreamCart_cart_body_cream",
@@ -4114,7 +4114,7 @@
             "name": "BirdHouse",
             "source": "BirdHouse.blend",
             "output": "BirdHouse.glb",
-            "version": "e8ab7e4b2b13",
+            "version": "52d35ae3f7cf",
             "preload": "lazy",
             "objects": [
                 "Birdhouse_Angled_Supports",
@@ -4158,7 +4158,7 @@
             "name": "DogHouse",
             "source": "DogHouse.blend",
             "output": "DogHouse.glb",
-            "version": "5f93227deca8",
+            "version": "a1f8964eca39",
             "preload": "lazy",
             "objects": [
                 "DogHouse_Root",
@@ -4182,7 +4182,7 @@
             "name": "ChickenCoop",
             "source": "ChickenCoop.blend",
             "output": "ChickenCoop.glb",
-            "version": "a4e1061547f8",
+            "version": "d694ca67ff1f",
             "preload": "lazy",
             "objects": [
                 "ChickenCoop_WoodDark",
@@ -4199,7 +4199,7 @@
             "name": "PigletPen",
             "source": "PigletPen.blend",
             "output": "PigletPen.glb",
-            "version": "5fc4f9610880",
+            "version": "f55c5b7841cd",
             "preload": "lazy",
             "objects": [
                 "PigletPen_Wood",
@@ -4216,7 +4216,7 @@
             "name": "RabbitHutch",
             "source": "RabbitHutch.blend",
             "output": "RabbitHutch.glb",
-            "version": "d1e27826be72",
+            "version": "2f76d18ab5b8",
             "preload": "lazy",
             "objects": [
                 "RabbitHutch_Oak",
@@ -4230,7 +4230,7 @@
             "name": "HorseStable",
             "source": "HorseStable.blend",
             "output": "HorseStable.glb",
-            "version": "f14be7c73b75",
+            "version": "3c3290343969",
             "preload": "lazy",
             "objects": [
                 "HorseStable_Stone",
@@ -4245,7 +4245,7 @@
             "name": "CowShelter",
             "source": "CowShelter.blend",
             "output": "CowShelter.glb",
-            "version": "3f381b058999",
+            "version": "daf3c131e207",
             "preload": "lazy",
             "objects": [
                 "CowShelter_Stone",
@@ -4259,7 +4259,7 @@
             "name": "GoatShelter",
             "source": "GoatShelter.blend",
             "output": "GoatShelter.glb",
-            "version": "5b0976168651",
+            "version": "f94da5edabe8",
             "preload": "lazy",
             "objects": [
                 "GoatShelter_Stone",
@@ -4273,7 +4273,7 @@
             "name": "SheepFold",
             "source": "SheepFold.blend",
             "output": "SheepFold.glb",
-            "version": "a4b65284d1a1",
+            "version": "96e0468323e6",
             "preload": "lazy",
             "objects": [
                 "SheepFold_Stone",
@@ -4421,7 +4421,7 @@
             "name": "FishingBoat",
             "source": "FishingBoat.blend",
             "output": "FishingBoat.glb",
-            "version": "5ab7176206f0",
+            "version": "ecf5c9d005b4",
             "preload": "lazy",
             "objects": [
                 "FishingBoat_HullWoodDark",

@@ -2,7 +2,7 @@
 
 Rebuilds the chicken coop, cow shelter, dog house, goat shelter, horse stable,
 piglet pen, rabbit hutch and sheep fold as chunky rounded timber structures:
-thicker posts and plank walls with modelled gaps, shingled roofs and round
+thicker posts and close-fitted plank walls, shingled roofs and round
 ridges in the bird house's roof red, shared by every home, soft straw mounds
 instead of loose stalks, and real basins in troughs and bowls. Every edge the
 camera sees is rounded, and every part is shaded smooth with weighted normals.
@@ -48,6 +48,7 @@ from mathutils import Euler, Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style  # noqa: E402
 import redesign_homes  # noqa: E402
+from touchup_homes2 import bands_between  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 
@@ -425,8 +426,7 @@ def clip_band(polygon, low, high):
 def plank_stack(bm, polygon, axis, w0, w1, bands, radius=0.03, sharp_bottom=True):
     """A wall of stacked planks cut from one convex outline.
 
-    `bands` lists (bottom, top) heights; the gaps between bands read as plank
-    seams on every face of the wall.
+    `bands` lists the (bottom, top) heights of the boards.
     """
     faces = []
     for index, (bottom, top) in enumerate(bands):
@@ -443,14 +443,6 @@ def plank_stack(bm, polygon, axis, w0, w1, bands, radius=0.03, sharp_bottom=True
             sharp_down=sharp_bottom and index == 0,
         )
     return faces
-
-
-def bands_between(bottom, top, count, gap=0.018):
-    height = (top - bottom - gap * (count - 1)) / count
-    return [
-        (bottom + index * (height + gap), bottom + index * (height + gap) + height)
-        for index in range(count)
-    ]
 
 
 def arc(center, radius, start_deg, end_deg, steps):
@@ -823,7 +815,7 @@ def build_goat_shelter():
             part(home, "GoatShelter_Frame", m + "Timber", box, (x - 0.06, y - 0.06, 0.0), (x + 0.06, y + 0.06, beam_bottom + 0.02))
         part(home, "GoatShelter_Frame", m + "Timber", box, (-0.43, beam_y[0], beam_bottom), (0.43, beam_y[1], beam_top), R_TIMBER, SEG, False)
     back_beam_bottom = roof.underside(-0.26) - 0.124
-    part(home, "GoatShelter_Walls", m + "LightWood", plank_stack, [(-0.3, 0.0), (0.3, 0.0), (0.3, back_beam_bottom - 0.01), (-0.3, back_beam_bottom - 0.01)], "y", -0.385, -0.285, bands_between(0.0, back_beam_bottom - 0.01, 3))
+    part(home, "GoatShelter_Walls", m + "LightWood", plank_stack, [(-0.3, 0.0), (0.3, 0.0), (0.3, back_beam_bottom), (-0.3, back_beam_bottom)], "y", -0.385, -0.285, bands_between(0.0, back_beam_bottom, 3))
     part(home, "GoatShelter_Walls", m + "LightWood", plank_stack, [(-0.27, 0.0), (0.27, 0.0), (0.27, 0.62), (-0.27, 0.62)], "x", -0.41, -0.31, bands_between(0.0, 0.62, 3))
     part(home, "GoatShelter_Roof", m + "Roof", redesign_homes.lean_roof, roof, 4, 3, 2)
     home.finish()
@@ -844,7 +836,7 @@ def build_cow_shelter():
             part(home, "CowShelter_Timber", m + "Timber", box, (x - 0.08, y - 0.08, 0.0), (x + 0.08, y + 0.08, beams[y] + 0.02))
         part(home, "CowShelter_Timber", m + "Timber", box, (-0.87, beam_y[0], beams[y]), (0.87, beam_y[1], beam_top), 0.045, SEG, False)
     # Limewashed walls on three sides, set back from the posts.
-    part(home, "CowShelter_Walls", m + "Limewash", box, (-0.7, -0.7, 0.0), (0.7, -0.6, beams[-0.64] - 0.01), 0.04)
+    part(home, "CowShelter_Walls", m + "Limewash", box, (-0.7, -0.7, 0.0), (0.7, -0.6, beams[-0.64]), 0.04)
     for sign in (-1, 1):
         part(home, "CowShelter_Walls", m + "Limewash", box, (sorted((sign * 0.73, sign * 0.83))[0], -0.56, 0.0), (sorted((sign * 0.73, sign * 0.83))[1], 0.3, 0.95), 0.04)
     part(home, "CowShelter_Roof", m + "Roof", redesign_homes.lean_roof, roof, 6, 3, 4, 0.06, 0.12, 0.024)
@@ -874,9 +866,9 @@ def build_horse_stable():
     # and a small gable over the front beam.
     for sign in (-1, 1):
         low, high = sorted((sign * 0.73, sign * 0.83))
-        part(home, "HorseStable_Walls", m + "Planks", plank_stack, [(-0.62, 0.0), (0.54, 0.0), (0.54, eave_bottom - 0.01), (-0.62, eave_bottom - 0.01)], "x", low, high, bands_between(0.0, eave_bottom - 0.01, 3))
+        part(home, "HorseStable_Walls", m + "Planks", plank_stack, [(-0.62, 0.0), (0.54, 0.0), (0.54, eave_bottom), (-0.62, eave_bottom)], "x", low, high, bands_between(0.0, eave_bottom, 3))
     back = roof.house(0.7, 0.0)
-    part(home, "HorseStable_Walls", m + "Planks", plank_stack, back, "y", -0.77, -0.67, bands_between(0.0, roof.underside(0.0), 5, 0.02))
+    part(home, "HorseStable_Walls", m + "Planks", plank_stack, back, "y", -0.77, -0.67, bands_between(0.0, roof.underside(0.0), 5))
     front = roof.house(0.7, eave_top)
     part(home, "HorseStable_Walls", m + "Planks", prism, front, "y", 0.56, 0.65, 0.03)
     part(home, "HorseStable_Roof", m + "Roof", redesign_homes.gable_roof, roof, -0.91, 0.81, 4, 4, 5, 0.055, 0.022)
@@ -1046,7 +1038,7 @@ def build_dog_house():
         (0.0, underside(0.0) - 0.006),
         (-0.39, underside(-0.39) - 0.006),
     ]
-    part(home, "DogHouse_Walls", m + "RedWood", plank_stack, walls, "y", -0.34, 0.34, bands_between(0.0, walls[3][1], 4, 0.016))
+    part(home, "DogHouse_Walls", m + "RedWood", plank_stack, walls, "y", -0.34, 0.34, bands_between(0.0, walls[3][1], 4))
     part(home, "DogHouse_Door", m + "DarkRedWood", add_box, (-0.13, 0.32, 0.0), (0.13, 0.356, 0.33), 0.012, 1, ("-z", "+z"))
     part(home, "DogHouse_DoorTop", m + "DarkRedWood", prism, [*arc((0.0, 0.33), 0.13, 0, 180, 8)], "y", 0.32, 0.356, 0.012)
     part(home, "DogHouse_Threshold", m + "WarmTrim", box, (-0.19, 0.33, 0.0), (0.19, 0.44, 0.065), 0.028)

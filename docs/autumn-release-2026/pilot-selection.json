@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "63078f71c22098df82d03bd8c6d1764f81fb04a3e5ad8522d7427b4abcee1a00"
+      "sha256": "42ea32fd6c3e4bd4db8e4ab9cb5329a1a07919f053fbc97898af90cc3f1d8aa5"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "83f268f6d51d0c20cadacf2f9ee485c30b52fc8d58053d8b42a2a8fe6fd6c5b1"
+      "sha256": "649b10a02a70eab314fcad9450f5e59973f06384f7476ea174257f648929ba62"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "e09dc0fd716a5b2dee54f580653bf1cd776bde17ed99caf029472ef9c975ee9d"
+      "sha256": "cc934a495fa496158a504e3e5b2cdfc6e0fc7977399c6ccb6faf4a5319fbb78b"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -462,7 +462,7 @@
     },
     {
       "path": "packages/game/src/localSandboxBlockData.ts",
-      "sha256": "25c87b64ebf3dc0389d84f2d013c86273d2278c65b71ec5d66a8c5b501c051d6"
+      "sha256": "0f481f261a2775e1b8f2451da827b390a464fa4dc203d6c7ea6a5a19e36cc4e9"
     },
     {
       "path": "packages/game/src/rain/RainWetOverlay.tsx",

@@ -32,12 +32,21 @@ type MeadowBox = Readonly<{
 type MeadowFootprint = Readonly<
     {
         lowCover?: boolean;
+        span?: readonly [width: number, depth: number];
     } & (
         | { radius: number; offsetX?: number; offsetZ?: number }
         | MeadowBox
         | { parts: readonly MeadowBox[] }
     )
 >;
+
+// Both carts share the same low trim, large wheels and front casters.
+const cart: MeadowFootprint = {
+    halfWidth: 1.16,
+    halfDepth: 0.56,
+    span: [3, 2],
+    lowCover: true,
+};
 
 // Keep grass clear of overhanging parts too, even where the shadow core
 // only covers the feet. Offsets and half sizes are in the prop's local frame.
@@ -120,6 +129,8 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ['DesertStoneSmall', { halfWidth: 0.21, halfDepth: 0.15 }],
     ['DesertStoneMedium', { halfWidth: 0.31, halfDepth: 0.22 }],
     ['DesertStoneLarge', { halfWidth: 0.38, halfDepth: 0.29 }],
+    ['IceCreamCart', cart],
+    ['LemonadeStand', cart],
     ['StackedFirewood', { halfWidth: 0.39, halfDepth: 0.37 }],
     ['HarvestCrate', { halfWidth: 0.42, halfDepth: 0.355, lowCover: true }],
     [
@@ -139,6 +150,88 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ],
     ['SeedDryingRack', { halfWidth: 0.43, halfDepth: 0.31 }],
     ['BirdFeeder', { radius: 0.33 }],
+    [
+        'BirdHouse',
+        {
+            parts: [
+                { halfWidth: 0.33, halfDepth: 0.055 },
+                { halfWidth: 0.055, halfDepth: 0.33 },
+            ],
+            lowCover: true,
+        },
+    ],
+    // The coop's run, the hutch ramp and the dog bowl reach the next cell.
+    [
+        'ChickenCoop',
+        {
+            parts: [
+                { halfWidth: 0.315, halfDepth: 0.255, offsetZ: 0.035 },
+                { halfWidth: 0.415, halfDepth: 0.27, offsetZ: -0.405 },
+            ],
+            lowCover: true,
+        },
+    ],
+    [
+        'RabbitHutch',
+        {
+            parts: [
+                { halfWidth: 0.4, halfDepth: 0.3, offsetZ: 0.03 },
+                { halfWidth: 0.13, halfDepth: 0.18, offsetZ: -0.4 },
+            ],
+            lowCover: true,
+        },
+    ],
+    [
+        'DogHouse',
+        {
+            parts: [
+                { halfWidth: 0.32, halfDepth: 0.285, offsetZ: -0.035 },
+                {
+                    halfWidth: 0.11,
+                    halfDepth: 0.11,
+                    offsetX: 0.475,
+                    offsetZ: -0.36,
+                },
+            ],
+            lowCover: true,
+        },
+    ],
+    // Straw, walls and posts, measured at floor level under the eaves.
+    ['GoatShelter', { halfWidth: 0.42, halfDepth: 0.395, lowCover: true }],
+    ['PigletPen', { halfWidth: 0.47, halfDepth: 0.44, lowCover: true }],
+    [
+        'CowShelter',
+        {
+            halfWidth: 0.86,
+            halfDepth: 0.69,
+            offsetZ: 0.03,
+            span: [2, 2],
+            lowCover: true,
+        },
+    ],
+    [
+        'HorseStable',
+        {
+            halfWidth: 0.86,
+            halfDepth: 0.74,
+            offsetZ: 0.04,
+            span: [2, 2],
+            lowCover: true,
+        },
+    ],
+    [
+        'SheepFold',
+        {
+            halfWidth: 0.84,
+            halfDepth: 0.715,
+            span: [2, 2],
+            lowCover: true,
+        },
+    ],
+    ['DeadTreeStump', { radius: 0.34 }],
+    ['DeadTreeTall', { radius: 0.3 }],
+    // Leave room for leaning tips along the lantern's low wooden rail.
+    ['WoodenHandLantern', { halfWidth: 0.26, halfDepth: 0.2, lowCover: true }],
     ['HedgehogShelter', { halfWidth: 0.42, halfDepth: 0.4, offsetZ: -0.03 }],
     ['GardenBrazier', { radius: 0.4 }],
     ['AutumnLeafPileMound', { radius: 0.36 }],
@@ -158,6 +251,7 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ['WoodlandMushrooms', { radius: 0.39 }],
     // Holly leaves and berries lie low around the lantern.
     ['WinterIceLantern', { radius: 0.4 }],
+    ['WinterHollowTree', { radius: 0.42 }],
     ['WinterWheat', { radius: 0.21 }],
     [
         'WinterWheelbarrow',
@@ -248,6 +342,13 @@ export function propDistance(
     z: number,
 ) {
     if (!footprint) return 1;
+    // Large homes and carts rotate about the middle of their occupied
+    // cells. The owner stays at the same corner, even when flipped.
+    if (footprint.span) {
+        const [width, depth] = footprint.span;
+        x -= ((propRotation % 2 ? depth : width) - 1) / 2;
+        z -= ((propRotation % 2 ? width : depth) - 1) / 2;
+    }
     if (propRotation) [x, z] = rotateQuarter([x, z], -propRotation);
     if ('parts' in footprint) {
         let distance = 1;
@@ -263,6 +364,17 @@ export function propDistance(
     return boxDistance(footprint, x, z);
 }
 
+// The owner and its four direct neighbours are already checked separately.
+function* cellsBeyondSides({ footprint, propRotation }: NeighborFootprint) {
+    if (!footprint.span) return;
+    const [width, depth] = footprint.span;
+    for (let x = 0; x < width; x++) {
+        for (let z = 0; z < depth; z++) {
+            if (x + z > 1) yield propRotation % 2 ? { x: z, z: x } : { x, z };
+        }
+    }
+}
+
 // Only low, broad objects displace the seeded blooms. Use the same
 // world-space test for the sprite and its pollinator target, including
 // overhanging fringe on the next tile. Other flowers keep their IDs.
@@ -276,13 +388,17 @@ export function meadowFlowerMask(
         for (const block of stack.blocks) {
             const footprint = meadowFootprints.get(block.name);
             if (!footprint?.lowCover) continue;
-            props.set(`${x}|${z}`, {
+            const prop = {
                 x,
                 z,
                 footprint,
                 propRotation: meadowPropRotation(block),
                 height: getStackHeight(blockData, stack, block),
-            });
+            };
+            props.set(`${x}|${z}`, prop);
+            for (const d of cellsBeyondSides(prop)) {
+                props.set(`${x + d.x}|${z + d.z}`, prop);
+            }
             break;
         }
     }
@@ -385,6 +501,18 @@ export function meadowChunks(
             verges: [],
             vergeOnly: false,
         });
+    }
+    for (const prop of overhangs.values()) {
+        const { x, z, height } = prop;
+        if (!prop.footprint.span || tiles.get(`${x}|${z}`)?.lifted) continue;
+        for (const d of cellsBeyondSides(prop)) {
+            const tile = tiles.get(`${x + d.x}|${z + d.z}`);
+            if (!tile || tile.lifted) continue;
+            const y = meadowHeight(tile, d.x ? -0.5 : 0, d.z ? -0.5 : 0);
+            if (Math.abs(height - y) >= 0.001) continue;
+            tile.neighbors ??= [];
+            tile.neighbors.push(prop);
+        }
     }
     // The local -X toe is level with the base of the ramp. Only a meadow
     // touching it needs room for leaning tips. Joined tracks have no meadow.
