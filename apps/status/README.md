@@ -4,6 +4,12 @@ Public status page for Gredice services. The page and JSON feed share one server
 
 The status page and `/api/status` require all six observations for an all-operational summary. Missing, invalid, future or older-than-45-minute observations are unknown. This allows 15 minutes of delay on a 30-minute schedule. The page timestamp is the newest actual observation, or an empty string in the feed if there is none.
 
+Production uses `GREDICE_LIVE_STORAGE=azure`, buffered ingestion and
+`STATUS_DOMAIN_READ=published`. Neither live database URL belongs in that
+configuration. The API dispatcher supplies the domain snapshot. Status
+schedules only probes, flush, pressure and retention. See
+[domain publication](#domain-publication) for rollout and rollback.
+
 ## Runtime environment
 
 ```bash
@@ -13,6 +19,8 @@ STATUS_AZURE_WRITER_ID=
 STATUS_LIVE_AZURE_READER_ID=
 STATUS_LIVE_AZURE_WRITER_ID=
 STATUS_LIVE_AZURE_CHECKPOINT_ID=
+STATUS_DOMAIN_SECRET=
+STATUS_DOMAIN_READ=hourly
 GREDICE_LIVE_STORAGE=postgres
 GREDICE_LIVE_DATABASE_URL=
 GREDICE_LIVE_INGEST_DATABASE_URL=
@@ -216,7 +224,7 @@ PostgreSQL-backed 30-second snapshot.
 For a short capture only, set `STATUS_LIVE_DB_ATTRIBUTION=1` and group
 `status.live.database` log lines by the Vercel request path and UTC minute.
 Each line contains just the operation. A PostgreSQL snapshot cache miss
-emits `domain` and `system`. The Azure checkpoint emits only `domain` when
+emits `domain` and `system`. The legacy Azure checkpoint emits only `domain` when
 it reads events. Public Azure snapshots emit neither. A `direct` or `batch` marks a
 nonempty persistence attempt, including replays. A `retention` marks cleanup.
 Count `batch` on the pressure route separately from hourly flushes. Empty,
@@ -356,7 +364,15 @@ changes arrive for hours. The old hourly writer only touches numeric keys.
    before switching back. No operation here changes system ingestion,
    legacy cleanup policy, or availability probes.
 
-**Legacy domain checkpoint.** The hourly `live-checkpoint` schedule calls
+**Retired domain checkpoint.** For hourly rollback, promote the verified
+hourly Status build from [#6330](https://github.com/gredice/gredice/pull/6330)
+with its own environment. Confirm the production alias, schedule list and next
+receipt. If rebuilding, use that revision with `STATUS_DOMAIN_READ=hourly`,
+the restricted read URL, Azure and buffering. Restore the following schedule
+from that revision and validate parity again before returning to published
+reads. The current schedule file intentionally omits it.
+
+The old hourly `live-checkpoint` schedule calls
 `GET /api/live/checkpoint` at minute zero, alongside existing API maintenance.
 All live jobs require the `CRON_SECRET` bearer token. A claim for the UTC
 hour precedes any SQL. A healthy hour performs **one read of PostgreSQL**
