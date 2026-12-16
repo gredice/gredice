@@ -1,13 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
-import { domainSignature, toPublicEvent } from '@gredice/js/liveActivity';
+import { domainSignature } from '@gredice/js/liveActivity';
 import {
     parsePublication,
     publishDomain,
-    readPublication,
 } from '../../../../lib/live/azureDomainActivity';
-import { queryDomainEvents } from '../../../../lib/live/getLiveActivitySnapshot';
-import { liveStorage } from '../../../../lib/live/liveStorage';
 import { liveTables } from '../../../../lib/live/liveTables';
 
 export async function POST(request: Request) {
@@ -21,8 +17,7 @@ export async function POST(request: Request) {
         !/^[a-f0-9]{64}$/.test(signature)
     )
         return new Response(null, { status: 401 });
-    const headers = { 'Cache-Control': 'private, no-store' };
-    let publication: ReturnType<typeof parsePublication> | null;
+    let publication: ReturnType<typeof parsePublication>;
     try {
         const length = Number(request.headers.get('content-length'));
         if (!length || length > 96000)
@@ -36,33 +31,11 @@ export async function POST(request: Request) {
             )
         )
             return new Response(null, { status: 401 });
-        publication =
-            /^parity:\d{13}$/.test(body) &&
-            Math.abs(Number(body.slice(7)) - Date.now()) < 30000
-                ? null
-                : parsePublication(body, Date.now());
+        publication = parsePublication(body, Date.now());
     } catch {
         return new Response(null, { status: 400 });
     }
     try {
-        if (liveStorage().stage !== 'azure')
-            return new Response(null, { status: 503 });
-        if (!publication) {
-            if (process.env.STATUS_DOMAIN_READ === 'published')
-                return new Response(null, { status: 404 });
-            const snapshot = await readPublication(liveTables('reader').domain);
-            const expected = (
-                await queryDomainEvents(new Date(snapshot.cutoff))
-            ).map(toPublicEvent);
-            return Response.json(
-                {
-                    matched: isDeepStrictEqual(expected, snapshot.events),
-                    cutoff: snapshot.cutoff,
-                    count: snapshot.events.length,
-                },
-                { headers },
-            );
-        }
         if (
             !(await publishDomain(liveTables('checkpoint').domain, publication))
         )

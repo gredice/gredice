@@ -46,10 +46,18 @@ test('production domain receiver rejects drift, replay, unknown fields and syste
     Object.assign(process.env, {
         VERCEL_ENV: 'preview',
         STATUS_DOMAIN_SECRET: 'secret',
-        GREDICE_LIVE_STORAGE: 'postgres',
     });
     assert.equal((await POST(request())).status, 401);
     process.env.VERCEL_ENV = 'production';
     assert.equal((await POST(request('wrong'))).status, 401);
-    assert.equal((await POST(request())).status, 503);
+    const parity = `parity:${Date.now()}`;
+    const retired = new Request(request(), {
+        body: parity,
+        headers: {
+            host: 'status.gredice.com',
+            'content-length': String(parity.length),
+            'x-status-domain': domainSignature('secret', parity),
+        },
+    });
+    assert.equal((await POST(retired)).status, 400);
 });

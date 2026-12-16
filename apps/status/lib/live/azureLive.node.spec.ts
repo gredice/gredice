@@ -3,49 +3,18 @@ import test from 'node:test';
 import { acceptSystemActivity } from './acceptSystemActivity';
 import { activityDelivery } from './activityDelivery';
 import { storeAzureBatch } from './azureSystemActivity';
-import { getLiveActivitySnapshot } from './getLiveActivitySnapshot';
-import { liveStorage } from './liveStorage';
 import { liveTables, transact } from './liveTables';
 
-test('live migration stages are explicit and fail closed before any I/O', async (t) => {
+test('ingestion fails closed without the live writer identity', async (t) => {
     const previous = { ...process.env };
     t.after(() => {
         process.env = previous;
     });
-    delete process.env.GREDICE_LIVE_STORAGE;
-    delete process.env.GREDICE_LIVE_INGEST_MODE;
-    assert.equal(liveStorage().stage, 'postgres');
-    process.env.GREDICE_LIVE_STORAGE = 'azure';
-    assert.throws(liveStorage);
-    assert.equal(
-        await acceptSystemActivity('github', 'fixture', []),
-        'unavailable',
-    );
-    process.env.GREDICE_LIVE_INGEST_MODE = 'buffered';
-    for (const [stage, readAzure, writeAzure, writePostgres] of [
-        ['postgres', false, false, true],
-        ['mirror', false, true, true],
-        ['verify', true, true, true],
-        ['azure', true, true, false],
-    ] as const) {
-        process.env.GREDICE_LIVE_STORAGE = stage;
-        assert.deepEqual(liveStorage(), {
-            stage,
-            buffered: true,
-            readAzure,
-            writeAzure,
-            writePostgres,
-        });
-    }
+    process.env.CRON_SECRET = 'test';
+    process.env.STATUS_AZURE_TENANT_ID = 'test';
     delete process.env.STATUS_LIVE_AZURE_WRITER_ID;
     assert.equal(
         await acceptSystemActivity('vercel', 'fixture', []),
-        'unavailable',
-    );
-    process.env.GREDICE_LIVE_STORAGE = 'bad-mode';
-    assert.equal((await getLiveActivitySnapshot()).source, 'unavailable');
-    assert.equal(
-        await acceptSystemActivity('github', 'fixture', []),
         'unavailable',
     );
 });

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { liveEventCatalog } from '@gredice/js/liveActivity';
+import { domainWindowHours, liveEventCatalog } from '@gredice/js/liveActivity';
 import type { ActivityDelivery } from './activityDelivery';
 
 export const HOUR_MS = 60 * 60 * 1000;
-export const LIVE_WINDOW_HOURS = 3;
+export const LIVE_WINDOW_HOURS = domainWindowHours;
 export const SYSTEM_EVENT_LIMIT = 384;
 
 // One hash field per allowlisted type and UTC minute. Public reads never scan
