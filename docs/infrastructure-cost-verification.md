@@ -122,9 +122,14 @@ reviewed entries. The [allowlist](../packages/storage/src/cache/publicReadProjec
 matches both a versioned key and its exact set of tracked tables. It covers
 published directory data, published CMS lists and slug indexes, plant statistics,
 applied contributor summaries, selected public garden projections and the public
-user routes. Only `profile:v2:<decoded lowercase UUID>` and
-`users:public-leaderboard:v1` share user data with the exact `publicProfileTables`
-dependencies. Both responses are independent of the viewer and keep HTTP
+user routes. `profile:v3:<decoded lowercase UUID>` uses `publicProfileDataTables`
+for the public user, account membership, achievements, visible gardens, previews
+and applied edit requests. Page references keep their original order. Only
+profiles with pages read `profile-labels:v1:<sorted unique entity IDs>` for up
+to six titles. This batch follows entities, entity types, attribute definitions
+and values. A miss in either part reports an origin read. The leaderboard
+(`users:public-leaderboard:v1`) and legacy v2 profiles retain the broader
+`publicProfileTables` dependencies. Both routes ignore viewer identity and keep HTTP
 `no-store`. Private user reads bypass this cache. Bump both keys when changing
 the recognized achievement keys used for scoring. Full garden scenes, arbitrary
 CMS slug lookups and unknown keys stay build-specific.
@@ -134,7 +139,8 @@ module instance. All payloads include the effective TTL and sorted dependencies
 in their identity. A hit never extends the original expiry.
 
 Profile v2 checks the last broad users revision and one of 4,096 hashed user
-buckets on each witness. Collisions can only cause extra misses. Standalone
+buckets on each witness. Profile v3 uses the same revision checks. Collisions
+can only cause extra misses. Standalone
 Drizzle updates by ID to display name or avatar advance the bucket and the
 global users revision for older readers, garden owners, contributors and the
 leaderboard. Recognized private activity, birthday and preference updates,

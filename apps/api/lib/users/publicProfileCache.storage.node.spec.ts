@@ -7,15 +7,18 @@ import {
     accountAchievements,
     accounts,
     accountUsers,
+    attributeDefinitions,
+    attributeValues,
     closeStorage,
     communityEditRequests,
     entities,
+    gardenPreviews,
     gardens,
     redisFailFastClient,
     storage,
     users,
 } from '@gredice/storage';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { ensureFarmId } from '../../../../packages/storage/tests/helpers/testHelpers';
 import { assertDisposableStorageTestDatabase } from '../../../../packages/storage/tests/testDatabaseGuard';
 import routes from '../../app/api/_handlers/usersRoutes';
@@ -166,7 +169,7 @@ test('public user routes reuse only public fields across builds and follow visib
     );
     assert.ok(cold.leaderboard.items.some(isFixtureUser));
     assert.ok(cold.leaderboard.editors.some(isFixtureUser));
-    assert.equal(payloads.size, 2);
+    assert.equal(payloads.size, 3);
     assert.doesNotMatch(
         JSON.stringify([...payloads.values()]),
         /private|birthday|accountId|userName|reviewerNote|metadata/,
@@ -190,12 +193,105 @@ test('public user routes reuse only public fields across builds and follow visib
     assert.equal(current.status, 200);
     assert.equal((await current.json()).userName, `private-${id}@example.test`);
     assert.ok(queries.mock.callCount() > 0);
-    assert.equal(payloads.size, 2);
+    assert.equal(payloads.size, 3);
     assert.deepEqual(
         await read({ headers: { Authorization: `Bearer ${token}` } }),
         cold,
     );
     assert.deepEqual(await read(), cold);
+
+    const readProfile = async (source: 'hit' | 'origin') => {
+        queries.mock.resetCalls();
+        const response = await profile();
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+        assert.equal(
+            response.headers.get('server-timing'),
+            `public-cache;desc="${source}"`,
+        );
+        assert.equal(queries.mock.callCount() === 0, source === 'hit');
+        return response.json();
+    };
+    for (const table of [
+        'community_edit_request_changes',
+        'entity_search_documents',
+        'entity_type_categories',
+        'attribute_definition_categories',
+    ]) {
+        await db.execute(sql`delete from ${sql.identifier(table)} where false`);
+    }
+    assert.deepEqual(await readProfile('hit'), cold.profile);
+
+    const [definition] = await db
+        .insert(attributeDefinitions)
+        .values({
+            id: entityId,
+            entityTypeName: 'plant',
+            category: 'information',
+            name: 'label',
+            label: 'Label',
+            dataType: 'string',
+        })
+        .returning();
+    await db.insert(attributeValues).values({
+        id: entityId,
+        entityId,
+        entityTypeName: 'plant',
+        attributeDefinitionId: definition.id,
+        value: 'Rajčica',
+    });
+    const checkTitle = async (title: string) => {
+        const updated = await readProfile('origin');
+        assert.equal(
+            queries.mock.callCount(),
+            3,
+            'only getEntityDisplayLabels reads Postgres',
+        );
+        assert.deepEqual(updated.contributions.pages, [
+            {
+                title,
+                context: null,
+                publicPath: '/biljke/test',
+                appliedAt: date.toISOString(),
+            },
+        ]);
+        assert.deepEqual(await readProfile('hit'), updated);
+    };
+    await checkTitle('Rajčica');
+    await db
+        .update(attributeValues)
+        .set({ value: 'Paprika' })
+        .where(eq(attributeValues.entityId, entityId));
+    await checkTitle('Paprika');
+    await db
+        .update(attributeDefinitions)
+        .set({ category: 'other' })
+        .where(eq(attributeDefinitions.id, definition.id));
+    await checkTitle(cold.profile.contributions.pages[0].title);
+
+    await db.insert(gardenPreviews).values({
+        gardenId: garden.id,
+        phase: 'day',
+        captureRequestId: randomUUID(),
+        imageUrl: '/preview.webp',
+        pathname: randomUUID(),
+        contentType: 'image/webp',
+        byteSize: 1,
+        width: 1,
+        height: 1,
+        sourceRevision: '1',
+        rendererVersion: '1',
+        captureRequestedAt: date,
+        capturedAt: date,
+    });
+    assert.equal(
+        (await readProfile('origin')).gardens[0].dayPreviewImageUrl,
+        '/preview.webp',
+    );
+    await db
+        .delete(gardenPreviews)
+        .where(eq(gardenPreviews.gardenId, garden.id));
+    assert.deepEqual(await readProfile('origin'), cold.profile);
 
     const publicGardens = async () => {
         const response = await profile();
@@ -243,11 +339,24 @@ test('public user routes reuse only public fields across builds and follow visib
     });
     assert.ok(!rejected.leaderboard.editors.some(isFixtureUser));
 
+    // With no pages even label-changing writes require no SQL.
+    await db
+        .update(entities)
+        .set({ isDeleted: true })
+        .where(eq(entities.id, entityId));
+    assert.deepEqual(await readProfile('hit'), rejected.profile);
+    await db
+        .update(accounts)
+        .set({ timeZone: 'Europe/Zagreb' })
+        .where(eq(accounts.id, accountId));
+    assert.deepEqual(await readProfile('origin'), rejected.profile);
+
     await db.delete(accountUsers).where(eq(accountUsers.userId, id));
     process.env.VERCEL_DEPLOYMENT_ID = 'deploy-a';
     for (let i = 0; i < 2; i++) {
         const missing = await profile();
         assert.equal(missing.status, 404);
+        assert.equal(missing.headers.get('cache-control'), 'no-store');
         assert.match(
             missing.headers.get('server-timing') ?? '',
             /public-cache;desc="origin"/,
