@@ -144,6 +144,12 @@ version. Bump `cms-og-card-v2` when changing the template, dimensions or bundled
 assets. Run `pnpm --filter @gredice/storage test:node publishedCmsPageCache.node.spec.ts`
 and `pnpm --filter www test:cms-pages` to check reuse and invalidation.
 
+The paginated directory and News APIs apply the same time cutoff before
+pagination. Their deployment-local cache records up to 128 distinct future
+publication times and one overflow marker. Each elapsed cutoff selects a
+revision-checked replacement list. After the overflow marker passes, reads go
+to storage until the original entry expires or a CMS write invalidates it.
+
 Profile v2 checks the last broad users revision and one of 4,096 hashed user
 buckets on each witness. Collisions can only cause extra misses. Standalone
 Drizzle updates by ID to display name or avatar advance the bucket and the

@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
     cmsPages,
+    getPublishedCmsNewsPageOfResults,
+    listPublishedCmsPages,
     getPublishedCmsPageBySlug as published,
     redisFailFastClient,
 } from '@gredice/storage';
@@ -89,12 +91,15 @@ test('CMS and OG reads reuse only due public pages across deployments', async (t
     }
 
     const db = createTestDb();
-    const slug = `vodici/${randomUUID()}`;
+    const suffix = randomUUID();
+    const slug = `novosti/sto-je-novo/${suffix}`;
     const [row] = await db
         .insert(cmsPages)
         .values({
             slug,
             title: 'Guide',
+            contentKind: 'changelog',
+            tags: [suffix],
             content: '[]',
             metaImageUrl: '/guide.png',
             publishedAt: new Date(Date.now() + 60_000),
@@ -106,23 +111,46 @@ test('CMS and OG reads reuse only due public pages across deployments', async (t
     await update({ state: 'published' });
     assert.equal(await published(slug), null);
     assert.equal(payloads.size, 1, 'only the index before publication');
+    const directory = () => listPublishedCmsPages({ limit: 1 });
+    const changelog = () =>
+        getPublishedCmsNewsPageOfResults({
+            limit: 1,
+            contentKind: 'changelog',
+            tag: suffix,
+        });
+    assert.notEqual((await directory())[0]?.id, row.id);
+    assert.deepEqual((await changelog()).items, []);
+    const listFills = ttls.length;
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 });
     const cold = await published(slug);
     assert.ok(cold);
     assert.equal(cold.content, '[]');
     assert.equal(cold.metaImageUrl, '/guide.png');
     assert.ok(!('isDeleted' in cold || 'createdAt' in cold));
-    assert.equal(payloads.size, 2);
-    assert.deepEqual(ttls, [86400, 86400, 86400]);
+    assert.equal((await directory())[0]?.id, row.id);
+    assert.equal((await changelog()).items[0]?.id, row.id);
+    assert.equal(ttls.length, listFills + 3);
     const queries = t.mock.method(db._.session, 'prepareQuery');
+    assert.equal((await directory())[0]?.id, row.id);
+    assert.equal((await changelog()).items[0]?.id, row.id);
+    assert.equal(
+        queries.mock.callCount(),
+        0,
+        'lists stay warm after publication',
+    );
+    assert.ok(ttls.every((ttl) => ttl === 86400));
     process.env.VERCEL_DEPLOYMENT_ID = 'b';
     assert.deepEqual(
-        await published(` /Vodiči//${slug.split('/')[1]}/ `),
+        await published(` /Novosti//Što je novo/${suffix}/ `),
         cold,
     );
     assert.equal(await published(`${slug}/missing`), null);
     assert.equal(queries.mock.callCount(), 0);
-    assert.equal(ttls.length, 3, 'no expiry extension or negative fill');
+    assert.equal(
+        ttls.length,
+        listFills + 3,
+        'no expiry extension or negative fill',
+    );
     for (offline of ['gredice', 'plants']) {
         queries.mock.resetCalls();
         assert.deepEqual(await published(slug), cold);
@@ -136,7 +164,9 @@ test('CMS and OG reads reuse only due public pages across deployments', async (t
     process.env.VERCEL_ENV = 'production';
     await update({ title: 'Edited', metaImageUrl: '/edited.png' });
     assert.equal((await published(slug))?.metaImageUrl, '/edited.png');
+    assert.equal((await changelog()).items[0]?.title, 'Edited');
     await update({ state: 'draft' });
+    assert.deepEqual((await changelog()).items, []);
     assert.equal(await published(slug), null);
     await update({ state: 'published', publishedAt: null });
     assert.equal(await published(slug), null);
