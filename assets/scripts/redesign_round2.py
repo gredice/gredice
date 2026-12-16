@@ -26,6 +26,9 @@ from autumn_props import (
     BARK_RIDGES,
     END_PALE,
     END_RING,
+    GRASS_GOLD,
+    GRASS_HAY,
+    GRASS_PALE,
     LEAF_ROLES,
     SPLIT_FRESH,
     SPLIT_HEART,
@@ -894,9 +897,10 @@ def basket_weave(model):
     return [face for band in bands for face in band]
 
 
-def twisted(model, points, radius, colour, segments=6, closed=False, turns=1.0, flatten=1.0):
+def twisted(model, points, radius, colour, segments=6, closed=False, turns=1.0, flatten=1.0, across=None):
     """A rod of twisted withies along a line: a tube whose light and dark
-    strands wind round it. Returns the faces."""
+    strands wind round it. `across` is the normal of the plane the line lies
+    in, for a line that also runs straight up. Returns the faces."""
     points = [Vector(point) for point in points]
     count = len(points)
     rings = []
@@ -904,7 +908,7 @@ def twisted(model, points, radius, colour, segments=6, closed=False, turns=1.0, 
         before = points[(index - 1) % count] if closed else points[max(0, index - 1)]
         after = points[(index + 1) % count] if closed else points[min(count - 1, index + 1)]
         tangent = (after - before).normalized()
-        side = tangent.cross(UP)
+        side = tangent.cross(UP) if across is None else Vector(across)
         side = side.normalized() if side.length > 1e-6 else Vector((1.0, 0.0, 0.0))
         up = side.cross(tangent).normalized()
         rings.append([
@@ -1099,3 +1103,289 @@ def build_winter_berry_shrub(wood, gloss):
     if reach > SHRUB_REACH or high > SHRUB_HIGH:
         raise RuntimeError(f"WinterBerryShrub: reaches {reach:.3f}, stands {high:.3f}")
     return twigs.commit(wood) + fruit.commit(gloss)
+
+
+# ------------------------------------------------------------------ hay bale
+# Built by party-pass-terrain.py. The straw runs along Y, so the two short
+# sides show its cut ends and the two ties go round the bale across it.
+BALE_HALF = (0.185, 0.375)  # Half the width and half the length of the pressed straw.
+BALE_HIGH = 0.35
+BALE_SQUARE = 5.0  # Exponent of the section: the higher, the squarer.
+BALE_TIE = 0.19  # A tie goes round the bale this far either side of the middle.
+BALE_PINCH = 0.05  # The share by which a tie pulls the straw in.
+BALE_STATIONS = [0.0, 0.09, 0.165, 0.19, 0.215, 0.29, 0.355, 0.375]
+BALE_COLUMNS = 20
+BALE_BULGE = 0.01  # Each end bulges this far in its middle.
+BALE_MARK = 0.004  # A straw drawn on a face lies this far off it.
+BALE_TWINE = 0.009
+BALE_REACH = (0.27, 0.45)  # No straw lies further out, across and along.
+BALE_TOP = 0.39
+# The straw gold of the autumn grass tuft, so the two read as one material.
+STRAW = GRASS_HAY
+STRAW_SHADE = GRASS_GOLD * 0.84
+STRAW_PALE = GRASS_PALE * 1.06
+STRAW_CUT = mix(GRASS_PALE, GRASS_HAY, 0.25) * 1.12
+STRAW_GAP = GRASS_GOLD * 0.72
+TWINE = mix(albedo("nut_caramel"), albedo("timber_dark"), 0.5)
+
+
+def bale_swell(y):
+    """The share of its full section the bale has at `y`: pulled in under
+    each tie and rounded off at the ends."""
+    tie = (abs(y) - BALE_TIE) / 0.03
+    end = max(0.0, (abs(y) - (BALE_HALF[1] - 0.03)) / 0.03)
+    return 1.0 - BALE_PINCH * math.exp(-tie * tie) - 0.075 * end ** 2.5
+
+
+def bale_skin(y, turn, grow=0.0):
+    """A point on the bale at `y`, `turn` round its section from +X over the
+    top, `grow` out of the straw."""
+    cosine, sine = math.cos(turn), math.sin(turn)
+    power = 2.0 / BALE_SQUARE
+    across = math.copysign(abs(cosine) ** power, cosine)
+    rise = math.copysign(abs(sine) ** power, sine)
+    swell = bale_swell(y)
+    half = BALE_HIGH / 2
+    crown = 0.008 * max(0.0, rise) * (1 - across * across)
+    return Vector((
+        (BALE_HALF[0] * swell + grow) * across,
+        y,
+        (half * (1 + rise) + crown) * swell + grow * rise,
+    ))
+
+
+def bale_turn(share):
+    """The turn at which the section is `share` of its half width from the
+    middle (or, counted from +X, that share of its half height up)."""
+    return math.acos(math.copysign(abs(share) ** (BALE_SQUARE / 2.0), share))
+
+
+def bale_top(x, y, lift=0.0):
+    """The point of the top face over (x, y), `lift` above the straw."""
+    return bale_skin(y, bale_turn(max(-1.0, min(1.0, x / (BALE_HALF[0] * bale_swell(y))))), lift)
+
+
+def bale_side(across, y, z, lift=0.0):
+    """The point of a long side (`across` is 1 for +X) at height `z`."""
+    turn = math.pi / 2 - bale_turn(max(-1.0, min(1.0, z / (BALE_HIGH / 2) - 1)))
+    return bale_skin(y, turn if across > 0 else math.pi - turn, lift)
+
+
+def bale_body(model, rng):
+    """The pressed straw: a block with soft edges, pulled in under the ties."""
+    stations = [-y for y in reversed(BALE_STATIONS[1:])] + BALE_STATIONS
+    streaks = [rng.uniform(0.95, 1.04) for _ in range(BALE_COLUMNS)]
+    rings, tints = [], []
+    for y in stations:
+        tie = (abs(y) - BALE_TIE) / 0.03
+        ring = [bale_skin(y, math.tau * column / BALE_COLUMNS) for column in range(BALE_COLUMNS)]
+        rings.append(ring)
+        tints.append([
+            STRAW * streak * mix(0.86, 1.0, smooth(min(1.0, point.z / 0.07))) * (1 - 0.14 * math.exp(-tie * tie))
+            for point, streak in zip(ring, streaks)
+        ])
+    # Each end closes to a point that bulges a little.
+    for end, side in ((0, -1), (-1, 1)):
+        y = side * (BALE_HALF[1] + BALE_BULGE)
+        pole, tint = [Vector((0.0, y, BALE_HIGH / 2 * bale_swell(y)))], [STRAW_GAP]
+        tints[end] = [mix(colour, STRAW_GAP, 0.5) for colour in tints[end]]
+        if end == 0:
+            rings.insert(0, pole)
+            tints.insert(0, tint)
+        else:
+            rings.append(pole)
+            tints.append(tint)
+    bands, _caps, made = model.rings(rings)
+    model.paint([face for band in bands for face in band], STRAW)
+    for ring, tint in zip(made, tints):
+        for vert, shade in zip(ring, tint):
+            for loop in vert.link_loops:
+                loop[model.colour] = (*[min(1.0, c) for c in shade], 1.0)
+
+
+def straw_mark(model, at, start, end, width, colour, out):
+    """One straw that shows in the pressed face: a thin stroke from `start`
+    to `end` along the bale, lying on `at(y, across)`. Fronts `out`."""
+    stations = [(0.0, 0.3), (0.5, 1.0), (1.0, 0.3)]
+    rows = [
+        [at(mix(start, end, share), -width * wide / 2), at(mix(start, end, share), width * wide / 2)]
+        for share, wide in stations
+    ]
+    made = [[model.bm.verts.new(point) for point in row] for row in rows]
+    faces = [model.bm.faces.new((a[0], a[1], b[1], b[0])) for a, b in zip(made, made[1:])]
+    model.paint(faces, colour)
+    face_out(faces, lambda _at: out)
+
+
+def bale_marks(model, rng):
+    """Straws in the top and in the two long sides: darker where one lies
+    deeper, paler where one caught the sun."""
+    fields = [((-0.15, 0.15), 1.0), ((0.228, 0.35), 0.5), ((-0.35, -0.228), 0.5)]
+
+    def tone_of():
+        pick = rng.random()
+        if pick < 0.5:
+            return mix(STRAW, STRAW_SHADE, rng.uniform(0.75, 1.0))
+        return mix(STRAW, STRAW_PALE, rng.uniform(0.6, 1.0))
+
+    def strokes(count, at, out):
+        for (low, high), share in fields:
+            for index in range(round(count * share)):
+                across = mix(-0.82, 0.82, (index + rng.uniform(0.15, 0.85)) / round(count * share))
+                length = min(high - low, rng.uniform(0.07, 0.19))
+                start = rng.uniform(low, high - length)
+                straw_mark(
+                    model, lambda y, offset, across=across: at(across, y, offset),
+                    start, start + length, rng.uniform(0.012, 0.02), tone_of(), out,
+                )
+
+    half_x, half_z = BALE_HALF[0], BALE_HIGH / 2
+    strokes(12, lambda across, y, offset: bale_top(across * half_x + offset, y, BALE_MARK), UP)
+    for side in (-1, 1):
+        strokes(
+            8, lambda across, y, offset, side=side: bale_side(side, y, half_z * (1.08 + across * 0.82) + offset, BALE_MARK),
+            Vector((side, 0.0, 0.0)),
+        )
+
+
+def straw(model, points, colour, width=0.018, cut=None):
+    """One straw through `points`: a flat stalk with three sides. `cut` is
+    the colour of its far end, and then the near end stays open."""
+    faces = model.tube(
+        points, width / 2, colour, segments=3, flatten=0.6,
+        caps="flat" if cut is None else ("open", "flat"),
+    )
+    if cut is not None:
+        model.paint(faces[-1:], cut)
+    # Its normals lean off the vertical: the snow overlay grows along them,
+    # and on a stalk this thin it would stand up as a white shard.
+    for face in faces:
+        face.normal_update()
+    for vert in {vert for face in faces for vert in face.verts}:
+        vert.normal_update()
+        model.normals[vert] = Vector((vert.normal.x, vert.normal.y, min(vert.normal.z, 0.3))).normalized()
+    return faces
+
+
+def straw_ends(model, side, rng):
+    """The cut ends of the straw on one short side: pale dots where the
+    knife went through, and some straws that stand out further."""
+    half_x = BALE_HALF[0] * bale_swell(BALE_HALF[1])
+    half_z = BALE_HIGH / 2 * bale_swell(BALE_HALF[1])
+    out = Vector((0.0, side, 0.0))
+    spots = []
+    for row in range(6):
+        for column in range(7):
+            x = (column - 3 + (0.5 if row % 2 else 0.0)) * 0.048 + rng.uniform(-0.015, 0.015)
+            z = (row - 2.5) * 0.05 + rng.uniform(-0.015, 0.015)
+            # How far out from the middle of the face, 1 at its rim.
+            share = (abs(x / half_x) ** BALE_SQUARE + abs(z / half_z) ** BALE_SQUARE) ** (1 / BALE_SQUARE)
+            if share < 0.84 and rng.random() > 0.12:
+                spots.append((x, z, share))
+    for index, (x, z, share) in enumerate(spots):
+        y = side * (BALE_HALF[1] + BALE_BULGE * (1 - share))
+        centre = Vector((x, y, half_z + z))
+        if index % 4 == 1:
+            axis = Vector((rng.uniform(-0.25, 0.25), side, rng.uniform(-0.2, 0.25))).normalized()
+            straw(
+                model, [centre - out * 0.01, centre + axis * rng.uniform(0.02, 0.05)],
+                mix(STRAW, STRAW_SHADE, rng.uniform(0.2, 1.0)),
+                width=rng.uniform(0.02, 0.028), cut=mix(STRAW_CUT, STRAW_PALE, rng.uniform(0.0, 0.5)),
+            )
+            continue
+        radius = rng.uniform(0.009, 0.02)
+        turn = rng.uniform(0.0, math.tau)
+        face = model.bm.faces.new([
+            model.bm.verts.new(centre + out * BALE_MARK + Vector((
+                math.cos(turn + math.tau * corner / 5) * radius, 0.0, math.sin(turn + math.tau * corner / 5) * radius,
+            )))
+            for corner in range(5)
+        ])
+        model.paint([face], mix(STRAW_CUT, STRAW_PALE, rng.uniform(0.0, 0.7)))
+        face_out([face], lambda _at: out)
+
+
+def bale_loose_straw(model, rng):
+    """Straws that came loose: hanging over the ends and the long edges,
+    and dropped in the grass round the foot. Each starts inside the bale."""
+    tones = [STRAW_PALE, STRAW_PALE, STRAW * 1.04, STRAW_SHADE]
+    half_x, half_y = BALE_HALF
+    shares = (0.0, 0.35, 0.7, 1.0)
+
+    def tone_of():
+        return tones[rng.randrange(len(tones))] * rng.uniform(0.95, 1.03)
+
+    # Over each end, off the top and off the two long sides.
+    for side in (-1, 1):
+        for _ in range(3):
+            x = rng.uniform(-0.13, 0.13)
+            start = bale_top(x, side * rng.uniform(0.26, 0.31), -0.005)
+            edge = bale_top(x + rng.uniform(-0.02, 0.02), side * (half_y + 0.01), 0.02)
+            over = rng.uniform(0.03, 0.055)
+            end = edge + Vector((rng.uniform(-0.015, 0.015), side * over, -over * rng.uniform(0.3, 1.0)))
+            straw(model, [curve(start, edge, end, t) for t in shares], tone_of())
+        for across in (-1, 1):
+            z = rng.uniform(0.1, 0.25)
+            start = bale_side(across, side * rng.uniform(0.25, 0.3), z, -0.005)
+            edge = bale_side(across, side * (half_y + 0.01), z + rng.uniform(-0.01, 0.02), 0.02)
+            end = edge + Vector((across * rng.uniform(-0.01, 0.02), side * rng.uniform(0.03, 0.05), rng.uniform(-0.03, 0.02)))
+            straw(model, [curve(start, edge, end, t) for t in shares], tone_of())
+    # Over the long edges: they bend where they leave the top and hang.
+    for across, y in ((-1, -0.08), (-1, 0.1), (-1, 0.29), (1, -0.27), (1, 0.06)):
+        y += rng.uniform(-0.02, 0.02)
+        drift = rng.uniform(-0.05, 0.05)
+        start = bale_top(across * rng.uniform(0.04, 0.09), y, -0.005)
+        edge = bale_top(across * half_x * bale_swell(y), y + drift * 0.7, 0.0) + Vector((across * 0.012, 0.0, 0.016))
+        end = bale_side(across, y + drift, BALE_HIGH - rng.uniform(0.07, 0.11), 0.012)
+        straw(model, [curve(start, edge, end, t) for t in (0.0, 0.3, 0.55, 0.8, 1.0)], tone_of())
+    # Under the foot: (x, y, heading, length). They lie on the ground and
+    # show a little past the bale, so on a stack they lie between two bales.
+    for x, y, heading, length in (
+        (-0.15, -0.27, 2.6, 0.12), (-0.13, -0.02, 3.5, 0.13), (-0.14, 0.14, 2.7, 0.12), (-0.12, 0.3, 3.4, 0.13),
+        (0.14, -0.2, 0.4, 0.12), (0.12, 0.07, -0.4, 0.13), (0.14, 0.26, 0.5, 0.11),
+        (-0.08, -0.33, -1.9, 0.11), (0.07, -0.34, -1.2, 0.1), (-0.04, 0.33, 1.3, 0.11), (0.1, 0.34, 2.0, 0.1),
+    ):
+        along = Vector((math.cos(heading), math.sin(heading), 0.0))
+        bend = Vector((-along.y, along.x, 0.0)) * rng.uniform(-0.012, 0.012)
+        root = Vector((x, y, 0.008))
+        straw(model, [
+            root, root + along * length * 0.5 + bend + UP * 0.002, root + along * length + UP * rng.uniform(0.0, 0.01),
+        ], tone_of())
+
+
+def bale_tie(model, side, rng):
+    """One tie of twisted twine over the bale, knotted on top."""
+    y = side * BALE_TIE
+    steps = 18
+    start, end = math.radians(-54.0), math.radians(234.0)
+    points = [
+        bale_skin(y, mix(start, end, step / steps), BALE_TWINE * 0.55)
+        for step in range(steps + 1)
+    ]
+    faces = twisted(model, points, BALE_TWINE, TWINE, segments=4, turns=0.5, across=(0.0, 1.0, 0.0))
+    model.paint(faces[-2:], TWINE)  # The two cut ends, down by the ground.
+    knot = bale_top(side * 0.055, y, BALE_TWINE * 1.2)
+    model.blob(knot, (0.017, 0.015, 0.012), TWINE * 1.12, segments=6, rings=4)
+    for heading in (rng.uniform(0.5, 1.0), rng.uniform(2.2, 2.9)):
+        out = Vector((math.cos(heading), math.sin(heading) * side, 0.0))
+        model.tube(
+            [knot, knot + out * 0.028 + UP * 0.012, knot + out * 0.05 + UP * 0.004],
+            0.005, TWINE * 1.12, segments=3, caps="flat",
+        )
+
+
+def build_bale_hay(obj, material):
+    vertex_coloured(material, 0.8)
+    rng = Random(61)
+    model = Model()
+    bale_body(model, rng)
+    bale_marks(model, rng)
+    for side in (-1, 1):
+        straw_ends(model, side, rng)
+        bale_tie(model, side, rng)
+    bale_loose_straw(model, rng)
+    model.rest()
+    low, high = model.bounds()
+    if max(-low.x, high.x) > BALE_REACH[0] or max(-low.y, high.y) > BALE_REACH[1] or high.z > BALE_TOP:
+        raise RuntimeError(f"BaleHey: {low} to {high}")
+    return model.commit(obj)

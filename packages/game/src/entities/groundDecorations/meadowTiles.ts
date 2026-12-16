@@ -126,6 +126,8 @@ const meadowFootprints = new Map<string, MeadowFootprint>([
     ['StoneSmall', { radius: 0.25, offsetX: 0.005, offsetZ: -0.005 }],
     ['StoneMedium', { radius: 0.35 }],
     ['StoneLarge', { halfWidth: 0.43, halfDepth: 0.41 }],
+    // The pressed straw; loose straws at the ends may sit in the grass.
+    ['BaleHey', { halfWidth: 0.2, halfDepth: 0.39 }],
     ['DesertStoneSmall', { halfWidth: 0.21, halfDepth: 0.15 }],
     ['DesertStoneMedium', { halfWidth: 0.31, halfDepth: 0.22 }],
     ['DesertStoneLarge', { halfWidth: 0.38, halfDepth: 0.29 }],

@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "79479112bd94d1228da62ae425696b44ff1d8e3d4d44b652b070eb183e68cf04"
+                "sha256": "901a73d781e9edb5cab67edbdb61e722cc0e27c7f78a8d4eeb3cb3b64ec07cd1"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "79479112bd94d1228da62ae425696b44ff1d8e3d4d44b652b070eb183e68cf04"
+                "sha256": "901a73d781e9edb5cab67edbdb61e722cc0e27c7f78a8d4eeb3cb3b64ec07cd1"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "79479112bd94d1228da62ae425696b44ff1d8e3d4d44b652b070eb183e68cf04"
+                "sha256": "901a73d781e9edb5cab67edbdb61e722cc0e27c7f78a8d4eeb3cb3b64ec07cd1"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",

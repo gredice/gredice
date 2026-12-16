@@ -35,6 +35,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mulch_layouts  # noqa: E402
 import party_style  # noqa: E402
+import redesign_round2  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 TEXTURES_DIR = Path(__file__).resolve().parents[1] / "game-textures"
@@ -134,7 +135,7 @@ MATERIAL_ROLES = {
     "MulchCoconut.blend": {"Material.ColorPaletteMain": "mulch_coconut"},
     "MulchHey.blend": {"Material.ColorPaletteMain": "mulch_hay"},
     "MulchWood.blend": {"Material.ColorPaletteMain": "mulch_wood"},
-    "BaleHey.blend": {"Material.ColorPaletteMain": "hay"},
+    "BaleHey.blend": {},
     "GroundEnvironment.blend": {"Material.Grass": "grass"},
 }
 
@@ -976,36 +977,11 @@ def restyle_mulch(object_name, role):
 
 
 # -------------------------------------------------------------- hay bale
-BALE_HALF = (0.185, 0.39)
-BALE_HEIGHT = 0.35
-BALE_RADIUS = 0.07
-BALE_TWINE_Y = (-0.19, 0.19)
-BALE_TWINE_HALF_WIDTH = 0.022
-BALE_TWINE_RISE = 0.012
-
-
 def restyle_bale():
-    obj = bpy.data.objects["BaleHey"]
-    bm = bmesh.new()
-    party_style.add_box(
-        bm,
-        (-BALE_HALF[0], -BALE_HALF[1], 0.005),
-        (BALE_HALF[0], BALE_HALF[1], BALE_HEIGHT),
-        radius=BALE_RADIUS,
-        segments=3,
+    redesign_round2.build_bale_hay(
+        bpy.data.objects["BaleHey"],
+        bpy.data.materials["Material.ColorPaletteMain"],
     )
-    # Two twine bands: slightly proud, rounded loops around the bale.
-    for y in BALE_TWINE_Y:
-        party_style.add_box(
-            bm,
-            (-BALE_HALF[0] - BALE_TWINE_RISE, y - BALE_TWINE_HALF_WIDTH, 0.005 - 0.0),
-            (BALE_HALF[0] + BALE_TWINE_RISE, y + BALE_TWINE_HALF_WIDTH, BALE_HEIGHT + BALE_TWINE_RISE),
-            radius=BALE_RADIUS + BALE_TWINE_RISE * 0.5,
-            segments=3,
-        )
-    bm.normal_update()
-    planar_uvs(bm)
-    write_mesh(obj, bm)
 
 
 # ---------------------------------------------------------- ground cube

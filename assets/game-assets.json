@@ -750,7 +750,7 @@
             "name": "BaleHey",
             "source": "BaleHey.blend",
             "output": "BaleHey.glb",
-            "version": "07ba87a4da15",
+            "version": "08f3ae4d7b09",
             "preload": "lazy",
             "objects": [
                 "BaleHey"
