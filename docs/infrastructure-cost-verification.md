@@ -138,8 +138,9 @@ Build-specific reads without a deployment ID or SHA share only within one
 module instance. All payloads include the effective TTL and sorted dependencies
 in their identity. A hit never extends the original expiry.
 
-Each v2 or v3 profile checks the last broad users revision and one of 4,096 hashed user
-buckets on each witness. Collisions can only cause extra misses. Standalone
+Profile v2 checks the last broad users revision and one of 4,096 hashed user
+buckets on each witness. Profile v3 uses the same revision checks. Collisions
+can only cause extra misses. Standalone
 Drizzle updates by ID to display name or avatar advance the bucket and the
 global users revision for older readers, garden owners, contributors and the
 leaderboard. Recognized private activity, birthday and preference updates,
