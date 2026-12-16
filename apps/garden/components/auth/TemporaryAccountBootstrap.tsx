@@ -2,7 +2,6 @@
 
 import { temporaryAccountLoginOpenChangedEvent } from '@gredice/game';
 import { GameCandyButton, gameCardClassName } from '@gredice/game/game-pieces';
-import { authCurrentUserQueryKeys } from '@gredice/ui/auth';
 import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
 import { Stack } from '@gredice/ui/Stack';
@@ -17,6 +16,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { sessionQueries } from '../../lib/auth/sessionQueries';
 import LoginModal from './LoginModal';
 import styles from './LoginModal.module.css';
 
@@ -72,10 +72,8 @@ export function TemporaryAccountBootstrap({
                 return;
             }
 
-            await queryClient.invalidateQueries({
-                queryKey: authCurrentUserQueryKeys,
-            });
-            await queryClient.invalidateQueries();
+            // One invalidation includes claims and precedes the new scene's reads.
+            await queryClient.invalidateQueries(sessionQueries);
             if (!mountedRef.current) {
                 return;
             }

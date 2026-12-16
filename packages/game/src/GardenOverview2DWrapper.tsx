@@ -7,6 +7,7 @@ import { GardenOverview2DContent } from './GardenOverview2DContent';
 export type GardenOverview2DProps = Pick<
     GameSceneProps,
     | 'appBaseUrl'
+    | 'authenticatedGardenQueriesEnabled'
     | 'className'
     | 'dayNightCycleDisabled'
     | 'debugHud'
@@ -26,6 +27,7 @@ export type GardenOverview2DProps = Pick<
 
 export function GardenOverview2DWrapper({
     appBaseUrl,
+    authenticatedGardenQueriesEnabled,
     dayNightCycleDisabled,
     flags,
     freezeTime,
@@ -41,6 +43,9 @@ export function GardenOverview2DWrapper({
     return (
         <GameRuntimeProvider
             appBaseUrl={appBaseUrl}
+            authenticatedGardenQueriesEnabled={
+                authenticatedGardenQueriesEnabled
+            }
             dayNightCycleDisabled={dayNightCycleDisabled}
             flags={flags}
             freezeTime={freezeTime}

@@ -27,6 +27,7 @@ import {
     type GardenOAuthProvider,
     getGardenOAuthStartUrl,
 } from '../../lib/auth/gardenAuthContinuation';
+import { sessionQueries } from '../../lib/auth/sessionQueries';
 import { EmailPasswordForm } from './EmailPasswordForm';
 import LoginBanner from './LoginBanner';
 import styles from './LoginModal.module.css';
@@ -38,7 +39,11 @@ import {
     providerArtClassName,
 } from './LoginProviderButton';
 
-const fetchLastLogin = () => clientPublic().api.auth['last-login'].$get();
+const fetchLastLogin = () =>
+    clientPublic().api.auth['last-login'].$get(
+        {},
+        { init: { cache: 'no-store' } },
+    );
 
 type AuthTab = 'login' | 'register';
 type RegistrationSuccessHref =
@@ -132,7 +137,7 @@ export default function LoginModal({
 
         if (response.status === 200) {
             await response.json();
-            await queryClient.resetQueries();
+            await queryClient.resetQueries(sessionQueries);
             router.refresh();
             handleOpenChange(false);
             onAuthenticated?.();
