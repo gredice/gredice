@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page, Route } from '@playwright/test';
 import { WoodenSignModalStory } from './WoodenSignModalStory';
@@ -90,6 +91,18 @@ async function mockWoodenSignRequests(
     return updatePayloads;
 }
 
+/** Serves the garden's HUD artwork, which component tests do not host. */
+async function serveHudArtwork(page: Page) {
+    await page.route('**/assets/hud/*', async (route) => {
+        const { pathname } = new URL(route.request().url());
+        await route.fulfill({
+            path: fileURLToPath(
+                new URL(`../public${pathname}`, import.meta.url),
+            ),
+        });
+    });
+}
+
 const themes = ['light', 'dark'] as const;
 
 /** The editor once its opening motion is over. */
@@ -126,6 +139,7 @@ for (const theme of themes) {
                 document.documentElement.classList.add('dark'),
             );
         }
+        await serveHudArtwork(page);
         await mount(<WoodenSignModalStory />);
         const { cancel, dialog, editor, save } = await openedSign(page);
 
@@ -147,10 +161,17 @@ for (const theme of themes) {
         await expect(editor).toBeFocused();
 
         for (const button of [cancel, save]) {
-            await expect(button.locator('img')).toHaveJSProperty(
-                'complete',
-                true,
-            );
+            await expect
+                .poll(() =>
+                    button
+                        .locator('img')
+                        .evaluate((image) =>
+                            image instanceof HTMLImageElement
+                                ? image.naturalWidth
+                                : 0,
+                        ),
+                )
+                .toBeGreaterThan(0);
             const { height, width } = await boxOf(button);
             expect(height).toBeGreaterThanOrEqual(44);
             expect(width).toBeCloseTo(height, 0);
@@ -181,6 +202,8 @@ for (const { height, keyboard, name, width } of keyboardLayouts) {
 
         // The keyboard waits until the player taps the sign.
         await expect(dialog).toBeFocused();
+        await editor.click();
+        await expect(editor).toBeFocused();
 
         const boxes = await Promise.all([editor, cancel, save].map(boxOf));
         for (const box of boxes) {
@@ -241,6 +264,11 @@ test('saves from the keyboard and keeps focus inside the sign', async ({
     await expect(cancel).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(save).toBeFocused();
+    // Focus wraps around inside the sign, both ways.
+    await page.keyboard.press('Tab');
+    await expect(editor).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(save).toBeFocused();
     await page.keyboard.press('Enter');
 
     await expect(save).toHaveAttribute('aria-disabled', 'true');
@@ -254,6 +282,179 @@ test('saves from the keyboard and keeps focus inside the sign', async ({
     releaseResponse();
     await expect(dialog).toHaveCount(0);
     expect(updatePayloads).toEqual([{ message: 'VRT' }]);
+});
+
+for (const dismissal of ['Escape', 'outside press'] as const) {
+    test(`${dismissal} does not dismiss the sign while it saves`, async ({
+        mount,
+        page,
+    }) => {
+        let releaseResponse: () => void = () => undefined;
+        const responseReady = new Promise<void>((resolve) => {
+            releaseResponse = resolve;
+        });
+        const updatePayloads = await mockWoodenSignRequests(page, {
+            responseBody: {},
+            responseReady,
+            responseStatus: 500,
+        });
+        await mount(<WoodenSignModalStory />);
+        const { dialog, editor, save } = await openedSign(page);
+        const dismiss = () =>
+            dismissal === 'Escape'
+                ? page.keyboard.press('Escape')
+                : page.mouse.click(8, 8);
+        await editor.fill('VRT');
+        await save.click();
+        await expect.poll(() => updatePayloads).toHaveLength(1);
+
+        await dismiss();
+        // Longer than the closing motion, so a closing dialog would be gone.
+        await page.waitForTimeout(400);
+        await expect(dialog).toBeVisible();
+        await expect(save).toHaveAttribute('aria-busy', 'true');
+
+        // The failure and the draft are still there, and it can be left again.
+        releaseResponse();
+        await expect(dialog.getByRole('alert')).toBeVisible();
+        await expect(editor).toHaveValue('VRT');
+        await dismiss();
+        await expect(dialog).toHaveCount(0);
+    });
+}
+
+const widestInscriptions = [
+    { name: 'letters', value: 'WWWWWWWWWWWW\nWWWWWWWWWWWW' },
+    { name: 'emoji', value: `${'👩‍🌾'.repeat(12)}\n${'👩‍🌾'.repeat(12)}` },
+    { name: 'ligatures', value: `${'﷽'.repeat(12)}\n${'﷽'.repeat(12)}` },
+] as const;
+const inscriptionLayouts = [
+    { height: 568, width: 320 },
+    { height: 640, width: 360 },
+    { height: 390, width: 844 },
+    { height: 800, width: 1280 },
+] as const;
+
+for (const { name, value } of widestInscriptions) {
+    test(`shows the widest ${name} whole at every size`, async ({
+        mount,
+        page,
+    }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await mount(<WoodenSignModalStory initialMessage={value} />);
+        const { editor } = await openedSign(page);
+        await expect(editor).toHaveValue(value);
+
+        for (const size of inscriptionLayouts) {
+            await page.setViewportSize(size);
+            await expect
+                .poll(
+                    () =>
+                        editor.evaluate((element) => ({
+                            x: element.scrollWidth - element.clientWidth,
+                            y: element.scrollHeight - element.clientHeight,
+                        })),
+                    { message: `${size.width} px wide` },
+                )
+                .toEqual({ x: 0, y: 0 });
+        }
+    });
+}
+
+test('keeps the normal letter size for text that fits', async ({
+    mount,
+    page,
+}) => {
+    await mount(<WoodenSignModalStory />);
+    const { editor } = await openedSign(page);
+    await expect(editor).toHaveCSS('font-size', '30px');
+    await editor.fill('﷽'.repeat(12));
+    await expect(editor).not.toHaveCSS('font-size', '30px');
+    await editor.fill('VRT');
+    await expect(editor).toHaveCSS('font-size', '30px');
+});
+
+/** Selects from `start` to `end` in the field. */
+async function select(editor: Locator, start: number, end = start) {
+    await editor.evaluate(
+        (element, range) => {
+            if (element instanceof HTMLTextAreaElement) {
+                element.focus();
+                element.setSelectionRange(range.start, range.end);
+            }
+        },
+        { end, start },
+    );
+}
+
+async function selectionOf(editor: Locator) {
+    return editor.evaluate((element) =>
+        element instanceof HTMLTextAreaElement
+            ? [element.selectionStart, element.selectionEnd]
+            : null,
+    );
+}
+
+test('Enter never pushes a row off the sign', async ({ mount, page }) => {
+    await mount(<WoodenSignModalStory initialMessage={'ABCDEFGHIJKL\nOLD'} />);
+    const { editor } = await openedSign(page);
+
+    await select(editor, 4);
+    await page.keyboard.press('Enter');
+    await expect(editor).toHaveValue('ABCDEFGHIJKL\nOLD');
+    expect(await selectionOf(editor)).toEqual([4, 4]);
+
+    // A break that replaces the old one still fits.
+    await select(editor, 4, 13);
+    await page.keyboard.press('Enter');
+    await expect(editor).toHaveValue('ABCD\nOLD');
+    expect(await selectionOf(editor)).toEqual([5, 5]);
+
+    // With one row, Enter splits it.
+    await editor.fill('DOBRODOŠLI');
+    await select(editor, 5);
+    await page.keyboard.press('Enter');
+    await expect(editor).toHaveValue('DOBRO\nDOŠLI');
+});
+
+test('the caret stays put when typing reflows the rows', async ({
+    mount,
+    page,
+}) => {
+    await mount(<WoodenSignModalStory initialMessage={'ABCDEFGHIJKL\nOLD'} />);
+    const { editor } = await openedSign(page);
+
+    await select(editor, 2);
+    await page.keyboard.type('XY');
+    await expect(editor).toHaveValue('ABXYCDEFGHIJ\nKLOLD');
+    expect(await selectionOf(editor)).toEqual([4, 4]);
+
+    // On a full sign the last character makes room.
+    await editor.fill(woodenSignMaximumMessage);
+    await select(editor, 15);
+    await page.keyboard.type('1');
+    await expect(editor).toHaveValue('ABCDEFGHIJKL\nMN1OPQRSTUVW');
+    expect(await selectionOf(editor)).toEqual([16, 16]);
+});
+
+test('reflows composed text only once the composition ends', async ({
+    mount,
+    page,
+}) => {
+    await mount(<WoodenSignModalStory initialMessage="ABCDEFGHIJK" />);
+    const { editor } = await openedSign(page);
+    await select(editor, 11);
+
+    const session = await page.context().newCDPSession(page);
+    await session.send('Input.imeSetComposition', {
+        selectionEnd: 5,
+        selectionStart: 5,
+        text: 'nihao',
+    });
+    await expect(editor).toHaveValue('ABCDEFGHIJKnihao');
+    await session.send('Input.insertText', { text: '你好' });
+    await expect(editor).toHaveValue('ABCDEFGHIJK你\n好');
+    expect(await selectionOf(editor)).toEqual([14, 14]);
 });
 
 test('shows an empty sign that can be cancelled while the garden loads', async ({
