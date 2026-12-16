@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "f426a2dbe32155120091a0afc43745126f8339a7370b931cfd470eb349291ebe",
+        "captureSha256": "993b45ec3f5d74923a9557be60a2af163f401a7e16c2c113b89324eb98bb2e50",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -440,7 +440,7 @@
                 ]
             }
         ],
-        "previewSha256": "34719f436d81e910eb59af97d887df4f9da491a6c375ed9c5a7a76ec036397aa",
+        "previewSha256": "4b8c54dc5cb484707d315a3491a2ab6940e07925680a0fec51659187b734b7bd",
         "models": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -706,7 +706,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
-                "sha256": "983f0292b660fb6df67a0760652755d67b795d4aa12dc0bb419d67731db8bb22"
+                "sha256": "5eb161af3013d17840fc7b6e0699d306cfd764e96f377e41013bbeb6907a02bb"
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
@@ -972,17 +972,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "309fda4d9bbfb83aa76a63e7ad553c59e21dcd5e",
-                "tree": "d6f674b9839afcedd1ab34f651f44af928bf6ba2",
+                "commit": "0d3e57d715e56422bc0b333a11cd1637385521ba",
+                "tree": "e811a03ac98ac0ec55900135c61765fb8d33b443",
                 "status": ""
             },
-            "previousCaptureSha256": "85a5144f4ec1bd44a18aee10b8d156fcfd7ca827fcf01d243c80cd87914cea1b",
-            "previousPreviewSha256": "e78eb0dd28777ae19bfec1ef8aec09c00f071cfb9951046068aeabd123469590"
+            "previousCaptureSha256": "f426a2dbe32155120091a0afc43745126f8339a7370b931cfd470eb349291ebe",
+            "previousPreviewSha256": "34719f436d81e910eb59af97d887df4f9da491a6c375ed9c5a7a76ec036397aa"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "932a0566e0097390d2f596efc5bc2153b464b7fd5252bf91542f69446faf2cd8",
+        "captureSha256": "a53ca82476387b85e2450032c5fe7ccebff1ad51a4c7dd845f34639136d7b85f",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1425,7 +1425,7 @@
                 ]
             }
         ],
-        "previewSha256": "7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119",
+        "previewSha256": "cc68375e6fa7c3661055fd920f164dc0d2ca2e5162edd8f541e06ceb0b7349f1",
         "models": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1694,7 +1694,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
-                "sha256": "983f0292b660fb6df67a0760652755d67b795d4aa12dc0bb419d67731db8bb22"
+                "sha256": "5eb161af3013d17840fc7b6e0699d306cfd764e96f377e41013bbeb6907a02bb"
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
@@ -1956,17 +1956,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "be254ba7f0ae356fdee05e906a961e511924f7d0",
-                "tree": "52589b32d248e7b501c9731f652eea6687293ea9",
+                "commit": "0d3e57d715e56422bc0b333a11cd1637385521ba",
+                "tree": "e811a03ac98ac0ec55900135c61765fb8d33b443",
                 "status": ""
             },
-            "previousCaptureSha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43",
-            "previousPreviewSha256": "29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a"
+            "previousCaptureSha256": "932a0566e0097390d2f596efc5bc2153b464b7fd5252bf91542f69446faf2cd8",
+            "previousPreviewSha256": "7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "17ab0bf238d3448d2b403050d0638e0ea1bd8a98cf005639ca47e239f9be3656",
+        "captureSha256": "6cb0b6855805cde1518484c5cd36d5e1d613566010de5d9c301673a00cd6469b",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2409,7 +2409,7 @@
                 ]
             }
         ],
-        "previewSha256": "c7c7893c09668b6cf269d63a569585cc67d58797ac3af504949d49eb9603725e",
+        "previewSha256": "d40e8f10a945976efeb5bdbdd6516c3a3daa37412cff10b4f6107de233be988b",
         "models": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2679,7 +2679,7 @@
             },
             {
                 "path": "packages/game/src/entities/helpers/WeatheredEntityPart.tsx",
-                "sha256": "983f0292b660fb6df67a0760652755d67b795d4aa12dc0bb419d67731db8bb22"
+                "sha256": "5eb161af3013d17840fc7b6e0699d306cfd764e96f377e41013bbeb6907a02bb"
             },
             {
                 "path": "packages/game/src/entities/helpers/WindWeatheredEntityPart.tsx",
@@ -2945,12 +2945,12 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "309fda4d9bbfb83aa76a63e7ad553c59e21dcd5e",
-                "tree": "d6f674b9839afcedd1ab34f651f44af928bf6ba2",
+                "commit": "0d3e57d715e56422bc0b333a11cd1637385521ba",
+                "tree": "e811a03ac98ac0ec55900135c61765fb8d33b443",
                 "status": ""
             },
-            "previousCaptureSha256": "2a93e01e1822d69aca7fbdf733342a3d22b026a423dcbfafffe8c55256d6f20f",
-            "previousPreviewSha256": "8a9560e27e941eabd3caeb419b7640bf0f4e260bec7d7f254c5708e2483fd82c"
+            "previousCaptureSha256": "17ab0bf238d3448d2b403050d0638e0ea1bd8a98cf005639ca47e239f9be3656",
+            "previousPreviewSha256": "c7c7893c09668b6cf269d63a569585cc67d58797ac3af504949d49eb9603725e"
         }
     }
 }

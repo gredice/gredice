@@ -497,6 +497,15 @@ selection track the new hashes. The reviewed arrangements are captured again onc
 remaining review models that appear in them are final; until then the archived images
 show the earlier lamp.
 
+The [model review recapture](autumn-starter-pack-review-2026/model-review-recapture-2026-12-16.json)
+captures the three arrangements again with the final models of the December
+2026 garden model review, from clean `0d3e57d71`. Harvest Corner shows the new
+scarecrow and orchard crate, Woodland Path the new fallen log, mushrooms and
+faceted stone, and Evening Seat the lamp without its foot. All 72 scenes, the
+three public previews and the six capture records were refreshed, and the
+evidence and pilot selection track the new hashes. The layouts are unchanged.
+The new images await owner review and the promotions remain retired.
+
 The [pine camera comparison](autumn-starter-pack-review-2026/pine-camera-input-check-2026-12-16.json)
 checked the changes to pine detail during camera movement and snow on the
 Advent pine. All 72 scene images and three public previews matched the archive
