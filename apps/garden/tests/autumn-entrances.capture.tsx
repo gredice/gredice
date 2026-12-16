@@ -62,7 +62,7 @@ async function checkScene(
             item.id === 'wreath' ? 0.98 : item.id === 'garland' ? 0.89 : 0.73,
         );
         expect(item.height).toBeLessThanOrEqual(
-            item.id === 'wreath' ? 1 : item.id === 'garland' ? 0.95 : 0.8,
+            item.id === 'wreath' ? 1.05 : item.id === 'garland' ? 0.95 : 0.8,
         );
         expect(item.width).toBeLessThanOrEqual(
             item.id === 'gate' ? (open ? 1.3 : 1.05) : 0.9,

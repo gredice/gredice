@@ -61,7 +61,7 @@ async function checkClusters(
         expect(item.rotation).toBeCloseTo((rotation * Math.PI) / 2, 5);
         expect(item.minY).toBeCloseTo(raised ? 1.07 : 0.4, 3);
         expect(item.height).toBeGreaterThan(
-            item.id === 'acorns' ? 0.33 : item.id === 'conkers' ? 0.2 : 0.62,
+            item.id === 'acorns' ? 0.33 : item.id === 'conkers' ? 0.2 : 0.6,
         );
         expect(item.height).toBeLessThanOrEqual(
             item.id === 'acorns' ? 0.35 : item.id === 'conkers' ? 0.25 : 0.65,

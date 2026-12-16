@@ -277,6 +277,7 @@ for (const small of [false, true])
             }),
         );
         expect(peakDraws).toBeLessThan(400);
-        expect(peakTriangles).toBeLessThan(150_000);
+        // The 2026-12 maple has 3,715 triangles, up from 3,330.
+        expect(peakTriangles).toBeLessThan(155_000);
         for (const frame of settled) expect(frame.triangles).toBeGreaterThan(0);
     });
