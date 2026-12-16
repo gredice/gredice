@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
+                "sha256": "b07ce3bd66fd7f9393606e636a324f3297277be5923fd19726c85a595c5d1ee6"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -966,7 +966,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnPropWind.ts",
-                "sha256": "a20690c7fc4abfe5a526ddc32b3b5469e3548da3722bc957458ef3646ebd5d71"
+                "sha256": "8270cc3b1405940f91793404dfca9acac39c1d0dbdf18fa2e1caf574ccbcbc71"
             }
         ],
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
@@ -982,7 +982,7 @@
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43",
+        "captureSha256": "932a0566e0097390d2f596efc5bc2153b464b7fd5252bf91542f69446faf2cd8",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1425,7 +1425,7 @@
                 ]
             }
         ],
-        "previewSha256": "29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a",
+        "previewSha256": "7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119",
         "models": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1558,7 +1558,7 @@
         "files": [
             {
                 "path": "apps/garden/public/assets/models/AutumnLeafPileCrescent.glb",
-                "sha256": "efbdb61d1cfffd0f4918f2f26e73a1cc23bb03366b9eb5e7f7a1fe3cf6fcaa86"
+                "sha256": "7da44947f79afc884cc21fd7da72c87c1cbdb42cb0c678e558cb96e6d222675c"
             },
             {
                 "path": "apps/garden/public/assets/models/BlockGrass.glb",
@@ -1590,7 +1590,7 @@
             },
             {
                 "path": "assets/game-assets/AutumnLeafPileCrescent.blend",
-                "sha256": "ce51adb32d693a310a012f0fc33dd673197046588175072e9a8ebb6c8d6fc4f0"
+                "sha256": "ef343db67f564b81930b3282d908a58a4c3cc344b20c6e97fad8e6d65922ccd7"
             },
             {
                 "path": "assets/game-assets/BlockGrass.blend",
@@ -1626,11 +1626,11 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
+                "sha256": "b07ce3bd66fd7f9393606e636a324f3297277be5923fd19726c85a595c5d1ee6"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
-                "sha256": "75c29e9d611c56b5a8283edb872d506614c55b7584a3a8057c7cd079d9046f31"
+                "sha256": "5d0487282599ca1e499198e4e7bbe1b90c626f975882f70bf7d9a4e796c0e90c"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -1822,7 +1822,7 @@
             },
             {
                 "path": "packages/js/src/autumnLeafPiles/index.ts",
-                "sha256": "520670fddd7f7d1a24f92cef5079f0f79a4911e2fc7093de51cf73e1255ba6f5"
+                "sha256": "57432c4d202d77dd1c4417fa2e7cf184a5b5c683a428efc010333d5da9532537"
             },
             {
                 "path": "packages/js/src/fallenLog/index.ts",
@@ -1956,12 +1956,12 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "309fda4d9bbfb83aa76a63e7ad553c59e21dcd5e",
-                "tree": "d6f674b9839afcedd1ab34f651f44af928bf6ba2",
+                "commit": "be254ba7f0ae356fdee05e906a961e511924f7d0",
+                "tree": "52589b32d248e7b501c9731f652eea6687293ea9",
                 "status": ""
             },
-            "previousCaptureSha256": "c7f5a6ae18de15e5d843915c4813290b62ebc0c4c2258123d9c6054c717e18d4",
-            "previousPreviewSha256": "8a480c230ce22204419339d9941ee6f863b63430c3edc87158341ad5889b6f89"
+            "previousCaptureSha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43",
+            "previousPreviewSha256": "29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a"
         }
     },
     "evening-seat": {
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
+                "sha256": "b07ce3bd66fd7f9393606e636a324f3297277be5923fd19726c85a595c5d1ee6"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",

@@ -1,0 +1,233 @@
+{
+  "recordedAt": "2026-12-16T03:02:10Z",
+  "scope": "Recapture the autumn arrangements after the autumn garden props were redesigned. Woodland Path shows the new crescent leaf pile. Harvest Corner and Evening Seat include none of the redesigned props.",
+  "captureSource": {
+    "commit": "be254ba7f0ae356fdee05e906a961e511924f7d0",
+    "tree": "52589b32d248e7b501c9731f652eea6687293ea9",
+    "status": ""
+  },
+  "command": "GREDICE_GARDEN_CT_PORT=32891 GREDICE_TEST_SWIFTSHADER=1 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+  "browser": "Chromium 151.0.7922.34 with SwiftShader on macOS arm64",
+  "captureTestsPassed": 6,
+  "sceneCaptures": 72,
+  "publicPreviews": 3,
+  "comparison": {
+    "harvest-corner": {
+      "changedScenes": 0,
+      "previewChanged": false,
+      "retainedArchivedCapture": true
+    },
+    "woodland-path": {
+      "changedScenes": 24,
+      "previewChanged": true,
+      "changedObjects": [
+        "AutumnLeafPileCrescent"
+      ],
+      "previousPreviewSha256": "29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a",
+      "previewSha256": "7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119",
+      "previousCaptureSha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43",
+      "captureSha256": "932a0566e0097390d2f596efc5bc2153b464b7fd5252bf91542f69446faf2cd8"
+    },
+    "evening-seat": {
+      "changedScenes": 0,
+      "previewChanged": false,
+      "retainedArchivedCapture": true
+    }
+  },
+  "layoutsChanged": false,
+  "review": "No new owner approval recorded. The three retired offers remain disabled.",
+  "images": [
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-day-low-static.png",
+      "previousSha256": "888cedf96959ac916065b424cdb6efa3cdd7498fac21f4a72e7cd4c0cf3fe959",
+      "currentSha256": "9dade4b88aca594a98760231ad6b881df58db2ef17f919dc31975762888ac929"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-day.png",
+      "previousSha256": "29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a",
+      "currentSha256": "7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-dusk-low-static.png",
+      "previousSha256": "3e6ab7c922490b29ccdc1e879b2c955e0f04ae48fe75e5ec6857bb4c3bef02f2",
+      "currentSha256": "cb20cbd2cde2e17457a049ce56a92661b34cf087c6ff0e3034702e9e32d0a345"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-dusk.png",
+      "previousSha256": "d455fe45eee0ee2acfe6b51fa1fff9e39bffb8d4c8b771b98f7a883d8d49f04a",
+      "currentSha256": "9db7f4e262911473eebd964807e939f9a756373c41e44c60144a5f812fdfa704"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-night-low-static.png",
+      "previousSha256": "07a5b84167441931027d027ecdad652bc00933e14b67f98e0d92a1d25d7c6f6d",
+      "currentSha256": "38096d277f3b9c2d6ec580490010aadd82d4e21bc04b996e1eb3648fc1940015"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-night.png",
+      "previousSha256": "6b919aeae9a4631c3cd9d0d2c1dd1b470ae8887ebf5e0d5499ea92d8e01fe1f7",
+      "currentSha256": "e62d16f8b348dfaa7ab4b511dc0a23d78bcd487a10fd112b27bde75a86db7fa2"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-overcast-low-static.png",
+      "previousSha256": "d80662025051baf9aa25e6611e728b906fb9a8ed78bd9cb8e639c776da3bbd65",
+      "currentSha256": "a4fe5d540c2f0f50c2960c6ceefb1f07276684af4241ae12813d699d9d8cbf87"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-earlyAutumn-overcast.png",
+      "previousSha256": "21f410401ab6435a4143fccedd2386d23186a6bd67bf6fd639992f3fe105779c",
+      "currentSha256": "554d00ebd813b7ee2468d27e56e55ccc977468e3a78093f8abc8cc1158547ff4"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-day-low-static.png",
+      "previousSha256": "e8d712e2fd840497747a049a7a1d96b9b2a12d70130c29a7e603e0c50f0ad4fc",
+      "currentSha256": "f57a9594b12f14c21feba9e839aae629e710afab135db04228b41a563b5f5a1e"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-day.png",
+      "previousSha256": "4c47caf049c696ebf35ad633e9b0ddf182b6afe0f955075e161fcdfb9699675d",
+      "currentSha256": "141cdbedf00be208397301a30d2ebe2eb9cc4e4981d86d87c79ef25159d56203"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-dusk-low-static.png",
+      "previousSha256": "29695751ecc38315d82a08f7d1dfc256dd0a49114fb9927d7eed49412a99b06e",
+      "currentSha256": "e6194a7d8f62e2f616433d4f7168f7f2fa7026e7ff8f8820550857fa592a3fdd"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-dusk.png",
+      "previousSha256": "6568d0a67fe22040ef0fa5b70dc059fc7baa1a8bbc344bb7a3432147b1353d13",
+      "currentSha256": "39351ae667a457cf2543e0d2120554a4b5326972ce2da578e1002b81f1998f0b"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-night-low-static.png",
+      "previousSha256": "855640b578ab86ce13fe4a31a8ac98b6190ada395c7fad2479e453da9c3ff2e9",
+      "currentSha256": "967dffd902aebd062c61392f5f12d2d85fdb1ddee8cd9c626ef26d7795f8878f"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-night.png",
+      "previousSha256": "efb396b519962cc7d40a97e0718304c14c892b2be8a1640cdcd329a8c1f96127",
+      "currentSha256": "3f7138acd8a707215dfcce1b9ba94d742be9bebda8dd4b5b6888508b60969e13"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-overcast-low-static.png",
+      "previousSha256": "1686e3edb339fd9a491852887f839b20139671840a78d5908f042e427b4b7016",
+      "currentSha256": "f0e7dac2ff0f1d0eca4a81d54aed4ddfca616ede409ab14c19e00660a8f6114b"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-lateAutumn-overcast.png",
+      "previousSha256": "1b60d82e1fab59f56c6d671c024442f6b3bf6d0df73ed343e38424cc3d7aae6b",
+      "currentSha256": "4d87b1572c7f6f6d4d0435b8567652f45771a49c0e8d5a4b4d1896f332f31340"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-day-low-static.png",
+      "previousSha256": "f506ad75bddcdf99505f4173f456acd9b909d86737c5e9649e809f5001e6eb73",
+      "currentSha256": "9048d412c3f97a160a03c039c9e41c601eec28a0f3c898b4637f5b16abf73d6a"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-day.png",
+      "previousSha256": "cb3c5172a1b4922b8d0cf2a73744141c87f78df00283ae2e3f78f591c8d542e3",
+      "currentSha256": "0c50bae8b80a70e9df5b3ac8c6ef9fcc62c3db48e8409ce32041ee7b363d6003"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-dusk-low-static.png",
+      "previousSha256": "e5d6e71ac4c6363b38438546f17f0c7d30b60d209b917e278238234d5938e8f4",
+      "currentSha256": "f44bd0d4dfc1eeb3ab48979645aea9c6a9715a466667b8efe076c65ee7a167d1"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-dusk.png",
+      "previousSha256": "b26839b91186c586d5c3165f1f64a68abefd10ef95e97d510bcb1d4413f907ec",
+      "currentSha256": "98471f0e2f2f7572b28b968cdccc097e24ce57396700444e08cafe2c7c665de8"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-night-low-static.png",
+      "previousSha256": "4a27b10b25fc4a419e60262a0d82ae417ed3435d0b7037f6c6e68eeef085c053",
+      "currentSha256": "e0ed23d23e87b23b2570bfd3abf38de7c99ca978963f72c7ebfb1d721d87b2a2"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-night.png",
+      "previousSha256": "380e88c837f3185e78d4923105266dbd5ad665709f903a6781df4d8b7cbc7472",
+      "currentSha256": "07ac9d996f8215a296bc9da2bacc39b6e0f5fec38ef1098aebd67044e2f58bd7"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-overcast-low-static.png",
+      "previousSha256": "2ef5a89d702c2b2f1fa637c332273e93132685119c9749c9d6758a6d8334584f",
+      "currentSha256": "d725ae6b5ded063d7250434f13394003217d0e75f321c8ff04addeb5e117ace0"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path-midAutumn-overcast.png",
+      "previousSha256": "dfe3d2a96b3edd59669d0d8d93fb4e7c927575e2c76acba071ac892e049bf38b",
+      "currentSha256": "a34e849e7a820d0b4ef2815f0234f0c380c1a0fa5dd726b0aa34b8102edc3291"
+    },
+    {
+      "path": "apps/garden/public/assets/arrangements/woodland-path.png",
+      "previousSha256": "29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a",
+      "currentSha256": "7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "82588e177062dd8989070b59e6402362c1d1abe4b1d165a5d5428e7513d7f9d9",
+      "currentSha256": "c50a20bc6a8375e0c774131610acf232f414ea0b3f8c905f1d583a6cd2e34f19"
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackPreparation.ts",
+      "previousSha256": "4354be23347c4e4e751f0ac3dbf1ca6a0e0d3b30f5d975e21284d0c498665d83",
+      "currentSha256": "d92cb22b8565e2448a7095db8ea8ab3ad62fefac29f8d6df044b74930052ef86"
+    },
+    {
+      "path": "apps/garden/public/assets/models/AutumnLeafPileCrescent.glb",
+      "previousSha256": "efbdb61d1cfffd0f4918f2f26e73a1cc23bb03366b9eb5e7f7a1fe3cf6fcaa86",
+      "currentSha256": "7da44947f79afc884cc21fd7da72c87c1cbdb42cb0c678e558cb96e6d222675c"
+    },
+    {
+      "path": "assets/game-assets.json",
+      "previousSha256": "f06ccc5a16c65c72a98fcb28ef71381bfbf67a83f9cf1b6a84dd6b948aeed4dd",
+      "currentSha256": "43670dc50d95d86c974fd20cfdf74ebecacd07da2897a2eba999280312338542"
+    },
+    {
+      "path": "assets/game-assets/AutumnLeafPileCrescent.blend",
+      "previousSha256": "ce51adb32d693a310a012f0fc33dd673197046588175072e9a8ebb6c8d6fc4f0",
+      "currentSha256": "ef343db67f564b81930b3282d908a58a4c3cc344b20c6e97fad8e6d65922ccd7"
+    },
+    {
+      "path": "docs/autumn-arrangements-2026/woodland-path.json",
+      "previousSha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43",
+      "currentSha256": "932a0566e0097390d2f596efc5bc2153b464b7fd5252bf91542f69446faf2cd8"
+    },
+    {
+      "path": "docs/autumn-leaf-piles-2026/release-manifest.json",
+      "previousSha256": "f2b9b7a5c972b06014dfa20457f969aa6f80da51b4a16102f9059f95c480c3c0",
+      "currentSha256": "52c9a3c6b1eec44ba7bc10a6e2b08537890891284237fb39eedb45bbebb28088"
+    },
+    {
+      "path": "docs/leaf-rake-2026/release-manifest.json",
+      "previousSha256": "1198fbf8f005bf5809353e760ce45a036880d8e10c1f61a3c77f789f7ba220dc",
+      "currentSha256": "2107e36f93b250806a4c2a385b02e9ec07a5726cbe08684529eb19fac683a62e"
+    },
+    {
+      "path": "packages/game/src/data/gameAssetModels.generated.ts",
+      "previousSha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75",
+      "currentSha256": "b07ce3bd66fd7f9393606e636a324f3297277be5923fd19726c85a595c5d1ee6"
+    },
+    {
+      "path": "packages/game/src/entities/AutumnLeafPile.tsx",
+      "previousSha256": "75c29e9d611c56b5a8283edb872d506614c55b7584a3a8057c7cd079d9046f31",
+      "currentSha256": "5d0487282599ca1e499198e4e7bbe1b90c626f975882f70bf7d9a4e796c0e90c"
+    },
+    {
+      "path": "packages/game/src/entities/LeafRake.tsx",
+      "previousSha256": "fa195d881a660eab57e0fa868b1f2471c63e8a6daa34a1e845eaecc0f9d78a56",
+      "currentSha256": "f93166069a446a8743537626b0795bf4683d2bb050a54d6b02273f2869740078"
+    },
+    {
+      "path": "packages/game/src/scene/autumnPropWind.ts",
+      "previousSha256": "a20690c7fc4abfe5a526ddc32b3b5469e3548da3722bc957458ef3646ebd5d71",
+      "currentSha256": "8270cc3b1405940f91793404dfca9acac39c1d0dbdf18fa2e1caf574ccbcbc71"
+    },
+    {
+      "path": "packages/js/src/autumnLeafPiles/index.ts",
+      "previousSha256": "520670fddd7f7d1a24f92cef5079f0f79a4911e2fc7093de51cf73e1255ba6f5",
+      "currentSha256": "57432c4d202d77dd1c4417fa2e7cf184a5b5c683a428efc010333d5da9532537"
+    }
+  ]
+}

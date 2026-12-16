@@ -45,12 +45,12 @@
     {
       "issue": 4956,
       "manifest": "docs/autumn-leaf-piles-2026/release-manifest.json",
-      "sha256": "f2b9b7a5c972b06014dfa20457f969aa6f80da51b4a16102f9059f95c480c3c0"
+      "sha256": "52c9a3c6b1eec44ba7bc10a6e2b08537890891284237fb39eedb45bbebb28088"
     },
     {
       "issue": 4957,
       "manifest": "docs/leaf-rake-2026/release-manifest.json",
-      "sha256": "1198fbf8f005bf5809353e760ce45a036880d8e10c1f61a3c77f789f7ba220dc"
+      "sha256": "2107e36f93b250806a4c2a385b02e9ec07a5726cbe08684529eb19fac683a62e"
     },
     {
       "issue": 4958,
@@ -222,7 +222,7 @@
   "sourceInputs": [
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
-      "sha256": "82588e177062dd8989070b59e6402362c1d1abe4b1d165a5d5428e7513d7f9d9"
+      "sha256": "c50a20bc6a8375e0c774131610acf232f414ea0b3f8c905f1d583a6cd2e34f19"
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackEvidence.ts",
@@ -230,7 +230,7 @@
     },
     {
       "path": "apps/api/lib/garden/autumnStarterPackPreparation.ts",
-      "sha256": "4354be23347c4e4e751f0ac3dbf1ca6a0e0d3b30f5d975e21284d0c498665d83"
+      "sha256": "d92cb22b8565e2448a7095db8ea8ab3ad62fefac29f8d6df044b74930052ef86"
     },
     {
       "path": "apps/api/lib/garden/gardenPackCatalogue.ts",
@@ -242,7 +242,7 @@
     },
     {
       "path": "assets/game-assets.json",
-      "sha256": "f06ccc5a16c65c72a98fcb28ef71381bfbf67a83f9cf1b6a84dd6b948aeed4dd"
+      "sha256": "43670dc50d95d86c974fd20cfdf74ebecacd07da2897a2eba999280312338542"
     },
     {
       "path": "docs/autumn-arrangements-2026/evening-seat.json",
@@ -254,7 +254,7 @@
     },
     {
       "path": "docs/autumn-arrangements-2026/woodland-path.json",
-      "sha256": "a72131f9cf1ceec12926639c75a09d3af137ba31b76e73e35e4a1f9ec0fd1a43"
+      "sha256": "932a0566e0097390d2f596efc5bc2153b464b7fd5252bf91542f69446faf2cd8"
     },
     {
       "path": "docs/autumn-aster-pots-2026/release-manifest.json",
@@ -266,7 +266,7 @@
     },
     {
       "path": "docs/autumn-leaf-piles-2026/release-manifest.json",
-      "sha256": "f2b9b7a5c972b06014dfa20457f969aa6f80da51b4a16102f9059f95c480c3c0"
+      "sha256": "52c9a3c6b1eec44ba7bc10a6e2b08537890891284237fb39eedb45bbebb28088"
     },
     {
       "path": "docs/autumn-shrub-2026/release-manifest.json",
@@ -298,7 +298,7 @@
     },
     {
       "path": "docs/leaf-rake-2026/release-manifest.json",
-      "sha256": "1198fbf8f005bf5809353e760ce45a036880d8e10c1f61a3c77f789f7ba220dc"
+      "sha256": "2107e36f93b250806a4c2a385b02e9ec07a5726cbe08684529eb19fac683a62e"
     },
     {
       "path": "docs/woodland-mushrooms-2026/release-manifest.json",
@@ -310,7 +310,7 @@
     },
     {
       "path": "packages/game/src/data/gameAssetModels.generated.ts",
-      "sha256": "f5a760195373e3bf0873b02c975ac448a6437c7a1b042671707c589bc69abe75"
+      "sha256": "b07ce3bd66fd7f9393606e636a324f3297277be5923fd19726c85a595c5d1ee6"
     },
     {
       "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -322,7 +322,7 @@
     },
     {
       "path": "packages/game/src/entities/AutumnLeafPile.tsx",
-      "sha256": "75c29e9d611c56b5a8283edb872d506614c55b7584a3a8057c7cd079d9046f31"
+      "sha256": "5d0487282599ca1e499198e4e7bbe1b90c626f975882f70bf7d9a4e796c0e90c"
     },
     {
       "path": "packages/game/src/entities/AutumnShrub.tsx",
@@ -414,7 +414,7 @@
     },
     {
       "path": "packages/game/src/entities/LeafRake.tsx",
-      "sha256": "fa195d881a660eab57e0fa868b1f2471c63e8a6daa34a1e845eaecc0f9d78a56"
+      "sha256": "f93166069a446a8743537626b0795bf4683d2bb050a54d6b02273f2869740078"
     },
     {
       "path": "packages/game/src/entities/Pine.tsx",
@@ -566,7 +566,7 @@
     },
     {
       "path": "packages/js/src/autumnLeafPiles/index.ts",
-      "sha256": "520670fddd7f7d1a24f92cef5079f0f79a4911e2fc7093de51cf73e1255ba6f5"
+      "sha256": "57432c4d202d77dd1c4417fa2e7cf184a5b5c683a428efc010333d5da9532537"
     },
     {
       "path": "packages/js/src/fallenLog/index.ts",
@@ -714,7 +714,7 @@
     },
     {
       "path": "packages/game/src/scene/autumnPropWind.ts",
-      "sha256": "a20690c7fc4abfe5a526ddc32b3b5469e3548da3722bc957458ef3646ebd5d71"
+      "sha256": "8270cc3b1405940f91793404dfca9acac39c1d0dbdf18fa2e1caf574ccbcbc71"
     }
   ],
   "pickerMembers": [

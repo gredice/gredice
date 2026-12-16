@@ -24,7 +24,7 @@ export const autumnStarterPackRecipes = [
         productId: 'autumn-woodland',
         name: 'Šumski kutak',
         previewSha256:
-            '29d58c38155163e049fe6d4a5a5fc0af80bfda62186679d7b24408f16f51279a',
+            '7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119',
     },
     {
         arrangementId: 'evening-seat',
