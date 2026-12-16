@@ -62,14 +62,16 @@ export function RoofTileLantern({
                     roughness={roofTileSource.roughness}
                 />
             </WeatheredEntityPart>
+            {/* The light sits a hand's width from the tiles' hollows. Keep it
+                faint so the clay reads warm terracotta at night, not white. */}
             <GardenNightLight
                 color={roofTileGlowColor}
-                decay={2}
+                decay={1.4}
                 distance={3}
                 emissiveBaseIntensity={0.3}
                 emissiveMaterialRefs={emissiveMaterialRefs}
                 emissivePeakIntensity={4.6}
-                lightIntensity={1}
+                lightIntensity={0.04}
                 lightKey={`RoofTileLantern:${block.id}`}
                 position={roofTileLightPosition}
             />
