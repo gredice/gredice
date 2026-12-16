@@ -1,0 +1,14 @@
+{
+    "mode": "Built-in image_gen",
+    "processing": "Enlarge the 200 × 136 crop at (464, 136) fivefold for the edit. Scale the result back to that crop and composite only the inside of the empty bed using a feathered mask. Preserve all pixels outside the bed. Save as a 1024 × 500 opaque RGB PNG.",
+    "assets": [
+        {
+            "file": "feature-graphic-1024x500.png",
+            "references": [
+                "apps/garden-android/store/google-play/hr-HR/graphics/feature-graphic-1024x500.png at c4615946f (edit target, enlarged crop of the empty bed)",
+                "apps/www/public/assets/blocks/Raised_Bed.webp at c4615946f"
+            ],
+            "prompt": "Use case: precise-object-edit. Image 1 is an enlarged crop of a Gredice Android Play feature illustration. Edit ONLY the complete brown top inside the central empty wooden bed. Replace that lumpy top by a single pristine continuous smooth unbroken flat matte surface of uniform dark cocoa brown, with only a narrow soft shadow under the two far rails. Every spot must disappear. No speckles, none of the little dot shapes, no stones, no indentations, texture, stripes, holes or highlights on this flat surface. Image 2 is the current raised bed reference for the even substrate only. Preserve the exact front corner position, aspect and isometric perspective, the honey-colored rails and posts, the surrounding grass, foreground plants, partial fence and trellis. Do not zoom out, shift or crop. Keep original framing, palette, materials and light."
+        }
+    ]
+}
