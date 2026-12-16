@@ -4,109 +4,15 @@ import type { TableClient } from '@azure/data-tables';
 import {
     type DomainPublication,
     domainCategoryLimit,
-    domainPulse,
-    type LiveEventRow,
     liveEventCatalog,
 } from '@gredice/js/liveActivity';
-import { getRow, rowRange, statusIs, transact } from './liveTables';
+import { getRow } from './liveTables';
 import { HOUR_MS, LIVE_WINDOW_HOURS } from './recentSystemActivity';
 import type { LiveActivityEvent } from './types';
 
-export const EVENTS_PER_CATEGORY = domainCategoryLimit;
+const EVENTS_PER_CATEGORY = domainCategoryLimit;
 const partitionKey = 'domain';
-const key = (hour: number) => String(hour).padStart(10, '0');
 const maxPages = 5; // garden, care, journey, community and exchange
-
-// Claim the hour in Azure before opening a pool. An ETag fences a stalled
-// publisher after takeover. Readers ignore claims and keep the last complete hour.
-async function claim(
-    table: TableClient,
-    rowKey: string,
-    now: number,
-    signal: AbortSignal,
-) {
-    const row = await getRow(table, partitionKey, rowKey, signal);
-    if (row?.complete === true) return { status: 'complete' } as const;
-    if (
-        row &&
-        (!row.etag || typeof row.started !== 'string' || row.complete !== false)
-    )
-        throw new Error('Invalid domain claim.');
-    if (row && Number(row.started) + 90_000 > now)
-        return { status: 'busy' } as const;
-    const entity = {
-        partitionKey,
-        rowKey,
-        started: String(now),
-        complete: false,
-    };
-    try {
-        const result = row
-            ? await table.updateEntity(entity, 'Replace', {
-                  etag: row.etag,
-                  abortSignal: signal,
-              })
-            : await table.createEntity(entity, { abortSignal: signal });
-        if (!result.etag) throw new Error('Missing domain claim ETag.');
-        return { status: 'claimed', etag: result.etag } as const;
-    } catch (error) {
-        if (statusIs(error, 409, 412)) return { status: 'busy' } as const;
-        throw error;
-    }
-}
-
-export async function checkpointDomain(
-    table: TableClient,
-    query: (cutoff: Date) => Promise<LiveEventRow[]>,
-    now = Date.now(),
-) {
-    const signal = AbortSignal.timeout(40_000);
-    const hour = Math.floor(now / HOUR_MS);
-    const rowKey = key(hour);
-    const lease = await claim(table, rowKey, now, signal);
-    if (lease.status === 'busy') return { status: lease.status };
-    let published = 0;
-    if (lease.status === 'claimed') {
-        const rows = await query(new Date(now));
-        const events = rows.map(domainPulse);
-        await table.updateEntity(
-            {
-                partitionKey,
-                rowKey,
-                complete: true,
-                cutoff: String(now),
-                ...encodePages(events),
-            },
-            'Replace',
-            { etag: lease.etag, abortSignal: signal },
-        );
-        published = events.length;
-    }
-    const expired = await rowRange(
-        table,
-        partitionKey,
-        '',
-        key(hour - LIVE_WINDOW_HOURS),
-        24,
-        signal,
-    );
-    if (expired.length) {
-        await transact(
-            table,
-            expired.map((row) => {
-                if (!/^\d{10}$/.test(row.rowKey))
-                    throw new Error('Unsafe domain key.');
-                return ['delete', { partitionKey, rowKey: row.rowKey }];
-            }),
-            signal,
-        );
-    }
-    return {
-        status: lease.status === 'claimed' ? 'published' : 'complete',
-        published,
-        expired: expired.length,
-    };
-}
 
 function decodeEvent(value: unknown): LiveActivityEvent {
     if (
@@ -143,34 +49,11 @@ function decodeEvent(value: unknown): LiveActivityEvent {
 }
 
 export async function readAzureDomain(table: TableClient, now: number) {
-    const snapshot =
-        process.env.STATUS_DOMAIN_READ === 'published'
-            ? await readPublication(table)
-            : await readDomainCheckpoint(table, now);
+    const snapshot = await readPublication(table);
     return snapshot.events.filter((event) => {
         const time = Date.parse(event.occurredAt);
         return time >= now - LIVE_WINDOW_HOURS * HOUR_MS && time <= now;
     });
-}
-
-export async function readDomainCheckpoint(table: TableClient, now: number) {
-    const hour = Math.floor(now / HOUR_MS);
-    const rows = await rowRange(
-        table,
-        partitionKey,
-        key(hour - LIVE_WINDOW_HOURS),
-        key(hour + 1),
-        LIVE_WINDOW_HOURS + 1,
-        AbortSignal.timeout(6000),
-    );
-    const row = rows.findLast((row) => row.complete === true);
-    if (!row || !/^\d{10}$/.test(row.rowKey))
-        throw new Error('No current domain snapshot.');
-    return {
-        events: decodePages(row),
-        hour: Number(row.rowKey),
-        cutoff: Number(row.cutoff),
-    };
 }
 
 function decodePages(row: Record<string, unknown>) {
@@ -212,7 +95,6 @@ function encodePages(events: DomainPublication['events']) {
     return { pages, ...data };
 }
 
-// A nonnumeric key is outside both the legacy query and its retention range.
 const currentKey = 'published';
 function validVersion(value: unknown): value is string {
     return typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value);

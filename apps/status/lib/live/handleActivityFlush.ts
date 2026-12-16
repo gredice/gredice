@@ -1,25 +1,8 @@
 import { configuredActivityBuffer } from './activityBuffer';
-import {
-    type ActivityDelivery,
-    MAX_PENDING_DELIVERIES,
-} from './activityDelivery';
+import { MAX_PENDING_DELIVERIES } from './activityDelivery';
 import { storeAzureBatch } from './azureSystemActivity';
 import { flushSystemActivity } from './flushSystemActivity';
-import { liveStorage } from './liveStorage';
 import { liveTables } from './liveTables';
-import { storeActivityBatch } from './storeSystemActivity';
-
-function batchWriter(storage: ReturnType<typeof liveStorage>) {
-    if (!storage.writeAzure) return storeActivityBatch;
-    const { system } = liveTables('writer');
-    return async (batch: ActivityDelivery[]) => {
-        // Always retry BOTH stores after a partial mirror. A duplicate in the
-        // first tells us nothing about the second. ACK only after both commits.
-        if (storage.writePostgres && !(await storeActivityBatch(batch)))
-            return null;
-        return storeAzureBatch(system, batch);
-    };
-}
 
 export async function handleActivityFlush(
     request: Request,
@@ -34,9 +17,6 @@ export async function handleActivityFlush(
         return new Response('Unauthorized', { status: 401, headers });
     }
     try {
-        const storage = liveStorage();
-        if (!storage.buffered)
-            return Response.json({ status: 'disabled' }, { headers });
         const buffer = configuredActivityBuffer();
         if (!buffer)
             return new Response('Source unavailable', { status: 503, headers });
@@ -54,8 +34,11 @@ export async function handleActivityFlush(
                 );
             }
         }
+        const { system } = liveTables('writer');
         return Response.json(
-            await flushSystemActivity(buffer, batchWriter(storage)),
+            await flushSystemActivity(buffer, (batch) =>
+                storeAzureBatch(system, batch),
+            ),
             { headers },
         );
     } catch {

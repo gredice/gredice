@@ -12,9 +12,8 @@ test('signed buffered ingestion accepts only durable writes and returns retryabl
         process.env = previous;
     });
     Object.assign(process.env, {
-        GREDICE_LIVE_INGEST_MODE: 'buffered',
-        GREDICE_LIVE_INGEST_DATABASE_URL:
-            'postgres://private:secret@database.invalid/db',
+        STATUS_AZURE_TENANT_ID: 'fixture',
+        STATUS_LIVE_AZURE_WRITER_ID: 'fixture',
         GREDICE_LIVE_BUFFER_REST_API_URL: 'https://buffer.invalid',
         GREDICE_LIVE_BUFFER_REST_API_TOKEN: 'private-buffer-token',
         GREDICE_LIVE_VERCEL_DRAIN_SECRET: 'test-secret',
@@ -87,27 +86,16 @@ test('signed buffered ingestion accepts only durable writes and returns retryabl
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
 });
 
-test('flush and retention cron routes require auth and no-op before buffer activation', async (t) => {
+test('flush and retention cron routes require auth before contacting providers', async (t) => {
     const previous = { ...process.env };
     t.after(() => {
         process.env = previous;
     });
     process.env.CRON_SECRET = 'test-cron';
-    process.env.GREDICE_LIVE_INGEST_MODE = 'direct';
     for (const route of [flush, pressure, retention]) {
         assert.equal(
             (await route(new Request('http://localhost/cron'))).status,
             401,
-        );
-        const response = await route(
-            new Request('http://localhost/cron', {
-                headers: { Authorization: 'Bearer test-cron' },
-            }),
-        );
-        assert.deepEqual(await response.json(), { status: 'disabled' });
-        assert.equal(
-            response.headers.get('Cache-Control'),
-            'private, no-store',
         );
     }
 });
@@ -118,7 +106,8 @@ test('large signed raw records and many buckets are sanitized into accepted boun
         process.env = previous;
     });
     Object.assign(process.env, {
-        GREDICE_LIVE_INGEST_MODE: 'buffered',
+        STATUS_AZURE_TENANT_ID: 'fixture',
+        STATUS_LIVE_AZURE_WRITER_ID: 'fixture',
         GREDICE_LIVE_BUFFER_REST_API_URL: 'https://buffer.invalid',
         GREDICE_LIVE_BUFFER_REST_API_TOKEN: 'test',
         GREDICE_LIVE_VERCEL_DRAIN_SECRET: 'test-secret',
@@ -172,7 +161,8 @@ test('pressure checks stay in Redis until a high or aged queue needs the checkpo
         process.env = previous;
     });
     Object.assign(process.env, {
-        GREDICE_LIVE_INGEST_MODE: 'buffered',
+        STATUS_AZURE_TENANT_ID: 'fixture',
+        STATUS_LIVE_AZURE_WRITER_ID: 'fixture',
         CRON_SECRET: 'test',
         GREDICE_LIVE_BUFFER_REST_API_URL: 'https://buffer.invalid',
         GREDICE_LIVE_BUFFER_REST_API_TOKEN: 'test',

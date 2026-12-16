@@ -22,15 +22,14 @@ limits and recovery scans remain required. The minute dispatcher can take up to
 two minutes to discover newly eligible work, before worker processing time.
 
 Status flushes its system activity buffer and runs retention at minute zero.
-Domain activity arrives through the API dispatcher. The hourly SQL checkpoint
-schedule has been retired. Between flushes, its five-minute pressure check reads Redis and drains the buffer
-early only when needed. See [Status buffering](../apps/status/README.md#buffered-ingestion-and-rollout).
+Domain activity arrives through the API dispatcher. Between flushes,
+the five-minute pressure check reads Redis and drains the buffer early only
+when needed. See [Status buffering](../apps/status/README.md#buffered-ingestion).
 
 The [farm weather cron](weather-history.md) shares minute zero and the
 public farm projection with the current weather and alert endpoints.
 Weather history has a separate, opt-in Azure cutover. Farm snow changes and
-notification state stay in PostgreSQL. See [live database attribution](../apps/status/README.md#live-database-attribution)
-to distinguish actual Status database attempts from idle pressure checks.
+notification state stay in PostgreSQL.
 
 New production schedules start active; new Preview schedules start inactive.
 Keep previews inactive unless explicitly testing their isolated environment.
@@ -155,7 +154,7 @@ for 200 and `https://app.gredice.com/admin` for an unauthenticated 401.
 These requests and customer traffic can wake the database. Keep equivalent
 outage and authentication coverage when evaluating lighter endpoints.
 The [status runbook](../apps/status/README.md#availability-rollout) describes
-Azure history, the 45-minute freshness limit, independent alerts and rollback.
+Azure history, the 45-minute freshness limit and independent alerts.
 
 After merge, verify the exact production deployment SHA and deployed schedule
 configuration and shared producer credentials without logging their values.

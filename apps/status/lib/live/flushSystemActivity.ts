@@ -1,12 +1,14 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { ActivityBuffer } from './activityBuffer';
-import { MAX_FLUSH_BATCHES } from './activityDelivery';
-import { storeActivityBatch } from './storeSystemActivity';
+import { type ActivityDelivery, MAX_FLUSH_BATCHES } from './activityDelivery';
+import type { storeAzureBatch } from './azureSystemActivity';
 
 export async function flushSystemActivity(
     buffer: Pick<ActivityBuffer, 'read' | 'acknowledge' | 'release'>,
-    persist = storeActivityBatch,
+    persist: (
+        deliveries: ActivityDelivery[],
+    ) => ReturnType<typeof storeAzureBatch>,
     now = Date.now,
 ) {
     const startedAt = now();
@@ -36,10 +38,8 @@ export async function flushSystemActivity(
                     now() - Date.parse(oldest.receivedAt),
                 );
             const stored = await persist(batch.deliveries);
-            if (stored === null)
-                throw new Error('Activity persistence is unavailable.');
             // Failed/ambiguous commit or ACK leaves the same immutable delivery
-            // queued. Each store's marker prevents counting a committed retry.
+            // queued. The Azure marker prevents counting a committed retry.
             await buffer.acknowledge(
                 token,
                 batch.deliveries.map(({ id }) => id),
