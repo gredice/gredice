@@ -34,6 +34,7 @@ describe('arrow sign configuration', () => {
             direction: 'Left',
             faceRotation: Math.PI,
             name: 'ArrowSignRedLeft',
+            postTop: 0.78,
         });
         assert.equal(
             getArrowSignConfig('ArrowSignBlueUp')?.faceRotation,
@@ -49,6 +50,7 @@ describe('arrow sign configuration', () => {
             direction: 'Right',
             faceRotation: 0,
             name: 'ArrowSignWoodRight',
+            postTop: 0.78,
         });
         assert.equal(getArrowSignConfig('WoodenSign'), null);
     });
