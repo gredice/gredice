@@ -1,6 +1,6 @@
 import { Line } from '@react-three/drei/legacy';
-import { useMemo } from 'react';
-import { CatmullRomCurve3, Vector3 } from 'three';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { CatmullRomCurve3, type Mesh, Vector3 } from 'three';
 import { useGameFlags } from '../GameFlagsContext';
 import {
     useAdventCalendar,
@@ -9,6 +9,7 @@ import {
 import { usePineModel } from '../hooks/usePineModel';
 import { useAdventDateSimulation } from '../hud/AdventDateSimulationProvider';
 import { adventPineRadius } from '../scene/foliageClusters';
+import { linkModelLodParts } from '../scene/modelLod/modelLodGraph';
 import { animated } from '../scene/sceneSpring';
 import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
 import { SnowOverlay } from '../snow/SnowOverlay';
@@ -21,6 +22,7 @@ import {
 import { useStackHeight } from '../utils/getStackHeight';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { PineAdventStar } from './PineAdventStar';
+import { createAdventDecorationBatch } from './pineAdventDecorations';
 import {
     adventPineScale,
     adventPineSnow,
@@ -46,17 +48,6 @@ const DECORATION_ROLES = [
     seasonalRoles.holidayGold,
 ];
 const DECORATION_COLORS = DECORATION_ROLES.map((role) => role.albedo);
-const DECORATION_ROUGHNESS = seasonalRoles.holidayRed.roughness;
-
-/** Fairy lights use the warm lamp role: its day colour, glowing warm. */
-const STRING_LIGHT_COLOR = seasonalRoles.lampWarm.albedo;
-const STRING_LIGHT_EMISSIVE = seasonalEmissive.lampWarm;
-const STRING_LIGHT_EMISSIVE_INTENSITY = 1.4;
-/**
- * Bulb radius in the tree group's units: 0.036 m across after the group's
- * 0.09 scale, so each light stays above GAME_ART's 0.03 m minimum.
- */
-const STRING_LIGHT_RADIUS = 0.2;
 /** The light wire reads as an evergreen garland; a line is unlit. */
 const STRING_LIGHT_WIRE_COLOR = seasonalRoles.evergreen.screen;
 
@@ -195,38 +186,6 @@ function generateStringLightPositions(
     return positions;
 }
 
-function Decoration({ x, y, z, color }: DecorationPosition) {
-    // Counter-scale to compensate for parent's non-uniform scale [0.09, 1, 0.09]
-    // We need to scale Y by 0.09 to make the sphere appear round
-    return (
-        <mesh position={[x, y - 0.6, z]} scale={[1, 0.09, 1]} castShadow>
-            <sphereGeometry args={[0.4, 10, 8]} />
-            <meshStandardMaterial
-                color={color}
-                roughness={DECORATION_ROUGHNESS}
-                metalness={0}
-            />
-        </mesh>
-    );
-}
-
-function StringLight({ x, y, z }: StringLightPosition) {
-    // String lights are smaller than ball decorations and glow
-    // Counter-scale Y to compensate for parent's non-uniform scale
-    return (
-        <mesh position={[x, y - 0.6, z]} scale={[1, 0.09, 1]}>
-            <sphereGeometry args={[STRING_LIGHT_RADIUS, 8, 6]} />
-            <meshStandardMaterial
-                color={STRING_LIGHT_COLOR}
-                emissive={STRING_LIGHT_EMISSIVE}
-                emissiveIntensity={STRING_LIGHT_EMISSIVE_INTENSITY}
-                roughness={seasonalRoles.lampWarm.roughness}
-                metalness={0}
-            />
-        </mesh>
-    );
-}
-
 /** String/wire connecting the lights with smooth curves */
 function StringLightWire({ positions }: { positions: StringLightPosition[] }) {
     const curvePoints = useMemo(() => {
@@ -290,7 +249,7 @@ function TierLights({ lightCount, maxLights }: TierLightsProps) {
     }
 
     // The fairy lights' warm lamp glow
-    const lightColor = STRING_LIGHT_EMISSIVE;
+    const lightColor = seasonalEmissive.lampWarm;
 
     return (
         <>
@@ -391,15 +350,42 @@ export function PineAdvent({
                 ballDecorationCount,
                 DECORATION_COLORS,
                 clustered,
-            ),
+            ).slice(0, ballDecorationCount),
         [ballDecorationCount, clustered],
     );
 
     // Generate stable string light positions
     const stringLightPositions = useMemo(
-        () => generateStringLightPositions(stringLightCount, clustered),
+        () =>
+            generateStringLightPositions(stringLightCount, clustered).slice(
+                0,
+                stringLightCount,
+            ),
         [stringLightCount, clustered],
     );
+
+    const crown = useRef<Mesh>(null);
+    const balls = useMemo(
+        () => createAdventDecorationBatch('ball', ballDecorationPositions),
+        [ballDecorationPositions],
+    );
+    const bulbs = useMemo(
+        () => createAdventDecorationBatch('bulb', stringLightPositions),
+        [stringLightPositions],
+    );
+    useLayoutEffect(() => {
+        if (!crown.current) return;
+        return linkModelLodParts(crown.current, {
+            // Both the original scaled GLTF and the leaf clusters fill one tile.
+            footprintRadius: 0.5,
+            setLevel(level) {
+                balls?.setLevel(level);
+                bulbs?.setLevel(level);
+            },
+        });
+    }, [balls, bulbs]);
+    useEffect(() => () => balls?.dispose(), [balls]);
+    useEffect(() => () => bulbs?.dispose(), [bulbs]);
 
     return (
         <animated.group
@@ -408,6 +394,7 @@ export function PineAdvent({
             scale={adventPineScale}
         >
             <mesh
+                ref={crown}
                 name="PineAdvent_Crown"
                 castShadow
                 receiveShadow
@@ -425,26 +412,9 @@ export function PineAdvent({
                     }
                 />
             </mesh>
-            {/* Christmas ball decorations */}
-            {ballDecorationPositions
-                .slice(0, ballDecorationCount)
-                .map((pos) => (
-                    <Decoration
-                        key={`ball-${pos.x}-${pos.y}-${pos.z}`}
-                        {...pos}
-                    />
-                ))}
-            {/* String light wire connecting all lights */}
-            <StringLightWire
-                positions={stringLightPositions.slice(0, stringLightCount)}
-            />
-            {/* String lights */}
-            {stringLightPositions.slice(0, stringLightCount).map((pos) => (
-                <StringLight
-                    key={`light-${pos.x}-${pos.y}-${pos.z}`}
-                    {...pos}
-                />
-            ))}
+            {balls && <primitive object={balls.mesh} />}
+            <StringLightWire positions={stringLightPositions} />
+            {bulbs && <primitive object={bulbs.mesh} />}
             {/* Optimized tier lights to simulate string light glow */}
             <TierLights
                 lightCount={stringLightCount}
