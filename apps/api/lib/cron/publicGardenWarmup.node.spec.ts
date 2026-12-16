@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NextRequest } from 'next/server';
 
-test('hourly cleanup warms gardens only after authorized, successful maintenance', async (t) => {
+test('hourly cleanup warms gardens and public content only after authorized, successful maintenance', async (t) => {
     const calls: string[] = [];
     let failCleanup = false;
     const cleanup = {
@@ -22,6 +22,10 @@ test('hourly cleanup warms gardens only after authorized, successful maintenance
                 calls.push('accounts');
                 if (failCleanup) throw new Error('cleanup failed');
                 return cleanup;
+            },
+            warmPublicContentCache: async () => {
+                calls.push('content');
+                throw new Error('private database details');
             },
             warmPublicGardenCache: async () => {
                 calls.push('gardens');
@@ -61,10 +65,10 @@ test('hourly cleanup warms gardens only after authorized, successful maintenance
         ...cleanup,
         cutoff: cleanup.cutoff.toISOString(),
     });
-    assert.deepEqual(calls, ['auth', 'accounts', 'gardens']);
-    assert.equal(warning.mock.callCount(), 1);
+    assert.deepEqual(calls, ['auth', 'accounts', 'gardens', 'content']);
+    assert.equal(warning.mock.callCount(), 2);
     assert.doesNotMatch(
-        JSON.stringify(warning.mock.calls[0].arguments),
+        JSON.stringify(warning.mock.calls.map((call) => call.arguments)),
         /private/,
     );
 

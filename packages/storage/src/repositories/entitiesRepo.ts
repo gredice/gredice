@@ -25,6 +25,7 @@ import {
     directoriesCached,
 } from '../cache/directoriesCached';
 import { bustEntityReadModelsForMutatedTypes } from '../cache/entityReadModelInvalidation';
+import type { WarmPublicContent } from '../cache/publicContentWarmup';
 import { publicReadCached } from '../cache/publicReadCache';
 import { publicCatalogTables } from '../cache/publicReadTables';
 import { getEntityCompleteness } from '../helpers/entityCompleteness';
@@ -1073,20 +1074,36 @@ function visualAttribute(
     );
 }
 
-export async function getPublishedEntitiesFormattedPage(
+function directoryPage(
     entityTypeName: string,
     page: { afterId?: number; limit: number },
 ) {
-    return publicReadCached(
-        JSON.stringify([
+    return {
+        key: JSON.stringify([
             'directory-page',
             entityTypeName,
             page.afterId,
             page.limit,
         ]),
-        () => readPublishedEntitiesFormattedPage(entityTypeName, page),
-        publicCatalogTables,
-    );
+        read: () => readPublishedEntitiesFormattedPage(entityTypeName, page),
+    };
+}
+
+export async function getPublishedEntitiesFormattedPage(
+    entityTypeName: string,
+    page: { afterId?: number; limit: number },
+) {
+    const { key, read } = directoryPage(entityTypeName, page);
+    return publicReadCached(key, read, publicCatalogTables);
+}
+
+export async function warmPublishedDirectoryPages(warm: WarmPublicContent) {
+    // Garden requests 100 entries and the API reads one lookahead row.
+    // Plant and sort pages additionally expand whole related catalogues.
+    for (const type of ['block', 'operation']) {
+        const { key, read } = directoryPage(type, { limit: 101 });
+        await warm(key, read, publicCatalogTables);
+    }
 }
 
 async function readPublishedEntitiesFormattedPage(

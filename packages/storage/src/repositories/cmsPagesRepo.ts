@@ -32,6 +32,7 @@ import {
     cacheKeys,
     directoriesCached,
 } from '../cache/directoriesCached';
+import type { WarmPublicContent } from '../cache/publicContentWarmup';
 import { newsArticleKind } from '../cmsNewsRevalidation';
 import { normalizeCmsPageContent as normalizeCmsPageContentPayload } from '../cmsPageContent';
 
@@ -659,8 +660,10 @@ function newsCardColumns() {
     };
 }
 
-async function readNewsCards() {
-    const rows = await storage()
+const newsListKey = 'cms:news-list:v1';
+
+function newsCardQuery() {
+    return storage()
         .select({
             ...newsCardColumns(),
             // Only legacy cards without descriptions need a body for the excerpt.
@@ -671,7 +674,9 @@ async function readNewsCards() {
         .from(cmsPages)
         .where(and(newsPagePublicWhere(), isNotNull(cmsPages.publishedAt)))
         .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id));
+}
 
+function newsCards(rows: Awaited<ReturnType<typeof newsCardQuery>>) {
     const now = Date.now();
     let nextPublication: number | null = null;
     const pages = rows.filter((row) => {
@@ -685,8 +690,12 @@ async function readNewsCards() {
     return { pages, nextPublication };
 }
 
+async function readNewsCards() {
+    return newsCards(await newsCardQuery());
+}
+
 export async function getPublishedCmsNewsSourcePages() {
-    const result = await publicReadCached('cms:news-list:v1', readNewsCards, [
+    const result = await publicReadCached(newsListKey, readNewsCards, [
         'cms_pages',
     ]);
     // Time alone can make a future publication visible without a table revision.
@@ -699,7 +708,29 @@ export async function getPublishedCmsNewsSourcePages() {
     return result.pages;
 }
 
-export async function getPublishedCmsNewsPageBySlug(slug: string) {
+export async function warmPublishedNews(warm: WarmPublicContent) {
+    const limit = 512;
+    const list = await warm(newsListKey, async () => {
+        const rows = await newsCardQuery().limit(limit + 1);
+        // Never publish a partial archive under the complete list key.
+        return rows.length > limit ? undefined : newsCards(rows);
+    }, ['cms_pages']);
+    // Leave the time-based live refresh to foreground readers.
+    if (
+        !list ||
+        (list.nextPublication !== null && list.nextPublication <= Date.now())
+    )
+        return;
+    for (const { slug } of list.pages.slice(0, 4)) {
+        await publishedNewsArticle(slug, warm);
+    }
+}
+
+export function getPublishedCmsNewsPageBySlug(slug: string) {
+    return publishedNewsArticle(slug);
+}
+
+async function publishedNewsArticle(slug: string, warm?: WarmPublicContent) {
     const contentKind = newsArticleKind(slug);
     if (!contentKind) return undefined;
     const readPage = async () => {
@@ -725,10 +756,14 @@ export async function getPublishedCmsNewsPageBySlug(slug: string) {
         return page;
     };
     // Longer valid CMS paths retain tag-only invalidation and live storage reads.
-    if (slug.length > 200) return readPage();
+    if (slug.length > 200) return warm ? undefined : readPage();
+    const key = `cms:news-article:v1:${slug}`;
+    // Maintenance already has a published candidate. The exact query still
+    // checks visibility and avoids any live slug-index fallback.
+    if (warm) return warm(key, readPage, ['cms_pages']);
     const lookup: PublicReadCacheObservation = { outcome: 'fallback' };
     return publicReadCached(
-        `cms:news-article:v1:${slug}`,
+        key,
         async () => {
             // A missing witness should cost just the direct article query.
             if (lookup.outcome !== 'miss') return readPage();
