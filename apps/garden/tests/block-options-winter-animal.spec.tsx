@@ -8,6 +8,7 @@ import type {
 } from '../../../packages/game/src/types/Stack';
 import { BlockOptionsFixture } from '../../../packages/game/tests/BlockOptionsFixture';
 import {
+    blockOptionsFixtureGardenId,
     blockOptionsFixtureStageSizes,
     createBlockOptionsFixtureGarden,
 } from '../../../packages/game/tests/blockOptionsFixtureData';
@@ -190,7 +191,8 @@ for (const [place, localSandbox] of [
         mount,
     }) => {
         const home = grass(-2, 0);
-        home.blocks.push({ id: foxId, name: 'WinterFox', rotation: 1 });
+        const destination = grass(0, 2);
+        const fox = { id: foxId, name: 'WinterFox', rotation: 1 };
         const blocked = grass(-1, 2);
         blocked.blocks.push({ id: 'blocked-cell', name: 'Bush', rotation: 0 });
         const recycler = grass(1, 2);
@@ -199,15 +201,22 @@ for (const [place, localSandbox] of [
             name: 'BeachBall',
             rotation: 0,
         });
-        const stacks = [
+        const terrain = [
             home,
             grass(-1, 0),
             grass(0, 0),
             grass(1, 0),
-            grass(0, 2),
+            destination,
             blocked,
             recycler,
         ];
+        const stacksWithFoxAt = (cell: GardenStack) =>
+            terrain.map((stack) =>
+                stack === cell
+                    ? { ...stack, blocks: [...stack.blocks, fox] }
+                    : stack,
+            );
+        const stacks = stacksWithFoxAt(home);
         const blockData = getLocalSandboxBlockData().map((entry) =>
             entry.information.name === 'BeachBall'
                 ? {
@@ -218,11 +227,24 @@ for (const [place, localSandbox] of [
         );
         const errors = collectPageErrors(page);
         await observeScene(page);
-        await installBlockOptionsBackend(page, {
+        const backend = await installBlockOptionsBackend(page, {
             garden: createBlockOptionsFixtureGarden({
                 sandbox: localSandbox,
                 stacks,
             }),
+        });
+        // The player garden refetches after the move. Serve the saved position
+        // so the test can still observe it after the optimistic update ends.
+        const stacksPath = `/api/gardens/${blockOptionsFixtureGardenId}/stacks`;
+        backend.setWriteResponder((write) => {
+            if (write.method === 'PATCH' && write.path === stacksPath) {
+                backend.setGarden(
+                    createBlockOptionsFixtureGarden({
+                        stacks: stacksWithFoxAt(destination),
+                    }),
+                );
+            }
+            return undefined;
         });
         await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
         await mount(
@@ -299,6 +321,20 @@ for (const [place, localSandbox] of [
         await expect.poll(carryAnchor).toEqual([0, 2]);
         await expectOverlayAtAnchor(page, 'carry');
         await page.mouse.click(drop.x, drop.y);
+        if (!localSandbox) {
+            await expect
+                .poll(() => backend.writes)
+                .toMatchObject([
+                    {
+                        method: 'PATCH',
+                        path: stacksPath,
+                        body: [
+                            { op: 'test', path: '/-2/0/1', value: foxId },
+                            { op: 'move', from: '/-2/0/1', path: '/0/2/-' },
+                        ],
+                    },
+                ]);
+        }
         await expect
             .poll(() =>
                 page.evaluate(

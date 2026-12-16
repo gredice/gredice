@@ -4,7 +4,7 @@ import type { Group } from 'three';
 import { useSceneRenderRequest } from '../SceneTime';
 import { isWebGpuRenderer } from '../sceneRenderer';
 import {
-    useModelDetailScale,
+    useModelDetailScales,
     useModelLodDebugMaterials,
     useModelLodScheduler,
 } from './ModelLodProvider';
@@ -21,14 +21,14 @@ export function ModelLodGroup({
     const webgpu = useThree((state) => isWebGpuRenderer(state.renderer));
     const scheduler = useModelLodScheduler();
     const requestRender = useSceneRenderRequest();
-    const detailScale = useModelDetailScale();
-    const scale = useRef(detailScale);
+    const detailScales = useModelDetailScales();
+    const scale = useRef(detailScales);
     const debugMaterials = useModelLodDebugMaterials();
     const debug = useRef(debugMaterials);
     useLayoutEffect(() => {
-        scale.current = detailScale;
+        scale.current = detailScales;
         debug.current = debugMaterials;
-    }, [detailScale, debugMaterials]);
+    }, [detailScales, debugMaterials]);
     useLayoutEffect(() => {
         if (!ref.current || !scheduler) return;
         const group = trackModelLodGroup(

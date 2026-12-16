@@ -23,7 +23,7 @@ import {
     useSceneScheduleDeadlineAfter,
 } from '../SceneTime';
 import { getSceneRootRuntime } from '../sceneRootRuntime';
-import { deferBedFocusModelLod } from './modelLod';
+import { deferBedFocusModelLod, type ModelDetailScales } from './modelLod';
 import {
     createModelLodDebugMaterials,
     type ModelLodDebugMaterials,
@@ -31,7 +31,10 @@ import {
 import { ModelLodScheduler } from './modelLodScheduler';
 
 const ModelLodFrames = createContext<ModelLodScheduler | null>(null);
-const ModelDetailScale = createContext(1);
+const ModelDetailScale = createContext<ModelDetailScales>({
+    configured: 1,
+    adaptive: 1,
+});
 const ModelLodDebug = createContext<ModelLodDebugMaterials | undefined>(
     undefined,
 );
@@ -44,19 +47,25 @@ export function useModelLodScheduler() {
     return useContext(ModelLodFrames);
 }
 
-export function useModelDetailScale() {
+export function useModelDetailScales() {
     return useContext(ModelDetailScale);
 }
 
 export function ModelLodProvider({
     children,
     detailScale,
+    configuredDetailScale = detailScale,
     debugVisible = false,
 }: {
     children: ReactNode;
     detailScale: number;
+    configuredDetailScale?: number;
     debugVisible?: boolean;
 }) {
+    const scales = useMemo(
+        () => ({ configured: configuredDetailScale, adaptive: detailScale }),
+        [configuredDetailScale, detailScale],
+    );
     const debugMaterials = useMemo(
         () => (debugVisible ? createModelLodDebugMaterials() : undefined),
         [debugVisible],
@@ -91,7 +100,8 @@ export function ModelLodProvider({
     // A live swap at the same camera and LOD still replaces shadow casters.
     const { settings } = useFoliageDetails();
     const foliageKey = [
-        settings.trees ? pineDetail(detailScale) : 0,
+        settings.trees ? pineDetail(configuredDetailScale) : 0,
+        settings.trees ? foliageDetail(detailScale) : 0,
         settings.plants ? foliageDetail(detailScale) : 0,
     ].join('/');
     const lastFoliage = useRef(foliageKey);
@@ -105,7 +115,7 @@ export function ModelLodProvider({
     useLayoutEffect(() => {
         scheduler.invalidate();
         if (!focusingBed) requestRender('model-detail');
-    }, [detailScale, debugVisible, focusingBed, requestRender, scheduler]);
+    }, [scales, debugVisible, focusingBed, requestRender, scheduler]);
     useSceneFrame((_, delta) => {
         const delay = scheduler.update(
             readCamera(),
@@ -132,7 +142,7 @@ export function ModelLodProvider({
     });
     return (
         <ModelLodFrames.Provider value={scheduler}>
-            <ModelDetailScale.Provider value={detailScale}>
+            <ModelDetailScale.Provider value={scales}>
                 <ModelLodDebug.Provider value={debugMaterials}>
                     {children}
                 </ModelLodDebug.Provider>

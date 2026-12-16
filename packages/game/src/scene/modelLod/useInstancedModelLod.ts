@@ -22,7 +22,7 @@ import {
     reconcileModelLodChunks,
 } from './instanceLodPartition';
 import {
-    useModelDetailScale,
+    useModelDetailScales,
     useModelLodDebugMaterials,
     useModelLodScheduler,
 } from './ModelLodProvider';
@@ -30,6 +30,7 @@ import {
     getModelLodRadius,
     getProceduralModelLod,
     type ModelLodLevel,
+    modelDetailScaleFor,
     modelOverviewThreshold,
     projectedModelDiameter,
     selectModelLod,
@@ -107,7 +108,7 @@ export function useInstancedModelLod(
     const debugMaterials = useModelLodDebugMaterials();
     const scheduler = useModelLodScheduler();
     const subscribe = scheduler?.subscribe;
-    const detailScale = useModelDetailScale();
+    const detailScale = modelDetailScaleFor(source, useModelDetailScales());
     const requestRender = useSceneRenderRequest();
     const detail = useRef(detailScale);
     // A placement edit replaces the chunk arrays. Keep known copies at their

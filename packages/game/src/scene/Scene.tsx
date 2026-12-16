@@ -554,6 +554,9 @@ export function Scene({
                                                                 debugVisible={
                                                                     modelLodDebugVisible
                                                                 }
+                                                                configuredDetailScale={
+                                                                    qualityProfile.modelDetailScale
+                                                                }
                                                                 detailScale={
                                                                     modelDetailScale
                                                                 }

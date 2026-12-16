@@ -5,6 +5,7 @@ type FoliageMesh = {
     geometry: {
         hasAttribute(name: string): boolean;
         attributes: { position: { count: number } };
+        index?: { count: number } | null;
     };
     castShadow: boolean;
     receiveShadow: boolean;
@@ -54,6 +55,77 @@ function foldedLeaves(page: Page) {
         return null;
     });
 }
+
+test('panning at fixed zoom keeps both pine variants detailed through Adaptive High', async ({
+    page,
+}) => {
+    await page.goto(
+        '/debug/profile/game?mode=details&profile=foliage&quality=high&zoom=165&cameraProfile=1&adaptiveHigh=1&date=2026-06-15&trees=1&renderer=webgl',
+        { waitUntil: 'domcontentloaded' },
+    );
+    const pines = () =>
+        page.evaluate(() => {
+            const counts: number[] = [];
+            for (const scene of window.__foliageScenes)
+                scene.traverseVisible((mesh) => {
+                    if (
+                        mesh.name.includes(':Pine:') &&
+                        mesh.castShadow &&
+                        mesh.receiveShadow &&
+                        mesh.geometry?.index
+                    )
+                        counts.push(mesh.geometry.index.count);
+                });
+            return counts.sort((a, b) => a - b);
+        });
+    await page.waitForFunction(
+        () => window.__grediceGameProfile?.adaptiveHighProfileControlEnabled,
+    );
+    await page.evaluate(() =>
+        window.dispatchEvent(
+            new CustomEvent('gredice:adaptive-high-profile-control', {
+                detail: { action: 'start' },
+            }),
+        ),
+    );
+    await expect
+        .poll(async () => new Set(await pines()).size, { timeout: 25_000 })
+        .toBe(2);
+    const before = await pines();
+    // Keep the zoom constant while the governor lowers render resolution.
+    await page.waitForFunction(
+        () => {
+            const x = Math.sin(performance.now() / 500);
+            window.dispatchEvent(
+                new CustomEvent('gredice:game-profile-camera-restore-command', {
+                    detail: {
+                        position: [x - 100, 100, -100],
+                        target: [x, 0, 0],
+                        zoom: 165,
+                    },
+                }),
+            );
+            window.dispatchEvent(
+                new CustomEvent('gredice:adaptive-high-profile-control', {
+                    detail: {
+                        action: 'sample',
+                        normalizedLoad: 2,
+                        source: 'frame',
+                    },
+                }),
+            );
+            return window.__grediceGameProfile?.adaptiveHighLevel === 3;
+        },
+        undefined,
+        { polling: 120, timeout: 25_000 },
+    );
+    await page.waitForFunction(
+        () =>
+            window.__grediceGameProfile?.adaptiveHighInteractionActive ===
+            false,
+    );
+    expect(await pines()).toEqual(before);
+});
 
 test('the foliage picker changes geometry on the same canvas and restores the current look', async ({
     page,

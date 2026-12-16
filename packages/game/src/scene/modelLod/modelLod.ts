@@ -83,6 +83,30 @@ export function projectedModelDiameter(
     return depth <= worldRadius ? Infinity : numerator / depth;
 }
 
+export type ModelDetailScales = {
+    configured: number;
+    adaptive: number;
+};
+
+// LOD still follows projected size. For these models a transient drop in
+// render resolution must not also change their silhouette. Only the policy
+// is shared with the geometry. The actual scale belongs to each scene.
+const stableDetailModels = new WeakSet<BufferGeometry>();
+
+export function keepConfiguredModelScale(geometry: BufferGeometry) {
+    stableDetailModels.add(geometry);
+}
+
+export function modelDetailScaleFor(
+    geometry: BufferGeometry,
+    scales: ModelDetailScales | number,
+) {
+    if (typeof scales === 'number') return scales;
+    return stableDetailModels.has(geometry)
+        ? scales.configured
+        : scales.adaptive;
+}
+
 const sourceRadii = new WeakMap<BufferGeometry, number>();
 const registeredModels = new WeakSet<Object3D>();
 const authoredOnly = new WeakSet<BufferGeometry>();

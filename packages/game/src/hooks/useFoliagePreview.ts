@@ -9,22 +9,22 @@ import {
 import { useGameFlags } from '../GameFlagsContext';
 import type { CanopyStage } from '../scene/autumnCanopy';
 import { type Crown, createFoliagePreview } from '../scene/foliagePreview';
-import { useModelDetailScale } from '../scene/modelLod/ModelLodProvider';
+import { useModelDetailScales } from '../scene/modelLod/ModelLodProvider';
 
 export function usePlantDetail(feature: FoliageFeature) {
     const { settings } = useFoliageDetails();
-    const detail = foliageDetail(useModelDetailScale());
+    const detail = foliageDetail(useModelDetailScales().adaptive);
     return settings[feature] ? detail : 0;
 }
 
 export function useFoliagePreviewSettings(crown?: Crown) {
     const { foliagePreview: preset } = useGameFlags();
     const { settings } = useFoliageDetails();
-    const scale = useModelDetailScale();
+    const { configured, adaptive } = useModelDetailScales();
     const detail =
         crown === 'pine' && settings.trees
-            ? pineDetail(scale)
-            : foliageDetail(scale);
+            ? pineDetail(configured)
+            : foliageDetail(adaptive);
     const preview = preset === 'clusters' ? undefined : preset;
     const foliagePreview: typeof preset = settings.trees ? 'clusters' : preview;
     return { foliagePreview, detail };

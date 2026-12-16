@@ -23,6 +23,8 @@ import {
     deferBedFocusModelLod,
     getModelLodRadius,
     keepAuthoredModelDetail,
+    keepConfiguredModelScale,
+    modelDetailScaleFor,
     modelOverviewThreshold,
     projectedModelDiameter,
     registerModelLodSource,
@@ -32,6 +34,48 @@ import { trackModelLodGroup } from './modelLodGraph';
 
 const viewport = { width: 400, height: 400 };
 const origin = new Vector3();
+
+test('a pan under Adaptive High preserves pine detail, but a real zoom still changes it', async () => {
+    const shape = new SphereGeometry(0.42);
+    const pine = createFoliagePreview(
+        shape,
+        'pine',
+        'clusters',
+        'evergreen',
+        1,
+    );
+    keepConfiguredModelScale(pine);
+    const mesh = new Mesh(pine, new MeshBasicMaterial());
+    const tracker = trackModelLodGroup(new Group().add(mesh), () => {});
+    const camera = new OrthographicCamera(-2, 2, 2, -2, 0.1, 200);
+    camera.position.z = 4;
+    const frame = new CameraFrame();
+    function view(zoom: number, adaptive: number) {
+        camera.zoom = zoom;
+        camera.position.x += 0.01;
+        camera.updateProjectionMatrix();
+        const scales = { configured: 1.4, adaptive };
+        assert.equal(modelDetailScaleFor(shape, scales), adaptive);
+        assert.equal(modelDetailScaleFor(pine, scales), scales.configured);
+        tracker.update(frame.update(camera, viewport), 0.2, scales);
+    }
+    for (const adaptive of [1.4, 1.225, 1.05, 0.98, 1.4]) {
+        view(1.65, adaptive);
+        assert.equal(mesh.geometry, pine);
+    }
+    view(1, 0.98);
+    const [, , far] = await getModelLodGeometries(pine);
+    view(1, 0.98);
+    view(1, 0.98);
+    assert.equal(mesh.geometry, far);
+    view(1.65, 0.98);
+    view(1.65, 0.98);
+    assert.equal(mesh.geometry, pine);
+    tracker.dispose();
+    mesh.material.dispose();
+    pine.dispose();
+    shape.dispose();
+});
 
 test('projection uses zoom for orthographic views and depth for perspective views', () => {
     const ortho = new OrthographicCamera(-2, 2, 2, -2, 0.1, 200);
