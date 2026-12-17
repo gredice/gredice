@@ -17,6 +17,7 @@ import {
     type PublishingFormat,
     supportsStories,
 } from '../../../src/social/publishingFormats';
+import { nextProgressRead } from '../../../src/social/socialPublishingProgress';
 import { plannerOrder } from '../projects/boardModel';
 import { localTime } from '../social-publishing/composerModel';
 import {
@@ -40,7 +41,13 @@ const deliveryStatuses = [
 ] as const;
 export const allPlannerStatuses = [
     ...plannerStatuses,
+    { value: 'delivered', label: 'Dostavljeno', color: 'success' as const },
     ...deliveryStatuses.map((value) => ({ value, ...postStatuses[value] })),
+    {
+        value: 'manual',
+        label: 'Provjeri na platformi',
+        color: 'neutral' as const,
+    },
 ];
 
 const clock = new Intl.DateTimeFormat('hr-HR', {
@@ -85,7 +92,12 @@ export function plannerPosts(posts: SelectSocialPost[]) {
             channels: [channel],
             publishingFormat: type === 'story' ? 'story' : 'feed',
             contentType: socialPostTypeLabels[type],
-            status,
+            status:
+                status === 'published' && provider === 'whatsapp'
+                    ? 'delivered'
+                    : status === 'submitted' && !nextProgressRead(post)
+                      ? 'manual'
+                      : status,
         };
         return [
             {

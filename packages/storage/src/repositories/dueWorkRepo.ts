@@ -5,6 +5,7 @@ import type { DueWorkJob } from '../dueWork';
 import { storage } from '../storage';
 import { getDeliveryLifecycleReconciliationCandidates } from './deliveryLifecycleNotificationsRepo';
 import { getDeliveryLifecycleEmailCandidates } from './notificationsRepo';
+import { nextSocialConfirmationAt } from './socialConfirmationRepo';
 import { listActiveStripeCheckoutAttemptsForReconciliation } from './stripeCheckoutAttemptRepo';
 
 function outboxMetadataDueAt(
@@ -53,6 +54,7 @@ export async function getNextDueWorkAt(
     job: DueWorkJob,
     now = new Date(),
 ): Promise<Date | null> {
+    if (job === 'social-confirmation') return nextSocialConfirmationAt(now);
     if (job === 'live-domain')
         return minimumDueAt(
             sql`select min(due_at) as "dueAt" from live_domain_outbox`,

@@ -135,6 +135,8 @@ export class WhatsAppProviderAdapter implements SocialProviderAdapter {
                 destination: recipient.destination,
                 phoneNumberId,
                 graphVersion,
+                deliveryWebhook:
+                    !!process.env.SOCIAL_PROVIDER_WHATSAPP_APP_SECRET?.trim(),
             },
         };
     }

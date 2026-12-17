@@ -15,7 +15,10 @@ import { PublishingProviderIcon } from './PublishingProviderIcon';
 import type { PublishingAccount, PublishingPost } from './publishingModel';
 import { SocialPostRetry } from './SocialPostRetry';
 import { SocialPostScheduleMenu } from './SocialPostScheduleMenu';
-import { SocialPostStatusChip } from './SocialPostStatusChip';
+import {
+    SocialConfirmationNotice,
+    SocialPostStatusChip,
+} from './SocialPostStatusChip';
 import { SocialStoryExpiry } from './SocialStoryExpiry';
 
 function mediaLink(item: unknown) {
@@ -74,6 +77,7 @@ export function SocialPostCard({
                         </div>
                         <SocialPostStatusChip post={post} />
                     </div>
+                    <SocialConfirmationNotice post={post} />
                     {post.storyExpiresAt && (
                         <SocialStoryExpiry expiresAt={post.storyExpiresAt} />
                     )}

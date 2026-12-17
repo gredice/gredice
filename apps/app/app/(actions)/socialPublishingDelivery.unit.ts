@@ -407,3 +407,24 @@ test('Buffer createPost timeouts and conflicts survive storage and cannot be rep
         assert.equal(workers.length, 0);
     }
 });
+
+test('a confirmed Buffer send needs no lookup and keeps the selected account even without a permalink', async () => {
+    storyResult = {
+        ok: true,
+        providerPostId: 'receipt',
+        permalink: '',
+        metadata: { via: 'buffer', status: 'sent', channelId: 'ch' },
+    };
+    await publishSocialPostAction(null, batch());
+    await workers[0]();
+    const story = get(2);
+    assert.equal(story.status, 'published');
+    assert.equal(story.providerPermalink, null);
+    assert.deepEqual(story.providerMetadata, {
+        accountId: 7,
+        via: 'buffer',
+        status: 'sent',
+        channelId: 'ch',
+    });
+    assert.equal(socialPostProgress(story).nextCheckAt, null);
+});

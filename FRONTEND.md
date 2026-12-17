@@ -131,8 +131,12 @@ compatibility, and dependency-audit decisions.
   framing in sync. Validate the entire selection before writing posts.
   **Objavi sada** saves queued placements before acknowledging acceptance.
   Start delivery after the response. The admin progress panel follows the
-  saved IDs across navigation and reloads. A submitted post still awaits
-  confirmation. Only a published post has a confirmed publication time.
+  saved IDs across navigation and reloads. Show **Čeka potvrdu** only while
+  automatic confirmation is possible. After the last attempt or for unsupported
+  channels, show **Poslano** with **Provjeri na platformi**. A WhatsApp delivery
+  receipt is **Dostavljeno**. Only a confirmed publication counts as **Objavljeno**.
+  The panel reads stored results near the [next check](./docs/cron-cadences.md#social-publishing-confirmation).
+  Opening it never triggers a provider request.
   Retry only a confirmed failure, by saved placement ID and failure version.
   Never replay an uncertain result or resend its siblings.
   Reschedule or cancel only pending posts. Claim a due post atomically before

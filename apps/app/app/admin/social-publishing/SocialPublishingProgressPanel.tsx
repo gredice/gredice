@@ -18,7 +18,10 @@ import type { SocialPostProgress } from '../../../src/social/socialPublishingPro
 import { PublishingProviderIcon } from './PublishingProviderIcon';
 import { publishingHref } from './publishingModel';
 import { SocialPostRetry } from './SocialPostRetry';
-import { SocialPostStatusChip } from './SocialPostStatusChip';
+import {
+    SocialConfirmationNotice,
+    SocialPostStatusChip,
+} from './SocialPostStatusChip';
 
 export default function SocialPublishingProgressPanel({
     posts,
@@ -42,7 +45,13 @@ export default function SocialPublishingProgressPanel({
     const published = posts.filter(
         (post) => post.status === 'published',
     ).length;
-    const pending = posts.filter((post) => post.status === 'submitted').length;
+    const delivered = posts.filter(
+        (post) => post.provider === 'whatsapp' && post.status === 'published',
+    ).length;
+    const pending = posts.filter((post) => post.nextCheckAt).length;
+    const manual = posts.filter(
+        (post) => post.status === 'submitted' && !post.nextCheckAt,
+    ).length;
     const waiting = delayed && remaining > 0;
     const Icon =
         error || failed || waiting
@@ -55,8 +64,10 @@ export default function SocialPublishingProgressPanel({
     const Toggle = expanded ? Down : Up;
     const summary = [
         remaining && `U obradi · ${remaining}`,
-        published && `Objavljeno · ${published}`,
+        published - delivered && `Objavljeno · ${published - delivered}`,
+        delivered && `Dostavljeno · ${delivered}`,
         pending && `Čeka potvrdu · ${pending}`,
+        manual && `Poslano · ${manual}`,
         failed && `Provjeri · ${failed}`,
     ]
         .filter(Boolean)
@@ -168,6 +179,7 @@ export default function SocialPublishingProgressPanel({
                                             />
                                         </IconButton>
                                     )}
+                                <SocialConfirmationNotice post={post} />
                                 {post.failureMessage && (
                                     <p className="w-full text-xs text-red-700 dark:text-red-300">
                                         {post.failureMessage}

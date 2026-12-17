@@ -54,6 +54,8 @@ export function SocialProgressStory({
                                             'buffer:111111111111111111111111',
                                         postType: 'story',
                                         status: 'queued',
+                                        nextCheckAt: null,
+                                        uncertain: false,
                                         retryVersion: null,
                                         failureMessage: null,
                                         providerPermalink: null,

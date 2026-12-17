@@ -87,7 +87,8 @@ test('only a confirmed Story reaches estimated expiry 24 hours after publication
         'datetime',
         '2026-12-14T12:30:00.000Z',
     );
-    await expect(submitted).toContainText('Čeka potvrdu');
+    await expect(submitted).toContainText('Poslano');
+    await expect(submitted).toContainText('Provjeri na platformi');
     await expect(submitted.getByTitle('24 sata od objave')).toHaveCount(0);
     await page.clock.fastForward(60_000);
     await expect(published).toContainText('Isteklo (procjena)');

@@ -10,6 +10,7 @@ import {
     type SocialProvider,
     socialPosts,
 } from '../schema';
+import { socialConfirmation } from '../socialConfirmation';
 
 type JsonObject = Record<string, unknown>;
 
@@ -133,6 +134,9 @@ export async function updateSocialPostStatus(
             updated.status === 'queued' ? now : (updated.scheduledAt ?? now),
         );
     }
+    const check = updated && socialConfirmation(updated, now.getTime());
+    if (check)
+        await signalDueWork('social-confirmation', new Date(check.nextAt));
     return updated ?? null;
 }
 

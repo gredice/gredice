@@ -120,15 +120,24 @@ export function SocialPublishingProvider({
         gcTime: 0,
         retry: 1,
         refetchInterval: ({ state }) => {
-            if (
-                !tracking ||
-                state.status === 'error' ||
-                !state.data?.some(active)
-            )
+            if (!tracking || state.status === 'error' || !state.data)
                 return false;
-            const elapsed = Date.now() - tracking.started;
-            if (elapsed >= pollingLimit) return false;
-            return elapsed < 60_000 ? 2000 : 10_000;
+            const now = Date.now();
+            const elapsed = now - tracking.started;
+            if (state.data.some(active) && elapsed < pollingLimit)
+                return elapsed < 60_000 ? 2000 : 10_000;
+            // Wait for the worker's deadline. A delayed or offline dispatcher
+            // gets a bounded grace period, never an indefinite polling loop.
+            const next = Math.min(
+                ...state.data.flatMap(({ nextCheckAt }) =>
+                    nextCheckAt && nextCheckAt > now - 180_000
+                        ? [nextCheckAt]
+                        : [],
+                ),
+            );
+            return Number.isFinite(next)
+                ? Math.max(30_000, next - now + 10_000)
+                : false;
         },
     });
     const posts = query.data ?? [];
@@ -140,6 +149,7 @@ export function SocialPublishingProvider({
                         (old) =>
                             old.id === post.id &&
                             (old.status !== post.status ||
+                                old.nextCheckAt !== post.nextCheckAt ||
                                 old.retryVersion !== post.retryVersion),
                     ),
                 )
@@ -173,7 +183,8 @@ export function SocialPublishingProvider({
         const keepPrevious =
             snapshots.current.length < selection.current.length ||
             snapshots.current.some(
-                (post) => active(post) || added.has(post.id),
+                (post) =>
+                    active(post) || !!post.nextCheckAt || added.has(post.id),
             );
         const retained = keepPrevious
             ? snapshots.current.filter((post) => !added.has(post.id))

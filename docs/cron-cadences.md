@@ -61,6 +61,7 @@ appropriate; a deployment's READY state alone does not prove worker success.
 | Delivery-ready email | Hourly, minute 0 | Existing ten-minute batching delay remains; total delay is approximately 10–70 minutes. Delivery-lifecycle email remains separate. |
 | Delivery notification health | Hourly, minute 0 | Explicit 135-minute failure window covers one missed hourly run and 15 minutes of jitter. Feature flag, failure-rate thresholds and ten-minute stale/ambiguous queue age remain unchanged. |
 | Social publishing | Hourly, minute 0 | Up to an hour of publishing delay; committed queue/schedule edits publish Redis hints. The hourly recovery preflight checks eligibility before any Admin request. Empty passes do not call Admin or revalidate its page. |
+| Social confirmation | Minute dispatcher, Redis gate | Check only submitted receipts that are due. The hourly recovery preflight also discovers recent submissions with missing hints. |
 | Outlet lifecycle cleanup | Hourly, minute 0 | Read-time offer expiry and hold availability remain authoritative; active checkout reservations stay protected. |
 | Stripe checkout orphan recovery | Every five minutes, Redis gate | Created/bound attempt events publish hints. Outstanding attempts retain five-minute discovery/recovery; empty polling avoids PostgreSQL after hourly recovery. Maintenance always forces the existing aggregate drain preflight. |
 | Preview Blob deletion outbox | Daily at 03:00 UTC | Immediate unpublish/delete attempts remain in the garden mutation routes. Failed attempts remain durable for daily recovery. |
@@ -147,6 +148,50 @@ hour. Redis configuration/transport failure fails open to the original worker
 polling behavior and emits sanitized diagnostics for transport errors; it does
 not provide idle database savings. Missing producer credentials instead fall
 back to hourly recovery, so configure every producer before rollout.
+
+## Social publishing confirmation
+
+The Admin worker saves the provider receipt and signals `social-confirmation`.
+The API minute dispatcher calls Admin's `POST /api/social-publishing/confirm`
+with `SOCIAL_PUBLISHING_QUEUE_SECRET` when work is due. It uses the same
+Admin base URL as the publishing worker. Outside production, set
+`GREDICE_ADMIN_APP_URL` explicitly. This endpoint only reads provider status.
+The separate hourly publishing queue still owns post creation.
+
+Each pass takes up to 12 submitted posts, with four concurrent lookups and
+an eight-second timeout per lookup. The first check is due after one minute.
+Further delays are 2, 5, 15, 45, 120 and 360 minutes from the previous check.
+A claim consumes one attempt before the network call and expires after two
+minutes. A later worker can recover it. The saved version and receipt must
+still match before any result is applied. The dispatcher projects the next
+due time from PostgreSQL after each successful pass.
+
+Checks stop after seven attempts or 24 hours from submission, whichever comes
+first. Recent eligible submissions from before rollout use the same window.
+An unavailable or contradictory result never permits automatic resubmission.
+Only a confirmed retryable rejection offers a manual retry for that placement.
+
+- [Buffer](https://developers.buffer.com/types/Post.html) reads the original
+  automatic post by ID and verifies its channel, including older Meta receipts.
+- Direct Facebook checks the Page post, Story or video publication phase.
+  Instagram and Threads check the final media ID. A ready upload alone
+  cannot establish publication.
+- [TikTok](https://developers.tiktok.com/docs/en/content-posting-api-track-post-status)
+  reports completion for the selected privacy setting. This does not imply
+  public visibility. [Google Business](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts)
+  and [LinkedIn](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api)
+  require a live or published state. LinkedIn needs read access to the author.
+- X and Reddit already return post creation evidence. They need no polling.
+- WhatsApp uses [signed Meta webhooks](https://developers.facebook.com/docs/graph-api/webhooks/getting-started).
+  To enable receipts, configure Admin's server-only
+  `SOCIAL_PROVIDER_WHATSAPP_APP_SECRET` and
+  `SOCIAL_PROVIDER_WHATSAPP_WEBHOOK_VERIFY_TOKEN`. Subscribe the WhatsApp
+  Business Account to `messages` at `/api/social-publishing/whatsapp`
+  on the Admin origin. Use the same verify token in Meta. Delivery and read
+  receipts must match the sender phone ID, recipient and message ID.
+  An early receipt for an in-flight send gets HTTP 503 so Meta can redeliver
+  it after the send response is saved. Repeated receipts are idempotent.
+  Without the callback, check the destination manually. No polling job runs.
 
 ## Configuration and rollout
 
