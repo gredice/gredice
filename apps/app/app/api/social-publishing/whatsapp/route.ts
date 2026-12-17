@@ -50,6 +50,7 @@ export async function POST(request: Request) {
     if (getString(body, 'object') !== 'whatsapp_business_account')
         return new Response(null, { status: 400 });
     let changed = false;
+    let deferred = false;
     for (const entry of getArray(body, 'entry')) {
         for (const change of getArray(entry, 'changes')) {
             if (getString(change, 'field') !== 'messages') continue;
@@ -85,10 +86,13 @@ export async function POST(request: Request) {
                     delivered: status !== 'failed',
                     time: new Date(Number(timestamp) * 1000),
                 });
-                changed ||= updated;
+                changed ||= updated === 'applied';
+                deferred ||= updated === 'deferred';
             }
         }
     }
     if (changed) revalidateSocialPublishing();
-    return new Response(null, { status: 200 });
+    // Meta can redeliver the whole signed batch. Already applied receipts
+    // are idempotent and no callback invokes the publishing queue.
+    return new Response(null, { status: deferred ? 503 : 200 });
 }

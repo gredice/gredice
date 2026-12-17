@@ -169,6 +169,8 @@ Only a confirmed retryable rejection offers a manual retry for that placement.
   Business Account to `messages` at `/api/social-publishing/whatsapp`
   on the Admin origin. Use the same verify token in Meta. Delivery and read
   receipts must match the sender phone ID, recipient and message ID.
+  An early receipt for an in-flight send gets HTTP 503 so Meta can redeliver
+  it after the send response is saved. Repeated receipts are idempotent.
   Without the callback, check the destination manually. No polling job runs.
 
 ## Configuration and rollout

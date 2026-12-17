@@ -184,6 +184,25 @@ export async function recordWhatsAppReceipt(receipt: {
     time: Date;
 }) {
     const { delivered } = receipt;
+    // The callback can beat the send response. Observe in-flight sends BEFORE
+    // trying the update, so a commit between the two reads cannot lose a
+    // receipt. Only the exact saved message can ever change status.
+    const [inFlight] = await storage()
+        .select({ id: socialPosts.id })
+        .from(socialPosts)
+        .where(
+            and(
+                eq(socialPosts.provider, 'whatsapp'),
+                eq(socialPosts.destination, receipt.recipient),
+                eq(socialPosts.status, 'submitting'),
+                gt(socialPosts.updatedAt, new Date(Date.now() - 10 * 60_000)),
+                lte(
+                    socialPosts.updatedAt,
+                    new Date(receipt.time.getTime() + 60_000),
+                ),
+            ),
+        )
+        .limit(1);
     const [post] = await storage()
         .update(socialPosts)
         .set({
@@ -218,5 +237,5 @@ export async function recordWhatsAppReceipt(receipt: {
             ),
         )
         .returning({ id: socialPosts.id });
-    return !!post;
+    return post ? 'applied' : inFlight ? 'deferred' : 'ignored';
 }

@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { mock, test } from 'node:test';
 
 const receipts: unknown[] = [];
+let earlyReceipt = true;
 let lists = 0;
 const writes = new Map<number, string>();
 const checks: number[] = [];
@@ -25,8 +26,9 @@ const due = [
 mock.module('@gredice/storage', {
     exports: {
         recordWhatsAppReceipt: async (receipt: unknown) => {
+            if (earlyReceipt) return 'deferred';
             receipts.push(receipt);
-            return true;
+            return 'applied';
         },
         listDueSocialConfirmations: async () => {
             lists++;
@@ -137,6 +139,8 @@ test('WhatsApp verifies the subscription and raw signature before accepting deli
         );
     assert.equal((await request(`${body} `)).status, 403);
     assert.deepEqual(receipts, []);
+    assert.equal((await request(body)).status, 503);
+    earlyReceipt = false;
     assert.equal((await request(body)).status, 200);
     assert.deepEqual(
         receipts,

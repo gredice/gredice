@@ -12,7 +12,9 @@ import { getNumber } from '../../../../src/social/providers/http';
 import { accountIssue } from '../../../(actions)/socialPublishBatch';
 
 export async function POST(request: Request) {
-    const secret = process.env.SOCIAL_PUBLISHING_QUEUE_SECRET?.trim();
+    const secret = (
+        process.env.SOCIAL_PUBLISHING_QUEUE_SECRET ?? process.env.CRON_SECRET
+    )?.trim();
     if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`)
         return Response.json({ success: false }, { status: 401 });
 

@@ -596,7 +596,15 @@ test('WhatsApp callbacks bind sender, recipient and message and never downgrade 
         ...postInput,
         provider: 'whatsapp',
         destination: receipt.recipient,
+        status: 'queued',
     });
+    await claimSocialPost({ id, source: 'queue' });
+    assert.equal(await recordWhatsAppReceipt(receipt), 'deferred');
+    assert.equal((await getSocialPostById(id))?.status, 'submitting');
+    assert.equal(
+        await recordWhatsAppReceipt({ ...receipt, recipient: '999' }),
+        'ignored',
+    );
     await updateSocialPostStatus({
         id,
         status: 'submitted',
@@ -605,22 +613,22 @@ test('WhatsApp callbacks bind sender, recipient and message and never downgrade 
     });
     assert.equal(
         await recordWhatsAppReceipt({ ...receipt, phoneNumberId: '999' }),
-        false,
+        'ignored',
     );
     assert.equal(
         await recordWhatsAppReceipt({ ...receipt, recipient: '999' }),
-        false,
+        'ignored',
     );
     assert.equal(
         await recordWhatsAppReceipt({ ...receipt, delivered: false }),
-        true,
+        'applied',
     );
     assert.equal((await getSocialPostById(id))?.status, 'failed');
-    assert.equal(await recordWhatsAppReceipt(receipt), true);
-    assert.equal(await recordWhatsAppReceipt(receipt), false);
+    assert.equal(await recordWhatsAppReceipt(receipt), 'applied');
+    assert.equal(await recordWhatsAppReceipt(receipt), 'ignored');
     assert.equal(
         await recordWhatsAppReceipt({ ...receipt, delivered: false }),
-        false,
+        'ignored',
     );
     assert.equal((await getSocialPostById(id))?.status, 'published');
 });
