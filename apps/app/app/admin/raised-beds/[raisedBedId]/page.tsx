@@ -6,7 +6,7 @@ import {
 import { getRaisedBed } from '@gredice/storage';
 import { Alert } from '@gredice/ui/Alert';
 import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
-import { Card, CardHeader, CardOverflow, CardTitle } from '@gredice/ui/Card';
+import { Card, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Warning } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Skeleton } from '@gredice/ui/Skeleton';
@@ -41,9 +41,9 @@ import { parsePositiveIntegerRouteParam } from '../../../../src/routeParams';
 import { OperationsTableCard } from './OperationsTableCard';
 import { RaisedBedActionsMenu } from './RaisedBedActionsMenu';
 import { RaisedBedGallery } from './RaisedBedGallery';
+import { RaisedBedHeading } from './RaisedBedHeading';
 import { RaisedBedPhysicalIdInput } from './RaisedBedPhysicalIdInput';
 import { RaisedBedSections } from './RaisedBedSections';
-import { RaisedBedStatusDisplayItems } from './RaisedBedStatusItems';
 import { RaisedBedStatusSelect } from './RaisedBedStatusSelect';
 import { RaisedBedWeedStateSelect } from './RaisedBedWeedStateSelect';
 
@@ -169,27 +169,10 @@ export default async function RaisedBedPage({
                             <EntityDetailsPropertiesToggle />
                         </Row>
                     }
-                    heading={`Gredica ${raisedBed.physicalId || `#${raisedBed.id}`}`}
                 />
                 <EntityDetailsPropertiesLayout properties={propertiesPanel}>
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                            <Typography
-                                level="body1"
-                                semiBold
-                                className="break-words"
-                            >
-                                {raisedBedTitle}
-                            </Typography>
-                            <Typography
-                                level="body2"
-                                className="text-muted-foreground"
-                            >
-                                {RaisedBedStatusDisplayItems.find(
-                                    ({ value }) => value === raisedBed.status,
-                                )?.label ?? raisedBed.status}
-                            </Typography>
-                        </div>
+                    <header className="mb-3 flex items-center justify-between gap-3">
+                        <RaisedBedHeading raisedBed={raisedBed} />
                         <Suspense
                             fallback={
                                 raisedBed.latestPhotoOperation ? (
@@ -199,7 +182,7 @@ export default async function RaisedBedPage({
                         >
                             <RaisedBedGallery raisedBed={raisedBed} />
                         </Suspense>
-                    </div>
+                    </header>
                     {isAbandoned && (
                         <Alert
                             color="warning"
@@ -228,25 +211,16 @@ export default async function RaisedBedPage({
                         showAccountHistory={showAccountHistory}
                     />
                     {section === 'fields' && (
-                        <Card
+                        <div
                             id="raised-bed-fields"
-                            className="min-w-0 overflow-hidden"
+                            className="min-w-0 scroll-mt-24 pt-3"
                         >
-                            <CardHeader>
-                                <CardTitle>Polja</CardTitle>
-                            </CardHeader>
-                            <CardOverflow className="mt-0 min-w-0 overflow-hidden">
-                                <Suspense
-                                    fallback={
-                                        <Skeleton className="h-80 w-full" />
-                                    }
-                                >
-                                    <RaisedBedFieldsTable
-                                        raisedBed={raisedBed}
-                                    />
-                                </Suspense>
-                            </CardOverflow>
-                        </Card>
+                            <Suspense
+                                fallback={<Skeleton className="h-80 w-full" />}
+                            >
+                                <RaisedBedFieldsTable raisedBed={raisedBed} />
+                            </Suspense>
+                        </div>
                     )}
                     {section === 'operations' &&
                         raisedBed.accountId &&

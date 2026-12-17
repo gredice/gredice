@@ -124,6 +124,7 @@ type RaisedBedFieldTileProps = {
     field?: RaisedBedField;
     activePlantCycle?: RaisedBedFieldPlantCycle;
     positionIndex: number;
+    showPositionLabel: boolean;
     sortOptions: Array<{ value: string; label: string }>;
     plantSort?: PlantSortData;
     raisedBedId: number;
@@ -137,6 +138,7 @@ export function RaisedBedLegacyPlantItem({
     field,
     activePlantCycle,
     positionIndex,
+    showPositionLabel,
     sortOptions,
     plantSort: sort,
     raisedBedId,
@@ -267,6 +269,7 @@ export function RaisedBedLegacyPlantItem({
         ) : undefined;
     return (
         <RaisedBedPlantItem
+            showPositionLabel={showPositionLabel}
             name={plantLabel}
             plantSort={sort}
             positionNumbers={[positionIndex + 1]}

@@ -14,6 +14,7 @@ import { getSelectedPlantingStatusControl } from './selectedPlantingStatusContro
 
 export function RaisedBedSelectedPlantItem({
     planting,
+    showPositionLabel,
     sortOptions = [],
     positionNumbers,
     plantSort,
@@ -21,6 +22,7 @@ export function RaisedBedSelectedPlantItem({
     operationOptions = [],
 }: {
     planting: RaisedBedPlantingWithFields;
+    showPositionLabel?: boolean;
     sortOptions?: Array<{ value: string; label: string }>;
     positionNumbers: number[];
     plantSort?: PlantSortData;
@@ -50,6 +52,7 @@ export function RaisedBedSelectedPlantItem({
     ];
     return (
         <RaisedBedPlantItem
+            showPositionLabel={showPositionLabel}
             name={name}
             plantSort={plantSort}
             positionNumbers={positionNumbers}

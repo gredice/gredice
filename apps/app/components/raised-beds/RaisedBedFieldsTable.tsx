@@ -348,6 +348,10 @@ export async function RaisedBedFieldsTable({
                                         plant.planting && (
                                             <RaisedBedSelectedPlantItem
                                                 key={plant.key}
+                                                showPositionLabel={
+                                                    group.positionNumbers
+                                                        .length > 1
+                                                }
                                                 planting={plant.planting}
                                                 sortOptions={sortOptions}
                                                 positionNumbers={
@@ -386,6 +390,9 @@ export async function RaisedBedFieldsTable({
                                 return (
                                     <RaisedBedLegacyPlantItem
                                         key={position}
+                                        showPositionLabel={
+                                            group.positionNumbers.length > 1
+                                        }
                                         field={content.field}
                                         plantSort={
                                             content.field?.plantSortId
