@@ -1,3 +1,4 @@
+import { timeZoneDayKey } from '@gredice/js/dates';
 import type {
     KnowledgeAttachment,
     KnowledgeItem,
@@ -8,9 +9,10 @@ import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Add } from '@gredice/ui/icons';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
 import { KnownPages } from '../../../src/KnownPages';
+import type { publishSocialPostAction } from '../../(actions)/socialPublishActions';
 import type { saveKnowledge, trashKnowledge } from '../knowledge/actions';
 import { documentDraft } from '../knowledge/knowledgeModel';
 import type { changePersonalView } from '../knowledge/personalViewActions';
@@ -22,17 +24,27 @@ import { PlannerViewControls } from '../projects/PlannerViewControls';
 import { useBoardActions } from '../projects/useBoardActions';
 import { type PlannerViews, usePlannerView } from '../projects/usePlannerView';
 import { publishingFormatOptions } from '../social-publishing/PublishingFormatPicker';
+import type { PublishingAccount } from '../social-publishing/publishingModel';
 import { SocialPlanCalendar } from './SocialPlanCalendar';
 import { SocialPlanForm } from './SocialPlanForm';
 import { SocialPlanRow } from './SocialPlanRow';
 import {
+    allPlannerStatuses,
     createPlan,
     filterPlans,
+    type PlannerEntry,
+    type PlannerPost,
     plannerChannels,
     plannerDate,
+    plannerSchedule,
     plannerStatus,
     plannerStatuses,
 } from './socialPlannerModel';
+
+const SocialPublishingComposer = lazy(async () => ({
+    default: (await import('../social-publishing/SocialPublishingComposer'))
+        .SocialPublishingComposer,
+}));
 
 export type SocialPlannerData = {
     items: KnowledgeItem[];
@@ -42,6 +54,11 @@ export type SocialPlannerData = {
     scoped?: boolean;
     preferenceScope?: string;
     plannerViews?: PlannerViews;
+    publishing?: {
+        accounts: PublishingAccount[];
+        posts: PlannerPost[];
+        publishAction: typeof publishSocialPostAction;
+    };
 };
 
 type SocialPlannerProps = SocialPlannerData & {
@@ -62,6 +79,7 @@ export function SocialPlannerWorkspace({
     scoped,
     preferenceScope,
     plannerViews,
+    publishing,
     personalViewAction,
     saveKnowledge,
     trashKnowledge,
@@ -69,13 +87,15 @@ export function SocialPlannerWorkspace({
     openComposer,
 }: SocialPlannerProps) {
     const [editor, setEditor] = useState<KnowledgeSave | null>(null);
+    const [composer, setComposer] = useState<{ scheduledAt?: string }>();
     const [query, setQuery] = useState('');
+    const statuses = publishing ? allPlannerStatuses : plannerStatuses;
 
     const plannerView = usePlannerView({
         planner: 'social',
         month: today.slice(0, 7),
         scope: preferenceScope,
-        statuses: plannerStatuses,
+        statuses,
         plannerViews,
         save: saveKnowledge,
         personalViewAction,
@@ -107,7 +127,7 @@ export function SocialPlannerWorkspace({
         ),
     ).sort((a, b) => a.localeCompare(b, 'hr'));
     const matches = filterPlans(
-        items,
+        publishing ? [...items, ...publishing.posts] : items,
         {
             query,
             owner,
@@ -121,6 +141,12 @@ export function SocialPlannerWorkspace({
     const undated = matches.filter(
         (item) => !plannerDate(item.fields.plannedDate),
     );
+
+    function compose(day?: string) {
+        drag.clearError();
+        setMessage('');
+        setComposer({ scheduledAt: day ? plannerSchedule(day) : undefined });
+    }
 
     function startPlan(
         date?: string,
@@ -179,10 +205,13 @@ export function SocialPlannerWorkspace({
     }
 
     function planList(
-        rows: KnowledgeItem[],
-        compact = false,
-        draggable = compact,
+        rows: PlannerEntry[],
+        {
+            lane,
+            draggable = !!lane,
+        }: { lane?: KnowledgeItem[]; draggable?: boolean } = {},
     ) {
+        const compact = !!lane;
         return rows.length ? (
             <ul className={compact ? 'space-y-2' : 'divide-y'}>
                 {rows.map((item) => (
@@ -192,7 +221,7 @@ export function SocialPlannerWorkspace({
                         compact={compact}
                         drag={drag}
                         draggable={draggable}
-                        lane={compact ? rows : undefined}
+                        lane={lane}
                         onOpen={editPlan}
                     />
                 ))}
@@ -200,6 +229,34 @@ export function SocialPlannerWorkspace({
         ) : (
             <NoDataPlaceholder className="p-4">Nema planova.</NoDataPlaceholder>
         );
+    }
+
+    function boardLanes() {
+        const byStage = Map.groupBy(
+            matches,
+            (item) => plannerStatus(item).value,
+        );
+        return statuses.flatMap((stage) => {
+            if (status && status !== stage.value) return [];
+            const rows = byStage.get(stage.value) ?? [];
+            const readOnly = !plannerStatuses.some(
+                (s) => s.value === stage.value,
+            );
+            if (readOnly && !rows.length && !status) return [];
+            // Only editorial cards participate in manual ordering and drops.
+            const plans = rows.filter((item) => item.kind !== 'post');
+            const posts = rows.filter((item) => item.kind === 'post');
+            if (!activeSort) plans.sort(compareCards);
+            return [
+                {
+                    ...stage,
+                    items: plans,
+                    count: rows.length,
+                    readOnly,
+                    content: planList([...posts, ...plans], { lane: plans }),
+                },
+            ];
+        });
     }
 
     return (
@@ -220,14 +277,18 @@ export function SocialPlannerWorkspace({
             {plannerViews && <PlannerViewControls state={plannerView} />}
             <Tabs value={view} onValueChange={(next) => update({ view: next })}>
                 <PlannerToolbar
-                    searchLabel="Pretraži planove"
+                    searchLabel={
+                        publishing
+                            ? 'Pretraži planove i objave'
+                            : 'Pretraži planove'
+                    }
                     query={query}
                     onQuery={setQuery}
                     groups={[
                         {
                             key: 'status',
                             label: 'Status',
-                            options: plannerStatuses,
+                            options: statuses,
                         },
                         {
                             key: 'format',
@@ -283,15 +344,18 @@ export function SocialPlannerWorkspace({
                             >
                                 Društvene objave
                             </Button>
-                            {editableSection && (
+                            {(publishing || editableSection) && (
                                 <Button
                                     size="sm"
+                                    color={publishing ? 'brand' : undefined}
                                     className="max-md:min-h-11"
                                     startDecorator={<Add className="size-4" />}
                                     disabled={drag.pending}
-                                    onClick={() => startPlan()}
+                                    onClick={() =>
+                                        publishing ? compose() : startPlan()
+                                    }
                                 >
-                                    Novi plan
+                                    {publishing ? 'Nova objava' : 'Novi plan'}
                                 </Button>
                             )}
                         </>
@@ -311,7 +375,9 @@ export function SocialPlannerWorkspace({
                     </TabsList>
                 </PlannerToolbar>
                 <p className="mt-1 text-xs text-muted-foreground">
-                    Promjena statusa ili datuma ne pokreće slanje objave.
+                    {publishing
+                        ? 'Termini su prikazani po zagrebačkom vremenu. Ideje i skice dodaj na ploči.'
+                        : 'Promjena statusa ili datuma ne pokreće slanje objave.'}
                 </p>
                 {drag.pending ? (
                     <p role="status" className="text-sm">
@@ -340,13 +406,16 @@ export function SocialPlannerWorkspace({
                         drag={drag}
                         onOpen={editPlan}
                         onCreate={editableSection ? startPlan : undefined}
+                        onSchedule={publishing ? compose : undefined}
                     />
                     {undated.length > 0 && (
                         <section>
                             <h2 className="mb-2 text-sm font-medium">
                                 Bez datuma · {undated.length}
                             </h2>
-                            <Card>{planList(undated, false, true)}</Card>
+                            <Card>
+                                {planList(undated, { draggable: true })}
+                            </Card>
                         </section>
                     )}
                 </TabsContent>
@@ -363,26 +432,39 @@ export function SocialPlannerWorkspace({
                         }
                         collapsed={collapsed}
                         onCollapse={(next) => update({ collapsed: next })}
-                        lanes={plannerStatuses
-                            .filter(
-                                (stage) => !status || status === stage.value,
-                            )
-                            .map((stage) => {
-                                const rows = matches.filter(
-                                    (item) =>
-                                        plannerStatus(item).value ===
-                                        stage.value,
-                                );
-                                if (!activeSort) rows.sort(compareCards);
-                                return {
-                                    ...stage,
-                                    items: rows,
-                                    content: planList(rows, true),
-                                };
-                            })}
+                        lanes={boardLanes()}
                     />
                 </TabsContent>
             </Tabs>
+            {composer && publishing && (
+                <Suspense fallback={<p role="status">Učitavanje obrasca…</p>}>
+                    <SocialPublishingComposer
+                        accounts={publishing.accounts}
+                        initialIntent={
+                            composer.scheduledAt !== undefined
+                                ? 'schedule'
+                                : 'queue'
+                        }
+                        initialScheduledAt={composer.scheduledAt}
+                        initialFormat={
+                            format === 'story' || format === 'both'
+                                ? format
+                                : 'feed'
+                        }
+                        publishAction={publishing.publishAction}
+                        onClose={(result, scheduledAt) => {
+                            setComposer(undefined);
+                            if (!result) return;
+                            setMessage(result.message);
+                            const day = timeZoneDayKey(
+                                scheduledAt ?? new Date(),
+                                'Europe/Zagreb',
+                            );
+                            setMonth(day.slice(0, 7));
+                        }}
+                    />
+                </Suspense>
+            )}
             {editor && (
                 <SocialPlanForm
                     initial={editor}

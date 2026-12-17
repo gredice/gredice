@@ -601,3 +601,157 @@ test('phone agenda opens on today and offers review directly from the lane selec
         await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
 });
+
+test('the main planner opens the publishing composer directly and schedules from desktop and phone dates', async ({
+    mount,
+    page,
+}) => {
+    await page.clock.setFixedTime(new Date('2026-03-07T08:30:00Z'));
+    const attempts: string[] = [];
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            publishing={{
+                accounts: [
+                    {
+                        id: 1,
+                        provider: 'facebook',
+                        providerAccountKey: 'gredice',
+                        label: 'Gredice',
+                        handle: null,
+                        status: 'active',
+                        defaultDestination: '12345',
+                        allowedDestinations: null,
+                    },
+                ],
+                posts: [],
+                async publishAction() {
+                    attempts.push('publish');
+                    return { ok: true, message: 'Objava je zakazana.' };
+                },
+            }}
+            saveKnowledge={async (input) => {
+                attempts.push('save');
+                return props.saveKnowledge(input);
+            }}
+        />,
+    );
+    await expect(page.getByRole('button', { name: 'Novi plan' })).toHaveCount(
+        0,
+    );
+    await page.getByRole('button', { name: 'Nova objava' }).click();
+    const modal = page.getByRole('dialog');
+    await expect(modal.getByLabel('Sadržaj objave')).toHaveValue('');
+    await expect(modal.getByLabel('Naziv plana')).toHaveCount(0);
+    await expect(
+        modal.getByRole('button', { name: 'Dodaj u red' }),
+    ).toBeVisible();
+    await modal.getByRole('button', { name: 'Odustani' }).click();
+    await page.getByRole('button', { name: /Zakaži objavu – 27/ }).click();
+    const time = modal.getByLabel('Zakazano vrijeme (lokalno)');
+    await expect(time).toHaveValue(
+        await page.evaluate(() => {
+            const d = new Date('2026-03-27T10:00:00Z');
+            return new Date(d.getTime() - d.getTimezoneOffset() * 60_000)
+                .toISOString()
+                .slice(0, 16);
+        }),
+    );
+    await modal.getByRole('button', { name: 'Odustani' }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page
+        .getByRole('button', { name: 'Zakaži objavu', exact: true })
+        .click();
+    await expect(time).toBeVisible();
+    expect(attempts).toEqual([]);
+    await modal.getByLabel('Sadržaj objave').fill('Jutarnja berba');
+    await modal.getByRole('button', { name: 'Zakaži', exact: true }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByText('Objava je zakazana.')).toBeVisible();
+    expect(attempts).toEqual(['publish']);
+});
+
+test('app posts are linked and read-only in calendar, agenda, list and board', async ({
+    mount,
+    page,
+}) => {
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            publishing={{
+                accounts: [],
+                posts: [
+                    {
+                        kind: 'post',
+                        provider: 'instagram',
+                        id: 'post-17',
+                        postId: 17,
+                        title: 'Jutarnja berba',
+                        time: '19:41',
+                        fields: {
+                            status: 'published',
+                            plannedDate: props.today,
+                            channels: ['Instagram'],
+                            publishingFormat: 'story',
+                        },
+                    },
+                    {
+                        kind: 'post',
+                        provider: 'tiktok',
+                        id: 'post-18',
+                        postId: 18,
+                        title: 'Jutarnja berba',
+                        time: '19:41',
+                        fields: {
+                            status: 'submitted',
+                            plannedDate: props.today,
+                            channels: ['TikTok'],
+                            publishingFormat: 'feed',
+                        },
+                    },
+                ],
+                async publishAction() {
+                    throw new Error('Unexpected publication');
+                },
+            }}
+        />,
+    );
+    await expect(page.getByText('U mjesecu 3')).toBeVisible();
+    await expect(page.getByText('Ukupno 4')).toBeVisible();
+    const sent = page.getByRole('link', { name: /Instagram.*Jutarnja berba/ });
+    await expect(sent).toHaveAttribute(
+        'href',
+        '/admin/social-publishing?view=all&post=17#post-17',
+    );
+    await expect(sent).toHaveAttribute('draggable', 'false');
+    await expect(sent).toContainText('Story');
+    await expect(sent).toContainText('Objavljeno');
+    const second = page.getByRole('link', { name: /TikTok.*Jutarnja berba/ });
+    await expect(second).toContainText('Čeka potvrdu');
+    await expect(second).toHaveAttribute(
+        'href',
+        '/admin/social-publishing?view=all&post=18#post-18',
+    );
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect(sent).toBeVisible();
+    await expect(sent).toContainText('19:41');
+    await page.getByRole('tab', { name: 'Popis' }).click();
+    await page.getByRole('searchbox').fill('berba');
+    await expect(page.getByRole('listitem')).toHaveCount(3);
+    const row = page
+        .getByRole('listitem', { name: 'Jutarnja berba' })
+        .filter({ has: sent });
+    await expect(row.getByRole('link')).toHaveCount(1);
+    await expect(row.getByRole('button')).toHaveCount(0);
+    await expect(row.getByRole('combobox')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Ploča' }).click();
+    await expect(
+        page.getByRole('heading', { name: 'Objavljeno · 1' }),
+    ).toBeVisible();
+    const pending = page.getByRole('region', { name: 'Čeka potvrdu' });
+    await expect(pending.getByRole('textbox')).toHaveCount(0);
+    await expect(pending.getByRole('link')).toContainText('Jutarnja berba');
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+});

@@ -8,9 +8,11 @@ import { useState } from 'react';
 import { publishingFormatLabels } from '../../../src/social/publishingFormats';
 import type { BoardActions } from '../projects/useBoardActions';
 import { SocialPlanFormat } from './SocialPlanFormat';
+import { SocialPlannerPostLink } from './SocialPlannerPostLink';
 import { SocialPlanRow } from './SocialPlanRow';
 import {
     changeMonth,
+    type PlannerEntry,
     planChannels,
     planFormat,
     plannerDate,
@@ -19,12 +21,13 @@ import {
 } from './socialPlannerModel';
 
 type CalendarProps = {
-    items: KnowledgeItem[];
+    items: PlannerEntry[];
     today: string;
     month: string;
     onMonth: (month: string) => void;
     onOpen: (item: KnowledgeItem) => void;
     onCreate?: (date: string) => void;
+    onSchedule?: (date: string) => void;
     drag: BoardActions;
 };
 
@@ -38,7 +41,7 @@ function monthIndex(month: string) {
     return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
 }
 
-function closestMonth(items: KnowledgeItem[], month: string) {
+function closestMonth(items: PlannerEntry[], month: string) {
     const current = monthIndex(month);
     let nearest = '';
     let distance = Number.POSITIVE_INFINITY;
@@ -73,10 +76,13 @@ export function SocialPlanCalendar({
     onMonth,
     onOpen,
     onCreate,
+    onSchedule,
     drag,
 }: CalendarProps) {
     const [activeDay, setActiveDay] = useState('');
     const [monthGrid, setMonthGrid] = useState(false);
+    const add = onSchedule ?? onCreate;
+    const addLabel = onSchedule ? 'Zakaži objavu' : 'Dodaj plan';
     const plans = items.filter((item) =>
         plannerDate(item.fields.plannedDate).startsWith(month),
     );
@@ -224,11 +230,11 @@ export function SocialPlanCalendar({
                                 >
                                     {day.dayOfMonth}
                                 </span>
-                                {onCreate && (
+                                {add && (!onSchedule || day.key >= today) && (
                                     <IconButton
                                         size="xs"
-                                        title={`Dodaj plan – ${label}`}
-                                        onClick={() => onCreate(day.key)}
+                                        title={`${addLabel} – ${label}`}
+                                        onClick={() => add(day.key)}
                                     >
                                         <Add className="size-3.5 text-muted-foreground" />
                                     </IconButton>
@@ -238,6 +244,15 @@ export function SocialPlanCalendar({
                                 {day.entries.map((entry) => {
                                     const item = byId.get(entry.id);
                                     if (!item) return null;
+                                    if (item.kind === 'post') {
+                                        return (
+                                            <SocialPlannerPostLink
+                                                key={entry.id}
+                                                post={item}
+                                                calendar
+                                            />
+                                        );
+                                    }
                                     const stage = plannerStatus(item);
                                     const format = planFormat(item.fields);
                                     const description = [
@@ -309,14 +324,14 @@ export function SocialPlanCalendar({
                         {selectedDay === today ? 'Danas · ' : ''}
                         {plannerDateLabel(selectedDay)}
                     </h2>
-                    {onCreate && (
+                    {add && (!onSchedule || selectedDay >= today) && (
                         <Button
                             size="sm"
                             variant="outlined"
                             className="min-h-10"
-                            onClick={() => onCreate(selectedDay)}
+                            onClick={() => add(selectedDay)}
                         >
-                            Dodaj plan
+                            {addLabel}
                         </Button>
                     )}
                 </div>

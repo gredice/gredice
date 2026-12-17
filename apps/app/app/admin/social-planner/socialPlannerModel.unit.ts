@@ -12,6 +12,7 @@ import {
     plannerChannels,
     plannerDate,
     plannerDateLabel,
+    plannerSchedule,
     planProviders,
     validPlanCaption,
 } from './socialPlannerModel';
@@ -45,6 +46,37 @@ test('editorial dates use real days, reject invalid dates and roll over years', 
     assert.equal(changeMonth('2026-12', 1), '2027-01');
     assert.equal(changeMonth('2026-01', -1), '2025-12');
     assert.equal(changeMonth('9999-12', 1), '9999-12');
+});
+
+test('calendar suggestions stay on the selected Zagreb day even late in the evening', () => {
+    const now = Date.parse('2026-07-14T21:50:00Z');
+    assert.equal(
+        new Date(plannerSchedule('2026-07-14', now)).toISOString(),
+        '2026-07-14T21:51:00.000Z',
+    );
+    assert.equal(
+        new Date(plannerSchedule('2026-07-15', now)).toISOString(),
+        '2026-07-15T10:00:00.000Z',
+    );
+    assert.equal(plannerSchedule('2026-07-13', now), '');
+});
+
+test('legacy LinkedIn labels share a channel filter and selection', () => {
+    const legacy = { ...sample, fields: { channels: ['Linkedin'] } };
+    assert.deepEqual(
+        plannerChannels([legacy]).filter(
+            (label) => label.toLowerCase() === 'linkedin',
+        ),
+        ['LinkedIn'],
+    );
+    const filters = {
+        owner: '',
+        query: '',
+        channel: 'LinkedIn',
+        status: '',
+        sectionId: '',
+    };
+    assert.deepEqual(filterPlans([legacy], filters), [legacy]);
 });
 
 test('filter respects channel, owner, section, archived state, and Croatian normalization', () => {

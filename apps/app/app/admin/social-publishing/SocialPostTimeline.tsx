@@ -44,7 +44,8 @@ export function SocialPostTimeline({
                             return (
                                 <li
                                     key={post.id}
-                                    className="grid gap-1.5 @lg/publishing:grid-cols-[4rem_minmax(0,1fr)] @lg/publishing:gap-4"
+                                    id={`post-${post.id}`}
+                                    className="grid scroll-mt-24 gap-1.5 rounded-xl target:ring-2 target:ring-brand target:ring-offset-4 @lg/publishing:grid-cols-[4rem_minmax(0,1fr)] @lg/publishing:gap-4"
                                 >
                                     <time
                                         dateTime={time.toISOString()}

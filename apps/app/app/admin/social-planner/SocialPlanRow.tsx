@@ -8,7 +8,9 @@ import { documentDraft } from '../knowledge/knowledgeModel';
 import { BoardCardActions } from '../projects/BoardCardActions';
 import type { BoardActions } from '../projects/useBoardActions';
 import { SocialPlanFormat } from './SocialPlanFormat';
+import { SocialPlannerPostLink } from './SocialPlannerPostLink';
 import {
+    type PlannerEntry,
     planChannels,
     planFormat,
     plannerDateLabel,
@@ -24,13 +26,26 @@ export function SocialPlanRow({
     lane,
     onOpen,
 }: {
-    item: KnowledgeItem;
+    item: PlannerEntry;
     compact: boolean;
     drag?: BoardActions;
     draggable?: boolean;
     lane?: KnowledgeItem[];
     onOpen: (item: KnowledgeItem) => void;
 }) {
+    if (item.kind === 'post') {
+        return (
+            <li
+                aria-label={item.title}
+                className={cx(
+                    'min-w-0 p-2',
+                    compact && 'rounded-lg border bg-card',
+                )}
+            >
+                <SocialPlannerPostLink post={item} compact={compact} />
+            </li>
+        );
+    }
     const { fields } = item;
     const stage = plannerStatus(item);
     const mediaCount = fields.media?.length ?? 0;

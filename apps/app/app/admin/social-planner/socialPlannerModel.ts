@@ -1,5 +1,5 @@
-import { dayKeyToUtcDate } from '@gredice/js/dates';
-import type { SocialPostType } from '@gredice/storage';
+import { dayKeyToUtcDate, timeZoneDayKey } from '@gredice/js/dates';
+import type { SelectSocialPost, SocialPostType } from '@gredice/storage';
 import type {
     KnowledgeFields,
     KnowledgeItem,
@@ -8,23 +8,107 @@ import type {
 } from '@gredice/storage/knowledge';
 import type { ChipProps } from '@gredice/ui/Chip';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
-import { socialProviderDefinitions } from '../../../src/social/providers/definitions';
+import {
+    getSocialProviderDefinition,
+    socialPostTypeLabels,
+    socialProviderDefinitions,
+} from '../../../src/social/providers/definitions';
 import {
     type PublishingFormat,
     supportsStories,
 } from '../../../src/social/publishingFormats';
 import { plannerOrder } from '../projects/boardModel';
+import { localTime } from '../social-publishing/composerModel';
+import {
+    effectivePostType,
+    postStatuses,
+    postTime,
+} from '../social-publishing/publishingModel';
 
 export const plannerStatuses = [
     { value: 'idea', label: 'Ideja', color: 'neutral' },
     { value: 'draft', label: 'Skica', color: 'info' },
     { value: 'review', label: 'Za pregled', color: 'warning' },
-    { value: 'published', label: 'Objavljeno', color: 'success' },
+    { value: 'published', ...postStatuses.published },
 ] satisfies { value: string; label: string; color: ChipProps['color'] }[];
 
-export function plannerStatus(item: KnowledgeItem) {
+const deliveryStatuses = [
+    'scheduled',
+    'queued',
+    'submitting',
+    'submitted',
+] as const;
+export const allPlannerStatuses = [
+    ...plannerStatuses,
+    ...deliveryStatuses.map((value) => ({ value, ...postStatuses[value] })),
+];
+
+const clock = new Intl.DateTimeFormat('hr-HR', {
+    timeZone: 'Europe/Zagreb',
+    timeStyle: 'short',
+});
+
+// Calendar days are in Zagreb, but the composer's input uses browser time.
+export function plannerSchedule(day: string, now = Date.now()) {
+    const midday = Date.parse(`${day}T10:00:00Z`);
+    const suggestion = new Date(Math.max(midday, now + 30 * 60_000));
+    if (timeZoneDayKey(suggestion, 'Europe/Zagreb') === day)
+        return localTime(suggestion);
+    const nextMinute = new Date(now + 60_000);
+    return timeZoneDayKey(nextMinute, 'Europe/Zagreb') === day
+        ? localTime(nextMinute)
+        : '';
+}
+
+// Deliveries belong to publishing. They have no editable Knowledge document,
+// section or revision, and must never be passed to a board mutation.
+export function plannerPosts(posts: SelectSocialPost[]) {
+    return posts.flatMap((post) => {
+        const { status, provider } = post;
+        if (
+            status === 'created' ||
+            status === 'failed' ||
+            status === 'canceled'
+        )
+            return [];
+        const time = postTime(post);
+        const type = effectivePostType(post);
+        const channel =
+            getSocialProviderDefinition(provider)?.label ?? provider;
+        const text =
+            post.title?.trim() ||
+            post.body?.trim() ||
+            post.url ||
+            post.providerAccountKey;
+        const fields: KnowledgeFields = {
+            plannedDate: timeZoneDayKey(time, 'Europe/Zagreb'),
+            channels: [channel],
+            publishingFormat: type === 'story' ? 'story' : 'feed',
+            contentType: socialPostTypeLabels[type],
+            status,
+        };
+        return [
+            {
+                kind: 'post' as const,
+                id: `post-${post.id}`,
+                postId: post.id,
+                provider,
+                time: clock.format(time),
+                title: text.length > 120 ? `${text.slice(0, 120)}…` : text,
+                fields,
+            },
+        ];
+    });
+}
+
+export type PlannerPost = ReturnType<typeof plannerPosts>[number];
+export type PlannerEntry = KnowledgeItem | PlannerPost;
+
+export function plannerStatus(item: PlannerEntry) {
+    const statuses =
+        item.kind === 'post' ? allPlannerStatuses : plannerStatuses;
     return (
-        plannerStatuses.find((s) => s.value === item.fields.status) ??
+        statuses.find((s) => s.value === item.fields.status) ??
         plannerStatuses[0]
     );
 }
@@ -67,8 +151,24 @@ export function planFormat(fields: KnowledgeFields): PublishingFormat {
     );
 }
 
+// Imported plans may use e.g. "Linkedin" alongside the current "LinkedIn".
+export function channelLabel(channel: string) {
+    const key = channel.trim().toLowerCase();
+    return (
+        socialProviderDefinitions.find(
+            ({ name, label }) => name === key || label.toLowerCase() === key,
+        )?.label ?? channel
+    );
+}
+
 export function planChannels(channels: string[] = []) {
-    return channels.filter((channel) => !isStoryMarker(channel));
+    return [
+        ...new Set(
+            channels
+                .filter((channel) => !isStoryMarker(channel))
+                .map(channelLabel),
+        ),
+    ];
 }
 
 export function plannerChannels(items: KnowledgeItem[]) {
@@ -80,8 +180,8 @@ export function plannerChannels(items: KnowledgeItem[]) {
     );
 }
 
-export function filterPlans(
-    items: KnowledgeItem[],
+export function filterPlans<T extends PlannerEntry>(
+    items: T[],
     filters: {
         query: string;
         owner: string;
@@ -97,8 +197,15 @@ export function filterPlans(
         .filter(Boolean);
     return items
         .filter((item) => {
-            if (item.kind !== 'social' || item.trashedAt) return false;
-            if (filters.sectionId && item.sectionId !== filters.sectionId)
+            if (
+                item.kind !== 'post' &&
+                (item.kind !== 'social' || item.trashedAt)
+            )
+                return false;
+            if (
+                filters.sectionId &&
+                (item.kind === 'post' || item.sectionId !== filters.sectionId)
+            )
                 return false;
             if (filters.owner && item.fields.owner !== filters.owner)
                 return false;
@@ -106,7 +213,9 @@ export function filterPlans(
                 return false;
             if (
                 filters.channel &&
-                !item.fields.channels?.includes(filters.channel)
+                !planChannels(item.fields.channels).includes(
+                    channelLabel(filters.channel),
+                )
             )
                 return false;
             if (filters.status && plannerStatus(item).value !== filters.status)
@@ -118,8 +227,8 @@ export function filterPlans(
                     item.fields.caption,
                     item.fields.owner,
                     item.fields.contentType,
-                    item.body,
-                    ...item.tags,
+                    ...planChannels(item.fields.channels),
+                    ...(item.kind === 'post' ? [] : [item.body, ...item.tags]),
                 ].join(' '),
             );
             return words.every((word) => text.includes(word));
@@ -130,7 +239,11 @@ export function filterPlans(
                 : (a, b) =>
                       (b.fields.plannedDate ?? '').localeCompare(
                           a.fields.plannedDate ?? '',
-                      ) || a.title.localeCompare(b.title, 'hr'),
+                      ) ||
+                      (a.kind === 'post' ? a.time : '').localeCompare(
+                          b.kind === 'post' ? b.time : '',
+                      ) ||
+                      a.title.localeCompare(b.title, 'hr'),
         );
 }
 

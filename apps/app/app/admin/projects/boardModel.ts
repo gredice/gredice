@@ -56,14 +56,15 @@ const priorities = { low: 1, medium: 2, high: 3 };
 
 // Equal values keep their source order. Unassigned priorities and dates stay
 // at the end in both directions.
+type SortableCard = Pick<KnowledgeItem, 'title' | 'fields'>;
 export function plannerOrder({ key, descending }: KnowledgeSort) {
     const direction = descending ? -1 : 1;
-    function value({ fields }: KnowledgeItem) {
+    function value({ fields }: SortableCard) {
         if (key === 'priority')
             return fields.priority && priorities[fields.priority];
         if (key === 'dueDate' || key === 'plannedDate') return fields[key];
     }
-    return (a: KnowledgeItem, b: KnowledgeItem) => {
+    return (a: SortableCard, b: SortableCard) => {
         if (key === 'title')
             return direction * titles.compare(a.title, b.title);
         const left = value(a);

@@ -9,6 +9,7 @@ import {
 } from '@gredice/storage';
 import { revalidatePath } from 'next/cache';
 import { auth } from '../../lib/auth/auth';
+import { revalidateSocialPublishing } from '../../lib/revalidation/socialPublishing';
 import { KnownPages } from '../../src/KnownPages';
 import { checkBufferChannels } from '../../src/social/providers/buffer/bufferPublishing';
 import {
@@ -91,7 +92,7 @@ export async function saveSocialAccountAction(
             });
         }
 
-        revalidatePath(KnownPages.SocialPublishing);
+        revalidateSocialPublishing();
         revalidatePath(KnownPages.Settings);
         revalidatePath(KnownPages.SocialIntegrationInstall(payload.provider));
         revalidatePath(
