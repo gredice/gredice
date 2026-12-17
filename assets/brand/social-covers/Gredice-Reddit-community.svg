@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="2144" height="256" viewBox="0 244 2079 248" preserveAspectRatio="xMidYMid slice">
+  <title>Gredice</title>
+  <use xlink:href="Gredice-cover.svg#garden" />
+  <use xlink:href="Gredice-cover.svg#logotype" transform="translate(745 291) scale(3.65)" />
+</svg>
