@@ -3,7 +3,9 @@ import { DesktopAdminNavHarness } from '../playwright/DesktopAdminNavHarness';
 
 test.beforeEach(async ({ page }) => {
     await page.route('**/api/users/current-claims', (route) =>
-        route.fulfill({ json: { displayName: 'Ana' } }),
+        route.fulfill({
+            json: { displayName: 'Ana Novak', achievementCount: 10 },
+        }),
     );
 });
 
@@ -30,6 +32,9 @@ test('desktop sidebar is full-height, evenly inset, and aligned', async ({
         .locator('svg');
     const searchField = panel.getByRole('searchbox').locator('..');
 
+    const profile = rail.getByRole('button', { name: 'Ana Novak' });
+    await expect(profile.getByText('AN', { exact: true })).toBeVisible();
+    await expect(profile).toHaveAccessibleName('AN Razina 5 Ana Novak');
     await expect(management.getByText('99+')).toBeVisible();
     expect(await rail.boundingBox()).toMatchObject({ x: 0, y: 0, height: 900 });
     expect(await rail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(

@@ -30,6 +30,9 @@ test('Knowledge pages, global search and other modules share one desktop sidebar
     const current = tree.getByRole('link', { name: 'Sjetva' });
     await expect(knowledge).toHaveAttribute('aria-pressed', 'true');
     await expect(current).toHaveAttribute('aria-current', 'page');
+    await expect(panel.getByRole('link', { name: 'Baza znanja' })).toHaveCount(
+        0,
+    );
     await expect(current).toHaveAttribute('href', '/admin/knowledge/child');
     await expect(
         page
@@ -131,12 +134,30 @@ test('other modules lazily request the outline and discard it after leaving Know
     ).toHaveAttribute('href', '/admin/knowledge');
     await nav.getByRole('button', { name: 'Pokušaj ponovno' }).click();
     await expect(guide).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Baza znanja' })).toHaveCount(0);
     expect(requests).toBe(2);
     await nav.getByRole('button', { name: 'Upravljanje' }).click();
     await expect(guide).toHaveCount(0);
     await knowledge.click();
     await expect(guide).toBeVisible();
     expect(requests).toBe(3);
+});
+
+test('a missing section leaves the Knowledge link available in the drawer', async ({
+    page,
+    mount,
+}) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mount(<OtherModuleHarness request={async () => null} />);
+    await page.getByRole('button', { name: 'Otvori izbornik' }).click();
+    const drawer = page.getByRole('dialog', {
+        name: 'Administracijski izbornik',
+    });
+    await drawer.getByRole('button', { name: 'Baza znanja' }).click();
+    await expect(
+        drawer.getByRole('link', { name: 'Baza znanja' }),
+    ).toHaveAttribute('href', '/admin/knowledge');
+    await expect(drawer.getByRole('alert')).toHaveCount(0);
 });
 
 test('creating a page from another module respects its unsent message warning', async ({
@@ -165,6 +186,9 @@ test('creating a page from another module respects its unsent message warning', 
             'href',
             /\/admin\/knowledge\/.+\?new=1&section=team/,
         );
+        await expect(
+            drawer.getByRole('link', { name: 'Baza znanja' }),
+        ).toHaveCount(0);
         await link.click();
         await expect(drawer).toBeVisible();
         expect(page.url()).toEqual(location);

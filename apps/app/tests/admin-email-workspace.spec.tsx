@@ -4,6 +4,7 @@ import { EmailDraftProvider } from '../app/admin/communication/EmailDraftProvide
 import { EmailFilters } from '../app/admin/communication/emails/EmailFilters';
 import { EmailHistory } from '../app/admin/communication/emails/EmailHistory';
 import { EmailReader } from '../app/admin/communication/emails/EmailReader';
+import { EmailRows } from '../app/admin/communication/emails/EmailRows';
 import { EmailWorkspace } from '../app/admin/communication/emails/EmailWorkspace';
 import {
     type EmailBatch,
@@ -307,6 +308,29 @@ test('history preserves filters across the list and details and adapts to narrow
                 page.evaluate(() => document.documentElement.scrollWidth),
             )
             .toBeLessThanOrEqual(width);
+    }
+});
+
+test('repeated email links include the day and distinguish messages sent in the same minute', async ({
+    mount,
+    page,
+}) => {
+    const row = emailRow(messages[0]);
+    const rows = [
+        row,
+        { ...row, id: 2 },
+        emailRow({
+            ...messages[0],
+            id: 3,
+            createdAt: new Date('2026-12-09T08:30:00Z'),
+        }),
+    ];
+    await mount(<EmailRows messages={rows} query={query} onOpen={() => {}} />);
+    for (const message of rows) {
+        const name = `Poslano ${message.name} ${message.subject} ${message.time} – ${message.day} · Email #${message.id}`;
+        await expect(
+            page.getByRole('link', { name, exact: true }),
+        ).toHaveAttribute('href', new RegExp(`message=${message.id}$`));
     }
 });
 

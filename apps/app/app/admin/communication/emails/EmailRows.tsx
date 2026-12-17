@@ -68,7 +68,7 @@ export function EmailRows({
                                     message: message.id,
                                 })}
                                 className={cx(
-                                    'flex h-10 items-center gap-2 rounded-xl px-2 text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @lg/history:px-3',
+                                    'relative flex h-10 items-center gap-2 rounded-xl px-2 text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @lg/history:px-3',
                                     current &&
                                         '@4xl/history:bg-emerald-50 @4xl/history:dark:bg-emerald-950/60',
                                 )}
@@ -136,6 +136,11 @@ export function EmailRows({
                                 )}
                                 <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                                     {message.time}
+                                </span>
+                                <span className="sr-only">
+                                    – {message.day}
+                                    {message.subject &&
+                                        ` · Email #${message.id}`}
                                 </span>
                             </Link>
                         </li>

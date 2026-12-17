@@ -78,7 +78,7 @@ export function OtherModuleHarness({
     request,
     draft = false,
 }: {
-    request: () => Promise<boolean>;
+    request: () => Promise<boolean | null>;
     draft?: boolean;
 }) {
     useEmailDraftGuard(draft);
@@ -87,7 +87,9 @@ export function OtherModuleHarness({
             <DesktopNavProvider>
                 <AdminDesktopFrame
                     loadKnowledgeNavigationAction={async () => {
-                        if (!(await request())) throw new Error('Offline');
+                        const result = await request();
+                        if (result === null) return null;
+                        if (!result) throw new Error('Offline');
                         return (
                             <KnowledgeNavPreview
                                 section={section}

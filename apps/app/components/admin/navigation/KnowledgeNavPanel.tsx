@@ -20,7 +20,13 @@ function desktop() {
     return window.matchMedia('(min-width: 768px)').matches;
 }
 
-function Preview({ load }: { load: LoadKnowledgeNavigation }) {
+function Preview({
+    load,
+    fallback,
+}: {
+    load: LoadKnowledgeNavigation;
+    fallback: ReactNode;
+}) {
     const [preview, setPreview] = useState<ReactNode>();
     const [attempt, retry] = useState(0);
     const [failed, setFailed] = useState<number>();
@@ -39,23 +45,26 @@ function Preview({ load }: { load: LoadKnowledgeNavigation }) {
     }, [load, attempt]);
     if (failed === attempt)
         return (
-            <div role="alert" className="space-y-2 px-2 py-3 text-sm">
-                <p>Stranice nije moguće učitati.</p>
-                <Button
-                    size="sm"
-                    variant="outlined"
-                    onClick={() => retry((n) => n + 1)}
-                >
-                    Pokušaj ponovno
-                </Button>
-            </div>
+            <>
+                {fallback}
+                <div role="alert" className="space-y-2 px-2 py-3 text-sm">
+                    <p>Stranice nije moguće učitati.</p>
+                    <Button
+                        size="sm"
+                        variant="outlined"
+                        onClick={() => retry((n) => n + 1)}
+                    >
+                        Pokušaj ponovno
+                    </Button>
+                </div>
+            </>
         );
     return preview === undefined ? (
         <p role="status" className="p-2 text-sm text-muted-foreground">
             Učitavanje stranica…
         </p>
     ) : (
-        preview
+        (preview ?? fallback)
     );
 }
 
@@ -95,11 +104,12 @@ export function KnowledgeNavPanel({
                     onItemClick?.();
             }}
         >
-            {active || children}
-            {!current && open && panel?.load && (
+            {!current && open && panel?.load ? (
                 <div className="min-h-0 flex-1">
-                    <Preview load={panel.load} />
+                    <Preview load={panel.load} fallback={children} />
                 </div>
+            ) : (
+                active || children
             )}
         </div>
     );

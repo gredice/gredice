@@ -9,6 +9,9 @@ test.beforeEach(async ({ page }) => {
                 id: 'admin',
                 displayName: 'Ana',
                 userName: 'ana@example.test',
+                avatarUrl:
+                    'https://cdn.gredice.com/avatars/flower-gardener.webp',
+                achievementCount: 10,
             },
         }),
     );
@@ -48,7 +51,9 @@ test('mobile drawer contains keyboard focus and restores it on close', async ({
     await expect(close).toBeFocused();
     // The module rail starts with the profile menu; the panel keeps the review button.
     await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: 'Ana' })).toBeFocused();
+    await expect(
+        dialog.getByRole('button', { name: 'Razina 5 Ana', exact: true }),
+    ).toBeFocused();
     await expect(review).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
