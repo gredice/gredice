@@ -188,6 +188,8 @@ test('a copied Story can become a regular image post without retaining its old f
         url: null,
         mediaUrls: [{ url: photo }],
         scheduledAt: null,
+        nextCheckAt: null,
+        uncertain: false,
         retryVersion: null,
         failureMessage: null,
         providerPermalink: null,

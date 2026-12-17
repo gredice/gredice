@@ -158,12 +158,28 @@ export class GoogleBusinessProviderAdapter implements SocialProviderAdapter {
         return {
             ok: true,
             providerPostId,
-            permalink: getString(payload, 'searchUrl') ?? '',
+            permalink:
+                getString(payload, 'state') === 'LIVE'
+                    ? (getString(payload, 'searchUrl') ?? '')
+                    : '',
             metadata: {
                 destination: destination.destination,
                 topicType: 'STANDARD',
+                state: getString(payload, 'state'),
             },
         };
+    }
+
+    async postStatus(providerAccountKey: string, name: string) {
+        const token = await this.getAccessToken(providerAccountKey);
+        if (isSocialPublishError(token) || !token.accessToken) return null;
+        const response = await this.fetchImpl(
+            `https://mybusiness.googleapis.com/v4/${name}`,
+            {
+                headers: { Authorization: `Bearer ${token.accessToken}` },
+            },
+        );
+        return response.ok ? readJsonResponse(response) : null;
     }
 
     private async getAccessToken(

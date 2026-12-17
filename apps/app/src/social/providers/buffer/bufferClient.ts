@@ -135,6 +135,16 @@ export class BufferClient {
         );
     }
 
+    async postStatus(id: string) {
+        const response = await this.request(graphqlUrl, {
+            query: `query PostStatus($input: PostInput!) {
+                post(input: $input) { id channelId schedulingType status externalLink sentAt }
+            }`,
+            variables: { input: { id } },
+        });
+        return response.ok ? getRecord(response.value, 'post') : null;
+    }
+
     async channels(
         provider: BufferProvider,
         destinations: string[],

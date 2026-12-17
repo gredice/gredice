@@ -122,26 +122,47 @@ export async function submitSocialPost(
             };
         }
 
-        const finalStatus = providerResult.permalink
-            ? 'published'
-            : 'submitted';
+        // Facebook video links can resolve before processing finishes.
+        const videoPending =
+            post.provider === 'facebook' &&
+            providerResult.metadata?.submittedAs === 'video';
+        const confirmed =
+            (providerResult.metadata?.via === 'buffer' &&
+                providerResult.metadata.status === 'sent') ||
+            (post.provider === 'google_business' &&
+                providerResult.metadata?.state === 'LIVE');
+        const finalStatus =
+            confirmed || (!videoPending && providerResult.permalink)
+                ? 'published'
+                : 'submitted';
+        const permalink =
+            finalStatus === 'published'
+                ? providerResult.permalink || null
+                : null;
         await updateSocialPostStatus({
             ...claim,
             status: finalStatus,
             providerSubmissionId: providerResult.providerPostId,
-            providerPermalink: providerResult.permalink || null,
-            providerMetadata: providerResult.metadata ?? null,
+            providerPermalink: permalink,
+            providerMetadata: {
+                ...(post.providerMetadata &&
+                typeof post.providerMetadata === 'object' &&
+                'accountId' in post.providerMetadata
+                    ? { accountId: post.providerMetadata.accountId }
+                    : {}),
+                ...providerResult.metadata,
+            },
         });
 
         return {
             ok: true,
             message:
-                providerResult.metadata?.via === 'buffer'
-                    ? 'Buffer je preuzeo objavu. Provjeri status objave na odabranom kanalu u Bufferu.'
+                finalStatus === 'published'
+                    ? 'Objava je objavljena.'
                     : 'Objava je uspješno poslana.',
             socialPostId: post.id,
             status: finalStatus,
-            providerPermalink: providerResult.permalink || null,
+            providerPermalink: permalink,
         };
     } catch (error) {
         // A final status update can commit even if its response was lost.

@@ -2,15 +2,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     changeSocialPostSchedule,
+    claimSocialConfirmation,
     claimSocialPost,
     createSocialAccount,
     createSocialPost,
+    finishSocialConfirmation,
+    getNextDueWorkAt,
     getSocialAccount,
     getSocialAccountByProviderKey,
     getSocialPostById,
+    listDueSocialConfirmations,
     listReadySocialPosts,
     listSocialAccounts,
     listSocialPosts,
+    recordWhatsAppReceipt,
     requeueFailedSocialPost,
     updateSocialAccount,
     updateSocialPostStatus,
@@ -439,4 +444,183 @@ test('only one retry of the observed failure is queued and it retains the saved 
         }),
         null,
     );
+});
+
+async function submittedStory() {
+    createTestDb();
+    const { id } = await createSocialPost({
+        ...postInput,
+        provider: 'instagram',
+        postType: 'story',
+    });
+    const signals: number[] = [];
+    const post = await withDueWorkCommitSignals(
+        () =>
+            updateSocialPostStatus({
+                id,
+                status: 'submitted',
+                providerSubmissionId: 'original',
+                providerMetadata: { via: 'buffer', channelId: 'a' },
+            }),
+        async (job, dueAt) => {
+            if (job === 'social-confirmation') signals.push(dueAt);
+        },
+    );
+    assert.ok(post?.submittedAt);
+    const first = post.submittedAt.getTime() + 60_000;
+    assert.deepEqual(signals, [first]);
+    return { post, first };
+}
+
+test('confirmation leases recover after a crash, fence stale workers and keep the original receipt on publication', async () => {
+    const { post, first } = await submittedStory();
+    assert.equal(
+        (await getNextDueWorkAt('social-confirmation'))?.getTime(),
+        first,
+    );
+    assert.equal(
+        await claimSocialConfirmation(post, new Date(first - 1)),
+        null,
+    );
+    const concurrent = await Promise.all(
+        [1, 2].map(() => claimSocialConfirmation(post, new Date(first))),
+    );
+    assert.equal(concurrent.filter(Boolean).length, 1);
+    const claim = concurrent.find(Boolean);
+    assert.ok(claim);
+    assert.deepEqual(
+        await listDueSocialConfirmations(new Date(first + 119_999)),
+        [],
+    );
+    const now = new Date(first + 120_000);
+    const [recover] = await listDueSocialConfirmations(now);
+    const next = await claimSocialConfirmation(recover, now);
+    assert.ok(next);
+    assert.equal(next.attempts, 2);
+    const rejected = {
+        status: 'failed',
+        message: 'Rejected',
+        retryable: true,
+    } as const;
+    assert.equal(await finishSocialConfirmation(claim, rejected, now), null);
+    const published = await finishSocialConfirmation(
+        next,
+        { status: 'published', permalink: 'https://example.com/ok' },
+        now,
+    );
+    assert.equal(published?.status, 'published');
+    assert.equal(published?.providerSubmissionId, 'original');
+    assert.deepEqual(published?.submittedAt, post.submittedAt);
+    assert.deepEqual(published?.publishedAt, now);
+    assert.equal(await finishSocialConfirmation(next, rejected, now), null);
+    assert.equal(await getNextDueWorkAt('social-confirmation', now), null);
+});
+
+test('confirmation checks back off, stop permanently and never return pending posts to the delivery queue', async () => {
+    const { post, first } = await submittedStory();
+    let due = first;
+    assert.deepEqual(
+        await listDueSocialConfirmations(new Date(first + 86_400_000)),
+        [],
+    );
+    for (const minutes of [2, 5, 15, 45, 120, 360, null]) {
+        const now = new Date(due);
+        assert.equal(
+            (await getNextDueWorkAt('social-confirmation', now))?.getTime(),
+            due,
+        );
+        const [candidate] = await listDueSocialConfirmations(now);
+        const claim = await claimSocialConfirmation(candidate, now);
+        assert.ok(claim);
+        const result = await finishSocialConfirmation(
+            claim,
+            { status: 'pending' },
+            now,
+        );
+        assert.equal(result?.status, 'submitted');
+        assert.equal(result?.providerSubmissionId, post.providerSubmissionId);
+        assert.equal(
+            await claimSocialPost({ id: post.id, source: 'queue', now }),
+            null,
+        );
+        if (minutes) due += minutes * 60_000;
+    }
+    assert.equal(
+        await getNextDueWorkAt('social-confirmation', new Date(due)),
+        null,
+    );
+    assert.deepEqual(
+        await listDueSocialConfirmations(new Date(due + 60_000)),
+        [],
+    );
+});
+
+test('only a terminal rejection retires the receipt and permits a single targeted retry', async () => {
+    const { post, first } = await submittedStory();
+    const claim = await claimSocialConfirmation(post, new Date(first));
+    assert.ok(claim);
+    const failed = await finishSocialConfirmation(
+        claim,
+        { status: 'failed', message: 'Rejected', retryable: true },
+        new Date(first),
+    );
+    assert.ok(failed);
+    assert.equal(failed.failureCode, 'publication_failed');
+    assert.deepEqual(failed.failureMetadata, {
+        rejectedSubmissionId: 'original',
+        submittedAt: post.submittedAt?.toISOString(),
+    });
+    const attempt = {
+        id: post.id,
+        updatedAt: failed.updatedAt,
+        failureCode: 'publication_failed',
+    };
+    assert.equal((await requeueFailedSocialPost(attempt))?.status, 'queued');
+    assert.equal(await requeueFailedSocialPost(attempt), null);
+    assert.equal(
+        await finishSocialConfirmation(claim, { status: 'published' }),
+        null,
+    );
+});
+
+test('WhatsApp callbacks bind sender, recipient and message and never downgrade or replay a delivery', async () => {
+    createTestDb();
+    const receipt = {
+        phoneNumberId: '123',
+        id: 'wamid.test',
+        recipient: '385123456',
+        delivered: true,
+        time: new Date(),
+    };
+    const { id } = await createSocialPost({
+        ...postInput,
+        provider: 'whatsapp',
+        destination: receipt.recipient,
+    });
+    await updateSocialPostStatus({
+        id,
+        status: 'submitted',
+        providerSubmissionId: receipt.id,
+        providerMetadata: { phoneNumberId: '123' },
+    });
+    assert.equal(
+        await recordWhatsAppReceipt({ ...receipt, phoneNumberId: '999' }),
+        false,
+    );
+    assert.equal(
+        await recordWhatsAppReceipt({ ...receipt, recipient: '999' }),
+        false,
+    );
+    assert.equal(
+        await recordWhatsAppReceipt({ ...receipt, delivered: false }),
+        true,
+    );
+    assert.equal((await getSocialPostById(id))?.status, 'failed');
+    assert.equal(await recordWhatsAppReceipt(receipt), true);
+    assert.equal(await recordWhatsAppReceipt(receipt), false);
+    assert.equal(
+        await recordWhatsAppReceipt({ ...receipt, delivered: false }),
+        false,
+    );
+    assert.equal((await getSocialPostById(id))?.status, 'published');
 });

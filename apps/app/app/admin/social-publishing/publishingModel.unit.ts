@@ -150,7 +150,7 @@ test('planner shows actual Zagreb delivery dates, including submissions without 
         ]),
         [
             ['post-1', '2026-12-17', 'Objavljeno'],
-            ['post-2', '2026-12-17', 'Čeka potvrdu'],
+            ['post-2', '2026-12-17', 'Provjeri na platformi'],
             ['post-3', '2026-03-21', 'Zakazano'],
             ['post-4', '2026-03-20', 'U redu'],
         ],

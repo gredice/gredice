@@ -1,5 +1,7 @@
 import type { SelectSocialPost } from '@gredice/storage';
 
+import { socialConfirmation } from '@gredice/storage/socialConfirmation';
+
 export const maxTrackedPosts = 60;
 
 export function uncertainSocialResponse(details: unknown) {
@@ -42,6 +44,14 @@ export function confirmedSocialFailure(post: SelectSocialPost) {
     )
         return false;
     switch (post.failureCode) {
+        case 'publication_failed':
+            return (
+                !!details &&
+                typeof details === 'object' &&
+                'rejectedSubmissionId' in details &&
+                typeof details.rejectedSubmissionId === 'string' &&
+                !!details.rejectedSubmissionId
+            );
         case 'auth_failed':
         case 'invalid_destination':
         case 'missing_credentials':
@@ -92,10 +102,28 @@ function failureMessage(post: SelectSocialPost, confirmed: boolean) {
     }
 }
 
+// WhatsApp pushes delivery receipts. Only the open panel reads our stored
+// status during the initial grace period. No provider check is enqueued.
+export function nextProgressRead(post: SelectSocialPost) {
+    if (
+        post.provider === 'whatsapp' &&
+        post.status === 'submitted' &&
+        post.submittedAt &&
+        post.providerMetadata &&
+        typeof post.providerMetadata === 'object' &&
+        'deliveryWebhook' in post.providerMetadata &&
+        post.providerMetadata.deliveryWebhook === true &&
+        Date.now() < post.submittedAt.getTime() + 24 * 60 * 60_000
+    )
+        return post.submittedAt.getTime() + 30_000;
+    return socialConfirmation(post)?.nextAt ?? null;
+}
+
 // Only this projection is returned by progress reads. Never forward provider
 // responses, failure metadata, credentials, or the contents of the post.
 export function socialPostProgress(post: SelectSocialPost) {
-    const confirmed = confirmedSocialFailure(post);
+    const retryable = confirmedSocialFailure(post);
+    const confirmed = retryable || post.failureCode === 'publication_rejected';
     return {
         id: post.id,
         provider: post.provider,
@@ -104,7 +132,9 @@ export function socialPostProgress(post: SelectSocialPost) {
         postType: post.postType,
         status: post.status,
         scheduledAt: post.scheduledAt?.getTime() ?? null,
-        retryVersion: confirmed ? post.updatedAt.getTime() : null,
+        nextCheckAt: nextProgressRead(post),
+        uncertain: post.status === 'failed' && !confirmed,
+        retryVersion: retryable ? post.updatedAt.getTime() : null,
         failureMessage: failureMessage(post, confirmed),
         providerPermalink: post.providerPermalink,
     };

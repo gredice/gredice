@@ -126,9 +126,8 @@ export class LinkedInProviderAdapter implements SocialProviderAdapter {
         return {
             ok: true,
             providerPostId: postResult.restliId,
-            permalink: `https://www.linkedin.com/feed/update/${encodeURIComponent(
-                postResult.restliId,
-            )}`,
+            // A constructed URL is available even while LinkedIn is processing media.
+            permalink: '',
             metadata: {
                 destination: destination.destination,
                 linkedInVersion,

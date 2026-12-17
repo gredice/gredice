@@ -14,6 +14,8 @@ function row(
         postType: id === 11 ? 'image' : 'story',
         status,
         scheduledAt: null,
+        nextCheckAt: status === 'submitted' ? Date.now() + 60_000 : null,
+        uncertain: false,
         retryVersion: status === 'failed' ? 123 : null,
         failureMessage:
             status === 'failed' ? 'Provjeri dozvole za objavljivanje.' : null,
@@ -132,4 +134,42 @@ test('history allows retrying a confirmed failure only and a read error never re
     await panel.getByRole('button', { name: 'Osvježi status' }).click();
     await expect(panel).toContainText('Objavljeno');
     await expect(page.locator('html')).toHaveAttribute('data-calls', '1');
+});
+
+test('the panel waits for the scheduled check and stops refreshing on confirmed or manual results', async ({
+    mount,
+    page,
+}) => {
+    const now = new Date('2026-12-17T10:00:00Z');
+    await page.clock.install({ time: now });
+    await page.evaluate(() =>
+        sessionStorage.setItem('social-publishing:admin', '[11,12]'),
+    );
+    let reads = 0;
+    const pending = {
+        ...row(11, 'submitted'),
+        nextCheckAt: now.getTime() + 60_000,
+    };
+    const manual = { ...row(12, 'submitted'), nextCheckAt: null };
+    await page.route('**/api/social-publishing/progress?*', async (route) => {
+        reads++;
+        await route.fulfill({
+            json: [reads === 1 ? pending : row(11, 'published'), manual],
+        });
+    });
+    await mount(<SocialProgressStory />);
+    const panel = page.getByRole('region', { name: 'Slanje objava' });
+    await expect(panel).toContainText('Automatska provjera oko 11:01');
+    await expect(panel).toContainText('Provjeri na platformi');
+    await expect(
+        panel.getByRole('button', { name: /Pokušaj ponovno/ }),
+    ).toHaveCount(0);
+    await page.clock.fastForward(45_000);
+    expect(reads).toBe(1);
+    await page.clock.fastForward(30_000);
+    await expect(panel).toContainText('Objavljeno · 1');
+    await expect(panel).not.toContainText('Čeka potvrdu');
+    await expect(panel).toContainText('Poslano · 1');
+    await page.clock.fastForward(600_000);
+    expect(reads).toBe(2);
 });

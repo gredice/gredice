@@ -150,6 +150,7 @@ export * from './repositories/selectedPlantingOperationsRepo';
 export * from './repositories/settingsRepo';
 export * from './repositories/shoppingCartRepo';
 export * from './repositories/socialAccountsRepo';
+export * from './repositories/socialConfirmationRepo';
 export * from './repositories/socialPostsRepo';
 export * from './repositories/stripeCheckoutAttemptRepo';
 export * from './repositories/stripePaymentCompletionOutputsRepo';
