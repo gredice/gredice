@@ -63,7 +63,9 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
             'faq',
             'occasions',
             'hqLocations',
-        ].map(cacheKeys.entityTypeName),
+        ]
+            .map(cacheKeys.entityTypeName)
+            .concat('cjenik:active-packages:v1'),
     ],
     [
         publicReadDependencies(['cms_pages']),
@@ -160,6 +162,19 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
             'events:outlet',
         ]),
         ['outlet-public-inventory:v1'],
+    ],
+    [
+        publicReadDependencies([
+            'entities',
+            'entity_types',
+            'attribute_definitions',
+            'attribute_values',
+            'entity_revisions',
+        ]),
+        [
+            // Service date, UTC day and SHA-256 of the ordered public catalogue.
+            /^cjenik:history:v1:30:2026-09-10:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]):[a-f0-9]{64}$/u,
+        ],
     ],
     [
         publicReadDependencies(['events:price-list']),
