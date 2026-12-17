@@ -106,7 +106,9 @@ after deployment; fewer hydrated rows are not proof of lower Neon CU-hours.
 
 ### Activating the versioned public read cache
 
-The public read cache shares selected anonymous projections for up to 24 hours.
+The public read cache shares selected anonymous projections for up to 24 hours
+by default. Only [on-demand profile data](#on-demand-profile-data) opts into
+a seven-day maximum.
 A warm response checks the current revisions and pending writes independently
 in the Gredice and Plants Redis stores. Its payload lives only in Gredice Redis.
 Garden unpublish, deletion, preview replacement and other relevant writes mark
@@ -185,6 +187,31 @@ marks unchanged when both witnesses are available. An uncertain commit leaves
 reads live. Run `pnpm --filter @gredice/storage test:node publicProfilePreviews.node.spec.ts`
 with PostgreSQL and local Redis binaries to check member changes during an
 upload, concurrent fills and fallback behavior.
+
+#### On-demand profile data
+
+Only a request for the profile itself can fill its v3 data. A successful
+fill expires after seven days, so a return visit on a later day can reuse it
+if both witnesses still validate every dependency. Hits never reset this
+clock. The TTL is part of the key, so older builds keep separate one-day
+entries. The same writes invalidate both. Contribution labels retain their
+one-day limit. Neither malformed IDs nor missing profiles create payloads.
+
+Within one API process, overlapping requests for a profile or label batch
+wait up to two seconds for the first lookup. Each then checks Redis for
+itself. Separate processes, slow fills, missing users, unavailable witnesses
+and intervening writes can still cause multiple live reads. No profile is
+loaded by a timer or a request for another resource.
+
+Run `pnpm --filter @gredice/storage test:node ../../apps/api/lib/users/publicProfileOnDemand.storage.node.spec.ts`
+with Docker and local Redis binaries. The test counts prepared SQL statements
+in the real handler and advances expiry by reducing the remaining Redis TTL.
+For a profile without applied edits, a cold read takes two statements. The
+first selects the earliest membership, public user fields, achievements and
+applied edit count. The second selects only visible gardens and previews.
+Applied edits add a page query and, on a separate label miss, a title lookup.
+
+#### Reviewing a shared projection
 
 1. Keep calling `publicReadCached(key, read, tables, ttlSeconds, whilePaused)`.
    Before adding a key, review the anonymous result, publication filters,

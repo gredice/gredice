@@ -46,8 +46,8 @@ export type PublicProfileData = Omit<
 
 /**
  * Loads a public profile for the page and its metadata with one API request.
- * The public API owns the 24-hour invalidated cache. A separate WWW cache
- * would continue serving an old name or an unpublished garden.
+ * The public API checks both Redis witnesses on every cached read.
+ * A separate WWW cache could keep an old name or an unpublished garden.
  */
 export const getPublicProfileForWww = cache(
     async (publicId: string): Promise<PublicProfileData> => {

@@ -262,9 +262,8 @@ export async function getCommunityEntityContributors(
     );
 }
 
-/** How many of a user's suggestions were accepted and applied. */
-export async function countAcceptedCommunityEditRequests(userId: string) {
-    const [result] = await storage()
+export function acceptedCommunityEditCountQuery(userId: string) {
+    return storage()
         .select({ count: count() })
         .from(communityEditRequests)
         .where(
@@ -273,7 +272,11 @@ export async function countAcceptedCommunityEditRequests(userId: string) {
                 eq(communityEditRequests.status, 'applied'),
             ),
         );
+}
 
+/** How many of a user's suggestions were accepted and applied. */
+export async function countAcceptedCommunityEditRequests(userId: string) {
+    const [result] = await acceptedCommunityEditCountQuery(userId);
     return result?.count ?? 0;
 }
 
@@ -285,15 +288,23 @@ export async function getCommunityContributionSummaryForUser(
     userId: string,
     options?: { pageLimit?: number },
 ): Promise<{ acceptedCount: number; pages: CommunityContributionPage[] }> {
+    const acceptedCount = await countAcceptedCommunityEditRequests(userId);
+    const pages = acceptedCount
+        ? await getCommunityContributionPages(userId, options?.pageLimit)
+        : [];
+    return { acceptedCount, pages };
+}
+
+export async function getCommunityContributionPages(
+    userId: string,
+    limit?: number,
+): Promise<CommunityContributionPage[]> {
     const pageLimit = clampLimit(
-        options?.pageLimit,
+        limit,
         defaultContributionPageLimit,
         maxContributionPageLimit,
     );
-    const acceptedCount = await countAcceptedCommunityEditRequests(userId);
-    if (acceptedCount === 0 || pageLimit === 0) {
-        return { acceptedCount, pages: [] };
-    }
+    if (!pageLimit) return [];
 
     // Several edits often land on one page. Keep the latest accepted request
     // per public path in SQL, so the limit applies to distinct pages.
@@ -331,7 +342,7 @@ export async function getCommunityContributionSummaryForUser(
         )
         .limit(pageLimit);
 
-    const pages: CommunityContributionPage[] = requests.map((request) => ({
+    return requests.map((request) => ({
         requestId: request.id,
         entityTypeName: request.entityTypeName,
         entityId: request.entityId,
@@ -339,8 +350,6 @@ export async function getCommunityContributionSummaryForUser(
         sectionKey: request.sectionKey,
         appliedAt: resolveAppliedAt(request),
     }));
-
-    return { acceptedCount, pages };
 }
 
 /**
