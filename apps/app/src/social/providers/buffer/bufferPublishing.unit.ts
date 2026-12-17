@@ -340,6 +340,15 @@ test('rejects GraphQL, upload and mutation failures without leaking responses or
             'invalid_request',
         ],
         [
+            [
+                organization,
+                connected,
+                ready,
+                { ...accepted, errors: [{ message: 'secret' }] },
+            ],
+            'provider_unavailable',
+        ],
+        [
             [organization, connected, ready, new Error('secret')],
             'provider_unavailable',
         ],

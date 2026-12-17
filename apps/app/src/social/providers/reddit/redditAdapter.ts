@@ -193,7 +193,10 @@ export class RedditProviderAdapter implements SocialProviderAdapter {
         }
         const apiErrors = data.json?.errors ?? [];
         if (!response.ok || apiErrors.length > 0) {
-            return this.mapSubmitError(response.status, apiErrors);
+            return {
+                ...this.mapSubmitError(response.status, apiErrors),
+                details: { status: response.status },
+            };
         }
 
         const id = data.json?.data?.id;

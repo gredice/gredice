@@ -2,6 +2,18 @@ import type { SelectSocialPost } from '@gredice/storage';
 
 export const maxTrackedPosts = 60;
 
+export function uncertainSocialResponse(details: unknown) {
+    if (!details || typeof details !== 'object') return false;
+    if ('uncertain' in details && details.uncertain) return true;
+    if (!('status' in details) || typeof details.status !== 'number')
+        return false;
+    return (
+        details.status === 408 ||
+        details.status === 409 ||
+        details.status >= 500
+    );
+}
+
 // A failed HTTP exchange does not necessarily mean a failed publication.
 // Treat unrecognised errors and any evidence of delivery as unsafe to replay.
 export function confirmedSocialFailure(post: SelectSocialPost) {
@@ -15,17 +27,20 @@ export function confirmedSocialFailure(post: SelectSocialPost) {
     )
         return false;
     const details = post.failureMetadata;
-    if (details && typeof details === 'object') {
-        if ('uncertain' in details && details.uncertain) return false;
-        if (
+    if (uncertainSocialResponse(details)) return false;
+    // Before HTTP status was retained these generic errors could also be
+    // timeouts or conflicts. Never guess whether a historical request landed.
+    if (
+        !(
+            details &&
+            typeof details === 'object' &&
             'status' in details &&
-            typeof details.status === 'number' &&
-            (details.status === 408 ||
-                details.status === 409 ||
-                details.status >= 500)
-        )
-            return false;
-    }
+            typeof details.status === 'number'
+        ) &&
+        (post.failureMessage?.startsWith('Buffer je odbio zahtjev.') ||
+            post.failureMessage === 'Reddit rejected the post payload.')
+    )
+        return false;
     switch (post.failureCode) {
         case 'auth_failed':
         case 'invalid_destination':

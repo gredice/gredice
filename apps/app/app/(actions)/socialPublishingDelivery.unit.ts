@@ -5,6 +5,7 @@ import type {
     SelectSocialPost,
     UpdateSocialPostStatusInput,
 } from '@gredice/storage';
+import { BufferClient } from '../../src/social/providers/buffer/bufferClient';
 import type {
     SocialPostInput,
     SocialPublishResult,
@@ -17,13 +18,14 @@ const deliveries: SocialPostInput[] = [];
 let allowed = true;
 let enabled = true;
 let failedWrite = false;
-let storyResult: SocialPublishResult = {
+const denied: SocialPublishResult = {
     ok: false,
     code: 'auth_failed',
     message: 'Access denied',
     retriable: false,
     details: { reason: 'sensitive' },
 };
+let storyResult: SocialPublishResult;
 const channel = {
     provider: 'instagram',
     providerAccountKey: 'fixture',
@@ -209,6 +211,7 @@ function batch() {
 }
 
 test.beforeEach(() => {
+    storyResult = denied;
     allowed = true;
     enabled = true;
     failedWrite = false;
@@ -301,6 +304,15 @@ test('no retry for unconfirmed outcomes, stale requests, delivery evidence or un
         { failureCode: 'invalid_request', failureMetadata: { status: 408 } },
         {
             failureCode: 'invalid_request',
+            failureMessage:
+                'Buffer je odbio zahtjev. Provjeri dozvole i podatke objave.',
+        },
+        {
+            failureCode: 'invalid_request',
+            failureMessage: 'Reddit rejected the post payload.',
+        },
+        {
+            failureCode: 'invalid_request',
             failureMessage: 'Buffer nije potvrdio automatsku objavu.',
         },
         { failureCode: 'auth_failed', providerSubmissionId: 'sent' },
@@ -365,4 +377,33 @@ test('on a partial write only accepted rows run and the uncertain placement cann
         deliveries.map((input) => input.postType),
         ['image'],
     );
+});
+
+test('Buffer createPost timeouts and conflicts survive storage and cannot be replayed', async () => {
+    for (const status of [408, 409, 400]) {
+        const client = new BufferClient('fixture', async () =>
+            Response.json({ message: 'private response' }, { status }),
+        );
+        storyResult = await client.share('channel', [], 'Story');
+        await publishSocialPostAction(null, batch());
+        const worker = workers.shift();
+        assert.ok(worker);
+        await worker();
+        const story = get(posts.size);
+        assert.equal(story.status, 'failed');
+        assert.deepEqual(story.failureMetadata, { status });
+        const progress = socialPostProgress(story);
+        assert.doesNotMatch(JSON.stringify(progress), /private response/);
+        if (status === 400) {
+            assert.equal(progress.retryVersion, story.updatedAt.getTime());
+            continue;
+        }
+        assert.equal(progress.retryVersion, null);
+        const retry = await retrySocialPostAction({
+            id: story.id,
+            version: story.updatedAt.getTime(),
+        });
+        assert.equal(retry.ok, false);
+        assert.equal(workers.length, 0);
+    }
 });
