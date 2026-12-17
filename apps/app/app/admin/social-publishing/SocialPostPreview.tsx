@@ -31,6 +31,22 @@ type PreviewProps = {
     frame?: SocialFrame;
 };
 
+// Scale the complete post, including its caption and controls, without
+// changing the media crop or the layout dimensions observed on the next resize.
+function fitPreview(article: HTMLElement) {
+    const viewport = article.parentElement;
+    if (!viewport) return;
+    const observer = new ResizeObserver(() => {
+        if (!article.offsetHeight) return;
+        article.style.scale = String(
+            Math.min(1, viewport.clientHeight / article.offsetHeight),
+        );
+    });
+    observer.observe(viewport);
+    observer.observe(article);
+    return () => observer.disconnect();
+}
+
 export function SocialPostPreview({
     provider,
     label,
@@ -53,8 +69,9 @@ export function SocialPostPreview({
                 : label || platform;
         return (
             <article
+                ref={fitPreview}
                 aria-label={`Pregled Storyja – ${platform}`}
-                className="relative isolate mx-auto aspect-9/16 w-full min-w-0 max-w-[clamp(10rem,26dvh,15rem)] min-[900px]:max-w-[clamp(12rem,30dvh,15rem)] overflow-hidden rounded-3xl bg-black text-white shadow-md ring-1 ring-border"
+                className="relative isolate mx-auto origin-top aspect-9/16 w-full min-w-0 max-w-[clamp(10rem,26dvh,15rem)] min-[900px]:max-w-[clamp(12rem,30dvh,15rem)] overflow-hidden rounded-3xl bg-black text-white shadow-md ring-1 ring-border"
             >
                 <SocialPreviewMedia
                     urls={mediaUrls}
@@ -192,9 +209,13 @@ export function SocialPostPreview({
     );
     return (
         <article
+            ref={fitPreview}
             aria-label={`Pregled objave – ${platform}`}
             className={cx(
-                'mx-auto w-full min-w-0 overflow-hidden rounded-2xl border bg-card text-sm text-card-foreground shadow-sm',
+                'mx-auto w-full min-w-0 origin-top overflow-hidden rounded-2xl border bg-card text-sm text-card-foreground shadow-sm',
+                !portrait &&
+                    showMedia &&
+                    'max-[900px]:max-w-[clamp(12rem,34dvh,23rem)]',
                 portrait &&
                     'relative isolate aspect-9/16 max-w-[clamp(12rem,30dvh,16rem)] rounded-3xl border-black/10 bg-black text-white shadow-md',
             )}

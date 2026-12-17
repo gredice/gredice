@@ -117,26 +117,14 @@ export function SocialPublishingWorkspace({
                     view={feed.view.key}
                     kind={feed.kind}
                 />
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Button
-                        href={KnownPages.SocialPlanner}
-                        variant="outlined"
-                        className="flex-1 px-3 @2xl/publishing:flex-none"
-                        startDecorator={
-                            <CalendarDays className="size-4" aria-hidden />
-                        }
-                    >
-                        Planer objava
-                    </Button>
-                    <Button
-                        onClick={() => setComposer('queue')}
-                        color="brand"
-                        className="flex-1 px-3 @2xl/publishing:flex-none"
-                        startDecorator={<Add className="size-4" aria-hidden />}
-                    >
-                        Nova objava
-                    </Button>
-                </div>
+                <Button
+                    onClick={() => setComposer('queue')}
+                    color="brand"
+                    className="shrink-0 px-3"
+                    startDecorator={<Add className="size-4" aria-hidden />}
+                >
+                    Nova objava
+                </Button>
             </div>
 
             <div className="flex flex-col-reverse gap-1 border-b @5xl/publishing:flex-row @5xl/publishing:items-center @5xl/publishing:justify-between">

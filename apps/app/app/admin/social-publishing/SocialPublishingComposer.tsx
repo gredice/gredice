@@ -1,7 +1,7 @@
 import { Button } from '@gredice/ui/Button';
 import { Checkbox } from '@gredice/ui/Checkbox';
 import { Input } from '@gredice/ui/Input';
-import { Check, Edit, Eye, Layers, Link, Warning } from '@gredice/ui/icons';
+import { Check, Edit, Eye, Layers, Warning } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
 import { SelectItems } from '@gredice/ui/SelectItems';
@@ -448,10 +448,16 @@ export function SocialPublishingComposer({
                         {preview ? 'Uredi' : 'Pregled'}
                     </Button>
                 </header>
-                <div className="grid min-h-0 flex-1 overflow-y-auto overscroll-contain min-[900px]:grid-cols-[1.4fr_1fr]">
+                <div
+                    className={cx(
+                        'grid min-h-0 flex-1 overflow-y-auto overscroll-contain min-[900px]:grid-cols-[minmax(0,1fr)_clamp(18rem,45dvh,41.67%)] min-[900px]:grid-rows-[minmax(0,1fr)_auto]',
+                        preview &&
+                            'max-[900px]:basis-[100dvh] max-[900px]:grid-rows-[auto_minmax(16rem,1fr)_auto]',
+                    )}
+                >
                     <div
                         className={cx(
-                            'min-w-0 space-y-4 p-4 sm:p-6',
+                            'min-w-0 space-y-4 p-4 sm:p-6 min-[900px]:overflow-y-auto',
                             preview && 'max-[900px]:space-y-1 max-[900px]:py-2',
                         )}
                     >
@@ -637,58 +643,42 @@ export function SocialPublishingComposer({
                                 />
                             )}
                             {!story && (
-                                <details
-                                    open={
-                                        needsTitle ||
-                                        needsLink ||
-                                        !!copy?.title ||
-                                        !!copy?.url
-                                    }
-                                >
-                                    <summary className="cursor-pointer text-sm font-medium">
-                                        <Link
-                                            aria-hidden
-                                            className="mr-1 inline size-4"
-                                        />
-                                        Naslov i poveznica
-                                    </summary>
-                                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                        <Input
-                                            label="Naslov"
-                                            maxLength={300}
-                                            required={needsTitle}
-                                            value={title}
-                                            onChange={(event) =>
-                                                setTitle(event.target.value)
-                                            }
-                                            fullWidth
-                                        />
-                                        <Input
-                                            label="URL"
-                                            type="url"
-                                            required={needsLink}
-                                            placeholder="https://gredice.com"
-                                            value={url}
-                                            onChange={(event) =>
-                                                setUrl(event.target.value)
-                                            }
-                                            fullWidth
-                                        />
-                                    </div>
-                                </details>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <Input
+                                        label="Naslov"
+                                        maxLength={300}
+                                        required={needsTitle}
+                                        value={title}
+                                        onChange={(event) =>
+                                            setTitle(event.target.value)
+                                        }
+                                        fullWidth
+                                    />
+                                    <Input
+                                        label="URL"
+                                        type="url"
+                                        required={needsLink}
+                                        placeholder="https://gredice.com"
+                                        value={url}
+                                        onChange={(event) =>
+                                            setUrl(event.target.value)
+                                        }
+                                        fullWidth
+                                    />
+                                </div>
                             )}
                         </fieldset>
                     </div>
                     <aside
                         className={cx(
-                            'min-w-0 space-y-4 bg-muted/50 p-4 sm:p-6 min-[900px]:block min-[900px]:min-h-[min(60dvh,33.5rem)] min-[900px]:border-l',
-                            !preview && 'hidden',
+                            'flex min-w-0 flex-col gap-4 bg-muted/50 p-4 sm:p-6 min-[900px]:border-l',
+                            !preview && 'max-[900px]:hidden',
                         )}
                     >
-                        <div className="space-y-4 min-[900px]:sticky min-[900px]:top-4">
-                            <h3 className="hidden items-center gap-2 text-sm font-semibold min-[900px]:flex">
-                                <Eye aria-hidden className="size-4" /> Pregled
-                            </h3>
+                        <h3 className="hidden items-center gap-2 text-sm font-semibold min-[900px]:flex">
+                            <Eye aria-hidden className="size-4" /> Pregled
+                        </h3>
+                        <div className="flex-1 overflow-clip [contain:size] [overflow-clip-margin:0.5rem]">
                             {current ? (
                                 <SocialPostPreview
                                     key={current.target.id}
@@ -706,7 +696,7 @@ export function SocialPublishingComposer({
                                     mediaUrls={current.attachments}
                                 />
                             ) : (
-                                <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
+                                <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
                                     <Layers
                                         className="size-9"
                                         strokeWidth={1.5}
@@ -720,7 +710,7 @@ export function SocialPublishingComposer({
                         </div>
                     </aside>
                     {results.length > 0 && (
-                        <ul className="space-y-2 border-t p-4 text-sm min-[900px]:col-span-2">
+                        <ul className="space-y-2 border-t p-4 text-sm min-[900px]:col-span-2 min-[900px]:max-h-[25dvh] min-[900px]:overflow-y-auto">
                             {results.map((item) => (
                                 <li
                                     key={item.id}

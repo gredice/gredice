@@ -1,31 +1,17 @@
 import { Button } from '@gredice/ui/Button';
 import { IconButton } from '@gredice/ui/IconButton';
-import {
-    Add,
-    Clear,
-    Edit,
-    Globe,
-    Layers,
-    Settings,
-    Warning,
-} from '@gredice/ui/icons';
+import { Add, Clear, Edit, Layers, Warning } from '@gredice/ui/icons';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@gredice/ui/Menu';
 import { cx } from '@gredice/ui/utils';
 import { getSocialProviderDefinition } from '../../../src/social/providers/definitions';
 import {
-    settingsSectionHref,
-    settingsSections,
-} from '../settings/settingsSections';
-import {
     accountChannel,
     type ChannelDraft,
-    manualChannel,
     type ResolvedChannel,
 } from './composerModel';
 import { storyDestination } from './composerPlacements';
@@ -146,7 +132,10 @@ export function ComposerChannels({
                                 'size-7 shrink-0 rounded-full text-muted-foreground',
                                 compact && 'max-[900px]:hidden',
                             )}
-                            disabled={disabled}
+                            disabled={
+                                disabled ||
+                                (!accounts.length && channels.length === 1)
+                            }
                             onClick={() => remove(channel.id)}
                         >
                             <Clear aria-hidden className="size-3.5" />
@@ -154,7 +143,7 @@ export function ComposerChannels({
                     </div>
                 );
             })}
-            {!retrying && (
+            {!retrying && available.length > 0 && (
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button
@@ -223,31 +212,6 @@ export function ComposerChannels({
                                 </span>
                             </DropdownMenuItem>
                         ))}
-                        {available.length > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuItem
-                            className="gap-2"
-                            onSelect={() =>
-                                add(
-                                    manualChannel(
-                                        storyOnly ? 'instagram' : 'reddit',
-                                    ),
-                                )
-                            }
-                        >
-                            <Globe className="size-5" aria-hidden />
-                            Ručno odredište
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            className="gap-2"
-                            href={settingsSectionHref(
-                                settingsSections.integrations,
-                            )}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            <Settings aria-hidden className="size-5" />
-                            Poveži novi račun
-                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             )}
