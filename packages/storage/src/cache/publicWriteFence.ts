@@ -4,6 +4,10 @@ import type { storage } from '../storage';
 import { publicEventScopes } from './publicEventScopes';
 import { markPublicWriteScopes } from './publicLegacyWriterGuard';
 import {
+    previewProfileBuckets,
+    previewWriteScope,
+} from './publicPreviewScopes';
+import {
     allowUnfencedPublicWrite,
     type publicWriteFence,
 } from './publicReadCache';
@@ -98,8 +102,14 @@ export async function fencedPublicMutation<T>(
     await tx.execute(
         sql`select pg_advisory_xact_lock_shared(${publicReadCacheActivationLock}::bigint)`,
     );
-    if (await fence.before(tables, userScope)) {
+    const preview = previewWriteScope(tx, tables);
+    if (await fence.before(tables, userScope, preview)) {
         await markPublicWriteScopes(tx, tables, await fence.epochs(tables));
+        if (preview) {
+            const result = await run();
+            preview.buckets = await previewProfileBuckets(tx, result);
+            return result;
+        }
     } else {
         await allowUnfencedPublicWrite(tx);
     }

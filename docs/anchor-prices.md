@@ -65,6 +65,33 @@ redemptions are also excluded. The public `GET /api/pricing` feed and
 `GET /api/docs/pricing` contract expose only published catalog entries;
 `anchorPrice: null` means evidence is unavailable.
 
+### Reusing public history across deployments
+
+`/cjenik` stays dynamic. The page submits the ordered published package,
+plant, sort, paid operation and delivery rates to `getPublicCatalogPriceHistory`.
+Only those five price paths with canonical keys and unique IDs qualify.
+Production deployments share `cjenik:history:v1` for the 30-day window,
+service anchor date, UTC day and SHA-256 of the ordered requests, including
+the current amounts. Generic requests and raw revision and publication
+evidence stay outside the shared projection.
+
+Each item stores the opening summary and the instants at which it changes.
+The page selects the last summary due at request time. A revision enters at
+its timestamp and leaves one millisecond after its 30-day anniversary.
+The reference date takes effect at Zagreb midnight. Equal timestamps retain
+descending revision ID order. Both Redis witnesses check entity, entity type,
+attribute definition, attribute value and entity revision writes. A missing
+witness or a pending write forces a live read. Invalid or incomplete entries
+also fall back to storage. The cache accepts at most 4,096 items, 64 candidate
+instants per item and 8,192 in total. Larger reads still return current prices.
+
+WWW shares up to 128 active, published package descriptions and rates under
+`cjenik:active-packages:v1` with the directory dependencies. Stripe identifiers
+and account eligibility are excluded. Bump the relevant key and its
+[allowlist entry](../packages/storage/src/cache/publicReadProjections.ts)
+together for incompatible visibility, ordering, calculation or shape changes.
+The latest CSV, immutable downloads and archive keep their separate reads.
+
 ## CSV publication and retention
 
 - `/cjenik/cjenik.csv`: latest published CSV, with no browser/CDN caching.
@@ -136,6 +163,8 @@ uncached request. A successful response alone may reflect fallback.
 ```sh
 pnpm --filter @gredice/js exec node --import tsx --test src/pricing/anchorPrice.unit.ts
 pnpm --filter @gredice/storage test:node tests/entityPriceHistoryRepo.node.spec.ts tests/entityAnchorPrice.node.spec.ts tests/priceListCsv.node.spec.ts tests/publishedPriceListsRepo.node.spec.ts
+# Requires local redis-server and redis-cli for the cross-deployment test.
+pnpm --filter @gredice/storage test:node publicCatalogPriceHistory.node.spec.ts publishedPriceListCache.node.spec.ts priceListBlob.node.spec.ts
 pnpm --filter www test:pricing
 pnpm typecheck --filter www --filter garden --filter @gredice/game --filter @gredice/ui
 pnpm --filter api exec next typegen

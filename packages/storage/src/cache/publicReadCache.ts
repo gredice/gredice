@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { SettingsKeys, settings } from '../schema/settingsSchema';
 import type { storage } from '../storage';
 import { installPublicLegacyWriterGuard } from './publicLegacyWriterGuard';
+import type { PreviewWriteScope } from './publicPreviewScopes';
 import { publicReadCacheActivationLock } from './publicReadMaintenance';
 import {
     isSharedPublicProjection,
@@ -77,7 +78,7 @@ function payloadKey(control: string, key: string, deps: string, ttl: number) {
     return `${control}:payload:v${payloadFormat}:${hash}`;
 }
 
-// rev:users remains an opaque, unique revision for legacy readers and
+// rev:users and rev:garden_previews stay opaque and unique for legacy readers and
 // aggregates. Scoped revisions carry forward the last broad revision in
 // the same field. A legacy writer replaces it with a fresh UUID, which
 // automatically invalidates every profile, even between two scoped writes.
@@ -92,16 +93,21 @@ const version =
     `
 local function version()
     local fields = {'epoch'}
-    local profileIndex, bucket
+    local profileIndex, previewIndex, bucket, scopePreviews
     for _, t in ipairs(cjson.decode(ARGV[1])) do
         if string.sub(t, 1, 6) == 'users:' then
-            profileIndex, bucket, t = #fields + 2, string.sub(t, 7), 'users'
+            scopePreviews = string.sub(t, 1, 9) == 'users:v3:'
+            bucket = string.sub(t, scopePreviews and 10 or 7)
+            profileIndex, t = #fields + 2, 'users'
+        elseif t == 'garden_previews' then
+            previewIndex = #fields + 2
         end
         table.insert(fields, 'pending:' .. t)
         table.insert(fields, 'rev:' .. t)
     end
     local last = #fields
     if bucket then table.insert(fields, 'profile:' .. bucket) end
+    if scopePreviews then table.insert(fields, 'preview:' .. bucket) end
     local values = redis.call('HMGET', KEYS[1], unpack(fields))
     if not values[1] then return nil end
     local revisions = {values[1]}
@@ -110,6 +116,8 @@ local function version()
         local revision = values[i + 1] or '-'
         if profileIndex == i + 1 then
             revision = broad(revision) .. '.' .. (values[last + 1] or '-')
+        elseif scopePreviews and previewIndex == i + 1 then
+            revision = broad(revision) .. '.' .. (values[last + 2] or '-')
         end
         table.insert(revisions, revision)
     end
@@ -174,7 +182,7 @@ export async function publicReadCached<T>(
         ? publicReadDependencies(
               tables.map((table) =>
                   table === 'users'
-                      ? `users:${profileBucket(profileId)}`
+                      ? `users:${key.startsWith('profile:v3:') ? 'v3:' : ''}${profileBucket(profileId)}`
                       : table,
               ),
           )
@@ -253,9 +261,9 @@ if #epochs == 0 then return epochs end
 for _, t in ipairs(cjson.decode(ARGV[1])) do
     if redis.call('HSETNX', KEYS[1], 'writer:' .. t .. ':' .. ARGV[2], 1) == 1 then
         redis.call('HINCRBY', KEYS[1], 'pending:' .. t, 1)
-        -- Standalone user updates keep every reader (including old builds)
-        -- fenced until the affected row count and commit are known.
-        if t ~= 'users' or ARGV[3] ~= 'standalone' then
+        -- Scoped writes keep every reader (including old builds) fenced
+        -- until the affected rows and commit are known.
+        if t ~= ARGV[3] then
             redis.call('HSET', KEYS[1], 'rev:' .. t, ARGV[2])
         end
     end
@@ -267,10 +275,23 @@ const finish =
     `
 -- Advance both revisions before removing the pending mark. Never restore
 -- a snapshot from begin: intervening writers may have changed either one.
-if ARGV[3] and redis.call('HEXISTS', KEYS[1], 'writer:users:' .. ARGV[2]) == 1 then
-    local previous = redis.call('HGET', KEYS[1], 'rev:users') or '-'
-    redis.call('HSET', KEYS[1], 'rev:users', 'p2:' .. broad(previous) .. ':' .. ARGV[2],
-        'profile:' .. ARGV[3], ARGV[2])
+local function advance(t, prefix, buckets)
+    if redis.call('HEXISTS', KEYS[1], 'writer:' .. t .. ':' .. ARGV[2]) == 0 then return end
+    local field = 'rev:' .. t
+    if buckets == 'all' then
+        redis.call('HSET', KEYS[1], field, ARGV[2])
+    elseif #buckets > 0 then
+        local previous = redis.call('HGET', KEYS[1], field) or '-'
+        redis.call('HSET', KEYS[1], field, 'p2:' .. broad(previous) .. ':' .. ARGV[2])
+        for _, bucket in ipairs(buckets) do
+            redis.call('HSET', KEYS[1], prefix .. bucket, ARGV[2])
+        end
+    end
+end
+if ARGV[3] then
+    local scopes = cjson.decode(ARGV[3])
+    if scopes.user then advance('users', 'profile:', {scopes.user}) end
+    if scopes.previews then advance('garden_previews', 'preview:', scopes.previews) end
 end
 for _, t in ipairs(cjson.decode(ARGV[1])) do
     if redis.call('HDEL', KEYS[1], 'writer:' .. t .. ':' .. ARGV[2]) == 1 then
@@ -285,6 +306,7 @@ return 1
 export function publicWriteFence() {
     const id = randomUUID();
     let userBucket: string | undefined;
+    let preview: PreviewWriteScope | undefined;
     const fenced = new Set<string>();
     const pending = new Map<string, Promise<string[]>>();
     async function epochs(tables: string[]) {
@@ -297,12 +319,26 @@ export function publicWriteFence() {
     }
     return {
         epochs,
-        async before(tables: string[], userScope?: UserWriteScope) {
+        async before(
+            tables: string[],
+            userScope?: UserWriteScope,
+            previewScope?: PreviewWriteScope,
+        ) {
             const control = controlKey();
             if (!control) return false;
             const missing = tables.filter((t) => !pending.has(t));
+            // A second preview statement (including a nested savepoint)
+            // makes the whole transaction broad, regardless of completion order.
+            if (preview && tables.includes('garden_previews')) preview = {};
             if (missing.length) {
                 if (userScope) userBucket = userScope.bucket;
+                if (previewScope && missing.includes('garden_previews'))
+                    preview = previewScope;
+                const deferred = userScope
+                    ? 'users'
+                    : previewScope
+                      ? 'garden_previews'
+                      : undefined;
                 const marks = stores.map(async (store) => {
                     const redis = client(store);
                     if (!redis) return [];
@@ -313,7 +349,7 @@ export function publicWriteFence() {
                             [
                                 JSON.stringify(missing),
                                 id,
-                                ...(userScope ? ['standalone'] : []),
+                                ...(deferred ? [deferred] : []),
                             ],
                         );
                         return epochs;
@@ -323,9 +359,17 @@ export function publicWriteFence() {
                 });
                 // Reads require both revisions. A single witnessed pre-write
                 // invalidation is enough, even when parallel writers use different stores.
-                const marked = Promise.all(marks).then((results) => [
-                    ...new Set(results.flat()),
-                ]);
+                const marked = Promise.all(marks).then((results) => {
+                    // With disjoint witnesses a probe can straddle the preview
+                    // mark on one store and a new membership on the other.
+                    // Require both preview marks before narrowing the member set.
+                    if (
+                        previewScope &&
+                        results.some((epochs) => !epochs.length)
+                    )
+                        preview = {};
+                    return [...new Set(results.flat())];
+                });
                 for (const t of missing) {
                     pending.set(t, marked);
                     fenced.add(t);
@@ -343,6 +387,12 @@ export function publicWriteFence() {
                 'rowCount' in result &&
                 result.rowCount === 0;
             const bucket = commit && !zeroRows ? userBucket : undefined;
+            const previews =
+                commit && preview ? (preview.buckets ?? 'all') : undefined;
+            const scopes =
+                bucket || previews
+                    ? JSON.stringify({ user: bucket, previews })
+                    : undefined;
             const control = controlKey();
             if (!control) return;
             await Promise.all(
@@ -356,7 +406,7 @@ export function publicWriteFence() {
                             [
                                 JSON.stringify([...fenced]),
                                 id,
-                                ...(bucket ? [bucket] : []),
+                                ...(scopes ? [scopes] : []),
                             ],
                         );
                     } catch {

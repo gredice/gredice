@@ -1,8 +1,8 @@
-import { isPlantingPrice, serviceAnchorDate } from '@gredice/js/pricing';
+import { isPlantingPrice } from '@gredice/js/pricing';
 import {
     type EntityPriceHistoryRequest,
     type EntityPriceHistorySummary,
-    getEntityPriceHistory,
+    getPublicCatalogPriceHistory,
 } from '@gredice/storage';
 import type { PublicSunflowerPackage } from '../../lib/sunflowerPackages';
 import type {
@@ -118,9 +118,7 @@ export async function getPricingCatalogHistory({
     );
 
     try {
-        return await getEntityPriceHistory(requests, {
-            anchorDate: serviceAnchorDate,
-        });
+        return await getPublicCatalogPriceHistory(requests);
     } catch (error) {
         console.error('Failed to load pricing catalog history', error);
         return currentPriceFallbacks(requests);
