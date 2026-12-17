@@ -19,6 +19,7 @@ import {
 } from './redisCacheCodec';
 
 const daySeconds = 86_400;
+export const publicProfileDataTtlSeconds = 7 * daySeconds;
 const stores = ['gredice', 'plants'] as const;
 function client(name: (typeof stores)[number]) {
     if (
@@ -175,14 +176,20 @@ export async function publicReadCached<T>(
     )
         return read();
     const deps = publicReadDependencies(tables);
-    const ttl = Math.min(daySeconds, Math.floor(ttlSeconds));
-    const payload = payloadKey(control, key, deps, ttl);
     const profileId = publicProfileId(key, deps);
+    // Only the reviewed v3 data projection can opt into longer retention.
+    // The effective TTL separates these payloads from previous builds.
+    const scopedProfile = profileId && key.startsWith('profile:v3:');
+    const ttl = Math.min(
+        scopedProfile ? publicProfileDataTtlSeconds : daySeconds,
+        Math.floor(ttlSeconds),
+    );
+    const payload = payloadKey(control, key, deps, ttl);
     const scopes = profileId
         ? publicReadDependencies(
               tables.map((table) =>
                   table === 'users'
-                      ? `users:${key.startsWith('profile:v3:') ? 'v3:' : ''}${profileBucket(profileId)}`
+                      ? `users:${scopedProfile ? 'v3:' : ''}${profileBucket(profileId)}`
                       : table,
               ),
           )

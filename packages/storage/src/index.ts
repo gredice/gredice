@@ -11,6 +11,7 @@ export * from './cache/directoriesCached';
 export * from './cache/grediceCached';
 export { warmPublicContentCache } from './cache/publicContentWarmup';
 export {
+    publicProfileDataTtlSeconds,
     publicReadCached,
     publicReadDatabaseIdentity,
 } from './cache/publicReadCache';
@@ -130,6 +131,7 @@ export * from './repositories/payoutsRepo';
 export * from './repositories/pickupLocationsRepo';
 export * from './repositories/plantRelationshipsRepo';
 export * from './repositories/publicPriceCatalogRepo';
+export * from './repositories/publicProfileRepo';
 export * from './repositories/publishedPriceListsRepo';
 export * from './repositories/raisedBedDiaryRepo';
 export * from './repositories/raisedBedFieldEventMutationsRepo';

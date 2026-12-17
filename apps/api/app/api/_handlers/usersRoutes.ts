@@ -2,16 +2,15 @@ import { publicIdToUserId } from '@gredice/js/publicId';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
     countRegisteredUsers,
-    getAccountAchievements,
-    getCommunityContributionSummaryForUser,
     getCommunityEditorLeaderboard,
     getEntityDisplayLabels,
     getLastBirthdayRewardEvent,
-    getPublicProfileGardens,
+    getPublicProfileData,
     getUser,
     getUserAchievementLeaderboard,
     getUserLoginMethodsPage,
     publicProfileDataTables,
+    publicProfileDataTtlSeconds,
     publicProfileLabelTables,
     publicProfileTables,
     publicReadCached,
@@ -47,6 +46,7 @@ import {
     MIN_BIRTH_YEAR,
     startOfUtcDay,
 } from '../../../lib/users/birthdayUtils';
+import { readProfileProjection } from '../../../lib/users/publicProfileCache';
 import { publicProfileUser } from '../../../lib/users/publicProfileUser';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
@@ -183,56 +183,16 @@ const app = {
             }
 
             let source = 'hit';
-            const profile = await publicReadCached(
+            const profile = await readProfileProjection(
                 `profile:v3:${userId}`,
                 async () => {
                     source = 'origin';
-                    const dbUser = await getUser(userId);
-                    if (!dbUser) {
-                        return null;
-                    }
-
-                    const primaryAccountId = dbUser.accounts[0]?.accountId;
-                    if (!primaryAccountId) {
-                        return null;
-                    }
-
-                    const [gardens, achievements, contributions] =
-                        await Promise.all([
-                            getPublicProfileGardens(primaryAccountId),
-                            getAccountAchievements(primaryAccountId),
-                            getCommunityContributionSummaryForUser(userId),
-                        ]);
-
-                    return {
-                        user: publicProfileUser(dbUser),
-                        gardens,
-                        achievements: achievements.map((achievement) => ({
-                            id: achievement.id,
-                            key: achievement.achievementKey,
-                            status: achievement.status,
-                            rewardSunflowers: achievement.rewardSunflowers,
-                            progressValue: achievement.progressValue,
-                            threshold: achievement.threshold,
-                            rewardGrantedAt:
-                                achievement.rewardGrantedAt?.toISOString() ??
-                                null,
-                            createdAt: achievement.createdAt,
-                            updatedAt: achievement.updatedAt,
-                        })),
-                        contributions: {
-                            acceptedCount: contributions.acceptedCount,
-                            pages: contributions.pages.map((page) => ({
-                                entityId: page.entityId,
-                                entityTypeName: page.entityTypeName,
-                                publicPath: page.publicPath,
-                                sectionKey: page.sectionKey,
-                                appliedAt: page.appliedAt,
-                            })),
-                        },
-                    };
+                    const data = await getPublicProfileData(userId);
+                    if (!data) return null;
+                    return { ...data, user: publicProfileUser(data.user) };
                 },
                 publicProfileDataTables,
+                publicProfileDataTtlSeconds,
             );
 
             // Keep the original page order. Only the label lookup is a set.
@@ -241,7 +201,7 @@ const app = {
                 (a, b) => a - b,
             );
             const labels = ids.length
-                ? await publicReadCached(
+                ? await readProfileProjection(
                       `profile-labels:v1:${ids.join(',')}`,
                       async () => {
                           source = 'origin';
