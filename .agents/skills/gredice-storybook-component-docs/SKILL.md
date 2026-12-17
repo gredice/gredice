@@ -19,24 +19,32 @@ Primary files:
 - Story globs: `apps/storybook/stories/**/*.mdx` and `apps/storybook/stories/**/*.stories.@(ts|tsx)`.
 - Public local domain: `https://storybook.dev.gredice.test`.
 
-The project uses Storybook 10 with `@storybook/nextjs-vite`, addon docs, addon a11y, and addon MCP. `next/image` is mocked in Storybook.
+The project uses Storybook 11 with `@storybook/nextjs-vite`, addon docs, addon a11y, and addon MCP. `next/image` is mocked in Storybook.
 
 ## Story Placement
 
-Place stories by source ownership:
+Place stories by source ownership. The workspace is the one whose source owns the component, not the one holding a fixture or test harness:
 
 - `packages/ui/...`: shared reusable components.
+- `packages/game/...`: garden game pieces, HUD, modals and scene.
 - `apps/www/...`: public site and content components.
-- `apps/garden/...`: customer garden experience components.
+- `apps/news/...`: news site components.
+- `apps/garden/...`: garden app shell components.
 - `apps/farm/...`: farm back-office components.
 - `apps/app/...`: internal admin and operations components.
 
-Use grouped titles such as:
+Titles are `<workspace>/<Category>[/<Subcategory>]/<Leaf>`:
 
 ```ts
 title: 'packages/ui/Media/ImageGallery'
-title: 'apps/www/Layout/PageHeader'
+title: 'packages/game/HUD/Raised Beds/RaisedBedField'
 ```
+
+- Reuse a category listed in `stories/Introduction.mdx` before adding one. Categories are English Title Case.
+- The leaf is the documented component's exported name; a page of many components gets a PascalCase noun such as `ComponentShowcases`.
+- The file path is the title without spaces: `stories/packages/game/HUD/RaisedBeds/RaisedBedField.stories.tsx`.
+- Showcase components, fixtures and example data go next to the story that uses them.
+- `pnpm --filter storybook check:stories` checks the title shape, that the workspace exists, that the file path matches the title (`.stories.tsx` or `.mdx`), and that helpers sit in a folder with a story. The Storybook build runs it. Category reuse and leaf naming are review rules.
 
 When changing a reusable UI component, add or update a Storybook story in the same change.
 
@@ -48,7 +56,7 @@ Prefer the existing TypeScript pattern:
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
 const meta = {
-    title: 'packages/ui/Category/ComponentName',
+    title: 'packages/ui/Category/ComponentName', // file: stories/packages/ui/Category/ComponentName.stories.tsx
     component: ComponentName,
     tags: ['autodocs'],
     args: {},

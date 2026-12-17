@@ -78,7 +78,7 @@ Component tests cover Admin and Farm mobile/desktop layouts, optional details,
 legacy history without warnings, greenhouse footprints, and Garden co-plant
 selection, overlapping footprints, pending carts, and owner controls. Pure
 footprint tests cover co-plants, overlapping rectangles, and missing memberships.
-Shared examples are available in Storybook under `UI/Raised beds/Fields` and the
+Shared examples are available in Storybook under `packages/ui/Garden/RaisedBedFieldsGrid` and the
 raised-bed component showcase.
 
 ## Applied additions and catalogue corrections

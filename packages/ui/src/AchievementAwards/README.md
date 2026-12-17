@@ -28,7 +28,7 @@ Garden diversity progresses from a terracotta mixed planter to a tiered botanica
 
 ## Coverage
 
-Storybook: `packages/ui/AchievementAwards` (all current awards plus focused `NewFamilies` / `NewFamiliesDark` and `AdvancedLevels` / `AdvancedLevelsDark` views, three sizes, light/dark) and `packages/game/Achievements/Collection` (empty, starter, experienced, complete, dark). The GardenWorkspace showcase also includes the real collection.
+Storybook: `packages/ui/Rewards/AchievementAwards` (all current awards plus focused `NewFamilies` / `NewFamiliesDark` and `AdvancedLevels` / `AdvancedLevelsDark` views, three sizes, light/dark) and `packages/game/Rewards/AchievementsOverview` (empty, starter, experienced, complete, dark). The GardenWorkspace showcase also includes the real collection.
 
 Domain checks: `pnpm --filter @gredice/js exec node --import tsx --test src/achievements/families.unit.ts`.
 

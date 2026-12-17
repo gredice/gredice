@@ -167,7 +167,7 @@ fixture under `apps/garden/tests` (for example `ItemsHudStory.tsx`,
   `docs/autumn-starter-pack-review-2026/party-toy-restyle-recapture.json`
   (`6d410f8a3`).
 - Changing a file's game icon imports means updating
-  `apps/storybook/stories/packages/game/icons/gameIconUsage.ts`.
+  `apps/storybook/stories/packages/game/Icons/gameIconUsage.ts`.
 
 ### Testing next to the scene
 
