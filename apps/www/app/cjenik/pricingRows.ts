@@ -1,3 +1,7 @@
+import {
+    deliveryPricePerKilometre,
+    maximumDeliveryDistanceKilometres,
+} from '@gredice/js/delivery';
 import type { Route } from 'next';
 import { PublicDirectoryPaths } from '../../../../packages/directory-types/src/publicUrls.ts';
 import {
@@ -8,6 +12,7 @@ import {
 type EntityId = number | string;
 
 type PerPlantPrice = {
+    store?: { availableInStore?: boolean | null } | null;
     prices?: {
         perPlant?: number | null;
     } | null;
@@ -75,13 +80,6 @@ type DeliveryLocation = {
     information: {
         label: string;
     };
-    delivery: {
-        freeRadius: number;
-        zoneRadius: number;
-    };
-    prices: {
-        pricePerKilometer: number;
-    };
 };
 
 export type PlantPricingRow<
@@ -95,6 +93,7 @@ export type PlantPricingRow<
           href: Route;
           entityId: EntityId;
           price: number;
+          availableInStore: boolean;
           plant: TPlant;
       }
     | {
@@ -105,6 +104,7 @@ export type PlantPricingRow<
           href: Route;
           entityId: EntityId;
           price: number;
+          availableInStore: boolean;
           plantSort: TPlantSort;
       };
 
@@ -126,7 +126,6 @@ export type DeliveryPricingRow = {
     label: string;
     href: Route;
     entityId: EntityId;
-    freeRadius: number;
     zoneRadius: number;
     pricePerKilometer: number;
 };
@@ -134,7 +133,11 @@ export type DeliveryPricingRow = {
 function hasPerPlantPrice<T extends PerPlantPrice>(
     entity: T,
 ): entity is PricedPerPlant<T> {
-    return typeof entity.prices?.perPlant === 'number';
+    return (
+        typeof entity.prices?.perPlant === 'number' &&
+        Number.isFinite(entity.prices.perPlant) &&
+        entity.prices.perPlant >= 0
+    );
 }
 
 function hasPerOperationPrice<T extends PerOperationPrice>(
@@ -178,6 +181,7 @@ export function buildPlantPricingRows<
             href: toRoute(PublicDirectoryPaths.Plant(plant.information.name)),
             entityId: plant.id,
             price: plant.prices.perPlant,
+            availableInStore: plant.store?.availableInStore !== false,
             plant,
         }),
     );
@@ -206,6 +210,9 @@ export function buildPlantPricingRows<
                 ),
                 entityId: sort.id,
                 price: sort.prices.perPlant,
+                availableInStore:
+                    (sort.store?.availableInStore ??
+                        parentPlant?.store?.availableInStore) !== false,
                 plantSort: sort,
             };
         });
@@ -246,9 +253,9 @@ export function buildDeliveryPricingRows(
             label: location.information.label,
             href: deliveryHref,
             entityId: location.id,
-            freeRadius: location.delivery.freeRadius,
-            zoneRadius: location.delivery.zoneRadius,
-            pricePerKilometer: location.prices.pricePerKilometer,
+            // The address checker uses the Zagreb boundary and road distance from HQ.
+            zoneRadius: maximumDeliveryDistanceKilometres,
+            pricePerKilometer: deliveryPricePerKilometre,
         }))
         .sort((first, second) =>
             first.label.localeCompare(second.label, 'hr-HR'),

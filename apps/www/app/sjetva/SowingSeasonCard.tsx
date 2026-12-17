@@ -1,22 +1,17 @@
 import { Typography } from '@gredice/ui/Typography';
 import type { ReactNode } from 'react';
 
-/** One season's free waterings that come with every ordered sowing. */
+/** One seasonal watering grant per raised bed. */
 export function SowingSeasonCard({
     icon,
     title,
     count,
-    unit,
     detail,
-    example,
 }: {
     icon: ReactNode;
     title: string;
     count: number;
-    /** The noun phrase after the number, e.g. "besplatna zalijevanja". */
-    unit: string;
     detail: string;
-    example: string;
 }) {
     return (
         <article className="flex flex-col gap-3 rounded-2xl border border-tertiary border-b-4 bg-card p-5 sm:p-7">
@@ -35,17 +30,10 @@ export function SowingSeasonCard({
                 <strong className="font-[family-name:var(--font-montserrat)] text-5xl font-medium leading-none tabular-nums">
                     {count}
                 </strong>
-                <span className="font-semibold">{unit}</span>
+                <span className="font-semibold">zalijevanja</span>
             </p>
             <Typography level="body1" secondary className="text-pretty">
                 {detail}
-            </Typography>
-            <Typography
-                level="body2"
-                secondary
-                className="mt-auto text-pretty border-t pt-3"
-            >
-                {example}
             </Typography>
         </article>
     );

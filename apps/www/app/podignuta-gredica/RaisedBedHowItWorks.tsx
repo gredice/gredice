@@ -116,11 +116,9 @@ export function RaisedBedHowItWorks() {
                             secondary
                             className="text-pretty"
                         >
-                            Gredica je podijeljena na polja veličine{' '}
-                            {FIELD_SIZE_LABEL}. U svako polje stane različit
-                            broj biljaka, ovisno o vrsti i razmaku sadnje. Zato
-                            je planiranje u aplikaciji važno prije nego što se
-                            sadnja provede na OPG-u.
+                            U aplikaciji rasporedi biljke u 18 polja veličine{' '}
+                            {FIELD_SIZE_LABEL}. Pri sadnji treba ostaviti mjesta
+                            uz rubove i staze.
                         </Typography>
                         <div className="flex flex-wrap gap-x-6 gap-y-2">
                             <NavigatingButton
@@ -153,11 +151,8 @@ export function RaisedBedHowItWorks() {
                             secondary
                             className="text-pretty"
                         >
-                            Održavanje uključuje radnje koje biljke trebaju kroz
-                            sezonu: zalijevanje, prihranu, kontrolu korova,
-                            zaštitu i druge zahvate ovisno o stanju biljaka. Te
-                            radnje su dio usluge, a u aplikaciji možeš pratiti
-                            što se događa s tvojom gredicom.
+                            U aplikaciji provjeri koja su zalijevanja uključena.
+                            Dodatnu njegu naručuješ zasebno.
                         </Typography>
                         <Typography
                             level="body1"
@@ -189,9 +184,9 @@ export function RaisedBedHowItWorks() {
                             secondary
                             className="text-pretty"
                         >
-                            Kada su biljke spremne, berba se provodi za tvoju
-                            gredicu. Nakon berbe možeš naručiti dostavu ubranih
-                            plodova kroz Gredice prema dostupnim terminima.
+                            Vrijeme berbe ovisi o sorti, datumu sadnje i
+                            vremenskim uvjetima. Kad plodovi dozriju, naruči
+                            berbu i odaberi dostavu ili preuzimanje.
                         </Typography>
                         <div className="flex flex-wrap gap-x-6 gap-y-2">
                             <NavigatingButton

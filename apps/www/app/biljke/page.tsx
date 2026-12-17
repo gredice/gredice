@@ -105,7 +105,7 @@ export default async function PlantsPage({
                     }
                     tagline={pageCategory}
                     header="Biljke"
-                    subHeader="Odaberi što želiš uzgajati u svojoj gredici. Za svaku biljku vidiš kada se sije, koliko rodi i koliko košta sijanje."
+                    subHeader="Usporedi vrijeme sjetve, očekivani prinos i cijenu sadnje."
                 />
             </div>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
@@ -149,7 +149,7 @@ export default async function PlantsPage({
             <CtaBand
                 id="plants-cta-title"
                 title="Od kataloga do gredice u par klikova."
-                description="Odaberi biljke koje voliš, a mi ih posadimo i njegujemo na OPG-u."
+                description="Odaberi biljke i naruči sadnju u aplikaciji."
                 secondaryAction={{
                     href: KnownPages.SowingCalendar,
                     label: 'Kalendar sjetve',

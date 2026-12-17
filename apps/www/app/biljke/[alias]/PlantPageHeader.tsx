@@ -1,22 +1,19 @@
 import type { OperationData, PlantData } from '@gredice/client';
 import { timeZoneDayKey } from '@gredice/js/dates';
-import { calculatePlantsPerField, FIELD_SIZE_LABEL } from '@gredice/js/plants';
 import { slug } from '@gredice/js/slug';
 import { Chip } from '@gredice/ui/Chip';
 import { GameLocationIcon } from '@gredice/ui/GameIcons';
-import { PlantGridIcon } from '@gredice/ui/GridIcons';
 import { PageHeader } from '@gredice/ui/PageHeader';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
-import { AttributeCard } from '../../../components/attributes/DetailCard';
 import { SectionContributionBar } from '../../../components/community-edits/SectionContributionBar';
 import type { PlantSortDataWithRelationships } from '../../../lib/plants/getPlantSortsData';
-import { KnownPages } from '../../../src/KnownPages';
 import { getPlantImageViewTransitionName } from '../plantViewTransition';
 import { getPlantInforationSections } from './getPlantInforationSections';
 import { PlantCalendarPicker } from './PlantCalendarPicker';
+import { PlantFieldEstimate } from './PlantFieldEstimate';
 import { PlantSowingOffer } from './PlantSowingOffer';
 import { PlantSowingTimeBadge } from './PlantSowingTimeBadge';
 import { plantHealthSectionId } from './plantPageSections';
@@ -77,10 +74,6 @@ export function PlantPageHeader({
         plant,
         sort,
         operations,
-    );
-    const { totalPlants } = calculatePlantsPerField(
-        plant.attributes?.seedingDistance,
-        sort?.information.name ?? plant.information.name,
     );
     const contentLinks = informationSections
         .filter((section) => section.avaialble)
@@ -241,13 +234,11 @@ export function PlantPageHeader({
                         Informacije
                     </Typography>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <AttributeCard
-                            icon={<PlantGridIcon totalPlants={totalPlants} />}
-                            header={`Broj biljaka na ${FIELD_SIZE_LABEL}`}
-                            value={totalPlants.toString()}
-                            description={`Podignuta gredica podjeljena je na polja veličine ${FIELD_SIZE_LABEL}. Gredica dimenzija 2x1 metar ima 18 polja za sijanje tvojih biljaka. U svako polje može stati određeni broj biljaka, ovisno o vrsti odnosno o razmaku sijanja/sadnje biljke.`}
-                            navigateHref={KnownPages.RaisedBeds}
-                            navigateLabel="Više o gredicama"
+                        <PlantFieldEstimate
+                            distance={plant.attributes?.seedingDistance}
+                            plantName={
+                                sort?.information.name ?? plant.information.name
+                            }
                         />
                     </div>
                     <SectionContributionBar

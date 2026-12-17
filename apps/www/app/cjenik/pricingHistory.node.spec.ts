@@ -51,12 +51,21 @@ test('only active package display fields and available public price paths reach 
         JSON.stringify(payload),
         /stripeLookupKey|private|eligible|oneTimeScope/,
     );
+    const locations = [
+        {
+            id: 8,
+            information: { label: 'D' },
+            delivery: { freeRadius: 1, zoneRadius: 2 },
+            prices: { pricePerKilometer: 0 },
+        },
+    ];
     const input = {
         sunflowerPackages,
         plantRows: buildPlantPricingRows(
-            [0, 2, 3].map((id) => ({
+            [0, 2, 3, 9].map((id) => ({
                 id,
                 information: { name: 'A' },
+                store: { availableInStore: id !== 9 },
                 prices: { perPlant: id === 3 ? 0 : 1 },
             })),
             [{ id: 4, information: { name: 'B' }, prices: { perPlant: 2 } }],
@@ -69,17 +78,7 @@ test('only active package display fields and available public price paths reach 
                 prices: { perOperation: id === 6 ? 0 : 3 },
             })),
         ),
-        deliveryRows: buildDeliveryPricingRows(
-            [
-                {
-                    id: 8,
-                    information: { label: 'D' },
-                    delivery: { freeRadius: 1, zoneRadius: 2 },
-                    prices: { pricePerKilometer: 0 },
-                },
-            ],
-            '/dostava',
-        ),
+        deliveryRows: buildDeliveryPricingRows(locations, '/dostava'),
     };
     await getPricingCatalogHistory(input);
     assert.deepEqual(
@@ -94,7 +93,7 @@ test('only active package display fields and available public price paths reach 
             ['plant:2', 'prices', 'perPlant', 1],
             ['plantSort:4', 'prices', 'perPlant', 2],
             ['operation:7', 'prices', 'perOperation', 3],
-            ['hqLocations:8', 'prices', 'pricePerKilometer', 0],
+            ['hqLocations:8', 'prices', 'pricePerKilometer', 0.2],
         ],
     );
 

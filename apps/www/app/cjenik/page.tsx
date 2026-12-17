@@ -1,3 +1,4 @@
+import { isPlantingPrice } from '@gredice/js/pricing';
 import { minimumShoppingCartAmountEur } from '@gredice/js/shoppingCart';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
@@ -131,20 +132,13 @@ export default async function PricingPage() {
     });
 
     const plantItems: PricingCatalogItem[] = plantPricingRows.map((row) => {
-        const isAvailable = row.price > 0;
+        const isAvailable = row.availableInStore && isPlantingPrice(row.price);
         return {
             id: row.id,
             filter: row.kind,
             searchText: `${row.label} ${row.kind === 'sort' ? row.parentLabel : 'biljka'}`,
             content: (
                 <CatalogRow
-                    badge={
-                        isAvailable ? undefined : (
-                            <Chip color="neutral" size="sm" variant="outlined">
-                                Nije dostupno
-                            </Chip>
-                        )
-                    }
                     currentValue={
                         isAvailable ? formatPrice(row.price) : 'Nije dostupno'
                     }
@@ -217,15 +211,7 @@ export default async function PricingPage() {
                                 <Chip color="warning" size="sm" variant="soft">
                                     Interna radnja
                                 </Chip>
-                            ) : isAvailable ? undefined : (
-                                <Chip
-                                    color="neutral"
-                                    size="sm"
-                                    variant="outlined"
-                                >
-                                    Nije dostupno
-                                </Chip>
-                            )
+                            ) : undefined
                         }
                         currentValue={
                             isInternal
@@ -456,7 +442,7 @@ export default async function PricingPage() {
 
                 <Card className="scroll-mt-28" id="biljke-i-sorte">
                     <CatalogSectionHeader
-                        description="Cijena po posađenoj biljci, uz zasebne cijene sorti kada su definirane."
+                        description="Plaćaš po sadnji. Ako sorta nema svoju cijenu, vrijedi cijena biljke."
                         headingId="biljke-i-sorte-naslov"
                         icon={<GameSeedlingIcon aria-hidden />}
                         title="Biljke i sorte"
@@ -522,7 +508,7 @@ export default async function PricingPage() {
 
                 <Card className="scroll-mt-28" id="dostava">
                     <CatalogSectionHeader
-                        description="Dostava unutar Grada Zagreba je besplatna. Za ostale adrese provjeri udaljenost i konačnu cijenu prije narudžbe."
+                        description="Dostava unutar Grada Zagreba i osobno preuzimanje su besplatni. Drugdje u Hrvatskoj plaćaš svaki kilometar vožnje od Gredice HQ-a."
                         headingId="dostava-naslov"
                         icon={<GameDeliveryIcon aria-hidden />}
                         title="Dostava"
@@ -552,7 +538,7 @@ export default async function PricingPage() {
                                                 }
                                             />
                                         }
-                                        subtitle={`Grad Zagreb bez naknade · izvan Zagreba do ${row.zoneRadius} km vožnje`}
+                                        subtitle={`Do ${row.zoneRadius} km vožnje`}
                                         title={row.label}
                                         visual={
                                             <GameDeliveryIcon
@@ -624,7 +610,7 @@ export default async function PricingPage() {
                 <CtaBand
                     id="pricing-cta-title"
                     title="Kreni s prvom gredicom."
-                    description="Plaćaš samo biljke i radnje koje odabereš, a ukupni iznos vidiš prije potvrde."
+                    description="U košarici provjeri ukupan iznos prije potvrde."
                     secondaryAction={{
                         href: `${KnownPages.Landing}#kako-funkcionira`,
                         label: 'Kako funkcionira',

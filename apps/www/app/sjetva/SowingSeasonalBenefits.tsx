@@ -21,45 +21,39 @@ export function SowingSeasonalBenefits({
                 <LandingSectionHeader
                     id="sowing-benefits-title"
                     eyebrow="Sezonske pogodnosti"
-                    title="Besplatna zalijevanja uz svaku sjetvu"
+                    title="Besplatna zalijevanja"
                     description={
                         <>
-                            Od proljeća do jeseni svaka naručena sjetva donosi
-                            besplatna zalijevanja &quot;
-                            <strong>{freeWateringOperationLabel}</strong>&quot;
-                            za podignutu gredicu.
+                            Pogodnost vrijedi za prvu sjetvu na gredici u svakoj
+                            sezoni. U rasporedu potraži „
+                            <strong>{freeWateringOperationLabel}</strong>”.
                         </>
                     }
                 />
                 <div className="grid gap-5 md:grid-cols-3">
                     <SowingSeasonCard
                         icon={<GameSeedlingIcon />}
-                        title="Proljetne pogodnosti"
+                        title="Od ožujka do svibnja"
                         count={3}
-                        unit="besplatna zalijevanja"
-                        detail="Zalijevanje se obavlja svaki drugi dan."
-                        example="Na primjer, ako tijekom 6 uzastopnih dana siješ po jednu biljku, imat ćeš ukupno 12 besplatnih zalijevanja."
+                        detail="Svaki drugi dan"
                     />
                     <SowingSeasonCard
                         icon={<GameSunIcon />}
-                        title="Ljetne pogodnosti"
+                        title="Od lipnja do kolovoza"
                         count={5}
-                        unit="besplatnih zalijevanja"
-                        detail="Uz svaku naručenu sjetvu tijekom ljeta."
-                        example="Na primjer, ako tijekom 5 uzastopnih dana siješ po jednu biljku, imat ćeš ukupno 10 dana besplatnog zalijevanja."
+                        detail="Svaki dan"
                     />
                     <SowingSeasonCard
                         icon={<GameLeafIcon />}
-                        title="Jesenske pogodnosti"
+                        title="Od rujna do studenoga"
                         count={3}
-                        unit="besplatna zalijevanja"
-                        detail="Zalijevanje se obavlja svaki drugi dan."
-                        example="Na primjer, ako tijekom 6 uzastopnih dana siješ po jednu biljku, imat ćeš ukupno 12 besplatnih zalijevanja."
+                        detail="Svaki drugi dan"
                     />
                 </div>
                 <Typography level="body2" secondary className="text-pretty">
-                    Ako posiješ novu biljku dok je prethodni besplatni period
-                    još aktivan, zalijevanje se produžuje.
+                    Ponovna sjetva na istoj gredici ne produljuje pogodnost. Već
+                    zakazano zalijevanje ne ponavljamo isti dan. Od prosinca do
+                    veljače nema besplatnih zalijevanja.
                 </Typography>
             </div>
         </section>

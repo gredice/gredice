@@ -1,6 +1,5 @@
 'use client';
 
-import { formatPrice } from '@gredice/js/currency';
 import { Button } from '@gredice/ui/Button';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Row } from '@gredice/ui/Row';
@@ -10,6 +9,7 @@ import { cx } from '@gredice/ui/utils';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { Card } from '../../components/shared/Card';
+import { formatPrice } from '../../lib/formatPrice';
 import {
     calendarMonthLocativeNames,
     calendarMonthNames,
@@ -39,7 +39,10 @@ const shownHarvestPlants = 4;
 function sowingNote(plant: PlantCatalogueItem, month: number) {
     if (!isPlantAvailableInStore(plant)) {
         return {
-            label: 'Trenutno nedostupno',
+            label:
+                plant.store?.availableInStore === false
+                    ? 'Trenutno nedostupno'
+                    : 'Cijena nije dostupna',
             className: 'text-muted-foreground',
         };
     }
@@ -57,7 +60,7 @@ function sowingNote(plant: PlantCatalogueItem, month: number) {
         };
     }
     return {
-        label: formatPrice(plant.prices?.perPlant),
+        label: `${formatPrice(plant.prices.perPlant)} po sadnji`,
         className: 'text-secondary-foreground',
     };
 }

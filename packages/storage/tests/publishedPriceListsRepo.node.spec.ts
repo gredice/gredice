@@ -118,6 +118,7 @@ test('publication supports parentless sorts, deduplicates prices and preserves o
         ),
     );
     assert.ok(first.csv.includes('Uzgoj: Samostalna sorta za cjenik'));
+    assert.ok(first.csv.includes(`"plantSort:${sort.id}";"sadnja";"EUR"`));
     assert.deepEqual(await getPublishedPriceList(first.id), first);
     await storage()
         .update(attributeValues)
@@ -141,20 +142,21 @@ test('the archive retains 30 days of publications and 15 days after replacement 
     });
     const replacement = '2026-02-10T12:00:00Z';
     const update = '2026-02-11T12:00:00Z';
-    const [old, privateEvent, otherList, first, second, current] = await storage()
-        .insert(events)
-        .values([
-            publication('old', '2026-01-01'),
-            {
-                ...publication('private', '2026-02-09'),
-                type: 'account.private',
-            },
-            { ...publication('other', '2026-02-09'), aggregateId: 'other' },
-            publication('first', replacement),
-            publication('second', update),
-            publication('current', update),
-        ])
-        .returning();
+    const [old, privateEvent, otherList, first, second, current] =
+        await storage()
+            .insert(events)
+            .values([
+                publication('old', '2026-01-01'),
+                {
+                    ...publication('private', '2026-02-09'),
+                    type: 'account.private',
+                },
+                { ...publication('other', '2026-02-09'), aggregateId: 'other' },
+                publication('first', replacement),
+                publication('second', update),
+                publication('current', update),
+            ])
+            .returning();
 
     async function checkArchive(at: string, expected: number[]) {
         const now = new Date(at);

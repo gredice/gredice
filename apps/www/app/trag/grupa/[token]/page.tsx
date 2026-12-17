@@ -2,6 +2,7 @@ import { getPublicHarvestTraceGroupByToken } from '@gredice/storage';
 import { CtaBand } from '../../../../components/shared/CtaBand';
 import { createPublicMetadata } from '../../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../../src/KnownPages';
+import { gardenCareDescription } from '../../../../src/landingContent';
 import { InvalidTraceState } from '../../InvalidTraceState';
 import { HarvestTraceGroup } from './HarvestTraceGroup';
 
@@ -28,7 +29,7 @@ export default async function HarvestTraceGroupPage(
             <CtaBand
                 id="harvest-trace-group-cta-title"
                 title="Uzgoji i ti svoje povrće."
-                description="Složi gredicu u aplikaciji, a tim na OPG-u je sadi, njeguje i bere za tebe."
+                description={gardenCareDescription}
                 secondaryAction={{
                     href: KnownPages.RaisedBeds,
                     label: 'Kako funkcionira gredica',

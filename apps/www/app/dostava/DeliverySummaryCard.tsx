@@ -32,15 +32,12 @@ export function DeliverySummaryCard() {
                         {deliverySummaryLead}
                     </Typography>
                     <Typography level="body1" secondary className="text-pretty">
-                        Ako tek upoznaješ Gredice, pročitaj kako funkcionira{' '}
                         <Link
                             href={KnownPages.DeliveryZagreb}
                             className="underline underline-offset-4"
                         >
-                            dostava svježeg povrća u Zagrebu iz tvoje vlastite
-                            gredice
+                            Kako funkcionira dostava povrća u Zagrebu?
                         </Link>
-                        .
                     </Typography>
                 </div>
                 <ul className="m-0 flex list-none flex-col justify-center gap-3 rounded-xl bg-muted p-5 sm:p-7 dark:bg-accent">

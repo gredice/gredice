@@ -1,3 +1,4 @@
+import { isPlantingPrice } from '@gredice/js/pricing';
 import { getCalendarRangePosition } from './calendarRangePosition';
 import type { PlantCatalogueItem } from './plantCatalogue';
 
@@ -107,9 +108,14 @@ export function plantSowingWindowEdge(
 }
 
 export function isPlantAvailableInStore(
-    plant: Pick<PlantCatalogueItem, 'store'>,
-) {
-    return plant.store?.availableInStore !== false;
+    plant: Pick<PlantCatalogueItem, 'store' | 'prices'>,
+): plant is Pick<PlantCatalogueItem, 'store'> & {
+    prices: { perPlant: number };
+} {
+    return (
+        plant.store?.availableInStore !== false &&
+        isPlantingPrice(plant.prices?.perPlant)
+    );
 }
 
 /**
@@ -117,7 +123,8 @@ export function isPlantAvailableInStore(
  * the ones whose window closes this month, then the ones that just opened.
  */
 export function rankSowablePlants<
-    TPlant extends PlantSeasonSource & Pick<PlantCatalogueItem, 'store'>,
+    TPlant extends PlantSeasonSource &
+        Pick<PlantCatalogueItem, 'store' | 'prices'>,
 >(
     plants: readonly TPlant[],
     month: number,

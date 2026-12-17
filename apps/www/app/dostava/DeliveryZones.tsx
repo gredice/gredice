@@ -33,16 +33,13 @@ export function DeliveryZones({
                             </span>
                         </>
                     }
-                    description="Zone dostave prikazane su na karti, a u tablici su primjeri cijena za nekoliko mjesta."
                 />
                 <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                     <div className="flex min-w-0 flex-col gap-5">
                         <figure id="zone-dostave" className="m-0 w-full">
                             <DeliveryZoneMap apiKey={googleMapsApiKey} />
                             <figcaption className="mt-2 text-pretty text-sm text-secondary-foreground">
-                                <strong>Zone dostave</strong> – područje do 100
-                                km izračunato je prema udaljenosti vožnje cestom
-                                i ograničeno na Hrvatsku. Podaci o cestama:{' '}
+                                Ceste –{' '}
                                 <a
                                     href="https://www.openstreetmap.org/copyright"
                                     target="_blank"
@@ -78,21 +75,16 @@ export function DeliveryZones({
                                 swatchClassName="rounded-sm border-amber-700 bg-amber-500/40"
                                 title="Besplatna dostava"
                             >
-                                Za adrese na području Zagreba dostava je uvijek{' '}
-                                <strong>besplatna</strong>, bez obzira na broj
-                                biljaka ili količinu povrća u narudžbi.
+                                Za sve adrese unutar Grada Zagreba.
                             </DeliveryZoneCard>
                             <DeliveryZoneCard
                                 swatchClassName="rounded-full border-green-800 bg-green-700/20 dark:border-green-500 dark:bg-green-500/20"
                                 title="Dostava izvan Zagreba"
                             >
-                                Dostava za adrese izvan Zagreba računa se prema
-                                udaljenosti:{' '}
                                 <strong>
-                                    {formatPrice(deliveryPricePerKilometre)} po
-                                    kilometru
-                                </strong>
-                                .
+                                    {formatPrice(deliveryPricePerKilometre)}
+                                </strong>{' '}
+                                po kilometru od Gredice HQ-a.
                             </DeliveryZoneCard>
                         </div>
                         <Alert
@@ -100,18 +92,15 @@ export function DeliveryZones({
                             role="note"
                             startDecorator={<Warning aria-hidden />}
                         >
-                            Dostava nije moguća na udaljenost veću od{' '}
+                            Dostavljamo samo u Hrvatskoj, do{' '}
                             <strong>
-                                {maximumDeliveryDistanceKilometres} km od naše{' '}
-                                <a
-                                    href="#osobno-preuzimanje"
-                                    className="underline"
-                                >
-                                    lokacije za osobno preuzimanje
-                                </a>
-                            </strong>
-                            , niti nudimo dostavu{' '}
-                            <strong>izvan Hrvatske</strong>.
+                                {maximumDeliveryDistanceKilometres} km
+                            </strong>{' '}
+                            vožnje od{' '}
+                            <a href="#osobno-preuzimanje" className="underline">
+                                Gredice HQ-a
+                            </a>
+                            .
                         </Alert>
                     </div>
                     <DeliveryPriceCard />

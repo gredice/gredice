@@ -5,10 +5,11 @@ import { summarizeLandingPricing } from './landingPricingSummary.ts';
 test('summarizeLandingPricing quotes the cheapest priced plant, ignoring sorts and unpriced plants', () => {
     const summary = summarizeLandingPricing({
         plantRows: [
-            { kind: 'plant', price: 2.99 },
-            { kind: 'plant', price: 0 },
-            { kind: 'sort', price: 0.99 },
-            { kind: 'plant', price: 1.99 },
+            { kind: 'plant', availableInStore: true, price: 2.99 },
+            { kind: 'plant', availableInStore: true, price: 0 },
+            { kind: 'plant', availableInStore: false, price: 0.1 },
+            { kind: 'sort', availableInStore: true, price: 0.99 },
+            { kind: 'plant', availableInStore: true, price: 1.99 },
         ],
         operationRows: [],
         deliveryRows: [],

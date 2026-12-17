@@ -33,6 +33,7 @@ import { CtaBand } from '../../../components/shared/CtaBand';
 import { PublicGardenIllustration } from '../../../components/visuals/PublicGardenIllustration';
 import { createPublicMetadata } from '../../../lib/seo/publicMetadata';
 import { KnownPages } from '../../../src/KnownPages';
+import { gardenCareDescription } from '../../../src/landingContent';
 import {
     PlantMonthCalendar,
     type PlantMonthCalendarRow,
@@ -1060,7 +1061,7 @@ export default async function HarvestTracePage(
             <CtaBand
                 id="harvest-trace-cta-title"
                 title="Uzgoji i ti svoje povrće."
-                description="Složi gredicu u aplikaciji, a tim na OPG-u je sadi, njeguje i bere za tebe."
+                description={gardenCareDescription}
                 secondaryAction={{
                     href: KnownPages.RaisedBeds,
                     label: 'Kako funkcionira gredica',

@@ -253,29 +253,23 @@ test('buildOperationPricingRows distinguishes paid, internal, and unavailable op
     );
 });
 
-test('buildDeliveryPricingRows links delivery rows to the delivery page', () => {
-    assert.deepEqual(
-        buildDeliveryPricingRows(
-            [
-                {
-                    id: 31,
-                    information: { label: 'Zagreb' },
-                    delivery: { freeRadius: 10, zoneRadius: 60 },
-                    prices: { pricePerKilometer: 0.2 },
-                },
-            ],
-            '/dostava',
-        ),
-        [
-            {
-                id: 'delivery-31',
-                label: 'Zagreb',
-                href: '/dostava',
-                entityId: 31,
-                freeRadius: 10,
-                zoneRadius: 60,
-                pricePerKilometer: 0.2,
-            },
-        ],
-    );
+test('delivery rows use the same tariff as the quote, even with stale directory radii', () => {
+    const locations = [
+        {
+            id: 31,
+            information: { label: 'Zagreb' },
+            delivery: { freeRadius: 10, zoneRadius: 60 },
+            prices: { pricePerKilometer: 0.9 },
+        },
+    ];
+    assert.deepEqual(buildDeliveryPricingRows(locations, '/dostava'), [
+        {
+            id: 'delivery-31',
+            label: 'Zagreb',
+            href: '/dostava',
+            entityId: 31,
+            zoneRadius: 100,
+            pricePerKilometer: 0.2,
+        },
+    ]);
 });

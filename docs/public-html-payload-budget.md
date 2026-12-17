@@ -157,11 +157,53 @@ eight garden/profile/lazy-loading/retry checks, and the existing mobile landing
 WebGL/layout/pixel test. The component suite uses a separate cache for its
 stubbed renderer so a prior real-WebGL build cannot invalidate the scene tests.
 
+## Verification, 2026-12-17
+
+[PR #5012](https://github.com/gredice/gredice/pull/5012) is included in
+`bb5b89d86`. Anonymous requests to `www.gredice.com` shared deployment prefix
+`dpl_BLgGrjcHgQqz`. All returned HTTP 200. Sizes are uncompressed bytes.
+Offsets are measured from the beginning of each UTF-8 response.
+
+| Route | Client | Total | Inline scripts | Title | Canonical | H1 | Main | First React payload |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/` | Desktop Chrome | 290,173 | 161,943 | 6,070 | 6,630 | 21,345 | 19,396 | 130,751 |
+| `/` | Pixel 7 | 290,130 | 161,917 | 6,070 | 6,630 | 21,345 | 19,396 | 130,751 |
+| `/biljke` | Both | 523,898 | 127,495 | 3,425 | 3,892 | 30,970 | 16,450 | 415,998 |
+| `/biljke?pregled=kalendar` | Both | 265,853 | 127,527 | 3,425 | 3,892 | 30,970 | 16,450 | 157,921 |
+
+The local production build with the [service copy changes](public-service-facts.md)
+used the CI catalogue and public garden data. Desktop and Pixel 7 returned
+269,494 and 269,671 bytes for `/`, 503,488 for the list and 255,191 for the
+calendar. Tripling the seeded 47 plants to 141 gave a list of 1,274,912 bytes
+on both devices. Only the list crossed the warning threshold. All responses
+stayed under the hard budget.
+
+Both environments passed no-JavaScript content checks, archive search and
+filter checks, and the mobile cover test. The preview reserves space before
+the visitor selects “Prikaži 3D vrt”. The mobile test opened the garden,
+checked rendered canvas pixels and verified layout.
+
+### Mobile lab samples
+
+Medians from three fresh Pixel 7 contexts per route in Chromium with reduced
+motion and no throttling. Five seconds after DOM content loaded, the test
+clicked the next garden or the April filter and observed another second.
+The interaction sample is the longest reported Event Timing duration for that
+click. CLS sums layout shifts without recent input during the short sample.
+
+| Environment | Route | LCP | Interaction | CLS |
+| --- | --- | ---: | ---: | ---: |
+| Public deployment | `/` | 616 ms | 48 ms | 0 |
+| Public deployment | `/biljke` | 676 ms | 48 ms | 0 |
+| Local production build | `/` | 280 ms | 40 ms | 0 |
+| Local production build | `/biljke` | 156 ms | 40 ms | 0 |
+
+Network paths and catalogue contents differ. These samples cannot establish
+a speedup or field INP. Search Console and field data were unavailable.
+
 ## Deployment follow-up
 
-This is local production-build verification, not deployment proof. After
-deployment, rerun the response check against the deployed URL. Attach Google
-Search Console live inspection when account access is available, and compare
-available field LCP/INP/CLS data over a suitable reporting window. Neither
-Search Console nor field data was available for this local verification, and
-no ranking improvement is claimed.
+After publishing the service changes, rerun the public response and mobile
+cover tests. Attach Google Search Console live inspections when account access
+is available and compare field LCP, INP and CLS over a suitable window.
+These checks do not establish an effect on search rankings.

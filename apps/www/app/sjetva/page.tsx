@@ -41,7 +41,7 @@ export default async function SowingPage() {
 
     return (
         <>
-            <SowingHero minPlantPrice={minPlantPrice} />
+            <SowingHero />
             <div className="mt-6 sm:mt-10">
                 <FactStrip
                     label="Sjetva u brojkama"
@@ -49,14 +49,14 @@ export default async function SowingPage() {
                         minPlantPrice === null
                             ? {
                                   key: 'price',
-                                  value: 'Po biljci',
+                                  value: 'Po sadnji',
                                   label: 'tako se naplaćuje sjetva',
                                   compact: true,
                               }
                             : {
                                   key: 'price',
                                   value: formatPrice(minPlantPrice),
-                                  label: 'najniža cijena sjetve po biljci',
+                                  label: 'najniža cijena sadnje',
                               },
                         {
                             key: 'earliest',
@@ -71,8 +71,8 @@ export default async function SowingPage() {
                         },
                         {
                             key: 'waterings',
-                            value: '3 do 5',
-                            label: 'besplatnih zalijevanja, od proljeća do jeseni',
+                            value: '3 ili 5',
+                            label: 'besplatnih zalijevanja po gredici',
                         },
                     ]}
                 />
@@ -86,7 +86,7 @@ export default async function SowingPage() {
             <CtaBand
                 id="sowing-cta-title"
                 title="Posij prvu biljku u svoju gredicu."
-                description="Odaberi biljke u aplikaciji, a mi pripremamo tlo, sijemo i brinemo o njima."
+                description="Odaberi biljke i zakaži sjetvu u aplikaciji."
                 secondaryAction={{
                     href: KnownPages.Plants,
                     label: 'Pogledaj biljke',

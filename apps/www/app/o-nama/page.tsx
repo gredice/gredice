@@ -5,6 +5,7 @@ import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { WhatsAppCard } from '../../components/social/WhatsAppCard';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
+import { gardenCareDescription } from '../../src/landingContent';
 import { AboutHero } from './AboutHero';
 import { AboutStory } from './AboutStory';
 import { AboutValues } from './AboutValues';
@@ -32,7 +33,7 @@ export default function AboutUsPage() {
             <CtaBand
                 id="about-cta-title"
                 title="Zasadi svoj vrt s nama."
-                description="Složi svoju gredicu u aplikaciji, a tim na partnerskom OPG-u pobrinut će se za sve ostalo."
+                description={gardenCareDescription}
                 secondaryAction={{
                     href: `${KnownPages.Landing}#kako-funkcionira`,
                     label: 'Kako funkcionira',

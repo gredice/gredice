@@ -1,21 +1,12 @@
 import { Mobile, Sprout } from '@gredice/ui/icons';
 import { PhotoHero } from '../../components/shared/PhotoHero';
-import { formatPrice } from '../../lib/formatPrice';
 import { KnownPages } from '../../src/KnownPages';
 
-export function SowingHero({
-    minPlantPrice,
-}: {
-    minPlantPrice: number | null;
-}) {
+export function SowingHero() {
     return (
         <PhotoHero
             chipIcon={<Sprout aria-hidden />}
-            chip={
-                minPlantPrice === null
-                    ? 'Sjetva se naplaćuje po biljci'
-                    : `Sjetva već od ${formatPrice(minPlantPrice)} po biljci`
-            }
+            chip="Sjeme je uključeno u cijenu"
             title={
                 <>
                     Sjetva biljaka,{' '}

@@ -50,7 +50,7 @@ export default function DeliveryPage() {
             <CtaBand
                 id="delivery-cta-title"
                 title="Svježe iz tvoje gredice, ravno na prag."
-                description="Složi gredicu danas, a kad plodovi dozriju, dostavimo ih na tvoju adresu."
+                description="Kad povrće dozrije, naruči berbu i odaberi termin dostave."
                 secondaryAction={{
                     href: KnownPages.Pricing,
                     label: 'Pogledaj cjenik',

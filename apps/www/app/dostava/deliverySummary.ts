@@ -15,15 +15,12 @@ export const deliverySummaryHeadingId = 'gredice-ukratko';
 export const deliverySummaryHeading = 'Gredice ukratko';
 
 export const deliverySummaryLead =
-    'Gredice je digitalni vrt dostupan u Zagrebu i šire. Kroz aplikaciju biraš ' +
-    'što ćeš posaditi u svoju vlastitu gredicu, pratiš rast biljaka i ' +
-    'naručuješ berbu. Nakon berbe dostavljamo svježe povrće iz tvoje gredice ' +
-    'na tvoju adresu ili ga besplatno preuzimaš osobno u Zagrebu.';
+    'Gredice su digitalni vrt dostupan u Zagrebu i šire. U aplikaciji planiraš vlastitu gredicu i naručuješ berbu. Nakon berbe svježe povrće dostavljamo na tvoju adresu ili ga preuzimaš osobno.';
 
 export const deliverySummaryFacts = [
-    'Dostava svježeg povrća na adresu u Zagrebu je besplatna.',
-    `Izvan Zagreba dostava se naplaćuje ${formatPrice(deliveryPricePerKilometre)} po kilometru, do ${maximumDeliveryDistanceKilometres} km i samo unutar Hrvatske.`,
-    'Osobno preuzimanje na lokaciji Gredice HQ u Zagrebu je besplatno.',
+    'Dostava unutar Grada Zagreba je besplatna.',
+    `Izvan Zagreba plaćaš ${formatPrice(deliveryPricePerKilometre)} po kilometru od Gredice HQ-a. Dostavljamo do ${maximumDeliveryDistanceKilometres} km unutar Hrvatske.`,
+    'Preuzimanje u Gredice HQ-u je besplatno.',
     'Dostava se zakazuje najmanje 48 sati unaprijed, u 2-satnim terminima.',
 ];
 
@@ -32,7 +29,7 @@ export const deliverySummaryFacts = [
  * hero. Each one restates a sentence from `deliverySummaryFacts`.
  */
 export const deliveryFacts = [
-    { key: 'zagreb', value: '0 €', label: 'dostava na adresu u Zagrebu' },
+    { key: 'zagreb', value: '0 €', label: 'dostava na adresu u Gradu Zagrebu' },
     {
         key: 'per-kilometre',
         value: formatPrice(deliveryPricePerKilometre),
@@ -41,7 +38,7 @@ export const deliveryFacts = [
     {
         key: 'range',
         value: `${maximumDeliveryDistanceKilometres} km`,
-        label: 'najveća udaljenost dostave, samo unutar Hrvatske',
+        label: 'najdalje unutar Hrvatske',
     },
     {
         key: 'notice',

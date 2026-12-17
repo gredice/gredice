@@ -4,10 +4,7 @@ import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { cx } from '@gredice/ui/utils';
 import { useEffect, useState } from 'react';
 import { formatPrice } from '../../../lib/formatPrice';
-import {
-    type PlantSowingOfferData,
-    plantSowingOfferElementId,
-} from './plantSowingOfferData';
+import { plantSowingOfferElementId } from './plantSowingOfferData';
 
 /**
  * Keeps the price and the planting button reachable on phones while reading
@@ -19,7 +16,11 @@ export function PlantStickyBuyBar({
     href,
     price,
     plantName,
-}: Pick<PlantSowingOfferData, 'href' | 'price'> & { plantName: string }) {
+}: {
+    href: string;
+    price: number;
+    plantName: string;
+}) {
     const [offerOutOfView, setOfferOutOfView] = useState(false);
 
     useEffect(() => {
@@ -55,11 +56,9 @@ export function PlantStickyBuyBar({
                     <span className="block truncate text-xs text-muted-foreground">
                         {plantName}
                     </span>
-                    {price !== null ? (
-                        <span className="block text-lg font-semibold leading-tight tabular-nums">
-                            {formatPrice(price)}
-                        </span>
-                    ) : null}
+                    <span className="block text-lg font-semibold leading-tight tabular-nums">
+                        {formatPrice(price)} po sadnji
+                    </span>
                 </p>
                 <NavigatingButton
                     href={href}
