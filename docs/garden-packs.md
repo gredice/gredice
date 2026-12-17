@@ -11,7 +11,8 @@ separately reviewed reconciliation; the migration never drops existing tables
 or adopts unknown pack history.
 
 The normal API production build runs `pnpm --filter @gredice/storage migrate:deploy`.
-After migration and the existing Stripe readback, this now runs
+Unless a [verified production result](production-migrations.md) still applies,
+the command runs migrations, the Stripe readback and then
 `garden-packs:migration-readback`. That command uses a repeatable-read read-only
 transaction to verify the exact migration journal hash/timestamp, all readiness
 probes, function bodies/signatures/security attributes, trigger events/deferral,

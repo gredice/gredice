@@ -126,7 +126,8 @@ seeding the claim schema.
 
 The API Vercel project's production Build Command runs
 `pnpm --filter @gredice/storage migrate:deploy` after the API build and before
-the new deployment is activated. That command runs pending migrations and then
+the new deployment is activated. Unless a [verified production result](production-migrations.md)
+still applies, that command runs pending migrations and then
 verifies the exact migration `0078` journal hash, claim relations and indexes,
 validated singleton constraints, and cursor rows in a repeatable-read,
 read-only transaction. A mismatch fails before Vercel deploys outputs. Preview
