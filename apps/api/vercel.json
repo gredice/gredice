@@ -83,7 +83,7 @@
         },
         "garden-preview-blobs": {
             "path": "/api/internal/cron/garden-preview-blobs",
-            "schedule": "23 3 * * *",
+            "schedule": "0 3 * * *",
             "requestMethod": "GET",
             "jitter": 1
         },

@@ -1,6 +1,6 @@
 import {
-    getGardenPreviewBlobScanCursor,
-    listGardenPreviewPathnames,
+    claimGardenPreviewBlobScan,
+    getGardenPreviewBlobScanExclusions,
     setGardenPreviewBlobScanCursor,
 } from '@gredice/storage';
 import { del, list } from '@vercel/blob';
@@ -38,11 +38,26 @@ export async function GET(request: NextRequest) {
 
     const startedAt = Date.now();
     const orphanCutoff = startedAt - ORPHAN_MIN_AGE_MS;
-    const [referencedPathnameList, savedCursor] = await Promise.all([
-        listGardenPreviewPathnames(),
-        getGardenPreviewBlobScanCursor(),
-    ]);
-    const referencedPathnames = new Set(referencedPathnameList);
+    // Vercel repeats the nominal time across deliveries, independent of jitter.
+    // Also guard the work window for calls without schedule metadata.
+    const scheduledAt = Date.parse(
+        request.headers.get('ce-vssscheduledat') ?? '',
+    );
+    const claim = await claimGardenPreviewBlobScan({
+        now: new Date(startedAt),
+        notUpdatedSince: new Date(
+            Math.min(
+                Number.isFinite(scheduledAt) ? scheduledAt : startedAt,
+                startedAt - MAX_DURATION_MS,
+            ),
+        ),
+    });
+    if (!claim) {
+        return Response.json({ success: true, skipped: true });
+    }
+    const savedCursor = claim.cursor;
+    const { referencedPathnames, queuedPathnames } =
+        await getGardenPreviewBlobScanExclusions();
     const orphanUrls: string[] = [];
     let scanned = 0;
     let cursor = savedCursor ?? undefined;
@@ -72,6 +87,7 @@ export async function GET(request: NextRequest) {
             ...selectOrphanedGardenPreviewBlobUrls({
                 blobs: page.blobs,
                 orphanCutoff,
+                queuedPathnames,
                 referencedPathnames,
             }),
         );

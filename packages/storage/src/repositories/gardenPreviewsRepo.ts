@@ -10,6 +10,7 @@ import {
     getTableColumns,
     inArray,
     isNull,
+    lt,
     lte,
     or,
     sql,
@@ -121,13 +122,41 @@ export function getGardenPreviews(gardenId: number) {
     return getGardenPreviewsForGardenIds([gardenId]);
 }
 
-export async function listGardenPreviewPathnames() {
-    const previews = await storage()
+function publicGardenPreviewPathnames(db: StorageClient) {
+    return db
         .select({ pathname: gardenPreviews.pathname })
         .from(gardenPreviews)
         .innerJoin(gardens, eq(gardenPreviews.gardenId, gardens.id))
         .where(and(eq(gardens.isDeleted, false), eq(gardens.isPublic, true)));
+}
+
+export async function listGardenPreviewPathnames() {
+    const previews = await publicGardenPreviewPathnames(storage());
     return previews.map((preview) => preview.pathname);
+}
+
+export async function getGardenPreviewBlobScanExclusions() {
+    const db = storage();
+    const live = publicGardenPreviewPathnames(db).as('live');
+    // Replacement/removal moves a path from previews to the outbox atomically.
+    // Read both in one snapshot, including claimed rows and retries in backoff.
+    const paths = await db
+        .select({ pathname: live.pathname, queued: sql<boolean>`false` })
+        .from(live)
+        .unionAll(
+            db
+                .select({
+                    pathname: gardenPreviewBlobDeletions.pathname,
+                    queued: sql<boolean>`true`,
+                })
+                .from(gardenPreviewBlobDeletions),
+        );
+    const referencedPathnames = new Set<string>();
+    const queuedPathnames = new Set<string>();
+    for (const { pathname, queued } of paths) {
+        (queued ? queuedPathnames : referencedPathnames).add(pathname);
+    }
+    return { referencedPathnames, queuedPathnames };
 }
 
 export type AcquireGardenPreviewCaptureLeaseInput = {
@@ -504,6 +533,29 @@ export async function recordGardenPreviewBlobDeletionFailures({
         }
         return recorded;
     });
+}
+
+export async function claimGardenPreviewBlobScan({
+    now,
+    notUpdatedSince,
+}: {
+    now: Date;
+    notUpdatedSince: Date;
+}) {
+    // Only the first delivery advances updatedAt. Leave the saved page intact.
+    const [claim] = await storage()
+        .insert(gardenPreviewBlobScanStates)
+        .values({ name: GARDEN_PREVIEW_BLOB_SCAN_STATE_NAME, updatedAt: now })
+        .onConflictDoUpdate({
+            target: gardenPreviewBlobScanStates.name,
+            set: { updatedAt: now },
+            setWhere: lt(
+                gardenPreviewBlobScanStates.updatedAt,
+                notUpdatedSince,
+            ),
+        })
+        .returning({ cursor: gardenPreviewBlobScanStates.cursor });
+    return claim ?? null;
 }
 
 export async function getGardenPreviewBlobScanCursor() {
