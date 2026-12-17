@@ -232,11 +232,11 @@ export function SocialPlanCalendar({
                                 >
                                     {day.dayOfMonth}
                                 </span>
-                                {add && (!onSchedule || day.key >= today) && (
+                                {onCreate && !onSchedule && (
                                     <IconButton
                                         size="xs"
                                         title={`${addLabel} – ${label}`}
-                                        onClick={() => add(day.key)}
+                                        onClick={() => onCreate(day.key)}
                                     >
                                         <Add className="size-3.5 text-muted-foreground" />
                                     </IconButton>
@@ -317,6 +317,20 @@ export function SocialPlanCalendar({
                                         </button>
                                     );
                                 })}
+                                {onSchedule && day.key >= today && (
+                                    <button
+                                        type="button"
+                                        className="flex min-h-9 w-full items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground hover:border-primary hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                                        title={`${addLabel} – ${label}`}
+                                        aria-label={`${addLabel} – ${label}`}
+                                        onClick={() => onSchedule(day.key)}
+                                    >
+                                        <Add aria-hidden className="size-4" />
+                                        <span className="hidden @[48rem]/calendar:inline">
+                                            Zakaži
+                                        </span>
+                                    </button>
+                                )}
                             </div>
                             <button
                                 className={cx(
