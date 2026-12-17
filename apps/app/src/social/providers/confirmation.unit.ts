@@ -219,6 +219,90 @@ test('Facebook checks the exact Story, feed publication or video publishing phas
     assert.ok(failure.status === 'failed' && failure.retryable);
 });
 
+test('confirmed Facebook Reels keep Meta links or use the verified video ID when no link is supplied', async () => {
+    const post = receipt('facebook', '124');
+    post.postType = 'reel';
+    const status = {
+        video_status: 'ready',
+        publishing_phase: { publish_status: 'published' },
+    };
+    for (const [link, expected] of [
+        ['/reel/123/', 'https://www.facebook.com/reel/123/'],
+        [
+            '/example/videos/123/',
+            'https://www.facebook.com/example/videos/123/',
+        ],
+        ['https://facebook.com/reel/123', 'https://facebook.com/reel/123'],
+        [
+            '/watch/?v=123&access_token=secret#fragment',
+            'https://www.facebook.com/watch/?v=123',
+        ],
+        [
+            '/example/videos/123/?tracking=secret',
+            'https://www.facebook.com/example/videos/123/',
+        ],
+        [undefined, 'https://www.facebook.com/reel/123/'],
+        ['//example.org/reel/123', 'https://www.facebook.com/reel/123/'],
+        [
+            'https://facebook.com.example.org/reel/123',
+            'https://www.facebook.com/reel/123/',
+        ],
+        [
+            'https://user:pwd@facebook.com/reel/123',
+            'https://www.facebook.com/reel/123/',
+        ],
+        ['/l.php?u=https://example.com', 'https://www.facebook.com/reel/123/'],
+    ]) {
+        const result = await lookup(post, {
+            id: '123',
+            status,
+            permalink_url: link,
+        });
+        assert.ok(result.status === 'published');
+        assert.equal(result.permalink, expected);
+    }
+    assert.deepEqual(
+        await lookup(post, {
+            id: '123',
+            status: { video_status: 'processing' },
+            permalink_url: '/reel/123/',
+        }),
+        { status: 'pending' },
+    );
+    assert.deepEqual(await lookup(post, { id: '999', status }), {
+        status: 'pending',
+    });
+});
+
+test('the progress read can open historical direct Reels without changing their receipt or guessing Buffer links', () => {
+    const post = receipt('facebook', '124', '123');
+    post.status = 'published';
+    post.publishedAt = now;
+    post.postType = 'reel';
+    post.providerMetadata = { submittedAs: 'reel' };
+    assert.equal(
+        socialPostProgress(post).providerPermalink,
+        'https://www.facebook.com/reel/123/',
+    );
+    assert.equal(post.providerPermalink, null);
+    for (const override of [
+        { providerSubmissionId: '123_456' },
+        { providerSubmissionId: null },
+        { providerMetadata: { via: 'buffer', submittedAs: 'reel' } },
+        { providerMetadata: null },
+        { provider: 'instagram' },
+        { postType: 'story' },
+        { postType: 'video' },
+        { status: 'submitted' },
+        { status: 'failed' },
+    ] as const) {
+        assert.equal(
+            socialPostProgress({ ...post, ...override }).providerPermalink,
+            null,
+        );
+    }
+});
+
 test('Instagram and Threads check final media, reject unrelated objects and never expose provider errors', async () => {
     for (const provider of ['instagram', 'threads'] as const) {
         const post = receipt(provider, '1234');
