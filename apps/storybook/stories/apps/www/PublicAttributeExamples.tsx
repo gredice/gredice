@@ -1,5 +1,6 @@
 import { GrowthAttributeCards } from '@apps/www/app/biljke/[alias]/GrowthAttributeCards';
 import { HarvestAttributeCards } from '@apps/www/app/biljke/[alias]/HarvestAttributeCards';
+import { PlantFieldEstimate } from '@apps/www/app/biljke/[alias]/PlantFieldEstimate';
 import { SowingAttributeCards } from '@apps/www/app/biljke/[alias]/SowingAttributeCards';
 import { WateringAttributeCards } from '@apps/www/app/biljke/[alias]/WateringAttributeCards';
 import { BlockAttributeCards } from '@apps/www/app/blokovi/[alias]/BlockAttributeCards';
@@ -56,17 +57,20 @@ export function PublicAttributeExamples({
                     </h3>
                     <PriceAttributeCard
                         icon={<GameCoinsIcon aria-hidden />}
-                        header="Cijena sijanja"
+                        header="Cijena jedne sadnje"
                         currentPrice={2.99}
                         availability={missing ? 'unavailable' : 'available'}
-                        description="Cijena jedne biljke uključuje troškove sjemena, pripreme tla, sjetve i sezonske pogodnosti."
+                        description="U cijenu ulaze sjeme, priprema tla i sjetva."
                         navigateHref="/sjetva"
                         navigateLabel="Više o sjetvi"
                     />
-                    <SowingAttributeCards
-                        attributes={attributes}
-                        plantName="Ljupčac"
-                    />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <PlantFieldEstimate
+                            distance={attributes?.seedingDistance}
+                            plantName="Ljupčac"
+                        />
+                    </div>
+                    <SowingAttributeCards attributes={attributes} />
                     <GrowthAttributeCards attributes={attributes} />
                     <WateringAttributeCards attributes={attributes} />
                     <HarvestAttributeCards
