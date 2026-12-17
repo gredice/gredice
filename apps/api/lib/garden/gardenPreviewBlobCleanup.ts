@@ -17,16 +17,19 @@ export function getNextGardenPreviewBlobScanCursor({
 export function selectOrphanedGardenPreviewBlobUrls({
     blobs,
     orphanCutoff,
+    queuedPathnames,
     referencedPathnames,
 }: {
     blobs: GardenPreviewBlobCandidate[];
     orphanCutoff: number;
+    queuedPathnames: ReadonlySet<string>;
     referencedPathnames: ReadonlySet<string>;
 }) {
     return blobs
         .filter(
             (blob) =>
                 blob.uploadedAt.getTime() <= orphanCutoff &&
+                !queuedPathnames.has(blob.pathname) &&
                 !referencedPathnames.has(blob.pathname),
         )
         .map((blob) => blob.url);

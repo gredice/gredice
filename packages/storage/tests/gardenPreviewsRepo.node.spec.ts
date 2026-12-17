@@ -5,6 +5,7 @@ import {
     acquireGardenPreviewCaptureLease,
     claimGardenPreviewBlobDeletion,
     claimGardenPreviewBlobDeletions,
+    claimGardenPreviewBlobScan,
     completeGardenPreviewBlobDeletions,
     createAccount,
     deleteGarden,
@@ -12,6 +13,7 @@ import {
     getGardenDeletionTargetForUpdate,
     getGardenPreview,
     getGardenPreviewBlobScanCursor,
+    getGardenPreviewBlobScanExclusions,
     listGardenPreviewBlobDeletions,
     listGardenPreviewPathnames,
     queueGardenPreviewBlobDeletion,
@@ -167,6 +169,9 @@ test('preview replacement and removal enqueue Blob deletion transactionally', as
         }),
     );
     assert.equal(second.status, 'accepted');
+    const beforeClaim = await getGardenPreviewBlobScanExclusions();
+    assert.ok(beforeClaim.referencedPathnames.has(secondPathname));
+    assert.ok(beforeClaim.queuedPathnames.has(firstPathname));
     const afterReplacement = await listGardenPreviewBlobDeletions({
         now: new Date('2100-07-11T12:02:00.000Z'),
     });
@@ -372,6 +377,9 @@ test('Blob deletion claims complete successes and reschedule failures safely', a
         pathname: firstPathname,
     });
     assert.equal(targeted?.pathname, firstPathname);
+    const duringClaim = await getGardenPreviewBlobScanExclusions();
+    assert.ok(duringClaim.queuedPathnames.has(firstPathname));
+    assert.ok(duringClaim.queuedPathnames.has(secondPathname));
     assert.equal(
         await completeGardenPreviewBlobDeletions({
             claimId: 'wrong-claim',
@@ -401,6 +409,8 @@ test('Blob deletion claims complete successes and reschedule failures safely', a
     );
 
     const batchClaimId = randomUUID();
+    const duringBackoff = await getGardenPreviewBlobScanExclusions();
+    assert.ok(duringBackoff.queuedPathnames.has(firstPathname));
     const claimed = await claimGardenPreviewBlobDeletions({
         claimId: batchClaimId,
         expiresAt: new Date('2100-07-11T13:06:00.000Z'),
@@ -425,6 +435,9 @@ test('Blob deletion claims complete successes and reschedule failures safely', a
         }),
         2,
     );
+    const afterCompletion = await getGardenPreviewBlobScanExclusions();
+    assert.ok(!afterCompletion.queuedPathnames.has(firstPathname));
+    assert.ok(!afterCompletion.queuedPathnames.has(secondPathname));
 });
 
 test('garden preview Blob scan cursor survives each scan page', async () => {
@@ -432,4 +445,33 @@ test('garden preview Blob scan cursor survives each scan page', async () => {
     assert.equal(await getGardenPreviewBlobScanCursor(), 'next-page-token');
     await setGardenPreviewBlobScanCursor(null);
     assert.equal(await getGardenPreviewBlobScanCursor(), null);
+});
+
+test('only one delivery claims the saved Blob cursor per schedule occurrence', async () => {
+    await setGardenPreviewBlobScanCursor('saved-page');
+    const notUpdatedSince = new Date('2100-07-11T03:00:00Z');
+    const claims = await Promise.all(
+        [5, 23].map((seconds) =>
+            claimGardenPreviewBlobScan({
+                now: new Date(notUpdatedSince.getTime() + seconds * 1000),
+                notUpdatedSince,
+            }),
+        ),
+    );
+    assert.deepEqual(claims.filter(Boolean), [{ cursor: 'saved-page' }]);
+    assert.equal(
+        await claimGardenPreviewBlobScan({
+            now: new Date('2100-07-11T03:02:00Z'),
+            notUpdatedSince,
+        }),
+        null,
+    );
+    assert.deepEqual(
+        await claimGardenPreviewBlobScan({
+            now: new Date('2100-07-12T03:00:11Z'),
+            notUpdatedSince: new Date('2100-07-12T03:00:00Z'),
+        }),
+        { cursor: 'saved-page' },
+    );
+    await setGardenPreviewBlobScanCursor(null);
 });

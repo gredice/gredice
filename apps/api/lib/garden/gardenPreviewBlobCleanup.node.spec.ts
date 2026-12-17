@@ -47,6 +47,7 @@ test('selectOrphanedGardenPreviewBlobUrls keeps referenced and recent blobs', ()
                 },
             ],
             orphanCutoff: now - 24 * 60 * 60 * 1000,
+            queuedPathnames: new Set(),
             referencedPathnames: new Set([referencedPathname]),
         }),
         ['https://blob.test/orphaned.webp'],

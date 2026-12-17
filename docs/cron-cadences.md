@@ -64,6 +64,7 @@ appropriate; a deployment's READY state alone does not prove worker success.
 | Outlet lifecycle cleanup | Hourly, minute 0 | Read-time offer expiry and hold availability remain authoritative; active checkout reservations stay protected. |
 | Stripe checkout orphan recovery | Every five minutes, Redis gate | Created/bound attempt events publish hints. Outstanding attempts retain five-minute discovery/recovery; empty polling avoids PostgreSQL after hourly recovery. Maintenance always forces the existing aggregate drain preflight. |
 | Preview Blob deletion outbox | Daily at 03:00 UTC | Immediate unpublish/delete attempts remain in the garden mutation routes. Failed attempts remain durable for daily recovery. |
+| Garden preview orphan scan | Daily at 03:00 UTC | Shares the maintenance window. Only the scan lists `garden-previews/` and advances its saved cursor. |
 
 Hourly push, delivery-ready and social workers process up to twelve of their
 previous five-minute batches per invocation (up to 1,200 push attempts, 2,400
@@ -86,6 +87,25 @@ durable. A read-only production query at 2026-10-02 02:53 UTC found zero pending
 due or previously failed rows. Completed rows are deleted, so this snapshot
 does not establish historical creation throughput; compare subsequent daily
 claimed/deleted counts and capacity warnings before treating capacity as proven.
+
+### Garden preview cleanup
+
+`garden-preview-blobs` and `garden-preview-blob-deletions` have independent
+one-minute jitter and can start in either order. The orphan scan reads public
+references and all deletion outbox paths in one PostgreSQL statement. A preview
+replaced or removed during this read is protected on either side of the
+transaction. The scan skips queued paths even during a claim or retry backoff.
+Only the outbox worker and immediate deletion attempts manage those claims.
+
+After authorization, the scan atomically claims its existing cursor row using
+the [scheduled time](https://vercel.com/docs/schedules/handling-runs#request-headers)
+(`ce-vssscheduledat`, before jitter). Duplicate deliveries skip the listing.
+Calls without schedule metadata use the 40-second work window since the last
+cursor update. The scan keeps the 24-hour minimum age, 500-item pages, 5,000-blob
+limit and 100-URL delete batches. It saves progress after each page and clears
+the cursor at the end or on a failed listing with a cursor. The next daily run
+resumes from that state. Verify both active schedules and their execution
+history with the read-only commands above, without triggering a cleanup.
 
 ## Prompt work and idle recovery
 
