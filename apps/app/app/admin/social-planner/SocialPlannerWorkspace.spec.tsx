@@ -98,39 +98,55 @@ test('calendar, agenda, board and searchable list work on desktop and phone', as
     ).toBeLessThanOrEqual(360);
 });
 
-test('empty months offer the nearest dated plans matching the search', async ({
+test('empty months keep the Croatian month controls and return to today without suggesting another month', async ({
     mount,
     page,
 }) => {
-    await mount(
-        <SocialPlannerWorkspace
-            {...props}
-            today="2026-01-15"
-            items={[
-                ...props.items,
-                {
-                    ...sample,
-                    id: 'previous',
-                    title: 'Kupus',
-                    fields: { plannedDate: '2025-12-01' },
-                },
-            ]}
-        />,
-    );
-    const shortcut = page.getByRole('button', { name: /Prikaži planove za/ });
+    await mount(<SocialPlannerWorkspace {...props} today="2026-12-17" />);
+    const month = page.getByRole('combobox', { name: 'Mjesec' });
+    const year = page.getByRole('combobox', { name: 'Godina' });
     await expect(page.getByText('U mjesecu 0')).toBeVisible();
-    await expect(shortcut).toContainText('prosinac 2025');
-    await page.getByRole('searchbox').fill('bez datuma');
-    await expect(shortcut).toHaveCount(0);
-    await page.getByRole('searchbox').fill('cili');
-    await expect(shortcut).toContainText('ožujak 2026');
-    await expect(page.getByLabel('Mjesec', { exact: true })).toHaveValue(
-        '2026-01',
-    );
-    await shortcut.click();
+    await expect(
+        page.getByRole('button', { name: /Prikaži planove za/ }),
+    ).toHaveCount(0);
+    await expect(month.locator('option:checked')).toHaveText('prosinac');
+    await page.getByRole('button', { name: 'Sljedeći mjesec' }).click();
+    await expect(month.locator('option:checked')).toHaveText('siječanj');
+    await expect(year).toHaveValue('2027');
+    await year.selectOption('2026');
+    await month.selectOption('2026-03');
     await expect(page.getByText('U mjesecu 1')).toBeVisible();
     await expect(page.getByRole('button', { name: /Čili/ })).toBeVisible();
-    await expect(shortcut).toHaveCount(0);
+    await page.getByRole('button', { name: 'Danas', exact: true }).click();
+    await expect(month).toHaveValue('2026-12');
+});
+
+test('the compact toolbar labels its icons and opens phone filters', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await mount(<SocialPlannerWorkspace {...props} />);
+    await expect(page.getByText(/^Ukupno /)).toHaveCount(0);
+    await expect(page.getByText(/Promjena statusa ili datuma/)).toHaveCount(0);
+    await expect(
+        page.getByRole('heading', { name: 'Planer objava' }),
+    ).toHaveClass('sr-only');
+    for (const name of ['Raspored', 'Popis', 'Ploča']) {
+        await expect(
+            page.getByRole('tab', { name }).locator('svg'),
+        ).toBeVisible();
+    }
+    const filters = page.getByRole('button', { name: 'Filtri', exact: true });
+    await expect(filters).toHaveText('');
+    await expect(filters.locator('svg')).toBeVisible();
+    await filters.click();
+    const sheet = page.getByRole('dialog', { name: 'Filtri' });
+    await sheet.getByRole('button', { name: 'Prikaži', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
 });
 
 test('editing channels and media changes the versioned plan without a handoff', async ({
@@ -293,7 +309,10 @@ test('format badges, filters and handoff preserve imported Story plans and conte
     await page.getByRole('button', { name: 'Filtri', exact: true }).click();
     await page.getByRole('combobox', { name: 'Format', exact: true }).click();
     await page.getByRole('option', { name: 'Story' }).click();
-    await expect(page.getByText('Ukupno 1')).toBeVisible();
+    await expect(page.getByRole('listitem')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Filtri · 1' })).toHaveText(
+        '',
+    );
     await page.getByRole('tab', { name: 'Ploča' }).click();
     await expect(
         plan('Ploča').getByText('Story', { exact: true }),
@@ -717,7 +736,6 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
         />,
     );
     await expect(page.getByText('U mjesecu 3')).toBeVisible();
-    await expect(page.getByText('Ukupno 4')).toBeVisible();
     const sent = page.getByRole('link', { name: /Instagram.*Jutarnja berba/ });
     await expect(sent).toHaveAttribute(
         'href',
@@ -736,6 +754,7 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
     await expect(sent).toBeVisible();
     await expect(sent).toContainText('19:41');
     await page.getByRole('tab', { name: 'Popis' }).click();
+    await expect(page.getByRole('listitem')).toHaveCount(4);
     await page.getByRole('searchbox').fill('berba');
     await expect(page.getByRole('listitem')).toHaveCount(3);
     const row = page

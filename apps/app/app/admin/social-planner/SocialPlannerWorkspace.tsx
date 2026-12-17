@@ -7,7 +7,7 @@ import type {
 } from '@gredice/storage/knowledge';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
-import { Add } from '@gredice/ui/icons';
+import { Add, CalendarDays, LayoutGrid, LayoutList } from '@gredice/ui/icons';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@gredice/ui/Tabs';
 import { lazy, Suspense, useState } from 'react';
 import { NoDataPlaceholder } from '../../../components/shared/placeholders/NoDataPlaceholder';
@@ -262,17 +262,9 @@ export function SocialPlannerWorkspace({
     return (
         <div className="ph-no-capture @container/planner min-w-0 space-y-3">
             {!embedded && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h1 className="text-xl font-semibold">
-                        Planer objava
-                        {scoped && (
-                            <span className="text-sm font-normal text-muted-foreground">
-                                {' '}
-                                · {sections[0]?.name}
-                            </span>
-                        )}
-                    </h1>
-                </div>
+                <h1 className={scoped ? 'text-xl font-semibold' : 'sr-only'}>
+                    {scoped ? sections[0]?.name : 'Planer objava'}
+                </h1>
             )}
             {plannerViews && <PlannerViewControls state={plannerView} />}
             <Tabs value={view} onValueChange={(next) => update({ view: next })}>
@@ -324,7 +316,7 @@ export function SocialPlannerWorkspace({
                     ].filter((group) => group.options.length > 0)}
                     filters={filters}
                     onFilters={(next) => update({ filters: next })}
-                    count={`Ukupno ${matches.length}`}
+                    filterIconOnly
                     actions={
                         <>
                             {scoped && (
@@ -361,8 +353,12 @@ export function SocialPlannerWorkspace({
                         </>
                     }
                 >
-                    <TabsList aria-label="Prikaz plana">
+                    <TabsList
+                        aria-label="Prikaz plana"
+                        className="@max-xs/planner:[&>button]:px-1.5"
+                    >
                         <TabsTrigger value="calendar">
+                            <CalendarDays aria-hidden className="size-4" />
                             <span className="@2xl/planner:hidden">
                                 Raspored
                             </span>
@@ -370,15 +366,21 @@ export function SocialPlannerWorkspace({
                                 Kalendar
                             </span>
                         </TabsTrigger>
-                        <TabsTrigger value="list">Popis</TabsTrigger>
-                        <TabsTrigger value="board">Ploča</TabsTrigger>
+                        <TabsTrigger value="list">
+                            <LayoutList aria-hidden className="size-4" />
+                            Popis
+                        </TabsTrigger>
+                        <TabsTrigger value="board">
+                            <LayoutGrid aria-hidden className="size-4" />
+                            Ploča
+                        </TabsTrigger>
                     </TabsList>
                 </PlannerToolbar>
-                <p className="mt-1 text-xs text-muted-foreground">
-                    {publishing
-                        ? 'Termini su prikazani po zagrebačkom vremenu. Ideje i skice dodaj na ploči.'
-                        : 'Promjena statusa ili datuma ne pokreće slanje objave.'}
-                </p>
+                {publishing && publishing.posts.length > 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        Termini su prikazani po zagrebačkom vremenu.
+                    </p>
+                )}
                 {drag.pending ? (
                     <p role="status" className="text-sm">
                         Spremanje plana…

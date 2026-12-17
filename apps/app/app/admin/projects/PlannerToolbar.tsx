@@ -1,4 +1,5 @@
 import { Button } from '@gredice/ui/Button';
+import { IconButton } from '@gredice/ui/IconButton';
 import { Input } from '@gredice/ui/Input';
 import { Close, Filter, Search } from '@gredice/ui/icons';
 import { Modal } from '@gredice/ui/Modal';
@@ -19,6 +20,7 @@ export function PlannerToolbar({
     groups,
     onFilters,
     count,
+    filterIconOnly,
     children,
     actions,
 }: {
@@ -28,7 +30,8 @@ export function PlannerToolbar({
     filters: Record<string, string>;
     groups: FilterGroup[];
     onFilters: (filters: Record<string, string>) => void;
-    count: string;
+    count?: string;
+    filterIconOnly?: boolean;
     children: ReactNode;
     actions?: ReactNode;
 }) {
@@ -50,6 +53,7 @@ export function PlannerToolbar({
             ))}
         </div>
     );
+    const FilterButton = filterIconOnly ? IconButton : Button;
     const filterLabel = active.length ? `Filtri · ${active.length}` : 'Filtri';
     function clear() {
         onQuery('');
@@ -59,12 +63,14 @@ export function PlannerToolbar({
         <div className="space-y-2 bg-background">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {children}
-                <span
-                    className="text-xs tabular-nums text-muted-foreground"
-                    aria-live="polite"
-                >
-                    {count}
-                </span>
+                {count && (
+                    <span
+                        className="text-xs tabular-nums text-muted-foreground"
+                        aria-live="polite"
+                    >
+                        {count}
+                    </span>
+                )}
                 <div className="flex flex-1 items-center gap-1 basis-52">
                     <div className="ml-auto min-w-0 flex-1 max-w-64">
                         <Input
@@ -80,28 +86,32 @@ export function PlannerToolbar({
                             }
                         />
                     </div>
-                    <Button
+                    <FilterButton
                         type="button"
+                        aria-label={filterLabel}
+                        title={filterIconOnly ? filterLabel : undefined}
                         className="hidden md:inline-flex"
                         size="sm"
                         variant={expanded ? 'soft' : 'outlined'}
                         aria-expanded={expanded}
                         onClick={() => setExpanded(!expanded)}
-                        startDecorator={<Filter className="size-4" />}
                     >
-                        {filterLabel}
-                    </Button>
-                    <Button
+                        <Filter aria-hidden className="size-4" />
+                        {!filterIconOnly && filterLabel}
+                    </FilterButton>
+                    <FilterButton
                         type="button"
+                        aria-label={filterLabel}
+                        title={filterIconOnly ? filterLabel : undefined}
                         className="md:hidden"
                         size="lg"
                         variant="outlined"
                         aria-haspopup="dialog"
                         onClick={() => setSheet(true)}
-                        startDecorator={<Filter className="size-4" />}
                     >
-                        {filterLabel}
-                    </Button>
+                        <Filter aria-hidden className="size-4" />
+                        {!filterIconOnly && filterLabel}
+                    </FilterButton>
                 </div>
                 {actions}
             </div>
@@ -144,7 +154,7 @@ export function PlannerToolbar({
                             Očisti filtre
                         </Button>
                         <Button onClick={() => setSheet(false)}>
-                            Prikaži · {count}
+                            Prikaži{count && ` · ${count}`}
                         </Button>
                     </div>
                 </div>
