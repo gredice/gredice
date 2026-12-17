@@ -7,6 +7,7 @@ import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import { publishingFormatLabels } from '../../../src/social/publishingFormats';
 import type { BoardActions } from '../projects/useBoardActions';
+import { PublishingProviderIcon } from '../social-publishing/PublishingProviderIcon';
 import { SocialPlanFormat } from './SocialPlanFormat';
 import { SocialPlannerPostLink } from './SocialPlannerPostLink';
 import { SocialPlanRow } from './SocialPlanRow';
@@ -18,6 +19,7 @@ import {
     plannerDate,
     plannerDateLabel,
     plannerStatus,
+    planProviders,
 } from './socialPlannerModel';
 
 type CalendarProps = {
@@ -255,14 +257,20 @@ export function SocialPlanCalendar({
                                     }
                                     const stage = plannerStatus(item);
                                     const format = planFormat(item.fields);
+                                    const channels = planChannels(
+                                        item.fields.channels,
+                                    );
+                                    const details = [
+                                        channels.join(', '),
+                                        item.fields.owner,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ');
                                     const description = [
                                         entry.label,
                                         publishingFormatLabels[format],
                                         stage.label,
-                                        planChannels(item.fields.channels).join(
-                                            ', ',
-                                        ),
-                                        item.fields.owner,
+                                        details,
                                     ]
                                         .filter(Boolean)
                                         .join(' · ');
@@ -276,7 +284,6 @@ export function SocialPlanCalendar({
                                                 eventColor[stage.color],
                                             )}
                                             title={description}
-                                            aria-label={description}
                                             onClick={() => onOpen(item)}
                                         >
                                             <span className="line-clamp-2 [overflow-wrap:anywhere] font-medium">
@@ -289,6 +296,23 @@ export function SocialPlanCalendar({
                                                 <span className="truncate">
                                                     {stage.label}
                                                 </span>
+                                                {planProviders(channels).map(
+                                                    ({ name, label }) => (
+                                                        <span
+                                                            key={name}
+                                                            title={label}
+                                                            className="inline-flex"
+                                                        >
+                                                            <PublishingProviderIcon
+                                                                provider={name}
+                                                                className="size-4"
+                                                            />
+                                                        </span>
+                                                    ),
+                                                )}
+                                            </span>
+                                            <span className="sr-only">
+                                                {details}
                                             </span>
                                         </button>
                                     );
