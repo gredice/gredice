@@ -450,6 +450,92 @@ test('groups sections into three columns, reopens and unwraps them without losin
     expect(edits.at(-1)).toMatch(/Razvoj[\s\S]*Partneri i klijenti\s+# Kraj/);
 });
 
+test('adjacent quotes and column layouts reopen as separate, editable blocks', async ({
+    mount,
+    page,
+}) => {
+    const second = '> :::columns\n>\n> **Drugi**\n>\n> :::column\n>\n> Treći';
+    const source = [
+        '> Uvod',
+        '## Ideja',
+        '## Razvoj',
+        '[Veza](/knowledge/5)',
+        second,
+        '> Kraj',
+    ].join('\n\n');
+    const expected = [
+        '> Uvod',
+        '> :::columns\n>\n> ## Ideja\n>\n> :::column\n>\n> ## Razvoj\n>\n> [Veza](/knowledge/5)',
+        second,
+        '> Kraj',
+    ].join('\n\n');
+    let saved = '';
+    let fallback = false;
+    const props = {
+        ...shared,
+        onChange: (next: string) => {
+            saved = next;
+        },
+        onParseError: () => {
+            fallback = true;
+        },
+    };
+    const component = await mount(
+        <KnowledgeRichEditor {...props} value={source} />,
+    );
+    await component.getByRole('heading', { name: 'Ideja' }).hover();
+    await component.getByRole('button', { name: 'Radnje bloka' }).click();
+    await page.getByRole('button', { name: 'Grupiraj u 2 stupca' }).click();
+    // A blank line separates these blocks. Any inserted HTML comment would
+    // cause the next mount to switch the document to source mode.
+    await expect.poll(() => saved).toBe(expected);
+    await component.unmount();
+    const reopened = await mount(
+        <KnowledgeRichEditor {...props} value={saved} />,
+    );
+    const editor = reopened.getByLabel('Sadržaj stranice');
+    const rows = editor.locator('[data-knowledge-columns]');
+    await expect(rows).toHaveCount(2);
+    await expect(editor.locator('blockquote')).toHaveText(['Uvod', 'Kraj']);
+    await expect(rows.first().getByRole('link')).toHaveAttribute(
+        'href',
+        '/knowledge/5',
+    );
+    await expect(rows.last().locator('strong')).toHaveText('Drugi');
+    await rows.last().getByText('Treći').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' stupac');
+    await expect
+        .poll(() => saved)
+        .toBe(expected.replace('Treći', 'Treći stupac'));
+    expect(fallback).toBe(false);
+});
+
+test('a source comment between a quote and a column layout stays intact', async ({
+    mount,
+    page,
+}) => {
+    let fallback = false;
+    const edits: string[] = [];
+    await mount(
+        <KnowledgeRichEditor
+            {...shared}
+            value={
+                '> Uvod\n\n<!-- Napomena -->\n\n> :::columns\n>\n> Ideja\n>\n> :::column\n>\n> Razvoj'
+            }
+            onChange={(next) => {
+                edits.push(next);
+            }}
+            onParseError={() => {
+                fallback = true;
+            }}
+        />,
+    );
+    await expect.poll(() => fallback).toBe(true);
+    await expect(page.getByLabel('Sadržaj stranice')).toHaveCount(0);
+    expect(edits).toEqual([]);
+});
+
 test('slash columns support keyboard editing, empty cells and narrow layouts', async ({
     mount,
     page,
