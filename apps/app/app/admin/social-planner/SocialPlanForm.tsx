@@ -16,6 +16,7 @@ import { supportsStories } from '../../../src/social/publishingFormats';
 import { PublishingFormatPicker } from '../social-publishing/PublishingFormatPicker';
 import { SocialPlanMedia } from './SocialPlanMedia';
 import {
+    channelLabel,
     planChannels,
     planFormat,
     plannerStatuses,
@@ -54,7 +55,7 @@ export function SocialPlanForm({
     const [uploading, setUploading] = useState(false);
     const [confirm, setConfirm] = useState<'discard' | 'trash' | null>(null);
     const { fields } = draft;
-    const selected = fields.channels ?? [];
+    const selected = [...new Set(fields.channels?.map(channelLabel))];
     const media = fields.media ?? [];
     const canEdit = Boolean(
         sections.find((s) => s.id === draft.sectionId)?.canEdit,

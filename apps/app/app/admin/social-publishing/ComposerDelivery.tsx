@@ -13,6 +13,7 @@ const intents = [
 
 export function ComposerDelivery({
     intent,
+    initialScheduledAt,
     onIntentChange,
     onClose,
     count,
@@ -21,6 +22,7 @@ export function ComposerDelivery({
     blocked,
 }: {
     intent: SubmissionIntent;
+    initialScheduledAt?: string;
     onIntentChange: (intent: SubmissionIntent) => void;
     onClose: () => void;
     count: number;
@@ -38,6 +40,7 @@ export function ComposerDelivery({
                 <Input
                     label="Zakazano vrijeme (lokalno)"
                     name="scheduledAt"
+                    defaultValue={initialScheduledAt}
                     type="datetime-local"
                     fullWidth
                     required={intent === 'schedule'}

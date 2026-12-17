@@ -49,9 +49,10 @@ type ComposerProps = {
     handoff?: ReturnType<typeof planHandoff>;
     copy?: PublishingPost;
     initialIntent: SubmissionIntent;
-    initialFormat?: PostPlacement;
+    initialFormat?: PublishingFormat;
+    initialScheduledAt?: string;
     publishAction: typeof publishSocialPostAction;
-    onClose: (result?: PublishSocialPostState) => void;
+    onClose: (result?: PublishSocialPostState, scheduledAt?: string) => void;
 };
 
 export function SocialPublishingComposer({
@@ -61,6 +62,7 @@ export function SocialPublishingComposer({
     copy,
     initialIntent,
     initialFormat,
+    initialScheduledAt,
     publishAction,
     onClose,
 }: ComposerProps) {
@@ -241,9 +243,12 @@ export function SocialPublishingComposer({
         setPreview(false);
     }
 
-    function handleResult(result: PublishSocialPostState) {
+    function handleResult(
+        result: PublishSocialPostState,
+        scheduledAt?: string,
+    ) {
         if (result.ok) {
-            onClose(result);
+            onClose(result, scheduledAt);
             return;
         }
         showIssue(result.message, result.targetId);
@@ -333,8 +338,9 @@ export function SocialPublishingComposer({
         data.set('mediaUrls', feeds.length ? mediaText : '');
         data.set('title', feeds.length ? title : '');
         data.set('url', feeds.length ? url : '');
+        let scheduled: string | null = null;
         if (intent === 'schedule') {
-            const scheduled = futureSchedule(
+            scheduled = futureSchedule(
                 String(new FormData(event.currentTarget).get('scheduledAt')),
             );
             if (!scheduled) return showIssue('Odaberi vrijeme u budućnosti.');
@@ -373,7 +379,10 @@ export function SocialPublishingComposer({
                 setProcessing(false);
             }
             try {
-                handleResult(await publishAction(null, data));
+                handleResult(
+                    await publishAction(null, data),
+                    scheduled ?? undefined,
+                );
             } catch {
                 setBlocked(true);
                 setError(
@@ -745,6 +754,7 @@ export function SocialPublishingComposer({
                     </p>
                 )}
                 <ComposerDelivery
+                    initialScheduledAt={initialScheduledAt}
                     intent={intent}
                     onIntentChange={setIntent}
                     count={placements.length}

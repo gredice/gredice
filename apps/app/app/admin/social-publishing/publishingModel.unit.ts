@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SelectSocialPost } from '@gredice/storage';
 import {
+    filterPlans,
+    plannerPosts,
+    plannerStatus,
+} from '../social-planner/socialPlannerModel';
+import {
     copiedMedia,
     initialChannels,
     manualChannel,
@@ -105,6 +110,83 @@ test('queue includes older posts and shows upcoming times in order before pagina
         page.posts.map((post) => post.id),
         [23],
     );
+    const linked = publishingFeed([account], posts, { view: 'all', post: '2' });
+    assert.equal(linked.page, 2);
+    assert.ok(linked.posts.some((post) => post.id === 2));
+    assert.equal(plannerPosts(posts).length, 23);
+});
+
+test('planner shows actual Zagreb delivery dates, including submissions without a permalink', () => {
+    const publishedAt = new Date('2026-12-16T23:10:00Z');
+    const posts = plannerPosts([
+        {
+            ...queued,
+            id: 1,
+            status: 'published',
+            publishedAt,
+            submittedAt: start,
+            scheduledAt: later,
+        },
+        {
+            ...queued,
+            id: 2,
+            status: 'submitted',
+            provider: 'instagram',
+            postType: 'story',
+            body: null,
+            submittedAt: publishedAt,
+        },
+        { ...queued, id: 3, status: 'scheduled', scheduledAt: later },
+        { ...queued, id: 4 },
+        { ...queued, id: 5, status: 'failed' },
+        { ...queued, id: 6, status: 'canceled' },
+        { ...queued, id: 7, status: 'created' },
+    ]);
+    assert.deepEqual(
+        posts.map((post) => [
+            post.id,
+            post.fields.plannedDate,
+            plannerStatus(post).label,
+        ]),
+        [
+            ['post-1', '2026-12-17', 'Objavljeno'],
+            ['post-2', '2026-12-17', 'Čeka potvrdu'],
+            ['post-3', '2026-03-21', 'Zakazano'],
+            ['post-4', '2026-03-20', 'U redu'],
+        ],
+    );
+    assert.equal(posts[0].time, '00:10');
+    assert.equal(posts[0].title, 'Berba');
+    assert.equal(posts[1].title, 'gredice');
+    assert.ok(!JSON.stringify(posts).includes('private'));
+    const filters = {
+        query: '',
+        channel: '',
+        owner: '',
+        sectionId: '',
+        status: '',
+    };
+    assert.deepEqual(
+        filterPlans(posts, {
+            ...filters,
+            channel: 'Instagram',
+            format: 'story',
+        }),
+        [posts[1]],
+    );
+    assert.deepEqual(
+        filterPlans(posts, {
+            ...filters,
+            query: 'tiktok berba',
+            status: 'published',
+        }),
+        [posts[0]],
+    );
+    assert.deepEqual(
+        filterPlans(posts, { ...filters, sectionId: 'private' }),
+        [],
+    );
+    assert.deepEqual(filterPlans(posts, { ...filters, owner: 'Ana' }), []);
 });
 
 test('sent mixes submitted and published by actual delivery time, keeping failures separate', () => {
@@ -241,6 +323,7 @@ test('legacy Facebook page videos are feed posts even when requested as Stories'
     }).posts;
     assert.equal(post.postType, 'video');
     assert.equal(post.storyExpiresAt, null);
+    assert.equal(plannerPosts(posts)[0].fields.publishingFormat, 'feed');
     assert.equal(
         publishingFeed([], posts, { view: 'all', kind: 'story' }).posts.length,
         0,

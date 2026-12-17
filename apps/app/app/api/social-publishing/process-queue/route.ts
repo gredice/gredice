@@ -1,6 +1,5 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
-import { KnownPages } from '../../../../src/KnownPages';
+import { revalidateSocialPublishing } from '../../../../lib/revalidation/socialPublishing';
 import { processReadySocialPosts } from '../../../../src/social/socialPublishingQueue';
 
 const SOCIAL_QUEUE_BATCH_LIMIT = 20;
@@ -34,7 +33,7 @@ async function processQueueRequest(request: Request) {
     const result = await processReadySocialPosts({
         limit: SOCIAL_QUEUE_BATCH_LIMIT,
     });
-    if (result.processed > 0) revalidatePath(KnownPages.SocialPublishing);
+    if (result.processed > 0) revalidateSocialPublishing();
 
     return NextResponse.json({
         ok: result.failed === 0,

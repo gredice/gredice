@@ -15,6 +15,8 @@ type Lane = {
     label: string;
     color: ChipProps['color'];
     items: KnowledgeItem[];
+    count?: number;
+    readOnly?: boolean;
     content: ReactNode;
 };
 
@@ -64,7 +66,8 @@ export function BoardLanes({
                         >
                             {lanes.map((lane) => (
                                 <option key={lane.value} value={lane.value}>
-                                    {lane.label} · {lane.items.length}
+                                    {lane.label} ·{' '}
+                                    {lane.count ?? lane.items.length}
                                 </option>
                             ))}
                         </select>
@@ -88,6 +91,7 @@ export function BoardLanes({
                 }}
             >
                 {lanes.map((lane) => {
+                    const canCreate = !lane.readOnly && destinations.length > 0;
                     const hidden =
                         lanes.length > 1 && collapsed.includes(lane.value);
                     const label = `${noun} – ${lane.label}`;
@@ -101,11 +105,12 @@ export function BoardLanes({
                                     ? '@xl/lanes:basis-12'
                                     : '@xl/lanes:grow @xl/lanes:basis-56',
                             )}
-                            {...actions.target(
-                                'status',
-                                lane.value,
-                                lane.items,
-                            )}
+                            {...(!lane.readOnly &&
+                                actions.target(
+                                    'status',
+                                    lane.value,
+                                    lane.items,
+                                ))}
                         >
                             <div
                                 className={cx(
@@ -123,10 +128,11 @@ export function BoardLanes({
                                     )}
                                 >
                                     <Chip variant="soft" color={lane.color}>
-                                        {lane.label} · {lane.items.length}
+                                        {lane.label} ·{' '}
+                                        {lane.count ?? lane.items.length}
                                     </Chip>
                                 </h2>
-                                {!hidden && destinations.length > 0 && (
+                                {!hidden && canCreate && (
                                     <IconButton
                                         size="xs"
                                         className="max-md:size-11"
@@ -166,7 +172,7 @@ export function BoardLanes({
                                 )}
                             </div>
                             <div hidden={hidden}>
-                                {destinations.length > 0 && (
+                                {canCreate && (
                                     <BoardQuickEntry
                                         key={destinations
                                             .map((s) => s.id)

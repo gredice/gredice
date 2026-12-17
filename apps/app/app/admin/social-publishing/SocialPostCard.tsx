@@ -1,7 +1,7 @@
 import { isAbsoluteUrl, validateHostedImageUrl } from '@gredice/js/urls';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
-import { Chip, type ColorPaletteProp } from '@gredice/ui/Chip';
+import { Chip } from '@gredice/ui/Chip';
 import { Copy, ExternalLink, Paperclip, Play } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
@@ -13,23 +13,13 @@ import type { changeSocialPostScheduleAction } from '../../(actions)/socialPubli
 import { SocialPlanFormat } from '../social-planner/SocialPlanFormat';
 import { PublishingAvatar } from './PublishingAvatar';
 import { PublishingProviderIcon } from './PublishingProviderIcon';
-import type { PublishingAccount, PublishingPost } from './publishingModel';
+import {
+    type PublishingAccount,
+    type PublishingPost,
+    postStatuses,
+} from './publishingModel';
 import { SocialPostScheduleMenu } from './SocialPostScheduleMenu';
 import { SocialStoryExpiry } from './SocialStoryExpiry';
-
-const postStatuses = {
-    created: { label: 'Kreirano', color: 'neutral' },
-    queued: { label: 'U redu', color: 'warning' },
-    scheduled: { label: 'Zakazano', color: 'info' },
-    submitting: { label: 'Slanje', color: 'warning' },
-    submitted: { label: 'Čeka potvrdu', color: 'info' },
-    published: { label: 'Objavljeno', color: 'success' },
-    failed: { label: 'Neuspjelo', color: 'error' },
-    canceled: { label: 'Otkazano', color: 'neutral' },
-} satisfies Record<
-    PublishingPost['status'],
-    { label: string; color: ColorPaletteProp }
->;
 
 function mediaLink(item: unknown) {
     if (

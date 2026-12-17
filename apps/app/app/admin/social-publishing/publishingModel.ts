@@ -1,4 +1,5 @@
 import type { SelectSocialAccount, SelectSocialPost } from '@gredice/storage';
+import type { ColorPaletteProp } from '@gredice/ui/Chip';
 import { KnownPages } from '../../../src/KnownPages';
 import type { PostPlacement } from '../../../src/social/publishingFormats';
 
@@ -7,6 +8,7 @@ export type PublishingQuery = {
     view?: string | string[];
     kind?: string | string[];
     page?: string | string[];
+    post?: string | string[];
 };
 
 export function publishingAccount({
@@ -33,7 +35,7 @@ export function publishingAccount({
 
 export type PublishingAccount = ReturnType<typeof publishingAccount>;
 
-function effectivePostType(post: SelectSocialPost) {
+export function effectivePostType(post: SelectSocialPost) {
     // Older direct Facebook requests for a Story were published as page videos.
     const metadata = post.providerMetadata;
     if (
@@ -77,6 +79,20 @@ function publishingPost(post: SelectSocialPost) {
 
 export type PublishingPost = ReturnType<typeof publishingPost>;
 
+export const postStatuses = {
+    created: { label: 'Kreirano', color: 'neutral' },
+    queued: { label: 'U redu', color: 'warning' },
+    scheduled: { label: 'Zakazano', color: 'info' },
+    submitting: { label: 'Slanje', color: 'warning' },
+    submitted: { label: 'Čeka potvrdu', color: 'info' },
+    published: { label: 'Objavljeno', color: 'success' },
+    failed: { label: 'Neuspjelo', color: 'error' },
+    canceled: { label: 'Otkazano', color: 'neutral' },
+} satisfies Record<
+    PublishingPost['status'],
+    { label: string; color: ColorPaletteProp }
+>;
+
 const views = [
     { key: 'queue', label: 'Red objava', empty: 'Red objava je prazan' },
     { key: 'sent', label: 'Poslano', empty: 'Još nema poslanih objava' },
@@ -104,12 +120,13 @@ function postView(status: SelectSocialPost['status']): View {
     }
 }
 
-function postTime(post: SelectSocialPost) {
+export function postTime(post: SelectSocialPost) {
     switch (post.status) {
         case 'published':
             return post.publishedAt ?? post.submittedAt ?? post.updatedAt;
         case 'submitted':
             return post.submittedAt ?? post.updatedAt;
+        case 'submitting':
         case 'failed':
             return post.updatedAt;
         case 'canceled':
@@ -176,8 +193,23 @@ export function publishingFeed(
         view.key === 'all' ? channelPosts : (groups.get(view.key) ?? []);
     const direction = view.key === 'queue' ? 1 : -1;
     const pages = Math.ceil(matching.length / pageSize);
+    const ordered = matching.toSorted(
+        (a, b) =>
+            direction *
+            (postTime(a).getTime() - postTime(b).getTime() || a.id - b.id),
+    );
+    // A planner link should still find the post after newer deliveries move it
+    // to another page.
+    const index =
+        typeof query.post === 'string'
+            ? ordered.findIndex((post) => String(post.id) === query.post)
+            : -1;
     const requestedPage =
-        typeof query.page === 'string' ? Number(query.page) : 1;
+        index >= 0
+            ? Math.floor(index / pageSize) + 1
+            : typeof query.page === 'string'
+              ? Number(query.page)
+              : 1;
     const page = Number.isSafeInteger(requestedPage)
         ? Math.max(1, Math.min(requestedPage, pages))
         : 1;
@@ -196,13 +228,7 @@ export function publishingFeed(
         })),
         page,
         pages,
-        posts: matching
-            .toSorted(
-                (a, b) =>
-                    direction *
-                    (postTime(a).getTime() - postTime(b).getTime() ||
-                        a.id - b.id),
-            )
+        posts: ordered
             .slice((page - 1) * pageSize, page * pageSize)
             .map(publishingPost),
     };

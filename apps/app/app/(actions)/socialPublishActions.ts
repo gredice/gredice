@@ -9,9 +9,8 @@ import {
     redisFailFastClient,
     type SocialPostStatus,
 } from '@gredice/storage';
-import { revalidatePath } from 'next/cache';
 import { auth } from '../../lib/auth/auth';
-import { KnownPages } from '../../src/KnownPages';
+import { revalidateSocialPublishing } from '../../lib/revalidation/socialPublishing';
 import {
     processReadySocialPosts,
     submitSocialPost,
@@ -62,7 +61,7 @@ export async function publishSocialPostAction(
         save: saveSocialPost,
     });
     if (result.results || result.socialPostId || result.uncertain)
-        revalidatePath(KnownPages.SocialPublishing);
+        revalidateSocialPublishing();
     return result;
 }
 
@@ -148,7 +147,7 @@ export async function changeSocialPostScheduleAction(input: {
             id: input.id,
             scheduledAt,
         });
-        revalidatePath(KnownPages.SocialPublishing);
+        revalidateSocialPublishing();
         if (!updated)
             return {
                 ok: false,
@@ -190,7 +189,7 @@ export async function processSocialPublishingQueueAction(
         limit: SOCIAL_QUEUE_BATCH_LIMIT,
     });
 
-    revalidatePath(KnownPages.SocialPublishing);
+    revalidateSocialPublishing();
     return {
         ok: result.failed === 0,
         errorCode: result.failed ? 'provider_error' : undefined,
