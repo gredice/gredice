@@ -64,8 +64,12 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
             'occasions',
             'hqLocations',
         ]
-            .map(cacheKeys.entityTypeName)
-            .concat('cjenik:active-packages:v1'),
+            .map<string | RegExp>(cacheKeys.entityTypeName)
+            .concat(
+                'cjenik:active-packages:v1',
+                // SHA-256 of up to 100 sorted, unique, positive int32 sort IDs.
+                /^published-plant-sort-visuals:v1:[a-f0-9]{64}$/u,
+            ),
     ],
     [
         publicReadDependencies(['cms_pages']),

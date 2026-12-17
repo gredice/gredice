@@ -1,8 +1,10 @@
 import { users } from '../schema/usersSchema';
 import { userAchievementExtras } from './userAchievementProgress';
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { slugify } from '@gredice/js/slug';
 import { and, asc, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import {
     attributeDefinitions,
     attributeValues,
@@ -1006,13 +1008,55 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
     );
 }
 
+const visualId = z.int32().positive();
+const visualIds = z.array(visualId);
+// Even 100 rows with three fully JSON-escaped labels fit in the 512 KiB
+// envelope. Longer labels are still returned by the live read.
+const visualLabel = z.string().max(256).nullable();
+const visualRows = z.array(
+    z.strictObject({
+        id: visualId,
+        name: visualLabel,
+        plantName: visualLabel,
+        latinName: visualLabel,
+        seedingDistance: z.number().nullable(),
+        germinationWindowMax: z.number().nullable(),
+        growthWindowMax: z.number().nullable(),
+    }),
+);
+
+function validatedVisuals(value: unknown, ids: number[]) {
+    if (!Array.isArray(value) || value.length !== ids.length) return null;
+    const parsed = visualRows.safeParse(value);
+    return parsed.success && parsed.data.every((row, i) => row.id === ids[i])
+        ? parsed.data
+        : null;
+}
+
 /** Read the effective CMS fields used to render plants, without expanding unrelated references. */
-export function getPublishedPlantSortVisuals(ids: number[]) {
+export async function getPublishedPlantSortVisuals(ids: number[]) {
+    if (!ids.length || ids.length > 100 || !visualIds.safeParse(ids).success)
+        return [];
     const orderedIds = [...new Set(ids)].sort((a, b) => a - b);
-    return publicReadCached(
-        JSON.stringify(['published-plant-sort-visuals', orderedIds]),
-        () => readPublishedPlantSortVisuals(orderedIds),
+    const digest = createHash('sha256')
+        .update(orderedIds.join(','))
+        .digest('hex');
+    // Both the sorts and referenced plants (including inherited values and
+    // defaults) follow the catalog revisions. Never fill keys for arbitrary
+    // missing or unpublished IDs, even when mixed with published varieties.
+    let live: z.infer<typeof visualRows> | undefined;
+    const cached = await publicReadCached(
+        `published-plant-sort-visuals:v1:${digest}`,
+        async () => {
+            live = await readPublishedPlantSortVisuals(orderedIds);
+            return validatedVisuals(live, orderedIds);
+        },
         publicCatalogTables,
+    );
+    return (
+        live ??
+        validatedVisuals(cached, orderedIds) ??
+        readPublishedPlantSortVisuals(orderedIds)
     );
 }
 
@@ -1023,9 +1067,10 @@ async function readPublishedPlantSortVisuals(ids: number[]) {
     const referencedPlants = sorts.map((sort) => ({
         id: sort.id,
         name: visualAttribute(sort, 'information', 'name'),
-        plantId: parseEntityRefId(
-            visualAttribute(sort, 'information', 'plant'),
-        ),
+        plantId:
+            visualId.safeParse(
+                parseEntityRefId(visualAttribute(sort, 'information', 'plant')),
+            ).data ?? null,
     }));
     const plantIds = [
         ...new Set(
