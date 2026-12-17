@@ -33,6 +33,7 @@ import {
     prepareBlock,
     reorderBlock,
 } from './knowledgeBlocks';
+import { changeColumns } from './knowledgeColumnBlocks';
 import { inlineImage, knowledgeLink, type Summary } from './knowledgeModel';
 import { useKnowledgeSelection } from './useKnowledgeSelection';
 
@@ -53,11 +54,20 @@ export function KnowledgeBlockTools() {
     const divider = usePublisher(insertThematicBreak$);
     const link = usePublisher(openLinkEditDialog$);
     const insert = usePublisher(insertMarkdown$);
-    const [handle, setHandle] = useState<{ block: Block; top: number }>();
+    const [handle, setHandle] = useState<{
+        block: Block;
+        top: number;
+        left: number;
+    }>();
     const [menu, setMenu] = useState<MenuState>();
-    const [line, setLine] = useState<number>();
+    const [line, setLine] = useState<{
+        top: number;
+        left: number;
+        width: number;
+    }>();
     const drag = useRef<{
-        start: number;
+        x: number;
+        y: number;
         target?: Block;
         after?: boolean;
     } | null>(null);
@@ -74,7 +84,7 @@ export function KnowledgeBlockTools() {
         (block: Block, mode: MenuState['mode']) => {
             const anchor = editor?.getElementByKey(block.key);
             if (!anchor || !root) return;
-            const { top } = anchor.getBoundingClientRect();
+            const { top, left } = anchor.getBoundingClientRect();
             const height = Math.min(window.innerHeight * 0.75, 336);
             setMenu({
                 block,
@@ -83,13 +93,7 @@ export function KnowledgeBlockTools() {
                     8,
                     Math.min(top + 30, window.innerHeight - height - 8),
                 ),
-                left: Math.max(
-                    8,
-                    Math.min(
-                        root.getBoundingClientRect().left + 44,
-                        window.innerWidth - 264,
-                    ),
-                ),
+                left: Math.max(8, Math.min(left, window.innerWidth - 264)),
             });
         },
         [editor, root],
@@ -100,18 +104,23 @@ export function KnowledgeBlockTools() {
             if (!editor || !host || !block || drag.current) return;
             const element = editor.getElementByKey(block.key);
             if (!element) return;
-            const top =
-                element.getBoundingClientRect().top -
-                host.getBoundingClientRect().top;
+            const rect = element.getBoundingClientRect();
+            const bounds = host.getBoundingClientRect();
+            const top = rect.top - bounds.top;
+            const left = block.inColumn
+                ? Math.max(0, rect.left - bounds.left - 44)
+                : 0;
             setHandle((prev) =>
                 prev?.block.key === block.key &&
                 prev.top === top &&
+                prev.left === left &&
+                prev.block.inColumn === block.inColumn &&
                 prev.block.type === block.type &&
                 prev.block.first === block.first &&
                 prev.block.last === block.last &&
                 prev.block.empty === block.empty
                     ? prev
-                    : { block, top },
+                    : { block, top, left },
             );
         }
         const hover = (event: PointerEvent) => {
@@ -120,10 +129,15 @@ export function KnowledgeBlockTools() {
             while (
                 element &&
                 element !== root &&
-                element.parentElement !== root
+                element.parentElement !== root &&
+                !element.parentElement?.hasAttribute('data-knowledge-column')
             )
                 element = element.parentElement;
-            if (element && element !== root)
+            if (
+                element &&
+                element !== root &&
+                !element.hasAttribute('data-knowledge-columns')
+            )
                 position(editorBlock(editor, element));
         };
         function shortcut(event: KeyboardEvent | InputEvent) {
@@ -141,7 +155,14 @@ export function KnowledgeBlockTools() {
                 event instanceof KeyboardEvent &&
                 (event.ctrlKey || event.metaKey);
             if (key !== '/' && !mod) return;
-            const block = editorBlock(editor);
+            // A keydown can precede Lexical's selection update after a click
+            // into a newly loaded, empty column.
+            const anchor = document.getSelection()?.anchorNode;
+            const block =
+                editorBlock(
+                    editor,
+                    anchor && root?.contains(anchor) ? anchor : null,
+                ) ?? editorBlock(editor);
             if (!block) return;
             let command: (() => void) | undefined;
             if (
@@ -182,7 +203,8 @@ export function KnowledgeBlockTools() {
         };
     }, [editor, root, host, open]);
     if (!editor || !root || !host || !context || !handle) return null;
-    const { block, top } = handle;
+    const { block, top, left } = handle;
+    const toolsStyle = { top, '--block-left': `${left}px` };
     function close(refocus: boolean, text?: string) {
         setMenu(undefined);
         if (refocus) editor?.focus();
@@ -210,6 +232,15 @@ export function KnowledgeBlockTools() {
             return;
         }
         const below = menu.mode === 'insert';
+        if (id === 'twoColumns' || id === 'threeColumns' || id === 'unwrap') {
+            changeColumns(
+                editor,
+                target.key,
+                id === 'twoColumns' ? 2 : id === 'threeColumns' ? 3 : 'unwrap',
+                menu.mode,
+            );
+            return;
+        }
         if (
             id === 'paragraph' ||
             id === 'quote' ||
@@ -253,8 +284,8 @@ export function KnowledgeBlockTools() {
         <>
             <div
                 data-block-tools=""
-                className="absolute left-0 z-10 flex items-center text-muted-foreground"
-                style={{ top }}
+                className="absolute z-10 flex items-center text-muted-foreground"
+                style={toolsStyle}
             >
                 <button
                     type="button"
@@ -272,16 +303,28 @@ export function KnowledgeBlockTools() {
                     className="touch-none cursor-grab rounded px-0.5 py-1 hover:bg-accent focus-visible:bg-accent active:cursor-grabbing"
                     onPointerDown={(event) => {
                         if (event.button !== 0) return;
-                        drag.current = { start: event.clientY };
+                        drag.current = { x: event.clientX, y: event.clientY };
                         event.currentTarget.setPointerCapture(event.pointerId);
                     }}
                     onPointerMove={(event) => {
                         if (
                             !drag.current ||
-                            Math.abs(drag.current.start - event.clientY) < 4
+                            Math.hypot(
+                                drag.current.x - event.clientX,
+                                drag.current.y - event.clientY,
+                            ) < 4
                         )
                             return;
-                        const children = Array.from(root.children);
+                        const column = document
+                            .elementFromPoint(event.clientX, event.clientY)
+                            ?.closest('[data-knowledge-column]');
+                        const container =
+                            column &&
+                            root.contains(column) &&
+                            block.type !== 'knowledge-columns'
+                                ? column
+                                : root;
+                        const children = Array.from(container.children);
                         const el =
                             children.find(
                                 (child) =>
@@ -294,10 +337,13 @@ export function KnowledgeBlockTools() {
                             event.clientY > rect.top + rect.height / 2;
                         drag.current.target = editorBlock(editor, el);
                         drag.current.after = after;
-                        setLine(
-                            (after ? rect.bottom : rect.top) -
-                                host.getBoundingClientRect().top,
-                        );
+                        const hostRect = host.getBoundingClientRect();
+                        setLine({
+                            top:
+                                (after ? rect.bottom : rect.top) - hostRect.top,
+                            left: rect.left - hostRect.left,
+                            width: rect.width,
+                        });
                     }}
                     onPointerCancel={() => {
                         drag.current = null;
@@ -331,8 +377,12 @@ export function KnowledgeBlockTools() {
             />
             {line !== undefined && (
                 <div
-                    className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-primary"
-                    style={{ top: line }}
+                    className="pointer-events-none absolute z-10 h-0.5 bg-primary"
+                    style={{
+                        top: line.top,
+                        left: `min(100%, ${line.left}px)`,
+                        width: `clamp(0px, 100% - ${line.left}px, ${line.width}px)`,
+                    }}
                 />
             )}
             {menu &&

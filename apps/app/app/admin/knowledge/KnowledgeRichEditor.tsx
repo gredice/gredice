@@ -32,6 +32,7 @@ import { BlockContext, KnowledgeBlockTools } from './KnowledgeBlockTools';
 import { KnowledgeCodeBlock } from './KnowledgeCodeBlock';
 import { databaseBlockPlugin } from './KnowledgeDatabaseBlock';
 import styles from './KnowledgeRichEditor.module.css';
+import { columnsPlugin } from './knowledgeColumnBlocks';
 import { imageSource, type Summary } from './knowledgeModel';
 
 const blocksPlugin = realmPlugin({
@@ -123,6 +124,7 @@ export function KnowledgeRichEditor({
             }),
             markdownShortcutPlugin(),
             blocksPlugin(),
+            columnsPlugin(),
             databaseBlockPlugin(),
             toolbarPlugin({
                 toolbarContents: () => (

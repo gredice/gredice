@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { type Quote, readColumns, remarkColumns } from './knowledgeColumns';
 import {
     adminKnowledgePath,
     ancestors,
@@ -28,6 +29,46 @@ function row(id: string, parentId: string | null): Summary {
         trashedAt: null,
     };
 }
+test('only full top-level column layouts consume marker paragraphs', () => {
+    function paragraph(value: string): Quote['children'][number] {
+        return { type: 'paragraph', children: [{ type: 'text', value }] };
+    }
+    const start = paragraph(':::columns');
+    const separator = paragraph(':::column');
+    const code = { type: 'code', value: ':::column' } as const;
+    const list: Quote['children'][number] = {
+        type: 'list',
+        children: [{ type: 'listItem', children: [separator] }],
+    };
+    const quote: Quote = {
+        type: 'blockquote',
+        children: [
+            start,
+            code,
+            list,
+            separator,
+            paragraph('Razvoj'),
+            separator,
+        ],
+    };
+    assert.deepEqual(readColumns(quote), [
+        [code, list],
+        [paragraph('Razvoj')],
+        [],
+    ]);
+    for (const children of [
+        [start],
+        [start, code, list],
+        [separator, start],
+        [start, separator, separator, separator],
+    ]) {
+        assert.equal(readColumns({ type: 'blockquote', children }), undefined);
+    }
+    const nested: Quote = { type: 'blockquote', children: [quote] };
+    remarkColumns()({ type: 'root', children: [nested] });
+    assert.equal(quote.data, undefined);
+    assert.equal(nested.data, undefined);
+});
 test('paths stay ordered and page moves exclude the entire subtree', () => {
     const rows = [row('c', 'b'), row('a', null), row('b', 'a'), row('d', null)];
     assert.deepEqual(

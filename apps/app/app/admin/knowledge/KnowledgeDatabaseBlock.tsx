@@ -16,6 +16,7 @@ import {
 } from 'lexical';
 import type { ReactNode } from 'react';
 import { InlineDatabase } from './InlineDatabase';
+import { ColumnNode } from './knowledgeColumnBlocks';
 import {
     databaseLabel,
     databasePin,
@@ -90,7 +91,10 @@ export const databaseBlockPlugin = realmPlugin({
                 if (
                     mdastNode.type !== 'paragraph' ||
                     mdastNode.children.length !== 1 ||
-                    !$isRootNode(lexicalParent)
+                    !(
+                        $isRootNode(lexicalParent) ||
+                        lexicalParent instanceof ColumnNode
+                    )
                 )
                     return actions.nextVisitor();
                 const link = mdastNode.children[0];
@@ -141,7 +145,12 @@ export function insertDatabase(
     editor.update(
         () => {
             const anchor = $getNodeByKey(key);
-            if (!anchor || !$isRootNode(anchor.getParent())) return;
+            const parent = anchor?.getParent();
+            if (
+                !anchor ||
+                !($isRootNode(parent) || parent instanceof ColumnNode)
+            )
+                return;
             const node = new KnowledgeDatabaseBlock(id);
             if (below || anchor.getTextContentSize()) anchor.insertAfter(node);
             else anchor.replace(node);
