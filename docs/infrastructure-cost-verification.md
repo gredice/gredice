@@ -104,6 +104,35 @@ Validate these paths with the featured-public-garden storage suites and
 `apps/api/lib/outlet/outletRoutes.node.spec.ts`. Compare matched billing windows
 after deployment; fewer hydrated rows are not proof of lower Neon CU-hours.
 
+### Hourly public profile warming
+
+The public profile handler counts successful cache-backed requests without
+cookies or authorization. One best-effort Redis script runs off the response
+path. It stores only the requested public ID and count, scoped to environment
+and database. Each UTC day retains up to 128 profiles and expires at the end
+of the following day. Eviction or a failed update loses a hint. There is no
+visitor identifier, SQL counter or user scan.
+
+After hourly account cleanup, the API considers the eight most requested
+profiles with at least two requests across today and yesterday. It uses the
+HTTP reader for both profile v3 and its independent contribution labels.
+Only a confirmed two-witness miss can start SQL. The first miss claims a
+60-second lease for the pass and checks the cache again. Hits keep their
+original expiry. A missing user or primary account drops out of both buckets.
+A paused or unavailable cache, uncertain lookup or lost lease stops the pass.
+
+Work runs serially for up to eight seconds and stops admitting reads 20 seconds
+after cleanup, whichever comes first. Started repository calls finish normally.
+For nonempty passes, `Public profile cache warmup` logs only candidate, hit,
+origin and missing counts. An origin read can still lose a fill race. Check
+subsequent anonymous `Server-Timing` hits and compare matched Neon activity
+windows before attributing any savings.
+
+Run `pnpm --filter api unit lib/users/publicProfileWarmup.node.spec.ts lib/cron/publicGardenWarmup.node.spec.ts`.
+With local Redis binaries, run
+`pnpm --filter @gredice/storage test:node ../../apps/api/lib/users/publicProfileWarmup.storage.node.spec.ts ../../apps/api/lib/users/publicProfileCache.storage.node.spec.ts`
+for disposable database, witness and cross-build HTTP checks.
+
 ### Activating the versioned public read cache
 
 The public read cache shares selected anonymous projections for up to 24 hours.

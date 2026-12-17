@@ -5,6 +5,7 @@ import {
     warmPublicGardenCache,
 } from '@gredice/storage';
 import type { NextRequest } from 'next/server';
+import { warmPopularPublicProfiles } from '../../../../../lib/users/publicProfileWarmup';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ export async function GET(request: NextRequest) {
     try {
         const nativeAuthCleanup = await cleanupDeliveryNativeAuth();
         const cleanup = await cleanupInactiveTemporaryAccounts();
+        const cleanupFinishedAt = performance.now();
 
         // Account cleanup can invalidate public garden membership.
         try {
@@ -32,6 +34,12 @@ export async function GET(request: NextRequest) {
             await warmPublicContentCache();
         } catch {
             console.warn('Failed to warm the public News and directory cache');
+        }
+
+        try {
+            await warmPopularPublicProfiles(cleanupFinishedAt);
+        } catch {
+            console.warn('Failed to warm the public profile cache');
         }
 
         return Response.json({

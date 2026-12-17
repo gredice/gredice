@@ -2,23 +2,17 @@ import { publicIdToUserId } from '@gredice/js/publicId';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import {
     countRegisteredUsers,
-    getAccountAchievements,
-    getCommunityContributionSummaryForUser,
     getCommunityEditorLeaderboard,
-    getEntityDisplayLabels,
     getLastBirthdayRewardEvent,
-    getPublicProfileGardens,
     getUser,
     getUserAchievementLeaderboard,
     getUserLoginMethodsPage,
-    publicProfileDataTables,
-    publicProfileLabelTables,
     publicProfileTables,
     publicReadCached,
     updateUser,
 } from '@gredice/storage';
+import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
-import { presentCommunityContributionPage } from '../../../lib/communityEdits/communityEditPresentation';
 import { authSecurity, publicSecurity } from '../../../lib/docs/security';
 import {
     describeRoute,
@@ -48,6 +42,8 @@ import {
     startOfUtcDay,
 } from '../../../lib/users/birthdayUtils';
 import { publicProfileUser } from '../../../lib/users/publicProfileUser';
+import { recordPublicProfileDemand } from '../../../lib/users/publicProfileWarmup';
+import { readPublicProfile } from '../../../lib/users/readPublicProfile';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
 
@@ -182,92 +178,22 @@ const app = {
                 return context.json({ error: 'User not found' }, 404);
             }
 
-            let source = 'hit';
-            const profile = await publicReadCached(
-                `profile:v3:${userId}`,
-                async () => {
-                    source = 'origin';
-                    const dbUser = await getUser(userId);
-                    if (!dbUser) {
-                        return null;
-                    }
-
-                    const primaryAccountId = dbUser.accounts[0]?.accountId;
-                    if (!primaryAccountId) {
-                        return null;
-                    }
-
-                    const [gardens, achievements, contributions] =
-                        await Promise.all([
-                            getPublicProfileGardens(primaryAccountId),
-                            getAccountAchievements(primaryAccountId),
-                            getCommunityContributionSummaryForUser(userId),
-                        ]);
-
-                    return {
-                        user: publicProfileUser(dbUser),
-                        gardens,
-                        achievements: achievements.map((achievement) => ({
-                            id: achievement.id,
-                            key: achievement.achievementKey,
-                            status: achievement.status,
-                            rewardSunflowers: achievement.rewardSunflowers,
-                            progressValue: achievement.progressValue,
-                            threshold: achievement.threshold,
-                            rewardGrantedAt:
-                                achievement.rewardGrantedAt?.toISOString() ??
-                                null,
-                            createdAt: achievement.createdAt,
-                            updatedAt: achievement.updatedAt,
-                        })),
-                        contributions: {
-                            acceptedCount: contributions.acceptedCount,
-                            pages: contributions.pages.map((page) => ({
-                                entityId: page.entityId,
-                                entityTypeName: page.entityTypeName,
-                                publicPath: page.publicPath,
-                                sectionKey: page.sectionKey,
-                                appliedAt: page.appliedAt,
-                            })),
-                        },
-                    };
-                },
-                publicProfileDataTables,
-            );
-
-            // Keep the original page order. Only the label lookup is a set.
-            const pages = profile?.contributions.pages ?? [];
-            const ids = [...new Set(pages.map((page) => page.entityId))].sort(
-                (a, b) => a - b,
-            );
-            const labels = ids.length
-                ? await publicReadCached(
-                      `profile-labels:v1:${ids.join(',')}`,
-                      async () => {
-                          source = 'origin';
-                          return (await getEntityDisplayLabels(ids)).map(
-                              ({ id, label }) => ({ id, label }),
-                          );
-                      },
-                      publicProfileLabelTables,
-                  )
-                : [];
+            const { source, cacheActive, profile } =
+                await readPublicProfile(userId);
             context.header('Server-Timing', `public-cache;desc="${source}"`, {
                 append: true,
             });
             if (!profile) {
                 return context.json({ error: 'User not found' }, 404);
             }
-            const byId = new Map(labels.map(({ id, label }) => [id, label]));
-            return context.json({
-                ...profile,
-                contributions: {
-                    acceptedCount: profile.contributions.acceptedCount,
-                    pages: pages.map((page) =>
-                        presentCommunityContributionPage(page, byId),
-                    ),
-                },
-            });
+            if (
+                cacheActive &&
+                !context.req.raw.headers.has('authorization') &&
+                !context.req.raw.headers.has('cookie')
+            ) {
+                waitUntil(recordPublicProfileDemand(profile.user.publicId));
+            }
+            return context.json(profile);
         },
     ),
     getCurrent: route(
