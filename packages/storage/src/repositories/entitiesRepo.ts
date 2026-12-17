@@ -1121,16 +1121,21 @@ function visualAttribute(
 
 function directoryPage(
     entityTypeName: string,
-    page: { afterId?: number; limit: number },
+    { afterId, limit }: { afterId?: number; limit: number },
 ) {
+    // Snapshot only the selection represented by the key. An absent cursor
+    // must not collide with a non-finite ID serialized as null.
+    const selection =
+        afterId === undefined
+            ? [entityTypeName, limit]
+            : [entityTypeName, limit, afterId];
     return {
-        key: JSON.stringify([
-            'directory-page',
-            entityTypeName,
-            page.afterId,
-            page.limit,
-        ]),
-        read: () => readPublishedEntitiesFormattedPage(entityTypeName, page),
+        key: `directory-page:v1:${JSON.stringify(selection)}`,
+        read: () =>
+            readPublishedEntitiesFormattedPage(entityTypeName, {
+                afterId,
+                limit,
+            }),
     };
 }
 

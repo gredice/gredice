@@ -188,6 +188,21 @@ reads live. Run `pnpm --filter @gredice/storage test:node publicProfilePreviews.
 with PostgreSQL and local Redis binaries to check member changes during an
 upload, concurrent fills and fallback behavior.
 
+#### Published directory entity pages
+
+The entities API keys the first 100 FAQs as `directory-page:v1:["faq",101]`
+and the page after ID 42 as `directory-page:v1:["faq",101,42]`. The existing
+block and operation warmup uses the same first-page format. Only the
+reviewed published directory types share pages. The storage limit
+includes one lookahead row (2–101 in total). The optional cursor is a positive
+32-bit integer. Results follow ascending entity ID and the full
+`publicCatalogTables` revisions on both Redis stores. Bump the page version
+for incompatible formatting, visibility or ordering changes, independently
+of the full-list key. Run
+`pnpm --filter @gredice/storage test:node publishedDirectoryPages.node.spec.ts`
+with disposable PostgreSQL and local Redis to verify cross-build SQL counts,
+invalidation and fallback.
+
 #### On-demand profile data
 
 Only a request for the profile itself can fill its v3 data. A successful
