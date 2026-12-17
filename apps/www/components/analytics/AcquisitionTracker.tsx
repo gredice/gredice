@@ -16,15 +16,16 @@ export function AcquisitionTracker() {
             new URL(window.location.href),
             document.referrer,
         );
-        function current() {
+        function current(incoming?: string) {
             const allowed = allowsAcquisition(posthog, navigator);
             try {
-                return firstTouch(window.sessionStorage, initial, allowed);
+                return firstTouch(window.sessionStorage, incoming, allowed);
             } catch {
-                return allowed ? initial : undefined;
+                return undefined;
             }
         }
-        current();
+        // Only a landing can seed a visit. A click must never restart an expired one.
+        current(initial);
         function onClick(event: MouseEvent) {
             if (
                 event.button > 1 ||

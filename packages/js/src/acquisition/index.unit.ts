@@ -44,7 +44,12 @@ test('organic first touch survives internal links and the garden handoff without
         $process_person_profile: false,
         $geoip_disable: true,
     });
-    assert.equal(firstTouch(tab, 'home.direct', true, 1800001), 'home.direct');
+    // Clicks within a mounted page read the existing visit without reseeding it.
+    assert.equal(firstTouch(tab, undefined, true, 1800000), touch);
+    assert.equal(firstTouch(tab, undefined, true, 1800001), undefined);
+    assert.equal(firstTouch(tab, undefined, true, 1800002), undefined);
+    assert.equal(store.size, 0);
+    assert.equal(firstTouch(tab, 'home.direct', true, 1800003), 'home.direct');
     assert.equal(firstTouch(tab, touch, false), undefined);
     assert.equal(store.size, 0);
     for (const url of [
