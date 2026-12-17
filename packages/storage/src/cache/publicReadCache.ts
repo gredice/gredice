@@ -239,7 +239,16 @@ export async function publicReadCached<T>(
             const data = encodeRedisCacheValue(value, {
                 maxStoredBytes: 512 * 1024,
             }).cacheValue;
-            if (data)
+            if (data) {
+                // Align new plant counts with hourly maintenance. Keep the
+                // full day in the payload key so all readers find the fill.
+                const expirySeconds =
+                    key === 'statistics:plants:v1' &&
+                    ttlSeconds === daySeconds &&
+                    isSharedPublicProjection(key, deps)
+                        ? daySeconds -
+                          Math.ceil((Date.now() % 3_600_000) / 1000)
+                        : ttl;
                 await redis.eval(
                     fill,
                     [control, payload],
@@ -248,9 +257,10 @@ export async function publicReadCached<T>(
                         revision,
                         witnessRevision,
                         JSON.stringify(data),
-                        ttl,
+                        expirySeconds,
                     ],
                 );
+            }
         } catch {
             /* The successful live result is still usable. */
         }

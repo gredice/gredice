@@ -60,9 +60,6 @@ test('hourly maintenance fills only confirmed plant statistics misses', async (t
         1,
         'one aggregate and a foreground hit',
     );
-    const ttl = main.run('TTL', key);
-    assert.ok(ttl > 86_340 && ttl <= 86_400);
-
     main.run('EXPIRE', key, '120');
     queries.mock.resetCalls();
     claim.mock.resetCalls();
@@ -99,5 +96,55 @@ test('hourly maintenance fills only confirmed plant statistics misses', async (t
         queries.mock.callCount(),
         1,
         'publication invalidates immediately',
+    );
+});
+
+test('only default plant counts align to the hourly maintenance window', async (t) => {
+    const fixture = await preparePublicCache(t);
+    if (!fixture) return;
+    const { db, main } = fixture;
+    t.mock.method(main.client, 'set', async () => 'OK');
+    const start = Date.UTC(2026, 11, 17, 23, 50, 41);
+    t.mock.timers.enable({ apis: ['Date'], now: start });
+    const counts = await read();
+    const checkExpiry = (dependencies: string[], expected: number) => {
+        const key = main.fills.get(JSON.stringify(dependencies));
+        assert.ok(key);
+        const ttl = main.run('TTL', key);
+        assert.ok(ttl <= expected && ttl > expected - 5);
+        return key;
+    };
+    const remaining = 86_400 - 50 * 60 - 41;
+    const key = checkExpiry(tables, remaining);
+    const stats = 'statistics:plants:v1';
+    await publicReadCached(stats, async () => counts, tables, 300);
+    checkExpiry(tables, 300);
+    await publicReadCached(stats, async () => counts, ['entities']);
+    checkExpiry(['entities'], 86_400);
+    await publicReadCached('other', async () => counts, tables);
+    checkExpiry(tables, 86_400);
+
+    // Redis runs on its own clock. Simulate the last minute of that entry.
+    t.mock.timers.tick((remaining - 60) * 1000);
+    main.run('EXPIRE', key, '60');
+    const queries = t.mock.method(db._.session, 'prepareQuery');
+    assert.deepEqual(await read(), counts);
+    assert.equal(
+        queries.mock.callCount(),
+        0,
+        'identity is stable across hours',
+    );
+    assert.ok(main.run('TTL', key) <= 60);
+
+    t.mock.timers.tick(60_000);
+    main.run('EXPIRE', key, '0');
+    await warm();
+    assert.equal(checkExpiry(tables, 86_400), key);
+    queries.mock.resetCalls();
+    assert.deepEqual(await read(), counts);
+    assert.equal(
+        queries.mock.callCount(),
+        0,
+        'foreground reuses maintenance fill',
     );
 });
