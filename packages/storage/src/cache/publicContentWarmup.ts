@@ -1,5 +1,6 @@
 import { warmPublishedNews } from '../repositories/cmsPagesRepo';
 import { warmPublishedDirectoryPages } from '../repositories/entitiesRepo';
+import { warmDeliveryCalendar } from '../repositories/timeSlotsRepo';
 import {
     type PublicReadCacheObservation,
     publicReadCached,
@@ -52,4 +53,5 @@ export async function warmPublicContentCache() {
 
     await warmPublishedNews(warm);
     await warmPublishedDirectoryPages(warm);
+    await warmDeliveryCalendar(warm);
 }
