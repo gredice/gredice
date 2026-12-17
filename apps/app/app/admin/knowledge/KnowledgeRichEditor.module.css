@@ -23,9 +23,15 @@
     font-size: 1rem;
 }
 
-.document [class~="gredice-mdx-editor-content"],
+.document [class~="mdxeditor-contenteditable-wrapper"],
 .preview {
     container: knowledge / inline-size;
+}
+
+/* The block controls are siblings of the editable content. Stack their
+   gutter with the grid before ResizeObserver measures the new position. */
+.document [data-block-tools] {
+    left: 0;
 }
 
 :is(.document, .preview) [data-knowledge-columns] {
@@ -36,6 +42,10 @@
 }
 
 @container knowledge (min-width: 36rem) {
+    .document [data-block-tools] {
+        left: min(var(--block-left), 100% - 2.75rem);
+    }
+
     :is(.document, .preview) [data-knowledge-columns] {
         grid-template-columns: none;
         grid-auto-columns: minmax(0, 1fr);

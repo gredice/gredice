@@ -517,4 +517,12 @@ test('slash columns support keyboard editing, empty cells and narrow layouts', a
     expect(
         await page.evaluate(() => document.body.scrollWidth),
     ).toBeLessThanOrEqual(320);
+    // Both actions stay accessible in the gutter as soon as the grid stacks.
+    const tools = component.locator('[data-block-tools]');
+    const bounds = await tools.evaluate((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return { left, right };
+    });
+    expect(bounds.left).toBeGreaterThanOrEqual(0);
+    expect(bounds.right).toBeLessThanOrEqual((await positions())[1]);
 });

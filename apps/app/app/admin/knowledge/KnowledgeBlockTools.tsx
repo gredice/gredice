@@ -204,6 +204,7 @@ export function KnowledgeBlockTools() {
     }, [editor, root, host, open]);
     if (!editor || !root || !host || !context || !handle) return null;
     const { block, top, left } = handle;
+    const toolsStyle = { top, '--block-left': `${left}px` };
     function close(refocus: boolean, text?: string) {
         setMenu(undefined);
         if (refocus) editor?.focus();
@@ -284,7 +285,7 @@ export function KnowledgeBlockTools() {
             <div
                 data-block-tools=""
                 className="absolute z-10 flex items-center text-muted-foreground"
-                style={{ top, left }}
+                style={toolsStyle}
             >
                 <button
                     type="button"
@@ -377,7 +378,11 @@ export function KnowledgeBlockTools() {
             {line !== undefined && (
                 <div
                     className="pointer-events-none absolute z-10 h-0.5 bg-primary"
-                    style={line}
+                    style={{
+                        top: line.top,
+                        left: `min(100%, ${line.left}px)`,
+                        width: `clamp(0px, 100% - ${line.left}px, ${line.width}px)`,
+                    }}
                 />
             )}
             {menu &&
