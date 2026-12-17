@@ -63,6 +63,42 @@ const props = {
     openComposer() {},
 };
 
+test('calendar cards name visible labels in order and show each platform once', async ({
+    mount,
+    page,
+}) => {
+    const story = {
+        ...sample,
+        id: 'story',
+        title: 'Story · Instagram · Berba',
+        fields: {
+            ...sample.fields,
+            channels: ['Story', 'instagram', 'Instagram'],
+        },
+    };
+    await mount(<SocialPlannerWorkspace {...props} items={[sample, story]} />);
+    const card = page.getByRole('button', { name: /^Čili/ });
+    await expect(card).toHaveAccessibleName(
+        'Čili Objava Za pregled Instagram, Facebook · Ana',
+    );
+    await expect(card).toHaveAttribute(
+        'title',
+        'Čili · Objava · Za pregled · Instagram, Facebook · Ana',
+    );
+    await expect(card.getByTitle('Instagram', { exact: true })).toBeVisible();
+    await expect(card.getByTitle('Facebook', { exact: true })).toBeVisible();
+    const storyCard = page.getByRole('button', { name: /^Story · Instagram/ });
+    await expect(storyCard).toHaveAccessibleName(
+        'Story · Instagram · Berba Story Za pregled Instagram · Ana',
+    );
+    await expect(
+        storyCard.getByTitle('Instagram', { exact: true }),
+    ).toBeVisible();
+    await expect(storyCard.getByTitle('Facebook', { exact: true })).toHaveCount(
+        0,
+    );
+});
+
 test('calendar, agenda, board and searchable list work on desktop and phone', async ({
     mount,
     page,
