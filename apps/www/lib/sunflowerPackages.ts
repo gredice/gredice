@@ -1,5 +1,7 @@
 import {
     getPublishedSunflowerPackages,
+    publicCatalogTables,
+    publicReadCached,
     type SunflowerPackage,
 } from '@gredice/storage';
 import { cache } from 'react';
@@ -49,7 +51,7 @@ function toPublicSunflowerPackage({
     isOneTime,
     upsellTriggerCode,
     showInPrimaryList,
-}: SunflowerPackage): PublicSunflowerPackage {
+}: PublicSunflowerPackage): PublicSunflowerPackage {
     return {
         entityId,
         code,
@@ -74,6 +76,35 @@ function toPublicSunflowerPackage({
     };
 }
 
-export const getPublicSunflowerPackages = cache(async () =>
-    (await getPublishedSunflowerPackages()).map(toPublicSunflowerPackage),
-);
+async function readPublicPackages() {
+    return (await getPublishedSunflowerPackages()).map(
+        toPublicSunflowerPackage,
+    );
+}
+
+export const getPublicSunflowerPackages = cache(async () => {
+    // Stripe identifiers and eligibility stay outside the shared projection.
+    let live: PublicSunflowerPackage[] | undefined;
+    const packages = await publicReadCached(
+        'cjenik:active-packages:v1',
+        async () => {
+            live = await readPublicPackages();
+            return live.length <= 128 ? live : null;
+        },
+        publicCatalogTables,
+    );
+    if (live) return live;
+    if (
+        !Array.isArray(packages) ||
+        packages.length > 128 ||
+        !packages.every(
+            (pkg) =>
+                pkg?.isActive === true &&
+                Number.isInteger(pkg.entityId) &&
+                Number.isFinite(pkg.priceEur),
+        )
+    ) {
+        return readPublicPackages();
+    }
+    return packages.map(toPublicSunflowerPackage);
+});
