@@ -104,10 +104,16 @@ test('hourly content warming admits only bounded, published, confirmed misses', 
         5,
         'list and four articles, no slug scan',
     );
+    const extraPayloads =
+        Number(
+            main.fills.has(
+                '["entities","entity_types","events:plant-placements"]',
+            ),
+        ) + Number(main.fills.has('["pickup_locations","time_slots"]'));
     assert.equal(
         main.run('DBSIZE'),
-        9,
-        'one control, one lease, seven payloads',
+        9 + extraPayloads,
+        'one control, one lease, seven content payloads and bounded maintenance projections',
     );
     queries.mock.resetCalls();
     main.run('DEL', lease);

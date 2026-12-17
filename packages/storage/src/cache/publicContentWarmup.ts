@@ -1,5 +1,6 @@
 import { warmPublishedNews } from '../repositories/cmsPagesRepo';
 import { warmPublishedDirectoryPages } from '../repositories/entitiesRepo';
+import { warmPublicPlantStatistics } from './publicPlantStatisticsWarmup';
 import {
     type PublicReadCacheObservation,
     publicReadCached,
@@ -50,6 +51,7 @@ export async function warmPublicContentCache() {
         );
     };
 
+    await warmPublicPlantStatistics(warm);
     await warmPublishedNews(warm);
     await warmPublishedDirectoryPages(warm);
 }
