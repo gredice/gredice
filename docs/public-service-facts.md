@@ -3,7 +3,7 @@
 [Issue #4784](https://github.com/gredice/gredice/issues/4784) · Checked against
 `bb5b89d86` and public records on 2026-12-17. Dates below indicate when the
 rules were observed in force. Original policy start dates are unknown.
-The page changes require deployment.
+The page changes shipped in [PR #6341](https://github.com/gredice/gredice/pull/6341).
 
 | Effective as observed | Rule | Owner and source | Public surfaces |
 | --- | --- | --- | --- |
@@ -46,7 +46,7 @@ to confirm cultivation guidance for each crop.
 - On 2026-12-17, the three test locations (IDs 3–5) and six unused
   archived delivery slots were removed. The public pickup API and database
   both confirmed that Gredice HQ (ID 2) is the only remaining location.
-- Web uses the shared answer for `sowing-price-unit`. Publish the matching
-  [FAQ text](../packages/js/src/pricing/index.ts) as a new CMS revision.
-  After release, verify the next published price list uses `sadnja`.
-  The live CSV still used `biljka` on the check date. Preserve old snapshots.
+- Verified the public price list (snapshot 88979) uses `sadnja` for all 49
+  planting rows. Existing price list snapshots are unchanged.
+- On 2026-12-18, published CMS FAQ 817 (`sowing-price-unit`, revision 7).
+  Both the public API and the FAQ page match the [shared answer](../packages/js/src/pricing/index.ts).
