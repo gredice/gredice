@@ -13,18 +13,6 @@ Actual version of implemented fiscalization system is 2.5 (as of 2025-10-23). Of
 import { receiptRequest } from '@gredice/fiscalization'; 
 import type { Receipt, UserSettings, PosSettings, PosUser } from '@gredice/fiscalization';
 import { readFileSync } from "node:fs";
-import { Agent, setGlobalDispatcher } from "undici";
-
-setGlobalDispatcher(new Agent({
-    connect: {
-        ca: readFileSync('./certs/demo2014_root_ca.pem', 'utf8')
-            .toString()
-            .replace("-----BEGIN CERTIFICATE-----", "")
-            .replace("-----END CERTIFICATE-----", "")
-            .replace(/\s/g, ""),
-        rejectUnauthorized: false
-    }
-}));
 
 const userSettings: UserSettings = {
     pin: '12345678912',
@@ -60,6 +48,19 @@ const { jir, zki } = await receiptRequest(receipt, {
     posUser
 });
 ```
+
+## CIS TLS verification
+
+The client checks the certificate chain and hostname. It uses separate Fina CA
+chains for production and education CIS; WSDL downloads use Node's default
+trust store. The Fina CA certificates are public and separate from the
+application certificate used to sign receipts. Renewing a CIS leaf under the
+same CA does not require updating the bundled chain.
+
+After a CIS certificate rotation, run
+`pnpm --filter @gredice/fiscalization test:integration` from a network that
+can reach `cistest.apis-it.hr:8449`. This checks WSDL loading and sends only
+unsigned education echo requests, not receipts.
 
 ## Generate Typescript client from WSDL
 

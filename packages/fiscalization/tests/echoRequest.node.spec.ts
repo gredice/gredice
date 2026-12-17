@@ -5,7 +5,7 @@ import { echoRequest } from '../src/clients/requests/echoRequest';
 
 // This test hits the real CIS educ (test) endpoint.
 // The echo request is a simple connectivity test that doesn't require
-// signing or certificates, so we can use dummy credentials.
+// an application signing certificate. The connection still verifies CIS TLS.
 const educSettings: UserSettings = {
     pin: '00000000000',
     useVat: false,
@@ -27,7 +27,10 @@ test('echoRequest - connects to CIS educ endpoint and echoes message', async () 
     if (result.success) {
         assert.equal(result.echo, message);
     }
-    assert.ok(result.responseText, 'responseText should not be empty');
+    assert.ok(
+        result.responseText.includes(message),
+        'CIS should echo the message',
+    );
 });
 
 test('echoRequest - echoes different messages correctly', async () => {
