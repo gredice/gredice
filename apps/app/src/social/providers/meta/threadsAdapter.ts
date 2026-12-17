@@ -1,4 +1,5 @@
 import 'server-only';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import {
     readSocialProviderEnv,
@@ -7,12 +8,11 @@ import {
 } from '../config';
 import {
     type FetchLike,
-    getNestedString,
     getString,
     invalidRequest,
     mapHttpProviderError,
     providerDisabled,
-    readJsonResponse,
+    providerUnavailable,
 } from '../http';
 import type {
     SocialPostInput,
@@ -20,16 +20,22 @@ import type {
     SocialPublishError,
     SocialPublishResult,
 } from '../types';
+import {
+    getMetaCreatedId,
+    getMetaPermalink,
+    normalizeMetaPublishResult,
+    postMetaForm,
+    readMetaResponse,
+} from './metaGraph';
 
 const THREADS_BASE_URL = 'https://graph.threads.net/v1.0';
 
 export class ThreadsProviderAdapter implements SocialProviderAdapter {
     readonly name = 'threads' as const;
-    private readonly fetchImpl: FetchLike;
-
-    constructor(fetchImpl: FetchLike = fetch) {
-        this.fetchImpl = fetchImpl;
-    }
+    constructor(
+        private readonly fetchImpl: FetchLike = fetch,
+        private readonly wait: (ms: number) => Promise<void> = delay,
+    ) {}
 
     validateConfig(
         input?: Pick<SocialPostInput, 'providerAccountKey'>,
@@ -80,6 +86,14 @@ export class ThreadsProviderAdapter implements SocialProviderAdapter {
         );
         if (!container.ok) return container;
 
+        if (input.mediaUrls?.length) {
+            const error = await this.waitForContainer(
+                container.containerId,
+                accessToken,
+            );
+            if (error) return error;
+        }
+
         const publishPayload = await this.postForm(
             `${THREADS_BASE_URL}/${destination.destination}/threads_publish`,
             new URLSearchParams({
@@ -87,32 +101,84 @@ export class ThreadsProviderAdapter implements SocialProviderAdapter {
                 access_token: accessToken,
             }),
         );
-        if (isSocialPublishError(publishPayload)) return publishPayload;
-
-        const providerPostId =
-            getString(publishPayload, 'id') ??
-            getNestedString(publishPayload, 'data', 'id');
-        const permalink = providerPostId
-            ? await this.getPermalink(providerPostId, accessToken)
-            : '';
-
-        if (!providerPostId) {
-            return {
-                ok: false,
-                code: 'provider_unavailable',
-                message: 'Threads publish succeeded without post id.',
-                retriable: true,
-            };
+        if (isSocialPublishError(publishPayload)) {
+            if (publishPayload.details?.errorCode === '24')
+                return {
+                    ...publishPayload,
+                    message:
+                        'Threads nije pronašao pripremljenu objavu pri slanju. Provjeri profil prije ponovnog pokušaja.',
+                };
+            return publishPayload;
         }
 
-        return {
-            ok: true,
+        const providerPostId = getMetaCreatedId(publishPayload);
+        const permalink = providerPostId
+            ? await getMetaPermalink({
+                  fetchImpl: this.fetchImpl,
+                  baseUrl: THREADS_BASE_URL,
+                  objectId: providerPostId,
+                  accessToken,
+              })
+            : '';
+
+        return normalizeMetaPublishResult({
+            provider: this.name,
             providerPostId,
             permalink,
             metadata: {
                 destination: destination.destination,
                 mediaContainerId: container.containerId,
             },
+        });
+    }
+
+    // Only poll the container. A lost response to threads_publish must never
+    // cause a second publish request.
+    private async waitForContainer(
+        id: string,
+        accessToken: string,
+    ): Promise<SocialPublishError | null> {
+        const url = `${THREADS_BASE_URL}/${encodeURIComponent(id)}?fields=status`;
+        for (const ms of [0, 1000, 3000, 7000, 14000, 20000, 25000]) {
+            if (ms) await this.wait(ms);
+            const response = await readMetaResponse(
+                this.fetchImpl,
+                url,
+                accessToken,
+            );
+            if (!response || response.status >= 500) continue;
+            if (!response.ok) {
+                const error = mapHttpProviderError(
+                    this.name,
+                    response.status,
+                    response.payload,
+                );
+                // A new container may not be visible on the first read.
+                if (
+                    response.status === 400 &&
+                    error.details?.errorCode === '24'
+                )
+                    continue;
+                return error;
+            }
+            const status = getString(response.payload, 'status');
+            if (status === 'FINISHED') return null;
+            if (status === 'ERROR' || status === 'EXPIRED')
+                return invalidRequest(
+                    'Threads nije mogao obraditi medij. Provjeri format i dostupnost datoteke.',
+                    { errorType: status },
+                );
+            if (status !== 'IN_PROGRESS')
+                return providerUnavailable(
+                    'Threads nije potvrdio stanje medija.',
+                );
+        }
+        return {
+            ok: false,
+            code: 'media_not_ready',
+            message:
+                'Threads nije na vrijeme potvrdio obradu medija. Objava nije poslana. Pokušaj ponovno kasnije.',
+            retriable: true,
         };
     }
 
@@ -157,8 +223,7 @@ export class ThreadsProviderAdapter implements SocialProviderAdapter {
         );
         if (isSocialPublishError(payload)) return payload;
 
-        const containerId =
-            getString(payload, 'id') ?? getNestedString(payload, 'data', 'id');
+        const containerId = getMetaCreatedId(payload);
         return containerId
             ? { ok: true, containerId }
             : {
@@ -199,9 +264,7 @@ export class ThreadsProviderAdapter implements SocialProviderAdapter {
             );
             if (isSocialPublishError(childPayload)) return childPayload;
 
-            const childId =
-                getString(childPayload, 'id') ??
-                getNestedString(childPayload, 'data', 'id');
+            const childId = getMetaCreatedId(childPayload);
             if (!childId) {
                 return {
                     ok: false,
@@ -211,6 +274,13 @@ export class ThreadsProviderAdapter implements SocialProviderAdapter {
                 };
             }
             childIds.push(childId);
+        }
+
+        const childErrors = await Promise.all(
+            childIds.map((id) => this.waitForContainer(id, accessToken)),
+        );
+        for (const error of childErrors) {
+            if (error) return error;
         }
 
         const params = new URLSearchParams({
@@ -229,8 +299,7 @@ export class ThreadsProviderAdapter implements SocialProviderAdapter {
         );
         if (isSocialPublishError(payload)) return payload;
 
-        const containerId =
-            getString(payload, 'id') ?? getNestedString(payload, 'data', 'id');
+        const containerId = getMetaCreatedId(payload);
         return containerId
             ? { ok: true, containerId }
             : {
@@ -242,49 +311,12 @@ export class ThreadsProviderAdapter implements SocialProviderAdapter {
     }
 
     private async postForm(url: string, params: URLSearchParams) {
-        let response: Response;
-        try {
-            response = await this.fetchImpl(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: params,
-            });
-        } catch (error) {
-            return {
-                ok: false,
-                code: 'provider_unavailable',
-                message: 'Threads publish request failed.',
-                retriable: true,
-                details: {
-                    errorType:
-                        error instanceof Error ? error.name : typeof error,
-                },
-            } satisfies SocialPublishError;
-        }
-
-        const payload = await readJsonResponse(response);
-        if (!response.ok) {
-            return mapHttpProviderError(this.name, response.status, payload);
-        }
-
-        return payload;
-    }
-
-    private async getPermalink(objectId: string, accessToken: string) {
-        const url = new URL(`${THREADS_BASE_URL}/${objectId}`);
-        url.searchParams.set('fields', 'permalink');
-        url.searchParams.set('access_token', accessToken);
-        try {
-            const response = await this.fetchImpl(url);
-            if (!response.ok) return '';
-            const payload = await readJsonResponse(response);
-            return getString(payload, 'permalink') ?? '';
-        } catch (error) {
-            console.warn('Threads permalink lookup failed.', error);
-            return '';
-        }
+        return postMetaForm({
+            provider: this.name,
+            fetchImpl: this.fetchImpl,
+            url,
+            params,
+        });
     }
 }
 

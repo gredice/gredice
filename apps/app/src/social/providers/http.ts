@@ -94,12 +94,20 @@ export function mapHttpProviderError(
     payload: unknown,
 ): SocialPublishError {
     if (status === 401 || status === 403) {
+        const details = providerErrorDetails(status, payload);
+        const missingPageList =
+            provider === 'facebook' &&
+            details.errorCode === '200' &&
+            typeof details.reason === 'string' &&
+            /\bpages_show_list\b/.test(details.reason);
         return {
             ok: false,
             code: 'auth_failed',
-            message: `${provider} rejected provider authentication.`,
+            message: missingPageList
+                ? 'Facebooku nedostaje dozvola pages_show_list. Odobri je u Meti i obnovi pristupni token stranice prije ponovnog slanja.'
+                : `${provider} rejected provider authentication.`,
             retriable: false,
-            details: providerErrorDetails(status, payload),
+            details,
         };
     }
     if (status === 429) {

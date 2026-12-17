@@ -71,7 +71,8 @@ export async function checkMetaDestination(
             };
         return {
             ok: true,
-            message: 'Facebook je potvrdio ID stranice i mogućnost objave.',
+            message:
+                'Facebook je potvrdio ID stranice i osnovno pravo objave. Za videozapise u alatu Access Token Debugger provjeri i dozvole pages_show_list, pages_read_engagement i pages_manage_posts.',
         };
     }
 
