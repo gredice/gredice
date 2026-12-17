@@ -39,6 +39,7 @@ import {
 } from './publishingModel';
 import { SocialPostTimeline } from './SocialPostTimeline';
 import { SocialPublishingComposer } from './SocialPublishingComposer';
+import { useSocialPublishing } from './SocialPublishingProvider';
 
 const tabIcons = {
     queue: CalendarDays,
@@ -72,6 +73,7 @@ export function SocialPublishingWorkspace({
     processQueueAction,
     changeSchedule,
 }: WorkspaceProps) {
+    const publishing = useSocialPublishing();
     const [composer, setComposer] = useState<SubmissionIntent | null>(
         handoff ? 'queue' : null,
     );
@@ -91,7 +93,10 @@ export function SocialPublishingWorkspace({
         setNotice(undefined);
         startProcessing(async () => {
             try {
-                setNotice(await processQueueAction(null, new FormData()));
+                const result = await processQueueAction(null, new FormData());
+                if (result.progress && publishing)
+                    publishing.track(result.progress);
+                else setNotice(result);
             } catch {
                 setNotice({
                     ok: false,
@@ -354,7 +359,23 @@ export function SocialPublishingWorkspace({
                         setComposer(null);
                         setFromPlan(null);
                         setCopy(undefined);
-                        if (result) setNotice(result);
+                        if (
+                            result &&
+                            fromPlan &&
+                            window.location.pathname ===
+                                KnownPages.SocialPublishing
+                        ) {
+                            const url = new URL(window.location.href);
+                            for (const key of ['plan', 'channel', 'version'])
+                                url.searchParams.delete(key);
+                            window.history.replaceState(null, '', url);
+                        }
+                        if (result)
+                            setNotice(
+                                result.progress && publishing
+                                    ? undefined
+                                    : result,
+                            );
                     }}
                 />
             )}

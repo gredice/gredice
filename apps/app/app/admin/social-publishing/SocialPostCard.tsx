@@ -1,7 +1,6 @@
 import { isAbsoluteUrl, validateHostedImageUrl } from '@gredice/js/urls';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
-import { Chip } from '@gredice/ui/Chip';
 import { Copy, ExternalLink, Paperclip, Play } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
@@ -13,12 +12,10 @@ import type { changeSocialPostScheduleAction } from '../../(actions)/socialPubli
 import { SocialPlanFormat } from '../social-planner/SocialPlanFormat';
 import { PublishingAvatar } from './PublishingAvatar';
 import { PublishingProviderIcon } from './PublishingProviderIcon';
-import {
-    type PublishingAccount,
-    type PublishingPost,
-    postStatuses,
-} from './publishingModel';
+import type { PublishingAccount, PublishingPost } from './publishingModel';
+import { SocialPostRetry } from './SocialPostRetry';
 import { SocialPostScheduleMenu } from './SocialPostScheduleMenu';
+import { SocialPostStatusChip } from './SocialPostStatusChip';
 import { SocialStoryExpiry } from './SocialStoryExpiry';
 
 function mediaLink(item: unknown) {
@@ -44,7 +41,6 @@ export function SocialPostCard({
     onCopy?: (post: PublishingPost) => void;
     changeSchedule?: typeof changeSocialPostScheduleAction;
 }) {
-    const status = postStatuses[post.status];
     const provider = getSocialProviderDefinition(post.provider);
     const media = Array.isArray(post.mediaUrls) ? post.mediaUrls : [];
     const first = mediaLink(media[0]);
@@ -76,9 +72,7 @@ export function SocialPostCard({
                                     ` · ${post.providerAccountKey}`}
                             </p>
                         </div>
-                        <Chip size="sm" color={status.color} variant="soft">
-                            {status.label}
-                        </Chip>
+                        <SocialPostStatusChip post={post} />
                     </div>
                     {post.storyExpiresAt && (
                         <SocialStoryExpiry expiresAt={post.storyExpiresAt} />
@@ -140,6 +134,7 @@ export function SocialPostCard({
                 </p>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-3 py-2.5 text-xs text-muted-foreground @sm/post:px-4">
+                <span>#{post.id}</span>
                 <SocialPlanFormat format={story ? 'story' : 'feed'} />
                 {!story && <span>{socialPostTypeLabels[post.postType]}</span>}
                 {media.length > 0 && (
@@ -153,6 +148,7 @@ export function SocialPostCard({
                     <span className="sr-only">Odredište </span>
                     {post.destination}
                 </span>
+                <SocialPostRetry post={post} />
                 {onCopy && (
                     <Button
                         type="button"

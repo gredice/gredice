@@ -1,0 +1,98 @@
+import type { SelectSocialPost } from '@gredice/storage';
+
+export const maxTrackedPosts = 60;
+
+// A failed HTTP exchange does not necessarily mean a failed publication.
+// Treat unrecognised errors and any evidence of delivery as unsafe to replay.
+export function confirmedSocialFailure(post: SelectSocialPost) {
+    if (
+        post.status !== 'failed' ||
+        post.providerSubmissionId !== null ||
+        post.providerPermalink !== null ||
+        post.submittedAt ||
+        post.publishedAt ||
+        post.canceledAt
+    )
+        return false;
+    const details = post.failureMetadata;
+    if (details && typeof details === 'object') {
+        if ('uncertain' in details && details.uncertain) return false;
+        if (
+            'status' in details &&
+            typeof details.status === 'number' &&
+            (details.status === 408 ||
+                details.status === 409 ||
+                details.status >= 500)
+        )
+            return false;
+    }
+    switch (post.failureCode) {
+        case 'auth_failed':
+        case 'invalid_destination':
+        case 'missing_credentials':
+        case 'provider_disabled':
+        case 'rate_limited':
+        case 'media_not_ready':
+            return true;
+        case 'invalid_request':
+            // Buffer can return a post ID with an unrecognised status. Older
+            // rows persisted this as invalid_request without the provider ID.
+            return !post.failureMessage?.startsWith(
+                'Buffer nije potvrdio automatsku objavu',
+            );
+        default:
+            return false;
+    }
+}
+
+function failureMessage(post: SelectSocialPost, confirmed: boolean) {
+    if (post.status !== 'failed') return null;
+    if (!confirmed)
+        return 'Slanje nije potvrđeno. Provjeri objavu na odredišnom kanalu prije novog slanja.';
+    switch (post.failureCode) {
+        case 'auth_failed':
+            if (
+                post.provider === 'facebook' &&
+                post.failureMessage?.includes('pages_show_list')
+            )
+                return post.failureMessage;
+            return 'Pristup je odbijen. Provjeri dozvole za objavljivanje na ovom računu.';
+        case 'missing_credentials':
+        case 'provider_disabled':
+            return 'Kanal nije spreman za slanje. Provjeri postavke integracije.';
+        case 'rate_limited':
+            return 'Dosegnuto je ograničenje slanja. Pokušaj ponovno kasnije.';
+        case 'media_not_ready':
+            return (
+                post.failureMessage ??
+                'Medij još nije spreman. Pokušaj ponovno kasnije.'
+            );
+        case 'invalid_destination':
+            return 'Provjeri odredište i vezu s računom u postavkama integracije.';
+        default:
+            return post.failureMessage &&
+                !post.failureMessage.endsWith('rejected the post payload.')
+                ? post.failureMessage
+                : 'Kanal je odbio objavu. Provjeri sadržaj, medije i dozvole za objavljivanje.';
+    }
+}
+
+// Only this projection is returned by progress reads. Never forward provider
+// responses, failure metadata, credentials, or the contents of the post.
+export function socialPostProgress(post: SelectSocialPost) {
+    const confirmed = confirmedSocialFailure(post);
+    return {
+        id: post.id,
+        provider: post.provider,
+        providerAccountKey: post.providerAccountKey,
+        destination: post.destination,
+        postType: post.postType,
+        status: post.status,
+        scheduledAt: post.scheduledAt?.getTime() ?? null,
+        retryVersion: confirmed ? post.updatedAt.getTime() : null,
+        failureMessage: failureMessage(post, confirmed),
+        providerPermalink: post.providerPermalink,
+    };
+}
+
+export type SocialPostProgress = ReturnType<typeof socialPostProgress>;

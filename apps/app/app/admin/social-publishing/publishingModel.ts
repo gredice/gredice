@@ -2,6 +2,7 @@ import type { SelectSocialAccount, SelectSocialPost } from '@gredice/storage';
 import type { ColorPaletteProp } from '@gredice/ui/Chip';
 import { KnownPages } from '../../../src/KnownPages';
 import type { PostPlacement } from '../../../src/social/publishingFormats';
+import { socialPostProgress } from '../../../src/social/socialPublishingProgress';
 
 export type PublishingQuery = {
     account?: string | string[];
@@ -54,18 +55,12 @@ export function effectivePostType(post: SelectSocialPost) {
 function publishingPost(post: SelectSocialPost) {
     const postType = effectivePostType(post);
     return {
-        id: post.id,
-        provider: post.provider,
-        providerAccountKey: post.providerAccountKey,
-        status: post.status,
+        ...socialPostProgress(post),
         postType,
-        destination: post.destination,
         title: post.title,
         body: post.body,
         url: post.url,
         mediaUrls: post.mediaUrls,
-        failureMessage: post.failureMessage,
-        providerPermalink: post.providerPermalink,
         time: postTime(post),
         storyExpiresAt:
             postType === 'story' &&

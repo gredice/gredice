@@ -504,3 +504,37 @@ test('text and link channels exclude shared media and preserve explicit caption 
         assert.deepEqual(link.attachments, []);
     }
 });
+
+test('history retains specific permission guidance and allows retry after a pre-publish media timeout', () => {
+    const facebook = 'Facebooku nedostaje dozvola pages_show_list.';
+    const threads = 'Obrada medija traje predugo. Objava nije poslana.';
+    const feed = publishingFeed(
+        [],
+        [
+            {
+                ...queued,
+                id: 2,
+                provider: 'facebook',
+                status: 'failed',
+                failureCode: 'auth_failed',
+                failureMessage: facebook,
+            },
+            {
+                ...queued,
+                id: 1,
+                provider: 'threads',
+                status: 'failed',
+                failureCode: 'media_not_ready',
+                failureMessage: threads,
+            },
+        ],
+        { view: 'failed' },
+    );
+    assert.deepEqual(
+        feed.posts.map((post) => [post.failureMessage, post.retryVersion]),
+        [
+            [facebook, start.getTime()],
+            [threads, start.getTime()],
+        ],
+    );
+});

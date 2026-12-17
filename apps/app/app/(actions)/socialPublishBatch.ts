@@ -11,6 +11,10 @@ import {
     supportsBuffer,
 } from '../../src/social/providers/config';
 import {
+    destinationError,
+    isMetaBufferDestination,
+} from '../../src/social/providers/setupDestinations';
+import {
     type PublishSocialPostState,
     publishingChannelKey,
     type SocialPublishOutcome,
@@ -23,9 +27,14 @@ type Account = Pick<
     'id' | 'provider' | 'providerAccountKey' | 'status' | 'allowedDestinations'
 >;
 
-function accountIssue(
+type Destination = Pick<
+    ValidatedPayload,
+    'provider' | 'providerAccountKey' | 'destination'
+>;
+
+export function accountIssue(
     accounts: Account[],
-    { provider, providerAccountKey, destination }: ValidatedPayload,
+    { provider, providerAccountKey, destination }: Destination,
     accountId?: number,
 ) {
     const match = accounts.find(
@@ -68,10 +77,31 @@ function accountIssue(
     return null;
 }
 
+export function destinationIssue(payload: Destination) {
+    const { provider, destination } = payload;
+    const method = supportsBuffer(provider)
+        ? publishingMethod(provider, payload)
+        : null;
+    const config = readSocialProviderRuntimeConfig(provider, payload);
+    if (
+        destinationError(provider, destination) ||
+        method === 'invalid' ||
+        (method === 'buffer' && !config.allowedDestinations.size) ||
+        ((provider === 'facebook' || provider === 'instagram') &&
+            isMetaBufferDestination(destination) !== (method === 'buffer')) ||
+        !resolveConfiguredDestination(provider, destination, config).ok
+    )
+        return 'Odredište nije dopušteno u postavkama poslužitelja.';
+    return null;
+}
+
 type PublishingOperations = {
     listAccounts: () => Promise<Account[]>;
     reserve: (token: string) => Promise<boolean>;
-    save: (payload: ValidatedPayload) => Promise<SocialPublishOutcome>;
+    save: (
+        payload: ValidatedPayload,
+        accountId?: number,
+    ) => Promise<SocialPublishOutcome>;
 };
 
 export async function publishSocialBatch(
@@ -129,25 +159,13 @@ export async function publishSocialBatch(
                         };
                     profiles.add(profile);
                 }
-                const config = readSocialProviderRuntimeConfig(
-                    payload.provider,
-                    payload,
-                );
-                if (
-                    method === 'invalid' ||
-                    (method === 'buffer' && !config.allowedDestinations.size) ||
-                    !resolveConfiguredDestination(
-                        payload.provider,
-                        payload.destination,
-                        config,
-                    ).ok
-                )
+                const routeIssue = destinationIssue(payload);
+                if (routeIssue)
                     return {
                         ok: false,
                         errorCode: 'invalid_payload',
                         targetId: id,
-                        message:
-                            'Odredište nije dopušteno u postavkama poslužitelja.',
+                        message: routeIssue,
                     };
             }
         }
@@ -171,9 +189,9 @@ export async function publishSocialBatch(
     const outcomes = await runTasksWithConcurrency(
         targets,
         3,
-        async ({ payload }): Promise<SocialPublishOutcome> => {
+        async ({ payload, accountId }): Promise<SocialPublishOutcome> => {
             try {
-                return await operations.save(payload);
+                return await operations.save(payload, accountId);
             } catch {
                 return {
                     ok: false,
@@ -197,14 +215,14 @@ export async function publishSocialBatch(
             ok: false,
             errorCode: failed[0].errorCode,
             results,
-            message: `Uspješno obrađeno ${results.length - failed.length} od ${results.length} objava. Provjeri rezultat svake objave.`,
+            message: `Spremljeno ${results.length - failed.length} od ${results.length} objava. Provjeri rezultat svake objave.`,
         };
     const label =
         intent === 'schedule'
             ? 'Zakazano'
             : intent === 'queue'
               ? 'Dodano u red'
-              : 'Poslano';
+              : 'Prihvaćeno za slanje';
     const channelCount = new Set(
         targets.map(({ payload }) => publishingChannelKey(payload)),
     ).size;

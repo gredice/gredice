@@ -41,6 +41,7 @@ import type { PublishingAccount, PublishingPost } from './publishingModel';
 import { prepareSocialTargets } from './renderSocialMedia';
 import { SocialMediaUploadField } from './SocialMediaUploadField';
 import { SocialPostPreview } from './SocialPostPreview';
+import { useSocialPublishing } from './SocialPublishingProvider';
 import { type SocialFrame, storyTextLimit } from './socialFrame';
 
 type ComposerProps = {
@@ -108,6 +109,8 @@ export function SocialPublishingComposer({
     const [url, setUrl] = useState(copy?.url ?? '');
     const [intent, setIntent] = useState(initialIntent);
     const [uploading, setUploading] = useState(false);
+    const publishing = useSocialPublishing();
+    const submitting = useRef(false);
     const [pending, startPublishing] = useTransition();
     const [error, setError] = useState('');
     const [results, setResults] = useState<
@@ -247,6 +250,7 @@ export function SocialPublishingComposer({
         result: PublishSocialPostState,
         scheduledAt?: string,
     ) {
+        if (result.progress) publishing?.track(result.progress);
         if (result.ok) {
             onClose(result, scheduledAt);
             return;
@@ -305,7 +309,7 @@ export function SocialPublishingComposer({
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (disabled || !placements.length) return;
+        if (submitting.current || disabled || !placements.length) return;
         if (placements.length > 20)
             return showIssue(
                 'Možeš poslati najviše 20 objava i Storyja odjednom.',
@@ -347,6 +351,7 @@ export function SocialPublishingComposer({
             data.set('scheduledAt', scheduled);
         }
         setError('');
+        submitting.current = true;
         setProcessing(
             placements.some(
                 ({ placement, attachments, target }) =>
@@ -368,6 +373,7 @@ export function SocialPublishingComposer({
                 );
                 data.set('targets', JSON.stringify(targets));
             } catch (error) {
+                submitting.current = false;
                 showIssue(
                     error instanceof Error && error.name === 'Error'
                         ? error.message
@@ -379,10 +385,9 @@ export function SocialPublishingComposer({
                 setProcessing(false);
             }
             try {
-                handleResult(
-                    await publishAction(null, data),
-                    scheduled ?? undefined,
-                );
+                const result = await publishAction(null, data);
+                handleResult(result, scheduled ?? undefined);
+                if (!result.ok) submitting.current = false;
             } catch {
                 setBlocked(true);
                 setError(

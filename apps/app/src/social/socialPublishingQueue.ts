@@ -54,6 +54,11 @@ export async function submitSocialPost(
         source: candidate.status === 'created' ? 'immediate' : 'queue',
     });
     if (!post) return null;
+    const claim = {
+        id: post.id,
+        expectedStatus: post.status,
+        expectedUpdatedAt: post.updatedAt,
+    };
     try {
         const adapter = createSocialProviderAdapter(post.provider);
         const configError = adapter.validateConfig({
@@ -61,7 +66,7 @@ export async function submitSocialPost(
         });
         if (configError) {
             await updateSocialPostStatus({
-                id: post.id,
+                ...claim,
                 status: 'failed',
                 failureCode: configError.code,
                 failureMessage: configError.message,
@@ -96,7 +101,7 @@ export async function submitSocialPost(
                 ? `${providerResult.message} ${uncertainMessage}`
                 : providerResult.message;
             await updateSocialPostStatus({
-                id: post.id,
+                ...claim,
                 status: 'failed',
                 failureCode: providerResult.code,
                 failureMessage: message,
@@ -119,7 +124,7 @@ export async function submitSocialPost(
             ? 'published'
             : 'submitted';
         await updateSocialPostStatus({
-            id: post.id,
+            ...claim,
             status: finalStatus,
             providerSubmissionId: providerResult.providerPostId,
             providerPermalink: providerResult.permalink || null,
@@ -139,8 +144,7 @@ export async function submitSocialPost(
     } catch (error) {
         // A final status update can commit even if its response was lost.
         await updateSocialPostStatus({
-            id: post.id,
-            expectedStatus: 'submitting',
+            ...claim,
             status: 'failed',
             failureCode: 'unexpected_publish_error',
             failureMessage: uncertainMessage,
