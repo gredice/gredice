@@ -4,6 +4,11 @@ import { SettingsKeys, settings } from '../schema/settingsSchema';
 import type { storage } from '../storage';
 import { installPublicLegacyWriterGuard } from './publicLegacyWriterGuard';
 import type { PreviewWriteScope } from './publicPreviewScopes';
+import {
+    type PublicReadOrigin,
+    recordPublicReadHit,
+    runPublicRead,
+} from './publicReadDiagnostics';
 import { publicReadCacheActivationLock } from './publicReadMaintenance';
 import {
     isSharedPublicProjection,
@@ -138,6 +143,7 @@ if not v then return {} end
 if KEYS[2] then
     local payload = redis.call('HMGET', KEYS[2], 'version', 'witness', 'data')
     if payload[1] == v then return {v, payload[2], payload[3]} end
+    if payload[1] then return {v, 'stale'} end
 end
 return {v}
 `;
@@ -166,15 +172,16 @@ export async function publicReadCached<T>(
     const redis = client('gredice');
     const witness = client('plants');
     const control = controlKey();
-    if (!control || (!redis && !witness)) return whilePaused();
-    if (!redis || !witness) return read();
+    if (!control || (!redis && !witness))
+        return runPublicRead(key, 'unavailable', whilePaused);
+    if (!redis || !witness) return runPublicRead(key, 'unavailable', read);
     if (
         !tables.length ||
         !Number.isFinite(ttlSeconds) ||
         ttlSeconds < 1 ||
         tables.some((table) => !trackedPublicTables.has(table))
     )
-        return read();
+        return runPublicRead(key, 'bypass', read);
     const deps = publicReadDependencies(tables);
     const profileId = publicProfileId(key, deps);
     // Only the reviewed v3 data projection can opt into longer retention.
@@ -196,6 +203,7 @@ export async function publicReadCached<T>(
         : deps;
     let revision: string | undefined;
     let witnessRevision: string | undefined;
+    let origin: PublicReadOrigin = 'unavailable';
     try {
         const [result, secondary] = await Promise.all([
             redis.eval<string[], unknown[]>(
@@ -206,7 +214,7 @@ export async function publicReadCached<T>(
             witness.eval<string[], unknown[]>(probe, [control], [scopes]),
         ]);
         if (result[0] === 'paused' && secondary[0] === 'paused')
-            return whilePaused();
+            return runPublicRead(key, 'paused', whilePaused);
         if (
             typeof result[0] === 'string' &&
             typeof secondary[0] === 'string' &&
@@ -223,17 +231,19 @@ export async function publicReadCached<T>(
                 );
                 if (decoded.hit) {
                     if (observation) observation.outcome = 'hit';
+                    recordPublicReadHit(key);
                     return decoded.value as T;
                 }
-            } else if (observation) {
+            } else {
                 // Both witnesses are current, but the payload is absent or stale.
-                observation.outcome = 'miss';
+                origin = result.length === 1 ? 'cold' : 'stale';
+                if (observation) observation.outcome = 'miss';
             }
         }
     } catch {
         /* Missing either witness makes the live read authoritative. */
     }
-    const value = await read();
+    const value = await runPublicRead(key, origin, read);
     if (revision && witnessRevision && value !== undefined && value !== null) {
         try {
             const data = encodeRedisCacheValue(value, {

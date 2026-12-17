@@ -18,6 +18,7 @@ import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { Pool as PgPool } from 'pg';
 import WebSocket from 'ws';
 import { publicWriteFence } from './cache/publicReadCache';
+import { trackPublicReadExecution } from './cache/publicReadDiagnostics';
 import { standaloneUserUpdate } from './cache/publicUserScopes';
 import {
     fencedPublicMutation,
@@ -232,6 +233,7 @@ function installDueWorkTransactionSignals(
         const prepare = session.prepareQuery.bind(session);
         session.prepareQuery = (...args) => {
             const prepared = prepare(...args);
+            trackPublicReadExecution(prepared, args[2] !== undefined);
             const { tables, signalDomain } = mutationEffects(
                 args[0].sql,
                 args[5],
