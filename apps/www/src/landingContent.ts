@@ -1,10 +1,13 @@
 export const homepageMarkdownPath = '/index.md';
 
+export const gardenCareDescription =
+    'U aplikaciji naručuješ sadnju, njegu i berbu, a tim na partnerskom OPG-u obavlja radove.';
+
 export const landingHeroCopy = {
     title: 'Tvoj vrt na pravom OPG-u.',
     tagline: 'Nit oro, nit kopo.',
     description:
-        'Odaberi povrće u aplikaciji. OPG sadi i njeguje tvoj novi vrt, a plodove ti dostavimo na kućni prag.',
+        'Odaberi povrće, naruči sadnju i njegu na OPG-u. Kad plodovi dozriju, naruči berbu i odaberi dostavu ili preuzimanje.',
 };
 
 export const landingSteps = {
@@ -16,11 +19,11 @@ export const landingSteps = {
     grow: {
         title: 'Mi sadimo',
         description:
-            'Pripremamo tlo, sadimo i njegujemo tvoje biljke na OPG-u. Ti pratiš rast iz fotelje i naručuješ radnje kad želiš.',
+            'Pripremamo tlo i sadimo. U aplikaciji pratiš rast i naručuješ njegu. Podsjetnik te upozorava na potrebe biljke, a narudžbu potvrđuješ ti.',
     },
     harvest: {
         title: 'Ti uživaš',
         description:
-            'Kad poželiš, klikni za berbu. Uberemo plodove tvoje gredice i dostavimo ih još svježe iz tvog vrta.',
+            'Kad plodovi dozriju, naruči berbu i odaberi slobodan termin dostave ili preuzimanja. Vrijeme do berbe ovisi o sorti, datumu sadnje i vremenskim uvjetima.',
     },
 };

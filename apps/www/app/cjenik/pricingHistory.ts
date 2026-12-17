@@ -1,4 +1,4 @@
-import { serviceAnchorDate } from '@gredice/js/pricing';
+import { isPlantingPrice, serviceAnchorDate } from '@gredice/js/pricing';
 import {
     type EntityPriceHistoryRequest,
     type EntityPriceHistorySummary,
@@ -82,7 +82,7 @@ export async function getPricingCatalogHistory({
             }),
         ),
         ...plantRows
-            .filter((row) => row.price > 0)
+            .filter((row) => row.availableInStore && isPlantingPrice(row.price))
             .map((row) =>
                 priceHistoryRequest({
                     entityId: row.entityId,

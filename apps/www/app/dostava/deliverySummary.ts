@@ -21,8 +21,8 @@ export const deliverySummaryLead =
     'na tvoju adresu ili ga besplatno preuzimaš osobno u Zagrebu.';
 
 export const deliverySummaryFacts = [
-    'Dostava svježeg povrća na adresu u Zagrebu je besplatna.',
-    `Izvan Zagreba dostava se naplaćuje ${formatPrice(deliveryPricePerKilometre)} po kilometru, do ${maximumDeliveryDistanceKilometres} km i samo unutar Hrvatske.`,
+    'Dostava svježeg povrća na adrese unutar granica Grada Zagreba je besplatna.',
+    `Izvan Zagreba dostava se naplaćuje ${formatPrice(deliveryPricePerKilometre)} po kilometru cijele vožnje od Gredice HQ-a, do ${maximumDeliveryDistanceKilometres} km i samo unutar Hrvatske.`,
     'Osobno preuzimanje na lokaciji Gredice HQ u Zagrebu je besplatno.',
     'Dostava se zakazuje najmanje 48 sati unaprijed, u 2-satnim terminima.',
 ];
@@ -32,7 +32,7 @@ export const deliverySummaryFacts = [
  * hero. Each one restates a sentence from `deliverySummaryFacts`.
  */
 export const deliveryFacts = [
-    { key: 'zagreb', value: '0 €', label: 'dostava na adresu u Zagrebu' },
+    { key: 'zagreb', value: '0 €', label: 'dostava na adresu u Gradu Zagrebu' },
     {
         key: 'per-kilometre',
         value: formatPrice(deliveryPricePerKilometre),

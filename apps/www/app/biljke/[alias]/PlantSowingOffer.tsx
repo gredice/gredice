@@ -30,9 +30,11 @@ export function PlantSowingOffer({
                 className="flex flex-col items-start gap-2"
             >
                 {availabilityNote}
-                <NavigatingButton href={href} color="brand">
-                    Posadi u svoj vrt
-                </NavigatingButton>
+                {availableForSowing && (
+                    <Typography level="body2" secondary>
+                        Cijena trenutačno nije dostupna.
+                    </Typography>
+                )}
             </div>
         );
     }
@@ -44,24 +46,26 @@ export function PlantSowingOffer({
         >
             <div>
                 <Typography level="body2" secondary>
-                    Cijena sijanja, po biljci
+                    Cijena jedne sadnje
                 </Typography>
                 <p className="text-3xl font-semibold tabular-nums leading-tight">
                     {formatPrice(price)}
                 </p>
             </div>
             {availabilityNote}
-            <NavigatingButton
-                href={href}
-                color="brand"
-                size="lg"
-                className="w-full justify-center"
-            >
-                Posadi u svoj vrt
-            </NavigatingButton>
+            {href && (
+                <NavigatingButton
+                    href={href}
+                    color="brand"
+                    size="lg"
+                    className="w-full justify-center"
+                >
+                    Posadi u svoj vrt
+                </NavigatingButton>
+            )}
             <Typography level="body3" secondary>
-                Cijena uključuje sjeme, pripremu tla, sjetvu i sezonske
-                pogodnosti.{' '}
+                Cijena uključuje sjeme, pripremu tla i sjetvu. Sezonske
+                pogodnosti ovise o datumu sjetve i gredici.{' '}
                 <Link className="underline" href={KnownPages.Sowing}>
                     Više o sjetvi
                 </Link>

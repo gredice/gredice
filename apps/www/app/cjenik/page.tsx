@@ -1,3 +1,4 @@
+import { isPlantingPrice } from '@gredice/js/pricing';
 import { minimumShoppingCartAmountEur } from '@gredice/js/shoppingCart';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
@@ -131,7 +132,7 @@ export default async function PricingPage() {
     });
 
     const plantItems: PricingCatalogItem[] = plantPricingRows.map((row) => {
-        const isAvailable = row.price > 0;
+        const isAvailable = row.availableInStore && isPlantingPrice(row.price);
         return {
             id: row.id,
             filter: row.kind,
@@ -456,7 +457,7 @@ export default async function PricingPage() {
 
                 <Card className="scroll-mt-28" id="biljke-i-sorte">
                     <CatalogSectionHeader
-                        description="Cijena po posađenoj biljci, uz zasebne cijene sorti kada su definirane."
+                        description="Cijena vrijedi za jednu naručenu sadnju, čak i kad u polju vidiš više biljaka. Ako sorta ima vlastitu cijenu, ona zamjenjuje cijenu biljke."
                         headingId="biljke-i-sorte-naslov"
                         icon={<GameSeedlingIcon aria-hidden />}
                         title="Biljke i sorte"
@@ -522,7 +523,7 @@ export default async function PricingPage() {
 
                 <Card className="scroll-mt-28" id="dostava">
                     <CatalogSectionHeader
-                        description="Dostava unutar Grada Zagreba je besplatna. Za ostale adrese provjeri udaljenost i konačnu cijenu prije narudžbe."
+                        description="Dostava unutar Grada Zagreba i osobno preuzimanje u Gredice HQ-u su besplatni. Za ostale adrese u Hrvatskoj plaćaš cijelu udaljenost vožnje od Gredice HQ-a. Prije narudžbe provjeri adresu i slobodne termine."
                         headingId="dostava-naslov"
                         icon={<GameDeliveryIcon aria-hidden />}
                         title="Dostava"
@@ -624,7 +625,7 @@ export default async function PricingPage() {
                 <CtaBand
                     id="pricing-cta-title"
                     title="Kreni s prvom gredicom."
-                    description="Plaćaš samo biljke i radnje koje odabereš, a ukupni iznos vidiš prije potvrde."
+                    description="Prije potvrde provjeri naručene sadnje, dodatne radnje i ukupan iznos u košarici."
                     secondaryAction={{
                         href: `${KnownPages.Landing}#kako-funkcionira`,
                         label: 'Kako funkcionira',

@@ -5,7 +5,12 @@ import type {
     PlantData,
     PlantSortData,
 } from '@gredice/directory-types';
-import { serviceAnchorDate } from '@gredice/js/pricing';
+import { deliveryPricePerKilometre } from '@gredice/js/delivery';
+import {
+    isPlantingPrice,
+    plantingUnit,
+    serviceAnchorDate,
+} from '@gredice/js/pricing';
 import { getEntitiesFormatted } from './entitiesRepo';
 import {
     getEntityAnchorPrices,
@@ -46,9 +51,10 @@ async function getCatalogEntries({ afterKey, limit }: CatalogOptions) {
                 ? `Uzgoj: ${plant.information.name}`
                 : '',
             price: plant.prices?.perPlant,
+            inStore: plant.store?.availableInStore !== false,
             attributeCategory: 'prices',
             attributeName: 'perPlant',
-            unit: 'biljka',
+            unit: plantingUnit,
         })),
         ...sorts.map((sort) => ({
             entityId: sort.id,
@@ -62,9 +68,12 @@ async function getCatalogEntries({ afterKey, limit }: CatalogOptions) {
                       .join(' – ')}`
                 : '',
             price: sort.prices?.perPlant,
+            inStore:
+                (sort.store?.availableInStore ??
+                    sort.information?.plant?.store?.availableInStore) !== false,
             attributeCategory: 'prices',
             attributeName: 'perPlant',
-            unit: 'biljka',
+            unit: plantingUnit,
         })),
         ...operations
             .filter((operation) => !operation.attributes?.internal)
@@ -84,7 +93,7 @@ async function getCatalogEntries({ afterKey, limit }: CatalogOptions) {
             name: location.information?.label
                 ? `Dostava: ${location.information.label}`
                 : '',
-            price: location.prices?.pricePerKilometer,
+            price: deliveryPricePerKilometre,
             attributeCategory: 'prices',
             attributeName: 'pricePerKilometer',
             unit: 'km',
@@ -104,7 +113,9 @@ async function getCatalogEntries({ afterKey, limit }: CatalogOptions) {
         entry.name.trim().length > 0 &&
         typeof entry.price === 'number' &&
         Number.isFinite(entry.price) &&
-        entry.price >= 0
+        (entry.unit === plantingUnit
+            ? isPlantingPrice(entry.price)
+            : entry.price >= 0)
             ? [
                   {
                       ...entry,
@@ -134,7 +145,7 @@ async function getCatalogEntries({ afterKey, limit }: CatalogOptions) {
         price: entry.price,
         currency: 'EUR',
         unit: entry.unit,
-        available: entry.entityTypeName === 'hqLocations' || entry.price > 0,
+        available: entry.price > 0 && (!('inStore' in entry) || entry.inStore),
         specialSale: '',
     }));
     return { requests, items };

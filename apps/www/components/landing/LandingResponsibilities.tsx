@@ -17,7 +17,7 @@ export function LandingResponsibilities() {
                     id="landing-responsibilities-title"
                     eyebrow="Nit oro, nit kopo"
                     title="Ti biraš. Sav fizički rad je na nama."
-                    description="Tim na partnerskom OPG-u obavlja sve na terenu. Ti odlučuješ što raste, kad se radi i kad bereš."
+                    description="Tim na partnerskom OPG-u obavlja radove koje naručiš. Provjeri što je uključeno u sadnju. Dodatne radnje plaćaš zasebno prema cjeniku."
                 />
                 <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                     <div className="flex flex-col gap-5 rounded-2xl border border-tertiary border-b-4 bg-card p-6 sm:p-7">
@@ -37,7 +37,7 @@ export function LandingResponsibilities() {
                                 Biraš biljke i raspored polja
                             </LandingCheckItem>
                             <LandingCheckItem>
-                                Naručuješ radnje kad želiš
+                                Naručuješ njegu prema potrebama biljaka
                             </LandingCheckItem>
                             <LandingCheckItem>
                                 Pratiš fotografije, stanje i obavijesti
@@ -73,7 +73,7 @@ export function LandingResponsibilities() {
                                 Zaštita i kontrola korova
                             </LandingCheckItem>
                             <LandingCheckItem>
-                                Berba kad ti kažeš
+                                Berba zrelih plodova po narudžbi
                             </LandingCheckItem>
                             <LandingCheckItem>
                                 Fotografije i zapisi svake radnje

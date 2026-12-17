@@ -8,6 +8,7 @@ import { FactStrip } from '../../components/shared/FactStrip';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
+import { gardenCareDescription } from '../../src/landingContent';
 import { RaisedBedBilling } from './RaisedBedBilling';
 import { RaisedBedHero } from './RaisedBedHero';
 import { RaisedBedHowItWorks } from './RaisedBedHowItWorks';
@@ -62,7 +63,7 @@ export default function RaisedBedPage() {
             <CtaBand
                 id="raised-bed-cta-title"
                 title="Tvoja gredica od 2 m² čeka."
-                description="Odaberi biljke u aplikaciji, a tim na OPG-u pripremi tlo, posadi ih i brine o njima."
+                description={gardenCareDescription}
                 secondaryAction={{
                     href: KnownPages.Pricing,
                     label: 'Pogledaj cjenik',

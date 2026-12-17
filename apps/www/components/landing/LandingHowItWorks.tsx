@@ -86,8 +86,8 @@ export async function LandingHowItWorks() {
                                 </LandingCheckItem>
                                 {typeof minPlantPrice === 'number' ? (
                                     <LandingCheckItem>
-                                        Sadnja već od{' '}
-                                        {formatPrice(minPlantPrice)} po biljci
+                                        Jedna sadnja od{' '}
+                                        {formatPrice(minPlantPrice)}
                                     </LandingCheckItem>
                                 ) : null}
                             </>
@@ -105,7 +105,7 @@ export async function LandingHowItWorks() {
                         image={RaisedBedMaintenance}
                         imageAlt="Održavanje gredice"
                         title={landingSteps.grow.title}
-                        tagline="I brinemo o gredici umjesto tebe"
+                        tagline="I obavljamo naručenu njegu"
                         description={landingSteps.grow.description}
                         facts={
                             <>
@@ -149,7 +149,7 @@ export async function LandingHowItWorks() {
                                     <LandingCheckItem>
                                         Dostava do{' '}
                                         {deliveryZoneRadius.toString()} km
-                                        vožnje od Zagreba
+                                        vožnje od Gredice HQ-a u Hrvatskoj
                                     </LandingCheckItem>
                                 ) : null}
                                 <LandingCheckItem>

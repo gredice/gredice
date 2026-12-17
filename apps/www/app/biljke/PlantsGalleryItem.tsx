@@ -1,5 +1,5 @@
-import { formatPrice } from '@gredice/js/currency';
 import { gardenActionUrl } from '@gredice/js/gardenActions';
+import { isPlantingPrice } from '@gredice/js/pricing';
 import { Button } from '@gredice/ui/Button';
 import { Add } from '@gredice/ui/icons';
 import { PlantOrSortImage, SeedTimeInformationBadge } from '@gredice/ui/plants';
@@ -7,6 +7,7 @@ import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { ItemCard } from '../../components/shared/ItemCard';
+import { formatPrice } from '../../lib/formatPrice';
 import { KnownPages } from '../../src/KnownPages';
 import { PlantCardFacts } from './PlantCardFacts';
 import { PlantSeasonStrip } from './PlantSeasonStrip';
@@ -84,17 +85,18 @@ export function PlantsGalleryItem(props: PlantsGalleryItemProps) {
                         spacing={2}
                         className="flex-wrap border-t pt-2"
                     >
-                        {(isAvailable ||
-                            typeof prices?.perPlant === 'number') && (
+                        {isPlantingPrice(prices?.perPlant) ? (
                             <Stack>
                                 <Typography className="font-bold">
-                                    {formatPrice(prices?.perPlant)}
+                                    {formatPrice(prices.perPlant)}
                                 </Typography>
-                                <Typography level="body3">
-                                    cijena sijanja
-                                </Typography>
+                                <Typography level="body3">po sadnji</Typography>
                             </Stack>
-                        )}
+                        ) : props.store?.availableInStore !== false ? (
+                            <Typography level="body3" secondary>
+                                Cijena trenutačno nije dostupna
+                            </Typography>
+                        ) : null}
                         {isAvailable ? (
                             <Button
                                 href={gardenActionUrl(KnownPages.GardenApp, {

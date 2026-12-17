@@ -32,7 +32,7 @@ export function PricingDisplayTestStory({
                         }}
                     />
                 }
-                subtitle="Cijena po biljci"
+                subtitle="Cijena jedne sadnje"
                 title="Uzgoj rajčice"
                 visual={<span>🌱</span>}
             />

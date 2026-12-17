@@ -18,7 +18,7 @@ export function DeliveryHero() {
                     </span>
                 </>
             }
-            description="Kad tvoje povrće bude spremno za berbu, mi ćemo se pobrinuti da ga sigurno i svježe dostavimo na tvoju adresu – ili te čekamo da ga preuzmeš osobno."
+            description="Kad povrće dozrije, naruči berbu i odaberi slobodan termin dostave ili osobnog preuzimanja. Provjeri svoju adresu i cijenu dostave prije narudžbe."
             secondaryAction={{
                 href: KnownPages.DeliverySlots,
                 label: 'Pogledaj dostupne termine',

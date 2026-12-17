@@ -1,5 +1,4 @@
 import type { PlantData } from '@gredice/client';
-import { calculatePlantsPerField, FIELD_SIZE_LABEL } from '@gredice/js/plants';
 import {
     GameRulerIcon,
     GameSeedlingIcon,
@@ -7,9 +6,8 @@ import {
     GameThermometerIcon,
     GameTimerIcon,
 } from '@gredice/ui/GameIcons';
-import { PlantGridIcon } from '@gredice/ui/GridIcons';
 import { AttributeCard } from '../../../components/attributes/DetailCard';
-import { KnownPages } from '../../../src/KnownPages';
+import { PlantFieldEstimate } from './PlantFieldEstimate';
 
 export function SowingAttributeCards({
     attributes,
@@ -18,10 +16,6 @@ export function SowingAttributeCards({
     attributes: PlantData['attributes'] | undefined;
     plantName: string;
 }) {
-    const { totalPlants } = calculatePlantsPerField(
-        attributes?.seedingDistance,
-        plantName,
-    );
     const formatDayRange = (
         min?: number | null,
         max?: number | null,
@@ -41,23 +35,26 @@ export function SowingAttributeCards({
 
     return (
         <div className="grid grid-cols-2 gap-2">
-            <AttributeCard
-                icon={<PlantGridIcon totalPlants={totalPlants} />}
-                header={`Broj biljaka na ${FIELD_SIZE_LABEL}`}
-                value={totalPlants.toString()}
-                description={`Podignuta gredica podjeljena je na polja veličine ${FIELD_SIZE_LABEL}. Gredica dimenzija 2x1 metar ima 18 polja za sijanje tvojih biljaka. U svako polje može stati određeni broj biljaka, ovisno o vrsti odnosno o razmaku sijanja/sadnje biljke.`}
-                navigateHref={KnownPages.RaisedBeds}
-                navigateLabel="Više o gredicama"
+            <PlantFieldEstimate
+                distance={attributes?.seedingDistance}
+                plantName={plantName}
             />
             <AttributeCard
                 icon={<GameRulerIcon aria-hidden />}
-                header="Razmak sijanja/sadnje"
-                value={`${
-                    attributes?.seedingDistance != null
-                        ? attributes.seedingDistance
-                        : '-'
-                } cm`}
+                header="Razmak u planu sadnje"
+                value={
+                    attributes?.seedingDistance &&
+                    attributes.seedingDistance > 0 &&
+                    Number.isFinite(attributes.seedingDistance)
+                        ? `${attributes.seedingDistance.toLocaleString('hr-HR')} cm`
+                        : undefined
+                }
             />
+            <p className="col-span-2 text-sm text-secondary-foreground">
+                Polja u aplikaciji služe za planiranje. Na gredici razmak između
+                odraslih biljaka i redova ovisi o sorti i načinu uzgoja. Pri
+                rasporedu treba ostaviti mjesta i uz rubove gredice i staze.
+            </p>
             <AttributeCard
                 icon={<GameSowingDepthIcon aria-hidden />}
                 header="Dubina sijanja"

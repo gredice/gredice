@@ -13,8 +13,8 @@ export function SowingHero({
             chipIcon={<Sprout aria-hidden />}
             chip={
                 minPlantPrice === null
-                    ? 'Sjetva se naplaćuje po biljci'
-                    : `Sjetva već od ${formatPrice(minPlantPrice)} po biljci`
+                    ? 'Sjetva se naplaćuje po naručenoj sadnji'
+                    : `Jedna sadnja već od ${formatPrice(minPlantPrice)}`
             }
             title={
                 <>

@@ -48,10 +48,12 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
     );
     const htmlBody = await html.text();
     expect(htmlBody).toMatch(/<main\b/u);
-    const plantingAmount = body.match(/^- Sadnja od (\d+,\d{2} €) po biljci/mu);
+    const plantingAmount = body.match(
+        /^- Jedna sadnja od (\d+,\d{2} €), ovisno o kulturi i sorti/mu,
+    );
     if (
         htmlBody.includes('id="landing-pricing-title"') &&
-        htmlBody.includes('po biljci, ovisno o kulturi i sorti')
+        htmlBody.includes('za jednu sadnju, ovisno o kulturi i sorti')
     ) {
         expect(plantingAmount).not.toBeNull();
         expect(htmlBody).toContain(plantingAmount?.[1]);
@@ -77,6 +79,46 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
             markdown.headers()['content-type'],
         );
         expect(await head.text()).toBe('');
+    }
+});
+
+test('planting and delivery facts agree on the public pages', async ({
+    request,
+}) => {
+    for (const route of [
+        '/',
+        '/sjetva',
+        '/cjenik',
+        '/biljke',
+        '/biljke/rajcica',
+        '/podignuta-gredica',
+        '/dostava',
+    ]) {
+        const response = await request.get(route);
+        expect(response.status(), route).toBe(200);
+        const markup = (await response.text()).replace(
+            /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/giu,
+            '',
+        );
+        const text = markup.replace(/<[^>]+>/gu, ' ').replace(/\s+/gu, ' ');
+        expect(text, route).not.toMatch(
+            /Nepoznato\s*€|po posađenoj biljci|sjetva se naplaćuje po biljci/iu,
+        );
+        if (route === '/cjenik' || route === '/dostava') {
+            expect(text).toContain('Grada Zagreba');
+            expect(text).toContain('Gredice HQ');
+            expect(text).toContain('0,20 €');
+            expect(text).toContain('100 km');
+        }
+        if (route === '/sjetva') {
+            expect(text).toContain(
+                'Nova sjetva na istoj gredici u istoj sezoni ne produljuje pogodnost',
+            );
+            expect(text).not.toContain('uz svaku sjetvu');
+        }
+        if (route === '/cjenik' || route === '/sjetva') {
+            expect(text).toMatch(/naručenu sadnju/iu);
+        }
     }
 });
 
@@ -458,6 +500,13 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                     expect(product).toMatchObject({
                         name: 'Raštika',
                         offers: {
+                            priceSpecification: {
+                                '@type': 'UnitPriceSpecification',
+                                referenceQuantity: {
+                                    value: 1,
+                                    unitText: 'sadnja',
+                                },
+                            },
                             '@type': 'Offer',
                             priceCurrency: 'EUR',
                             availability: (await sowingOffer
@@ -470,6 +519,22 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                     await expect(sowingOffer).toContainText(
                         formatPrice(Number(product.offers.price)),
                     );
+                    await expect(sowingOffer).toContainText(
+                        'Cijena jedne sadnje',
+                    );
+                    expect(product.offers.priceSpecification.price).toBe(
+                        product.offers.price,
+                    );
+                    await expect(
+                        page.getByText('Razmak u planu sadnje', {
+                            exact: true,
+                        }),
+                    ).toBeVisible();
+                    await expect(
+                        page.getByText(
+                            /Polja u aplikaciji služe za planiranje/u,
+                        ),
+                    ).toBeVisible();
                     for (const heading of ['Sijanje', 'Rast', 'Berba']) {
                         await expect(
                             page.getByRole('heading', {

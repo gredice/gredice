@@ -14,6 +14,7 @@ import { WhatsAppCard } from '../../components/social/WhatsAppCard';
 import { getFaqData } from '../../lib/plants/getFaqData';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
+import { gardenCareDescription } from '../../src/landingContent';
 
 export const revalidate = 86400;
 /** Category sections that can render in the first viewport load their artwork eagerly. */
@@ -94,7 +95,7 @@ export default async function FaqPage() {
             <CtaBand
                 id="faq-cta-title"
                 title="Sve jasno? Složi prvu gredicu."
-                description="Odaberi biljke u aplikaciji, a mi se pobrinemo za sadnju, njegu i berbu."
+                description={gardenCareDescription}
                 secondaryAction={{
                     href: KnownPages.Pricing,
                     label: 'Pogledaj cjenik',

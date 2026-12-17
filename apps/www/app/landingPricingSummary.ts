@@ -1,3 +1,4 @@
+import { isPlantingPrice } from '@gredice/js/pricing';
 import type {
     DeliveryPricingRow,
     OperationPricingRow,
@@ -13,7 +14,9 @@ export function summarizeLandingPricing({
     operationRows,
     deliveryRows,
 }: {
-    plantRows: ReadonlyArray<Pick<PlantPricingRow, 'kind' | 'price'>>;
+    plantRows: ReadonlyArray<
+        Pick<PlantPricingRow, 'kind' | 'price' | 'availableInStore'>
+    >;
     operationRows: ReadonlyArray<
         Pick<OperationPricingRow, 'availability' | 'label' | 'price'>
     >;
@@ -22,7 +25,12 @@ export function summarizeLandingPricing({
     >;
 }) {
     const plantPrices = plantRows
-        .filter((row) => row.kind === 'plant' && row.price > 0)
+        .filter(
+            (row) =>
+                row.kind === 'plant' &&
+                row.availableInStore &&
+                isPlantingPrice(row.price),
+        )
         .map((row) => row.price);
     const cheapestOperation =
         operationRows

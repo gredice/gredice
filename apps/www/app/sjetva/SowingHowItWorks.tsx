@@ -101,11 +101,10 @@ export function SowingHowItWorks({
                             className="text-pretty"
                         >
                             {minPlantPrice === null ? (
-                                'Sjetva se naplaćuje po biljci.'
+                                'Cijenu jedne sadnje provjeri u cjeniku.'
                             ) : (
                                 <>
-                                    Sjetva se naplaćuje po biljci i trenutno
-                                    iznosi minimalno{' '}
+                                    Jedna sadnja stoji najmanje{' '}
                                     <span className="whitespace-nowrap">
                                         {formatPrice(minPlantPrice)}
                                     </span>{' '}
@@ -123,10 +122,10 @@ export function SowingHowItWorks({
                             secondary
                             className="text-pretty"
                         >
-                            Točna cijena sjetve može varirati ovisno o vrsti
-                            biljke i dostupnosti sjemena. Točne informacije o
-                            cijeni svake biljke možeš pronaći na stranici
-                            biljaka.
+                            U jednom polju može rasti više biljaka. Za jednu
+                            naručenu sadnju plaćaš jednu cijenu, bez obzira na
+                            broj biljaka u prikazu polja. Ako sorta ima svoju
+                            cijenu, ona zamjenjuje cijenu biljke.
                         </Typography>
                         <NavigatingButton
                             variant="link"

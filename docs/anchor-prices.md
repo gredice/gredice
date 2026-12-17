@@ -8,7 +8,7 @@ day of a change and access to an old list for 15 days after replacement.
 
 ## Scope and reference evidence
 
-The export treats cultivation per planted plant, garden operations, delivery
+The export treats cultivation per [ordered planting](public-service-facts.md) (`sadnja`), garden operations, delivery
 per kilometre and prepaid sunflower packages as standard [Gredice offers](https://www.gredice.com/cjenik).
 These are public rates offered directly by Gredice. A varying quantity or
 distance still has a comparable unit rate. The catalog excludes individual

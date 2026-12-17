@@ -1,3 +1,5 @@
+import { plantingPriceFaq } from '@gredice/js/pricing';
+
 /** Reviewed public FAQ seed. Runtime answers are read from the directory, not this file. */
 export const publicFaqCategories = [
     {
@@ -102,8 +104,7 @@ export const publicFaqEntries = [
         name: 'sowing-price-unit',
         category: 'pricing',
         header: 'Plaćam li sadnju po biljci, polju ili gredici?',
-        content:
-            'Javni cjenik prikazuje cijenu po posađenoj biljci, uz zasebnu cijenu sorte kada je definirana. Broj biljaka u polju ovisi o kulturi i razmaku sadnje. Radnje mogu obuhvaćati biljku ili cijelu gredicu, pa prije potvrde provjeri naziv, količinu i ukupnu cijenu stavke u košari. [Otvori cjenik](/cjenik).',
+        content: plantingPriceFaq,
     },
     {
         name: 'sunflower-balance',

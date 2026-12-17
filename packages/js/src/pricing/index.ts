@@ -37,3 +37,12 @@ export function anchorPriceLabel(
         ? null
         : `Cijena ${date}: ${price}`;
 }
+
+// The legacy perPlant field prices one cart planting, independent of grid density.
+export const plantingUnit = 'sadnja';
+export const plantingPriceFaq =
+    'Plaćaš svaku naručenu sadnju. Ako u prikazu jednog polja vidiš više biljaka, cijena jedne sadnje ostaje ista. Vrijedi cijena sorte ako je navedena, inače cijena biljke. Dodatne radnje naplaćuju se zasebno. Prije potvrde provjeri količine i ukupan iznos u košarici. [Otvori cjenik](/cjenik).';
+
+export function isPlantingPrice(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0.01;
+}

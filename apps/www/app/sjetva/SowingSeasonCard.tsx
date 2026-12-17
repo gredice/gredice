@@ -1,7 +1,7 @@
 import { Typography } from '@gredice/ui/Typography';
 import type { ReactNode } from 'react';
 
-/** One season's free waterings that come with every ordered sowing. */
+/** One seasonal watering grant per raised bed. */
 export function SowingSeasonCard({
     icon,
     title,

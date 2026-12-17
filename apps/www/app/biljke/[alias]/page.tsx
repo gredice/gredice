@@ -27,7 +27,10 @@ import { PlantRelationshipsSection } from './PlantRelationshipsSection';
 import { PlantSortsList } from './PlantSortsList';
 import { PlantStickyBuyBar } from './PlantStickyBuyBar';
 import { PlantTips } from './PlantTips';
-import { getPlantSowingOffer } from './plantSowingOfferData';
+import {
+    getPlantSowingOffer,
+    plantingPriceSpecification,
+} from './plantSowingOfferData';
 import { SowingAttributeCards } from './SowingAttributeCards';
 import { WateringAttributeCards } from './WateringAttributeCards';
 
@@ -130,6 +133,10 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                                   '@type': 'Offer',
                                   price: sowingOffer.price.toFixed(2),
                                   priceCurrency: 'EUR',
+                                  priceSpecification:
+                                      plantingPriceSpecification(
+                                          sowingOffer.price,
+                                      ),
                                   availability: sowingOffer.availableForSowing
                                       ? 'https://schema.org/InStock'
                                       : 'https://schema.org/OutOfStock',
@@ -235,11 +242,13 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
                     />
                 </Row>
             </Stack>
-            <PlantStickyBuyBar
-                href={sowingOffer.href}
-                price={sowingOffer.price}
-                plantName={plant.information.name}
-            />
+            {sowingOffer.href && sowingOffer.price !== null && (
+                <PlantStickyBuyBar
+                    href={sowingOffer.href}
+                    price={sowingOffer.price}
+                    plantName={plant.information.name}
+                />
+            )}
         </div>
     );
     return (

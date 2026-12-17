@@ -38,7 +38,7 @@ export async function LandingPricing() {
                             image="/assets/operation-icons/illustrated/seedlingTranslanting.webp"
                             fromPrice
                             price={formatPrice(minPlantPrice)}
-                            description="po biljci, ovisno o kulturi i sorti"
+                            description="za jednu sadnju, ovisno o kulturi i sorti"
                             href={KnownPages.Plants}
                             linkLabel="Pogledaj biljke"
                         >
@@ -84,7 +84,7 @@ export async function LandingPricing() {
                             </LandingCheckItem>
                         ) : null}
                         <LandingCheckItem>
-                            Ili osobno preuzimanje u Zagrebu
+                            Besplatno preuzimanje u Gredice HQ-u
                         </LandingCheckItem>
                     </LandingPricingCard>
                 </div>

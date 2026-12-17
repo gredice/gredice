@@ -40,9 +40,10 @@ export function DeliveryZones({
                         <figure id="zone-dostave" className="m-0 w-full">
                             <DeliveryZoneMap apiKey={googleMapsApiKey} />
                             <figcaption className="mt-2 text-pretty text-sm text-secondary-foreground">
-                                <strong>Zone dostave</strong> – područje do 100
-                                km izračunato je prema udaljenosti vožnje cestom
-                                i ograničeno na Hrvatsku. Podaci o cestama:{' '}
+                                <strong>Zone dostave</strong> – područje do{' '}
+                                {maximumDeliveryDistanceKilometres} km
+                                izračunato je prema udaljenosti vožnje cestom i
+                                ograničeno na Hrvatsku. Podaci o cestama:{' '}
                                 <a
                                     href="https://www.openstreetmap.org/copyright"
                                     target="_blank"
@@ -78,9 +79,9 @@ export function DeliveryZones({
                                 swatchClassName="rounded-sm border-amber-700 bg-amber-500/40"
                                 title="Besplatna dostava"
                             >
-                                Za adrese na području Zagreba dostava je uvijek{' '}
-                                <strong>besplatna</strong>, bez obzira na broj
-                                biljaka ili količinu povrća u narudžbi.
+                                Za adrese unutar granica Grada Zagreba dostava
+                                je <strong>besplatna</strong>, bez obzira na
+                                broj biljaka ili količinu povrća u narudžbi.
                             </DeliveryZoneCard>
                             <DeliveryZoneCard
                                 swatchClassName="rounded-full border-green-800 bg-green-700/20 dark:border-green-500 dark:bg-green-500/20"

@@ -30,15 +30,14 @@ export function DeliveryPriceCard() {
                 Cijena dostave
             </Typography>
             <Typography level="body1" secondary className="text-pretty">
-                Za dostavu izvan Zagreba cijena se računa prema udaljenosti od
-                naše najbliže{' '}
+                Izvan Grada Zagreba plaćaš cijelu udaljenost vožnje od{' '}
                 <a
                     href="#osobno-preuzimanje"
                     className="underline underline-offset-4"
                 >
-                    lokacije za osobno preuzimanje
-                </a>
-                : <strong>{pricePerKilometre} po kilometru</strong>.
+                    Gredice HQ-a
+                </a>{' '}
+                po cijeni od <strong>{pricePerKilometre} po kilometru</strong>.
             </Typography>
             <table className="w-full border-separate border-spacing-0">
                 <caption className="sr-only">
@@ -80,8 +79,8 @@ export function DeliveryPriceCard() {
                 </tbody>
             </table>
             <Typography level="body2" secondary className="text-pretty">
-                Udaljenost će biti točno izračunata prilikom naručivanja
-                dostave.
+                Primjeri su okvirni. Prije narudžbe provjeri udaljenost za svoju
+                adresu i dostupne termine.
             </Typography>
         </article>
     );

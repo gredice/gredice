@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {
+    getPlantSowingOffer,
+    plantingPriceSpecification,
+} from './[alias]/plantSowingOfferData';
 import { getCalendarRangeSegments } from './calendarRangePosition';
 import { filterPlantArchive } from './plantArchiveFilter';
 import { plantArchivePath } from './plantArchivePath';
@@ -9,6 +13,7 @@ import {
 } from './plantCatalogue';
 import {
     formatPlantCount,
+    isPlantAvailableInStore,
     isPlantHarvestedInMonth,
     isPlantSowableInMonth,
     parsePlantArchiveMonth,
@@ -185,4 +190,53 @@ test('plant counts use Croatian plural forms', () => {
     assert.equal(formatPlantCount(11), '11 biljaka');
     assert.equal(formatPlantCount(21), '21 biljka');
     assert.equal(formatPlantCount(29), '29 biljaka');
+});
+
+test('missing or invalid prices never enable catalogue or detail planting', () => {
+    for (const perPlant of [
+        undefined,
+        0,
+        -1,
+        0.001,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+    ]) {
+        const prices = perPlant === undefined ? undefined : { perPlant };
+        const item = { ...garlic, prices };
+        assert.equal(isPlantAvailableInStore(item), false);
+        assert.deepEqual(getPlantSowingOffer(item), {
+            href: null,
+            price: null,
+            availableForSowing: true,
+        });
+    }
+});
+
+test('a variety inherits the price only when no override is defined', () => {
+    const parent = { id: 1, prices: { perPlant: 1.99 } };
+    const sort = { id: 2 };
+    const inherited = getPlantSowingOffer(parent, sort);
+    assert.equal(inherited.price, 1.99);
+    assert.match(inherited.href ?? '', /sijanje=1&sorta=2/u);
+    const zero = getPlantSowingOffer(parent, {
+        ...sort,
+        prices: { perPlant: 0 },
+    });
+    assert.equal(zero.price, null);
+    assert.equal(zero.href, null);
+    const unavailable = getPlantSowingOffer(parent, {
+        ...sort,
+        store: { availableInStore: false },
+    });
+    assert.equal(unavailable.href, null);
+    assert.equal(unavailable.availableForSowing, false);
+    assert.equal(unavailable.price, 1.99);
+    assert.deepEqual(
+        plantingPriceSpecification(unavailable.price).referenceQuantity,
+        {
+            '@type': 'QuantitativeValue',
+            value: 1,
+            unitText: 'sadnja',
+        },
+    );
 });

@@ -151,7 +151,7 @@ export default async function Home() {
                 <CtaBand
                     id="landing-final-cta-title"
                     title="Tvoja gredica čeka. Složi je u par klikova."
-                    description="Odaberi povrće danas, a mi se pobrinemo za sve ostalo."
+                    description="Odaberi povrće i naruči sadnju na partnerskom OPG-u."
                     className="my-14 sm:my-20"
                 />
                 <Stack spacing={8}>

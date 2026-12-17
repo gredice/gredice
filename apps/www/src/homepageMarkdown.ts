@@ -18,7 +18,7 @@ export const negotiatedHomepageMarkdownPath = `${homepageMarkdownPath}/negotiate
 function renderHomepageMarkdown(pricing: LandingPricingSummary | null) {
     const { minPlantPrice, cheapestOperation, delivery } = pricing ?? {};
     const deliveryAmount = delivery
-        ? `Izvan Zagreba cijena je ${formatPrice(delivery.pricePerKilometer)}/km do ${delivery.zoneRadius} km vožnje od lokacije za preuzimanje, unutar Hrvatske.`
+        ? `Izvan Zagreba cijena je ${formatPrice(delivery.pricePerKilometer)}/km do ${delivery.zoneRadius} km vožnje od Gredice HQ-a, samo unutar Hrvatske.`
         : 'Za adrese izvan Zagreba provjeri dostupnost i cijenu prema adresi.';
 
     return `# ${landingHeroCopy.title} ${landingHeroCopy.tagline}
@@ -45,7 +45,7 @@ ${raisedBedBilling.starter}
 
 ${raisedBedBilling.additional}
 
-- Sadnja${typeof minPlantPrice === 'number' ? ` od ${formatPrice(minPlantPrice)}` : ''} po biljci, ovisno o kulturi i sorti.
+- Jedna sadnja${typeof minPlantPrice === 'number' ? ` od ${formatPrice(minPlantPrice)}` : ''}, ovisno o kulturi i sorti.
 - Radnje${cheapestOperation ? ` od ${formatPrice(cheapestOperation.price)}` : ''} po naručenoj radnji.
 - [Katalog biljaka](${PUBLIC_SITE_ORIGIN}${KnownPages.Plants})
 - [Cjenik sadnje i radnji](${PUBLIC_SITE_ORIGIN}${KnownPages.Pricing})
@@ -53,7 +53,7 @@ ${raisedBedBilling.additional}
 
 ## Dostava i preuzimanje
 
-Dostava na adrese u Gradu Zagrebu i osobno preuzimanje u Zagrebu su besplatni. ${deliveryAmount} [Provjeri svoju adresu](${PUBLIC_SITE_ORIGIN}${KnownPages.Delivery}).
+Dostava na adrese u Gradu Zagrebu i osobno preuzimanje u Gredice HQ-u su besplatni. ${deliveryAmount} [Provjeri svoju adresu](${PUBLIC_SITE_ORIGIN}${KnownPages.Delivery}).
 
 ## Više o Gredicama
 

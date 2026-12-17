@@ -1,4 +1,5 @@
 import { gardenActionUrl } from '@gredice/js/gardenActions';
+import { isPlantingPrice, plantingUnit } from '@gredice/js/pricing';
 import { resolvePlantSowingPrice } from '../../../lib/plants/resolvePlantSowingPrice';
 import { KnownPages } from '../../../src/KnownPages';
 
@@ -14,24 +15,35 @@ export function getPlantSowingOffer(
     plant: PricedPlantEntity,
     sort?: PricedPlantEntity | null,
 ) {
-    const price = resolvePlantSowingPrice(plant, sort);
-
+    const amount = resolvePlantSowingPrice(plant, sort)?.currentPrice;
+    const price = isPlantingPrice(amount) ? amount : null;
+    const availableForSowing =
+        (sort?.store?.availableInStore ?? plant.store?.availableInStore) !==
+        false;
     return {
-        href: gardenActionUrl(KnownPages.GardenApp, {
-            type: 'sow',
-            plantId: plant.id,
-            sortId: sort?.id,
-        }),
-        /** `null` when there is no positive price to show. */
-        price:
-            price &&
-            Number.isFinite(price.currentPrice) &&
-            price.currentPrice > 0
-                ? price.currentPrice
+        price,
+        availableForSowing,
+        href:
+            price !== null && availableForSowing
+                ? gardenActionUrl(KnownPages.GardenApp, {
+                      type: 'sow',
+                      plantId: plant.id,
+                      sortId: sort?.id,
+                  })
                 : null,
-        availableForSowing:
-            (sort?.store?.availableInStore ?? plant.store?.availableInStore) !==
-            false,
+    };
+}
+
+export function plantingPriceSpecification(price: number) {
+    return {
+        '@type': 'UnitPriceSpecification',
+        price: price.toFixed(2),
+        priceCurrency: 'EUR',
+        referenceQuantity: {
+            '@type': 'QuantitativeValue',
+            value: 1,
+            unitText: plantingUnit,
+        },
     };
 }
 
