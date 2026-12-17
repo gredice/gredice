@@ -71,8 +71,8 @@ test('delivery summary quotes the same pricing the page calculates', () => {
 });
 
 test('free delivery follows the city boundary, not a ten-kilometre radius', () => {
-    assert.match(summaryText, /unutar granica Grada Zagreba/u);
-    assert.match(summaryText, /cijele vožnje od Gredice HQ-a/u);
+    assert.match(summaryText, /unutar Grada Zagreba/u);
+    assert.match(summaryText, /po kilometru od Gredice HQ-a/u);
     const outside = buildDeliveryQuote({
         distanceMeters: 5000,
         isInZagreb: false,

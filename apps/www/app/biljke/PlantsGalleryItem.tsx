@@ -94,7 +94,7 @@ export function PlantsGalleryItem(props: PlantsGalleryItemProps) {
                             </Stack>
                         ) : props.store?.availableInStore !== false ? (
                             <Typography level="body3" secondary>
-                                Cijena trenutačno nije dostupna
+                                Cijena nije dostupna
                             </Typography>
                         ) : null}
                         {isAvailable ? (
@@ -117,7 +117,7 @@ export function PlantsGalleryItem(props: PlantsGalleryItemProps) {
                             >
                                 Posadi
                             </Button>
-                        ) : (
+                        ) : props.store?.availableInStore === false ? (
                             <Button
                                 type="button"
                                 disabled
@@ -128,7 +128,7 @@ export function PlantsGalleryItem(props: PlantsGalleryItemProps) {
                             >
                                 Nedostupno
                             </Button>
-                        )}
+                        ) : null}
                     </Row>
                 </Stack>
             }

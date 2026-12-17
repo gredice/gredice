@@ -23,18 +23,14 @@ export function DeliveryPickup() {
                         Osobno preuzimanje
                     </Typography>
                     <Typography level="body1" secondary className="text-pretty">
-                        Urod možeš <strong>besplatno</strong> preuzeti u Gredice
-                        HQ-u u Zagrebu. Slobodne termine provjeri u aplikaciji.
-                    </Typography>
-                    <Typography level="body1" secondary className="text-pretty">
-                        Pri narudžbi berbe odaberi opciju „Osobno preuzimanje” i
+                        Kad naručuješ berbu, odaberi „Osobno preuzimanje” i
                         termin koji ti odgovara.
                     </Typography>
                 </div>
                 <div className="flex min-w-0 flex-col justify-center gap-4 rounded-xl bg-muted p-5 sm:p-7 dark:bg-accent">
                     <span className="landing-step-actor w-fit">
                         <MapPin aria-hidden />
-                        Lokacija za osobno preuzimanje
+                        Mjesto preuzimanja
                     </span>
                     <ul className="m-0 flex list-none flex-col gap-3 p-0">
                         <li className="flex items-center gap-4 rounded-xl border border-tertiary bg-card p-4">

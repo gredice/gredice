@@ -105,7 +105,7 @@ export async function LandingHowItWorks() {
                         image={RaisedBedMaintenance}
                         imageAlt="Održavanje gredice"
                         title={landingSteps.grow.title}
-                        tagline="I obavljamo naručenu njegu"
+                        tagline="Na pravoj gredici"
                         description={landingSteps.grow.description}
                         facts={
                             <>
@@ -147,9 +147,9 @@ export async function LandingHowItWorks() {
                                 </LandingCheckItem>
                                 {typeof deliveryZoneRadius === 'number' ? (
                                     <LandingCheckItem>
-                                        Dostava do{' '}
-                                        {deliveryZoneRadius.toString()} km
-                                        vožnje od Gredice HQ-a u Hrvatskoj
+                                        Dostava u Hrvatskoj do{' '}
+                                        {deliveryZoneRadius.toString()} km od
+                                        Gredice HQ-a
                                     </LandingCheckItem>
                                 ) : null}
                                 <LandingCheckItem>

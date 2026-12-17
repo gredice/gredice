@@ -18,8 +18,8 @@ export const negotiatedHomepageMarkdownPath = `${homepageMarkdownPath}/negotiate
 function renderHomepageMarkdown(pricing: LandingPricingSummary | null) {
     const { minPlantPrice, cheapestOperation, delivery } = pricing ?? {};
     const deliveryAmount = delivery
-        ? `Izvan Zagreba cijena je ${formatPrice(delivery.pricePerKilometer)}/km do ${delivery.zoneRadius} km vožnje od Gredice HQ-a, samo unutar Hrvatske.`
-        : 'Za adrese izvan Zagreba provjeri dostupnost i cijenu prema adresi.';
+        ? `Izvan Zagreba plaćaš ${formatPrice(delivery.pricePerKilometer)}/km od Gredice HQ-a. Dostavljamo unutar Hrvatske do ${delivery.zoneRadius} km.`
+        : 'Izvan Zagreba cijena ovisi o udaljenosti.';
 
     return `# ${landingHeroCopy.title} ${landingHeroCopy.tagline}
 

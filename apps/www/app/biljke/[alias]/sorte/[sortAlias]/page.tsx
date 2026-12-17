@@ -128,7 +128,6 @@ export default async function PlantSortPage(
                 return (
                     <SowingAttributeCards
                         attributes={basePlantData.attributes}
-                        plantName={sortData.information.name}
                     />
                 );
             case 'growth':

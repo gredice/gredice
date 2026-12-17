@@ -41,7 +41,7 @@ export default async function SowingPage() {
 
     return (
         <>
-            <SowingHero minPlantPrice={minPlantPrice} />
+            <SowingHero />
             <div className="mt-6 sm:mt-10">
                 <FactStrip
                     label="Sjetva u brojkama"
@@ -56,7 +56,7 @@ export default async function SowingPage() {
                             : {
                                   key: 'price',
                                   value: formatPrice(minPlantPrice),
-                                  label: 'najniža cijena jedne sadnje',
+                                  label: 'najniža cijena sadnje',
                               },
                         {
                             key: 'earliest',
@@ -72,7 +72,7 @@ export default async function SowingPage() {
                         {
                             key: 'waterings',
                             value: '3 ili 5',
-                            label: 'termina zalijevanja po gredici i sezoni od ožujka do studenoga',
+                            label: 'besplatnih zalijevanja po gredici',
                         },
                     ]}
                 />
@@ -86,7 +86,7 @@ export default async function SowingPage() {
             <CtaBand
                 id="sowing-cta-title"
                 title="Posij prvu biljku u svoju gredicu."
-                description="Odaberi biljke u aplikaciji, a mi pripremamo tlo i sijemo. Dodatnu njegu naručuješ zasebno."
+                description="Odaberi biljke i zakaži sjetvu u aplikaciji."
                 secondaryAction={{
                     href: KnownPages.Plants,
                     label: 'Pogledaj biljke',

@@ -36,9 +36,7 @@ export function PlantCardFacts({
                     <PlantYieldTooltip plant={{ information, attributes }} />
                 </dd>
             </div>
-            <div
-                title={`Procjena broja biljaka u polju aplikacije ${FIELD_SIZE_LABEL}`}
-            >
+            <div title={`Broj biljaka po polju ${FIELD_SIZE_LABEL}`}>
                 <dt>Biljaka</dt>
                 <dd className="inline-flex flex-wrap items-center justify-center gap-1">
                     <PlantGridIcon

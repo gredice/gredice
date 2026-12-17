@@ -21,13 +21,12 @@ export function SowingSeasonalBenefits({
                 <LandingSectionHeader
                     id="sowing-benefits-title"
                     eyebrow="Sezonske pogodnosti"
-                    title="Besplatna zalijevanja po gredici i sezoni"
+                    title="Besplatna zalijevanja"
                     description={
                         <>
-                            Nakon prve evidentirane sjetve u sezoni gredica
-                            dobiva niz zalijevanja &quot;
-                            <strong>{freeWateringOperationLabel}</strong>&quot;
-                            bez dodatne naknade.
+                            Pogodnost vrijedi za prvu sjetvu na gredici u svakoj
+                            sezoni. U rasporedu potraži „
+                            <strong>{freeWateringOperationLabel}</strong>”.
                         </>
                     }
                 />
@@ -36,33 +35,25 @@ export function SowingSeasonalBenefits({
                         icon={<GameSeedlingIcon />}
                         title="Od ožujka do svibnja"
                         count={3}
-                        unit="besplatna zalijevanja"
-                        detail="Zalijevanje se planira svaki drugi dan."
-                        example="Ako je prva proljetna sjetva 1. travnja, termini su 1., 3. i 5. travnja."
+                        detail="Svaki drugi dan"
                     />
                     <SowingSeasonCard
                         icon={<GameSunIcon />}
                         title="Od lipnja do kolovoza"
                         count={5}
-                        unit="besplatnih zalijevanja"
-                        detail="Zalijevanje se planira svaki dan."
-                        example="Ako je prva ljetna sjetva 8. lipnja, termini su od 8. do 12. lipnja."
+                        detail="Svaki dan"
                     />
                     <SowingSeasonCard
                         icon={<GameLeafIcon />}
                         title="Od rujna do studenoga"
                         count={3}
-                        unit="besplatna zalijevanja"
-                        detail="Zalijevanje se planira svaki drugi dan."
-                        example="Ako je prva jesenska sjetva 10. rujna, termini su 10., 12. i 14. rujna."
+                        detail="Svaki drugi dan"
                     />
                 </div>
                 <Typography level="body2" secondary className="text-pretty">
-                    Nova sjetva na istoj gredici u istoj sezoni ne produljuje
-                    pogodnost. Već zakazano zalijevanje iste vrste za isti dan
-                    ne ponavlja se. Od prosinca do veljače ova pogodnost ne
-                    vrijedi. Provjeri raspored u aplikaciji i po potrebi naruči
-                    dodatno zalijevanje prema cjeniku.
+                    Ponovna sjetva na istoj gredici ne produljuje pogodnost. Već
+                    zakazano zalijevanje ne ponavljamo isti dan. Od prosinca do
+                    veljače nema besplatnih zalijevanja.
                 </Typography>
             </div>
         </section>

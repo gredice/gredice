@@ -116,10 +116,9 @@ export function RaisedBedHowItWorks() {
                             secondary
                             className="text-pretty"
                         >
-                            U aplikaciji planiraš sadnju na 18 polja veličine{' '}
-                            {FIELD_SIZE_LABEL}. Broj biljaka u polju je
-                            procjena. Razmak na gredici ovisi o kulturi, sorti i
-                            načinu uzgoja.
+                            U aplikaciji rasporedi biljke u 18 polja veličine{' '}
+                            {FIELD_SIZE_LABEL}. Pri sadnji treba ostaviti mjesta
+                            uz rubove i staze.
                         </Typography>
                         <div className="flex flex-wrap gap-x-6 gap-y-2">
                             <NavigatingButton
@@ -152,10 +151,8 @@ export function RaisedBedHowItWorks() {
                             secondary
                             className="text-pretty"
                         >
-                            U aplikaciji provjeri uključena sezonska
-                            zalijevanja. Dodatno zalijevanje, prihranu i druge
-                            potrebne radnje naručuješ zasebno prema cjeniku. Tim
-                            na OPG-u obavlja naručene radove.
+                            U aplikaciji provjeri koja su zalijevanja uključena.
+                            Dodatnu njegu naručuješ zasebno.
                         </Typography>
                         <Typography
                             level="body1"
@@ -187,8 +184,9 @@ export function RaisedBedHowItWorks() {
                             secondary
                             className="text-pretty"
                         >
-                            Kada plodovi dozriju, naruči berbu i odaberi
-                            slobodan termin dostave ili osobnog preuzimanja.
+                            Vrijeme berbe ovisi o sorti, datumu sadnje i
+                            vremenskim uvjetima. Kad plodovi dozriju, naruči
+                            berbu i odaberi dostavu ili preuzimanje.
                         </Typography>
                         <div className="flex flex-wrap gap-x-6 gap-y-2">
                             <NavigatingButton

@@ -38,7 +38,7 @@ export async function LandingPricing() {
                             image="/assets/operation-icons/illustrated/seedlingTranslanting.webp"
                             fromPrice
                             price={formatPrice(minPlantPrice)}
-                            description="za jednu sadnju, ovisno o kulturi i sorti"
+                            description="po sadnji, ovisno o sorti"
                             href={KnownPages.Plants}
                             linkLabel="Pogledaj biljke"
                         >

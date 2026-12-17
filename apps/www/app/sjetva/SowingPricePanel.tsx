@@ -23,7 +23,7 @@ export function SowingPricePanel({
             {minPlantPrice === null ? null : (
                 <p className="m-0 flex flex-col gap-0.5">
                     <span className="text-sm text-secondary-foreground">
-                        jedna sadnja već od
+                        Sadnja od
                     </span>
                     <strong className="whitespace-nowrap font-[family-name:var(--font-montserrat)] text-4xl font-medium tabular-nums sm:text-5xl">
                         {formatPrice(minPlantPrice)}

@@ -90,12 +90,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
     const getAttributeCardsForSection = (sectionId: string) => {
         switch (sectionId) {
             case 'sowing':
-                return (
-                    <SowingAttributeCards
-                        attributes={plant.attributes}
-                        plantName={plant.information.name}
-                    />
-                );
+                return <SowingAttributeCards attributes={plant.attributes} />;
             case 'growth':
                 return <GrowthAttributeCards attributes={plant.attributes} />;
             case 'watering':

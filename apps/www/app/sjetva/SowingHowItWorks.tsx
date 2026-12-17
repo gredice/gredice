@@ -1,4 +1,3 @@
-import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Mobile, Sprout } from '@gredice/ui/icons';
 import { NavigatingButton } from '@gredice/ui/NavigatingButton';
 import { Typography } from '@gredice/ui/Typography';
@@ -7,8 +6,6 @@ import { FactRows } from '../../components/shared/FactRows';
 import { StepPhotos } from '../../components/shared/StepPhotos';
 import { TimelineStep } from '../../components/shared/TimelineStep';
 import { PublicGardenIllustration } from '../../components/visuals/PublicGardenIllustration';
-import { formatPrice } from '../../lib/formatPrice';
-import { sunflowersPerEuro } from '../../lib/sunflowerRate';
 import { KnownPages } from '../../src/KnownPages';
 import { SowingPricePanel } from './SowingPricePanel';
 
@@ -34,13 +31,9 @@ const scheduleWindows = [
     },
     {
         term: 'Od ožujka do kraja studenoga',
-        value: 'do 3 kalendarska mjeseca',
+        value: 'do 3 kalendarska mjeseca od sutra',
     },
 ];
-
-const sunflowerFormatter = new Intl.NumberFormat('hr-HR', {
-    maximumFractionDigits: 0,
-});
 
 export function SowingHowItWorks({
     minPlantPrice,
@@ -70,17 +63,14 @@ export function SowingHowItWorks({
                         secondary
                         className="min-w-0 flex-[1_1_22rem] text-pretty text-lg leading-relaxed"
                     >
-                        Sjetva je prvi korak prema novoj berbi u tvojoj gredici.
-                        Putem{' '}
+                        U{' '}
                         <a
                             href={KnownPages.GardenApp}
                             className="underline underline-offset-4"
                         >
-                            aplikacije Gredice
+                            aplikaciji Gredice
                         </a>{' '}
-                        možeš naručiti sjetvu biljaka u tvojoj gredici i
-                        prepustiti našem timu da pripremi zemlju, posije
-                        odabrane biljke i prati njihov rast.
+                        odaberi što želiš posijati i kada.
                     </Typography>
                 </div>
 
@@ -100,32 +90,8 @@ export function SowingHowItWorks({
                             secondary
                             className="text-pretty"
                         >
-                            {minPlantPrice === null ? (
-                                'Cijenu jedne sadnje provjeri u cjeniku.'
-                            ) : (
-                                <>
-                                    Jedna sadnja stoji najmanje{' '}
-                                    <span className="whitespace-nowrap">
-                                        {formatPrice(minPlantPrice)}
-                                    </span>{' '}
-                                    ili{' '}
-                                    {sunflowerFormatter.format(
-                                        minPlantPrice * sunflowersPerEuro,
-                                    )}{' '}
-                                    <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                                    .
-                                </>
-                            )}
-                        </Typography>
-                        <Typography
-                            level="body1"
-                            secondary
-                            className="text-pretty"
-                        >
-                            U jednom polju može rasti više biljaka. Za jednu
-                            naručenu sadnju plaćaš jednu cijenu, bez obzira na
-                            broj biljaka u prikazu polja. Ako sorta ima svoju
-                            cijenu, ona zamjenjuje cijenu biljke.
+                            Plaćaš po sadnji, čak i kad u jednom polju raste
+                            više biljaka. Cijena ovisi o biljci i sorti.
                         </Typography>
                         <NavigatingButton
                             variant="link"
@@ -149,11 +115,8 @@ export function SowingHowItWorks({
                             secondary
                             className="text-pretty"
                         >
-                            Sjetvu možeš zakazati najranije za sutra. Od 1.
-                            prosinca do kraja veljače možeš odabrati termin do{' '}
-                            <strong>180 dana unaprijed</strong>. Od ožujka do
-                            kraja studenoga najkasniji termin je tri kalendarska
-                            mjeseca od sutra.
+                            Odaberi slobodan termin. Koliko unaprijed možeš
+                            zakazati sjetvu ovisi o dobu godine.
                         </Typography>
                     </TimelineStep>
                     <TimelineStep
@@ -171,17 +134,8 @@ export function SowingHowItWorks({
                             secondary
                             className="text-pretty"
                         >
-                            Naš tim priprema zemlju, sije odabrane biljke i
-                            prati njihov rast.
-                        </Typography>
-                        <Typography
-                            level="body1"
-                            secondary
-                            className="text-pretty"
-                        >
-                            Cijena uključuje nabavu sjemena, pripremu tla i
-                            evidenciju radnje u aplikaciji, tako da u svakom
-                            trenutku znaš što je posađeno u tvojoj gredici.
+                            U cijenu su uključeni sjeme, priprema tla i sjetva.
+                            U aplikaciji vidiš što smo posijali.
                         </Typography>
                     </TimelineStep>
                     <TimelineStep
@@ -203,10 +157,8 @@ export function SowingHowItWorks({
                             secondary
                             className="text-pretty"
                         >
-                            Potvrđene i nadolazeće radnje možeš pregledati u
-                            aplikaciji. Kada biljke niknu, možeš nastaviti
-                            planirati ostale radnje poput prihrane ili berbe
-                            izravno u aplikaciji.
+                            U aplikaciji provjeri raspored i po potrebi naruči
+                            prihranu ili berbu.
                         </Typography>
                         <NavigatingButton
                             variant="link"

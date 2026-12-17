@@ -17,7 +17,7 @@ export function LandingResponsibilities() {
                     id="landing-responsibilities-title"
                     eyebrow="Nit oro, nit kopo"
                     title="Ti biraš. Sav fizički rad je na nama."
-                    description="Tim na partnerskom OPG-u obavlja radove koje naručiš. Provjeri što je uključeno u sadnju. Dodatne radnje plaćaš zasebno prema cjeniku."
+                    description="U cijenu sadnje ulaze sjeme i priprema tla. Dodatne radnje plaćaš zasebno."
                 />
                 <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                     <div className="flex flex-col gap-5 rounded-2xl border border-tertiary border-b-4 bg-card p-6 sm:p-7">

@@ -53,7 +53,7 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
     );
     if (
         htmlBody.includes('id="landing-pricing-title"') &&
-        htmlBody.includes('za jednu sadnju, ovisno o kulturi i sorti')
+        htmlBody.includes('po sadnji, ovisno o sorti')
     ) {
         expect(plantingAmount).not.toBeNull();
         expect(htmlBody).toContain(plantingAmount?.[1]);
@@ -112,12 +112,12 @@ test('planting and delivery facts agree on the public pages', async ({
         }
         if (route === '/sjetva') {
             expect(text).toContain(
-                'Nova sjetva na istoj gredici u istoj sezoni ne produljuje pogodnost',
+                'Ponovna sjetva na istoj gredici ne produljuje pogodnost',
             );
             expect(text).not.toContain('uz svaku sjetvu');
         }
         if (route === '/cjenik' || route === '/sjetva') {
-            expect(text).toMatch(/naručenu sadnju/iu);
+            expect(text).toMatch(/Plaćaš po sadnji/iu);
         }
     }
 });
@@ -510,7 +510,7 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                             '@type': 'Offer',
                             priceCurrency: 'EUR',
                             availability: (await sowingOffer
-                                .getByText('Trenutno nije dostupna za sjetvu')
+                                .getByText('Trenutačno nije dostupna za sjetvu')
                                 .isVisible())
                                 ? 'https://schema.org/OutOfStock'
                                 : 'https://schema.org/InStock',
@@ -526,15 +526,21 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                         product.offers.price,
                     );
                     await expect(
-                        page.getByText('Razmak u planu sadnje', {
+                        page.getByText('Razmak u aplikaciji', {
                             exact: true,
                         }),
                     ).toBeVisible();
                     await expect(
                         page.getByText(
-                            /Polja u aplikaciji služe za planiranje/u,
+                            /Razmak na gredici ovisi o sorti i načinu uzgoja/u,
                         ),
                     ).toBeVisible();
+                    await expect(
+                        page.getByRole('heading', {
+                            name: 'Broj biljaka po polju',
+                            exact: true,
+                        }),
+                    ).toHaveCount(1);
                     for (const heading of ['Sijanje', 'Rast', 'Berba']) {
                         await expect(
                             page.getByRole('heading', {
@@ -557,6 +563,13 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) {
                         await page.locator('main a[href^="/biljke/"]').count(),
                     ).toBeGreaterThan(10);
                     if (path === '/biljke') {
+                        await expect(
+                            page
+                                .locator(
+                                    '.plant-card-facts [title^="Broj biljaka po polju "]',
+                                )
+                                .first(),
+                        ).toBeVisible();
                         const items = await page
                             .locator('script[type="application/ld+json"]')
                             .evaluateAll((scripts) =>
