@@ -3,7 +3,8 @@ export const merchantReturnPolicy = {
     applicableCountry: 'HR',
     returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
     merchantReturnDays: 30,
-    returnMethod: 'https://schema.org/KeepProduct',
+    // Complaints concern a service. There is no physical return method.
+    merchantReturnLink: 'https://www.gredice.com/povrati-i-povrat-novca',
     returnFees: 'https://schema.org/FreeReturn',
     refundType: [
         'https://schema.org/FullRefund',

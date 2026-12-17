@@ -31,6 +31,9 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
             headers: async () => new Headers({ host: 'localhost' }),
         },
     });
+    t.mock.module('@gredice/ui/Breadcrumbs', {
+        exports: { Breadcrumbs: 'nav' },
+    });
     t.mock.module('@gredice/ui/cms', {
         exports: {
             resolveFaqSections: (sections: unknown) => sections,
@@ -44,6 +47,8 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
         exports: { getFaqData: async () => [] },
     });
 
+    let noIndex = false;
+    let canonicalPath: string | undefined;
     let status = 404;
     const requests: Request[] = [];
     t.mock.method(
@@ -57,6 +62,8 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
                     title: preview ? 'Preview' : 'Published',
                     slug: 'nested/guide-v2',
                     content: [],
+                    noIndex,
+                    canonicalPath,
                 },
                 { status },
             );
@@ -92,7 +99,17 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
     status = 200;
     assert.equal((await generateMetadata(source)).title, 'Published');
     assert.equal(requests.at(-1)?.headers.has('x-preview-secret'), false);
+    const renderZagreb = async () =>
+        (await render(params('dostava-povrca-zagreb'))).props.children[0];
+    assert.equal((await renderZagreb()).props.service, 'zagreb');
+    noIndex = true;
+    assert.equal(await renderZagreb(), false);
+    noIndex = false;
+    canonicalPath = '/dostava';
+    assert.equal(await renderZagreb(), false);
+    canonicalPath = undefined;
     preview = true;
+    assert.equal(await renderZagreb(), false);
     assert.equal((await generateMetadata(path)).title, 'Preview');
     assert.ok(requests.at(-1)?.url.endsWith('?draft=1'));
     assert.ok(requests.at(-1)?.headers.has('x-preview-secret'));

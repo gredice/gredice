@@ -4,8 +4,10 @@ import { draftMode } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { sectionsComponentRegistry } from '../../components/shared/sectionsComponentRegistry';
+import { ServicePageHeader } from '../../components/shared/seo/ServicePageHeader';
 import { getFaqData } from '../../lib/plants/getFaqData';
 import { createCmsPageMetadata } from '../../lib/seo/cmsPageMetadata';
+import { KnownPages } from '../../src/KnownPages';
 import {
     type CmsRoutePage,
     cmsPagePreviewSecret,
@@ -53,8 +55,16 @@ export default async function CmsPublishedPageRoute({
     params: Promise<{ slug: string[] }>;
 }) {
     const { slug } = await params;
-    const page = await resolveCmsPage(normalizeCmsRouteSlug(slug));
+    const normalizedSlug = normalizeCmsRouteSlug(slug);
+    const page = await resolveCmsPage(normalizedSlug);
     if (!page) notFound();
+
+    const showZagrebService =
+        `/${normalizedSlug}` === KnownPages.DeliveryZagreb &&
+        !page.noIndex &&
+        (!page.canonicalPath ||
+            page.canonicalPath === KnownPages.DeliveryZagreb) &&
+        !(await draftMode()).isEnabled;
 
     const sections = parseCmsSectionData(page.content);
     const resolvedSections = sections.some(
@@ -66,6 +76,9 @@ export default async function CmsPublishedPageRoute({
 
     return (
         <div>
+            {showZagrebService && (
+                <ServicePageHeader service="zagreb" label="Zagreb" />
+            )}
             <SectionsView
                 sectionsData={resolvedSections}
                 componentsRegistry={sectionsComponentRegistry}

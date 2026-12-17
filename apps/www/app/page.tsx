@@ -13,6 +13,11 @@ import { LandingProofStrip } from '../components/landing/LandingProofStrip';
 import { LandingResponsibilities } from '../components/landing/LandingResponsibilities';
 import { LandingSeasonalPlants } from '../components/landing/LandingSeasonalPlants';
 import { CtaBand } from '../components/shared/CtaBand';
+import {
+    organizationId,
+    serviceData,
+    websiteData,
+} from '../components/shared/seo/publicServices';
 import { StructuredDataScript } from '../components/shared/seo/StructuredDataScript';
 import { FacebookCard } from '../components/social/FacebookCard';
 import { InstagramCard } from '../components/social/InstagramCard';
@@ -33,8 +38,6 @@ export const metadata: Metadata = {
     },
 };
 
-const organizationId = `${PUBLIC_SITE_ORIGIN}/#organization`;
-
 export default async function Home() {
     await connection();
     const featuredGardens = await getDailyLandingFeaturedGardens();
@@ -42,6 +45,8 @@ export default async function Home() {
 
     return (
         <Stack>
+            <StructuredDataScript data={websiteData} />
+            <StructuredDataScript data={serviceData('garden')} />
             <StructuredDataScript
                 data={{
                     '@context': 'https://schema.org',

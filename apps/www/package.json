@@ -33,7 +33,7 @@
         "test:tracking": "node --experimental-strip-types --test ./app/api/tracking/trackingOrigin.node.spec.ts ./app/pretraga/searchPerformance.node.spec.ts",
         "test:pets": "node --import tsx --test ./lib/pets/gardenPetSearch.node.spec.ts",
         "test:delivery-summary": "node --import tsx --test ./app/dostava/deliverySummary.node.spec.ts",
-        "test:seo": "node --experimental-strip-types --test ./components/shared/seo/structuredDataValidation.node.spec.ts ./lib/seo/cmsPageMetadata.node.spec.ts ./lib/seo/publicMetadata.node.spec.ts ./lib/seo/publicOgSignature.node.spec.ts ./lib/seo/resolvePublicOgImage.node.spec.ts",
+        "test:seo": "node --experimental-strip-types --test ./components/shared/seo/structuredDataValidation.node.spec.ts ./lib/seo/cmsPageMetadata.node.spec.ts ./lib/seo/publicMetadata.node.spec.ts ./lib/seo/publicOgSignature.node.spec.ts ./lib/seo/resolvePublicOgImage.node.spec.ts && node --import tsx --test ./components/shared/seo/publicServices.node.spec.ts",
         "test:faq": "playwright test --config playwright.faq.config.ts",
         "test:cms-pages": "node --experimental-test-module-mocks --import tsx --conditions=react-server --test ./tests/cmsPages.node.spec.ts ./tests/cmsPageRoute.node.spec.ts ./tests/cmsOgCache.node.spec.ts './app/*/cmsPageRouteUtils.node.spec.ts' ./components/faq/faqCategoryArtwork.node.spec.ts ./components/faq/faqContent.node.spec.ts",
         "test-ui": "pnpm run test:prepare && playwright test --project=chromium --ui",
