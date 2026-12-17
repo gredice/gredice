@@ -43,10 +43,12 @@ to confirm cultivation guidance for each crop.
   and [cost article](https://www.gredice.com/novosti/koliko-kosta-dostava-povrca-u-zagrebu)
   agreed on the city tariff and distance limit. The cost article refers to
   the nearest location. Recheck that wording before adding a second hub.
-- The public API listed four active pickup locations. Only HQ (ID 2) had
-  slots in the next 30 days. Operations should verify the three entries
-  named “Auto close test” at Testna 1 (IDs 3–5) before deactivating any.
-  The name alone cannot establish their origin. No records were changed.
+- On 2026-12-17, operations checks found only archived test slots and no
+  delivery requests for IDs 3 and 4. Both were deactivated, preserving their
+  history. The public API then returned only Gredice HQ (ID 2) and ID 5.
+  Only HQ had upcoming slots. ID 5 had prior delivery requests and still
+  displays “Auto close test” at Testna 1. Confirm its public name and address
+  before offering pickup there.
 - Web uses the shared answer for `sowing-price-unit`. Publish the matching
   [FAQ text](../packages/js/src/pricing/index.ts) as a new CMS revision.
   After release, verify the next published price list uses `sadnja`.
