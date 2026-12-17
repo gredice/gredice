@@ -9,6 +9,7 @@ import {
     InstagramProviderAdapter,
     LinkedInProviderAdapter,
     readSocialProviderEnv,
+    type SocialPostInput,
     socialProviderDefinitions,
     ThreadsProviderAdapter,
     TikTokProviderAdapter,
@@ -110,6 +111,7 @@ for (const provider of ['facebook', 'instagram'] as const) {
             },
         );
         assert.equal(result.ok, true);
+        if (facebook) assert.match(result.message, /pages_show_list/);
         assert.equal(calls.length, 1);
         const { url, init } = calls[0];
         const path = facebook
@@ -461,6 +463,41 @@ for (const postType of ['reel', 'story'] as const) {
     });
 }
 
+test('Facebook identifies the missing Page video permission before uploading a Reel', async () => {
+    await withEnv(directMetaEnv, async () => {
+        const calls: string[] = [];
+        const adapter = new FacebookProviderAdapter(async (url) => {
+            calls.push(new URL(String(url)).pathname);
+            return jsonResponse(
+                {
+                    error: {
+                        code: 200,
+                        message:
+                            '(#200) Subject does not have permission to post videos on this target, due to lack of pages_show_list permission.',
+                        fbtrace_id: 'trace',
+                    },
+                },
+                403,
+            );
+        });
+        const result = await adapter.publishPost({
+            providerAccountKey: 'brand',
+            destination: '123',
+            postType: 'reel',
+            title: 'Berba',
+            mediaUrls: [clip],
+        });
+        assert.ok(!result.ok);
+        assert.equal(result.code, 'auth_failed');
+        assert.equal(result.retriable, false);
+        assert.match(result.message, /pages_show_list/);
+        assert.doesNotMatch(result.message, /Subject|trace|page-token/);
+        assert.equal(result.details?.providerErrorId, 'trace');
+        assert.equal(calls.length, 1);
+        assert.match(calls[0], /\/123\/video_reels$/);
+    });
+});
+
 test('direct Instagram video waits for processing and publishes a Reel exactly once', async () => {
     await withEnv(directMetaEnv, async () => {
         const { calls, send } = metaRequests(
@@ -665,6 +702,191 @@ test('TikTok adapter initializes a direct video post', async () => {
             if (result.ok) assert.equal(result.providerPostId, 'v_pub_1');
         },
     );
+});
+
+const threadsEnv = {
+    SOCIAL_PROVIDER_THREADS_BRAND_ENABLED: 'true',
+    SOCIAL_PROVIDER_THREADS_BRAND_ACCESS_TOKEN: 'threads-token',
+    SOCIAL_PROVIDER_THREADS_BRAND_ALLOWED_DESTINATIONS: 'me',
+};
+const threadsVideo = {
+    providerAccountKey: 'brand',
+    destination: 'me',
+    postType: 'video',
+    title: 'Berba',
+    mediaUrls: [clip],
+} satisfies SocialPostInput;
+
+test('Threads waits for a processed video before a single publish and reads the permalink without exposing the token', async () => {
+    await withEnv(threadsEnv, async () => {
+        const { calls, send } = metaRequests(
+            { id: '100' },
+            { status: 'IN_PROGRESS' },
+            { status: 'IN_PROGRESS' },
+            { status: 'FINISHED' },
+            { id: '200' },
+            { permalink: 'https://threads.net/@gredice/post/200' },
+        );
+        const waits: number[] = [];
+        const result = await new ThreadsProviderAdapter(send, async (ms) => {
+            waits.push(ms);
+        }).publishPost(threadsVideo);
+        assert.ok(result.ok);
+        assert.equal(result.permalink, 'https://threads.net/@gredice/post/200');
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            ['threads', '100', '100', '100', 'threads_publish', '200'],
+        );
+        assert.deepEqual(waits, [1000, 3000]);
+        assert.equal(calls[0].params.get('video_url'), clip.url);
+        assert.equal(calls[0].params.get('media_type'), 'VIDEO');
+        assert.equal(calls[4].params.get('creation_id'), '100');
+        for (const index of [1, 2, 3, 5]) {
+            assert.equal(calls[index].host, 'graph.threads.net');
+            assert.equal(
+                calls[index].params.get('fields'),
+                index === 5 ? 'permalink' : 'status',
+            );
+            assert.equal(calls[index].params.has('access_token'), false);
+            assert.equal(
+                calls[index].headers.get('authorization'),
+                'Bearer threads-token',
+            );
+        }
+    });
+});
+
+test('Threads retries a missing container on reads only, never on a rejected publish', async () => {
+    await withEnv(threadsEnv, async () => {
+        const missing = () =>
+            jsonResponse(
+                {
+                    error: {
+                        code: 24,
+                        message: 'The requested resource does not exist',
+                    },
+                },
+                400,
+            );
+        const paths: string[] = [];
+        const adapter = new ThreadsProviderAdapter(
+            async (url, init) => {
+                const path = new URL(String(url)).pathname;
+                paths.push(`${init?.method} ${path}`);
+                if (path.endsWith('/threads'))
+                    return jsonResponse({ id: '100' });
+                if (paths.length === 2 || path.endsWith('/threads_publish'))
+                    return missing();
+                return jsonResponse({ status: 'FINISHED' });
+            },
+            async () => {},
+        );
+        const result = await adapter.publishPost(threadsVideo);
+        assert.ok(!result.ok);
+        assert.equal(result.details?.errorCode, '24');
+        assert.match(result.message, /pri slanju/);
+        assert.deepEqual(paths, [
+            'POST /v1.0/me/threads',
+            'GET /v1.0/100',
+            'GET /v1.0/100',
+            'POST /v1.0/me/threads_publish',
+        ]);
+    });
+});
+
+test('Threads never publishes on expired, failed, unexpected or unfinished status', async () => {
+    await withEnv(threadsEnv, async () => {
+        for (const status of [
+            'ERROR',
+            'EXPIRED',
+            'PUBLISHED',
+            undefined,
+            'IN_PROGRESS',
+        ]) {
+            const { calls, send } = metaRequests(
+                { id: '100' },
+                ...Array(12).fill({ status }),
+            );
+            const result = await new ThreadsProviderAdapter(
+                send,
+                async () => {},
+            ).publishPost(threadsVideo);
+            assert.ok(!result.ok);
+            assert.ok(calls.slice(1).every((c) => c.path === '100'));
+            if (status === 'IN_PROGRESS') {
+                assert.equal(result.code, 'media_not_ready');
+                assert.equal(result.retriable, true);
+                assert.ok(calls.length > 2 && calls.length < 13);
+            } else {
+                assert.equal(calls.length, 2);
+            }
+        }
+    });
+});
+
+test('Threads waits for each carousel item and the assembled container', async () => {
+    await withEnv(threadsEnv, async () => {
+        for (const stage of ['child', 'parent', 'ready']) {
+            const { calls, send } = metaRequests(
+                { id: '1' },
+                { id: '2' },
+                { status: 'FINISHED' },
+                { status: stage === 'child' ? 'ERROR' : 'FINISHED' },
+                { id: '3' },
+                { status: stage === 'parent' ? 'EXPIRED' : 'FINISHED' },
+                { id: '4' },
+                { permalink: 'https://threads.net/@gredice/post/4' },
+            );
+            const result = await new ThreadsProviderAdapter(send).publishPost({
+                ...threadsVideo,
+                postType: 'carousel',
+                mediaUrls: [photo, clip],
+            });
+            assert.equal(result.ok, stage === 'ready');
+            const paths = [
+                'threads',
+                'threads',
+                '1',
+                '2',
+                'threads',
+                '3',
+                'threads_publish',
+                '4',
+            ];
+            assert.deepEqual(
+                calls.map((c) => c.path),
+                paths.slice(
+                    0,
+                    stage === 'child' ? 4 : stage === 'parent' ? 6 : 8,
+                ),
+            );
+            if (stage === 'ready') {
+                assert.equal(calls[4].params.get('children'), '1,2');
+                assert.equal(calls[6].params.get('creation_id'), '3');
+            }
+        }
+    });
+});
+
+test('Threads never repeats a publish with a lost response', async () => {
+    await withEnv(threadsEnv, async () => {
+        const { calls, send } = metaRequests(
+            { id: '100' },
+            { status: 'FINISHED' },
+        );
+        const result = await new ThreadsProviderAdapter(async (url, init) => {
+            const response = await send(url, init);
+            if (String(url).endsWith('/threads_publish'))
+                throw new Error('lost response');
+            return response;
+        }).publishPost(threadsVideo);
+        assert.ok(!result.ok);
+        assert.equal(result.code, 'provider_unavailable');
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            ['threads', '100', 'threads_publish'],
+        );
+    });
 });
 
 test('Threads adapter creates and publishes a text container', async () => {

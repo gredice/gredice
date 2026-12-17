@@ -140,6 +140,15 @@ export async function readMetaObject(
     url: string,
     accessToken: string,
 ) {
+    const result = await readMetaResponse(fetchImpl, url, accessToken);
+    return result?.ok ? result.payload : null;
+}
+
+export async function readMetaResponse(
+    fetchImpl: FetchLike,
+    url: string,
+    accessToken: string,
+) {
     try {
         const response = await fetchImpl(url, {
             method: 'GET',
@@ -148,7 +157,11 @@ export async function readMetaObject(
             redirect: 'error',
             signal: AbortSignal.timeout(8000),
         });
-        return response.ok ? await readJsonResponse(response) : null;
+        return {
+            ok: response.ok,
+            status: response.status,
+            payload: await readJsonResponse(response),
+        };
     } catch {
         return null;
     }

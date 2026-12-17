@@ -35,7 +35,7 @@ export const socialProviderSetupGuides = {
         destination: 'ID Facebook stranice',
         example: '1234567890',
         allowed: 'Dopušteni ID-jevi stranica',
-        access: 'Za slanje upotrijebi pristupni token odabrane stranice s dozvolom za objavu (pages_manage_posts). Osobni token služi za dohvat popisa stranica.',
+        access: 'Za objavu videozapisa i Reelsa odobri pages_show_list, pages_read_engagement i pages_manage_posts. Zatim izradi novi pristupni token odabrane stranice i postavi ga na poslužitelju.',
         docs: 'Objavljivanje na Facebook stranici',
         docsUrl: 'https://developers.facebook.com/docs/pages-api/posts/',
     },

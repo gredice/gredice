@@ -62,8 +62,8 @@ See `apps/app/.env.example` for the complete checked-in variable list.
 1. Check both publishing queues for pending posts. Existing posts can refer
    to a Buffer channel even after the account changes. Keep the original
    channel IDs for rollback and leave the channels connected in Buffer.
-2. Use a Page token with `pages_read_engagement` and `pages_manage_posts`
-   for Facebook. For a linked Instagram professional account, grant
+2. For Facebook, grant `pages_show_list`, `pages_read_engagement` and
+   `pages_manage_posts` before generating the Page token. For a linked Instagram professional account, grant
    `instagram_basic`, `instagram_content_publish` and `pages_read_engagement`.
    Check the token's Page ID, scopes and expiry in Meta's Access Token Debugger.
 3. Use each existing account prefix. Store `ACCESS_TOKEN` as a server secret,
@@ -79,6 +79,19 @@ See `apps/app/.env.example` for the complete checked-in variable list.
 5. To revert, restore the original `buffer:<channel-id>` destinations and
    `PUBLISH_VIA=buffer` on the server and use **Putem Buffera** on the same
    accounts. Check delivery before retrying any pending post.
+
+Facebook's `can_post` check confirms basic Page access. [Page videos](https://developers.facebook.com/docs/graph-api/reference/page/videos/)
+require all three permissions above. If Meta returns error 200 mentioning
+`pages_show_list`, authorize the missing permission for the Page, generate
+a fresh Page token, and verify its scopes in the [Access Token Debugger](https://developers.facebook.com/tools/debug/accesstoken/).
+Replace only that account's Facebook `ACCESS_TOKEN` server secret and redeploy
+the app. Recheck the Page before retrying just the failed Facebook post.
+
+Threads checks the [container status](https://www.postman.com/meta/threads/request/34203612-72c20362-5b0c-4f14-b9cd-4315ff91cd85)
+for each media item before assembling a carousel and for the final media
+container before publishing. Only `FINISHED` allows the next step. A processing
+timeout leaves the post unsent. If the publish response itself is uncertain,
+check Threads before retrying.
 
 Instagram sends feed videos as Reels shared to the feed. Gredice waits for
 media processing before publishing, including each carousel item. If the

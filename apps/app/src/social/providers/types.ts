@@ -35,6 +35,7 @@ export type SocialPublishErrorCode =
     | 'invalid_destination'
     | 'auth_failed'
     | 'rate_limited'
+    | 'media_not_ready'
     | 'invalid_request'
     | 'provider_unavailable'
     | 'unknown_error';
