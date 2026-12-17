@@ -34,6 +34,11 @@ import {
 import type { WarmPublicContent } from '../cache/publicContentWarmup';
 import { newsArticleKind } from '../cmsNewsRevalidation';
 import { normalizeCmsPageContent as normalizeCmsPageContentPayload } from '../cmsPageContent';
+import {
+    newsArchiveBlob,
+    newsArticleBlob,
+    publishedNewsBlobs,
+} from '../helpers/publishedNewsBlob';
 
 export type CmsPageState = 'draft' | 'in-review' | 'published';
 export const cmsPageContentKinds = ['page', 'blog', 'changelog'] as const;
@@ -720,12 +725,16 @@ function newsCardColumns() {
     };
 }
 
-const newsListKey = 'cms:news-list:v1';
+const newsListKey = 'cms:news-list:v2';
+type NewsBlobs = Awaited<ReturnType<typeof publishedNewsBlobs>>;
 
 function newsCardQuery() {
     return storage()
         .select({
             ...newsCardColumns(),
+            // Bind the detail to this exact public row even when two edits
+            // share updatedAt. Only the digest travels with the card.
+            articleVersion: sql<string>`encode(sha256(convert_to(row_to_json(${cmsPages})::text, 'UTF8')), 'hex')`,
             // Only legacy cards without descriptions need a body for the excerpt.
             content: sql<
                 string | null
@@ -754,18 +763,44 @@ async function readNewsCards() {
     return newsCards(await newsCardQuery());
 }
 
+async function publishedNewsIndex(session?: NewsBlobs) {
+    const lookup: PublicReadCacheObservation = { outcome: 'fallback' };
+    const load = async () => {
+        if (lookup.outcome !== 'miss') return readNewsCards();
+        const blobs = session ?? (await publishedNewsBlobs());
+        if (!blobs) return readNewsCards();
+
+        const saved = await blobs.read(blobs.archive, newsArchiveBlob);
+        if (saved) return (await blobs.current()) ? saved : readNewsCards();
+
+        const result = await readNewsCards();
+        // An overlapping write retires this archive key permanently. Verify
+        // again after the network round trip before returning a snapshot.
+        if (result.nextPublication === null)
+            await blobs.store(blobs.archive, newsArchiveBlob, result);
+        return (await blobs.current()) ? result : readNewsCards();
+    };
+    return publicReadCached(
+        newsListKey,
+        load,
+        ['cms_pages'],
+        86_400,
+        readNewsCards,
+        lookup,
+    );
+}
+
+function publicationDue(index: Awaited<ReturnType<typeof publishedNewsIndex>>) {
+    return (
+        index.nextPublication !== null && index.nextPublication <= Date.now()
+    );
+}
+
 export async function getPublishedCmsNewsSourcePages() {
-    const result = await publicReadCached(newsListKey, readNewsCards, [
-        'cms_pages',
-    ]);
     // Time alone can make a future publication visible without a table revision.
-    if (
-        result.nextPublication !== null &&
-        result.nextPublication <= Date.now()
-    ) {
-        return (await readNewsCards()).pages;
-    }
-    return result.pages;
+    const index = await publishedNewsIndex();
+    const { pages } = publicationDue(index) ? await readNewsCards() : index;
+    return pages.map(({ articleVersion: _, ...page }) => page);
 }
 
 export async function warmPublishedNews(warm: WarmPublicContent) {
@@ -776,11 +811,7 @@ export async function warmPublishedNews(warm: WarmPublicContent) {
         return rows.length > limit ? undefined : newsCards(rows);
     }, ['cms_pages']);
     // Leave the time-based live refresh to foreground readers.
-    if (
-        !list ||
-        (list.nextPublication !== null && list.nextPublication <= Date.now())
-    )
-        return;
+    if (!list || publicationDue(list)) return;
     for (const { slug } of list.pages.slice(0, 4)) {
         await publishedNewsArticle(slug, warm);
     }
@@ -827,6 +858,27 @@ async function publishedNewsArticle(slug: string, warm?: WarmPublicContent) {
         async () => {
             // A missing witness should cost just the direct article query.
             if (lookup.outcome !== 'miss') return readPage();
+            const blobs = await publishedNewsBlobs();
+            if (blobs) {
+                // A verified, complete archive admits only current articles.
+                // Unknown slugs cannot trigger per-slug blob reads or writes.
+                const index = await publishedNewsIndex(blobs);
+                if (publicationDue(index)) return readPage();
+                const card = index.pages.find((item) => item.slug === slug);
+                if (!card) return undefined;
+                const article = blobs.article(slug, card.articleVersion);
+                const saved = await blobs.read(article, newsArticleBlob);
+                if (saved?.slug === slug && saved.id === card.id)
+                    return (await blobs.current()) ? saved : readPage();
+
+                const page = await readPage();
+                if (!page || page.id !== card.id) return page;
+                // Check before writing under the card's digest and again
+                // after a slow create, which can overlap an unpublish.
+                if (!(await blobs.current())) return readPage();
+                await blobs.store(article, newsArticleBlob, page);
+                return (await blobs.current()) ? page : readPage();
+            }
             const slugs = await publicReadCached(
                 'cms:published-slugs:v1',
                 readPublishedCmsSlugs,

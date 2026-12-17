@@ -117,6 +117,9 @@ test('the News build receives its direct storage connection', () => {
     );
 
     assert.match(turboConfig, /"POSTGRES_URL"/u);
+    assert.match(turboConfig, /"NEWS_AZURE_TENANT_ID"/u);
+    assert.match(turboConfig, /"NEWS_AZURE_CLIENT_ID"/u);
+    assert.match(turboConfig, /"passThroughEnv": \["VERCEL_OIDC_TOKEN"\]/u);
     for (const store of ['GREDICE', 'PLANTS']) {
         for (const field of ['URL', 'TOKEN']) {
             assert.ok(
