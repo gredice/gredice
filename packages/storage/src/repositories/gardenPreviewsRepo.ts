@@ -14,6 +14,7 @@ import {
     or,
     sql,
 } from 'drizzle-orm';
+import { previewTransaction } from '../cache/publicPreviewScopes';
 import {
     gardenPreviewBlobDeletions,
     gardenPreviewBlobScanStates,
@@ -294,7 +295,7 @@ export async function removeGardenPreviewAndQueueBlobDeletion(
     gardenId: number,
     reason: GardenPreviewBlobDeletionReason = 'preview_removed',
 ) {
-    return storage().transaction((tx) =>
+    return previewTransaction(storage(), (tx) =>
         removeGardenPreviewAndQueueBlobDeletionUsing(tx, gardenId, reason),
     );
 }
@@ -560,7 +561,7 @@ export type ReplaceGardenPreviewResult =
 export async function replaceGardenPreview(
     input: ReplaceGardenPreviewInput,
 ): Promise<ReplaceGardenPreviewResult> {
-    return storage().transaction(async (tx) => {
+    return previewTransaction(storage(), async (tx) => {
         const phase = input.phase ?? gardenPreviewDefaultPhase;
         const [garden] = await tx
             .select({ id: gardens.id })

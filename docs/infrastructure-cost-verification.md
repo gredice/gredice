@@ -164,10 +164,27 @@ leaderboard. Recognized private activity, birthday and preference updates,
 confirmed zero-row updates and confirmed rollbacks release the same pre-write
 pending mark without advancing revisions. A missing completion leaves reads
 live. Legacy UUID revisions, raw SQL, explicit transactions, inserts, deletes,
-temporary status and unrecognized updates invalidate broadly. Membership,
-visibility, achievements, previews and all other dependencies still use their
-full table revisions. Keep this scope limited to profiles that read public user
-fields only from the requested user.
+temporary status and unrecognized updates invalidate broadly. Keep this scope
+limited to profiles that read public user fields only from the requested user.
+
+Profile v3 also checks a separate preview bucket for the same user on each
+witness. A dedicated day or night upsert or removal holds the global
+`garden_previews` pending mark before reading membership. After the write,
+a fresh READ COMMITTED query finds every account member of the returned
+public, non-deleted garden. On commit each witness advances their buckets and
+the global revision together. Cold fills recheck the same scoped revision.
+The first v3 read across this change misses because the revision format changed.
+Older builds, v2, garden cards and other readers still follow the global revision.
+
+Missing or ambiguous ownership, more than 64 membership rows, a single
+available witness, caller-managed transactions, raw SQL through storage and
+legacy writers invalidate broadly. The database guard still rejects unfenced
+SQL. Account transfers, membership, visibility and achievements keep their full
+table revisions. Confirmed rollbacks and empty dedicated deletes release the
+marks unchanged when both witnesses are available. An uncertain commit leaves
+reads live. Run `pnpm --filter @gredice/storage test:node publicProfilePreviews.node.spec.ts`
+with PostgreSQL and local Redis binaries to check member changes during an
+upload, concurrent fills and fallback behavior.
 
 1. Keep calling `publicReadCached(key, read, tables, ttlSeconds, whilePaused)`.
    Before adding a key, review the anonymous result, publication filters,
