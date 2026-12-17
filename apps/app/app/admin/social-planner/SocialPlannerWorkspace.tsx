@@ -376,11 +376,6 @@ export function SocialPlannerWorkspace({
                         </TabsTrigger>
                     </TabsList>
                 </PlannerToolbar>
-                {publishing && publishing.posts.length > 0 && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                        Termini su prikazani po zagrebačkom vremenu.
-                    </p>
-                )}
                 {drag.pending ? (
                     <p role="status" className="text-sm">
                         Spremanje plana…

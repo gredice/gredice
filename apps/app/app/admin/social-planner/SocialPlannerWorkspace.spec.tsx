@@ -702,7 +702,16 @@ test('the main planner opens the publishing composer directly and schedules from
         modal.getByRole('button', { name: 'Dodaj u red' }),
     ).toBeVisible();
     await modal.getByRole('button', { name: 'Odustani' }).click();
-    await page.getByRole('button', { name: /Zakaži objavu – 27/ }).click();
+    await expect(
+        page.getByRole('button', { name: /Zakaži objavu – 6\./ }),
+    ).toHaveCount(0);
+    const emptyDay = page.getByRole('button', { name: /Zakaži objavu – 8\./ });
+    await emptyDay.press('Enter');
+    await expect(modal.getByLabel('Zakazano vrijeme (lokalno)')).toBeVisible();
+    await modal.getByRole('button', { name: 'Odustani' }).click();
+    const plannedDay = page.getByRole('button', { name: /Zakaži objavu – 27/ });
+    await expect(plannedDay.getByText('Zakaži')).toBeVisible();
+    await plannedDay.click();
     const time = modal.getByLabel('Zakazano vrijeme (lokalno)');
     await expect(time).toHaveValue(
         await page.evaluate(() => {
@@ -772,6 +781,9 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
         />,
     );
     await expect(page.getByText('U mjesecu 3')).toBeVisible();
+    await expect(
+        page.getByText('Termini su prikazani po zagrebačkom vremenu.'),
+    ).toHaveCount(0);
     const sent = page.getByRole('link', { name: /Instagram.*Jutarnja berba/ });
     await expect(sent).toHaveAttribute(
         'href',
@@ -782,6 +794,13 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
     await expect(sent).toContainText('Objavljeno');
     const second = page.getByRole('link', { name: /TikTok.*Jutarnja berba/ });
     await expect(second).toContainText('Čeka potvrdu');
+    const placeholder = page.getByRole('button', {
+        name: /Zakaži objavu – 7\./,
+    });
+    await expect(placeholder).toBeVisible();
+    expect((await placeholder.boundingBox())?.y).toBeGreaterThan(
+        (await second.boundingBox())?.y ?? Infinity,
+    );
     await expect(second).toHaveAttribute(
         'href',
         '/admin/social-publishing?view=all&post=18#post-18',
