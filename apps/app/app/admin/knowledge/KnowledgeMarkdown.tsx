@@ -2,6 +2,8 @@ import Image from 'next/image';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { InlineDatabase } from './InlineDatabase';
+import styles from './KnowledgeRichEditor.module.css';
+import { remarkColumns } from './knowledgeColumns';
 import {
     databaseLabel,
     databasePin,
@@ -17,10 +19,12 @@ export function KnowledgeMarkdown({
     onCheck?: (body: string) => void;
 }) {
     return (
-        <div className="prose max-w-none overflow-x-auto break-words [overflow-wrap:anywhere] dark:prose-invert prose-blockquote:border-primary">
+        <div
+            className={`${styles.preview} prose max-w-none overflow-x-auto break-words [overflow-wrap:anywhere] dark:prose-invert prose-blockquote:border-primary`}
+        >
             <Markdown
                 skipHtml
-                remarkPlugins={[remarkGfm]}
+                remarkPlugins={[remarkGfm, remarkColumns]}
                 components={{
                     p({ node, children }) {
                         const link = node?.children[0];

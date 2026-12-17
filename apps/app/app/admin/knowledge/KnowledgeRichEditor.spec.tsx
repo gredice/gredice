@@ -384,3 +384,137 @@ test('creates a child page and inserts its link in place', async ({
     await page.keyboard.press('Enter');
     await expect.poll(() => edits.at(-1)).toContain('[Upute](/knowledge/new)');
 });
+
+test('groups sections into three columns, reopens and unwraps them without losing links', async ({
+    mount,
+    page,
+}) => {
+    const edits: string[] = [];
+    const onChange = (next: string) => {
+        edits.push(next);
+    };
+    const source = [
+        '# Plan',
+        '## Ideja',
+        '[Inspiracija](/knowledge/5)',
+        '### Podnaslov',
+        '**Skica**',
+        '## Razvoj',
+        '- [ ] Upute',
+        '## Poslovanje',
+        'Partneri',
+        '# Kraj',
+    ].join('\n\n');
+    const component = await mount(
+        <KnowledgeRichEditor {...shared} value={source} onChange={onChange} />,
+    );
+    const editor = component.getByLabel('Sadržaj stranice');
+    await editor.getByRole('heading', { name: 'Ideja' }).hover();
+    await component.getByRole('button', { name: 'Radnje bloka' }).click();
+    await page.getByRole('button', { name: 'Grupiraj u 3 stupca' }).click();
+    const columns = editor.locator('[data-knowledge-column]');
+    await expect(columns).toHaveCount(3);
+    await expect(columns.first().locator('strong')).toHaveText('Skica');
+    await expect(columns.nth(1)).toContainText('Upute');
+    await expect(columns.last()).toContainText('Partneri');
+    await expect(columns.last()).not.toContainText('Kraj');
+    await expect.poll(() => edits.at(-1)).toContain('> :::columns');
+    const saved = edits.at(-1) ?? '';
+    expect(saved).toContain('[Inspiracija](/knowledge/5)');
+    expect(saved).toContain('[ ] Upute');
+    await component.update(
+        <KnowledgeRichEditor
+            {...shared}
+            value="Druga stranica"
+            onChange={onChange}
+        />,
+    );
+    await expect(columns).toHaveCount(0);
+    await component.update(
+        <KnowledgeRichEditor {...shared} value={saved} onChange={onChange} />,
+    );
+    await expect(columns).toHaveCount(3);
+    await expect(columns.first().getByRole('link')).toHaveAttribute(
+        'href',
+        '/knowledge/5',
+    );
+    await columns.last().getByText('Partneri').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' i klijenti');
+    await expect.poll(() => edits.at(-1)).toContain('> Partneri i klijenti');
+    await page.keyboard.press('Control+/');
+    await page.getByRole('button', { name: 'Ukloni raspored stupaca' }).click();
+    await expect(columns).toHaveCount(0);
+    await expect.poll(() => edits.at(-1)).not.toContain(':::column');
+    expect(edits.at(-1)).toContain('[Inspiracija](/knowledge/5)');
+    expect(edits.at(-1)).toMatch(/Razvoj[\s\S]*Partneri i klijenti\s+# Kraj/);
+});
+
+test('slash columns support keyboard editing, empty cells and narrow layouts', async ({
+    mount,
+    page,
+}) => {
+    const edits: string[] = [];
+    const onChange = (next: string) => {
+        edits.push(next);
+    };
+    const component = await mount(
+        <KnowledgeRichEditor {...shared} value="" onChange={onChange} />,
+    );
+    const editor = component.getByLabel('Sadržaj stranice');
+    await editor.click();
+    await page.keyboard.press('/');
+    const search = page.getByLabel('Pretraži blokove');
+    await search.fill('2 stupca');
+    await search.press('Enter');
+    const columns = editor.locator('[data-knowledge-column]');
+    await expect(columns).toHaveCount(2);
+    await page.keyboard.type('Prvi');
+    await expect(columns.first()).toHaveText('Prvi');
+    await expect.poll(() => edits.at(-1)).toContain('> Prvi');
+    const saved = edits.at(-1) ?? '';
+    await component.update(
+        <KnowledgeRichEditor
+            {...shared}
+            value={`Naslov\n\n${saved}`}
+            onChange={onChange}
+        />,
+    );
+    await expect(editor.getByText('Naslov')).toBeVisible();
+    await expect(columns).toHaveCount(2);
+    await columns.last().locator('p').click();
+    await page.keyboard.press('/');
+    await search.fill('h2');
+    await search.press('Enter');
+    await page.keyboard.type('Drugi');
+    await expect(columns.last().locator('h2')).toHaveText('Drugi');
+    await expect
+        .poll(() => edits.at(-1))
+        .toMatch(/> Prvi\s+>\s+> :::column\s+>\s+> ## Drugi/);
+    const positions = () =>
+        columns.evaluateAll((elements) =>
+            elements.map((el) => el.getBoundingClientRect().x),
+        );
+    const desktop = await positions();
+    expect(desktop[1]).toBeGreaterThan(desktop[0]);
+    await columns.first().getByText('Prvi').hover();
+    const handle = component.getByRole('button', { name: 'Radnje bloka' });
+    const target = await columns.last().locator('h2').boundingBox();
+    if (!target) throw new Error('Missing target');
+    await handle.hover();
+    await page.mouse.down();
+    await page.mouse.move(target.x + 10, target.y + target.height - 1, {
+        steps: 10,
+    });
+    await page.mouse.up();
+    await expect(columns.last().locator('p')).toHaveText('Prvi');
+    await expect(columns.first().locator('p')).toHaveText('');
+    await expect
+        .poll(() => edits.at(-1))
+        .toMatch(/> :::column\s+>\s+> ## Drugi\s+>\s+> Prvi/);
+    await page.setViewportSize({ width: 320, height: 680 });
+    await expect.poll(async () => new Set(await positions()).size).toBe(1);
+    expect(
+        await page.evaluate(() => document.body.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+});

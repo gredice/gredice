@@ -76,3 +76,46 @@ test('only standalone local database links become blocks in a page preview', asy
         `https://example.test${db}`,
     );
 });
+
+test('columns stack on phones and preserve preview checkboxes and source offsets', async ({
+    mount,
+    page,
+}) => {
+    const body = [
+        'Prije',
+        '> :::columns\n>\n> ## Ideja\n>\n> [Veza](/knowledge/5)\n>\n> :::column\n>\n> - [ ] Stavka\n>\n> :::column\n>\n> **Tekst**',
+        'Poslije',
+        '> Običan citat',
+        '```\n> :::columns\n>\n> :::column\n```',
+    ].join('\n\n');
+    let next = '';
+    const view = await mount(
+        <KnowledgeMarkdown
+            body={body}
+            onCheck={(value) => {
+                next = value;
+            }}
+        />,
+    );
+    const columns = view.locator('[data-knowledge-column]');
+    await expect(columns).toHaveCount(3);
+    await expect(columns.first().getByRole('link')).toHaveAttribute(
+        'href',
+        '/knowledge/5',
+    );
+    await expect(columns.last().locator('strong')).toHaveText('Tekst');
+    await expect(view.locator('blockquote')).toHaveText('Običan citat');
+    await expect(view.locator('pre')).toContainText(':::columns');
+    await columns.nth(1).getByRole('checkbox').click();
+    await expect.poll(() => next).toBe(body.replace('[ ]', '[x]'));
+    const layout = () =>
+        columns.evaluateAll((nodes) =>
+            nodes.map((node) => node.getBoundingClientRect().top),
+        );
+    expect(new Set(await layout()).size).toBe(1);
+    await page.setViewportSize({ width: 320, height: 680 });
+    await expect.poll(async () => new Set(await layout()).size).toBe(3);
+    expect(
+        await page.evaluate(() => document.body.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+});

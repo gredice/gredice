@@ -25,6 +25,12 @@ import type { Summary } from './knowledgeModel';
 
 const actions = [
     {
+        id: 'unwrap',
+        label: 'Ukloni raspored stupaca',
+        icon: LayoutList,
+        search: 'remove columns stupci stupca',
+    },
+    {
         id: 'duplicate',
         label: 'Dupliciraj blok',
         icon: Copy,
@@ -42,6 +48,20 @@ const actions = [
         label: 'Izbriši blok',
         icon: Delete,
         search: 'delete remove',
+    },
+] as const;
+const columns = [
+    {
+        id: 'twoColumns',
+        label: '2 stupca',
+        icon: LayoutGrid,
+        search: 'two columns dva stupci',
+    },
+    {
+        id: 'threeColumns',
+        label: '3 stupca',
+        icon: LayoutGrid,
+        search: 'three columns tri stupci',
     },
 ] as const;
 const formats = [
@@ -108,6 +128,7 @@ export type BlockCommand = (
     | typeof actions
     | typeof formats
     | typeof inserts
+    | typeof columns
 )[number]['id'];
 export type MenuState = {
     block: Block;
@@ -142,16 +163,25 @@ export function KnowledgeBlockMenu({
         ? [
               ...actions.filter(
                   ({ id }) =>
+                      (id !== 'unwrap' ||
+                          block.inColumn ||
+                          block.type === 'knowledge-columns') &&
                       !(id === 'up' && block.first) &&
                       !(id === 'down' && block.last),
               ),
+              ...(block.type === 'heading' && !block.inColumn
+                  ? columns.map((column) => ({
+                        ...column,
+                        label: `Grupiraj u ${column.label}`,
+                    }))
+                  : []),
               ...formats.filter(({ id }) =>
                   block.type === 'list'
                       ? ['check', 'bullet', 'number'].includes(id)
                       : ['heading', 'paragraph', 'quote'].includes(block.type),
               ),
           ]
-        : [...formats, ...inserts];
+        : [...formats, ...inserts, ...(block.inColumn ? [] : columns)];
     const search = normalizeAdminNavSearch(query);
     const prompt =
         page === 'database'

@@ -1,5 +1,6 @@
 import { $createHeadingNode, $createQuoteNode } from '@lexical/rich-text';
 import {
+    $copyNode,
     $createParagraphNode,
     $getNearestNodeFromDOMNode,
     $getNodeByKey,
@@ -7,12 +8,12 @@ import {
     $getSelection,
     $isElementNode,
     $isRangeSelection,
-    $parseSerializedNode,
     type EditorUpdateOptions,
     HISTORY_PUSH_TAG,
     type LexicalEditor,
     type LexicalNode,
 } from 'lexical';
+import { ColumnNode, ColumnsNode } from './knowledgeColumnBlocks';
 
 export type Block = {
     key: string;
@@ -20,16 +21,20 @@ export type Block = {
     first: boolean;
     last: boolean;
     empty: boolean;
+    inColumn: boolean;
 };
 
 function block(node: LexicalNode | null): Block | undefined {
-    if (node?.getParent()?.getType() !== 'root') return;
+    const parent = node?.getParent();
+    const inColumn = parent instanceof ColumnNode;
+    if (!node || (!inColumn && parent?.getType() !== 'root')) return;
     return {
         key: node.getKey(),
         type: node.getType(),
         first: !node.getPreviousSibling(),
         last: !node.getNextSibling(),
         empty: $isElementNode(node) && node.isEmpty(),
+        inColumn,
     };
 }
 
@@ -48,7 +53,7 @@ export function editorBlock(editor: LexicalEditor, target?: Node | null) {
 
 const history: EditorUpdateOptions = { discrete: true, tag: HISTORY_PUSH_TAG };
 
-// Work with the editor's actual top-level nodes. Formatting, nested lists,
+// Work with the editor's actual block nodes. Formatting, nested lists,
 // table cells and links move together and each operation stays undoable.
 export function reorderBlock(
     editor: LexicalEditor,
@@ -63,6 +68,8 @@ export function reorderBlock(
             !node ||
             !destination ||
             node.is(destination) ||
+            (node instanceof ColumnsNode &&
+                destination.getParent() instanceof ColumnNode) ||
             !block(node) ||
             !block(destination)
         )
@@ -74,29 +81,31 @@ export function reorderBlock(
 }
 
 export type BlockAction = 'up' | 'down' | 'delete' | 'duplicate';
+function copyBlock(node: LexicalNode): LexicalNode {
+    const copy = $copyNode(node);
+    if ($isElementNode(node) && $isElementNode(copy))
+        copy.append(...node.getChildren().map(copyBlock));
+    return copy;
+}
+
 export function changeBlock(
     editor: LexicalEditor,
     key: string,
     action: BlockAction,
 ) {
-    const source =
-        action === 'duplicate'
-            ? editor.getEditorState().toJSON().root.children
-            : null;
     editor.update(() => {
         const node = $getNodeByKey(key);
         if (!node || !block(node)) return;
         const previous = node.getPreviousSibling();
         const next = node.getNextSibling();
         if (action === 'delete') {
+            const parent = node.getParent();
             node.remove();
             const neighbor = next ?? previous;
             if (neighbor) neighbor.selectStart();
-            else $getRoot().append($createParagraphNode()).selectStart();
-        } else if (source) {
-            const copy = $parseSerializedNode(
-                structuredClone(source[node.getIndexWithinParent()]),
-            );
+            else parent?.append($createParagraphNode()).selectStart();
+        } else if (action === 'duplicate') {
+            const copy = copyBlock(node);
             node.insertAfter(copy);
             copy.selectStart();
         } else {
