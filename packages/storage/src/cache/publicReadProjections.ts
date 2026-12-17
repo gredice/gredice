@@ -38,10 +38,44 @@ export function publicProfileId(key: string, deps: string) {
     return undefined;
 }
 
+// Reviewed for both the full published list and the ascending-ID page.
+const publishedDirectoryTypes = [
+    'plant',
+    'plantSort',
+    'plantDisease',
+    'plantPest',
+    'seed',
+    'brand',
+    'operation',
+    'block',
+    'faq',
+    'occasions',
+    'hqLocations',
+];
+
+const directoryPageKey =
+    /^directory-page:v1:\["([A-Za-z]+)",([1-9]\d{0,2})(?:,([1-9]\d{0,9}))?\]$/u;
+const publishedDirectoryPage = {
+    test(key: string) {
+        // The API reads 1–100 rows plus one lookahead. Only continuation
+        // pages include a cursor, which must be a positive PostgreSQL int.
+        const match = directoryPageKey.exec(key);
+        if (!match) return false;
+        const [, type, limit, afterId] = match;
+        return (
+            publishedDirectoryTypes.includes(type) &&
+            Number(limit) >= 2 &&
+            Number(limit) <= 101 &&
+            (afterId === undefined || Number(afterId) <= 2_147_483_647)
+        );
+    },
+};
+
 // Pin each reviewed public projection to its exact dependency set and caller
 // key version. Bump that key for incompatible data or visibility changes.
 // See docs/infrastructure-cost-verification.md for review and rollback rules.
-const sharedProjections = new Map<string, (string | RegExp)[]>([
+type Projection = string | { test(key: string): boolean };
+const sharedProjections = new Map<string, Projection[]>([
     [
         publicReadDependencies(['time_slots', 'pickup_locations']),
         [
@@ -52,24 +86,12 @@ const sharedProjections = new Map<string, (string | RegExp)[]>([
     [
         publicReadDependencies(publicCatalogTables),
         [
-            'plant',
-            'plantSort',
-            'plantDisease',
-            'plantPest',
-            'seed',
-            'brand',
-            'operation',
-            'block',
-            'faq',
-            'occasions',
-            'hqLocations',
-        ]
-            .map<string | RegExp>(cacheKeys.entityTypeName)
-            .concat(
-                'cjenik:active-packages:v1',
-                // SHA-256 of up to 100 sorted, unique, positive int32 sort IDs.
-                /^published-plant-sort-visuals:v1:[a-f0-9]{64}$/u,
-            ),
+            ...publishedDirectoryTypes.map(cacheKeys.entityTypeName),
+            publishedDirectoryPage,
+            'cjenik:active-packages:v1',
+            // SHA-256 of up to 100 sorted, unique, positive int32 sort IDs.
+            /^published-plant-sort-visuals:v1:[a-f0-9]{64}$/u,
+        ],
     ],
     [
         publicReadDependencies(['cms_pages']),
