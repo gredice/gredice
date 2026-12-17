@@ -11,6 +11,9 @@ test('shows only connected channels, queue dates and links to filtered history',
 }) => {
     await mount(<SocialPublishingStory mode="queue" />);
     await expect(page.getByText('Ostale platforme')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Planer objava' })).toHaveCount(
+        0,
+    );
     await expect(
         page.getByRole('link', { name: 'Uredi račun Gredice' }),
     ).toHaveAttribute('href', '/admin/settings/integrations/social/tiktok/1');
@@ -424,7 +427,7 @@ test('pending posts can be rescheduled or canceled with confirmation', async ({
     );
 });
 
-test('add all is explicit, manual channels work alongside managed ones, and Enter never posts', async ({
+test('the picker only offers connected channels and Enter in the visible title never posts', async ({
     mount,
     page,
 }) => {
@@ -432,6 +435,12 @@ test('add all is explicit, manual channels work alongside managed ones, and Ente
     await page.getByRole('button', { name: 'Nova objava' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await expect(page.getByRole('menuitem')).toHaveCount(3);
+    await expect(
+        page.getByRole('menuitem', {
+            name: /Ručno odredište|Poveži novi račun/,
+        }),
+    ).toHaveCount(0);
     await page
         .getByRole('menuitem', { name: 'Svi povezani kanali (2)' })
         .click();
@@ -440,16 +449,15 @@ test('add all is explicit, manual channels work alongside managed ones, and Ente
     await dialog
         .getByLabel('Poveznice na medije')
         .fill('https://example.com/1.jpg');
-    await dialog.getByRole('button', { name: 'Dodaj kanal' }).click();
     await expect(
-        page.getByRole('menuitem', { name: 'Poveži novi račun' }),
-    ).toHaveAttribute('href', '/admin/settings#integration-settings');
-    await page.getByRole('menuitem', { name: 'Ručno odredište' }).click();
-    await dialog.getByLabel('Subreddit').fill('vrt');
+        dialog.getByRole('button', { name: 'Dodaj kanal' }),
+    ).toHaveCount(0);
+    await expect(dialog.getByLabel('Naslov', { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel('URL', { exact: true })).toBeVisible();
     await dialog.getByLabel('Naslov', { exact: true }).fill('Iz vrta');
     await dialog.getByLabel('Naslov', { exact: true }).press('Enter');
     await expect(page.locator('html')).not.toHaveAttribute('data-post');
-    await dialog.getByRole('button', { name: 'Dodaj u red (3)' }).click();
+    await dialog.getByRole('button', { name: 'Dodaj u red (2)' }).click();
     await expect(dialog).toHaveCount(0);
     expect(
         JSON.parse(
@@ -460,14 +468,42 @@ test('add all is explicit, manual channels work alongside managed ones, and Ente
         targets: [
             { provider: 'tiktok', postType: 'image' },
             { provider: 'facebook', postType: 'image' },
-            {
-                provider: 'reddit',
-                destination: 'vrt',
-                mediaUrls: '',
-                postType: 'text',
-            },
         ],
     });
+});
+
+test('a tall framed preview fits above the delivery controls on desktop and phone', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1466, height: 905 });
+    await mount(<SocialPublishingStory mode="buffer" />);
+    await page.getByRole('button', { name: 'Nova objava' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
+    await page.getByRole('menuitem', { name: /Instagram/ }).click();
+    await dialog.getByLabel('Sadržaj objave').fill('U vrtu '.repeat(60));
+    await dialog.getByRole('button', { name: 'Poveznice' }).click();
+    await dialog
+        .getByLabel('Poveznice na medije')
+        .fill('https://example.com/vrt.jpg');
+    await dialog.getByRole('button', { name: '9:16' }).click();
+    const preview = dialog.getByRole('article', { name: /Instagram/ });
+    async function checkPreview() {
+        // Chromium can report a fractional intersection ratio for scaled elements.
+        await expect(preview).toBeInViewport({ ratio: 0.9999 });
+        const bounds = await preview.boundingBox();
+        const footer = await dialog.locator('footer').boundingBox();
+        if (!bounds || !footer) throw new Error('Missing preview or footer');
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(footer.y);
+        return bounds.width;
+    }
+    const wide = await checkPreview();
+    await page.setViewportSize({ width: 1200, height: 680 });
+    expect(await checkPreview()).toBeLessThan(wide);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await dialog.getByRole('button', { name: 'Pregled' }).click();
+    await checkPreview();
 });
 
 test('TikTok and two Buffer Meta channels share one draft while preserving their own destinations', async ({
