@@ -11,6 +11,7 @@ import {
     listReadySocialPosts,
     listSocialAccounts,
     listSocialPosts,
+    requeueFailedSocialPost,
     updateSocialAccount,
     updateSocialPostStatus,
 } from '@gredice/storage';
@@ -355,4 +356,87 @@ test('immediate publication has a separate single-use claim', async () => {
     const claimed = await claimSocialPost({ id, source: 'immediate' });
     assert.equal(claimed?.status, 'submitting');
     assert.equal(await claimSocialPost({ id, source: 'immediate' }), null);
+});
+
+test('only one retry of the observed failure is queued and it retains the saved placement', async () => {
+    createTestDb();
+    const sibling = await createSocialPost({
+        ...postInput,
+        status: 'published',
+    });
+    const post = await createSocialPost({
+        ...postInput,
+        postType: 'story',
+        mediaUrls: [{ url: 'https://example.com/story.mp4', type: 'video' }],
+    });
+    const failureCode = 'auth_failed';
+    const failure = await updateSocialPostStatus({
+        id: post.id,
+        status: 'failed',
+        failureCode,
+        failureMessage: 'Denied',
+        failureMetadata: { status: 403 },
+    });
+    assert.ok(failure);
+    const attempt = { id: post.id, failureCode, updatedAt: failure.updatedAt };
+    const signals: number[] = [];
+    const retries = await Promise.all(
+        [1, 2].map(() =>
+            withDueWorkCommitSignals(
+                () => requeueFailedSocialPost(attempt),
+                async (job, dueAt) => {
+                    if (job === 'social-publishing') signals.push(dueAt);
+                },
+            ),
+        ),
+    );
+    assert.equal(signals.length, 1);
+    assert.equal(retries.filter(Boolean).length, 1);
+    const queued = retries.find(Boolean);
+    assert.ok(queued);
+    assert.equal(queued.status, 'queued');
+    assert.equal(queued.postType, post.postType);
+    assert.deepEqual(queued.mediaUrls, post.mediaUrls);
+    assert.equal(queued.destination, post.destination);
+    assert.equal(queued.failureCode, null);
+    assert.equal(queued.failureMessage, null);
+    assert.equal(queued.failureMetadata, null);
+    assert.deepEqual(await listSocialPosts({ ids: [post.id] }), [queued]);
+    assert.deepEqual(await listSocialPosts({ ids: [] }), []);
+    assert.equal((await getSocialPostById(sibling.id))?.status, 'published');
+
+    const claim = await claimSocialPost({ id: post.id, source: 'queue' });
+    assert.ok(claim);
+    assert.equal(
+        await updateSocialPostStatus({
+            id: post.id,
+            status: 'failed',
+            expectedStatus: 'submitting',
+            expectedUpdatedAt: new Date(claim.updatedAt.getTime() - 1),
+        }),
+        null,
+    );
+    const second = await updateSocialPostStatus({
+        id: post.id,
+        status: 'failed',
+        failureCode,
+        expectedStatus: 'submitting',
+        expectedUpdatedAt: claim.updatedAt,
+    });
+    assert.ok(second);
+    assert.equal(await requeueFailedSocialPost(attempt), null);
+    const delivered = await updateSocialPostStatus({
+        id: post.id,
+        status: 'failed',
+        failureCode,
+        providerSubmissionId: 'already-submitted',
+    });
+    assert.ok(delivered);
+    assert.equal(
+        await requeueFailedSocialPost({
+            ...attempt,
+            updatedAt: delivered.updatedAt,
+        }),
+        null,
+    );
 });

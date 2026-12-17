@@ -10,6 +10,7 @@ import {
     publishingFeed,
 } from '../app/admin/social-publishing/publishingModel';
 import { SocialPublishingWorkspace } from '../app/admin/social-publishing/SocialPublishingWorkspace';
+import { socialPostProgress } from '../src/social/socialPublishingProgress';
 
 const account: PublishingAccount = {
     id: 1,
@@ -105,6 +106,7 @@ export function SocialPublishingStory({
     mode = 'empty',
 }: {
     mode?:
+        | 'failed'
         | 'empty'
         | 'queue'
         | 'plan'
@@ -125,7 +127,9 @@ export function SocialPublishingStory({
               kind: mode === 'feedQueue' ? 'feed' : 'story',
               view: mode === 'storySent' ? 'sent' : 'queue',
           }
-        : {};
+        : mode === 'failed'
+          ? { view: 'failed' }
+          : {};
     const accounts: PublishingAccount[] =
         mode === 'manual'
             ? []
@@ -141,7 +145,12 @@ export function SocialPublishingStory({
                     },
                 ]
               : [account];
-    if (mode === 'buffer' || filtered || mode === 'storyPlan') {
+    if (
+        mode === 'buffer' ||
+        mode === 'failed' ||
+        filtered ||
+        mode === 'storyPlan'
+    ) {
         for (const [index, provider] of (
             ['instagram', 'facebook'] as const
         ).entries()) {
@@ -174,9 +183,25 @@ export function SocialPublishingStory({
                       postType: 'image',
                   },
               ]
-            : filtered
-              ? placementPosts
-              : [];
+            : mode === 'failed'
+              ? [
+                    {
+                        ...story,
+                        id: 12,
+                        status: 'failed',
+                        failureCode: 'auth_failed',
+                    },
+                    {
+                        ...story,
+                        id: 13,
+                        status: 'failed',
+                        failureCode: 'provider_unavailable',
+                        body: 'Nepotvrđeno slanje',
+                    },
+                ]
+              : filtered
+                ? placementPosts
+                : [];
     return (
         <div className="p-4">
             <SocialPublishingWorkspace
@@ -208,6 +233,21 @@ export function SocialPublishingStory({
                         ...Object.fromEntries(data),
                         targets,
                     });
+                    if (data.get('body') === 'U pozadini') {
+                        return {
+                            ok: true,
+                            message: 'Prihvaćeno za slanje',
+                            progress: targets.map((target, i) =>
+                                socialPostProgress({
+                                    ...story,
+                                    id: i + 11,
+                                    status: 'queued',
+                                    scheduledAt: null,
+                                    postType: target.postType,
+                                }),
+                            ),
+                        };
+                    }
                     if (
                         data.get('body') === 'Objava i Story' &&
                         targets.length > 1

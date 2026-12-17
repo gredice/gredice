@@ -25,14 +25,16 @@ import {
     getDashboardQuickActionsFromConfig,
     getDefaultDashboardQuickActions,
 } from '../../src/dashboardQuickActions';
+import { retrySocialPostAction } from '../(actions)/socialPublishActions';
 import { loadKnowledgeNavigation } from './knowledge/knowledgeNavigation';
 import { getScheduleUnconfirmedTaskCount } from './schedule/scheduleData';
+import { SocialPublishingProvider } from './social-publishing/SocialPublishingProvider';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: PropsWithChildren) {
     const authAdmin = auth.bind(null, ['admin']);
-    await authAdmin();
+    const { userId } = await authAdmin();
 
     const [
         { categorizedTypes, uncategorizedTypes, shadowTypes },
@@ -77,48 +79,59 @@ export default async function AdminLayout({ children }: PropsWithChildren) {
         <AuthAppProvider>
             <SkipLink />
             <UierReview project="app" />
-            <AdminClientProvider
-                categorizedTypes={categorizedTypes}
-                uncategorizedTypes={uncategorizedTypes}
-                shadowTypes={shadowTypes}
-                pendingCmsPagesReviewCount={pendingCmsPagesReviewCount}
-                pendingAchievementsCount={pendingAchievementsCount}
-                pendingApprovalTasksCount={pendingApprovalTasksCount}
-                pendingCommunityEditRequestsCount={
-                    pendingCommunityEditRequestsCount
-                }
-                unconfirmedScheduleTasksCount={unconfirmedScheduleTasksCount}
-                quickActions={quickActions}
+            <SocialPublishingProvider
+                key={userId}
+                userId={userId}
+                retryAction={retrySocialPostAction}
             >
-                <div className="grow bg-secondary/40" data-gredice-admin-shell>
-                    <div className="relative h-full min-h-screen">
-                        <DesktopNavProvider>
-                            <AdminDesktopFrame
-                                loadKnowledgeNavigationAction={
-                                    loadKnowledgeNavigation
-                                }
-                            >
-                                <div
-                                    className="min-h-full border bg-[var(--admin-page-content-background)] p-3 md:rounded-2xl md:p-4"
-                                    data-gredice-admin-content-panel
+                <AdminClientProvider
+                    categorizedTypes={categorizedTypes}
+                    uncategorizedTypes={uncategorizedTypes}
+                    shadowTypes={shadowTypes}
+                    pendingCmsPagesReviewCount={pendingCmsPagesReviewCount}
+                    pendingAchievementsCount={pendingAchievementsCount}
+                    pendingApprovalTasksCount={pendingApprovalTasksCount}
+                    pendingCommunityEditRequestsCount={
+                        pendingCommunityEditRequestsCount
+                    }
+                    unconfirmedScheduleTasksCount={
+                        unconfirmedScheduleTasksCount
+                    }
+                    quickActions={quickActions}
+                >
+                    <div
+                        className="grow bg-secondary/40"
+                        data-gredice-admin-shell
+                    >
+                        <div className="relative h-full min-h-screen">
+                            <DesktopNavProvider>
+                                <AdminDesktopFrame
+                                    loadKnowledgeNavigationAction={
+                                        loadKnowledgeNavigation
+                                    }
                                 >
-                                    <Suspense>
-                                        <AdminPageHeaderProvider>
-                                            <AdminPageCardHeader />
-                                            <main
-                                                id={mainContentId}
-                                                tabIndex={-1}
-                                            >
-                                                {children}
-                                            </main>
-                                        </AdminPageHeaderProvider>
-                                    </Suspense>
-                                </div>
-                            </AdminDesktopFrame>
-                        </DesktopNavProvider>
+                                    <div
+                                        className="min-h-full border bg-[var(--admin-page-content-background)] p-3 md:rounded-2xl md:p-4"
+                                        data-gredice-admin-content-panel
+                                    >
+                                        <Suspense>
+                                            <AdminPageHeaderProvider>
+                                                <AdminPageCardHeader />
+                                                <main
+                                                    id={mainContentId}
+                                                    tabIndex={-1}
+                                                >
+                                                    {children}
+                                                </main>
+                                            </AdminPageHeaderProvider>
+                                        </Suspense>
+                                    </div>
+                                </AdminDesktopFrame>
+                            </DesktopNavProvider>
+                        </div>
                     </div>
-                </div>
-            </AdminClientProvider>
+                </AdminClientProvider>
+            </SocialPublishingProvider>
         </AuthAppProvider>
     );
 }

@@ -1,0 +1,409 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import type {
+    CreateSocialPostInput,
+    SelectSocialPost,
+    UpdateSocialPostStatusInput,
+} from '@gredice/storage';
+import { BufferClient } from '../../src/social/providers/buffer/bufferClient';
+import type {
+    SocialPostInput,
+    SocialPublishResult,
+} from '../../src/social/providers/types';
+import { socialPostProgress } from '../../src/social/socialPublishingProgress';
+
+const workers: (() => Promise<void>)[] = [];
+const posts = new Map<number, SelectSocialPost>();
+const deliveries: SocialPostInput[] = [];
+let allowed = true;
+let enabled = true;
+let failedWrite = false;
+const denied: SocialPublishResult = {
+    ok: false,
+    code: 'auth_failed',
+    message: 'Access denied',
+    retriable: false,
+    details: { reason: 'sensitive' },
+};
+let storyResult: SocialPublishResult;
+const channel = {
+    provider: 'instagram',
+    providerAccountKey: 'fixture',
+    destination: '12345',
+    accountId: 7,
+};
+process.env.SOCIAL_PROVIDER_INSTAGRAM_FIXTURE_PUBLISH_VIA = 'direct';
+process.env.SOCIAL_PROVIDER_INSTAGRAM_FIXTURE_ALLOWED_DESTINATIONS =
+    channel.destination;
+process.env.SOCIAL_PROVIDER_INSTAGRAM_FIXTURE_DEFAULT_DESTINATION = '';
+
+function get(id: number) {
+    const post = posts.get(id);
+    assert.ok(post);
+    return post;
+}
+
+function update(id: number, patch: Partial<SelectSocialPost>) {
+    const post = get(id);
+    const saved = {
+        ...post,
+        ...patch,
+        updatedAt: new Date(post.updatedAt.getTime() + 1),
+    };
+    posts.set(id, saved);
+    return saved;
+}
+
+mock.module('next/server', {
+    namedExports: { after: (task: () => Promise<void>) => workers.push(task) },
+});
+mock.module('next/cache', { namedExports: { revalidatePath() {} } });
+mock.module('../../lib/auth/auth.ts', {
+    namedExports: {
+        auth: async (roles: string[]) => {
+            assert.deepEqual(roles, ['admin']);
+            if (!allowed) throw new Error('Forbidden');
+        },
+        withAuth: async (roles: string[], run: () => Promise<Response>) => {
+            assert.deepEqual(roles, ['admin']);
+            return allowed ? run() : new Response(null, { status: 401 });
+        },
+    },
+});
+mock.module('@gredice/storage', {
+    namedExports: {
+        withDueWorkCommitSignals: (run: () => Promise<unknown>) => run(),
+        changeSocialPostSchedule() {},
+        redisCacheKeyForEnvironment() {},
+        redisFailFastClient: () => null,
+        listSocialAccounts: async () => [
+            {
+                ...channel,
+                id: 7,
+                status: enabled ? 'active' : 'disabled',
+                allowedDestinations: ['12345'],
+            },
+        ],
+        listSocialPosts: async ({ ids }: { ids: number[] }) => ids.map(get),
+        listReadySocialPosts: async () =>
+            Array.from(posts.values()).filter(
+                (post) => post.status === 'queued',
+            ),
+        getSocialPostById: async (id: number) => posts.get(id),
+        createSocialPost: async (input: CreateSocialPostInput) => {
+            if (failedWrite && input.postType === 'story')
+                throw new Error('lost write');
+            const id = posts.size + 1;
+            const now = new Date();
+            const post: SelectSocialPost = {
+                status: 'created',
+                title: null,
+                body: null,
+                url: null,
+                mediaUrls: null,
+                providerSubmissionId: null,
+                providerPermalink: null,
+                providerMetadata: null,
+                failureCode: null,
+                failureMessage: null,
+                failureMetadata: null,
+                scheduledAt: null,
+                queuedAt: null,
+                submittedAt: null,
+                publishedAt: null,
+                canceledAt: null,
+                createdAt: now,
+                updatedAt: now,
+                id,
+                ...input,
+            };
+            posts.set(id, post);
+            return post;
+        },
+        requeueFailedSocialPost: async ({
+            id,
+            updatedAt,
+        }: {
+            id: number;
+            updatedAt: Date;
+        }) => {
+            const post = get(id);
+            if (
+                post.status !== 'failed' ||
+                post.updatedAt.getTime() !== updatedAt.getTime()
+            )
+                return null;
+            return update(id, {
+                status: 'queued',
+                failureCode: null,
+                failureMessage: null,
+                failureMetadata: null,
+            });
+        },
+        claimSocialPost: async ({ id }: { id: number }) =>
+            get(id).status === 'queued'
+                ? update(id, { status: 'submitting' })
+                : null,
+        updateSocialPostStatus: async ({
+            id,
+            expectedStatus,
+            expectedUpdatedAt,
+            ...patch
+        }: UpdateSocialPostStatusInput) => {
+            if (
+                get(id).status !== expectedStatus ||
+                get(id).updatedAt !== expectedUpdatedAt
+            )
+                return null;
+            return update(id, patch);
+        },
+    },
+});
+
+const providers = await import('../../src/social/providers/index.ts');
+mock.module('../../src/social/providers/index.ts', {
+    namedExports: {
+        ...providers,
+        createSocialProviderAdapter: () => ({
+            validateConfig: () => null,
+            publishPost: async (input: SocialPostInput) => {
+                deliveries.push(input);
+                if (input.postType === 'story') return storyResult;
+                return {
+                    ok: true,
+                    providerPostId: 'feed',
+                    permalink: 'https://example.com/feed',
+                };
+            },
+        }),
+    },
+});
+const {
+    publishSocialPostAction,
+    processSocialPublishingQueueAction,
+    retrySocialPostAction,
+} = await import('./socialPublishActions.ts');
+const { GET } = await import('../api/social-publishing/progress/route.ts');
+
+function batch() {
+    const form = new FormData();
+    form.set('submissionToken', crypto.randomUUID());
+    form.set('intent', 'publish');
+    form.set('body', 'Private draft');
+    form.set(
+        'targets',
+        JSON.stringify([
+            {
+                ...channel,
+                id: 'feed',
+                postType: 'image',
+                mediaUrls: 'https://example.com/feed.jpg',
+            },
+            {
+                ...channel,
+                id: 'story',
+                postType: 'story',
+                mediaUrls: 'https://example.com/story.mp4',
+            },
+        ]),
+    );
+    return form;
+}
+
+test.beforeEach(() => {
+    storyResult = denied;
+    allowed = true;
+    enabled = true;
+    failedWrite = false;
+    workers.length = 0;
+    posts.clear();
+    deliveries.length = 0;
+});
+
+test('accepts before delivery, races queue processing, retries only a rejected placement and never replays a stale attempt', async () => {
+    const form = batch();
+    const accepted = await publishSocialPostAction(null, form);
+    assert.ok(accepted.ok);
+    assert.match(accepted.message, /Prihvaćeno za slanje/);
+    assert.deepEqual(
+        accepted.progress?.map((post) => post.status),
+        ['queued', 'queued'],
+    );
+    assert.equal(
+        (await publishSocialPostAction(null, form)).errorCode,
+        'duplicate_submission',
+    );
+    assert.equal(workers.length, 1);
+    const queue = await processSocialPublishingQueueAction(
+        null,
+        new FormData(),
+    );
+    assert.equal(queue.progress?.length, 2);
+    assert.equal(deliveries.length, 0);
+    await Promise.all(workers.splice(0).map((worker) => worker()));
+    assert.deepEqual(
+        deliveries.map((input) => input.postType),
+        ['image', 'story'],
+    );
+    assert.equal(get(1).status, 'published');
+    assert.equal(get(2).status, 'failed');
+
+    const response = await GET(
+        new Request('https://example.com/progress?id=2'),
+    );
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    const data = await response.text();
+    assert.doesNotMatch(
+        data,
+        /sensitive|Private draft|mediaUrls|Metadata|SubmissionId|story.mp4/,
+    );
+    assert.deepEqual(JSON.parse(data), [socialPostProgress(get(2))]);
+    const input = { id: 2, version: get(2).updatedAt.getTime() };
+    enabled = false;
+    assert.equal((await retrySocialPostAction(input)).ok, false);
+    enabled = true;
+    const results = await Promise.all([
+        retrySocialPostAction(input),
+        retrySocialPostAction(input),
+    ]);
+    assert.equal(results.filter((result) => result.ok).length, 1);
+    assert.equal(deliveries.length, 2);
+    assert.equal(workers.length, 1);
+    await workers[0]();
+    assert.deepEqual(deliveries[2], deliveries[1]);
+    assert.equal((await retrySocialPostAction(input)).ok, false);
+    storyResult = { ok: true, providerPostId: 'accepted', permalink: '' };
+    assert.ok(
+        (
+            await retrySocialPostAction({
+                ...input,
+                version: get(2).updatedAt.getTime(),
+            })
+        ).ok,
+    );
+    await workers[1]();
+    assert.equal(get(2).status, 'submitted');
+    assert.equal(socialPostProgress(get(2)).retryVersion, null);
+    assert.deepEqual(
+        deliveries.map((input) => input.postType),
+        ['image', 'story', 'story', 'story'],
+    );
+    assert.equal(posts.size, 2);
+});
+
+test('no retry for unconfirmed outcomes, stale requests, delivery evidence or unauthorized callers', async () => {
+    const form = batch();
+    form.set('intent', 'queue');
+    assert.ok((await publishSocialPostAction(null, form)).ok);
+    for (const patch of [
+        { failureCode: 'provider_unavailable' },
+        { failureCode: 'unexpected_publish_error' },
+        { failureCode: 'unknown_error' },
+        { failureCode: null },
+        { failureCode: 'unexpected' },
+        { failureCode: 'invalid_request', failureMetadata: { status: 408 } },
+        {
+            failureCode: 'invalid_request',
+            failureMessage:
+                'Buffer je odbio zahtjev. Provjeri dozvole i podatke objave.',
+        },
+        {
+            failureCode: 'invalid_request',
+            failureMessage: 'Reddit rejected the post payload.',
+        },
+        {
+            failureCode: 'invalid_request',
+            failureMessage: 'Buffer nije potvrdio automatsku objavu.',
+        },
+        { failureCode: 'auth_failed', providerSubmissionId: 'sent' },
+    ]) {
+        const post = update(2, {
+            status: 'failed',
+            failureMetadata: null,
+            ...patch,
+        });
+        assert.equal(socialPostProgress(post).retryVersion, null);
+        assert.equal(
+            (
+                await retrySocialPostAction({
+                    id: 2,
+                    version: post.updatedAt.getTime(),
+                })
+            ).ok,
+            false,
+        );
+    }
+    const progress = (query: string) =>
+        GET(new Request(`https://example.com/progress?${query}`));
+    assert.equal((await progress('')).status, 400);
+    assert.equal((await progress('id=1&id=NaN')).status, 400);
+    assert.equal((await progress('id=1&'.repeat(61))).status, 400);
+    allowed = false;
+    assert.equal((await progress('id=1')).status, 401);
+    const eligible = update(2, {
+        status: 'failed',
+        failureCode: 'auth_failed',
+        providerSubmissionId: null,
+    });
+    assert.equal(
+        (
+            await retrySocialPostAction({
+                id: 2,
+                version: eligible.updatedAt.getTime(),
+            })
+        ).ok,
+        false,
+    );
+    assert.equal(workers.length, 0);
+    assert.equal(deliveries.length, 0);
+});
+
+test('on a partial write only accepted rows run and the uncertain placement cannot replay', async () => {
+    const form = batch();
+    failedWrite = true;
+    const result = await publishSocialPostAction(null, form);
+    assert.equal(result.ok, false);
+    assert.equal(result.results?.[1].uncertain, true);
+    assert.deepEqual(
+        result.progress?.map((post) => post.id),
+        [1],
+    );
+    assert.equal(
+        (await publishSocialPostAction(null, form)).errorCode,
+        'duplicate_submission',
+    );
+    await workers[0]();
+    assert.deepEqual(
+        deliveries.map((input) => input.postType),
+        ['image'],
+    );
+});
+
+test('Buffer createPost timeouts and conflicts survive storage and cannot be replayed', async () => {
+    for (const status of [408, 409, 400]) {
+        const client = new BufferClient('fixture', async () =>
+            Response.json({ message: 'private response' }, { status }),
+        );
+        storyResult = await client.share('channel', [], 'Story');
+        await publishSocialPostAction(null, batch());
+        const worker = workers.shift();
+        assert.ok(worker);
+        await worker();
+        const story = get(posts.size);
+        assert.equal(story.status, 'failed');
+        assert.deepEqual(story.failureMetadata, { status });
+        const progress = socialPostProgress(story);
+        assert.doesNotMatch(JSON.stringify(progress), /private response/);
+        if (status === 400) {
+            assert.equal(progress.retryVersion, story.updatedAt.getTime());
+            continue;
+        }
+        assert.equal(progress.retryVersion, null);
+        const retry = await retrySocialPostAction({
+            id: story.id,
+            version: story.updatedAt.getTime(),
+        });
+        assert.equal(retry.ok, false);
+        assert.equal(workers.length, 0);
+    }
+});

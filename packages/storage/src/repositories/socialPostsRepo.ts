@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, asc, desc, eq, inArray, lte, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte, or } from 'drizzle-orm';
 import { storage } from '..';
 import { signalDueWork } from '../dueWork';
 import {
@@ -38,6 +38,7 @@ export type UpdateSocialPostStatusInput = {
     id: number;
     status: SocialPostStatus;
     expectedStatus?: SocialPostStatus;
+    expectedUpdatedAt?: Date;
     providerSubmissionId?: string | null;
     providerPermalink?: string | null;
     providerMetadata?: JsonObject | null;
@@ -116,6 +117,9 @@ export async function updateSocialPostStatus(
                 input.expectedStatus
                     ? eq(socialPosts.status, input.expectedStatus)
                     : undefined,
+                input.expectedUpdatedAt
+                    ? eq(socialPosts.updatedAt, input.expectedUpdatedAt)
+                    : undefined,
             ),
         )
         .returning();
@@ -145,10 +149,12 @@ export async function getSocialPostById(
 }
 
 export async function listSocialPosts(filters?: {
+    ids?: number[];
     provider?: SocialProvider;
     status?: SocialPostStatus;
 }): Promise<SelectSocialPost[]> {
     const whereClause = and(
+        filters?.ids ? inArray(socialPosts.id, filters.ids) : undefined,
         filters?.provider
             ? eq(socialPosts.provider, filters.provider)
             : undefined,
@@ -160,6 +166,43 @@ export async function listSocialPosts(filters?: {
         .from(socialPosts)
         .where(whereClause)
         .orderBy(desc(socialPosts.createdAt));
+}
+
+// Retry the exact failure the admin saw. A stale click must not retry a later
+// failure, even if it has the same code. Keep the saved placement and media.
+export async function requeueFailedSocialPost(input: {
+    id: number;
+    updatedAt: Date;
+    failureCode: string;
+}) {
+    const now = new Date();
+    const [post] = await storage()
+        .update(socialPosts)
+        .set({
+            status: 'queued',
+            queuedAt: now,
+            updatedAt: now,
+            scheduledAt: null,
+            failureCode: null,
+            failureMessage: null,
+            failureMetadata: null,
+        })
+        .where(
+            and(
+                eq(socialPosts.id, input.id),
+                eq(socialPosts.status, 'failed'),
+                eq(socialPosts.updatedAt, input.updatedAt),
+                eq(socialPosts.failureCode, input.failureCode),
+                isNull(socialPosts.providerSubmissionId),
+                isNull(socialPosts.providerPermalink),
+                isNull(socialPosts.submittedAt),
+                isNull(socialPosts.publishedAt),
+                isNull(socialPosts.canceledAt),
+            ),
+        )
+        .returning();
+    if (post) await signalDueWork('social-publishing', now);
+    return post ?? null;
 }
 
 function readySocialPost(now: Date) {

@@ -107,11 +107,24 @@ export class BufferClient {
             });
             const payload = await readJsonResponse(response);
             const errors = getArray(payload, 'errors');
-            if (!response.ok || errors.length)
-                return requestError(
-                    response.status,
-                    getNestedString(errors[0], 'extensions', 'code'),
+            if (!response.ok || errors.length) {
+                // A GraphQL error can accompany a successful mutation.
+                const action = getRecord(
+                    getRecord(payload, 'data'),
+                    'createPost',
                 );
+                if (getNestedString(action, 'post', 'id'))
+                    return providerUnavailable(
+                        'Provjeri status objave u Bufferu.',
+                    );
+                return {
+                    ...requestError(
+                        response.status,
+                        getNestedString(errors[0], 'extensions', 'code'),
+                    ),
+                    details: { status: response.status },
+                };
+            }
             const value = uploading ? payload : getRecord(payload, 'data');
             if (isRecord(value)) return { ok: true, value };
         } catch {

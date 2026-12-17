@@ -243,3 +243,24 @@ test('publishPost rejects unsupported media formats before transport', async () 
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.code, 'invalid_request');
 });
+
+test('Reddit retains the HTTP status of an ambiguous submit without exposing the response', async () => {
+    const config = readRedditEnv({
+        SOCIAL_PROVIDER_REDDIT_ENABLED: 'true',
+        SOCIAL_PROVIDER_REDDIT_ACCESS_TOKEN: 'fixture',
+        SOCIAL_PROVIDER_REDDIT_USER_AGENT: 'test',
+        SOCIAL_PROVIDER_REDDIT_DEFAULT_DESTINATION: 'gredice',
+    });
+    const adapter = new RedditProviderAdapter(config, async () =>
+        response({ message: 'private' }, 409),
+    );
+    const result = await adapter.publishPost({
+        providerAccountKey: 'default',
+        postType: 'text',
+        title: 'Hi',
+        body: 'body',
+    });
+    assert.ok(!result.ok);
+    assert.deepEqual(result.details, { status: 409 });
+    assert.doesNotMatch(JSON.stringify(result), /private/);
+});

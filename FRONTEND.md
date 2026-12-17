@@ -129,7 +129,12 @@ compatibility, and dependency-audit decisions.
   a delivery time and can use independent media, framing and copy. Render
   Story text into the media before submission. Keep preview and export
   framing in sync. Validate the entire selection before writing posts.
-  Retain only confirmed failures for explicit retries, by placement.
+  **Objavi sada** saves queued placements before acknowledging acceptance.
+  Start delivery after the response. The admin progress panel follows the
+  saved IDs across navigation and reloads. A submitted post still awaits
+  confirmation. Only a published post has a confirmed publication time.
+  Retry only a confirmed failure, by saved placement ID and failure version.
+  Never replay an uncertain result or resend its siblings.
   Reschedule or cancel only pending posts. Claim a due post atomically before
   delivery, since the admin action and automatic processing can overlap.
   Keep provider setup help available on both the add and edit pages. Use

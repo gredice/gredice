@@ -22,6 +22,7 @@ import {
     isMetaBufferDestination,
     normalizeDestination,
 } from '../../src/social/providers/setupDestinations';
+import type { SocialPostProgress } from '../../src/social/socialPublishingProgress';
 
 const TITLE_MAX_LENGTH = 300;
 const BODY_MAX_LENGTH = 40000;
@@ -60,6 +61,7 @@ export type SocialPublishOutcome = {
 };
 
 export type PublishSocialPostState = SocialPublishOutcome & {
+    progress?: SocialPostProgress[];
     targetId?: string;
     results?: (SocialPublishOutcome & { id: string })[];
 };
@@ -68,8 +70,7 @@ export type ProcessSocialQueueState = {
     ok: boolean;
     errorCode?: ActionErrorCode;
     message: string;
-    processed: number;
-    failed: number;
+    progress?: SocialPostProgress[];
 };
 
 type NormalizedPayload = {
