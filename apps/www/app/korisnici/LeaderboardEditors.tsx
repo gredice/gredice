@@ -39,6 +39,7 @@ export function LeaderboardEditors({
                     <li key={editor.publicId}>
                         <Link
                             href={publicUserProfileHref(editor.publicId)}
+                            prefetch={false}
                             className="group flex items-center gap-3 px-3 py-4 transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none sm:gap-5 sm:px-6"
                         >
                             <UserAvatar
