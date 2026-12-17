@@ -32,33 +32,14 @@ type CalendarProps = {
 };
 
 const week = ['Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub', 'Ned'];
-const monthLabel = new Intl.DateTimeFormat('hr-HR', {
+const monthName = new Intl.DateTimeFormat('hr-HR', {
     month: 'long',
-    year: 'numeric',
+    timeZone: 'UTC',
 });
-
-function monthIndex(month: string) {
-    return Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
-}
-
-function closestMonth(items: PlannerEntry[], month: string) {
-    const current = monthIndex(month);
-    let nearest = '';
-    let distance = Number.POSITIVE_INFINITY;
-    for (const item of items) {
-        const date = plannerDate(item.fields.plannedDate);
-        if (!date) continue;
-        const gap = Math.abs(monthIndex(date) - current);
-        if (
-            gap < distance ||
-            (gap === distance && date.slice(0, 7) > nearest)
-        ) {
-            distance = gap;
-            nearest = date.slice(0, 7);
-        }
-    }
-    return nearest;
-}
+const months = Array.from({ length: 12 }, (_, index) => ({
+    number: String(index + 1).padStart(2, '0'),
+    name: monthName.format(Date.UTC(2020, index, 1)),
+}));
 
 const eventColor = {
     neutral: 'bg-muted text-foreground',
@@ -83,10 +64,17 @@ export function SocialPlanCalendar({
     const [monthGrid, setMonthGrid] = useState(false);
     const add = onSchedule ?? onCreate;
     const addLabel = onSchedule ? 'Zakaži objavu' : 'Dodaj plan';
-    const plans = items.filter((item) =>
-        plannerDate(item.fields.plannedDate).startsWith(month),
-    );
-    const nearest = plans.length ? '' : closestMonth(items, month);
+    const year = Number(month.slice(0, 4));
+    const years = new Set([Number(today.slice(0, 4))]);
+    for (let y = Math.max(1000, year - 5); y <= Math.min(9999, year + 5); y++)
+        years.add(y);
+    const plans: PlannerEntry[] = [];
+    for (const item of items) {
+        const date = plannerDate(item.fields.plannedDate);
+        if (date < '1000-01-01') continue;
+        years.add(Number(date.slice(0, 4)));
+        if (date.startsWith(month)) plans.push(item);
+    }
     const byId = new Map(plans.map((item) => [item.id, item]));
     // The shared grid builds local day keys. Parse without an offset so a
     // calendar-only editorial date never shifts when the browser is abroad.
@@ -122,62 +110,56 @@ export function SocialPlanCalendar({
             className="@container/calendar space-y-3"
         >
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1">
-                    <IconButton
-                        title="Prethodni mjesec"
-                        onClick={() => onMonth(changeMonth(month, -1))}
-                    >
-                        <ArrowLeft className="size-4" />
-                    </IconButton>
-                    <input
-                        className="min-w-0 rounded-md border bg-field px-2 py-1 text-sm font-medium"
-                        type="month"
-                        min="1000-01"
-                        max="9999-12"
-                        aria-label="Mjesec"
-                        value={month}
-                        onChange={(event) => {
-                            const next = event.target.value;
-                            if (plannerDate(`${next}-01`)) onMonth(next);
-                        }}
-                    />
-                    <IconButton
-                        title="Sljedeći mjesec"
-                        onClick={() => onMonth(changeMonth(month, 1))}
-                    >
-                        <ArrowRight className="size-4" />
-                    </IconButton>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <span
-                        className="text-xs text-muted-foreground"
-                        aria-live="polite"
-                    >
-                        U mjesecu {plans.length}
-                    </span>
-                    {nearest && (
-                        <Button
-                            variant="outlined"
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-1">
+                        <IconButton
+                            title="Prethodni mjesec"
                             size="sm"
-                            onClick={() => {
-                                setActiveDay('');
-                                onMonth(nearest);
-                            }}
+                            disabled={month === '1000-01'}
+                            onClick={() => onMonth(changeMonth(month, -1))}
                         >
-                            Prikaži planove za{' '}
-                            {monthLabel.format(new Date(`${nearest}-01T12:00`))}
-                        </Button>
-                    )}
-                    <Button
-                        type="button"
-                        className="@2xl/calendar:hidden min-h-10"
-                        size="sm"
-                        variant="outlined"
-                        aria-expanded={monthGrid}
-                        onClick={() => setMonthGrid(!monthGrid)}
-                    >
-                        {monthGrid ? 'Dnevni red' : 'Kalendar'}
-                    </Button>
+                            <ArrowLeft aria-hidden className="size-4" />
+                        </IconButton>
+                        <select
+                            className="h-8 min-w-0 rounded-md border bg-field px-1 text-sm font-medium capitalize max-md:h-10"
+                            aria-label="Mjesec"
+                            value={month}
+                            onChange={(event) => onMonth(event.target.value)}
+                        >
+                            {months.map(({ number, name }) => (
+                                <option
+                                    key={number}
+                                    value={`${year}-${number}`}
+                                >
+                                    {name}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            className="h-8 rounded-md border bg-field px-1 text-sm font-medium max-md:h-10"
+                            aria-label="Godina"
+                            value={year}
+                            onChange={(event) =>
+                                onMonth(event.target.value + month.slice(4))
+                            }
+                        >
+                            {Array.from(years)
+                                .sort((a, b) => a - b)
+                                .map((value) => (
+                                    <option key={value} value={value}>
+                                        {value}.
+                                    </option>
+                                ))}
+                        </select>
+                        <IconButton
+                            title="Sljedeći mjesec"
+                            size="sm"
+                            disabled={month === '9999-12'}
+                            onClick={() => onMonth(changeMonth(month, 1))}
+                        >
+                            <ArrowRight aria-hidden className="size-4" />
+                        </IconButton>
+                    </div>
                     <Button
                         variant="outlined"
                         size="sm"
@@ -188,6 +170,24 @@ export function SocialPlanCalendar({
                         }}
                     >
                         Danas
+                    </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span
+                        className="text-xs text-muted-foreground"
+                        aria-live="polite"
+                    >
+                        U mjesecu {plans.length}
+                    </span>
+                    <Button
+                        type="button"
+                        className="@2xl/calendar:hidden min-h-10"
+                        size="sm"
+                        variant="outlined"
+                        aria-expanded={monthGrid}
+                        onClick={() => setMonthGrid(!monthGrid)}
+                    >
+                        {monthGrid ? 'Dnevni red' : 'Kalendar'}
                     </Button>
                 </div>
             </div>
