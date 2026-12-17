@@ -1,4 +1,5 @@
 import { pbkdf2Sync } from 'node:crypto';
+import { acceptsTracking, parseAcquisition } from '@gredice/js/acquisition';
 import { userIdToPublicId } from '@gredice/js/publicId';
 import { safeUserDisplayName } from '@gredice/js/userDisplayName';
 import { notifyNewUserRegistered } from '@gredice/notifications';
@@ -26,6 +27,7 @@ import {
     updateLoginData,
 } from '@gredice/storage';
 import { z } from 'zod';
+import { recordAcquisition } from '../../../lib/auth/acquisition';
 import {
     clearCookie,
     createJwt,
@@ -452,6 +454,34 @@ async function trackAuthEvent({
 }
 
 const app = {
+    postAcquisition: route(
+        '/acquisition',
+        zValidator('json', z.object({ touch: z.string().max(40) }).strict()),
+        async (context) => {
+            const headers = context.req.raw.headers;
+            const origin = headers.get('origin');
+            if (
+                !acceptsTracking(headers) ||
+                !origin ||
+                ![
+                    'https://vrt.gredice.com',
+                    'https://vrt.gredice.test',
+                ].includes(origin)
+            )
+                return context.json({ error: 'Forbidden' }, { status: 403 });
+            const touch = parseAcquisition(context.req.valid('json').touch);
+            if (!touch)
+                return context.json(
+                    { error: 'Invalid source' },
+                    { status: 400 },
+                );
+            const claims = await currentClaimsFromSessionCookie(context);
+            if (!claims)
+                return context.json({ error: 'Unauthorized' }, { status: 401 });
+            recordAcquisition(claims.id, 'entry', touch);
+            return context.body(null, 204);
+        },
+    ),
     postTemporary: route(
         '/temporary',
         describeRoute({
@@ -790,6 +820,8 @@ const app = {
                     oauthResult;
 
                 if (isNewUser) {
+                    if (acceptsTracking(context.req.raw.headers))
+                        recordAcquisition(userId, 'registered');
                     await notifyNewUserRegistered(userId);
                 }
 
@@ -963,6 +995,8 @@ const app = {
                     oauthResult;
 
                 if (isNewUser) {
+                    if (acceptsTracking(context.req.raw.headers))
+                        recordAcquisition(userId, 'registered');
                     await notifyNewUserRegistered(userId);
                 }
 
@@ -1240,6 +1274,7 @@ const app = {
         zValidator(
             'json',
             z.object({
+                touch: z.string().max(40).optional(),
                 email: z.string(),
                 password: z.string(),
             }),
@@ -1289,6 +1324,9 @@ const app = {
                 );
             }
 
+            const touch = parseAcquisition(context.req.valid('json').touch);
+            if (touch && acceptsTracking(context.req.raw.headers))
+                recordAcquisition(userId, 'entry', touch);
             await trackAuthEvent({
                 distinctId: userId,
                 email: normalizedEmail,
@@ -1512,7 +1550,8 @@ const app = {
                     isVerified: true,
                 });
             }
-            if (user.isTemporary) {
+            const promotingGuest = user.isTemporary;
+            if (promotingGuest) {
                 await promoteTemporaryUser({
                     userId: user.id,
                     userName: email,
@@ -1523,10 +1562,15 @@ const app = {
                     'password',
                 );
             }
+            if (
+                (!alreadyVerified || promotingGuest) &&
+                acceptsTracking(context.req.raw.headers)
+            ) {
+                recordAcquisition(user.id, 'registered');
+            }
             if (alreadyVerified) {
                 return loginAndRespond(true);
             }
-
             await trackAuthEvent({
                 distinctId: user.id,
                 email,

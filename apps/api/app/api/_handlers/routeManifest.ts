@@ -51,6 +51,11 @@ function defineRouteManifest<
 export const documentedRoutes = defineRouteManifest({
     mcp: [{ method: 'post', path: '/tokens', route: postMcpToken }],
     auth: [
+        {
+            method: 'post',
+            path: '/acquisition',
+            route: authRoutes.postAcquisition,
+        },
         { method: 'post', path: '/temporary', route: authRoutes.postTemporary },
         { method: 'post', path: '/login', route: authRoutes.postLogin },
         { method: 'get', path: '/google', route: authRoutes.getGoogle },

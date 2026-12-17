@@ -1,4 +1,8 @@
 export const knownEventTypes = {
+    acquisition: {
+        entry: 'acquisition.entry',
+        registered: 'acquisition.registered',
+    },
     harvestTraceGroups: {
         create: 'harvestTraceGroup.create',
     },

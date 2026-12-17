@@ -27,11 +27,20 @@ test('guest creation and verified promotion use one private analytics identity',
         event: string;
         properties: Record<string, unknown>;
     }[] = [];
+    const stages: unknown[] = [];
     let allowed = true;
     let analyticsUnavailable = false;
     t.mock.module('@gredice/storage', {
         exports: {
             ...storage,
+            recordAcquisitionOnce: async (
+                id: string,
+                stage: string,
+                source: unknown,
+            ) => {
+                assert.equal(id, userId);
+                stages.push([stage, source]);
+            },
             createTemporaryUserAndAccount: async () => ({
                 userId,
                 accountId: 'garden',
@@ -113,6 +122,26 @@ test('guest creation and verified promotion use one private analytics identity',
         ).status,
         200,
     );
+    const attach = (touch: string, headers: Record<string, string> = {}) =>
+        app.request('/api/auth/acquisition', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                origin: 'https://vrt.gredice.com',
+                cookie: 'gredice_session=test-token',
+                ...headers,
+            },
+            body: JSON.stringify({ touch }),
+        });
+    assert.equal(
+        (await attach('tomato.organic', { origin: 'https://example.test' }))
+            .status,
+        403,
+    );
+    assert.equal((await attach('tomato.organic', { dnt: '1' })).status, 403);
+    assert.equal((await attach('tomato.organic', { cookie: '' })).status, 401);
+    assert.equal((await attach('tomato.organic?email=private')).status, 400);
+    assert.equal((await attach('tomato.organic')).status, 204);
     const verify = () =>
         app.request('/api/auth/verify-email', {
             method: 'POST',
@@ -125,6 +154,13 @@ test('guest creation and verified promotion use one private analytics identity',
         captured.map((item) => item.event),
         ['temporary_account_created', 'temporary_account_promoted'],
     );
+    assert.deepEqual(stages, [
+        [
+            'entry',
+            { content_id: 'tomato', page_group: 'plants', channel: 'organic' },
+        ],
+        ['registered', undefined],
+    ]);
     assert.equal(captured[0].distinctId, captured[1].distinctId);
     assert.doesNotMatch(JSON.stringify(captured), new RegExp(userId));
     assert.ok(!JSON.stringify(captured).includes(email));
