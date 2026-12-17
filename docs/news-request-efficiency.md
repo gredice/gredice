@@ -33,12 +33,66 @@ Use a usable existing read-only build connection. Fresh Vercel pulls omit sensit
 - Unfiltered `/novosti` uses hourly ISR. Config query rewrites route `category`, `type`, and `tag` requests to an internal dynamic archive; direct internal URLs redirect to the public root. Unrelated tracking parameters retain the cached root. Original category normalization, type/tag redirects, timeline composition, canonical metadata, and eager cover rules remain.
 - `news-published-summaries-v4` (hourly) and `news-published-summaries-daily-v3` (daily) contain only card/taxonomy fields: 105,082 logical bytes each on the same snapshot, 66.9% smaller than the old keys. React request caching coalesces simultaneous blog/changelog reads. Summary construction avoids parsing article sections that it will discard.
 - Article pages, metadata and Open Graph images use the tagged daily `news-published-article-v2` data cache. Detail pages are prerendered and images enter ISR on first request. The per-article key uses the same bounded digest as tag invalidation. React coalesces metadata and render reads.
-- The hourly and daily lists share `cms:news-list:v1` in the [versioned public read cache](infrastructure-cost-verification.md#reusing-a-projection-across-deployments). The query has no 100-row cap and only selects body text for legacy excerpts missing a description. Future-dated rows are withheld and the next due timestamp forces a live list on the next storage read after that boundary. Next still refreshes on publication invalidation or normal ISR.
-- `cms:news-article:v1:<cms-slug>` shares published, nondeleted article fields for canonical blog and changelog paths up to 200 characters. Longer valid slugs use live queries on Next refill. A cold lookup consults the bounded published slug index, falling back to an exact query on overflow. Missing articles never fill Redis. Both projections depend only on `cms_pages` and require both independent Redis witnesses. A missing witness falls back to PostgreSQL. There are no additional database reads in the article renderer or image handler.
-- The 202 individual article JSON payloads total 314,511 bytes. If all are materialized, the two summary caches plus article data total 524,675 logical bytes versus 634,276 bytes for the old two full-source keys, a 17.3% reduction before provider overhead. Article keys avoid rewriting unrelated bodies on publication and avoid reading a full archive for one detail. Runtime traffic, key overhead and build writes still need provider measurement.
+- The hourly and daily lists share `cms:news-list:v2` in the [versioned public read cache](infrastructure-cost-verification.md#reusing-a-projection-across-deployments). The query has no 100-row cap and only selects body text for legacy excerpts missing a description. Future-dated rows are withheld and the next due timestamp forces a live list on the next storage read after that boundary. Next still refreshes on publication invalidation or normal ISR.
+- `cms:news-article:v1:<cms-slug>` shares published, nondeleted article fields for canonical blog and changelog paths up to 200 characters. Longer valid slugs use live queries on Next refill. On a cold detail lookup, News checks the published card index when Azure is enabled. Without Azure it uses the bounded published slug index and falls back to an exact query on overflow. Missing articles never fill Redis. Both projections depend only on `cms_pages` and require both independent Redis witnesses. A missing witness falls back to PostgreSQL. There are no additional database reads in the article renderer or image handler.
+- The 202 individual article JSON payloads total 314,511 bytes. If all are materialized, the two summary caches plus article data total 524,675 logical bytes versus 634,276 bytes for the old two full-source keys, a 17.3% reduction before provider overhead. Article keys avoid rewriting unrelated bodies on publication. A cold article with Azure enabled also reads the compact card index. Runtime traffic, key overhead and build writes still need provider measurement.
 - Build page concurrency is bounded to reduce direct-read connection bursts. Compatible production builds reuse valid projections for up to 24 hours. Measure cold fills together with runtime reads.
 - Published create/update/autosave/publish/unpublish/revision-restore actions call the authenticated News endpoint once for deduplicated old/new normalized slugs. Draft-only changes do not trigger it. An unpublished or deleted page cannot be returned by the durable source.
 - News invalidation expires the shared summary tag and affected per-article tags immediately (`expire: 0`, no stale-while-revalidate) and the affected article/image paths. Next paths omit the `/novosti` basePath; production-mode tests verify article and archive `HIT → MISS → HIT`, detecting wrong-path invalidation.
+
+## Private Azure cache for published News
+
+News uses the [private published-news container](../infra/azure/news.tf) on
+`grediceprices`. Only a confirmed Redis miss can consult Azure. The first
+eligible read loads the public projection from PostgreSQL and attempts a
+create-only PUT. Existing articles enter through the same path during normal
+builds and requests. No scheduled task or bulk backfill is required.
+
+- The archive key hashes the database identity and both live `cms_pages`
+  revisions, including their common activation epoch. The probe in
+  [publishedNewsBlob.ts](../packages/storage/src/helpers/publishedNewsBlob.ts)
+  must track the primary-only control hash protocol in `publicReadCache.ts`.
+  Pending writes, paused or lost witnesses and changed revisions prevent reuse.
+- Each card carries an internal SHA-256 of the CMS row. Only a card in the
+  current list can select an article blob. Its key includes the database,
+  slug and digest. An unrelated edit invalidates the archive but keeps
+  unchanged articles reusable. The digest stays out of the public response.
+  Reads recheck the witnesses after Azure I/O. Old blobs can expire privately
+  after a rename, unpublish or deletion.
+- Only public blog and changelog fields are stored. Both article image handlers
+  use the same title, tags, cover URL and point of interest as the detail page.
+  Next still renders the PNG. Neither future articles nor lists with a pending
+  publication go to Azure. Redis retains the publication deadline. Once due,
+  storage reads live until the list refreshes.
+- One 2.5-second Azure budget covers identity exchange, archive and detail
+  requests. The existing Redis timeouts are separate. Missing configuration,
+  invalid or oversized data and storage failures leave the database path
+  available. Each blob is limited to 2 MiB and archives to 4,096 cards.
+  Never truncate a list to fit. Reads check the length, SHA-256 bound to the
+  key, schema, canonical route and publication date.
+- Keys rotate every 28 days. Azure lifecycle cleanup targets only block blobs
+  under `published-news/v1/` older than 30 days. The account has one management
+  policy, so preserve existing rules when adding another. The News identity
+  can read and add blobs in its own container only.
+
+### Enable and verify
+
+1. Review the Azure plan for the private container, identity, production
+   federation, role, assignment and retention rule before applying it using
+   the [infrastructure workflow](../infra/README.md). Leave price access unchanged.
+2. Set `NEWS_AZURE_TENANT_ID` and the `gredice-news-publisher` client ID
+   (`NEWS_AZURE_CLIENT_ID`) only on Vercel News production. Deploy with
+   Vercel OIDC and both Redis witnesses available. To disable Azure, remove
+   the two IDs and redeploy. No data migration is needed.
+3. Check build or runtime logs for `Created published News blob`,
+   `Verified published News blob` and `Published News blob unavailable`.
+   Warm Next or Redis hits skip Azure entirely. Check both public archives
+   and their article previews. Do not clear production caches to force a miss.
+4. Run `pnpm --filter @gredice/storage test:node publishedNewsBlob.node.spec.ts cmsNewsCache.node.spec.ts`
+   with local Redis binaries. The disposable database test expires every
+   payload while retaining both control hashes, changes the build, verifies
+   zero prepared SQL queries with simulated Azure responses and exercises
+   overlapping mutations and outages.
 
 ## Durable failed-invalidation retries
 

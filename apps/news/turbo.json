@@ -15,6 +15,8 @@
                 "GREDICE_API_HOST",
                 "GREDICE_SILO_KV_REST_API_TOKEN",
                 "GREDICE_SILO_KV_REST_API_URL",
+                "NEWS_AZURE_CLIENT_ID",
+                "NEWS_AZURE_TENANT_ID",
                 "NEXT_PUBLIC_GREDICE_WWW_ORIGIN",
                 "NEXT_PUBLIC_VERCEL_ENV",
                 "PLANTS_SILO_KV_REST_API_TOKEN",
@@ -27,7 +29,8 @@
                 "GREDICE_NEWS_REVALIDATE_REST_API_URL",
                 "GREDICE_NEWS_REVALIDATE_REST_API_TOKEN",
                 "GREDICE_NEWS_REVALIDATE_KEY"
-            ]
+            ],
+            "passThroughEnv": ["VERCEL_OIDC_TOKEN"]
         }
     }
 }
