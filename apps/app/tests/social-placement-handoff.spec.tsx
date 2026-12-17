@@ -122,3 +122,20 @@ test('a reviewed Story opens the composer with only supported channels and the p
     await expect(dialog).not.toContainText('private-photo');
     await expect(page.locator('html')).not.toHaveAttribute('data-post');
 });
+
+test('published direct Facebook Reels have a link in history even without a saved permalink', async ({
+    mount,
+    page,
+}) => {
+    await mount(<SocialPublishingStory mode="reelSent" />);
+    const link = page.getByRole('link', { name: 'Otvori objavu' });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute(
+        'href',
+        'https://www.facebook.com/reel/1234567890123456/',
+    );
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(
+        page.getByRole('button', { name: /Pokušaj ponovno/ }),
+    ).toHaveCount(0);
+});

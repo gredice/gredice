@@ -2,6 +2,8 @@ import type { SelectSocialPost } from '@gredice/storage';
 
 import { socialConfirmation } from '@gredice/storage/socialConfirmation';
 
+import { facebookReelPermalink } from './facebookReelPermalink';
+
 export const maxTrackedPosts = 60;
 
 export function uncertainSocialResponse(details: unknown) {
@@ -119,6 +121,27 @@ export function nextProgressRead(post: SelectSocialPost) {
     return socialConfirmation(post)?.nextAt ?? null;
 }
 
+function publishedPermalink(post: SelectSocialPost) {
+    if (post.provider !== 'facebook' || post.postType !== 'reel')
+        return post.providerPermalink;
+    if (post.status !== 'published') return null;
+    const metadata = post.providerMetadata;
+    if (
+        !metadata ||
+        typeof metadata !== 'object' ||
+        'via' in metadata ||
+        !('submittedAs' in metadata) ||
+        metadata.submittedAs !== 'reel'
+    )
+        return post.providerPermalink;
+    return (
+        facebookReelPermalink(
+            post.providerPermalink,
+            post.providerSubmissionId,
+        ) ?? null
+    );
+}
+
 // Only this projection is returned by progress reads. Never forward provider
 // responses, failure metadata, credentials, or the contents of the post.
 export function socialPostProgress(post: SelectSocialPost) {
@@ -136,7 +159,7 @@ export function socialPostProgress(post: SelectSocialPost) {
         uncertain: post.status === 'failed' && !confirmed,
         retryVersion: retryable ? post.updatedAt.getTime() : null,
         failureMessage: failureMessage(post, confirmed),
-        providerPermalink: post.providerPermalink,
+        providerPermalink: publishedPermalink(post),
     };
 }
 

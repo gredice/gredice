@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { SelectSocialPost } from '@gredice/storage';
 import type { SocialConfirmationResult } from '@gredice/storage/socialConfirmation';
+import { facebookReelPermalink } from '../facebookReelPermalink';
 import { BufferClient } from './buffer/bufferClient';
 import {
     bufferKey,
@@ -160,9 +161,10 @@ async function metaStatus(
             true,
         );
     }
-    return publishedVideo && status?.video_status === 'ready'
-        ? published(link)
-        : pending;
+    if (!publishedVideo || status?.video_status !== 'ready') return pending;
+    return published(
+        post.postType === 'reel' ? facebookReelPermalink(link, id) : link,
+    );
 }
 
 async function tiktokStatus(id: string, token: string, send: FetchLike) {

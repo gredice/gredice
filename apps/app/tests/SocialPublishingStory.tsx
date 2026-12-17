@@ -115,6 +115,7 @@ export function SocialPublishingStory({
         | 'all'
         | 'storyQueue'
         | 'feedQueue'
+        | 'reelSent'
         | 'storySent'
         | 'storyPlan'
         | 'buffer';
@@ -127,9 +128,11 @@ export function SocialPublishingStory({
               kind: mode === 'feedQueue' ? 'feed' : 'story',
               view: mode === 'storySent' ? 'sent' : 'queue',
           }
-        : mode === 'failed'
-          ? { view: 'failed' }
-          : {};
+        : mode === 'reelSent'
+          ? { view: 'sent' }
+          : mode === 'failed'
+            ? { view: 'failed' }
+            : {};
     const accounts: PublishingAccount[] =
         mode === 'manual'
             ? []
@@ -202,6 +205,18 @@ export function SocialPublishingStory({
               : filtered
                 ? placementPosts
                 : [];
+    if (mode === 'reelSent') {
+        posts.push({
+            ...post,
+            provider: 'facebook',
+            destination: '12345',
+            postType: 'reel',
+            status: 'published',
+            providerSubmissionId: '1234567890123456',
+            providerMetadata: { submittedAs: 'reel' },
+            publishedAt: date,
+        });
+    }
     return (
         <div className="p-4">
             <SocialPublishingWorkspace
