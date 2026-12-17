@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { RaisedBedHeading } from '../app/admin/raised-beds/[raisedBedId]/RaisedBedHeading';
 import { RaisedBedNavigationHarness } from '../playwright/RaisedBedNavigationHarness';
 
 test('preserves the physical bed search when changing status, including abandoned beds', async ({
@@ -16,12 +17,40 @@ test('preserves the physical bed search when changing status, including abandone
     await expect(page).toHaveURL(/q=12&status=abandoned/);
 });
 
+test('identifies a bed by its physical label and keeps the name and status visible', async ({
+    mount,
+    page,
+}) => {
+    const bed = {
+        id: 42,
+        name: 'Veseli Oblak',
+        status: 'active',
+        physicalId: 'A-7',
+    };
+    const component = await mount(<RaisedBedHeading raisedBed={bed} />);
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveAccessibleName('Gredica A-7');
+    await expect(heading.locator('svg')).toBeVisible();
+    await expect(component).toContainText('Veseli Oblak · Aktivna');
+    await component.update(
+        <RaisedBedHeading raisedBed={{ ...bed, physicalId: null, name: '' }} />,
+    );
+    await expect(heading).toHaveAccessibleName('Gredica #42');
+    await expect(component.locator('p')).toHaveText('Aktivna');
+});
+
 test('defaults to fields, switching to the section picker on narrow screens', async ({
     mount,
     page,
 }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await mount(<RaisedBedNavigationHarness />);
+    const navigation = page.getByRole('navigation', {
+        name: 'Pregled gredice',
+    });
+    await expect(
+        navigation.getByRole('link').locator('svg[aria-hidden="true"]'),
+    ).toHaveCount(4);
     await expect(page.getByRole('link', { name: 'Polja' })).toHaveAttribute(
         'aria-current',
         'page',
