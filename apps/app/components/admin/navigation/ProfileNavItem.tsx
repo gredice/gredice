@@ -86,9 +86,6 @@ export function ProfileNavItem({
         const accountId = resolveAccountId(currentUser);
         return accountId ? KnownPages.Account(accountId) : KnownPages.Accounts;
     }, [currentUser]);
-    const listItemAccessibilityProps = compact
-        ? { 'aria-label': userName }
-        : {};
     const guideLineClassName =
         compact || !nested
             ? ''
@@ -106,26 +103,30 @@ export function ProfileNavItem({
             <DropdownMenuTrigger asChild>
                 <button
                     type="button"
-                    {...listItemAccessibilityProps}
                     title={userName}
                     className={triggerClassName}
                 >
                     <UserAvatar
+                        decorativeImage
                         achievementCount={currentUser?.achievementCount}
                         displayName={userName}
                         avatarUrl={currentUser?.avatarUrl}
                         size="sm"
                     />
+                    <span
+                        className={
+                            compact
+                                ? 'sr-only'
+                                : 'min-w-0 flex-1 truncate text-left'
+                        }
+                    >
+                        {userName}
+                    </span>
                     {!compact && (
-                        <>
-                            <span className="min-w-0 flex-1 truncate text-left">
-                                {userName}
-                            </span>
-                            <ExpandDown
-                                aria-hidden
-                                className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[popup-open]/nav-item:rotate-180"
-                            />
-                        </>
+                        <ExpandDown
+                            aria-hidden
+                            className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[popup-open]/nav-item:rotate-180"
+                        />
                     )}
                 </button>
             </DropdownMenuTrigger>

@@ -107,7 +107,9 @@ compatibility, and dependency-audit decisions.
 - Dashboard bucket descriptions include years throughout ranges spanning New Year.
 - The exported dashboard analytics action requires admin access before cache lookup.
 - The admin nav profile shows the user's display name (falling back to the
-  user name). The megaphone `UierReviewButton` beside the module heading
+  user name). The compact profile button includes the user's name, any
+  visible initials and the level badge in its accessible name.
+  The megaphone `UierReviewButton` beside the module heading
   toggles the UIer review toolbar.
 - The admin settings module uses the gear at the bottom of the rail. Its
   sidebar groups and the compact menu in the heading share the definitions
@@ -154,9 +156,11 @@ compatibility, and dependency-audit decisions.
 - **Baza znanja** uses the normal admin module rail, panel, breadcrumbs and
   mobile drawer. On Knowledge routes the page provides its live, editable
   tree to the panel. From other admin pages the panel loads a section
-  preview on demand through `loadKnowledgeNavigation`. Keep that lookup
-  permission-checked and scoped to the requester. Do not fetch the outline
-  in every admin layout or put private page titles in the global module list.
+  preview on demand through `loadKnowledgeNavigation`. Show the module's
+  root link in global search and as a fallback when the tree is unavailable.
+  Keep the lookup permission-checked and scoped to the requester.
+  Do not fetch the outline in every admin layout or put private page titles
+  in the global module list.
   Shared `/knowledge` links also work for members without admin access.
 - Admin mobile navigation uses the shared modal for focus entry, focus containment,
   Escape handling and focus restoration to the opener. Closed navigation is unmounted.
