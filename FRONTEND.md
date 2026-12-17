@@ -45,6 +45,7 @@ compatibility, and dependency-audit decisions.
 - Keep client state scoped. Use React Query or existing state helpers where the local app already does.
 - Preserve existing route, layout, error boundary, and loading conventions.
 - WWW public profiles (`/korisnici/[publicId]`) read the API’s public response cache on the server. Keep the HTML and fetch request-scoped so a renamed gardener or an unpublished garden disappears on the next visit. Keep `loading.tsx` out of that route and its parent segment: the leaderboard's loading state lives in the `korisnici/(ljestvica)` route group so the profile response waits for its data, shows no loading text and answers a missing profile with a real `404`.
+- Use `prefetch={false}` on links to individual public profiles. Next.js can request each visible gardener’s profile from the API while someone scrolls through a list. Keep the canonical `href` for keyboard navigation and crawlers. `UserAvatarLink` already handles this for avatars.
 - Links between WWW and News cross a Next.js app boundary even on the same domain. Use native anchors (or `Button` with `navigation="document"`) across that boundary; keep Next.js links for routes within the same app. Disabling prefetch alone still allows an incompatible RSC navigation on click.
 - WWW wallpaper previews, PNG downloads and Mac HEIC frames share the same
   capture path. The React Three Fiber scene and WebGL readback run in the page.

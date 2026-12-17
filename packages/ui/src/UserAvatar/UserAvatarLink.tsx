@@ -25,6 +25,7 @@ export function UserAvatarLink({
     return (
         <Link
             href={href}
+            prefetch={false}
             aria-label={label}
             title={label}
             className="inline-flex shrink-0 rounded-full transition-shadow hover:ring-2 hover:ring-primary/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"

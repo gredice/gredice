@@ -203,6 +203,7 @@ export function SectionContributors({
                                 href={publicUserProfileHref(
                                     contributor.publicId,
                                 )}
+                                prefetch={false}
                                 className="group flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                             >
                                 <UserAvatar

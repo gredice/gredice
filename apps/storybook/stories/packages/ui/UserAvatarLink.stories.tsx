@@ -9,7 +9,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'A public-profile avatar link with an accessible label and keyboard focus indicator. Omitting href preserves a plain avatar when no public profile is available.',
+                    'An accessible avatar link with a keyboard focus indicator. It loads the public profile only when activated, so browsing garden cards does not fetch every gardener’s profile. Omitting href preserves a plain avatar.',
             },
         },
     },

@@ -84,6 +84,7 @@ export function UserLeaderboard({
                                             href={publicUserProfileHref(
                                                 user.publicId,
                                             )}
+                                            prefetch={false}
                                             className={cx(
                                                 'group flex items-center gap-3 px-3 py-5 transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-5 sm:px-6',
                                                 podium?.row,
