@@ -126,6 +126,10 @@ compatibility, and dependency-audit decisions.
   account key and feed or Story placement before paging. Processing the
   queue applies to every channel and placement. Estimate Story expiry from
   confirmed publication time only.
+  In the planner calendar and agenda, group filtered deliveries from different
+  platforms on the same Zagreb day when the placement, full copy, link and media
+  match. Keep a direct link, time and status for each delivery. The list and
+  board still show individual deliveries.
   The planner and composer share **Objava**, **Story** and **Oboje**.
   Resolve at most one feed post and one Story per destination. They share
   a delivery time and can use independent media, framing and copy. Render

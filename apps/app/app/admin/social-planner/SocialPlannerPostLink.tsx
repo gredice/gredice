@@ -1,13 +1,14 @@
 import { Chip } from '@gredice/ui/Chip';
 import { Link } from '@gredice/ui/Link';
 import { cx } from '@gredice/ui/utils';
-import { KnownPages } from '../../../src/KnownPages';
 import { PublishingProviderIcon } from '../social-publishing/PublishingProviderIcon';
 import { SocialPlanFormat } from './SocialPlanFormat';
+import { SocialPlannerPostGroup } from './SocialPlannerPostGroup';
 import {
-    type PlannerPost,
+    type CalendarPost,
     planFormat,
     plannerDateLabel,
+    plannerPostHref,
     plannerStatus,
 } from './socialPlannerModel';
 
@@ -16,15 +17,23 @@ export function SocialPlannerPostLink({
     calendar,
     compact,
 }: {
-    post: PlannerPost;
+    post: CalendarPost;
     calendar?: boolean;
     compact?: boolean;
 }) {
+    if (post.deliveries && post.deliveries.length > 1) {
+        return (
+            <SocialPlannerPostGroup
+                deliveries={post.deliveries}
+                calendar={calendar}
+            />
+        );
+    }
     const status = plannerStatus(post);
     const channel = post.fields.channels?.[0];
     return (
         <Link
-            href={`${KnownPages.SocialPublishing}?view=all&post=${post.postId}#${post.id}`}
+            href={plannerPostHref(post)}
             prefetch={false}
             draggable={false}
             title={`${channel} · ${post.time} · ${post.title}`}

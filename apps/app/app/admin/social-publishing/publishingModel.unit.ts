@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SelectSocialPost } from '@gredice/storage';
 import {
+    calendarEntries,
     filterPlans,
     plannerPosts,
     plannerStatus,
@@ -187,6 +188,57 @@ test('planner shows actual Zagreb delivery dates, including submissions without 
         [],
     );
     assert.deepEqual(filterPlans(posts, { ...filters, owner: 'Ana' }), []);
+});
+
+test('planner groups matching deliveries by Zagreb day and format without leaking full content', () => {
+    const source = {
+        ...queued,
+        body: `${'a'.repeat(120)}private caption`,
+        mediaUrls: [{ url: 'https://example.com/private.mp4', type: 'video' }],
+        queuedAt: new Date('2026-07-14T22:00:00Z'),
+    };
+    const other: SelectSocialPost = {
+        ...source,
+        id: 2,
+        provider: 'instagram',
+        status: 'published',
+        publishedAt: new Date('2026-07-15T17:00:00Z'),
+    };
+    const posts = plannerPosts([source, other, { ...source, id: 3 }]);
+    const cards = calendarEntries(posts);
+    assert.deepEqual(
+        cards.map((card) => card.id),
+        ['post-1', 'post-3'],
+    );
+    assert.ok(cards[0].kind === 'post');
+    assert.deepEqual(cards[0].deliveries, posts.slice(0, 2));
+    assert.ok(!JSON.stringify(cards).includes('private'));
+    const count = (
+        first: Partial<SelectSocialPost>,
+        second: Partial<SelectSocialPost>,
+    ) =>
+        calendarEntries(
+            plannerPosts([
+                { ...source, ...first },
+                { ...other, ...second },
+            ]),
+        ).length;
+    assert.equal(count({ postType: 'story' }, { postType: 'story' }), 1);
+    assert.equal(count({ body: ' ' }, { body: null }), 2);
+    assert.equal(
+        count({ title: 'Berba', body: 'A' }, { title: 'Berba', body: 'B' }),
+        2,
+    );
+    for (const change of [
+        { publishedAt: new Date('2026-07-14T21:59:59Z') },
+        { postType: 'story' },
+        { provider: source.provider },
+        { body: `${'a'.repeat(120)}different caption` },
+        { url: 'https://example.com' },
+        { mediaUrls: [] },
+    ] satisfies Partial<SelectSocialPost>[]) {
+        assert.equal(count({}, change), 2);
+    }
 });
 
 test('sent mixes submitted and published by actual delivery time, keeping failures separate', () => {

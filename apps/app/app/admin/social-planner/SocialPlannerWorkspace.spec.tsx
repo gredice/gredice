@@ -1,6 +1,7 @@
 import type { KnowledgeItem, KnowledgeSave } from '@gredice/storage/knowledge';
 import { expect, test } from '@playwright/experimental-ct-react';
 import { SocialPlannerWorkspace } from './SocialPlannerWorkspace';
+import type { PlannerPost } from './socialPlannerModel';
 
 const sample: KnowledgeItem = {
     kind: 'social',
@@ -750,6 +751,7 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
                         provider: 'instagram',
                         id: 'post-17',
                         postId: 17,
+                        groupId: 17,
                         title: 'Jutarnja berba',
                         time: '19:41',
                         fields: {
@@ -764,6 +766,7 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
                         provider: 'tiktok',
                         id: 'post-18',
                         postId: 18,
+                        groupId: 18,
                         title: 'Jutarnja berba',
                         time: '19:41',
                         fields: {
@@ -828,4 +831,92 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
     expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(360);
+});
+
+test('cross-platform calendar cards keep each delivery accessible after filtering and on phones', async ({
+    mount,
+    page,
+}) => {
+    const title = 'Jutarnja berba';
+    function post(
+        postId: number,
+        provider: PlannerPost['provider'],
+        channel: string,
+        time: string,
+        status = 'published',
+    ): PlannerPost {
+        return {
+            kind: 'post',
+            id: `post-${postId}`,
+            postId,
+            groupId: 17,
+            provider,
+            title,
+            time,
+            fields: {
+                plannedDate: props.today,
+                publishingFormat: 'feed',
+                channels: [channel],
+                status,
+            },
+        };
+    }
+    await mount(
+        <SocialPlannerWorkspace
+            {...props}
+            items={[]}
+            publishing={{
+                accounts: [],
+                posts: [
+                    post(17, 'instagram', 'Instagram', '19:41'),
+                    post(18, 'tiktok', 'TikTok', '19:43'),
+                    post(19, 'threads', 'Threads', '20:36', 'manual'),
+                ],
+                async publishAction() {
+                    throw new Error('Unexpected publication');
+                },
+            }}
+        />,
+    );
+    const group = page.getByRole('article', { name: title });
+    await expect(page.getByText('U mjesecu 1')).toBeVisible();
+    for (const width of [1280, 720, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(group.getByText(title, { exact: true })).toBeVisible();
+        await expect(group.getByRole('link')).toHaveCount(3);
+        await expect(group.getByRole('button')).toHaveCount(0);
+        const link = group.getByRole('link', {
+            name: /Threads.*20:36.*Provjeri na platformi.*Objava.*Jutarnja berba/,
+        });
+        await expect(link).toHaveAttribute(
+            'href',
+            '/admin/social-publishing?view=all&post=19#post-19',
+        );
+        await expect(link).toHaveAttribute('draggable', 'false');
+        await expect(link).toContainText('Provjeri na platformi');
+        expect(
+            await group.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole('button', { name: 'Filtri', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Objavljeno' }).click();
+    await expect(group.getByRole('link')).toHaveCount(2);
+    await expect(group.getByText('Objavljeno')).toHaveCount(1);
+    await expect(
+        group.getByRole('link', { name: /Instagram.*19:41.*Objavljeno/ }),
+    ).toHaveAttribute(
+        'href',
+        '/admin/social-publishing?view=all&post=17#post-17',
+    );
+    await page.getByRole('combobox', { name: 'Kanal', exact: true }).click();
+    await page.getByRole('option', { name: 'TikTok' }).click();
+    await expect(group).toHaveCount(0);
+    await expect(
+        page.getByRole('link', { name: /TikTok.*19:43.*Jutarnja berba/ }),
+    ).toHaveAttribute(
+        'href',
+        '/admin/social-publishing?view=all&post=18#post-18',
+    );
 });
