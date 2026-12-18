@@ -121,6 +121,28 @@ Before resuming PostgreSQL writes, use an Azure contributor to run
 parity and reopen staging for a future copy. Keep the table, grants and
 existing rows. Do not switch Terraform resources off after provisioning.
 
+## Farm lookups across deployments
+
+The hourly cron, `/api/data/weather/now` and `/api/data/weather/alerts` reuse the same
+[farm lookup](../packages/storage/src/repositories/farmsRepo.ts) across
+production builds. Only `weather:farms:v1` with the single dependency
+`farms` qualifies. The server caches farm IDs, coordinates and snow depth
+for up to 24 hours. Unknown or absent IDs still select the newest farm.
+Coordinates stay server-side for alert filtering. A configured region lets
+`/alerts` skip the lookup. Only `/now` returns snow depth. Forecasts, alerts,
+history and other farm reads keep their own policies.
+
+Farm writes invalidate the lookup across builds. After a snow change commits,
+the cron refills the new revision. A location edit also invalidates the list.
+If either Redis witness is missing or disagrees with the stored revision,
+requests read PostgreSQL. Bump the lookup key for incompatible field,
+ordering or visibility changes. Removing its [allowlist entry](../packages/storage/src/cache/publicReadProjections.ts)
+restores per-build caching.
+
+Run `pnpm --filter @gredice/storage test:node weatherFarmsCache.node.spec.ts`
+with disposable PostgreSQL and local Redis binaries to check query counts,
+invalidation and fallback across two deployment IDs.
+
 ## Measuring impact
 
 The 12–14 December 2026 UTC baseline for [#5105](https://github.com/gredice/gredice/issues/5105)
@@ -145,7 +167,8 @@ The local Redis and PostgreSQL test measured one cold farm query across
 the cron and subsequent now and alerts lookups, then one refill following
 a snow change. A changed hour also writes one transactional snow claim.
 A warm, unchanged hour needs no farm SQL. Paused caches, unavailable witnesses,
-deployments, eviction and concurrent mutations can still require live reads.
+incompatible key versions, eviction and concurrent mutations can still require
+live reads.
 Notifications use the existing regional filters, opt-ins and deduplication.
 The cron waits for snow and alerts even on history failure. The snow claim
 and all farm updates commit together, with a check against the previous snow
