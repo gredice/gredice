@@ -1,5 +1,6 @@
 import { isPlantingPrice } from '@gredice/js/pricing';
 import { minimumShoppingCartAmountEur } from '@gredice/js/shoppingCart';
+import { getPublishedPriceList } from '@gredice/storage';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
@@ -44,11 +45,13 @@ import { sunflowerRateLabel } from '../../lib/sunflowerRate';
 import { KnownPages } from '../../src/KnownPages';
 import { raisedBedBilling } from '../../src/raisedBedBilling';
 import { CatalogRow } from './CatalogRow';
+import { GardenCostExamples } from './GardenCostExamples';
 import {
     type PricingCatalogItem,
     PricingCatalogList,
 } from './PricingCatalogList';
 import { PricingHistoryReference } from './PricingHistoryReference';
+import { getPricingExamples } from './pricingExamples';
 import { getPricingCatalogHistory, pricingHistoryKey } from './pricingHistory';
 import {
     buildDeliveryPricingRows,
@@ -60,9 +63,9 @@ import {
 export const dynamic = 'force-dynamic';
 
 export const metadata = createPublicMetadata({
-    title: 'Cjenik',
+    title: 'Koliko košta vlastita gredica? Cjenik i primjeri',
     description:
-        'Pregled cijena i dostupnosti paketa suncokreta, biljaka, sorti, radnji i dostave.',
+        'Pogledaj kako se u Gredicama računaju sadnja, njega, berba i dostava. Usporedi aktualne cijene i primjere troškova svoje gredice.',
     path: KnownPages.Pricing,
     eyebrow: 'Ponuda Gredica',
 });
@@ -111,12 +114,19 @@ export default async function PricingPage() {
         operationsData,
         hqLocations,
         sunflowerPackages,
+        publication,
     ] = await Promise.all([
         getPlantsData(),
         getPlantSortsData(),
         getOperationsData(),
         getHqLocationsData(),
         getPublicSunflowerPackages(),
+        getPublishedPriceList().catch(() => {
+            console.error(
+                'Failed to load the published price list for pricing examples',
+            );
+            return null;
+        }),
     ]);
 
     const plantPricingRows = buildPlantPricingRows(plantsData, plantSortsData);
@@ -266,6 +276,16 @@ export default async function PricingPage() {
                     label="Dijelovi cjenika"
                     items={[
                         {
+                            id: 'primjeri',
+                            label: 'Primjeri',
+                            icon: (
+                                <GameReceiptIcon
+                                    aria-hidden
+                                    className="size-5"
+                                />
+                            ),
+                        },
+                        {
                             id: 'suncokreti',
                             label: 'Paketi suncokreta',
                             icon: (
@@ -305,21 +325,21 @@ export default async function PricingPage() {
                     ]}
                     className="mt-2"
                 />
-                <Stack spacing={2} className="pb-6 md:pb-12">
+                <Stack spacing={2} className="pb-2">
                     <PageHeader
                         highlight={
                             <Suspense fallback={null}>
                                 <StartingPriceHighlightChip kind="planting" />
                             </Suspense>
                         }
-                        header="Cjenik"
+                        header="Koliko košta vlastita gredica?"
                         visual={
                             <GameReceiptIcon
                                 aria-hidden
                                 className="size-48 p-6"
                             />
                         }
-                        subHeader="Jasan pregled cijena i dostupnosti paketa suncokreta, biljaka, sorti, radnji i dostave."
+                        subHeader="Trošak ovisi o tome što želiš posaditi i koje radnje naručiš tijekom uzgoja."
                     />
                     <Typography
                         level="body2"
@@ -336,6 +356,15 @@ export default async function PricingPage() {
                         </span>
                     </Typography>
                 </Stack>
+
+                <GardenCostExamples
+                    {...getPricingExamples(
+                        publication,
+                        plantPricingRows,
+                        plantSortsData,
+                        operationPricingRows,
+                    )}
+                />
 
                 <section aria-labelledby="postavljanje-gredice">
                     <Stack spacing={2}>
@@ -357,7 +386,7 @@ export default async function PricingPage() {
 
                 <Card className="scroll-mt-28" id="suncokreti">
                     <CatalogSectionHeader
-                        description={`Unaprijed plaćeni Gredice bodovi za radnje u vrtu. Orijentacijski odnos je ${sunflowerRateLabel}.`}
+                        description={`Kupnjom paketa nadopunjuješ saldo. Kad platiš suncokretima, s tog se salda skida iznos narudžbe. Zbog bonusa ili neiskorištenog salda uplata i potrošnja mogu se razlikovati. Orijentacijski odnos je ${sunflowerRateLabel}.`}
                         headingId="suncokreti-naslov"
                         icon={<GameSunflowerIcon aria-hidden />}
                         title="Paketi suncokreta"
@@ -614,8 +643,8 @@ export default async function PricingPage() {
                     title="Kreni s prvom gredicom."
                     description="U košarici provjeri ukupan iznos prije potvrde."
                     secondaryAction={{
-                        href: `${KnownPages.Landing}#kako-funkcionira`,
-                        label: 'Kako funkcionira',
+                        href: KnownPages.FirstRaisedBedGuide,
+                        label: 'Vodič za prvu gredicu',
                     }}
                 />
                 <Row spacing={4} className="pt-4">

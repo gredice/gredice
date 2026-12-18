@@ -1175,6 +1175,9 @@ importers:
       '@vercel/functions':
         specifier: 4.0.0
         version: 4.0.0(@aws-sdk/credential-provider-web-identity@3.972.93)(ws@8.21.3)
+      csv-parse:
+        specifier: 7.0.2
+        version: 7.0.2
       flags:
         specifier: 4.6.1
         version: 4.6.1(@opentelemetry/api@1.10.0)(next@16.5.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
