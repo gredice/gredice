@@ -150,8 +150,9 @@ and values. A miss in either part reports an origin read. The leaderboard
 (`users:public-leaderboard:v1`) and legacy v2 profiles retain the broader
 `publicProfileTables` dependencies. Both routes ignore viewer identity and keep HTTP
 `no-store`. Private user reads bypass this cache. Bump both keys when changing
-the recognized achievement keys used for scoring. Full garden scenes, arbitrary
-CMS slug lookups outside the rules below and unknown keys stay build-specific.
+the recognized achievement keys used for scoring. Unreviewed garden scene
+versions, arbitrary CMS slug lookups outside the rules below and unknown keys
+stay build-specific.
 Preview and local reads use separate namespaces even against the same database.
 Build-specific reads without a deployment ID or SHA share only within one
 module instance. All payloads include the effective TTL and sorted dependencies
@@ -510,6 +511,35 @@ the targets, name the remaining SKU/project/wakeup source and propose a bounded
 change. Retain unresolved billing/configuration or authenticated acceptance
 explicitly; the report must never turn unknown metrics into a passed budget.
 
+
+## Anonymous garden scenes
+
+`GET /api/gardens/:id/public` checks the current public card before every
+scene lookup and sends `Cache-Control: no-store`. The card owns membership,
+public profiles, achievements, previews and likes. Removing a member refreshes
+the card even if the scene stays warm. Hidden or deleted gardens return 404
+before the scene lookup. A fill checks publication again in PostgreSQL.
+
+Only `garden:public-scene:v3:<id>` with a canonical decimal ID from 1 through
+2147483647 can cross production builds. Both Redis witnesses must validate the
+same nine dependencies used at fill time. Gardens, accounts and farms cover
+visibility, ownership and coordinates. Stacks, blocks, beds and fields supply
+placement, validity and task targets. Operations and `events:garden` cover
+acceptance, assignment status, schedules, corrections, completion, abandonment,
+weed state and field history. The operation reader may load assignee profiles,
+but the scene derives assignment status from events. A planting reference comes
+from the operation row. The public route never loads the private planting view.
+
+V3 excludes cart items, purchase amounts, staff identities, weed notes and
+task evidence. V2 payloads expire separately. Bump both the route and the
+allowlist version for incompatible changes to these projections or their
+derived values. Private routes retain their own responses.
+
+Run `pnpm --filter @gredice/storage test:node ../../apps/api/lib/garden/publicGardenSceneCache.storage.node.spec.ts`
+with disposable PostgreSQL and local Redis binaries. With a warm card and one
+planned task, the route prepares eight SQL statements on the first build and
+zero on the next for identical JSON. The test also exercises edits, visibility
+revocation and live fallback when either witness is unavailable.
 
 ## Garden operation scene reads
 

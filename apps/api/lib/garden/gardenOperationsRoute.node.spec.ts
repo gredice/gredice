@@ -69,6 +69,9 @@ test('garden diary scopes reads and preserves position, upcoming, and historical
                     raisedBedId: 31,
                     raisedBedFieldId: input.upcoming ? 41 : 49,
                     status: input.upcoming ? 'planned' : 'completed',
+                    blockNote: 'Owner only',
+                    imageUrls: ['verified.webp'],
+                    completionNotes: 'Verified notes',
                     createdAt: new Date('2026-03-20T12:00:00Z'),
                 },
             ],
@@ -173,8 +176,9 @@ test('garden diary scopes reads and preserves position, upcoming, and historical
         [49],
     );
     assert.equal(getPage.mock.calls[2]?.arguments[0].includeCompleted, true);
-    assert.equal(
-        (await historical.json()).items[0]?.targetLabel,
-        'Gredica: Sjetva',
-    );
+    const [item] = (await historical.json()).items;
+    assert.equal(item.targetLabel, 'Gredica: Sjetva');
+    assert.equal(item.blockNote, 'Owner only');
+    assert.deepEqual(item.imageUrls, ['verified.webp']);
+    assert.equal(item.completionNotes, 'Verified notes');
 });

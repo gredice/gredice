@@ -29,11 +29,25 @@ test('a scene hit still checks the current public card and never replays private
         {
             id: 1,
             status: 'new',
+            weedState: { level: 'light', notes: 'private' },
             fields: [
                 {
                     active: true,
                     assignedUserIds: ['private'],
-                    plantCycles: [{ assignedBy: 'private' }],
+                    blockedBy: 'private',
+                    blockNote: 'private',
+                    blockImageUrls: ['private'],
+                    weedState: { level: 'heavy', notes: 'private' },
+                    plantCycles: [
+                        {
+                            assignedBy: 'private',
+                            purchase: { cartItemId: 123, euroAmountCents: 500 },
+                            cancellationReason: 'private',
+                            blockedBy: 'private',
+                            blockNote: 'private',
+                            blockImageUrls: ['private'],
+                        },
+                    ],
                 },
             ],
         },
@@ -96,10 +110,12 @@ test('a scene hit still checks the current public card and never replays private
     );
     const details = await cold.json();
     assert.equal(details.stacks[0][1][0].name, 'Raised_Bed');
+    assert.equal(details.raisedBeds[0].weedState.level, 'light');
+    assert.equal(details.raisedBeds[0].fields[0].weedState.level, 'heavy');
     assert.deepEqual(details.queuedTasks, [{ id: 9, status: 'planned' }]);
     assert.doesNotMatch(
         JSON.stringify(details),
-        /private|assignedBy|assignedUser|paidSunflowers|accountId|"owner"/,
+        /private|assignedBy|assignedUser|paidSunflowers|accountId|purchase|cartItemId|"owner"/,
     );
     assert.doesNotMatch(
         JSON.stringify([...cache.values()]),

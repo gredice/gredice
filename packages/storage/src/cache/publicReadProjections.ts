@@ -184,6 +184,30 @@ const sharedProjections = new Map<string, Projection[]>([
     ],
     [publicReadDependencies(['gardens']), ['garden:public-ids:v1']],
     [
+        // The anonymous scene excludes card metadata and private work details.
+        // Keep this review independent of the route's declared dependencies.
+        publicReadDependencies([
+            'gardens',
+            'accounts',
+            'farms',
+            'garden_stacks',
+            'garden_blocks',
+            'raised_beds',
+            'raised_bed_fields',
+            'events:garden',
+            'operations',
+        ]),
+        [
+            {
+                test(key) {
+                    const match =
+                        /^garden:public-scene:v3:([1-9]\d{0,9})$/u.exec(key);
+                    return match !== null && Number(match[1]) <= 2_147_483_647;
+                },
+            },
+        ],
+    ],
+    [
         publicReadDependencies(cards),
         [
             'garden:public-card-index:v1',
