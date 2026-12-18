@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+    AdditiveBlending,
     Color,
     Group,
     Matrix4,
@@ -24,17 +25,25 @@ import {
     getSnowOverlaySource,
 } from '../snow/createSnowOverlayGeometry';
 import { CameraFrame } from '../spatial/cameraFrame';
-import { createAdventDecorationBatch } from './pineAdventDecorations';
+import {
+    createAdventDecorationBatch,
+    createAdventHaloBatch,
+    createAdventTrimGeometry,
+} from './pineAdventDecorations';
 import { adventPineScale } from './pineAdventSnow';
 
 test('Advent decorations change roundness without moving, recolouring or dropping ornaments', () => {
-    assert.equal(createAdventDecorationBatch('ball', []), null);
+    assert.equal(createAdventDecorationBatch('ball', [], 0.05), null);
     const positions = [
-        { x: 2, y: 1.1, z: 0, color: '#fc241a' },
-        { x: 0, y: 0.6, z: 3, color: '#098bef' },
+        { x: 0.2, y: 0.1, z: 0, color: '#fc241a' },
+        { x: 0, y: -0.4, z: 0.3, color: '#098bef' },
     ];
-    const balls = createAdventDecorationBatch('ball', positions);
-    const lights = createAdventDecorationBatch('bulb', [{ x: 1, y: 1, z: 1 }]);
+    const balls = createAdventDecorationBatch('ball', positions, 0.05);
+    const lights = createAdventDecorationBatch(
+        'bulb',
+        [{ x: 0.1, y: 0.1, z: 0.1 }],
+        0.02,
+    );
     assert.ok(balls && lights);
     const matrix = new Matrix4();
     const color = new Color();
@@ -43,8 +52,21 @@ test('Advent decorations change roundness without moving, recolouring or droppin
         lights.setLevel(tier);
         assert.equal(balls.mesh.count, 2);
         assert.equal(lights.mesh.count, 1);
-        assert.equal(balls.mesh.geometry.index?.count, [140, 64, 36][tier] * 3);
+        assert.equal(
+            balls.mesh.geometry.index?.count,
+            [252, 120, 56][tier] * 3,
+        );
         assert.equal(lights.mesh.geometry.index?.count, [80, 36, 20][tier] * 3);
+        // Every level is the same size: a ball of the bauble's own radius.
+        const corners = balls.mesh.geometry.attributes.position;
+        for (let i = 0; i < corners.count; i++) {
+            const reach = Math.hypot(
+                corners.getX(i),
+                corners.getY(i),
+                corners.getZ(i),
+            );
+            assert.ok(Math.abs(reach - 0.05) < 1e-6, String(reach));
+        }
         for (const [i, position] of positions.entries()) {
             balls.mesh.getColorAt(i, color);
             assert.equal(
@@ -52,19 +74,119 @@ test('Advent decorations change roundness without moving, recolouring or droppin
                 new Color(position.color).getHexString(),
             );
             balls.mesh.getMatrixAt(i, matrix);
-            assert.deepEqual(matrix.elements.slice(12, 15), [
-                position.x,
-                Math.fround(position.y - 0.6),
-                position.z,
-            ]);
-            assert.equal(matrix.elements[5], Math.fround(adventPineScale[0]));
+            // Round at their own size: the tree's narrowing is not theirs.
+            assert.deepEqual(
+                matrix.elements,
+                new Matrix4()
+                    .setPosition(position.x, position.y, position.z)
+                    .elements.map(Math.fround),
+            );
         }
         assert.equal(balls.mesh.castShadow, true);
         assert.equal(lights.mesh.castShadow, false);
-        assert.ok(lights.mesh.material.emissiveIntensity > 0);
+        assert.ok(lights.material.emissiveIntensity > 0);
     }
     balls.dispose();
     lights.dispose();
+});
+
+test('every bulb glows in one draw that never hides what is behind it', () => {
+    assert.equal(createAdventHaloBatch([], 0.02), null);
+    const bulbs = [
+        { x: 0.3, y: -0.4, z: 0 },
+        { x: 0, y: 0.2, z: 0.2 },
+        { x: -0.1, y: 0.7, z: 0 },
+    ];
+    const halos = createAdventHaloBatch(bulbs, 0.02);
+    assert.ok(halos);
+    assert.equal(halos.mesh.count, bulbs.length);
+    assert.equal(halos.material.blending, AdditiveBlending);
+    assert.equal(halos.material.depthWrite, false);
+    // Two shells round the bulb, the outer one fainter.
+    const { position, color } = halos.mesh.geometry.attributes;
+    const strengths = new Map<number, number>();
+    for (let i = 0; i < position.count; i++) {
+        const radius = Math.hypot(
+            position.getX(i),
+            position.getY(i),
+            position.getZ(i),
+        );
+        strengths.set(Math.round(radius * 1000), color.getX(i));
+    }
+    const shells = [...strengths].sort(([a], [b]) => a - b);
+    assert.equal(shells.length, 2);
+    assert.ok(shells[0][0] > 20 && shells[1][0] < 60);
+    assert.ok(shells[0][1] > shells[1][1] && shells[1][1] > 0);
+    halos.dispose();
+});
+
+test('the night glow reaches the copy of a material the idle sway draws with', () => {
+    const place = [{ x: 0, y: 0, z: 0 }];
+    const lights = createAdventDecorationBatch('bulb', place, 0.02);
+    const halos = createAdventHaloBatch(place, 0.02);
+    assert.ok(lights && halos);
+    const bulbCopy = lights.material.clone();
+    const haloCopy = halos.material.clone();
+    lights.mesh.material = bulbCopy;
+    halos.mesh.material = haloCopy;
+    lights.setGlow(1.5);
+    halos.setStrength(0.7);
+    // The original takes it too, for when the sway hands it back.
+    for (const material of [lights.material, bulbCopy])
+        assert.equal(material.emissiveIntensity, 1.5);
+    for (const material of [halos.material, haloCopy])
+        assert.equal(material.opacity, 0.7);
+    lights.dispose();
+    halos.dispose();
+    bulbCopy.dispose();
+    haloCopy.dispose();
+});
+
+test('the gold trim joins the light string and the bauble caps in one mesh', () => {
+    assert.equal(createAdventTrimGeometry([], [], 0.05), null);
+    const round = Array.from({ length: 12 }, (_, i) => ({
+        x: Math.cos((i * Math.PI) / 6) * 0.4,
+        y: -0.5 + 0.03 * Math.sin(i),
+        z: Math.sin((i * Math.PI) / 6) * 0.4,
+    }));
+    const bauble = { x: 0.42, y: -0.3, z: 0 };
+    const open = createAdventTrimGeometry(
+        [{ points: round.slice(0, 5), closed: false }],
+        [],
+        0.05,
+    );
+    const closed = createAdventTrimGeometry(
+        [{ points: round, closed: true }],
+        [bauble],
+        0.05,
+    );
+    assert.ok(open && closed);
+    // Four sides a step: an open string has one span fewer than points.
+    assert.equal(open.index?.count, 4 * 4 * 2 * 3);
+    assert.equal(closed.index?.count, (12 * 4 * 2 + 6 * 3) * 3);
+    closed.computeBoundingBox();
+    const box = closed.boundingBox;
+    assert.ok(box);
+    // The cap stands on top of its bauble, a little above it.
+    assert.ok(box.max.y > bauble.y + 0.05 && box.max.y < bauble.y + 0.08);
+    assert.ok(box.max.x < 0.42 + 0.05 * 0.34 + 1e-6);
+    for (const geometry of [open, closed]) {
+        const { position, normal } = geometry.attributes;
+        for (let i = 0; i < position.count; i++) {
+            assert.ok(
+                Number.isFinite(
+                    position.getX(i) + position.getY(i) + position.getZ(i),
+                ),
+            );
+            assert.ok(
+                Math.abs(
+                    Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) -
+                        1,
+                ) < 1e-4,
+            );
+        }
+        geometry.dispose();
+    }
 });
 
 test('the decorated crown, winter snow shell and ornaments commit one tier together', async () => {
@@ -87,7 +209,11 @@ test('the decorated crown, winter snow shell and ornaments commit one tier toget
     crown.scale.set(...adventPineScale);
     const snow = new Mesh(createSnowOverlayGeometry(pine), material);
     crown.add(snow);
-    const ball = createAdventDecorationBatch('ball', [{ x: 0, y: 1, z: 0 }]);
+    const ball = createAdventDecorationBatch(
+        'ball',
+        [{ x: 0, y: 1, z: 0 }],
+        0.05,
+    );
     assert.ok(ball);
     const unlink = linkModelLodParts(crown, {
         footprintRadius: 0.5,
@@ -129,7 +255,7 @@ test('the decorated crown, winter snow shell and ornaments commit one tier toget
         assert.equal(view(zoom, 0.98), false);
         assert.equal(crown.geometry, levels[tier]);
         assert.equal(getSnowOverlaySource(snow.geometry), crown.geometry);
-        assert.equal(ball.mesh.geometry.index?.count, [140, 64, 36][tier] * 3);
+        assert.equal(ball.mesh.geometry.index?.count, [252, 120, 56][tier] * 3);
         assert.ok(crown.castShadow && crown.receiveShadow);
     }
     assert.equal(shadowChanges, 4);

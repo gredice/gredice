@@ -1,6 +1,12 @@
-import { Line } from '@react-three/drei/legacy';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { CatmullRomCurve3, type Mesh, Vector3 } from 'three';
+import { useThree } from '@react-three/fiber';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+} from 'react';
+import type { Group, Mesh } from 'three';
 import { useGameFlags } from '../GameFlagsContext';
 import {
     useAdventCalendar,
@@ -8,11 +14,12 @@ import {
 } from '../hooks/useAdventCalendar';
 import { usePineModel } from '../hooks/usePineModel';
 import { useAdventDateSimulation } from '../hud/AdventDateSimulationProvider';
-import { adventPineRadius } from '../scene/foliageClusters';
 import { linkModelLodParts } from '../scene/modelLod/modelLodGraph';
+import { useSceneFrame } from '../scene/SceneFrameProvider';
 import { animated } from '../scene/sceneSpring';
 import { seasonalEmissive, seasonalRoles } from '../scene/seasonalRoles';
-import { SnowOverlay } from '../snow/SnowOverlay';
+import { useSnowMaterial, useSnowOverlayVisible } from '../snow/SnowOverlay';
+import { useLocalSnowCoverReached } from '../snow/useLocalSnowCover';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
 import { useGameState } from '../useGameState';
 import {
@@ -20,208 +27,62 @@ import {
     getAdventGiftHistory,
 } from '../utils/adventGiftHistory';
 import { useStackHeight } from '../utils/getStackHeight';
+import { getNightGardenGlowAmount } from './helpers/nightGardenLight';
 import { useAnimatedEntityRotation } from './helpers/useAnimatedEntityRotation';
 import { PineAdventStar } from './PineAdventStar';
-import { createAdventDecorationBatch } from './pineAdventDecorations';
+import {
+    bulbGlow,
+    createAdventDecorationBatch,
+    createAdventHaloBatch,
+    createAdventTrimGeometry,
+} from './pineAdventDecorations';
+import {
+    type AdventPineLayout,
+    adventDays,
+    adventDressingYaw,
+    adventPineDesign,
+    adventShare,
+    layoutAdventPine,
+    layoutAdventString,
+} from './pineAdventLayout';
+import { getAdventPineTiers } from './pineAdventShape';
 import {
     adventPineScale,
     adventPineSnow,
-    adventPineSnowSlopes,
     resolvePineAdventSnowOverride,
 } from './pineAdventSnow';
+import { createAdventSnowCapGeometry } from './pineAdventSnowCaps';
+import { cameraBearing } from './winterFoxCurl';
 
-/** Maximum number of ball decorations on the tree */
-const MAX_BALL_DECORATIONS = 128;
+const { snow, ornaments: baubles, garland } = adventPineDesign;
 
-/** Maximum number of string lights on the tree */
-const MAX_STRING_LIGHTS = 32;
+/** The light string's glow by day, as a share of its glow at night. */
+const dayGlow = 0.45;
 
-/**
- * Ornament roles from "Seasonal roles" in GAME_ART.md: holiday red dominant,
- * holiday gold second and enamel blue as the small cool accent.
- */
-const DECORATION_ROLES = [
-    seasonalRoles.holidayRed,
-    seasonalRoles.holidayGold,
-    seasonalRoles.enamelBlue,
-    seasonalRoles.holidayRed,
-    seasonalRoles.holidayGold,
-];
-const DECORATION_COLORS = DECORATION_ROLES.map((role) => role.albedo);
-/** The light wire reads as an evergreen garland; a line is unlit. */
-const STRING_LIGHT_WIRE_COLOR = seasonalRoles.evergreen.screen;
-
-type DecorationPosition = {
-    x: number;
-    y: number;
-    z: number;
-    color: string;
-};
-
-type StringLightPosition = {
-    x: number;
-    y: number;
-    z: number;
-};
-
-/** Tree base Y position where decorations start */
-const TREE_BASE_Y = 0.02;
-/** Tree top Y position where decorations end */
-const TREE_TOP_Y = 1.45;
-/** Default radius when decoration falls outside defined tiers */
-const DEFAULT_RADIUS = 2.8;
-/** Golden angle multiplier for spiral distribution */
-const SPIRAL_MULTIPLIER = 7.16;
-/** Base variation factor for natural look */
-const VARIATION_BASE = 0.9;
-/** Variation step for natural look */
-const VARIATION_STEP = 0.01;
-/** Variation modulo for seeded randomness */
-const VARIATION_MODULO = 10;
-/** Variation seed multiplier */
-const VARIATION_SEED = 7;
-
-/**
- * Tree tier definitions for decoration placement, matching the visible part
- * of each tier in Pine.glb (PINE_TIERS in assets/scripts/party-pass-nature.py).
- * A decoration at `y` sits `y + 0.4` above the ground.
- */
-const TREE_TIERS = [
-    { bottomY: -0.05, topY: 0.41, baseRadius: 4.64, topRadius: 2.48 }, // bottom tier
-    { bottomY: 0.41, topY: 0.85, baseRadius: 3.76, topRadius: 2 }, // middle tier
-    { bottomY: 0.85, topY: 1.68, baseRadius: 2.88, topRadius: 0 }, // top tier
-];
-
-function decorationRadius(y: number, clustered: boolean) {
-    // Undo the ornament pivot offset and the pine model's horizontal scale.
-    if (clustered) return adventPineRadius(y - 0.6) / adventPineScale[0];
-    for (const tier of TREE_TIERS) {
-        if (y < tier.bottomY || y > tier.topY) continue;
-        const t = (y - tier.bottomY) / (tier.topY - tier.bottomY);
-        return tier.baseRadius + (tier.topRadius - tier.baseRadius) * t;
-    }
-    return DEFAULT_RADIUS;
-}
-
-/**
- * Distribute decorations along the tree profile in a spiral from bottom to top.
- * Note: The tree group has scale [0.09, 1, 0.09], so X/Z need to be ~11x larger
- */
-function generateDecorationPositions(
-    count: number,
-    colors: string[],
-    clustered: boolean,
-): DecorationPosition[] {
-    const positions: DecorationPosition[] = [];
-
-    // Use golden angle for nice distribution
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    const totalHeight = TREE_TOP_Y - TREE_BASE_Y;
-
-    for (let i = 0; i < count; i++) {
-        // Distribute across the full tree height
-        const t = (i + 0.5) / count;
-        const y = TREE_BASE_Y + t * totalHeight;
-
-        // The lower skirts have longer, drooping sprays. Give the balls
-        // enough clearance there and taper the offset to zero at the tip.
-        const clearance = clustered ? 1 + 0.12 * (1 - t) : 1;
-        const radius = decorationRadius(y, clustered) * clearance;
-
-        // Spiral around the tree using golden angle
-        const angle = i * goldenAngle * SPIRAL_MULTIPLIER;
-
-        // Add small variation for natural look (seeded by index for stability)
-        const variation =
-            VARIATION_BASE +
-            ((i * VARIATION_SEED) % VARIATION_MODULO) * VARIATION_STEP;
-
-        const x = Math.cos(angle) * radius * variation;
-        const z = Math.sin(angle) * radius * variation;
-
-        // Pick color based on index
-        const color = colors[i % colors.length];
-
-        positions.push({ x, y, z, color });
-    }
-
-    return positions;
-}
-
-/**
- * Generate string light positions on a cone-shaped tree
- * Spirals in OPPOSITE direction from ball decorations for visual contrast
- * Lights are placed slightly outside the tree surface to remain visible
- */
-function generateStringLightPositions(
-    count: number,
-    clustered: boolean,
-): StringLightPosition[] {
-    const positions: StringLightPosition[] = [];
-
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    const totalHeight = TREE_TOP_Y - TREE_BASE_Y;
-    // Offset to push lights outside the tree surface
-    const surfaceOffset = 1.125;
-
-    for (let i = 0; i < count; i++) {
-        const t = (i + 0.5) / count;
-        const y = TREE_BASE_Y + t * totalHeight;
-
-        const radius = decorationRadius(y, clustered) * surfaceOffset;
-
-        // NEGATIVE angle for opposite spiral direction
-        const angle = -(i * goldenAngle * SPIRAL_MULTIPLIER);
-
-        // Minimal variation to keep lights consistent on surface
-        const variation =
-            0.98 + (((i + 3) * VARIATION_SEED) % VARIATION_MODULO) * 0.004;
-
-        const x = Math.cos(angle) * radius * variation;
-        const z = Math.sin(angle) * radius * variation;
-
-        positions.push({ x, y, z });
-    }
-
-    return positions;
-}
-
-/** String/wire connecting the lights with smooth curves */
-function StringLightWire({ positions }: { positions: StringLightPosition[] }) {
-    const curvePoints = useMemo(() => {
-        if (positions.length < 2) {
-            return null;
-        }
-
-        // Create control points from light positions
-        const controlPoints = positions.map(
-            (pos) => new Vector3(pos.x, pos.y - 0.6, pos.z),
-        );
-
-        // Create a smooth Catmull-Rom spline through all points
-        const curve = new CatmullRomCurve3(
-            controlPoints,
-            false,
-            'catmullrom',
-            0.5,
-        );
-
-        // Sample the curve for smooth rendering (more points = smoother)
-        const sampledPoints = curve.getPoints(positions.length * 8);
-
-        return sampledPoints;
-    }, [positions]);
-
-    if (!curvePoints) {
-        return null;
-    }
-
+function SnowCaps({
+    layout,
+    thinTip,
+    overrideSnow,
+    weatherSnow,
+}: {
+    layout: AdventPineLayout;
+    thinTip: boolean;
+    overrideSnow: number | undefined;
+    weatherSnow: boolean;
+}) {
+    const geometry = useMemo(
+        () => createAdventSnowCapGeometry(layout, snow.depth, thinTip),
+        [layout, thinTip],
+    );
+    useEffect(() => () => geometry.dispose(), [geometry]);
+    const material = useSnowMaterial({
+        ...adventPineSnow,
+        maxThickness: snow.depth / adventPineSnow.winterAmount,
+        overrideSnow,
+        weatherSnow,
+    });
     return (
-        <Line
-            points={curvePoints}
-            color={STRING_LIGHT_WIRE_COLOR}
-            lineWidth={0.7}
-        />
+        <mesh name="PineAdvent_Snow" geometry={geometry} material={material} />
     );
 }
 
@@ -331,47 +192,46 @@ export function PineAdvent({
             allowLive ? variant : undefined,
         );
 
-    // Ball decorations count
-    const ballDecorationCount = Math.min(
-        MAX_BALL_DECORATIONS,
-        (MAX_BALL_DECORATIONS / 24) * openCalendarDays,
+    const layout = useMemo(
+        () => layoutAdventPine(getAdventPineTiers(clustered)),
+        [clustered],
     );
-
-    // String lights count (fills alongside balls)
-    const stringLightCount = Math.min(
-        MAX_STRING_LIGHTS,
-        (MAX_STRING_LIGHTS / 24) * openCalendarDays,
+    // A share of the baubles and of the light string for every opened day.
+    const ornamentCount = adventShare(
+        layout.ornaments.length,
+        openCalendarDays,
     );
-
-    // Generate stable decoration positions
-    const ballDecorationPositions = useMemo(
-        () =>
-            generateDecorationPositions(
-                ballDecorationCount,
-                DECORATION_COLORS,
-                clustered,
-            ).slice(0, ballDecorationCount),
-        [ballDecorationCount, clustered],
+    const bulbCount = adventShare(layout.bulbs.length, openCalendarDays);
+    const ornaments = useMemo(
+        () => layout.ornaments.slice(0, ornamentCount),
+        [layout, ornamentCount],
     );
-
-    // Generate stable string light positions
-    const stringLightPositions = useMemo(
-        () =>
-            generateStringLightPositions(stringLightCount, clustered).slice(
-                0,
-                stringLightCount,
-            ),
-        [stringLightCount, clustered],
+    const lit = useMemo(
+        () => layout.bulbs.slice(0, bulbCount),
+        [layout, bulbCount],
     );
 
     const crown = useRef<Mesh>(null);
     const balls = useMemo(
-        () => createAdventDecorationBatch('ball', ballDecorationPositions),
-        [ballDecorationPositions],
+        () => createAdventDecorationBatch('ball', ornaments, baubles.radius),
+        [ornaments],
     );
     const bulbs = useMemo(
-        () => createAdventDecorationBatch('bulb', stringLightPositions),
-        [stringLightPositions],
+        () => createAdventDecorationBatch('bulb', lit, garland.bulbRadius),
+        [lit],
+    );
+    const halos = useMemo(
+        () => createAdventHaloBatch(lit, garland.bulbRadius),
+        [lit],
+    );
+    const trim = useMemo(
+        () =>
+            createAdventTrimGeometry(
+                layoutAdventString(layout, bulbCount),
+                ornaments,
+                baubles.radius,
+            ),
+        [layout, bulbCount, ornaments],
     );
     useLayoutEffect(() => {
         if (!crown.current) return;
@@ -386,41 +246,90 @@ export function PineAdvent({
     }, [balls, bulbs]);
     useEffect(() => () => balls?.dispose(), [balls]);
     useEffect(() => () => bulbs?.dispose(), [bulbs]);
+    useEffect(() => () => halos?.dispose(), [halos]);
+    useEffect(() => () => trim?.dispose(), [trim]);
+
+    // The bulbs glow a little by day and fully at night.
+    const night = useGameState((state) =>
+        getNightGardenGlowAmount(state.timeOfDay),
+    );
+    useLayoutEffect(() => {
+        halos?.setStrength(dayGlow + (1 - dayGlow) * night);
+        bulbs?.setGlow(bulbGlow.day + (bulbGlow.night - bulbGlow.day) * night);
+    }, [halos, bulbs, night]);
+
+    // The snow, baubles and lights keep their front toward the camera,
+    // whichever way the tree and the garden are turned: the first of them
+    // would otherwise hang out of sight at the back.
+    const dressing = useRef<Group>(null);
+    const camera = useThree((state) => state.camera);
+    const gameCamera = useGameState((state) => state.gameCamera);
+    const faceCamera = useCallback(() => {
+        const bearing = cameraBearing(camera);
+        if (dressing.current && bearing !== undefined)
+            dressing.current.rotation.y = adventDressingYaw(bearing);
+    }, [camera]);
+    // The camera tells its pose before a frame is drawn; the frame itself
+    // covers scenes without the garden camera.
+    useLayoutEffect(() => {
+        faceCamera();
+        return gameCamera?.subscribe(faceCamera);
+    }, [faceCamera, gameCamera]);
+    useSceneFrame(faceCamera);
+
+    const weatherSnow = useSnowOverlayVisible({
+        coverageMultiplier: adventPineSnow.coverageMultiplier,
+        overrideSnow: snowOverride,
+    });
+    const localSnow = useLocalSnowCoverReached();
 
     return (
-        <animated.group
-            position={stack.position.clone().setY(currentStackHeight + 1)}
-            rotation={animatedRotation as unknown as [number, number, number]}
-            scale={adventPineScale}
-        >
-            <mesh
-                ref={crown}
-                name="PineAdvent_Crown"
-                castShadow
-                receiveShadow
-                geometry={geometry}
-                material={material}
+        <group position={stack.position.clone().setY(currentStackHeight + 1)}>
+            <animated.group
+                rotation={
+                    animatedRotation as unknown as [number, number, number]
+                }
             >
-                <SnowOverlay
+                {/* The model is authored wide: the crown alone is narrowed. */}
+                <mesh
+                    ref={crown}
+                    name="PineAdvent_Crown"
+                    castShadow
+                    receiveShadow
                     geometry={geometry}
-                    overrideSnow={snowOverride}
-                    {...adventPineSnow}
-                    slopeRange={
-                        clustered
-                            ? adventPineSnowSlopes.clustered
-                            : adventPineSnowSlopes.classic
-                    }
+                    material={material}
+                    scale={adventPineScale}
                 />
-            </mesh>
-            {balls && <primitive object={balls.mesh} />}
-            <StringLightWire positions={stringLightPositions} />
-            {bulbs && <primitive object={bulbs.mesh} />}
-            {/* Optimized tier lights to simulate string light glow */}
-            <TierLights
-                lightCount={stringLightCount}
-                maxLights={MAX_STRING_LIGHTS}
-            />
-            <PineAdventStar isVisible={showStar} />
-        </animated.group>
+                <group scale={adventPineScale}>
+                    {/* Optimized tier lights to simulate string light glow */}
+                    <TierLights
+                        lightCount={openCalendarDays}
+                        maxLights={adventDays}
+                    />
+                    <PineAdventStar isVisible={showStar} />
+                </group>
+            </animated.group>
+            <group ref={dressing}>
+                {(weatherSnow || localSnow) && (
+                    <SnowCaps
+                        layout={layout}
+                        thinTip={showStar}
+                        overrideSnow={snowOverride}
+                        weatherSnow={weatherSnow}
+                    />
+                )}
+                {balls && <primitive object={balls.mesh} />}
+                {trim && (
+                    <mesh name="PineAdvent_Trim" geometry={trim}>
+                        <meshStandardMaterial
+                            color={seasonalRoles.holidayGold.albedo}
+                            roughness={seasonalRoles.holidayGold.roughness}
+                        />
+                    </mesh>
+                )}
+                {bulbs && <primitive object={bulbs.mesh} />}
+                {halos && <primitive object={halos.mesh} />}
+            </group>
+        </group>
     );
 }

@@ -417,6 +417,43 @@ options.
 - `restyle_watering_can` in `assets/scripts/party-pass-props.py` builds it,
   modelled in game units.
 
+## Advent pine
+
+Dressed after the Advent artwork on 2026-12-18, the owner's pick from two
+options: the deep snow of one and the decorations of the other. The numbers
+are in `adventPineDesign` (`packages/game/src/entities/pineAdventLayout.ts`).
+
+- **Tree**: the pine itself is not changed. A pine is always drawn as four
+  skirts of leaf sprays, on every quality tier and outside the garden; the
+  smooth three-tier model under them is never shown as it is
+  (`resolveFoliagePreview`). An art preset under comparison can still
+  replace the sprays, and the dressing then follows the model's three tiers.
+- **Snow**: one cap for each tier, from under the tier above down to a
+  rolled lip. The lip leaves the tier's hem green: 40% of the tier's height,
+  at most 0.19 units. It hangs into the hem in lobes, up to about half of
+  it, with a notch between two lobes. The snow is 0.05 units deep at the
+  fixed winter cover and thinner with less lying snow (see
+  [Snow](#snow)). Under the star the tip keeps a thin cover.
+- **Light string**: a thin gold wire pinned in the snow's notches, twelve
+  pins shared between the tiers by their width, hanging between them in
+  swags over the green hem. Warm lamp bulbs hang from it every 0.125 units.
+  Each bulb has a soft halo in lantern glow, which stays warm on green
+  where the lamp's yellow turns lime. Bulbs and halos glow a little by day
+  and fully at night.
+- **Baubles**: 24, one for every day of Advent, each with a gold cap.
+  Holiday red is the dominant colour and hangs under each pin, holiday gold
+  is the secondary and hangs under the middle of each swag, and one bauble
+  on each tier is the enamel blue accent.
+- **Advent**: every opened day adds one bauble and a twenty-fourth of the
+  lights. Baubles hang a tier at a time from the bottom. The string lights
+  up tier by tier from the bottom. On each tier both start at the front and
+  go round to the back.
+- **Facing**: the snow, the lights and the baubles keep their front toward
+  the camera, whichever way the tree and the garden are turned, so the first
+  of Advent are always in view. The crown and the star turn with the block.
+- Draw calls: the snow, the baubles, the bulbs and the halos are one draw
+  each, and the wire and the bauble caps share one.
+
 ## Colour
 
 - Choose colours by how they look on screen. The scene lights a sunlit top
@@ -1104,7 +1141,8 @@ first target's fat teardrops.
 - **Advent pine**: in winter (from 21 December, or in a winter or holiday
   garden) it keeps a fixed cover of 0.7 whatever the weather. In spring,
   summer and autumn it follows the lying snow like every other overlay
-  (`entities/pineAdventSnow.ts`).
+  (`entities/pineAdventSnow.ts`). Its snow is a cap on each tier, not the
+  overlay on its leaves (see [Advent pine](#advent-pine)).
 
 ### Frost
 

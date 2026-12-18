@@ -100,7 +100,7 @@ export function ModelLodProvider({
     // A live swap at the same camera and LOD still replaces shadow casters.
     const { settings } = useFoliageDetails();
     const foliageKey = [
-        settings.trees ? pineDetail(configuredDetailScale) : 0,
+        pineDetail(configuredDetailScale),
         settings.trees ? foliageDetail(detailScale) : 0,
         settings.plants ? foliageDetail(detailScale) : 0,
     ].join('/');

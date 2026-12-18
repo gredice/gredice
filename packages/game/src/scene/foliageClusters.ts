@@ -327,20 +327,29 @@ function pineRadius(radius: number, curve: number, t: number) {
     return radius * (1 - t) * (1 + t * curve);
 }
 
-// Advent uses the broad evergreen. Follow the outermost overlapping
-// skirt, including the slight drop and raised fold of the hanging leaves.
-export function adventPineRadius(y: number) {
-    let reach = 0;
-    for (const [base, radius, , height] of pineSkirts) {
-        const t = (y - base) / height;
-        if (t < -0.1 || t > 1) continue;
-        reach = Math.max(
-            reach,
-            pineRadius(radius, base > 0.5 ? -0.21 : 0.26, t),
-        );
-    }
-    return reach + 0.035;
+// Room for the slight drop and raised fold of the hanging leaves.
+const adventPineClearance = 0.035;
+
+function adventSkirtRadius(
+    [base, radius, , height]: (typeof pineSkirts)[number],
+    y: number,
+) {
+    const t = Math.min(1, Math.max(-0.1, (y - base) / height));
+    return (
+        pineRadius(radius, base > 0.5 ? -0.21 : 0.26, t) + adventPineClearance
+    );
 }
+
+/**
+ * The broad evergreen's skirts as the Advent tree's snow, lights and
+ * ornaments see them: each from its hem up to the hem of the skirt above
+ * (the tip on the last one), with how far its sprays reach at a height.
+ */
+export const adventPineSkirts = pineSkirts.map((skirt, index) => ({
+    hem: skirt[0],
+    top: pineSkirts[index + 1]?.[0] ?? skirt[0] + skirt[3],
+    radius: (y: number) => adventSkirtRadius(skirt, y),
+}));
 
 // Four overlapping skirts of drooping sprays. Each starts in shade
 // beneath the skirt above and flares out into a bright scalloped hem.

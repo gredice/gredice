@@ -10,10 +10,10 @@ import {
     SphereGeometry,
     Vector3,
 } from 'three';
-import { pineDetail } from '../FoliageDetails';
+import { pineDetail, resolveFoliagePreview } from '../FoliageDetails';
 import { createAutumnFoliageGeometry } from './autumnFoliageGeometry';
 import {
-    adventPineRadius,
+    adventPineSkirts,
     getPineSeed,
     groupPinesBySeed,
 } from './foliageClusters';
@@ -23,6 +23,66 @@ import {
     getModelLodGeometries,
     getRenderedModelLodLevel,
 } from './modelLodGeometries';
+
+test('a pine is always layered leaf sprays; other crowns follow the tree details switch', () => {
+    const scales = { configured: 0.6, adaptive: 0.6 };
+    for (const trees of [true, false]) {
+        // On every device, in the garden and outside it.
+        assert.deepEqual(
+            resolveFoliagePreview({
+                pine: true,
+                preset: undefined,
+                trees,
+                ...scales,
+            }),
+            { foliagePreview: 'clusters', detail: pineDetail(0.6) },
+        );
+    }
+    assert.ok(pineDetail(0.6) > 0);
+    assert.deepEqual(
+        resolveFoliagePreview({
+            pine: false,
+            preset: undefined,
+            trees: false,
+            ...scales,
+        }),
+        { foliagePreview: undefined, detail: 0 },
+    );
+    assert.equal(
+        resolveFoliagePreview({
+            pine: false,
+            preset: undefined,
+            trees: true,
+            configured: 1,
+            adaptive: 1,
+        }).foliagePreview,
+        'clusters',
+    );
+    // An art preset under comparison replaces the sprays until the tree
+    // details are switched on.
+    for (const pine of [true, false]) {
+        assert.equal(
+            resolveFoliagePreview({
+                pine,
+                preset: 'lush',
+                trees: false,
+                configured: 1,
+                adaptive: 1,
+            }).foliagePreview,
+            'lush',
+        );
+        assert.equal(
+            resolveFoliagePreview({
+                pine,
+                preset: 'lush',
+                trees: true,
+                configured: 1,
+                adaptive: 1,
+            }).foliagePreview,
+            'clusters',
+        );
+    }
+});
 
 test('raised leaves keep seasonal colours, normals, topology and repeatable placement', () => {
     const sphere = new SphereGeometry(0.42, 16, 10);
@@ -399,11 +459,17 @@ function assertPineTip(pine: BufferGeometry, apex: number) {
 
 test('Advent ornaments follow the four evergreen skirts and taper toward the star', () => {
     let last = Infinity;
-    for (const base of [-0.575, -0.17, 0.22, 0.575]) {
-        const hem = adventPineRadius(base);
-        assert.ok(hem < last && hem > 0.2 && hem < 0.5);
-        assert.ok(adventPineRadius(base + 0.2) < hem);
-        last = hem;
+    assert.deepEqual(
+        adventPineSkirts.map(({ hem }) => hem),
+        [-0.575, -0.17, 0.22, 0.575],
+    );
+    for (const [index, { hem, top, radius }] of adventPineSkirts.entries()) {
+        const reach = radius(hem);
+        assert.ok(reach < last && reach > 0.2 && reach < 0.5);
+        assert.ok(radius(hem + 0.2) < reach);
+        // Each skirt ends under the hem of the next, the last at the tip.
+        assert.equal(top, adventPineSkirts[index + 1]?.hem ?? 1.115);
+        last = reach;
     }
 });
 
