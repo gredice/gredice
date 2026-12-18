@@ -104,6 +104,23 @@ Validate these paths with the featured-public-garden storage suites and
 `apps/api/lib/outlet/outletRoutes.node.spec.ts`. Compare matched billing windows
 after deployment; fewer hydrated rows are not proof of lower Neon CU-hours.
 
+### Public plant statistics
+
+After hourly account cleanup, the content warmer checks `statistics:plants:v1`
+before News. When both Redis witnesses are current and the entry is missing or
+stale, the warmer runs one aggregate query under the shared 60-second lease
+and eight-second admission budget. New entries expire at the last UTC hour
+boundary within 24 hours. For example, a fill at 23:50 UTC expires at 23:00 UTC
+the next day, when maintenance can refill it. The cache key still uses the
+full day and hits keep their expiry. Writes to `entities`, `entity_types` or
+plant placements invalidate the counts immediately.
+
+If either witness is unavailable or a write is pending, maintenance skips the
+query and the public route can still read live counts. A failed aggregate leaves
+the entry cold and allows the remaining warmers to run. Check query counts with
+`pnpm --filter @gredice/storage test:node publicPlantStatisticsWarmup.node.spec.ts publicContentWarmup.node.spec.ts`
+using disposable PostgreSQL and local Redis binaries.
+
 ### Activating the versioned public read cache
 
 The public read cache shares selected anonymous projections for up to 24 hours
