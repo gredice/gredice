@@ -220,6 +220,25 @@ of the full-list key. Run
 with disposable PostgreSQL and local Redis to verify cross-build SQL counts,
 invalidation and fallback.
 
+#### Published directory entity details
+
+The public detail route passes both the requested type and the canonical
+positive 32-bit ID to storage. For example, `directory-entity:v1:["faq",42]`
+can cross production builds for the same database. Only the types reviewed
+for directory pages share details. Other types stay build-local. Private
+reads use a separate key. Missing, deleted, unpublished and wrong-type
+records never fill a detail entry.
+
+Both Redis stores must validate all `publicCatalogTables` revisions. These
+cover the FAQ's referenced category, defaults, plant relationships and
+health data as well as direct edits. Bump the detail version for incompatible
+formatting or visibility changes, independently of page and list versions.
+Run `pnpm --filter @gredice/storage test:node publishedDirectoryDetails.node.spec.ts`
+with disposable PostgreSQL and local Redis to check the five-query FAQ read,
+zero SQL on the next build, revocation and live fallback. Run
+`pnpm --filter api unit lib/http/directoryEntityRoute.node.spec.ts` to check
+ID validation and the response type guard.
+
 #### On-demand profile data
 
 Only a request for the profile itself can fill its v3 data. A successful

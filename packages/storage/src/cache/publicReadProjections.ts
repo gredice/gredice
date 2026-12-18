@@ -38,7 +38,7 @@ export function publicProfileId(key: string, deps: string) {
     return undefined;
 }
 
-// Reviewed for both the full published list and the ascending-ID page.
+// Reviewed for the full published list, ascending-ID pages and typed details.
 const publishedDirectoryTypes = [
     'plant',
     'plantSort',
@@ -52,6 +52,19 @@ const publishedDirectoryTypes = [
     'occasions',
     'hqLocations',
 ];
+
+const directoryEntityKey =
+    /^directory-entity:v1:\["([A-Za-z]+)",([1-9]\d{0,9})\]$/u;
+const publishedDirectoryEntity = {
+    test(key: string) {
+        const match = directoryEntityKey.exec(key);
+        return (
+            match !== null &&
+            publishedDirectoryTypes.includes(match[1]) &&
+            Number(match[2]) <= 2_147_483_647
+        );
+    },
+};
 
 const directoryPageKey =
     /^directory-page:v1:\["([A-Za-z]+)",([1-9]\d{0,2})(?:,([1-9]\d{0,9}))?\]$/u;
@@ -88,6 +101,7 @@ const sharedProjections = new Map<string, Projection[]>([
         [
             ...publishedDirectoryTypes.map(cacheKeys.entityTypeName),
             publishedDirectoryPage,
+            publishedDirectoryEntity,
             'cjenik:active-packages:v1',
             // SHA-256 of up to 100 sorted, unique, positive int32 sort IDs.
             /^published-plant-sort-visuals:v1:[a-f0-9]{64}$/u,
