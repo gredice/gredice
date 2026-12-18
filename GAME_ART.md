@@ -448,9 +448,16 @@ are in `adventPineDesign` (`packages/game/src/entities/pineAdventLayout.ts`).
   lights. Baubles hang a tier at a time from the bottom. The string lights
   up tier by tier from the bottom. On each tier both start at the front and
   go round to the back.
-- **Facing**: the snow, the lights and the baubles keep their front toward
-  the camera, whichever way the tree and the garden are turned, so the first
-  of Advent are always in view. The crown and the star turn with the block.
+- **Facing**: the snow, the lights, the baubles and the star keep their
+  front toward the camera, whichever way the tree and the garden are turned,
+  so the first of Advent are always in view and the flat star never shows
+  its edge. Only the crown turns with the block.
+- **Leaves under the snow**: a spray stands off its tier by more than the
+  snow is deep. Under a cap each tier's own leaves lie down on the tier
+  (`pineAdventLeaves.ts`), so none sticks out through the snow at any turn
+  of the tree or on a quality tier with fewer, larger sprays. The hem under
+  the snow's edge and the hem of the tier above stay as they are, and so
+  does the whole tree without snow.
 - Draw calls: the snow, the baubles, the bulbs and the halos are one draw
   each, and the wire and the bauble caps share one.
 

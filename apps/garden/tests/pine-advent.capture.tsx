@@ -48,6 +48,48 @@ const shots = [
         days: 24,
         snowCm: 16,
     },
+    // No leaf sticks out through the snow at any turn of the tree.
+    {
+        id: 'close-day-turned-1',
+        light: 'day',
+        layout: 'single',
+        zoom: 300,
+        days: 24,
+        quarter: 1,
+    },
+    {
+        id: 'close-day-turned-2',
+        light: 'day',
+        layout: 'single',
+        zoom: 300,
+        days: 24,
+        quarter: 2,
+    },
+    {
+        id: 'close-day-turned-3',
+        light: 'day',
+        layout: 'single',
+        zoom: 300,
+        days: 24,
+        quarter: 3,
+    },
+    // Lower quality tiers draw the pine with fewer, larger leaf sprays.
+    {
+        id: 'close-day-low',
+        light: 'day',
+        layout: 'single',
+        zoom: 300,
+        days: 24,
+        tier: 'low',
+    },
+    {
+        id: 'close-day-medium',
+        light: 'day',
+        layout: 'single',
+        zoom: 300,
+        days: 24,
+        tier: 'medium',
+    },
     // The first baubles and lights face the camera however the tree and
     // the garden are turned.
     {
@@ -84,6 +126,7 @@ const shots = [
     snowCm?: number;
     quarter?: number;
     view?: number;
+    tier?: 'low' | 'medium';
 }[];
 
 const only = process.env.PINE_SHOTS?.split(',');
@@ -108,6 +151,7 @@ for (const shot of shots) {
                     snowCm={'snowCm' in shot ? shot.snowCm : undefined}
                     quarter={'quarter' in shot ? shot.quarter : undefined}
                     view={'view' in shot ? shot.view : undefined}
+                    tier={'tier' in shot ? shot.tier : undefined}
                     details={mode === 'on'}
                     targetY={shot.layout === 'single' ? 1.75 : 1.2}
                 />,

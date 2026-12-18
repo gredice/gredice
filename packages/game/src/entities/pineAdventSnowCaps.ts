@@ -7,7 +7,7 @@ const lipRings = 4;
 /** The rounded lip turns a little past a quarter, to tuck under itself. */
 const lipTurn = (100 * Math.PI) / 180;
 /** The cap ends this far up the tier above, out of sight under its hem. */
-const tuck = 0.04;
+export const adventSnowCapTuck = 0.04;
 
 /**
  * The Advent tree's snow: one cap for each tier, from under the hem of the
@@ -35,7 +35,7 @@ export function createAdventSnowCapGeometry(
 
     layout.tiers.forEach(({ tier, snowEdge }, tierIndex) => {
         const last = tierIndex === layout.tiers.length - 1;
-        const top = last ? tier.top : tier.top + tuck;
+        const top = last ? tier.top : tier.top + adventSnowCapTuck;
         const first = positions.length / 3;
         const rings = bodyRings + lipRings + 1;
         for (let segment = 0; segment < segments; segment++) {

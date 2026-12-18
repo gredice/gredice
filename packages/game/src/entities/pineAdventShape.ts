@@ -10,6 +10,8 @@ export type AdventPineTier = {
     hem: number;
     /** Where the tier above covers it: that tier's hem, or the tree's tip. */
     top: number;
+    /** Where the tier itself ends, inside the tier above. */
+    tip: number;
     /** How far the tier reaches from the trunk at a height. */
     radius: (y: number) => number;
 };
@@ -58,6 +60,7 @@ const smoothPineTiers: AdventPineTier[] = smoothTiers.map((tier, index) => {
     return {
         hem: tier[1] + 0.05 - 1,
         top: (smoothTiers[index + 1]?.[1] ?? tier[2] - 0.05) + 0.05 - 1,
+        tip: tier[2] - 1,
         radius(y) {
             const height = y + 1;
             let radius = outline[0][0];

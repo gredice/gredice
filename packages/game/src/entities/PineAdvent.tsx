@@ -45,6 +45,7 @@ import {
     layoutAdventPine,
     layoutAdventString,
 } from './pineAdventLayout';
+import { createAdventLeafPress } from './pineAdventLeaves';
 import { getAdventPineTiers } from './pineAdventShape';
 import {
     adventPineScale,
@@ -258,9 +259,10 @@ export function PineAdvent({
         bulbs?.setGlow(bulbGlow.day + (bulbGlow.night - bulbGlow.day) * night);
     }, [halos, bulbs, night]);
 
-    // The snow, baubles and lights keep their front toward the camera,
-    // whichever way the tree and the garden are turned: the first of them
-    // would otherwise hang out of sight at the back.
+    // The snow, baubles, lights and star keep their front toward the
+    // camera, whichever way the tree and the garden are turned: the first
+    // of them would otherwise hang out of sight at the back, and the flat
+    // star would show its edge.
     const dressing = useRef<Group>(null);
     const camera = useThree((state) => state.camera);
     const gameCamera = useGameState((state) => state.gameCamera);
@@ -282,6 +284,14 @@ export function PineAdvent({
         overrideSnow: snowOverride,
     });
     const localSnow = useLocalSnowCoverReached();
+    const capped = weatherSnow || localSnow;
+    // Under the snow caps the leaves lie down, so none sticks out through
+    // one at any turn of the tree. The smooth model has no leaves to press.
+    const leafPress = useMemo(
+        () => (clustered ? createAdventLeafPress(geometry, layout) : null),
+        [clustered, geometry, layout],
+    );
+    useLayoutEffect(() => leafPress?.press(capped), [leafPress, capped]);
 
     return (
         <group position={stack.position.clone().setY(currentStackHeight + 1)}>
@@ -306,11 +316,13 @@ export function PineAdvent({
                         lightCount={openCalendarDays}
                         maxLights={adventDays}
                     />
-                    <PineAdventStar isVisible={showStar} />
                 </group>
             </animated.group>
             <group ref={dressing}>
-                {(weatherSnow || localSnow) && (
+                <group scale={adventPineScale}>
+                    <PineAdventStar isVisible={showStar} />
+                </group>
+                {capped && (
                     <SnowCaps
                         layout={layout}
                         thinTip={showStar}

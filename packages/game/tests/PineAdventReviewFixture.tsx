@@ -81,6 +81,7 @@ export function PineAdventReviewFixture({
     days,
     quarter = 0,
     view = 0,
+    tier = 'high',
     snowCm,
     targetY = 1.6,
     width = 700,
@@ -97,6 +98,8 @@ export function PineAdventReviewFixture({
     quarter?: number;
     /** Quarter turns of the camera round the garden, from its home corner. */
     view?: number;
+    /** The quality tier: lower tiers draw the pine with fewer, larger sprays. */
+    tier?: keyof typeof gameQualityProfiles;
     /** Lying snow outside winter; leave out for the fixed winter cover. */
     snowCm?: number;
     targetY?: number;
@@ -169,7 +172,7 @@ export function PineAdventReviewFixture({
         });
     }, [stacks, light, snowCm]);
     useDisposeGameStateStore(store);
-    const quality = gameQualityProfiles.high;
+    const quality = gameQualityProfiles[tier];
     const weather = useMemo(
         () => ({
             cloudy: 0,

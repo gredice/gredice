@@ -344,10 +344,12 @@ function adventSkirtRadius(
  * The broad evergreen's skirts as the Advent tree's snow, lights and
  * ornaments see them: each from its hem up to the hem of the skirt above
  * (the tip on the last one), with how far its sprays reach at a height.
+ * `tip` is where the skirt itself ends, inside the skirt above.
  */
 export const adventPineSkirts = pineSkirts.map((skirt, index) => ({
     hem: skirt[0],
     top: pineSkirts[index + 1]?.[0] ?? skirt[0] + skirt[3],
+    tip: skirt[0] + skirt[3],
     radius: (y: number) => adventSkirtRadius(skirt, y),
 }));
 
