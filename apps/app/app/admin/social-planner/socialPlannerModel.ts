@@ -8,8 +8,10 @@ import type {
 } from '@gredice/storage/knowledge';
 import type { ChipProps } from '@gredice/ui/Chip';
 import { normalizeAdminNavSearch } from '../../../components/admin/navigation/adminNavModel';
+import { KnownPages } from '../../../src/KnownPages';
 import {
     getSocialProviderDefinition,
+    isPostTypeSupportedByProvider,
     socialPostTypeLabels,
     socialProviderDefinitions,
 } from '../../../src/social/providers/definitions';
@@ -67,9 +69,28 @@ export function plannerSchedule(day: string, now = Date.now()) {
         : '';
 }
 
+function validPostUrl(value: unknown) {
+    return (
+        typeof value === 'string' &&
+        /^https?:\/\//i.test(value) &&
+        URL.canParse(value)
+    );
+}
+
+function validMedia(item: unknown) {
+    return (
+        item !== null &&
+        typeof item === 'object' &&
+        'url' in item &&
+        validPostUrl(item.url) &&
+        (!('type' in item) || item.type === 'image' || item.type === 'video')
+    );
+}
+
 // Deliveries belong to publishing. They have no editable Knowledge document,
 // section or revision, and must never be passed to a board mutation.
 export function plannerPosts(posts: SelectSocialPost[]) {
+    const groups = new Map<string, number>();
     return posts.flatMap((post) => {
         const { status, provider } = post;
         if (
@@ -82,11 +103,13 @@ export function plannerPosts(posts: SelectSocialPost[]) {
         const type = effectivePostType(post);
         const channel =
             getSocialProviderDefinition(provider)?.label ?? provider;
-        const text =
-            post.title?.trim() ||
-            post.body?.trim() ||
-            post.url ||
-            post.providerAccountKey;
+        const title = post.title?.trim() || '';
+        const body = post.body?.trim() || '';
+        const url = post.url?.trim() || '';
+        const content = title || body || url;
+        const text = content || post.providerAccountKey;
+        const groupTitle =
+            type === 'story' ? 'Story bez opisa' : 'Objava bez opisa';
         const fields: KnowledgeFields = {
             plannedDate: timeZoneDayKey(time, 'Europe/Zagreb'),
             channels: [channel],
@@ -99,9 +122,36 @@ export function plannerPosts(posts: SelectSocialPost[]) {
                       ? 'manual'
                       : status,
         };
+        // Compare original content before truncation. Only a numeric identifier
+        // crosses the server boundary, never the matching text or media URLs.
+        let groupId = post.id;
+        const media = post.mediaUrls ?? [];
+        const linkPost =
+            url &&
+            type === 'link' &&
+            isPostTypeSupportedByProvider(provider, type);
+        if (
+            Array.isArray(media) &&
+            media.every(validMedia) &&
+            (!url || validPostUrl(url)) &&
+            (title || body || media.length || linkPost)
+        ) {
+            const key = JSON.stringify([
+                fields.plannedDate,
+                fields.publishingFormat,
+                title,
+                body,
+                url,
+                media,
+            ]);
+            groupId = groups.get(key) ?? post.id;
+            groups.set(key, groupId);
+        }
         return [
             {
                 kind: 'post' as const,
+                groupId,
+                ...(content ? {} : { groupTitle }),
                 id: `post-${post.id}`,
                 postId: post.id,
                 provider,
@@ -114,7 +164,45 @@ export function plannerPosts(posts: SelectSocialPost[]) {
 }
 
 export type PlannerPost = ReturnType<typeof plannerPosts>[number];
-export type PlannerEntry = KnowledgeItem | PlannerPost;
+export type CalendarPost = PlannerPost & { deliveries?: PlannerPost[] };
+export type PlannerEntry = KnowledgeItem | CalendarPost;
+
+export function plannerPostHref(post: PlannerPost) {
+    return `${KnownPages.SocialPublishing}?view=all&post=${post.postId}#${post.id}`;
+}
+
+// Group only visible deliveries, preserving the first matching slot in the
+// filtered calendar. Repeated posts on one provider need separate cards.
+export function calendarEntries(items: PlannerEntry[]) {
+    const entries: PlannerEntry[] = [];
+    const groups = new Map<
+        number,
+        (PlannerPost & { deliveries: PlannerPost[] })[]
+    >();
+    for (const item of items) {
+        if (item.kind !== 'post') {
+            entries.push(item);
+            continue;
+        }
+        const cards = groups.get(item.groupId) ?? [];
+        const match = cards.find(
+            (card) =>
+                !card.deliveries.some(
+                    (post) => post.provider === item.provider,
+                ),
+        );
+        if (match) {
+            match.deliveries.push(item);
+            if (match.groupTitle) match.title = match.groupTitle;
+        } else {
+            const card = { ...item, deliveries: [item] };
+            cards.push(card);
+            groups.set(item.groupId, cards);
+            entries.push(card);
+        }
+    }
+    return entries;
+}
 
 export function plannerStatus(item: PlannerEntry) {
     const statuses =

@@ -12,6 +12,7 @@ import { SocialPlanFormat } from './SocialPlanFormat';
 import { SocialPlannerPostLink } from './SocialPlannerPostLink';
 import { SocialPlanRow } from './SocialPlanRow';
 import {
+    calendarEntries,
     changeMonth,
     type PlannerEntry,
     planChannels,
@@ -70,13 +71,14 @@ export function SocialPlanCalendar({
     const years = new Set([Number(today.slice(0, 4))]);
     for (let y = Math.max(1000, year - 5); y <= Math.min(9999, year + 5); y++)
         years.add(y);
-    const plans: PlannerEntry[] = [];
+    const visible: PlannerEntry[] = [];
     for (const item of items) {
         const date = plannerDate(item.fields.plannedDate);
         if (date < '1000-01-01') continue;
         years.add(Number(date.slice(0, 4)));
-        if (date.startsWith(month)) plans.push(item);
+        if (date.startsWith(month)) visible.push(item);
     }
+    const plans = calendarEntries(visible);
     const byId = new Map(plans.map((item) => [item.id, item]));
     // The shared grid builds local day keys. Parse without an offset so a
     // calendar-only editorial date never shifts when the browser is abroad.
