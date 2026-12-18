@@ -2,6 +2,7 @@
     "$schema": "https://openapi.vercel.sh/vercel.json",
     "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs api",
     "installCommand": "pnpm install --frozen-lockfile",
+    "routes": [{ "src": "^/api/.*(%5[cC]|\\\\).*$", "status": 400 }],
     "schedules": {
         "stripe-reconciliation": {
             "path": "/api/stripe/cron",
