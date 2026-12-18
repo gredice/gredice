@@ -48,7 +48,7 @@ test('hourly content warming admits only bounded, published, confirmed misses', 
             ...Array.from({ length: 5 }, (_, i) => row(i)),
             { ...row(5), state: 'draft', publishedAt: new Date() },
             { ...row(6), isDeleted: true, publishedAt: new Date() },
-            { ...row(7), publishedAt: new Date(Date.now() + 86_400_000) },
+            { ...row(7), publishedAt: new Date(Date.now() + 3_600_000) },
         ]);
     const types = await db
         .insert(entityTypes)
@@ -83,7 +83,7 @@ test('hourly content warming admits only bounded, published, confirmed misses', 
         store.paused = false;
     }
     const fence = publicWriteFence();
-    await fence.before(['cms_pages', 'entities']);
+    await fence.before(['cms_pages', 'entities', 'time_slots']);
     await warm();
     await fence.finish();
     assert.equal(queries.mock.callCount(), 0);
@@ -140,7 +140,8 @@ test('hourly content warming admits only bounded, published, confirmed misses', 
         'hot maintenance and foreground reads',
     );
 
-    t.mock.timers.tick(86_400_001);
+    // Cross the publication time without starting a new UTC calendar day.
+    t.mock.timers.tick(3_600_001);
     await warm();
     assert.equal(queries.mock.callCount(), 0, 'no time-based fallback');
     t.mock.timers.reset();

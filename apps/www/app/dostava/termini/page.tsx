@@ -1,4 +1,5 @@
 import { clientPublic } from '@gredice/client';
+import { deliveryCalendarRange } from '@gredice/js/delivery';
 import { collectCursorPages } from '@gredice/js/paginationClient';
 import { Container } from '@gredice/ui/Container';
 import {
@@ -57,7 +58,6 @@ interface TimeSlot {
     };
 }
 
-const SLOT_RANGE_DAYS = 30;
 const deliveryDateKeyFormatter = new Intl.DateTimeFormat('en-US', {
     day: '2-digit',
     month: '2-digit',
@@ -76,20 +76,7 @@ interface WeekSlots {
     days: DaySlots[];
 }
 
-interface SlotRange {
-    fromDate: Date;
-    toDate: Date;
-    referenceDate: Date;
-}
-
-function createSlotRange(): SlotRange {
-    const referenceDate = new Date();
-    const fromDate = new Date(referenceDate);
-    const toDate = new Date(referenceDate);
-    toDate.setDate(toDate.getDate() + SLOT_RANGE_DAYS);
-
-    return { fromDate, toDate, referenceDate };
-}
+type SlotRange = ReturnType<typeof deliveryCalendarRange>;
 
 async function fetchTimeSlots({
     fromDate,
@@ -251,7 +238,7 @@ function WeekRange({ startAt, endAt }: Pick<WeekSlots, 'startAt' | 'endAt'>) {
 }
 
 async function SlotsDisplay() {
-    const range = createSlotRange();
+    const range = deliveryCalendarRange();
     const slots = await fetchTimeSlots(range);
     const weeks = groupSlotsByWeek(slots, range);
 
@@ -280,7 +267,7 @@ async function SlotsDisplay() {
         );
     }
 
-    const now = range.referenceDate.getTime();
+    const now = range.fromDate.getTime();
 
     return (
         <Stack spacing={5}>
@@ -334,7 +321,7 @@ async function SlotsDisplay() {
                             week.days.map((day) => {
                                 const isToday =
                                     dateKey(day.date) ===
-                                    dateKey(range.referenceDate);
+                                    dateKey(range.fromDate);
 
                                 return (
                                     <div

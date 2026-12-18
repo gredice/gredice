@@ -6,6 +6,13 @@ export interface FormatDeliveryWindowOptions {
 export * from './deliveryAvailability';
 export * from './deliveryZoneMapData';
 
+/** Keep the rolling 30-day window independent of the server's DST changes. */
+export function deliveryCalendarRange(fromDate = new Date()) {
+    const toDate = new Date(fromDate);
+    toDate.setUTCDate(toDate.getUTCDate() + 30);
+    return { fromDate, toDate };
+}
+
 function toDate(value: Date | string): Date {
     if (value instanceof Date) {
         return value;

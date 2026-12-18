@@ -325,6 +325,17 @@ probes per warm read along with Neon CU-hours and Vercel function execution.
 
 ### Public delivery calendar
 
+After hourly cleanup has used PostgreSQL, public content maintenance checks
+one calendar entry for `/dostava/termini`. The page and maintenance use the
+same rolling 30 × 24 hours, covering 31 UTC dates even across daylight saving
+changes. The entry includes scheduled, closed and archived slots for all
+locations and both modes. Its key changes at UTC midnight.
+
+The calendar shares the content warmup's eight-second admission budget and
+60-second lease. Only a confirmed miss with both Redis witnesses current can
+start a slot query. Hits keep their expiry. If warming fails or skips the
+entry, the next request can still load it normally.
+
 Production builds can reuse `delivery-slots:v1` for date ranges of up to
 32 days. The key records the first UTC day, the number of whole days covering
 both endpoints (up to 33), mode, location and requested statuses. Only the
@@ -338,7 +349,7 @@ archive jobs probe for one eligible row before issuing a fenced update with
 the same predicate. This avoids advancing revisions on idle runs. A concurrent
 change after a positive probe can still cause a conservative invalidation.
 
-Run `pnpm --filter @gredice/storage test:node deliveryCalendarCache.node.spec.ts timeSlotAutomation.node.spec.ts publicReadCacheDeployments.node.spec.ts publicReadCache.node.spec.ts`
+Run `pnpm --filter @gredice/storage test:node deliveryCalendarWarmup.node.spec.ts deliveryCalendarCache.node.spec.ts publicContentWarmup.node.spec.ts timeSlotAutomation.node.spec.ts publicReadCacheDeployments.node.spec.ts publicReadCache.node.spec.ts`
 with disposable PostgreSQL and local Redis. Check for zero calendar queries
 on warm reads across production builds and after idle close runs, then a
 refill after a real close or location edit.

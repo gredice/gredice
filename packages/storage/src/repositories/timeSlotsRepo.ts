@@ -1,5 +1,7 @@
 import 'server-only';
+import { deliveryCalendarRange } from '@gredice/js/delivery';
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import type { WarmPublicContent } from '../cache/publicContentWarmup';
 import { publicReadCached } from '../cache/publicReadCache';
 import { bustDeliveryRequestsCache } from '../cache/scheduleCache';
 import { assertTimeSlotClosesBeforeStart } from '../helpers/timeSlotAutomation';
@@ -286,35 +288,18 @@ async function readTimeSlotsPage(
     });
 }
 
+const dayMs = 86_400_000;
+const timeSlotTables = ['time_slots', 'pickup_locations'];
+
 // Calendar pages use rolling millisecond bounds. A bounded UTC-day envelope
 // lets consecutive requests share the same rows while retaining exact cutoffs.
-export async function listTimeSlotsPage(
-    params: GetTimeSlotsParams,
-    page: { limit: number; after?: { id: number; startAt: string } },
-) {
-    const {
-        fromDate,
-        toDate,
-        type,
-        locationId,
-        status = TimeSlotStatuses.SCHEDULED,
-    } = params;
-    const dayMs = 86_400_000;
-    const tables = ['time_slots', 'pickup_locations'];
-    if (
-        !fromDate ||
-        !toDate ||
-        toDate < fromDate ||
-        toDate.getTime() - fromDate.getTime() > 32 * dayMs ||
-        (locationId !== undefined &&
-            (!Number.isSafeInteger(locationId) || locationId <= 0))
-    ) {
-        return publicReadCached(
-            `delivery-slots-page:${JSON.stringify([params, page])}`,
-            () => readTimeSlotsPage(params, page),
-            tables,
-        );
-    }
+function timeSlotEnvelope({
+    fromDate,
+    toDate,
+    type,
+    locationId,
+    status = TimeSlotStatuses.SCHEDULED,
+}: GetTimeSlotsParams & { fromDate: Date; toDate: Date }) {
     const startDay = Math.floor(fromDate.getTime() / dayMs);
     const endDay = Math.floor(toDate.getTime() / dayMs) + 1;
     const statuses = Array.isArray(status) ? [...status] : [status];
@@ -332,11 +317,49 @@ export async function listTimeSlotsPage(
         locationId,
         statuses,
     ]);
-    const rows = await publicReadCached(
-        `delivery-slots:v1:${key}`,
-        () => readTimeSlotsPage(envelope, {}),
-        tables,
-    );
+    return {
+        key: `delivery-slots:v1:${key}`,
+        read: () => readTimeSlotsPage(envelope, {}),
+    };
+}
+
+export async function warmDeliveryCalendar(warm: WarmPublicContent) {
+    const { key, read } = timeSlotEnvelope({
+        ...deliveryCalendarRange(),
+        status: [
+            TimeSlotStatuses.SCHEDULED,
+            TimeSlotStatuses.CLOSED,
+            TimeSlotStatuses.ARCHIVED,
+        ],
+    });
+    try {
+        await warm(key, read, timeSlotTables);
+    } catch {
+        console.warn('Failed to warm the public delivery calendar');
+    }
+}
+
+export async function listTimeSlotsPage(
+    params: GetTimeSlotsParams,
+    page: { limit: number; after?: { id: number; startAt: string } },
+) {
+    const { fromDate, toDate, locationId } = params;
+    if (
+        !fromDate ||
+        !toDate ||
+        toDate < fromDate ||
+        toDate.getTime() - fromDate.getTime() > 32 * dayMs ||
+        (locationId !== undefined &&
+            (!Number.isSafeInteger(locationId) || locationId <= 0))
+    ) {
+        return publicReadCached(
+            `delivery-slots-page:${JSON.stringify([params, page])}`,
+            () => readTimeSlotsPage(params, page),
+            timeSlotTables,
+        );
+    }
+    const { key, read } = timeSlotEnvelope({ ...params, fromDate, toDate });
+    const rows = await publicReadCached(key, read, timeSlotTables);
     const micros = (date: Date) => date.toISOString().replace('Z', '000Z');
     const from = micros(fromDate);
     const to = micros(toDate);
