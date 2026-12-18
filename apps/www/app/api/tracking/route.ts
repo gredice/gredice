@@ -105,7 +105,8 @@ export async function POST(request: Request) {
         );
         if (!properties) return new Response(null, { status: 400 });
         after(async () => {
-            (await getPostHogClient()).capture({
+            const posthog = await getPostHogClient();
+            await posthog.captureImmediate({
                 distinctId: crypto.randomUUID(),
                 event: 'content_cta_clicked',
                 properties: {

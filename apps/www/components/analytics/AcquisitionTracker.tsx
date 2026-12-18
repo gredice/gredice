@@ -51,6 +51,7 @@ export function AcquisitionTracker() {
             }, 0);
             void fetch('/api/tracking', {
                 method: 'POST',
+                credentials: 'omit',
                 headers: { 'Content-Type': 'application/json' },
                 referrerPolicy: 'origin',
                 body: JSON.stringify({
