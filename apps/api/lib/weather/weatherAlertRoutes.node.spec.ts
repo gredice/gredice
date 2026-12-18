@@ -32,7 +32,7 @@ test('weather routes serve no-store during an alert outage and revalidate before
                 return {
                     latitude: 45.9,
                     longitude: 16.84,
-                    snowAccumulation: 0,
+                    snowAccumulation: 1.5,
                 };
             },
             grediceCached: async (key: string, load: () => Promise<unknown>) =>
@@ -109,7 +109,12 @@ test('weather routes serve no-store during an alert outage and revalidate before
         ['/now', 'alerts'],
     ]) {
         const recovered = await weatherRoutes.request(path);
-        assert.equal((await recovered.json())[field].length, 1);
+        const body = await recovered.json();
+        assert.equal(body[field].length, 1);
+        for (const key of ['farm', 'farmId', 'latitude', 'longitude']) {
+            assert.ok(!(key in body));
+        }
+        assert.equal(body.snowAccumulation, path === '/now' ? 1.5 : undefined);
         assert.equal(
             recovered.headers.get('Cache-Control'),
             'public, max-age=0, s-maxage=0, must-revalidate',

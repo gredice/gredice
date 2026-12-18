@@ -76,6 +76,7 @@ const publishedDirectoryPage = {
 // See docs/infrastructure-cost-verification.md for review and rollback rules.
 type Projection = string | { test(key: string): boolean };
 const sharedProjections = new Map<string, Projection[]>([
+    [publicReadDependencies(['farms']), ['weather:farms:v1']],
     [
         publicReadDependencies(['time_slots', 'pickup_locations']),
         [
