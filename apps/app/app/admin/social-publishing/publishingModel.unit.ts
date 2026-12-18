@@ -224,7 +224,7 @@ test('planner groups matching deliveries by Zagreb day and format without leakin
             ]),
         ).length;
     assert.equal(count({ postType: 'story' }, { postType: 'story' }), 1);
-    assert.equal(count({ body: ' ' }, { body: null }), 2);
+    assert.equal(count({ body: ' ' }, { body: null }), 1);
     assert.equal(
         count({ title: 'Berba', body: 'A' }, { title: 'Berba', body: 'B' }),
         2,
@@ -239,6 +239,75 @@ test('planner groups matching deliveries by Zagreb day and format without leakin
     ] satisfies Partial<SelectSocialPost>[]) {
         assert.equal(count({}, change), 2);
     }
+});
+
+test('captionless Stories and feeds require the same valid ordered media or supported link', () => {
+    const photo = { url: 'https://example.com/private.jpg', type: 'image' };
+    const video = { url: 'https://example.com/private.mp4', type: 'video' };
+    const story: SelectSocialPost = {
+        ...queued,
+        provider: 'facebook',
+        postType: 'story',
+        body: null,
+        mediaUrls: [photo],
+    };
+    const pair = (
+        first: Partial<SelectSocialPost>,
+        second: Partial<SelectSocialPost> = {},
+    ) =>
+        plannerPosts([
+            { ...story, ...first },
+            {
+                ...story,
+                ...first,
+                id: 2,
+                provider: 'instagram',
+                providerAccountKey: 'second',
+                ...second,
+            },
+        ]);
+    const stories = pair({});
+    const grouped = calendarEntries(stories);
+    assert.equal(grouped.length, 1);
+    assert.equal(grouped[0].title, 'Story bez opisa');
+    assert.ok(!JSON.stringify(grouped).includes('private'));
+    assert.equal(calendarEntries(stories.slice(1))[0].title, 'second');
+    assert.equal(calendarEntries(pair({}, { mediaUrls: [video] })).length, 2);
+    for (const mediaUrls of [
+        null,
+        [],
+        {},
+        [null],
+        [{ url: ' ' }],
+        [{ url: 'invalid' }],
+        [photo, {}],
+    ]) {
+        assert.equal(calendarEntries(pair({ mediaUrls })).length, 2);
+    }
+    const feed: Partial<SelectSocialPost> = {
+        postType: 'carousel',
+        mediaUrls: [photo, video],
+    };
+    assert.equal(calendarEntries(pair(feed))[0].title, 'Objava bez opisa');
+    assert.equal(
+        calendarEntries(pair(feed, { mediaUrls: [video, photo] })).length,
+        2,
+    );
+    const link: Partial<SelectSocialPost> = {
+        postType: 'link',
+        url: 'https://example.com',
+        mediaUrls: [],
+    };
+    assert.equal(
+        calendarEntries(pair(link, { provider: 'linkedin' })).length,
+        1,
+    );
+    assert.equal(calendarEntries(pair(link)).length, 2);
+    assert.equal(
+        calendarEntries(pair({ ...link, url: ' ' }, { provider: 'linkedin' }))
+            .length,
+        2,
+    );
 });
 
 test('sent mixes submitted and published by actual delivery time, keeping failures separate', () => {

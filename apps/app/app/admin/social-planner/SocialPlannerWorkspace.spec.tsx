@@ -871,6 +871,14 @@ test('cross-platform calendar cards keep each delivery accessible after filterin
                     post(17, 'instagram', 'Instagram', '19:41'),
                     post(18, 'tiktok', 'TikTok', '19:43'),
                     post(19, 'threads', 'Threads', '20:36', 'manual'),
+                    post(20, 'linkedin', 'LinkedIn', '21:00', 'manual'),
+                    post(
+                        21,
+                        'google_business',
+                        'Google Business',
+                        '21:10',
+                        'manual',
+                    ),
                 ],
                 async publishAction() {
                     throw new Error('Unexpected publication');
@@ -883,11 +891,21 @@ test('cross-platform calendar cards keep each delivery accessible after filterin
     for (const width of [1280, 720, 320]) {
         await page.setViewportSize({ width, height: 800 });
         await expect(group.getByText(title, { exact: true })).toBeVisible();
-        await expect(group.getByRole('link')).toHaveCount(3);
+        await expect(group.getByRole('link')).toHaveCount(5);
         await expect(group.getByRole('button')).toHaveCount(0);
-        const link = group.getByRole('link', {
-            name: /Threads.*20:36.*Provjeri na platformi.*Objava.*Jutarnja berba/,
-        });
+        const links = group.getByRole('link');
+        for (const [index, name] of [
+            'Instagram 19:41 Objavljeno',
+            'TikTok 19:43 Objavljeno',
+            'Threads 20:36 Provjeri na platformi',
+            'LinkedIn 21:00 Provjeri na platformi',
+            'Google Business 21:10 Provjeri na platformi',
+        ].entries()) {
+            await expect(links.nth(index)).toHaveAccessibleName(
+                `${name} – Objava · ${title}`,
+            );
+        }
+        const link = group.getByRole('link', { name: /^Threads / });
         await expect(link).toHaveAttribute(
             'href',
             '/admin/social-publishing?view=all&post=19#post-19',
@@ -903,9 +921,12 @@ test('cross-platform calendar cards keep each delivery accessible after filterin
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Objavljeno' }).click();
     await expect(group.getByRole('link')).toHaveCount(2);
-    await expect(group.getByText('Objavljeno')).toHaveCount(1);
+    await expect(group.getByText('Objavljeno', { exact: true })).toHaveCount(1);
     await expect(
-        group.getByRole('link', { name: /Instagram.*19:41.*Objavljeno/ }),
+        group.getByRole('link', {
+            name: 'Instagram 19:41 – Objavljeno – Objava · Jutarnja berba',
+            exact: true,
+        }),
     ).toHaveAttribute(
         'href',
         '/admin/social-publishing?view=all&post=17#post-17',

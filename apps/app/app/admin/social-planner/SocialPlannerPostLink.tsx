@@ -24,6 +24,7 @@ export function SocialPlannerPostLink({
     if (post.deliveries && post.deliveries.length > 1) {
         return (
             <SocialPlannerPostGroup
+                title={post.title}
                 deliveries={post.deliveries}
                 calendar={calendar}
             />

@@ -13,13 +13,15 @@ import {
 } from './socialPlannerModel';
 
 export function SocialPlannerPostGroup({
+    title,
     deliveries,
     calendar,
 }: {
+    title: string;
     deliveries: PlannerPost[];
     calendar?: boolean;
 }) {
-    const { title, fields } = deliveries[0];
+    const { fields } = deliveries[0];
     const format = planFormat(fields);
     const shared = deliveries.every(
         (post) => post.fields.status === fields.status,
@@ -71,8 +73,7 @@ export function SocialPlannerPostGroup({
                         prefetch={false}
                         draggable={false}
                         title={label}
-                        aria-label={label}
-                        className="flex min-h-6 flex-wrap items-center gap-1 rounded tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:min-h-11"
+                        className="relative flex min-h-6 flex-wrap items-center gap-1 rounded tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:min-h-11"
                     >
                         <span className="flex min-w-0 flex-auto items-center gap-1">
                             <PublishingProviderIcon
@@ -83,7 +84,7 @@ export function SocialPlannerPostGroup({
                                 className={cx(
                                     'truncate',
                                     calendar &&
-                                        'hidden @[60rem]/calendar:inline',
+                                        'sr-only @[60rem]/calendar:not-sr-only',
                                 )}
                             >
                                 {channel}
@@ -100,6 +101,10 @@ export function SocialPlannerPostGroup({
                                 {status.label}
                             </Chip>
                         )}
+                        <span className="sr-only">
+                            {shared && `– ${shared.label} `}–{' '}
+                            {publishingFormatLabels[format]} · {title}
+                        </span>
                     </Link>
                 );
             })}

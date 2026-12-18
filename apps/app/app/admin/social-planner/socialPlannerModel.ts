@@ -11,6 +11,7 @@ import { normalizeAdminNavSearch } from '../../../components/admin/navigation/ad
 import { KnownPages } from '../../../src/KnownPages';
 import {
     getSocialProviderDefinition,
+    isPostTypeSupportedByProvider,
     socialPostTypeLabels,
     socialProviderDefinitions,
 } from '../../../src/social/providers/definitions';
@@ -68,6 +69,24 @@ export function plannerSchedule(day: string, now = Date.now()) {
         : '';
 }
 
+function validPostUrl(value: unknown) {
+    return (
+        typeof value === 'string' &&
+        /^https?:\/\//i.test(value) &&
+        URL.canParse(value)
+    );
+}
+
+function validMedia(item: unknown) {
+    return (
+        item !== null &&
+        typeof item === 'object' &&
+        'url' in item &&
+        validPostUrl(item.url) &&
+        (!('type' in item) || item.type === 'image' || item.type === 'video')
+    );
+}
+
 // Deliveries belong to publishing. They have no editable Knowledge document,
 // section or revision, and must never be passed to a board mutation.
 export function plannerPosts(posts: SelectSocialPost[]) {
@@ -86,7 +105,11 @@ export function plannerPosts(posts: SelectSocialPost[]) {
             getSocialProviderDefinition(provider)?.label ?? provider;
         const title = post.title?.trim() || '';
         const body = post.body?.trim() || '';
-        const text = title || body || post.url || post.providerAccountKey;
+        const url = post.url?.trim() || '';
+        const content = title || body || url;
+        const text = content || post.providerAccountKey;
+        const groupTitle =
+            type === 'story' ? 'Story bez opisa' : 'Objava bez opisa';
         const fields: KnowledgeFields = {
             plannedDate: timeZoneDayKey(time, 'Europe/Zagreb'),
             channels: [channel],
@@ -102,14 +125,24 @@ export function plannerPosts(posts: SelectSocialPost[]) {
         // Compare original content before truncation. Only a numeric identifier
         // crosses the server boundary, never the matching text or media URLs.
         let groupId = post.id;
-        if (title || body) {
+        const media = post.mediaUrls ?? [];
+        const linkPost =
+            url &&
+            type === 'link' &&
+            isPostTypeSupportedByProvider(provider, type);
+        if (
+            Array.isArray(media) &&
+            media.every(validMedia) &&
+            (!url || validPostUrl(url)) &&
+            (title || body || media.length || linkPost)
+        ) {
             const key = JSON.stringify([
                 fields.plannedDate,
                 fields.publishingFormat,
                 title,
                 body,
-                post.url,
-                post.mediaUrls ?? [],
+                url,
+                media,
             ]);
             groupId = groups.get(key) ?? post.id;
             groups.set(key, groupId);
@@ -118,6 +151,7 @@ export function plannerPosts(posts: SelectSocialPost[]) {
             {
                 kind: 'post' as const,
                 groupId,
+                ...(content ? {} : { groupTitle }),
                 id: `post-${post.id}`,
                 postId: post.id,
                 provider,
@@ -141,7 +175,10 @@ export function plannerPostHref(post: PlannerPost) {
 // filtered calendar. Repeated posts on one provider need separate cards.
 export function calendarEntries(items: PlannerEntry[]) {
     const entries: PlannerEntry[] = [];
-    const groups = new Map<number, PlannerPost[][]>();
+    const groups = new Map<
+        number,
+        (PlannerPost & { deliveries: PlannerPost[] })[]
+    >();
     for (const item of items) {
         if (item.kind !== 'post') {
             entries.push(item);
@@ -149,15 +186,19 @@ export function calendarEntries(items: PlannerEntry[]) {
         }
         const cards = groups.get(item.groupId) ?? [];
         const match = cards.find(
-            (card) => !card.some((post) => post.provider === item.provider),
+            (card) =>
+                !card.deliveries.some(
+                    (post) => post.provider === item.provider,
+                ),
         );
         if (match) {
-            match.push(item);
+            match.deliveries.push(item);
+            if (match.groupTitle) match.title = match.groupTitle;
         } else {
-            const deliveries = [item];
-            cards.push(deliveries);
+            const card = { ...item, deliveries: [item] };
+            cards.push(card);
             groups.set(item.groupId, cards);
-            entries.push({ ...item, deliveries });
+            entries.push(card);
         }
     }
     return entries;
