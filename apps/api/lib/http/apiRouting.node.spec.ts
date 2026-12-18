@@ -1,23 +1,29 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GET as unmatched } from '../../app/api/[...unmatched]/route';
 import config from '../../vercel.json' with { type: 'json' };
 
-function routingStatus(pathname: string) {
-    return config.routes.find(({ src }) => new RegExp(src).test(pathname))
-        ?.status;
+function matchingRoute(pathname: string) {
+    return config.routes.find(({ src }) => new RegExp(src).test(pathname));
 }
 
 test('rejects backslashes in API paths before the Vercel Next launcher', () => {
     for (const pathname of [
         '/api/feedback%5C',
         '/api/feedback%5c',
+        '/api/feedback%5C/',
         '/api/feedback\\',
         '/api/feedback/%5Cextra',
         '/api/other%5C/path',
     ]) {
-        assert.equal(routingStatus(pathname), 400, pathname);
+        const route = matchingRoute(pathname);
+        assert.equal(route?.status, 400, pathname);
+        // A status alone still lets Vercel look up the original function.
+        assert.equal(route?.dest, '/bad-request.txt', pathname);
     }
+    const body = new URL('../../public/bad-request.txt', import.meta.url);
+    assert.equal(readFileSync(body, 'utf8').trim(), 'Bad Request');
 });
 
 test('leaves feedback and ordinary unknown paths to Next', async () => {
@@ -29,7 +35,7 @@ test('leaves feedback and ordinary unknown paths to Next', async () => {
         '/docs/feedback%5C',
         '/api/unknown',
     ]) {
-        assert.equal(routingStatus(pathname), undefined, pathname);
+        assert.equal(matchingRoute(pathname), undefined, pathname);
     }
 
     const response = unmatched(
