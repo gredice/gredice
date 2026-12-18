@@ -4,7 +4,7 @@
 
 ## Bios and website links
 
-Use this 149-character Croatian bio on the six profiles below. Keep the line break after the tagline and add [https://www.gredice.com](https://www.gredice.com) as a separate website link.
+Use this 149-character Croatian bio on the profiles below. Keep the line break after the tagline and add [https://www.gredice.com](https://www.gredice.com) as a separate website link.
 
 ```text
 Klikneš, mi sadimo - ti uživaš
@@ -17,6 +17,7 @@ Par klikova i tvoje gredice su spremne! Odaberi povrće, mi ga posadimo, a ti ub
 | [Facebook Page](https://www.facebook.com/profile.php?id=61572108740169) | **Edit profile → Predstavljanje** on Facebook allows 255 characters. Meta Business Suite limits the bio to 101. | Use **Edit Website** in Meta Business Suite and keep the homepage public. |
 | [X @gredicecom](https://x.com/gredicecom) | **Edit profile → Bio** | Put the homepage in **Website**. |
 | [Threads @gredice_com](https://www.threads.com/@gredice_com) | **Bio** | In **Edit profile → Links**, keep **Gredice** first ([www.gredice.com](https://www.gredice.com/)) and **Tvoj vrt** second ([vrt.gredice.com](https://vrt.gredice.com/)). |
+| [LinkedIn company page](https://www.linkedin.com/company/gredice/) | In **Edit page → Page info**, use the first line as the **Tagline**. Paste both lines into **Details → Overview**. | Set **Details → Website URL** to the homepage. Check the [About page](https://www.linkedin.com/company/gredice/about/) in member view. |
 | [Reddit profile u/Gredice](https://www.reddit.com/user/Gredice/) | **Settings → Profile → About description** | Keep the homepage under **Social links** alongside Instagram and Facebook. |
 | [Reddit community r/gredice](https://www.reddit.com/r/gredice/) | **Community description** in the sidebar | Under **Community Bookmarks → Gredice**, **Web stranica** opens the homepage and **Moj vrt** opens [the garden](https://vrt.gredice.com/). |
 
@@ -24,15 +25,10 @@ Par klikova i tvoje gredice su spremne! Odaberi povrće, mi ga posadimo, a ti ub
 
 | Profile | Published text | Website |
 | --- | --- | --- |
-| [TikTok @gredice_com](https://www.tiktok.com/@gredice_com) | Uzgoji svoje povrće i bez dvorišta. 🌱 Pravi vrt vodiš na gredice.com | The domain appears as plain text in the bio. No separate website link was visible. |
-| [LinkedIn company page](https://www.linkedin.com/company/gredice/) | **Tagline** — Vrt po tvom Dobiješ povrće iz svojih gredica - nit oro, nit kopo! | [www.gredice.com](https://www.gredice.com) under **About → Website** |
+| [TikTok @gredice_com](https://www.tiktok.com/@gredice_com) | Uzgoji svoje povrće i bez dvorišta. 🌱 Pravi vrt vodiš na gredice.com | The public bio shows the domain as plain text. If TikTok offers a **Website** field, use [https://www.gredice.com](https://www.gredice.com) and verify the link on the public profile. |
 | [Google Business Profile](https://maps.app.goo.gl/hJbidDQzhHWGCZwS6) | Google Maps showed no separate business description. | [www.gredice.com](https://www.gredice.com) |
 | [GitHub organization](https://github.com/gredice) | The organization description is empty. | [www.gredice.com](https://www.gredice.com) |
 | [WhatsApp community](https://gredice.link/wa) | The public invitation shows **Gredice Zajednica**. | No website was visible on the invitation. |
-
-LinkedIn also uses this **Overview** on its [About page](https://www.linkedin.com/company/gredice/about/).
-
-> Zasadi, održavaj i uberi. Pomoći ćemo ti u svakom koraku i na kraju ti dostaviti svježe povrće iz tvojih gredica.
 
 These profiles were checked on 18 December 2026. After editing a profile, reload its public view, check the full bio and open each link. Update this guide with the verified wording and destinations.
 
