@@ -33,5 +33,47 @@ Idle or retired instances can leave unreported counts. The log timestamp
 marks the flush, and a summary can span requests. These samples cannot
 establish wakeups, compute hours or savings.
 
-Run `pnpm --filter @gredice/storage test:node publicReadDiagnostics.node.spec.ts`
+## On-demand profile misses
+
+`profile.cold` and `profile.stale` include a `signals` breakdown. Each lookup
+contributes to one signal and to its parent row. For example, two
+`completedQueries` under `profile.cold.signals["shared.oneDayCurrent"]`
+already count toward `profile.cold.completedQueries`. Sum one level at a time.
+Fallbacks, hits and the separate contribution label batch keep their original
+counters.
+
+The prefix describes how the [cache](../packages/storage/src/cache/publicReadCache.ts)
+actually selected the payload key. `shared` covers reviewed production keys
+across builds, including the current v3 profile. `deployment` includes the
+deployment ID or commit in the key. `instance` uses a module-local identity
+when build metadata is missing and the key cannot be shared. A scoped miss
+alone cannot prove that a different deployment had a usable copy.
+
+| Signal | Evidence and limits |
+| --- | --- |
+| `oneDayCurrent` | On a cold shared seven-day lookup, the previous one-day key has a data field and matches both current revisions. This is evidence of the TTL key transition. The old data is never fetched, decoded, served or renewed. |
+| `firstSeen` | A cold lookup was this module's first observation of this payload fingerprint among hits and misses. Earlier reads on other instances, eviction, and expiry before observation are indistinguishable. |
+| `ttlElapsed` | The key was cold after a locally observed deadline. Redis may also have evicted, replaced or deleted it in the meantime. |
+| `primaryChanged` | The stored primary revision differed. The probe stops there, so the secondary revision may also have changed. |
+| `witnessChanged` | The primary revision matched and the stored secondary revision differed. Either revision mismatch invalidates the payload. It cannot identify a particular write. |
+| `unknown` | No stronger signal, e.g. early disappearance, a repeat after no fill, history at capacity or missing witness metadata on a stale entry. |
+
+The one-day comparison takes precedence over local history. Once that key
+is gone, its past existence cannot be reconstructed. A missing payload
+alone never establishes a first-ever request, expiry or invalidation.
+
+Each production module keeps at most 512 SHA-256 fingerprints of complete
+profile payload keys with optional deadlines in memory. New fingerprints
+beyond that limit get no local history. Restarts clear the history. A
+successful fill acknowledgement starts a deadline from the fixed TTL.
+A hit uses the remaining Redis `PTTL` at the probe. Both estimates use the
+local response time and can drift with network latency, concurrent reads
+and clock changes. A miss consumes its previous deadline, even when the
+loader fails or returns no data.
+
+Metadata checks run inside the existing primary probe. Both witnesses still
+gate hits. Diagnostics add no SQL, Redis round trips, stored Redis fields or
+scheduled work. Logs omit fingerprints, keys, IDs, revisions and TTL values.
+
+Run `pnpm --filter @gredice/storage test:node publicReadDiagnostics.node.spec.ts publicProfileDiagnostics.node.spec.ts`
 with a disposable test database and local Redis binaries.
