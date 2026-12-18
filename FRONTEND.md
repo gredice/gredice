@@ -121,8 +121,13 @@ compatibility, and dependency-audit decisions.
   the width available beside the admin navigation.
 - Integration settings use a collapsible Google Calendar form and
   `SocialIntegrationsOverview`. Group existing accounts by provider and show
-  status per account. Keep the platform catalog in Settings. Social publishing
-  shows connected channels, a queue and post history. Filter by provider,
+  status per account. Keep the platform catalog in Settings.
+- **Planer objava** is one admin workspace with route links for **Kalendar**,
+  **Red objava** and **Povijest** and one **Nova objava** action. Calendar
+  includes the list and board modes. Keep both admin URLs, including existing
+  links to deliveries and imported plan handoffs. Section-specific and embedded
+  planners only load editorial data. History excludes pending deliveries by
+  default. The all-status filter includes the queue. Filter by provider,
   account key and feed or Story placement before paging. Processing the
   queue applies to every channel and placement. Estimate Story expiry from
   confirmed publication time only.

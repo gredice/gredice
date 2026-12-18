@@ -16,6 +16,7 @@ import {
 import {
     type PublishingAccount,
     publishingAccount,
+    publishingCounts,
     publishingFeed,
     publishingHref,
 } from './publishingModel';
@@ -115,6 +116,51 @@ test('queue includes older posts and shows upcoming times in order before pagina
     assert.equal(linked.page, 2);
     assert.ok(linked.posts.some((post) => post.id === 2));
     assert.equal(plannerPosts(posts).length, 23);
+});
+
+test('history excludes pending deliveries before paging and keeps failed and canceled attempts', () => {
+    const posts: SelectSocialPost[] = [
+        queued,
+        { ...queued, id: 2, status: 'scheduled', scheduledAt: later },
+        { ...queued, id: 3, status: 'created' },
+        { ...queued, id: 4, status: 'submitting' },
+        { ...queued, id: 5, status: 'submitted', submittedAt: later },
+        { ...queued, id: 6, status: 'canceled' },
+        ...Array.from({ length: 19 }, (_, index) => ({
+            ...queued,
+            id: index + 7,
+            status: 'failed' as const,
+        })),
+    ];
+    const history = publishingFeed([account], posts, { view: 'history' });
+    assert.deepEqual(history.counts, publishingCounts(posts));
+    assert.deepEqual(history.counts, {
+        queue: 4,
+        failed: 19,
+        sent: 1,
+        history: 21,
+        all: 25,
+    });
+    assert.equal(history.pages, 2);
+    assert.equal(history.posts[0].id, 5);
+    assert.equal(
+        history.posts.filter((post) => post.status === 'failed').length,
+        19,
+    );
+    const page = publishingFeed([account], posts, {
+        view: 'history',
+        page: '2',
+    });
+    assert.deepEqual(
+        page.posts.map(({ id }) => id),
+        [6],
+    );
+    assert.deepEqual(
+        publishingFeed([account], posts, { view: 'queue' }).posts.map(
+            ({ id }) => id,
+        ),
+        [1, 3, 4, 2],
+    );
 });
 
 test('planner shows actual Zagreb delivery dates, including submissions without a permalink', () => {
@@ -360,7 +406,7 @@ test('kind filters run before status counts and pagination and survive navigatio
     );
     assert.deepEqual(
         feed.tabs.map(({ count }) => count),
-        [21, 0, 1, 22],
+        [21, 1, 0, 1, 22],
     );
     assert.equal(
         feed.tabs.find(({ key }) => key === 'failed')?.href,

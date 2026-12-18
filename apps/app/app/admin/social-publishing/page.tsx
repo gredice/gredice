@@ -1,4 +1,3 @@
-import { listSocialAccounts, listSocialPosts } from '@gredice/storage';
 import { auth } from '../../../lib/auth/auth';
 import {
     changeSocialPostScheduleAction,
@@ -7,11 +6,8 @@ import {
 } from '../../(actions)/socialPublishActions';
 import { getKnowledgeDetail } from '../knowledge/data';
 import { planHandoff } from '../social-planner/socialPlannerModel';
-import {
-    type PublishingQuery,
-    publishingAccount,
-    publishingFeed,
-} from './publishingModel';
+import { loadSocialPublishing } from './loadSocialPublishing';
+import { type PublishingQuery, publishingFeed } from './publishingModel';
 import { SocialPublishingWorkspace } from './SocialPublishingWorkspace';
 
 type HandoffQuery = {
@@ -39,14 +35,11 @@ export default async function SocialPublishingPage({
     searchParams: Promise<HandoffQuery & PublishingQuery>;
 }) {
     await auth(['admin']);
-    const [accounts, posts, params] = await Promise.all([
-        listSocialAccounts(),
-        listSocialPosts(),
-        searchParams,
+    const params = await searchParams;
+    const [{ accounts, posts }, handoff] = await Promise.all([
+        loadSocialPublishing(),
+        loadHandoff(params),
     ]);
-    const handoff = await loadHandoff(params);
-
-    const channels = accounts.map(publishingAccount);
     return (
         <SocialPublishingWorkspace
             key={
@@ -58,8 +51,8 @@ export default async function SocialPublishingPage({
                       ])
                     : 'empty'
             }
-            accounts={channels}
-            feed={publishingFeed(channels, posts, params)}
+            accounts={accounts}
+            feed={publishingFeed(accounts, posts, params)}
             handoff={handoff}
             invalidPlan={params.plan !== undefined && !handoff}
             publishAction={publishSocialPostAction}

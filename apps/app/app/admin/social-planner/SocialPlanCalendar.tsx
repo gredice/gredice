@@ -114,7 +114,7 @@ export function SocialPlanCalendar({
             className="@container/calendar space-y-3"
         >
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 @max-lg/calendar:w-full">
                     <div className="flex min-w-0 items-center gap-1">
                         <IconButton
                             title="Prethodni mjesec"
@@ -176,7 +176,7 @@ export function SocialPlanCalendar({
                         Danas
                     </Button>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 @max-lg/calendar:w-full">
                     <span
                         className="text-xs text-muted-foreground"
                         aria-live="polite"
@@ -191,7 +191,11 @@ export function SocialPlanCalendar({
                         aria-expanded={monthGrid}
                         onClick={() => setMonthGrid(!monthGrid)}
                     >
-                        {monthGrid ? 'Dnevni red' : 'Kalendar'}
+                        {monthGrid
+                            ? 'Dnevni red'
+                            : onSchedule
+                              ? 'Prikaži mjesec'
+                              : 'Kalendar'}
                     </Button>
                 </div>
             </div>

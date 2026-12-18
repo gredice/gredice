@@ -230,8 +230,8 @@ const DASHBOARD_BUILTIN_QUICK_ACTIONS = [
     },
     {
         key: 'social-publishing',
-        label: 'Društvene objave',
-        href: KnownPages.SocialPublishing,
+        label: 'Planer objava',
+        href: KnownPages.SocialPlanner,
     },
 ] as const satisfies readonly DashboardBuiltinQuickAction[];
 

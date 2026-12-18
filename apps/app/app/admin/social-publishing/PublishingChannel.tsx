@@ -49,14 +49,14 @@ export function PublishingChannel({
                     disabled={!accounts.length}
                 >
                     {account ? (
-                        <PublishingAvatar provider={account.provider} />
+                        <PublishingAvatar provider={account.provider} compact />
                     ) : (
-                        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
-                            <Layers className="size-6" aria-hidden />
+                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+                            <Layers className="size-5" aria-hidden />
                         </span>
                     )}
                     <span className="min-w-0">
-                        <span className="flex items-center gap-1.5 text-xl font-semibold">
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
                             <span className="truncate">
                                 {account?.label ?? 'Svi kanali'}
                             </span>
@@ -67,12 +67,12 @@ export function PublishingChannel({
                                 />
                             )}
                         </span>
-                        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span className="flex items-center gap-2 text-xs text-muted-foreground">
                             <span className="truncate">
                                 {account
                                     ? channelName(account)
                                     : accounts.length
-                                      ? `Povezani računi · ${accounts.length}`
+                                      ? `Računi · ${accounts.length}`
                                       : 'Nema povezanih računa'}
                             </span>
                             {status && (

@@ -12,9 +12,13 @@ const quickActions = getDefaultDashboardQuickActions(
     buildDashboardQuickActionOptions([]),
 );
 
-export function DesktopAdminNavHarness() {
+export function DesktopAdminNavHarness({
+    pathname = '/admin',
+}: {
+    pathname?: string;
+} = {}) {
     return (
-        <PathnameContext.Provider value="/admin">
+        <PathnameContext.Provider value={pathname}>
             <NavContext.Provider
                 value={{
                     categorizedTypes: [],

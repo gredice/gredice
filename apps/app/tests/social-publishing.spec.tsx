@@ -21,8 +21,11 @@ test('shows only connected channels, queue dates and links to filtered history',
         page.getByRole('link', { name: /Red objava 2/ }),
     ).toHaveAttribute('aria-current', 'page');
     await expect(
-        page.getByRole('link', { name: /Neuspjelo 1/ }),
-    ).toHaveAttribute('href', '/admin/social-publishing?account=1&view=failed');
+        page.getByRole('link', { name: /Povijest.*Neuspjelo 1/ }),
+    ).toHaveAttribute(
+        'href',
+        '/admin/social-publishing?account=1&view=history',
+    );
     await expect(page.getByText('13:30')).toBeVisible();
     await expect(
         page.getByRole('link', { name: 'Otvori video' }),
@@ -58,8 +61,10 @@ test('schedules for the connected account with the browser time zone and keeps m
     await page.setViewportSize({ width: 390, height: 844 });
     await mount(<SocialPublishingStory />);
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Zakaži objavu' }).click();
+    await page.getByRole('button', { name: 'Nova objava' }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Način slanja' }).click();
+    await page.getByRole('menuitem', { name: 'Zakaži' }).click();
     await expect(
         dialog.getByRole('button', { name: /^TikTok/ }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -184,14 +189,18 @@ test('requires a channel choice for multiple accounts and preserves a draft acro
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mount(<SocialPublishingStory mode="multiple" />);
-    await page.getByRole('button', { name: 'Zakaži objavu' }).click();
+    await page.getByRole('button', { name: 'Nova objava' }).click();
     const dialog = page.getByRole('dialog');
     await expect(
         dialog.getByRole('button', { name: 'Odaberi kanale' }),
     ).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Zakaži' })).toBeDisabled();
+    await expect(
+        dialog.getByRole('button', { name: 'Dodaj u red' }),
+    ).toBeDisabled();
     await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
     await page.getByRole('menuitem', { name: /Vrt/ }).click();
+    await dialog.getByRole('button', { name: 'Način slanja' }).click();
+    await page.getByRole('menuitem', { name: 'Zakaži' }).click();
     await expect(dialog.getByLabel('Facebook Page ID')).toHaveValue('12345');
     await dialog.getByLabel('Zakazano vrijeme').fill('2030-07-14T12:15');
     await dialog.getByLabel('Sadržaj objave').fill('Berba');
@@ -217,10 +226,12 @@ test('one schedule shares media and keeps separate captions and previews for two
 }) => {
     await page.setViewportSize({ width: 1240, height: 840 });
     await mount(<SocialPublishingStory mode="multiple" />);
-    await page.getByRole('button', { name: 'Zakaži objavu' }).click();
+    await page.getByRole('button', { name: 'Nova objava' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Odaberi kanale' }).click();
     await page.getByRole('menuitem', { name: /Gredice.*TikTok/ }).click();
+    await dialog.getByRole('button', { name: 'Način slanja' }).click();
+    await page.getByRole('menuitem', { name: 'Zakaži' }).click();
     const body = dialog.getByLabel('Sadržaj objave');
     await body.fill('Zajednička objava');
     await dialog.getByRole('button', { name: 'Dodaj kanal' }).click();

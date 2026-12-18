@@ -22,9 +22,9 @@ test('Story queue keeps its type across account and status links and starts a St
     await expect(
         page.getByRole('link', { name: /Red objava 1/ }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('link', { name: /Poslano 2/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Povijest' })).toHaveAttribute(
         'href',
-        '/admin/social-publishing?account=2&view=sent&kind=story',
+        '/admin/social-publishing?account=2&view=history&kind=story',
     );
     await expect(page.getByText('Najava berbe')).toBeVisible();
     await expect(page.getByText('Kako beremo salatu')).toHaveCount(0);
@@ -63,9 +63,9 @@ test('feed queue excludes stories and links back to Story for the same account',
     );
     await expect(page.getByText('Kako beremo salatu')).toBeVisible();
     await expect(page.getByText('Najava berbe')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /Poslano 0/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Povijest' })).toHaveAttribute(
         'href',
-        '/admin/social-publishing?account=2&view=sent&kind=feed',
+        '/admin/social-publishing?account=2&view=history&kind=feed',
     );
 });
 
