@@ -27,6 +27,7 @@ const publicOgExactPaths = new Set([
     '/povrati-i-povrat-novca',
     '/preporuke',
     '/radnje',
+    '/savjeti',
     '/sjeme',
     '/sjeme/brendovi',
     '/sjetva',

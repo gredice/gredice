@@ -10,6 +10,7 @@ import {
     getCmsPageRevisions,
     getCmsPageSlugValidationError,
     getCmsPages,
+    getPublishedAdviceGuides,
     getPublishedCmsNewsPages,
     normalizeCmsPageSlug,
     restoreCmsPageRevision,
@@ -151,6 +152,8 @@ test('CMS page slugs reject reserved static route conflicts', async () => {
         'privacy',
         'postignuca',
         'postignuca/sadnja',
+        'savjeti',
+        'savjeti/primjer',
     ]) {
         assert.match(
             getCmsPageSlugValidationError(slug) ?? '',
@@ -768,6 +771,48 @@ test('published CMS news pages list only published blog and changelog entries', 
     assert.deepEqual(
         limitedTaggedEntries.map((page) => page.id),
         [changelogId],
+    );
+});
+
+test('advice links include only live canonical guides and never article bodies', async () => {
+    createTestDb();
+    const prefix = `novosti/guide-${randomUUID()}`;
+    const rows = [
+        'live',
+        'draft',
+        'review',
+        'later',
+        'undated',
+        'private',
+        'alias',
+        'deleted',
+        'unrelated',
+        'nested/path',
+    ].map((name) => ({
+        slug: `${prefix}-${name}`,
+        title: name,
+        contentKind: 'blog',
+        category: name === 'unrelated' ? 'Proizvod' : 'Savjeti za vrt',
+        tags: ['Rujan'],
+        state:
+            name === 'draft'
+                ? 'draft'
+                : name === 'review'
+                  ? 'in-review'
+                  : 'published',
+        publishedAt:
+            name === 'undated'
+                ? null
+                : new Date(Date.now() + (name === 'later' ? 86400000 : -60000)),
+        noIndex: name === 'private',
+        canonicalPath: name === 'alias' ? '/drugi' : null,
+        isDeleted: name === 'deleted',
+    }));
+    await storage().insert(cmsPages).values(rows);
+    const guides = await getPublishedAdviceGuides();
+    assert.deepEqual(
+        guides.filter((guide) => guide.slug.startsWith(prefix)),
+        [{ slug: `${prefix}-live`, title: 'live', month: 9, topic: 'season' }],
     );
 });
 

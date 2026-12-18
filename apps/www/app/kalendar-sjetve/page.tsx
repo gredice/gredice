@@ -1,3 +1,4 @@
+import { adviceLabel } from '@gredice/js/advice';
 import { Alert } from '@gredice/ui/Alert';
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
@@ -303,6 +304,7 @@ export default async function SowingCalendarPage({
                     <PublicBreadcrumbs
                         items={[
                             { label: 'Naslovnica', href: KnownPages.Landing },
+                            { label: adviceLabel, href: KnownPages.Advice },
                             { label: 'Kalendar sjetve i sadnje' },
                         ]}
                     />

@@ -1208,8 +1208,9 @@ function PublicContentShowcase() {
                         ctas={[
                             { label: 'Continue', href: '/' },
                             {
-                                label: 'Learn more',
-                                href: '/',
+                                label: 'Garden guides',
+                                href: '/savjeti',
+                                navigation: 'document',
                                 secondary: true,
                             },
                         ]}

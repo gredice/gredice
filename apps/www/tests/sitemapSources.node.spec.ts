@@ -68,6 +68,7 @@ test('every public hub is published exactly once', () => {
     }
 
     assert.ok(paths.includes('/biljke'));
+    assert.ok(paths.includes('/savjeti'));
     assert.ok(paths.includes('/blokovi'));
     assert.ok(paths.includes('/vrtovi'));
     assert.equal(new Set(paths).size, paths.length);

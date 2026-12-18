@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_ORIGIN } from '@gredice/js/breadcrumbs';
 import type { Metadata } from 'next';
 import {
     addPublicOgSignature,
@@ -6,7 +7,7 @@ import {
     resolvePublicOgSigningConfig,
 } from './publicOgSignature.ts';
 
-export const PUBLIC_SITE_ORIGIN = 'https://www.gredice.com';
+export { PUBLIC_SITE_ORIGIN } from '@gredice/js/breadcrumbs';
 export const MAXIMUM_PUBLIC_OG_QUERY_LENGTH = 4096;
 export const PUBLIC_OG_IMAGE_SIZE = {
     width: 1200,

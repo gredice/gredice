@@ -1,3 +1,4 @@
+import { adviceLabel } from '@gredice/js/advice';
 import { memo, type SVGProps } from 'react';
 import type { SectionData } from '../cms';
 import { Footer1, SectionsView } from '../cms';
@@ -130,6 +131,13 @@ function sectionsData(linkMode: PublicChromeLinkMode): SectionData[] {
                 {
                     header: 'Vrtlarski vodič',
                     ctas: [
+                        {
+                            label: adviceLabel,
+                            href: publicChromeHref(
+                                PublicPagePaths.Advice,
+                                linkMode,
+                            ),
+                        },
                         {
                             label: 'Vodič za prvu gredicu',
                             href: publicChromeHref(

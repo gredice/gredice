@@ -56,6 +56,7 @@ export const appRouterHubPaths = [
     '/pozadine',
     '/preporuke',
     '/radnje',
+    '/savjeti',
     '/sjeme',
     '/sjeme/brendovi',
     '/sjetva',

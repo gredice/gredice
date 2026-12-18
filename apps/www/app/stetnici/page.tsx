@@ -1,3 +1,4 @@
+import { adviceLabel } from '@gredice/js/advice';
 import { PageHeader } from '@gredice/ui/PageHeader';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
@@ -12,6 +13,7 @@ import {
 } from '../../components/plant-health/plantHealthIssueContent';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { PageFilterInput } from '../../components/shared/PageFilterInput';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
 import { getPlantPestsData } from '../../lib/plants/getPlantHealthIssuesData';
 import { getPlantsData } from '../../lib/plants/getPlantsData';
@@ -76,6 +78,13 @@ export default async function PlantPestsPage({
                         };
                     }),
                 }}
+            />
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Naslovnica', href: KnownPages.Landing },
+                    { label: adviceLabel, href: KnownPages.Advice },
+                    { label: 'Štetnici' },
+                ]}
             />
             <PageHeader
                 tagline={pageCategory}

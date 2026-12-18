@@ -1,9 +1,12 @@
+import { adviceLabel } from '@gredice/js/advice';
 import { resolveFaqSections, SectionsView } from '@gredice/ui/cms';
 import type { Metadata } from 'next';
 import { draftMode } from 'next/headers';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { sectionsComponentRegistry } from '../../components/shared/sectionsComponentRegistry';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { ServicePageHeader } from '../../components/shared/seo/ServicePageHeader';
 import { getFaqData } from '../../lib/plants/getFaqData';
 import { createCmsPageMetadata } from '../../lib/seo/cmsPageMetadata';
@@ -59,12 +62,17 @@ export default async function CmsPublishedPageRoute({
     const page = await resolveCmsPage(normalizedSlug);
     if (!page) notFound();
 
-    const showZagrebService =
-        `/${normalizedSlug}` === KnownPages.DeliveryZagreb &&
+    const isPublicCanonical =
         !page.noIndex &&
-        (!page.canonicalPath ||
-            page.canonicalPath === KnownPages.DeliveryZagreb) &&
+        (!page.canonicalPath || page.canonicalPath === `/${normalizedSlug}`) &&
         !(await draftMode()).isEnabled;
+
+    const showZagrebService =
+        isPublicCanonical && `/${normalizedSlug}` === KnownPages.DeliveryZagreb;
+    const showAdvice =
+        isPublicCanonical &&
+        (`/${normalizedSlug}` === KnownPages.CompanionPlanting ||
+            normalizedSlug === 'planovi-sadnje');
 
     const sections = parseCmsSectionData(page.content);
     const resolvedSections = sections.some(
@@ -79,12 +87,29 @@ export default async function CmsPublishedPageRoute({
             {showZagrebService && (
                 <ServicePageHeader service="zagreb" label="Zagreb" />
             )}
+            {showAdvice && (
+                <PublicBreadcrumbs
+                    items={[
+                        { label: 'Naslovnica', href: KnownPages.Landing },
+                        { label: adviceLabel, href: KnownPages.Advice },
+                        { label: page.title },
+                    ]}
+                />
+            )}
             <SectionsView
                 sectionsData={resolvedSections}
                 componentsRegistry={sectionsComponentRegistry}
                 renderMode={parseCmsPageRenderMode(page.renderMode)}
                 renderMaxWidth={parseCmsPageRenderMaxWidth(page.renderMaxWidth)}
             />
+            {showAdvice && (
+                <Link
+                    className="underline underline-offset-4"
+                    href={KnownPages.Advice}
+                >
+                    {adviceLabel}
+                </Link>
+            )}
         </div>
     );
 }

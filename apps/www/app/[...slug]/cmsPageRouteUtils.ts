@@ -87,6 +87,7 @@ const reservedFirstSegments = new Set([
     'racun',
     'radnje',
     'recepti',
+    'savjeti',
     'stetnici',
     'sjetva',
     'suncokreti',

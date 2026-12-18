@@ -18,6 +18,7 @@ test('unserved ad declarations return empty 404s without calling the API', async
 
 test('CMS rendering and metadata use the same fallback, preview and error rules', async (t) => {
     let preview = false;
+    t.mock.module('next/link', { exports: { default: 'a' } });
     t.mock.module('next/navigation', {
         exports: {
             notFound: () => {
@@ -78,6 +79,10 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
     const source = params(companionPlantingCmsPage.slug);
     const path = params(' nested ', 'guide.v2');
     assert.deepEqual(await generateMetadata(params('mcp')), {});
+    await assert.rejects(
+        render(params('savjeti', 'primjer')),
+        /Page not found/,
+    );
     assert.equal(requests.length, 0);
     assert.deepEqual(await generateMetadata(path), {});
     await assert.rejects(render(path), /Page not found/);
@@ -99,10 +104,14 @@ test('CMS rendering and metadata use the same fallback, preview and error rules'
     status = 200;
     assert.equal((await generateMetadata(source)).title, 'Published');
     assert.equal(requests.at(-1)?.headers.has('x-preview-secret'), false);
+    const guide = await render(source);
+    assert.equal(guide.props.children[1].props.items[1].href, '/savjeti');
+    assert.equal(guide.props.children.at(-1).props.href, '/savjeti');
     const renderZagreb = async () =>
         (await render(params('dostava-povrca-zagreb'))).props.children[0];
     assert.equal((await renderZagreb()).props.service, 'zagreb');
     noIndex = true;
+    assert.equal((await render(source)).props.children[1], false);
     assert.equal(await renderZagreb(), false);
     noIndex = false;
     canonicalPath = '/dostava';

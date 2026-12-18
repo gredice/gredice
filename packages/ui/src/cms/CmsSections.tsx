@@ -97,6 +97,7 @@ export type SectionData = {
         icon?: ReactNode;
         iconName?: string;
         secondary?: boolean;
+        navigation?: 'document' | 'client';
     }[];
 };
 
@@ -418,6 +419,7 @@ function Ctas({ ctas }: { ctas: SectionData['ctas'] }) {
                 <Button
                     color={cta.secondary ? 'secondary' : 'primary'}
                     href={cta.href}
+                    navigation={cta.navigation}
                     key={cta.label}
                     startDecorator={ctaIcon(cta)}
                     variant={cta.secondary ? 'outlined' : 'solid'}
