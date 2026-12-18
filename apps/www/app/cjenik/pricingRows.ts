@@ -63,6 +63,7 @@ type NamedOperation = PerOperationPrice & {
     id: EntityId;
     slug?: string | null;
     attributes?: {
+        application?: string;
         internal?: boolean;
         stage?: {
             information?: {
