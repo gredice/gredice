@@ -20,15 +20,16 @@ test('routes backslashes in API paths to the bad request handler', () => {
         '/api/feedback%5C',
         '/api/feedback%5c',
         '/api/feedback%5C/',
+        '/api/feedback%5C%5C',
         '/api/feedback\\',
         '/api/feedback/%5Cextra',
         '/api/other%5C/path',
     ]) {
-        assert.equal(
-            matchingRoute(pathname)?.dest,
-            '/api/bad-request',
-            pathname,
-        );
+        const route = matchingRoute(pathname);
+        assert.ok(route, pathname);
+        assert.equal(route.dest, '/api/bad-request', pathname);
+        // Let the handler set the status. A Vercel override changed it in production.
+        assert.ok(!('status' in route), pathname);
     }
 });
 
