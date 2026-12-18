@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { GET as unmatched } from '../../app/api/[...unmatched]/route';
+import {
+    DELETE,
+    GET,
+    OPTIONS,
+    PATCH,
+    POST,
+    PUT,
+} from '../../app/api/bad-request/route';
 import config from '../../vercel.json' with { type: 'json' };
 
 function matchingRoute(pathname: string) {
     return config.routes.find(({ src }) => new RegExp(src).test(pathname));
 }
 
-test('rejects backslashes in API paths before the Vercel Next launcher', () => {
+test('routes backslashes in API paths to the bad request handler', () => {
     for (const pathname of [
         '/api/feedback%5C',
         '/api/feedback%5c',
@@ -17,13 +24,24 @@ test('rejects backslashes in API paths before the Vercel Next launcher', () => {
         '/api/feedback/%5Cextra',
         '/api/other%5C/path',
     ]) {
-        const route = matchingRoute(pathname);
-        assert.equal(route?.status, 400, pathname);
-        // A status alone still lets Vercel look up the original function.
-        assert.equal(route?.dest, '/bad-request.txt', pathname);
+        assert.equal(
+            matchingRoute(pathname)?.dest,
+            '/api/bad-request',
+            pathname,
+        );
     }
-    const body = new URL('../../public/bad-request.txt', import.meta.url);
-    assert.equal(readFileSync(body, 'utf8').trim(), 'Bad Request');
+});
+
+test('the rewrite target returns 400 for every API method', async () => {
+    const handlers = { GET, POST, PATCH, PUT, DELETE, OPTIONS };
+    for (const [method, handler] of Object.entries(handlers)) {
+        const request = new Request('https://api.gredice.com/api/feedback%5C', {
+            method,
+        });
+        const response = await handler(request);
+        assert.equal(response.status, 400, method);
+        assert.equal(await response.text(), 'Bad Request');
+    }
 });
 
 test('leaves feedback and ordinary unknown paths to Next', async () => {
