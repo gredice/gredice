@@ -5,8 +5,7 @@
     "routes": [
         {
             "src": "^/api/.*(%5[cC]|\\\\).*$",
-            "dest": "/bad-request.txt",
-            "status": 400
+            "dest": "/api/bad-request"
         }
     ],
     "schedules": {
