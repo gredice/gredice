@@ -73,8 +73,59 @@ export function trackPublicReadExecution(
     }
 }
 
-type Counts = { reads: number; withQueries: number; completedQueries: number };
-const counts = new Map<string, Counts>();
+export type ProfilePayload = {
+    scope: 'shared' | 'deployment' | 'instance';
+    digest: string;
+};
+
+// Keep only SHA-256 payload key digests in this module. Never evict
+// and then mistake a forgotten lookup for a first observation.
+const profileDeadlines = new Map<string, number | null>();
+const maxProfiles = 512;
+
+export function observeProfilePayload(
+    { digest }: ProfilePayload,
+    ttlMs?: unknown,
+) {
+    try {
+        const previous = profileDeadlines.get(digest);
+        if (previous === undefined && profileDeadlines.size >= maxProfiles)
+            return 'unknown';
+        const now = Date.now();
+        // A miss consumes the last deadline. Only a hit with a Redis TTL or
+        // a confirmed fill can establish another one.
+        profileDeadlines.set(
+            digest,
+            typeof ttlMs === 'number' && ttlMs >= 0 ? now + ttlMs : null,
+        );
+        if (previous === undefined) return 'firstSeen';
+        if (previous !== null && previous <= now) return 'ttlElapsed';
+    } catch {
+        // Observation cannot affect acceptance of a payload or a live read.
+    }
+    return 'unknown';
+}
+
+export type ProfileMiss = {
+    scope: ProfilePayload['scope'];
+    signal:
+        | ReturnType<typeof observeProfilePayload>
+        | 'oneDayCurrent'
+        | 'primaryChanged'
+        | 'witnessChanged';
+};
+
+function emptyCounts() {
+    return { reads: 0, withQueries: 0, completedQueries: 0 };
+}
+type Counts = ReturnType<typeof emptyCounts>;
+function increment(row: Counts, queries: number) {
+    row.reads++;
+    if (queries) row.withQueries++;
+    row.completedQueries += queries;
+}
+
+const counts = new Map<string, Counts & { signals?: Record<string, Counts> }>();
 const intervalMs = 60_000;
 let nextReport = 0;
 let nextQueryReport = 0;
@@ -84,17 +135,22 @@ function record(
     key: string,
     outcome: PublicReadOrigin | 'hit',
     queries: number,
+    miss?: ProfileMiss,
 ) {
     try {
         const bucket = `${category(key)}.${outcome}`;
         let row = counts.get(bucket);
         if (!row) {
-            row = { reads: 0, withQueries: 0, completedQueries: 0 };
+            row = emptyCounts();
             counts.set(bucket, row);
         }
-        row.reads++;
-        if (queries) row.withQueries++;
-        row.completedQueries += queries;
+        increment(row, queries);
+        if (miss) {
+            row.signals ??= {};
+            const label = `${miss.scope}.${miss.signal}`;
+            row.signals[label] ??= emptyCounts();
+            increment(row.signals[label], queries);
+        }
         pending++;
 
         // Flush on demand. A hit-only burst cannot spend the budget for
@@ -121,6 +177,7 @@ export function runPublicRead<T>(
     key: string,
     outcome: PublicReadOrigin,
     read: () => Promise<T>,
+    miss?: ProfileMiss,
 ) {
     if (process.env.VERCEL_ENV !== 'production') return read();
     const scope = { queries: 0 };
@@ -131,7 +188,7 @@ export function runPublicRead<T>(
             try {
                 return await read();
             } finally {
-                record(key, outcome, scope.queries);
+                record(key, outcome, scope.queries, miss);
             }
         });
     } catch {

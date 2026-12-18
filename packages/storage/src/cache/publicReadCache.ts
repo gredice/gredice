@@ -5,6 +5,9 @@ import type { storage } from '../storage';
 import { installPublicLegacyWriterGuard } from './publicLegacyWriterGuard';
 import type { PreviewWriteScope } from './publicPreviewScopes';
 import {
+    observeProfilePayload,
+    type ProfileMiss,
+    type ProfilePayload,
     type PublicReadOrigin,
     recordPublicReadHit,
     runPublicRead,
@@ -49,7 +52,7 @@ export function publicReadDatabaseIdentity() {
 }
 
 // Loss of either control hash disables all versioned reads, even if a cached
-// payload has survived eviction. Redis Cluster routes both keys to one slot.
+// payload has survived eviction. Redis Cluster routes all keys to one slot.
 function controlKey() {
     const database = publicReadDatabaseIdentity();
     return database ? `public-read:v2:{${database}}` : null;
@@ -78,10 +81,32 @@ function payloadKey(control: string, key: string, deps: string, ttl: number) {
         (deployment || commit || process.env.VERCEL === '1') &&
         isSharedPublicProjection(key, deps);
     const scope = shared ? 'shared' : buildIdentity(deployment, commit);
-    const hash = createHash('sha256')
-        .update(JSON.stringify([environment, scope, key, deps, ttl]))
-        .digest('hex');
-    return `${control}:payload:v${payloadFormat}:${hash}`;
+    function forTtl(seconds: number) {
+        const hash = createHash('sha256')
+            .update(JSON.stringify([environment, scope, key, deps, seconds]))
+            .digest('hex');
+        return `${control}:payload:v${payloadFormat}:${hash}`;
+    }
+    const payload = forTtl(ttl);
+    if (environment !== 'production' || !key.startsWith('profile:'))
+        return { payload };
+    const profile: ProfilePayload = {
+        // Include database and format in the fingerprint without retaining keys.
+        digest: createHash('sha256').update(payload).digest('hex'),
+        scope: shared
+            ? 'shared'
+            : deployment || commit
+              ? 'deployment'
+              : 'instance',
+    };
+    return {
+        payload,
+        profile,
+        oneDay:
+            shared && ttl === publicProfileDataTtlSeconds
+                ? forTtl(daySeconds)
+                : undefined,
+    };
 }
 
 // rev:users and rev:garden_previews stay opaque and unique for legacy readers and
@@ -131,7 +156,7 @@ local function version()
 end
 `;
 
-const probe =
+const probeVersion =
     version +
     `
 -- EVAL with a write, never EVAL_RO/replica GET. A read-only replica must
@@ -140,10 +165,31 @@ redis.call('HSETNX', KEYS[1], 'format', '1')
 local v = version()
 if v == nil then return {'paused'} end
 if not v then return {} end
-if KEYS[2] then
-    local payload = redis.call('HMGET', KEYS[2], 'version', 'witness', 'data')
-    if payload[1] == v then return {v, payload[2], payload[3]} end
-    if payload[1] then return {v, 'stale'} end
+if not KEYS[2] then return {v} end
+local payload = redis.call('HMGET', KEYS[2], 'version', 'witness', 'data')
+if payload[1] and payload[1] ~= v then return {v, 'stale'} end
+`;
+const probe =
+    probeVersion +
+    `
+if payload[1] then return {v, payload[2], payload[3]} end
+return {v}
+`;
+// The optional third key shares the control hash slot. Check only its
+// metadata on a cold lookup. Never fetch its data or use it for a hit.
+const profileProbe =
+    probeVersion +
+    `
+if payload[1] then
+    local ttl = redis.pcall('PTTL', KEYS[2])
+    if type(ttl) ~= 'number' then ttl = -1 end
+    return {v, payload[2], payload[3], ttl}
+end
+if KEYS[3] then
+    local old = redis.pcall('HMGET', KEYS[3], 'version', 'witness')
+    if old[1] == v and old[2] and redis.pcall('HEXISTS', KEYS[3], 'data') == 1 then
+        return {v, 'oneDay', old[2]}
+    end
 end
 return {v}
 `;
@@ -154,6 +200,23 @@ if version() ~= ARGV[2] then return 0 end
 redis.call('HSET', KEYS[2], 'version', ARGV[2], 'witness', ARGV[3], 'data', ARGV[4])
 return redis.call('EXPIRE', KEYS[2], ARGV[5])
 `;
+
+function profileMissSignal(
+    profile: ProfilePayload,
+    origin: 'cold' | 'stale',
+    result: unknown[],
+    witnessRevision: string,
+): ProfileMiss['signal'] {
+    const history = observeProfilePayload(profile);
+    if (origin === 'cold')
+        return result[1] === 'oneDay' && result[2] === witnessRevision
+            ? 'oneDayCurrent'
+            : history;
+    if (result.length === 2 && result[1] === 'stale') return 'primaryChanged';
+    if (typeof result[1] === 'string' && result[1].includes('/'))
+        return 'witnessChanged';
+    return 'unknown';
+}
 
 /** One per call. This describes the lookup, independent of any later fill. */
 export type PublicReadCacheObservation = {
@@ -191,7 +254,7 @@ export async function publicReadCached<T>(
         scopedProfile ? publicProfileDataTtlSeconds : daySeconds,
         Math.floor(ttlSeconds),
     );
-    const payload = payloadKey(control, key, deps, ttl);
+    const { payload, profile, oneDay } = payloadKey(control, key, deps, ttl);
     const scopes = profileId
         ? publicReadDependencies(
               tables.map((table) =>
@@ -204,11 +267,12 @@ export async function publicReadCached<T>(
     let revision: string | undefined;
     let witnessRevision: string | undefined;
     let origin: PublicReadOrigin = 'unavailable';
+    let miss: ProfileMiss | undefined;
     try {
         const [result, secondary] = await Promise.all([
             redis.eval<string[], unknown[]>(
-                probe,
-                [control, payload],
+                profile ? profileProbe : probe,
+                oneDay ? [control, payload, oneDay] : [control, payload],
                 [scopes],
             ),
             witness.eval<string[], unknown[]>(probe, [control], [scopes]),
@@ -223,7 +287,10 @@ export async function publicReadCached<T>(
         ) {
             revision = result[0];
             witnessRevision = secondary[0];
-            if (result.length === 3 && result[1] === witnessRevision) {
+            if (
+                (result.length === 3 || (profile && result.length === 4)) &&
+                result[1] === witnessRevision
+            ) {
                 const decoded = decodeRedisCacheValue(
                     typeof result[2] === 'string'
                         ? JSON.parse(result[2])
@@ -231,19 +298,35 @@ export async function publicReadCached<T>(
                 );
                 if (decoded.hit) {
                     if (observation) observation.outcome = 'hit';
+                    if (profile) observeProfilePayload(profile, result[3]);
                     recordPublicReadHit(key);
                     return decoded.value as T;
                 }
             } else {
                 // Both witnesses are current, but the payload is absent or stale.
-                origin = result.length === 1 ? 'cold' : 'stale';
+                origin =
+                    result.length === 1 ||
+                    (oneDay && result.length === 3 && result[1] === 'oneDay')
+                        ? 'cold'
+                        : 'stale';
+                if (profile) {
+                    miss = {
+                        scope: profile.scope,
+                        signal: profileMissSignal(
+                            profile,
+                            origin,
+                            result,
+                            witnessRevision,
+                        ),
+                    };
+                }
                 if (observation) observation.outcome = 'miss';
             }
         }
     } catch {
         /* Missing either witness makes the live read authoritative. */
     }
-    const value = await runPublicRead(key, origin, read);
+    const value = await runPublicRead(key, origin, read, miss);
     if (revision && witnessRevision && value !== undefined && value !== null) {
         try {
             const data = encodeRedisCacheValue(value, {
@@ -259,7 +342,7 @@ export async function publicReadCached<T>(
                         ? daySeconds -
                           Math.ceil((Date.now() % 3_600_000) / 1000)
                         : ttl;
-                await redis.eval(
+                const filled = await redis.eval(
                     fill,
                     [control, payload],
                     [
@@ -270,6 +353,8 @@ export async function publicReadCached<T>(
                         expirySeconds,
                     ],
                 );
+                if (profile && filled === 1)
+                    observeProfilePayload(profile, expirySeconds * 1000);
             }
         } catch {
             /* The successful live result is still usable. */
