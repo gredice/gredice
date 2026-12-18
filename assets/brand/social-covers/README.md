@@ -12,14 +12,9 @@ These are the files uploaded to the Gredice accounts and checked on 18 December 
 | [Reddit profile u/Gredice](https://www.reddit.com/user/Gredice/) | [Gredice-Reddit-profile.jpg](./Gredice-Reddit-profile.jpg) | 1232 × 448 | Use **Edit profile banner** on the profile card. The JPEG fits the 500 KB upload limit. |
 | [Reddit community r/gredice](https://www.reddit.com/r/gredice/) on desktop | [Gredice-Reddit-community.png](./Gredice-Reddit-community.png) | 2144 × 256 | Use **Banner image**. The shallow crop keeps the full wordmark and ladybird visible above the community title. |
 | [Reddit community r/gredice](https://www.reddit.com/r/gredice/) in the app | [Gredice-Reddit-mobile.png](./Gredice-Reddit-mobile.png) | 1620 × 540 | Use **Mobile banner image**. This taller version shows the garden around the logo in the mobile preview. |
+| [@gredicecom on X](https://x.com/gredicecom) | [Gredice-Reddit-mobile.png](./Gredice-Reddit-mobile.png) | 1620 × 540 | In **Edit profile**, select the banner camera. Keep the image centered at minimum zoom so the wordmark stays clear of the profile photo. Select **Apply**, then **Save**. |
 
-For the community, open **Community appearance → Banner**, set both images, go back one level and select **Save**. Reload the community and reopen the editor to check both slots. The profile banner and the round account icons have separate controls.
-
-## X profile header
-
-For [@gredicecom on X](https://x.com/gredicecom), use [Gredice-Reddit-mobile.png](./Gredice-Reddit-mobile.png). This 1620 × 540 image doubles as the Reddit mobile banner. Its 3:1 layout keeps the wordmark centered and clear of the round profile photo in the lower left.
-
-Open **Edit profile** and select the camera on the header. Upload the PNG at its original zoom, apply the crop and save. Reload the profile to check the full wordmark before adding X to the live covers table.
+For the Reddit community, open **Community appearance → Banner**, set both images, go back one level and select **Save**. Reload the community and reopen the editor to check both slots. The profile banner and the round account icons have separate controls.
 
 ## Other formats
 
