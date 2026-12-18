@@ -80,7 +80,7 @@ desktop, with create on the same row as the submenu trigger. Use 24px with
 `shrink-0` and `aria-hidden` beside visible menu labels, including the existing
 mailbox and seedling icons.
 
-Review `packages/ui/Icons/GameAccountMenu` for the menu composition in light and
+Review `packages/ui/Icons/GameAccountMenuIcons` for the menu composition in light and
 dark themes, and `packages/ui/Icons/GameIcons` for the 16–64px comparisons.
 The Garden workspace showcase includes the same menu preview. Menu navigation,
 account selection and sign-out behavior remain owned by `@gredice/game`.
@@ -102,7 +102,7 @@ prompt now lives in `assets/prompts.json`.
 `GameSunflowerIcon` uses the approved bundled 3D mascot from `SunflowerVisuals`;
 settings do not depend on the CDN. The legacy 2D SVG has been retired.
 
-Review `packages/game/Settings/OverviewNavigation` at mobile and desktop widths in
+Review `packages/game/Modals/OverviewNavigation` at mobile and desktop widths in
 light/dark themes. The Garden workspace showcase includes the same navigation.
 
 ## Public website

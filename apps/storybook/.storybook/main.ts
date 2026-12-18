@@ -35,6 +35,51 @@ const config: StorybookConfig = {
     docs: {
         defaultName: 'Documentation',
     },
+    // Sidebar order. Shared packages come first, from primitives to product
+    // pieces, then apps from public to internal; anything not listed sorts
+    // alphabetically. Storybook 11 reads this here, not from preview
+    // parameters. stories/Introduction.mdx explains the layout.
+    storySorts: [
+        {
+            method: 'alphabetical',
+            order: [
+                'Overview',
+                'packages',
+                [
+                    'ui',
+                    [
+                        'Showcases',
+                        'Typography',
+                        'Layout',
+                        'Surfaces',
+                        'Actions',
+                        'Inputs',
+                        'Dates',
+                        'Navigation',
+                        'Overlays',
+                        'Feedback',
+                        'Data Display',
+                        'Media',
+                        'Motion',
+                        'Icons',
+                        '*',
+                    ],
+                    'game',
+                    [
+                        'Game Pieces',
+                        'HUD',
+                        ['*', 'Raised Beds'],
+                        'Block Options',
+                        'Modals',
+                        '*',
+                    ],
+                    '*',
+                ],
+                'apps',
+                ['www', 'news', 'garden', 'farm', 'app', '*'],
+            ],
+        },
+    ],
     core: {
         allowedHosts: [localDomain],
     },

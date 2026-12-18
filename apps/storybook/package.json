@@ -10,7 +10,8 @@
         "typecheck": "tsc --noEmit --pretty false",
         "dev": "node ../../scripts/run-app-command.mjs dev",
         "storybook": "node ../../scripts/run-app-command.mjs storybook",
-        "build": "pnpm run typecheck && storybook build --output-dir storybook-static",
+        "check:stories": "node scripts/check-story-layout.mjs",
+        "build": "pnpm run typecheck && pnpm run check:stories && storybook build --output-dir storybook-static",
         "build-storybook": "pnpm run build"
     },
     "dependencies": {

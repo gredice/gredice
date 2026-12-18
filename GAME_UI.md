@@ -160,7 +160,7 @@ matching role colour in [GAME_ART.md](./GAME_ART.md).
 - Every icon in a group (a toolbar, a tray, a tab list) gets the same
   treatment.
 - When a file's game icon imports change, update the usage baseline in
-  `apps/storybook/stories/packages/game/icons/gameIconUsage.ts`.
+  `apps/storybook/stories/packages/game/Icons/gameIconUsage.ts`.
 
 ## Motion
 

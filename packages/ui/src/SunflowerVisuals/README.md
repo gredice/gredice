@@ -36,9 +36,9 @@ The palette uses teal, green, blue and terracotta, with a golden wheelbarrow for
 
 ## Previews
 
-- `packages/game/hud/SunflowerEconomy`: real package cards and history with offline fixtures; light, dark and a constrained 400px profile.
-- `packages/ui/Icons/SunflowerVisuals`: each package, unknown-code fallback and happy, sad and gift mascot expressions.
-- `packages/game/icons/InGameIcons`: searchable artwork inventory.
+- `packages/game/Rewards/SunflowerEconomy`: real package cards and history with offline fixtures; light, dark and a constrained 400px profile.
+- `packages/ui/Rewards/SunflowerVisuals`: each package, unknown-code fallback and happy, sad and gift mascot expressions.
+- `packages/game/Icons/InGameIcons`: searchable artwork inventory.
 
 Game earn/spend history reuses basket, calendar, gift, receipt, community, tasks, blocks and ruler artwork, plus new mint refund-arrow and birthday-cake icons. Existing achievement awards and block previews retain their identity.
 

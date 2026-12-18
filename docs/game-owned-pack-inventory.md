@@ -44,5 +44,5 @@ pnpm typecheck --filter @gredice/game --filter garden --filter www --filter stor
 ```
 
 The browser configuration also covers the existing backpack/garden-box flows.
-`packages/game/hud/GardenPackInventory` in Storybook covers unopened, partial,
+`packages/game/HUD/GardenPackInventoryPurchase` in Storybook covers unopened, partial,
 exhausted, missing-model, unsupported-appearance and failed-placement purchases.

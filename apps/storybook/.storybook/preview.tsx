@@ -61,11 +61,6 @@ const preview: Preview = {
         nextjs: {
             appDirectory: true,
         },
-        options: {
-            storySort: {
-                order: ['Overview', 'packages', ['ui'], 'apps'],
-            },
-        },
     },
 };
 

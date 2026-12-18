@@ -153,7 +153,7 @@ compatibility, and dependency-audit decisions.
   `SettingsCardFooter` holding `SettingsFormMessage` and the save button.
   "Backoffice" sections are shared by all admins; "Osobno" sections apply to
   the signed-in admin or the current browser.
-  Their stories are under `apps/storybook/stories/apps/app/Settings*.stories.tsx`;
+  Their stories are under `apps/storybook/stories/apps/app/Settings`;
   Storybook reads the settings styles through the `@source` entry in
   `apps/storybook/styles.css`.
 

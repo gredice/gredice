@@ -4,17 +4,31 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Gredice Storybook
 
-This public Storybook documents UI building blocks used across the Gredice monorepo. It is organized by source package so contributors can quickly understand where a component lives before reusing or changing it.
+This public Storybook documents UI building blocks used across the Gredice monorepo. The sidebar follows source ownership: each story sits under the workspace that owns its component, so contributors can see where a component lives before reusing or changing it.
 
 ## Contents
 
-- `packages/ui` contains shared components intended for reuse across multiple Gredice applications.
-- `apps/app` contains internal operations and admin-facing components.
-- `apps/garden` contains customer garden experience components.
-- `apps/www` contains public website and content components.
+- `packages/ui`: shared components for every Gredice app. Showcases, Typography, Layout, Surfaces, Actions, Inputs, Dates, Navigation, Overlays, Feedback, Data Display, Media, Motion and Icons, then the Gredice pieces: Garden, Internal Tools, Public Chrome and Rewards.
+- `packages/game`: the garden game. Game Pieces, HUD (with Raised Beds), Block Options, Modals, Delivery, Icons, Rewards and Scene.
+- `apps/www`: the public website. Attributes, Auth, Community, FAQ, Gardens, Harvest Trace, Plants, Shared, Social and Visuals.
+- `apps/news`: the news site. Archive.
+- `apps/garden`: the garden app shell. Brand and Debug.
+- `apps/farm`: the farm back office. Navigation and Schedule.
+- `apps/app`: internal admin and operations. Dashboard, Lists, Operations, Records and Settings.
 
-## Contribution Notes
+## Where a story goes
 
-Add stories in English and keep story titles grouped by source, for example `packages/ui/Forms/FilterInput` or `packages/ui/Layout/PageHeader`. Prefer small, deterministic examples with mock data instead of stories that depend on live services, authentication, database state, or environment variables.
+- The title is `<workspace>/<Category>/<Component>`, for example `packages/ui/Inputs/FilterInput` or `apps/www/Community/PageContributors`. A large category may add one subcategory, as in `packages/game/HUD/Raised Beds/RaisedBedField`.
+- The workspace is the one whose source owns the component, not the one that holds a fixture or test harness.
+- Categories are English and Title Case, such as `Data Display`. Reuse an existing category before adding a new one.
+- The last segment is the component's exported name. A page that shows many components gets a PascalCase noun, such as `ComponentShowcases`.
+- The file path is the title without spaces: `packages/ui/Data Display/Table` lives in `stories/packages/ui/DataDisplay/Table.stories.tsx`. A standalone MDX page follows the same rule with `.mdx`; `Overview` pages live in the `stories` root.
+- Showcase components, fixtures and example data sit next to the story that uses them.
+
+`pnpm --filter storybook check:stories` checks every title and file path, and the Storybook build runs it. The category order for `packages/ui` and `packages/game` is set by `storySorts` in `.storybook/main.ts`; other categories sort alphabetically.
+
+## Contribution notes
+
+Prefer small, deterministic examples with mock data instead of stories that depend on live services, authentication, database state, or environment variables.
 
 When adding a new `@gredice/ui` component or an important new variant, update the closest showcase under `packages/ui/Showcases` so the component is visible in a realistic dashboard, public content, garden, or account/state workflow.
