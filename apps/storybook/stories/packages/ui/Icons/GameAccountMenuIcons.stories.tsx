@@ -19,7 +19,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'Account menu artwork at the 24px size used in-game. This is a static visual preview; navigation belongs to AccountHud.',
+                    'Account menu artwork at the 24px size used in-game. This is a static visual preview; navigation belongs to AccountHud, and its real garden and account switcher is in packages/game/HUD/GardenAccountMenuItems.',
             },
         },
     },

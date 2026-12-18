@@ -83,7 +83,8 @@ mailbox and seedling icons.
 Review `packages/ui/Icons/GameAccountMenuIcons` for the menu composition in light and
 dark themes, and `packages/ui/Icons/GameIcons` for the 16–64px comparisons.
 The Garden workspace showcase includes the same menu preview. Menu navigation,
-account selection and sign-out behavior remain owned by `@gredice/game`.
+account selection and sign-out behavior remain owned by `@gredice/game`; review
+the real garden and account switcher in `packages/game/HUD/GardenAccountMenuItems`.
 
 ## Profile and settings
 

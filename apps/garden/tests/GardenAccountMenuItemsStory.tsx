@@ -346,7 +346,13 @@ export function CreateOnlySandboxGardenAccountMenuItemsStory() {
     );
 }
 
-export function EmptyGardenAccountMenuItemsStory() {
+// AccountHud passes onGardenOverviewOpen, which adds the garden overview row
+// under the empty message.
+export function EmptyGardenAccountMenuItemsStory({
+    onGardenOverviewOpen,
+}: {
+    onGardenOverviewOpen?: () => void;
+}) {
     const options = {
         emptyCurrentAccount: true,
         includeOtherAccount: false,
@@ -360,7 +366,9 @@ export function EmptyGardenAccountMenuItemsStory() {
                         <Button>Otvori izbornik</Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-80 p-4" align="start">
-                        <GardenAccountMenuItems />
+                        <GardenAccountMenuItems
+                            onGardenOverviewOpen={onGardenOverviewOpen}
+                        />
                     </DropdownMenuContent>
                 </DropdownMenu>
             </GardenAccountMenuItemsTestProviders>
