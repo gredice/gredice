@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "993b45ec3f5d74923a9557be60a2af163f401a7e16c2c113b89324eb98bb2e50",
+        "captureSha256": "9048ae60c24d846dc0c4f248b18077dd250971ae694b7277f06b04a0de6272e7",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -440,7 +440,7 @@
                 ]
             }
         ],
-        "previewSha256": "4b8c54dc5cb484707d315a3491a2ab6940e07925680a0fec51659187b734b7bd",
+        "previewSha256": "47ad53e5747836331f2dfcc7a6619527d61f383a34cc84b5135cc33cf390832c",
         "models": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -942,7 +942,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "e3676d9c4a79b1c8725f74d9abd6e65e2210378a70a30b78839b08221900af5a"
+                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -972,17 +972,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "0d3e57d715e56422bc0b333a11cd1637385521ba",
-                "tree": "e811a03ac98ac0ec55900135c61765fb8d33b443",
+                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
+                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
                 "status": ""
             },
-            "previousCaptureSha256": "f426a2dbe32155120091a0afc43745126f8339a7370b931cfd470eb349291ebe",
-            "previousPreviewSha256": "34719f436d81e910eb59af97d887df4f9da491a6c375ed9c5a7a76ec036397aa"
+            "previousCaptureSha256": "993b45ec3f5d74923a9557be60a2af163f401a7e16c2c113b89324eb98bb2e50",
+            "previousPreviewSha256": "4b8c54dc5cb484707d315a3491a2ab6940e07925680a0fec51659187b734b7bd"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "a53ca82476387b85e2450032c5fe7ccebff1ad51a4c7dd845f34639136d7b85f",
+        "captureSha256": "310bc772fa1d4ca4cd49786e6e6b17ad2a7b4eb05c1f65cdf5ab90f9ddc125e9",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1425,7 +1425,7 @@
                 ]
             }
         ],
-        "previewSha256": "cc68375e6fa7c3661055fd920f164dc0d2ca2e5162edd8f541e06ceb0b7349f1",
+        "previewSha256": "74980883c9d7b770089324a5be9054e27fcebc1732d04ea4d46100073ebe8c54",
         "models": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1930,7 +1930,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "e3676d9c4a79b1c8725f74d9abd6e65e2210378a70a30b78839b08221900af5a"
+                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -1956,17 +1956,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "0d3e57d715e56422bc0b333a11cd1637385521ba",
-                "tree": "e811a03ac98ac0ec55900135c61765fb8d33b443",
+                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
+                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
                 "status": ""
             },
-            "previousCaptureSha256": "932a0566e0097390d2f596efc5bc2153b464b7fd5252bf91542f69446faf2cd8",
-            "previousPreviewSha256": "7c95ac51869f593e82a6f493d47da65ce7ae057c07feafac52caa79b5999f119"
+            "previousCaptureSha256": "a53ca82476387b85e2450032c5fe7ccebff1ad51a4c7dd845f34639136d7b85f",
+            "previousPreviewSha256": "cc68375e6fa7c3661055fd920f164dc0d2ca2e5162edd8f541e06ceb0b7349f1"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "6cb0b6855805cde1518484c5cd36d5e1d613566010de5d9c301673a00cd6469b",
+        "captureSha256": "d50ae1fa9b0e8346a1051a2bcca4ce0ed6aa172bd8119b8c9d3106309d84c394",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2409,7 +2409,7 @@
                 ]
             }
         ],
-        "previewSha256": "d40e8f10a945976efeb5bdbdd6516c3a3daa37412cff10b4f6107de233be988b",
+        "previewSha256": "ae3cf7d5eda25cfe5555aa06d48c3390c9f8a8cb9aa2184049ea6e198c8c2d1b",
         "models": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2919,7 +2919,7 @@
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
-                "sha256": "e3676d9c4a79b1c8725f74d9abd6e65e2210378a70a30b78839b08221900af5a"
+                "sha256": "3fcb876df697e51a39ffee341d3802bcf2d36ca86611ed8d6517cc3ec191cccb"
             },
             {
                 "path": "packages/game/src/scene/modelLod/modelLodScheduler.ts",
@@ -2945,12 +2945,12 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "0d3e57d715e56422bc0b333a11cd1637385521ba",
-                "tree": "e811a03ac98ac0ec55900135c61765fb8d33b443",
+                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
+                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
                 "status": ""
             },
-            "previousCaptureSha256": "17ab0bf238d3448d2b403050d0638e0ea1bd8a98cf005639ca47e239f9be3656",
-            "previousPreviewSha256": "c7c7893c09668b6cf269d63a569585cc67d58797ac3af504949d49eb9603725e"
+            "previousCaptureSha256": "6cb0b6855805cde1518484c5cd36d5e1d613566010de5d9c301673a00cd6469b",
+            "previousPreviewSha256": "d40e8f10a945976efeb5bdbdd6516c3a3daa37412cff10b4f6107de233be988b"
         }
     }
 }

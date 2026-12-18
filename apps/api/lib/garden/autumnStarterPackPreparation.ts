@@ -17,21 +17,21 @@ export const autumnStarterPackRecipes = [
         productId: 'autumn-harvest',
         name: 'Jesenski kutak',
         previewSha256:
-            '4b8c54dc5cb484707d315a3491a2ab6940e07925680a0fec51659187b734b7bd',
+            '47ad53e5747836331f2dfcc7a6619527d61f383a34cc84b5135cc33cf390832c',
     },
     {
         arrangementId: 'woodland-path',
         productId: 'autumn-woodland',
         name: 'Šumski kutak',
         previewSha256:
-            'cc68375e6fa7c3661055fd920f164dc0d2ca2e5162edd8f541e06ceb0b7349f1',
+            '74980883c9d7b770089324a5be9054e27fcebc1732d04ea4d46100073ebe8c54',
     },
     {
         arrangementId: 'evening-seat',
         productId: 'autumn-evening',
         name: 'Topla večer',
         previewSha256:
-            'd40e8f10a945976efeb5bdbdd6516c3a3daa37412cff10b4f6107de233be988b',
+            'ae3cf7d5eda25cfe5555aa06d48c3390c9f8a8cb9aa2184049ea6e198c8c2d1b',
     },
 ];
 const identitySchema = z
