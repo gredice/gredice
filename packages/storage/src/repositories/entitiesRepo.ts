@@ -8,6 +8,7 @@ import { z } from 'zod';
 import {
     attributeDefinitions,
     attributeValues,
+    type EntityStandardized,
     entities,
     entityRevisions,
     entityTypes,
@@ -1008,14 +1009,14 @@ export async function getEntitiesFormatted<T>(entityTypeName: string) {
     );
 }
 
-const visualId = z.int32().positive();
-const visualIds = z.array(visualId);
+const directoryEntityId = z.int32().positive();
+const visualIds = z.array(directoryEntityId);
 // Even 100 rows with three fully JSON-escaped labels fit in the 512 KiB
 // envelope. Longer labels are still returned by the live read.
 const visualLabel = z.string().max(256).nullable();
 const visualRows = z.array(
     z.strictObject({
-        id: visualId,
+        id: directoryEntityId,
         name: visualLabel,
         plantName: visualLabel,
         latinName: visualLabel,
@@ -1068,7 +1069,7 @@ async function readPublishedPlantSortVisuals(ids: number[]) {
         id: sort.id,
         name: visualAttribute(sort, 'information', 'name'),
         plantId:
-            visualId.safeParse(
+            directoryEntityId.safeParse(
                 parseEntityRefId(visualAttribute(sort, 'information', 'plant')),
             ).data ?? null,
     }));
@@ -1204,16 +1205,31 @@ export function getEntityFormatted<T>(id: number) {
     );
 }
 
-export function getPublishedEntityFormatted<T>(id: number) {
-    return publicReadCached(
-        `directory-entity:${id}`,
-        async () => {
-            const entity = await getEntityRaw(id);
-            if (entity?.state !== 'published') return null;
-            return formatSingleEntity<T>(entity);
-        },
+export async function getPublishedEntityFormatted<
+    T extends Pick<EntityStandardized, 'id' | 'entityType'>,
+>(id: number, entityTypeName: string) {
+    if (!directoryEntityId.safeParse(id).success) return null;
+    const matches = (detail: T) =>
+        detail.id === id && detail.entityType?.name === entityTypeName;
+    const read = async () => {
+        const entity = await getEntityRaw(id);
+        if (
+            entity?.state !== 'published' ||
+            entity.entityTypeName !== entityTypeName ||
+            entity.entityType.isDeleted
+        )
+            return null;
+        const detail = await formatSingleEntity<T>(entity);
+        return matches(detail) ? detail : null;
+    };
+    const detail = await publicReadCached(
+        `directory-entity:v1:${JSON.stringify([entityTypeName, id])}`,
+        read,
         publicCatalogTables,
     );
+    // Never serve another entity from a decodable but mismatched payload.
+    if (detail && !matches(detail)) return read();
+    return detail;
 }
 
 async function formatSingleEntity<T>(

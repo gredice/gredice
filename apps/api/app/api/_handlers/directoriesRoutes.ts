@@ -48,8 +48,8 @@ import {
 } from '../../../lib/http/pagination';
 
 const route = defineApiRoute<{ Variables: AuthVariables }>();
-const idCursorSchema = z.number().int().positive().max(2_147_483_647);
-const pagesCursor = cursorCodec('directories/pages', idCursorSchema);
+const directoryIdSchema = z.int32().positive();
+const pagesCursor = cursorCodec('directories/pages', directoryIdSchema);
 
 function filterValues(values: string | string[] | undefined) {
     return Array.isArray(values) ? values : values ? [values] : [];
@@ -329,7 +329,7 @@ const app = {
             const { limit, cursor } = context.req.valid('query');
             const codec = cursorCodec(
                 `directories/entities/${entityType}`,
-                idCursorSchema,
+                directoryIdSchema,
             );
             const entities = await getPublishedEntitiesFormattedPage(
                 entityType,
@@ -356,8 +356,11 @@ const app = {
         ),
         async (context) => {
             const { entityType, entityId } = context.req.valid('param');
-            const entityIdNumber = parseInt(entityId, 10);
-            if (Number.isNaN(entityIdNumber)) {
+            const entityIdNumber = Number(entityId);
+            if (
+                String(entityIdNumber) !== entityId ||
+                !directoryIdSchema.safeParse(entityIdNumber).success
+            ) {
                 return context.json(
                     { error: 'Invalid entityId' },
                     { status: 400 },
@@ -366,8 +369,12 @@ const app = {
             const entity =
                 await getPublishedEntityFormatted<EntityStandardized>(
                     entityIdNumber,
+                    entityType,
                 );
-            if (!entity || entity.entityType?.name !== entityType) {
+            if (
+                entity?.id !== entityIdNumber ||
+                entity.entityType?.name !== entityType
+            ) {
                 return context.json(
                     { error: 'Entity not found' },
                     { status: 404 },
@@ -444,7 +451,7 @@ const app = {
             const { limit, cursor } = context.req.valid('query');
             const codec = cursorCodec(
                 `directories/community-edits/mine/${userId}`,
-                idCursorSchema,
+                directoryIdSchema,
             );
             const [listedRequests, acceptedCount] = await Promise.all([
                 listCommunityEditRequestsForSubmitter(userId, {
