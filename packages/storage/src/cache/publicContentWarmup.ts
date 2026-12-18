@@ -1,12 +1,12 @@
 import { warmPublishedNews } from '../repositories/cmsPagesRepo';
 import { warmPublishedDirectoryPages } from '../repositories/entitiesRepo';
-import { warmPublicPlantStatistics } from './publicPlantStatisticsWarmup';
 import {
     type PublicReadCacheObservation,
     publicReadCached,
     publicReadDatabaseIdentity,
 } from './publicReadCache';
 import { redisFailFastClient } from './redisCache';
+import { warmPublicPlantStatistics } from './warmPublicPlantStatistics';
 
 export type WarmPublicContent = <T>(
     key: string,
