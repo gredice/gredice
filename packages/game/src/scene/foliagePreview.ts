@@ -45,6 +45,14 @@ function pineLight(y: number) {
 }
 
 /**
+ * Pine uses separate palette swatches for the foliage and the wood: `u` is
+ * a vertex's first texture coordinate.
+ */
+export function isPineWood(u: number) {
+    return u > 0.15;
+}
+
+/**
  * Build leaves in garden units, sharing each crown's batch and sway.
  * Clusters replace the foliage. The other previews decorate its triangles.
  */
@@ -73,9 +81,8 @@ export function createFoliagePreview(
     const indices: number[] = [];
     const leaves: LeafKind[] = [];
     const base = new Color();
-    // Pine uses separate palette swatches for the foliage and wood.
     function isWood(i: number) {
-        return pine && uv.getX(i) > 0.15;
+        return pine && isPineWood(uv.getX(i));
     }
     function leafColor(i: number) {
         if (color) return base.fromBufferAttribute(color, i);

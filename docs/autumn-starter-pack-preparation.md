@@ -512,6 +512,17 @@ Advent pine. All 72 scene images and three public previews matched the archive
 byte for byte. Only Git provenance differed in the six capture records. The
 original captures and approvals are unchanged.
 
+The [leafy pine recapture](autumn-starter-pack-review-2026/leafy-pine-recapture-2026-12-18.json)
+captures the three arrangements again from clean `8afaa5e0a`, now that a pine
+is always drawn with leaf sprays. Each arrangement stands a pine in its
+scenery, and the captures run without the tree details setting, so the
+archive showed the smooth pine. In the six capture records only the bounds of
+the pine and the Git source changed. All 72 scenes, the three public previews
+and the six records were refreshed, and the evidence, the recipe previews and
+the pilot selection track the new hashes, with the new hash of
+`ModelLodProvider.tsx`. The layouts are unchanged. The new images await owner
+review and the promotions remain retired.
+
 The read-only public export observed **2026-10-02T18:28:09Z**, SHA256 `8c4fff1ebe0a5ac9f90f9ba52436d263c70b16f9cb5a85f1cc018b4674c88cde`, contained 144 rows. It was a CDN-cached public response (`X-Vercel-Cache: HIT`, `Age: 108`, `Cache-Control: public, max-age=3600`), not a direct database audit. Among the twelve included models, only StoneMedium (140, 5 sunflowers) and EnamelGardenLamp (758, 80 sunflowers) were present. Preparation is blocked for all three products by the other ten missing models. These observations are dated evidence, not configured production prices or IDs.
 
 Tests use an explicitly synthetic directory and published fixture versions solely inside isolated PGlite service/repository tests and browser mocks. They cover all three derived products: four-unit grants, partial exact placement, readback, independent repeat purchases, placement after catalogue withdrawal without extra charge and original-value idempotent refund. Three actual storefront card reviews cover mobile/keyboard input, precise pieces, excluded scenery, individual prices without invented savings and no automatic purchase/placement.

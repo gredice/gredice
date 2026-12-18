@@ -3,7 +3,7 @@ import type { BufferGeometry } from 'three';
 import {
     type FoliageFeature,
     foliageDetail,
-    pineDetail,
+    resolveFoliagePreview,
     useFoliageDetails,
 } from '../FoliageDetails';
 import { useGameFlags } from '../GameFlagsContext';
@@ -21,13 +21,13 @@ export function useFoliagePreviewSettings(crown?: Crown) {
     const { foliagePreview: preset } = useGameFlags();
     const { settings } = useFoliageDetails();
     const { configured, adaptive } = useModelDetailScales();
-    const detail =
-        crown === 'pine' && settings.trees
-            ? pineDetail(configured)
-            : foliageDetail(adaptive);
-    const preview = preset === 'clusters' ? undefined : preset;
-    const foliagePreview: typeof preset = settings.trees ? 'clusters' : preview;
-    return { foliagePreview, detail };
+    return resolveFoliagePreview({
+        pine: crown === 'pine',
+        preset,
+        trees: settings.trees,
+        configured,
+        adaptive,
+    });
 }
 
 export function useFoliagePreview(

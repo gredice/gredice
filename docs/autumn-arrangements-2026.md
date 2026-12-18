@@ -81,8 +81,9 @@ palette (#5919) and narrower tree canopies (#5920). Woodland Path was
 captured again on 2026-12-16 with the redesigned leaf pile. Later that day
 all three were captured again with the models from the December 2026 garden
 model review: the scarecrow, the orchard crate, the fallen log, the woodland
-mushrooms, the faceted stone and the lamp without its foot. They await the
-owner's visual review. The notes under the tables describe the original
+mushrooms, the faceted stone and the lamp without its foot. On 2026-12-18
+they were captured again with the pine in leaf sprays, as every pine is now
+drawn. They await the owner's visual review. The notes under the tables describe the original
 review of the earlier, muted art. In the party-toy
 style the night is light lavender, so night views are no longer dark and the
 lamp's warm pool is much fainter.

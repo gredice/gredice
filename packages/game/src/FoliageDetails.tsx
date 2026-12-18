@@ -21,6 +21,36 @@ export function pineDetail(scale: number) {
     return foliageDetail(scale) || 0.35;
 }
 
+/**
+ * The leaves a crown is drawn with. A pine is always layered leaf sprays,
+ * on every device and outside the garden too: the smooth model under them
+ * is never shown as it is. For a pine the tree details switch only decides
+ * whether an art preset under comparison takes their place.
+ */
+export function resolveFoliagePreview({
+    pine,
+    preset,
+    trees,
+    configured,
+    adaptive,
+}: {
+    pine: boolean;
+    preset: GameFeatureFlags['foliagePreview'];
+    trees: boolean;
+    /** The detail scale of the chosen quality, and the one in use now. */
+    configured: number;
+    adaptive: number;
+}) {
+    const compared = preset === 'clusters' ? undefined : preset;
+    const layered = pine && (trees || !compared);
+    const foliagePreview: typeof preset =
+        trees || layered ? 'clusters' : compared;
+    return {
+        foliagePreview,
+        detail: layered ? pineDetail(configured) : foliageDetail(adaptive),
+    };
+}
+
 export function foliageDefaults(flags: GameFeatureFlags): FoliageSettings {
     const clusters = flags.foliagePreview === 'clusters';
     return {

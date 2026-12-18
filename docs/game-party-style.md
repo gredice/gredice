@@ -1325,7 +1325,9 @@ improvements below to follow-ups under #5933.
 - 6, oversized props: resolved in #5920.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
 - 9, spring blossom: #5916.
-- 10, advent pine snow: done in #5917.
+- 10, advent pine snow: done in #5917. Its snow caps, baubles and light
+  string were redone on 2026-12-18, see
+  [Advent pine](../GAME_ART.md#advent-pine).
 - Performance: verges and rim lips done in #5925; low-tier mulch done in
   #5926.
 

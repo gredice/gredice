@@ -1,43 +1,80 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { seasonCycle } from '../scene/seasonState';
+import { snowCoverRules } from '../snow/snowCoverRules';
 import type { WinterMode } from '../useGameState';
+import { adventPineDesign, layoutAdventPine } from './pineAdventLayout';
+import { getAdventPineTiers } from './pineAdventShape';
 import {
-    adventPineScale,
     adventPineSnow,
-    adventPineSnowSlopes,
     pineAdventWinterSnow,
     resolvePineAdventSnowOverride,
 } from './pineAdventSnow';
+import { createAdventSnowCapGeometry } from './pineAdventSnowCaps';
 
 const winterGardens: WinterMode[] = ['winter', 'holiday'];
 
 describe('advent pine snow', () => {
-    it('covers the shoulders, dusts the sides and leaves green tips on both crowns', () => {
-        // The source normals already account for the narrow pine scale.
-        // The overlay applies the object matrix again, before interpolation.
-        const [width, height] = adventPineScale;
-        function facingUp(up: number) {
-            const x = Math.sqrt(1 - up * up) * width * width;
-            const y = up * height * height;
-            return Math.fround(y / Math.hypot(x, y));
-        }
-        for (const [range, tip, side, shoulder] of [
-            [adventPineSnowSlopes.classic, 0.2, 0.24, 0.65],
-            [adventPineSnowSlopes.clustered, 0.4, 0.45, 0.86],
-        ] as const) {
-            assert.ok(facingUp(tip) < Math.fround(range[0]));
-            assert.ok(facingUp(side) > Math.fround(range[0]));
-            assert.ok(facingUp(side) < Math.fround(range[1]));
-            assert.ok(facingUp(shoulder) > Math.fround(range[1]));
-        }
+    it('lifts every face of a cap by the design depth at the winter cover', () => {
         assert.ok(
-            adventPineSnow.maxThickness *
-                pineAdventWinterSnow *
-                adventPineSnow.coverageMultiplier <
-                0.02,
+            Math.abs(
+                adventPineSnow.winterAmount -
+                    pineAdventWinterSnow * adventPineSnow.coverageMultiplier,
+            ) < 1e-9,
         );
+        // Opaque at the winter cover, not a see-through dusting.
+        assert.ok(adventPineSnow.winterAmount > snowCoverRules.opaqueFrom);
+        // No normal looks further down than the cover range.
+        assert.ok(adventPineSnow.slopeRange[1] < -1);
     });
+    for (const clustered of [true, false]) {
+        it(`${clustered ? 'leaf sprays' : 'smooth tiers'}: caps every tier down to a rolled lip`, () => {
+            const layout = layoutAdventPine(getAdventPineTiers(clustered));
+            const { depth } = adventPineDesign.snow;
+            for (const thinTip of [false, true]) {
+                const caps = createAdventSnowCapGeometry(
+                    layout,
+                    depth,
+                    thinTip,
+                );
+                const { position, normal, aSnowLayer, aSnowSkirt } =
+                    caps.attributes;
+                assert.ok(caps.index && caps.index.count % 3 === 0);
+                assert.ok(caps.index.count / 3 < 4200);
+                let lowest = Infinity;
+                let highest = -Infinity;
+                let rolled = 0;
+                let thinnest = 1;
+                for (let i = 0; i < position.count; i++) {
+                    const length = Math.hypot(
+                        normal.getX(i),
+                        normal.getY(i),
+                        normal.getZ(i),
+                    );
+                    assert.ok(Math.abs(length - 1) < 1e-4);
+                    // Lifted, a face moves out from the trunk or up.
+                    const out =
+                        normal.getX(i) * position.getX(i) +
+                        normal.getZ(i) * position.getZ(i);
+                    assert.ok(out > -1e-6);
+                    if (normal.getY(i) < -0.05) rolled++;
+                    assert.equal(aSnowSkirt.getX(i), 0);
+                    thinnest = Math.min(thinnest, aSnowLayer.getX(i));
+                    lowest = Math.min(lowest, position.getY(i));
+                    highest = Math.max(highest, position.getY(i));
+                }
+                // The lip turns down past the tier's slope to close on it.
+                assert.ok(rolled >= 48 * layout.tiers.length);
+                assert.equal(thinnest, thinTip ? Math.fround(0.3) : 1);
+                // From above the green hem of the lowest tier to the tip.
+                const [bottom] = layout.tiers;
+                assert.ok(lowest > bottom.tier.hem + bottom.green * 0.35);
+                const tip = layout.tiers[layout.tiers.length - 1].tier.top;
+                assert.ok(highest >= tip && highest < tip + 0.03);
+                caps.dispose();
+            }
+        });
+    }
 
     it('keeps the fixed winter cover in winter', () => {
         assert.equal(pineAdventWinterSnow, 0.7);
