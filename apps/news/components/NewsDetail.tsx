@@ -1,4 +1,4 @@
-import { adviceLabel, adviceTopic } from '@gredice/js/advice';
+import { adviceTopic } from '@gredice/js/advice';
 import {
     createPublicBreadcrumbStructuredData,
     type PublicBreadcrumbItems,
@@ -29,7 +29,7 @@ export async function NewsDetail({
     const topic = adviceTopic({ ...entry, slug: entry.cmsSlug });
     const trail: PublicBreadcrumbItems = [
         { label: 'Naslovnica', href: PublicPagePaths.Landing },
-        { label: adviceLabel, href: PublicPagePaths.Advice },
+        { label: 'Savjeti', href: PublicPagePaths.Advice },
         { label: entry.title },
     ];
     let sections = parseSectionData(entry.content);
@@ -72,6 +72,7 @@ export async function NewsDetail({
                             ).replace(/</g, '\\u003c')}
                         </script>
                         <Breadcrumbs
+                            className="[&_li:has(a)]:shrink-0"
                             items={trail.map(({ label, href }) =>
                                 href
                                     ? {

@@ -116,7 +116,7 @@ export default async function AdvicePage() {
     if (sowable.length) {
         season.push({
             href: plantArchivePath({ month, search: '', view: 'popis' }),
-            title: `Sjetva u ${calendarMonthLocativeNames[month - 1]}`,
+            title: `Izbor biljaka u ${calendarMonthLocativeNames[month - 1]}`,
             description: sowable
                 .slice(0, 3)
                 .map((plant) => plant.information.name)
