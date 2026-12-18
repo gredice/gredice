@@ -15,9 +15,15 @@ These are the files uploaded to the Gredice accounts and checked on 18 December 
 
 For the community, open **Community appearance → Banner**, set both images, go back one level and select **Save**. Reload the community and reopen the editor to check both slots. The profile banner and the round account icons have separate controls.
 
+## X profile header
+
+For [@gredicecom on X](https://x.com/gredicecom), use [Gredice-Reddit-mobile.png](./Gredice-Reddit-mobile.png). This 1620 × 540 image doubles as the Reddit mobile banner. Its 3:1 layout keeps the wordmark centered and clear of the round profile photo in the lower left.
+
+Open **Edit profile** and select the camera on the header. Upload the PNG at its original zoom, apply the crop and save. Reload the profile to check the full wordmark before adding X to the live covers table.
+
 ## Other formats
 
-- [Gredice-cover.png](./Gredice-cover.png) is the 2079 × 756 wide illustration for horizontal headers. Its [SVG](./Gredice-cover.svg) also supplies the artwork for all three Reddit exports.
+- [Gredice-cover.png](./Gredice-cover.png) is the 2079 × 756 wide illustration for horizontal headers. Its [SVG](./Gredice-cover.svg) supplies the garden and logo layers for the Reddit layouts, including the [3:1 layout shared with X](./Gredice-Reddit-mobile.svg).
 - [Gredice-Instagram.png](./Gredice-Instagram.png) is a 1080 × 1350 portrait for a feed post or the first slide of a carousel. It was prepared for future use and has not been posted.
 
 ## Editing and exporting
