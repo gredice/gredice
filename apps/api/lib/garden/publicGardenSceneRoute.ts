@@ -15,7 +15,10 @@ import {
     type GardenSceneDetail,
     serializeGardenDetails,
 } from './gardenSceneDetails';
-import { serializePublicRaisedBedField } from './publicGardenSerialization';
+import {
+    serializePublicRaisedBedField,
+    serializePublicWeedState,
+} from './publicGardenSerialization';
 
 export const publicGardenId = z
     .string()
@@ -61,7 +64,7 @@ export function publicGardenSceneRoute<Task>(
 
             const scene = await readCachedPublicResponse(
                 context,
-                `garden:public-scene:v2:${gardenId}`,
+                `garden:public-scene:v3:${gardenId}`,
                 async () => {
                     // Recheck publication inside the scene fill. A write between
                     // the two probes must never fill a new revision with old data.
@@ -102,7 +105,10 @@ export function publicGardenSceneRoute<Task>(
                         longitude: details.longitude,
                         isPublic: details.isPublic,
                         stacks: details.stacks,
-                        raisedBeds: details.raisedBeds,
+                        raisedBeds: details.raisedBeds.map((bed) => ({
+                            ...bed,
+                            weedState: serializePublicWeedState(bed.weedState),
+                        })),
                         queuedTasks,
                     };
                 },

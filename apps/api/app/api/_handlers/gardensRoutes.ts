@@ -571,6 +571,7 @@ function serializeGardenOperation(
     operation: Awaited<ReturnType<typeof getOperationsPage>>['items'][number],
     targetsByRaisedBedFieldId: Map<number, string>,
     targetsByRaisedBedId: Map<number, string>,
+    view: 'owner' | 'public',
 ) {
     const hasAssignedUser = (operation.assignedUserIds?.length ?? 0) > 0;
     const isAssigned = operation.status === 'planned' && hasAssignedUser;
@@ -580,7 +581,8 @@ function serializeGardenOperation(
         : isAssigned
           ? 'assigned'
           : operation.status;
-    const evidence = serializeGardenOperationEvidence(operation);
+    const owner = view === 'owner';
+    const evidence = owner ? serializeGardenOperationEvidence(operation) : null;
 
     const statusHistory = [
         {
@@ -653,13 +655,13 @@ function serializeGardenOperation(
         completedAt: operation.completedAt?.toISOString() ?? null,
         verifiedAt: operation.verifiedAt?.toISOString() ?? null,
         canceledAt: operation.canceledAt?.toISOString() ?? null,
-        cancellationReason: operation.cancelReason ?? null,
+        cancellationReason: owner ? (operation.cancelReason ?? null) : null,
         blockedAt: operation.blockedAt?.toISOString() ?? null,
-        blockReasonLabel: operation.blockReasonLabel ?? null,
-        blockNote: operation.blockNote ?? null,
-        blockImageUrls: operation.blockImageUrls ?? [],
-        imageUrls: evidence.imageUrls,
-        completionNotes: evidence.completionNotes,
+        blockReasonLabel: owner ? (operation.blockReasonLabel ?? null) : null,
+        blockNote: owner ? (operation.blockNote ?? null) : null,
+        blockImageUrls: owner ? (operation.blockImageUrls ?? []) : [],
+        imageUrls: evidence?.imageUrls ?? [],
+        completionNotes: evidence?.completionNotes ?? null,
         targetLabel:
             (operation.raisedBedFieldId
                 ? targetsByRaisedBedFieldId.get(operation.raisedBedFieldId)
@@ -839,6 +841,7 @@ async function getGardenQueuedTasks(
             operation,
             targetsByRaisedBedFieldId,
             targetsByRaisedBedId,
+            'public',
         ),
     );
 }
@@ -1270,6 +1273,7 @@ const app = {
                         operation,
                         targetsByRaisedBedFieldId,
                         targetsByRaisedBedId,
+                        'owner',
                     ),
                 ),
                 nextCursor: operationsPage.nextCursor

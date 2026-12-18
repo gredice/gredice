@@ -1,67 +1,92 @@
 import type {
-    RaisedBedFieldPlantCycle,
+    PublicGardenRaisedBed,
     RaisedBedFieldWithEvents,
     RaisedBedPlantingWithFields,
 } from '@gredice/storage';
 
-type PrivateAssignmentFields =
-    | 'assignedAt'
-    | 'assignedBy'
-    | 'assignedUserId'
-    | 'assignedUserIds';
+type SceneField = PublicGardenRaisedBed['fields'][number];
+type SceneCycle = SceneField['plantCycles'][number];
 
-export type PublicRaisedBedFieldPlantCycle = Omit<
-    RaisedBedFieldPlantCycle,
-    PrivateAssignmentFields
->;
-
-export type PublicRaisedBedField = Omit<
-    RaisedBedFieldWithEvents,
-    PrivateAssignmentFields | 'plantCycles'
-> & {
-    plantCycles: PublicRaisedBedFieldPlantCycle[];
-};
-
-function serializePublicPlantCycle(
-    plantCycle: RaisedBedFieldPlantCycle,
-): PublicRaisedBedFieldPlantCycle {
-    const {
-        assignedAt,
-        assignedBy,
-        assignedUserId,
-        assignedUserIds,
-        ...publicPlantCycle
-    } = plantCycle;
-    void assignedAt;
-    void assignedBy;
-    void assignedUserId;
-    void assignedUserIds;
-
-    return publicPlantCycle;
+export function serializePublicWeedState(
+    state: PublicGardenRaisedBed['weedState'],
+) {
+    if (!state) return null;
+    const { level, source, observedAt, updatedAt, eventId } = state;
+    return { level, source, observedAt, updatedAt, eventId };
 }
 
-export function serializePublicRaisedBedField(
-    field: PublicRaisedBedField &
-        Partial<Pick<RaisedBedFieldWithEvents, PrivateAssignmentFields>>,
-): PublicRaisedBedField {
-    const {
-        assignedAt,
-        assignedBy,
-        assignedUserId,
-        assignedUserIds,
-        plantCycles,
-        ...publicField
-    } = field;
-    void assignedAt;
-    void assignedBy;
-    void assignedUserId;
-    void assignedUserIds;
-
+// Both the current field and its history can carry staff IDs, free text,
+// photos and purchase details. Only copy the public lifecycle fields.
+function publicPlantState(plant: SceneField | SceneCycle) {
     return {
-        ...publicField,
-        plantCycles: plantCycles.map(serializePublicPlantCycle),
+        active: plant.active,
+        plantStatus: plant.plantStatus,
+        plantStatusEventId: plant.plantStatusEventId,
+        plantSortId: plant.plantSortId,
+        plantScheduledDate: plant.plantScheduledDate,
+        sowingLocation: plant.sowingLocation,
+        plantSowDate: plant.plantSowDate,
+        plantGrowthDate: plant.plantGrowthDate,
+        plantReadyDate: plant.plantReadyDate,
+        plantDeadDate: plant.plantDeadDate,
+        plantHarvestedDate: plant.plantHarvestedDate,
+        plantRemovedDate: plant.plantRemovedDate,
+        stoppedDate: plant.stoppedDate,
+        toBeRemoved: plant.toBeRemoved,
+        blockedAt: plant.blockedAt,
+        blockedEventId: plant.blockedEventId,
+        blockReasonCode: plant.blockReasonCode,
+        blockReasonLabel: plant.blockReasonLabel,
     };
 }
+
+export type PublicRaisedBedFieldPlantCycle = Pick<
+    SceneCycle,
+    | keyof ReturnType<typeof publicPlantState>
+    | 'aggregateId'
+    | 'positionIndex'
+    | 'plantPlaceEventId'
+    | 'eventIds'
+    | 'startedAt'
+    | 'endedAt'
+    | 'endedEventId'
+    | 'statusChanges'
+>;
+
+function serializePublicPlantCycle(
+    cycle: SceneCycle,
+): PublicRaisedBedFieldPlantCycle {
+    return {
+        aggregateId: cycle.aggregateId,
+        positionIndex: cycle.positionIndex,
+        plantPlaceEventId: cycle.plantPlaceEventId,
+        eventIds: cycle.eventIds,
+        startedAt: cycle.startedAt,
+        endedAt: cycle.endedAt,
+        endedEventId: cycle.endedEventId,
+        statusChanges: cycle.statusChanges,
+        ...publicPlantState(cycle),
+    };
+}
+
+export function serializePublicRaisedBedField(field: SceneField) {
+    return {
+        id: field.id,
+        raisedBedId: field.raisedBedId,
+        positionIndex: field.positionIndex,
+        createdAt: field.createdAt,
+        updatedAt: field.updatedAt,
+        isDeleted: field.isDeleted,
+        plantStatusChangedAt: field.plantStatusChangedAt,
+        weedState: serializePublicWeedState(field.weedState),
+        plantCycles: field.plantCycles.map(serializePublicPlantCycle),
+        ...publicPlantState(field),
+    };
+}
+
+export type PublicRaisedBedField = ReturnType<
+    typeof serializePublicRaisedBedField
+>;
 
 type GardenRaisedBedPlantingSource = Pick<
     RaisedBedPlantingWithFields,
