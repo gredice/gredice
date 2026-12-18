@@ -16,11 +16,9 @@ Par klikova i tvoje gredice su spremne! Odaberi povrće, mi ga posadimo, a ti ub
 | [Instagram @gredice_com](https://www.instagram.com/gredice_com) | **Bio** | Add the homepage under **Links**. Omit Instagram tracking parameters when copying the URL to another platform. |
 | [Facebook Page](https://www.facebook.com/profile.php?id=61572108740169) | **Edit profile → Predstavljanje** on Facebook allows 255 characters. Meta Business Suite limits the bio to 101. | Use **Edit Website** in Meta Business Suite and keep the homepage public. |
 | [X @gredicecom](https://x.com/gredicecom) | **Edit profile → Bio** | Put the homepage in **Website**. |
-| [Threads @gredice_com](https://www.threads.com/@gredice_com) | **Bio** | **Gredice** opens the homepage. The second link, **Tvoj vrt**, needs the correction below. |
+| [Threads @gredice_com](https://www.threads.com/@gredice_com) | **Bio** | In **Edit profile → Links**, keep **Gredice** first ([www.gredice.com](https://www.gredice.com/)) and **Tvoj vrt** second ([vrt.gredice.com](https://vrt.gredice.com/)). |
 | [Reddit profile u/Gredice](https://www.reddit.com/user/Gredice/) | **Settings → Profile → About description** | Keep the homepage under **Social links** alongside Instagram and Facebook. |
 | [Reddit community r/gredice](https://www.reddit.com/r/gredice/) | **Community description** in the sidebar | Under **Community Bookmarks → Gredice**, **Web stranica** opens the homepage and **Moj vrt** opens [the garden](https://vrt.gredice.com/). |
-
-On 18 December 2026, the **Tvoj vrt** link on Threads pointed to `www.vrt.gredice.com`, which did not resolve. The working garden address is [https://vrt.gredice.com/](https://vrt.gredice.com/).
 
 ### Other profiles and listings
 
