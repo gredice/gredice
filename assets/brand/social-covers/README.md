@@ -12,12 +12,13 @@ These are the files uploaded to the Gredice accounts and checked on 18 December 
 | [Reddit profile u/Gredice](https://www.reddit.com/user/Gredice/) | [Gredice-Reddit-profile.jpg](./Gredice-Reddit-profile.jpg) | 1232 × 448 | Use **Edit profile banner** on the profile card. The JPEG fits the 500 KB upload limit. |
 | [Reddit community r/gredice](https://www.reddit.com/r/gredice/) on desktop | [Gredice-Reddit-community.png](./Gredice-Reddit-community.png) | 2144 × 256 | Use **Banner image**. The shallow crop keeps the full wordmark and ladybird visible above the community title. |
 | [Reddit community r/gredice](https://www.reddit.com/r/gredice/) in the app | [Gredice-Reddit-mobile.png](./Gredice-Reddit-mobile.png) | 1620 × 540 | Use **Mobile banner image**. This taller version shows the garden around the logo in the mobile preview. |
+| [@gredicecom on X](https://x.com/gredicecom) | [Gredice-Reddit-mobile.png](./Gredice-Reddit-mobile.png) | 1620 × 540 | In **Edit profile**, select the banner camera. Keep the image centered at minimum zoom so the wordmark stays clear of the profile photo. Select **Apply**, then **Save**. |
 
-For the community, open **Community appearance → Banner**, set both images, go back one level and select **Save**. Reload the community and reopen the editor to check both slots. The profile banner and the round account icons have separate controls.
+For the Reddit community, open **Community appearance → Banner**, set both images, go back one level and select **Save**. Reload the community and reopen the editor to check both slots. The profile banner and the round account icons have separate controls.
 
 ## Other formats
 
-- [Gredice-cover.png](./Gredice-cover.png) is the 2079 × 756 wide illustration for horizontal headers. Its [SVG](./Gredice-cover.svg) also supplies the artwork for all three Reddit exports.
+- [Gredice-cover.png](./Gredice-cover.png) is the 2079 × 756 wide illustration for horizontal headers. Its [SVG](./Gredice-cover.svg) supplies the garden and logo layers for the Reddit layouts, including the [3:1 layout shared with X](./Gredice-Reddit-mobile.svg).
 - [Gredice-Instagram.png](./Gredice-Instagram.png) is a 1080 × 1350 portrait for a feed post or the first slide of a carousel. It was prepared for future use and has not been posted.
 
 ## Editing and exporting
