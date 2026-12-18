@@ -20,11 +20,11 @@ import {
 import { waitUntil } from '@vercel/functions';
 
 type PostHogCaptureClient = {
-    capture: (payload: {
+    captureImmediate: (payload: {
         distinctId: string;
         event: string;
         properties?: Record<string, unknown>;
-    }) => unknown;
+    }) => Promise<void>;
 };
 
 export const POSTHOG_SERVICE_NAME = 'gredice-garden';
@@ -46,7 +46,7 @@ const postHogServerHost =
 const postHogLogsUrl = getPostHogLogsUrl(postHogServerHost);
 
 const noopPostHogClient: PostHogCaptureClient = {
-    capture: () => undefined,
+    captureImmediate: async () => {},
 };
 
 const originalConsole = {

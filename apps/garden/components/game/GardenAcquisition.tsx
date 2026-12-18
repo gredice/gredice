@@ -20,6 +20,7 @@ export function GardenAcquisition() {
         if (arrived) {
             void fetch('/api/acquisition', {
                 method: 'POST',
+                credentials: 'omit',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ touch }),
                 referrerPolicy: 'origin',
