@@ -22,6 +22,7 @@ import { SectionContributionBar } from '../../../components/community-edits/Sect
 import { RelatedFaq } from '../../../components/faq/RelatedFaq';
 import { FeedbackModal } from '../../../components/shared/feedback/FeedbackModal';
 import { PublicBreadcrumbs } from '../../../components/shared/seo/PublicBreadcrumbs';
+import { serviceProvider } from '../../../components/shared/seo/publicServices';
 import { StructuredDataScript } from '../../../components/shared/seo/StructuredDataScript';
 import { getOperationPriceAvailability } from '../../../lib/operationPricing';
 import { getOperationsData } from '../../../lib/plants/getOperationsData';
@@ -110,10 +111,7 @@ export default async function OperationPage(
                         operation.information.description,
                     serviceType: 'Vrtlarska radnja',
                     image: operation.image?.cover?.url,
-                    provider: {
-                        '@type': 'Organization',
-                        name: 'Gredice',
-                    },
+                    provider: serviceProvider,
                     url: `https://www.gredice.com${operationPath}`,
                     ...(priceAvailability === 'available'
                         ? {

@@ -318,6 +318,26 @@ function visitNode(
     }
 
     const types = schemaTypes(value);
+    if (types.includes('WebSite') || types.includes('Service')) {
+        const site = types.includes('WebSite');
+        const owner = site ? value.publisher : value.provider;
+        if (!isNonEmptyString(value.name) || !isAbsoluteHttpUrl(value.url)) {
+            issues.push({
+                path,
+                message:
+                    'Public site and service entries require a name and a public URL.',
+            });
+        }
+        if (
+            (site || value['@id'] !== undefined) &&
+            !isAbsoluteHttpUrl(value['@id'])
+        ) {
+            issues.push({ path, message: 'Invalid public entity identifier.' });
+        }
+        if (!isRecord(owner) || !isAbsoluteHttpUrl(owner['@id'])) {
+            issues.push({ path, message: 'Missing organization reference.' });
+        }
+    }
     if (types.includes('Product')) {
         validateProduct(value, path, issues);
     }

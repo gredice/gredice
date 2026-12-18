@@ -5,6 +5,7 @@ import { RelatedFaq } from '../../components/faq/RelatedFaq';
 import { CtaBand } from '../../components/shared/CtaBand';
 import { FactStrip } from '../../components/shared/FactStrip';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
+import { ServicePageHeader } from '../../components/shared/seo/ServicePageHeader';
 import { WhatsAppCard } from '../../components/social/WhatsAppCard';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
@@ -31,6 +32,7 @@ export default function DeliveryPage() {
 
     return (
         <>
+            <ServicePageHeader service="delivery" label="Dostava" />
             <DeliveryHero />
             <div className="mt-6 sm:mt-10">
                 <FactStrip label="Dostava u brojkama" facts={deliveryFacts} />

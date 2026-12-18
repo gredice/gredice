@@ -8,6 +8,7 @@ import { Suspense } from 'react';
 import { CtaBand } from '../../components/shared/CtaBand';
 import { PageFilterInputNoSSR } from '../../components/shared/PageFilterInputNoSSR';
 import { SeasonHighlightChip } from '../../components/shared/SeasonHighlightChip';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { StructuredDataScript } from '../../components/shared/seo/StructuredDataScript';
 import { getPlantSortsData } from '../../lib/plants/getPlantSortsData';
 import { getPlantsData } from '../../lib/plants/getPlantsData';
@@ -90,7 +91,13 @@ export default async function PlantsPage({
                     }}
                 />
             )}
-            <div className="pt-8 pb-6 md:pt-12">
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Naslovnica', href: KnownPages.Landing },
+                    { label: 'Biljke' },
+                ]}
+            />
+            <div className="pt-4 pb-6">
                 <PageHeader
                     highlight={
                         <Suspense fallback={null}>

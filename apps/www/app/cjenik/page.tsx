@@ -32,6 +32,7 @@ import { CtaBand } from '../../components/shared/CtaBand';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
 import { PageSectionNav } from '../../components/shared/PageSectionNav';
 import { StartingPriceHighlightChip } from '../../components/shared/StartingPriceHighlightChip';
+import { ServicePageHeader } from '../../components/shared/seo/ServicePageHeader';
 import { formatPrice } from '../../lib/formatPrice';
 import { getHqLocationsData } from '../../lib/getHqLocationsData';
 import { getOperationsData } from '../../lib/plants/getOperationsData';
@@ -260,6 +261,7 @@ export default async function PricingPage() {
     return (
         <Container className="pb-12" maxWidth="lg" padded={false}>
             <Stack spacing={6}>
+                <ServicePageHeader service="garden" label="Cjenik" />
                 <PageSectionNav
                     label="Dijelovi cjenika"
                     items={[
@@ -301,7 +303,7 @@ export default async function PricingPage() {
                             ),
                         },
                     ]}
-                    className="mt-8 md:mt-12"
+                    className="mt-2"
                 />
                 <Stack spacing={2} className="pb-6 md:pb-12">
                     <PageHeader

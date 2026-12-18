@@ -12,6 +12,7 @@ import { PostHogPageView, PostHogProvider } from '@posthog/next';
 import { Montserrat } from 'next/font/google';
 import Head from 'next/head';
 import type { ReactNode } from 'react';
+import { AcquisitionTracker } from '../components/analytics/AcquisitionTracker';
 import { PageViewTracker } from '../components/analytics/PageViewTracker';
 import { ClientAppProvider } from '../components/providers/ClientAppProvider';
 import { createPublicMetadata } from '../lib/seo/publicMetadata';
@@ -174,6 +175,7 @@ export default async function RootLayout({
                             }}
                         >
                             <PostHogPageView />
+                            <AcquisitionTracker />
                             {content}
                         </PostHogProvider>
                     ) : (

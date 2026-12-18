@@ -10,6 +10,7 @@ import { usePathname } from 'next/navigation';
 import { type PropsWithChildren, useState } from 'react';
 import { markReturningUser } from '../../lib/auth/returningUser';
 import { TemporaryAccountLoginModal } from '../auth/TemporaryAccountLoginModal';
+import { GardenAcquisition } from '../game/GardenAcquisition';
 import { GardenThemeProvider } from './GardenThemeProvider';
 
 export type User = {
@@ -74,6 +75,12 @@ export function ClientAppProvider({ children }: PropsWithChildren) {
                     <QueryClientProvider client={queryClient}>
                         <AuthProvider currentUserFactory={currentUserFactory}>
                             {children}
+                            {process.env.NODE_ENV !== 'development' &&
+                                (process.env.NEXT_PUBLIC_POSTHOG_KEY ||
+                                    process.env
+                                        .NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) && (
+                                    <GardenAcquisition />
+                                )}
                             <TemporaryAccountLoginModal />
                             <NotificationsContainer />
                         </AuthProvider>

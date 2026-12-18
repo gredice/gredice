@@ -1,6 +1,11 @@
+import {
+    acceptsTracking,
+    acquisitionProperties,
+} from '@gredice/js/acquisition';
 import { cookies, headers } from 'next/headers';
 import { after, NextResponse } from 'next/server';
 import { sendFacebookCapiEvent } from '../../../lib/facebook-capi';
+import { getPostHogClient } from '../../../lib/posthog-server';
 import {
     isAllowedTrackingEventSourceUrl,
     isAllowedTrackingOrigin,
@@ -90,6 +95,26 @@ export async function POST(request: Request) {
             { error: 'Missing eventName.' },
             { status: 400 },
         );
+    }
+
+    if (rawBody.eventName === 'content_cta_clicked') {
+        if (!validatedOriginUrl || !acceptsTracking(headerStore))
+            return new Response(null, { status: 403 });
+        const properties = acquisitionProperties(
+            'touch' in rawBody ? rawBody.touch : null,
+        );
+        if (!properties) return new Response(null, { status: 400 });
+        after(async () => {
+            (await getPostHogClient()).capture({
+                distinctId: crypto.randomUUID(),
+                event: 'content_cta_clicked',
+                properties: {
+                    ...properties,
+                    deployment_environment: process.env.VERCEL_ENV ?? 'local',
+                },
+            });
+        });
+        return new Response(null, { status: 204 });
     }
 
     const allowedEventNames = ['PageView'];

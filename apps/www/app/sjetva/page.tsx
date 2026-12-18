@@ -4,6 +4,7 @@ import { RelatedFaq } from '../../components/faq/RelatedFaq';
 import { CtaBand } from '../../components/shared/CtaBand';
 import { FactStrip } from '../../components/shared/FactStrip';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
+import { ServicePageHeader } from '../../components/shared/seo/ServicePageHeader';
 import { formatPrice } from '../../lib/formatPrice';
 import { getOperationsData } from '../../lib/plants/getOperationsData';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
@@ -41,6 +42,7 @@ export default async function SowingPage() {
 
     return (
         <>
+            <ServicePageHeader service="sowing" label="Sjetva" />
             <SowingHero />
             <div className="mt-6 sm:mt-10">
                 <FactStrip

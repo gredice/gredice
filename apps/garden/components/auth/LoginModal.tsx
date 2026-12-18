@@ -23,6 +23,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { gardenAcquisition } from '../../lib/analytics/firstTouch';
 import {
     type GardenOAuthProvider,
     getGardenOAuthStartUrl,
@@ -213,8 +214,10 @@ export default function LoginModal({
             provider: 'password',
             surface: 'garden',
         });
+        const touch = gardenAcquisition(posthog);
         const response = await clientPublic().api.auth.register.$post({
             json: {
+                ...(touch ? { touch } : {}),
                 email,
                 password,
             },

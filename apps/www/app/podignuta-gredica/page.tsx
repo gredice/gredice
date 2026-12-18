@@ -6,6 +6,7 @@ import { RelatedFaq } from '../../components/faq/RelatedFaq';
 import { CtaBand } from '../../components/shared/CtaBand';
 import { FactStrip } from '../../components/shared/FactStrip';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
+import { ServicePageHeader } from '../../components/shared/seo/ServicePageHeader';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 import { gardenCareDescription } from '../../src/landingContent';
@@ -27,6 +28,7 @@ export const metadata = createPublicMetadata({
 export default function RaisedBedPage() {
     return (
         <>
+            <ServicePageHeader service="garden" label="Podignuta gredica" />
             <RaisedBedHero />
             <div className="mt-6 sm:mt-10">
                 <FactStrip

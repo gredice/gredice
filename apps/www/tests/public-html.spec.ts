@@ -9,6 +9,50 @@ const hardBudget = 1_800_000;
 
 const markdownHeaders = { Accept: 'text/markdown' };
 
+test('public schema links the garden service and shows the same breadcrumbs in HTML', async ({
+    request,
+}) => {
+    for (const [path, label] of [
+        ['/', ''],
+        ['/cjenik', 'Cjenik'],
+        ['/dostava', 'Dostava'],
+        ['/sjetva', 'Sjetva'],
+        ['/podignuta-gredica', 'Podignuta gredica'],
+        ['/biljke', 'Biljke'],
+    ] as const) {
+        const result = await request.get(path);
+        expect(result.status()).toBe(200);
+        const html = await result.text();
+        const scripts = Array.from(
+            html.matchAll(
+                /<script[^>]+type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs,
+            ),
+            (m) => JSON.parse(m[1]),
+        ).flat();
+        const byType = (type: string) =>
+            scripts.filter((entry) => entry['@type'] === type);
+        const id = 'https://www.gredice.com/#organization';
+        if (path === '/') {
+            expect(byType('Organization')).toHaveLength(1);
+            expect(byType('Organization')[0]['@id']).toBe(id);
+            expect(byType('WebSite')).toHaveLength(1);
+            expect(byType('WebSite')[0].publisher['@id']).toBe(id);
+        } else {
+            expect(byType('BreadcrumbList')).toHaveLength(1);
+            expect(
+                byType('BreadcrumbList')[0].itemListElement.at(-1).name,
+            ).toBe(label);
+            expect(html.replace(/<script\b[^>]*>.*?<\/script>/gs, '')).toMatch(
+                />Naslovnica<\/a>/,
+            );
+        }
+        if (path !== '/biljke') {
+            expect(byType('Service')).toHaveLength(1);
+            expect(byType('Service')[0].provider['@id']).toBe(id);
+        }
+    }
+});
+
 test('homepage negotiates Markdown and preserves HTML and its Next.js cache headers', async ({
     request,
 }) => {
