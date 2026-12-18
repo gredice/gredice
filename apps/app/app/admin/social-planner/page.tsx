@@ -1,22 +1,20 @@
 import { createHash } from 'node:crypto';
 import { timeZoneDayKey } from '@gredice/js/dates';
-import { listSocialAccounts, listSocialPosts } from '@gredice/storage';
 import { notFound } from 'next/navigation';
 import { auth } from '../../../lib/auth/auth';
 import { publishSocialPostAction } from '../../(actions)/socialPublishActions';
 import { getPlannerData, plannerViewData } from '../knowledge/data';
 import { scopePlanner } from '../projects/boardModel';
-import { publishingAccount } from '../social-publishing/publishingModel';
+import { loadSocialPublishing } from '../social-publishing/loadSocialPublishing';
+import { publishingCounts } from '../social-publishing/publishingModel';
 import { SocialPlanner } from './SocialPlanner';
 import { plannerPosts } from './socialPlannerModel';
 
 async function loadPublishing() {
-    const [accounts, posts] = await Promise.all([
-        listSocialAccounts(),
-        listSocialPosts(),
-    ]);
+    const { accounts, posts } = await loadSocialPublishing();
     return {
-        accounts: accounts.map(publishingAccount),
+        accounts,
+        counts: publishingCounts(posts),
         posts: plannerPosts(posts),
         publishAction: publishSocialPostAction,
     };

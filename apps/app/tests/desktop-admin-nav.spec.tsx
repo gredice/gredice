@@ -115,3 +115,20 @@ test('communication has a single Email destination', async ({
         panel.getByRole('link', { name: /Novi email|Poslani emailovi/ }),
     ).toHaveCount(0);
 });
+
+test('the publishing route selects the single planner link and its former name remains searchable', async ({
+    mount,
+    page,
+}) => {
+    await mount(<DesktopAdminNavHarness pathname="/admin/social-publishing" />);
+    const panel = page.locator('[data-gredice-admin-nav-panel]');
+    const planner = panel.getByRole('link', { name: 'Planer objava' });
+    await expect(planner).toHaveAttribute('aria-current', 'page');
+    await expect(planner).toHaveAttribute('href', '/admin/social-planner');
+    await expect(
+        panel.getByRole('link', { name: 'Društvene objave' }),
+    ).toHaveCount(0);
+    await panel.getByRole('searchbox').fill('drustvene objave');
+    await expect(planner).toHaveCount(1);
+    await expect(planner).toBeVisible();
+});

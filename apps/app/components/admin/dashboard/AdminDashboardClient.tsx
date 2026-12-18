@@ -97,8 +97,8 @@ function quickActionIcon(quickAction: { href: string; icon?: string | null }) {
         case KnownPages.DeliveryRequestStatistics:
             return <Graph className="size-4" />;
         case KnownPages.Notifications:
-        case KnownPages.SocialPublishing:
             return <Megaphone className="size-4" />;
+        case KnownPages.SocialPlanner:
         case KnownPages.Occasions:
         case KnownPages.Schedule:
             return <Calendar className="size-4" />;

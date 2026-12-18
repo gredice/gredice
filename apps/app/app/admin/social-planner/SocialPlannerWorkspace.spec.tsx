@@ -668,6 +668,7 @@ test('the main planner opens the publishing composer directly and schedules from
         <SocialPlannerWorkspace
             {...props}
             publishing={{
+                counts: { queue: 0, failed: 0 },
                 accounts: [
                     {
                         id: 1,
@@ -744,6 +745,7 @@ test('app posts are linked and read-only in calendar, agenda, list and board', a
         <SocialPlannerWorkspace
             {...props}
             publishing={{
+                counts: { queue: 0, failed: 0 },
                 accounts: [],
                 posts: [
                     {
@@ -866,6 +868,7 @@ test('cross-platform calendar cards keep each delivery accessible after filterin
             {...props}
             items={[]}
             publishing={{
+                counts: { queue: 0, failed: 0 },
                 accounts: [],
                 posts: [
                     post(17, 'instagram', 'Instagram', '19:41'),

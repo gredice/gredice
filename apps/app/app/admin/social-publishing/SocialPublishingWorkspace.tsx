@@ -3,8 +3,6 @@
 import { Button } from '@gredice/ui/Button';
 import {
     Add,
-    CalendarDays,
-    Globe,
     Inbox,
     Layers,
     LayoutGrid,
@@ -12,7 +10,6 @@ import {
     Sprout,
     Success,
     Timer,
-    Warning,
 } from '@gredice/ui/icons';
 import { Link } from '@gredice/ui/Link';
 import { ModalConfirm } from '@gredice/ui/ModalConfirm';
@@ -24,11 +21,11 @@ import type {
     processSocialPublishingQueueAction,
     publishSocialPostAction,
 } from '../../(actions)/socialPublishActions';
-import type { SubmissionIntent } from '../../(actions)/socialPublishPayload';
 import {
     settingsSectionHref,
     settingsSections,
 } from '../settings/settingsSections';
+import { SocialWorkspaceHeader } from '../social-planner/SocialWorkspaceHeader';
 import type { planHandoff } from '../social-planner/socialPlannerModel';
 import { PublishingChannel } from './PublishingChannel';
 import {
@@ -40,13 +37,6 @@ import {
 import { SocialPostTimeline } from './SocialPostTimeline';
 import { SocialPublishingComposer } from './SocialPublishingComposer';
 import { useSocialPublishing } from './SocialPublishingProvider';
-
-const tabIcons = {
-    queue: CalendarDays,
-    sent: Send,
-    failed: Warning,
-    all: Layers,
-};
 
 const kinds = [
     { key: 'all', label: 'Sve vrste', icon: Layers },
@@ -74,9 +64,7 @@ export function SocialPublishingWorkspace({
     changeSchedule,
 }: WorkspaceProps) {
     const publishing = useSocialPublishing();
-    const [composer, setComposer] = useState<SubmissionIntent | null>(
-        handoff ? 'queue' : null,
-    );
+    const [composing, setComposing] = useState(Boolean(handoff));
     const [copy, setCopy] = useState<PublishingPost>();
     const [fromPlan, setFromPlan] = useState(handoff);
     const [processing, startProcessing] = useTransition();
@@ -109,32 +97,84 @@ export function SocialPublishingWorkspace({
 
     return (
         <div className="ph-no-capture @container/publishing min-w-0">
-            <h1 className="sr-only">Društvene objave</h1>
-            <div className="flex flex-col gap-4 pb-4 @2xl/publishing:flex-row @2xl/publishing:items-center @2xl/publishing:justify-between">
+            <SocialWorkspaceHeader
+                active={queue ? 'queue' : 'history'}
+                counts={feed.counts}
+                accountId={feed.account?.id}
+                kind={feed.kind}
+                onCompose={() => setComposing(true)}
+            />
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 @2xl/publishing:flex">
                 <PublishingChannel
                     accounts={accounts}
                     account={feed.account}
                     view={feed.view.key}
                     kind={feed.kind}
                 />
-                <Button
-                    onClick={() => setComposer('queue')}
-                    color="brand"
-                    className="shrink-0 px-3"
-                    startDecorator={<Add className="size-4" aria-hidden />}
+                <nav
+                    aria-label="Vrsta objave"
+                    className="col-span-full row-start-2 flex items-center gap-1 rounded-lg border bg-muted/80 p-1 text-xs text-muted-foreground @2xl/publishing:ml-auto"
                 >
-                    Nova objava
-                </Button>
+                    {kinds.map(({ key, label, icon: Icon }) => (
+                        <Link
+                            key={key}
+                            href={publishingHref(
+                                feed.account?.id,
+                                feed.view.key,
+                                key,
+                            )}
+                            prefetch={false}
+                            scroll={false}
+                            aria-current={
+                                feed.kind === key ? 'page' : undefined
+                            }
+                            className={cx(
+                                'flex flex-1 items-center justify-center min-h-8 gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1.5 @sm/publishing:px-3 font-medium focus-visible:ring-2 focus-visible:ring-ring',
+                                feed.kind === key
+                                    ? 'bg-background text-foreground shadow-sm ring-1 ring-border [&>svg]:text-brand'
+                                    : 'hover:text-foreground',
+                            )}
+                        >
+                            <Icon aria-hidden className="size-3.5 shrink-0" />
+                            {label}
+                        </Link>
+                    ))}
+                </nav>
+                {queue && !empty && (
+                    <ModalConfirm
+                        trigger={
+                            <Button
+                                size="sm"
+                                variant="outlined"
+                                className="col-start-2 row-start-1 shrink-0 max-md:min-h-10"
+                                disabled={processing}
+                                loading={processing}
+                                startDecorator={
+                                    <Send className="size-3.5" aria-hidden />
+                                }
+                            >
+                                Obradi red
+                            </Button>
+                        }
+                        title="Obradi red"
+                        header="Obradi red za sve kanale?"
+                        confirmLabel="Obradi red"
+                        onConfirm={processQueue}
+                    >
+                        Poslat će se do 20 objava iz reda i zakazanih objava
+                        kojima je došlo vrijeme slanja, uključujući sve vrste
+                        objava i druge kanale.
+                    </ModalConfirm>
+                )}
             </div>
-
-            <div className="flex flex-col-reverse gap-1 border-b @5xl/publishing:flex-row @5xl/publishing:items-center @5xl/publishing:justify-between">
+            {!queue && (
                 <nav
                     aria-label="Status objava"
-                    className="-mb-px flex min-w-0 items-center justify-between gap-1 overflow-x-auto @md/publishing:justify-start @md/publishing:gap-4"
+                    className="mt-3 grid grid-cols-2 items-center gap-1 @md/publishing:flex @md/publishing:flex-wrap"
                 >
-                    {feed.tabs.map(({ key, label, count, href }) => {
-                        const Icon = tabIcons[key];
-                        return (
+                    {feed.tabs
+                        .filter(({ key }) => key !== 'queue')
+                        .map(({ key, label, count, href }) => (
                             <Link
                                 key={key}
                                 href={href}
@@ -144,100 +184,27 @@ export function SocialPublishingWorkspace({
                                     feed.view.key === key ? 'page' : undefined
                                 }
                                 className={cx(
-                                    'flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 py-3 text-xs font-medium outline-offset-[-3px] @md/publishing:gap-2 @md/publishing:px-2 @md/publishing:text-sm',
+                                    'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border px-2 text-xs @lg/publishing:px-3 font-medium focus-visible:ring-2 focus-visible:ring-ring',
                                     feed.view.key === key
-                                        ? 'border-brand text-foreground'
-                                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                                        ? 'border-brand bg-brand/10 text-foreground'
+                                        : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
                                 )}
                             >
-                                <Icon
-                                    aria-hidden
-                                    className="hidden size-4 @lg/publishing:block"
-                                />
                                 {label}
                                 <span
                                     className={cx(
-                                        'rounded-full bg-muted px-1.5 text-xs leading-5 tabular-nums',
+                                        'tabular-nums',
                                         key === 'failed' &&
                                             count &&
-                                            'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
+                                            'text-red-700 dark:text-red-300',
                                     )}
                                 >
                                     {count}
                                 </span>
                             </Link>
-                        );
-                    })}
-                </nav>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <nav
-                        aria-label="Vrsta objave"
-                        className="flex w-full items-center gap-0.5 rounded-lg bg-muted p-1 @md/publishing:w-auto"
-                    >
-                        {kinds.map(({ key, label, icon: Icon }) => (
-                            <Link
-                                key={key}
-                                href={publishingHref(
-                                    feed.account?.id,
-                                    feed.view.key,
-                                    key,
-                                )}
-                                prefetch={false}
-                                scroll={false}
-                                aria-current={
-                                    feed.kind === key ? 'page' : undefined
-                                }
-                                className={cx(
-                                    'flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 font-medium focus-visible:ring-2 focus-visible:ring-ring',
-                                    feed.kind === key
-                                        ? 'bg-background text-foreground shadow-sm ring-1 ring-border [&>svg]:text-brand'
-                                        : 'hover:text-foreground',
-                                )}
-                            >
-                                <Icon aria-hidden className="size-3.5" />
-                                {label}
-                            </Link>
                         ))}
-                    </nav>
-                    {!empty && (
-                        <div className="flex w-full items-center justify-between gap-3 @md/publishing:w-auto">
-                            {queue && (
-                                <ModalConfirm
-                                    trigger={
-                                        <Button
-                                            size="sm"
-                                            variant="plain"
-                                            disabled={processing}
-                                            loading={processing}
-                                            startDecorator={
-                                                <Send
-                                                    className="size-3.5"
-                                                    aria-hidden
-                                                />
-                                            }
-                                        >
-                                            Obradi red
-                                        </Button>
-                                    }
-                                    title="Obradi red"
-                                    header="Obradi red za sve kanale?"
-                                    confirmLabel="Obradi red"
-                                    onConfirm={processQueue}
-                                >
-                                    Poslat će se do 20 objava iz reda i
-                                    zakazanih objava kojima je došlo vrijeme
-                                    slanja, uključujući sve vrste objava i druge
-                                    kanale.
-                                </ModalConfirm>
-                            )}
-                            <span className="inline-flex items-center gap-1.5">
-                                <Globe aria-hidden className="size-3.5" />
-                                Zagreb
-                            </span>
-                        </div>
-                    )}
-                </div>
-            </div>
+                </nav>
+            )}
 
             {invalidPlan && (
                 <p
@@ -286,7 +253,7 @@ export function SocialPublishingWorkspace({
                             slanje.
                         </p>
                     )}
-                    {accounts.length === 0 ? (
+                    {accounts.length === 0 && (
                         <Button
                             href={settingsSectionHref(
                                 settingsSections.integrations,
@@ -299,22 +266,6 @@ export function SocialPublishingWorkspace({
                         >
                             Poveži račun
                         </Button>
-                    ) : (
-                        queue && (
-                            <Button
-                                onClick={() => setComposer('schedule')}
-                                variant="outlined"
-                                className="mt-5"
-                                startDecorator={
-                                    <CalendarDays
-                                        aria-hidden
-                                        className="size-4"
-                                    />
-                                }
-                            >
-                                Zakaži objavu
-                            </Button>
-                        )
                     )}
                 </div>
             ) : (
@@ -329,22 +280,22 @@ export function SocialPublishingWorkspace({
                     accounts={accounts}
                     onCopy={(post) => {
                         setCopy(post);
-                        setComposer('queue');
+                        setComposing(true);
                     }}
                 />
             )}
 
-            {composer && (
+            {composing && (
                 <SocialPublishingComposer
                     accounts={accounts}
                     account={feed.account}
                     handoff={fromPlan}
                     copy={copy}
                     initialFormat={feed.kind === 'all' ? undefined : feed.kind}
-                    initialIntent={composer}
+                    initialIntent="queue"
                     publishAction={publishAction}
                     onClose={(result) => {
-                        setComposer(null);
+                        setComposing(false);
                         setFromPlan(null);
                         setCopy(undefined);
                         if (

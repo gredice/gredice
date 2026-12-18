@@ -90,15 +90,16 @@ export const postStatuses = {
 
 const views = [
     { key: 'queue', label: 'Red objava', empty: 'Red objava je prazan' },
+    { key: 'history', label: 'Sve', empty: 'Još nema objava u povijesti' },
     { key: 'sent', label: 'Poslano', empty: 'Još nema poslanih objava' },
     { key: 'failed', label: 'Neuspjelo', empty: 'Nema neuspjelih objava' },
-    { key: 'all', label: 'Sve', empty: 'Još nema objava' },
+    { key: 'all', label: 'Sve s redom', empty: 'Još nema objava' },
 ] as const;
 
 type View = (typeof views)[number]['key'];
 type Kind = 'all' | PostPlacement;
 
-function postView(status: SelectSocialPost['status']): View {
+function postView(status: SelectSocialPost['status']) {
     switch (status) {
         case 'created':
         case 'queued':
@@ -111,7 +112,7 @@ function postView(status: SelectSocialPost['status']): View {
         case 'failed':
             return 'failed';
         case 'canceled':
-            return 'all';
+            return 'canceled';
     }
 }
 
@@ -158,6 +159,23 @@ export function belongsToAccount(
     );
 }
 
+export function publishingCounts(posts: SelectSocialPost[]) {
+    const counts = { queue: 0, sent: 0, failed: 0, canceled: 0 };
+    for (const post of posts) counts[postView(post.status)]++;
+    return {
+        queue: counts.queue,
+        sent: counts.sent,
+        failed: counts.failed,
+        history: posts.length - counts.queue,
+        all: posts.length,
+    };
+}
+
+export type WorkspaceCounts = Pick<
+    ReturnType<typeof publishingCounts>,
+    'queue' | 'failed'
+>;
+
 export type PublishingFeed = ReturnType<typeof publishingFeed>;
 
 const pageSize = 20;
@@ -183,9 +201,13 @@ export function publishingFeed(
             effectivePostType(post) === 'story' ? 'story' : 'feed';
         return kind === placement;
     });
-    const groups = Map.groupBy(channelPosts, (post) => postView(post.status));
-    const matching =
-        view.key === 'all' ? channelPosts : (groups.get(view.key) ?? []);
+    const counts = publishingCounts(channelPosts);
+    // 'all' still locates calendar links even when a delivery changes status.
+    const matching = channelPosts.filter((post) => {
+        if (view.key === 'all') return true;
+        const group = postView(post.status);
+        return view.key === 'history' ? group !== 'queue' : group === view.key;
+    });
     const direction = view.key === 'queue' ? 1 : -1;
     const pages = Math.ceil(matching.length / pageSize);
     const ordered = matching.toSorted(
@@ -212,13 +234,11 @@ export function publishingFeed(
         account,
         view,
         kind,
+        counts,
         tabs: views.map(({ key, label }) => ({
             key,
             label,
-            count:
-                key === 'all'
-                    ? channelPosts.length
-                    : (groups.get(key)?.length ?? 0),
+            count: counts[key],
             href: publishingHref(account?.id, key, kind),
         })),
         page,

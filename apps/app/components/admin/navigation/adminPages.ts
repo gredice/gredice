@@ -104,7 +104,7 @@ export const adminPages = {
     AiAnalytics: { href: KnownPages.AiAnalytics, label: 'AI analitika' },
     SocialPublishing: {
         href: KnownPages.SocialPublishing,
-        label: 'Društvene objave',
+        label: 'Planer objava',
     },
 } as const;
 

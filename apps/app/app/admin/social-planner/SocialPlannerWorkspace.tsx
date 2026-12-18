@@ -24,10 +24,14 @@ import { PlannerViewControls } from '../projects/PlannerViewControls';
 import { useBoardActions } from '../projects/useBoardActions';
 import { type PlannerViews, usePlannerView } from '../projects/usePlannerView';
 import { publishingFormatOptions } from '../social-publishing/PublishingFormatPicker';
-import type { PublishingAccount } from '../social-publishing/publishingModel';
+import type {
+    PublishingAccount,
+    WorkspaceCounts,
+} from '../social-publishing/publishingModel';
 import { SocialPlanCalendar } from './SocialPlanCalendar';
 import { SocialPlanForm } from './SocialPlanForm';
 import { SocialPlanRow } from './SocialPlanRow';
+import { SocialWorkspaceHeader } from './SocialWorkspaceHeader';
 import {
     allPlannerStatuses,
     createPlan,
@@ -56,6 +60,7 @@ export type SocialPlannerData = {
     plannerViews?: PlannerViews;
     publishing?: {
         accounts: PublishingAccount[];
+        counts: WorkspaceCounts;
         posts: PlannerPost[];
         publishAction: typeof publishSocialPostAction;
     };
@@ -261,10 +266,21 @@ export function SocialPlannerWorkspace({
 
     return (
         <div className="ph-no-capture @container/planner min-w-0 space-y-3">
-            {!embedded && (
-                <h1 className={scoped ? 'text-xl font-semibold' : 'sr-only'}>
-                    {scoped ? sections[0]?.name : 'Planer objava'}
-                </h1>
+            {publishing ? (
+                <SocialWorkspaceHeader
+                    active="calendar"
+                    counts={publishing.counts}
+                    disabled={drag.pending}
+                    onCompose={() => compose()}
+                />
+            ) : (
+                !embedded && (
+                    <h1
+                        className={scoped ? 'text-xl font-semibold' : 'sr-only'}
+                    >
+                        {scoped ? sections[0]?.name : 'Planer objava'}
+                    </h1>
+                )
             )}
             {plannerViews && <PlannerViewControls state={plannerView} />}
             <Tabs value={view} onValueChange={(next) => update({ view: next })}>
@@ -318,53 +334,52 @@ export function SocialPlannerWorkspace({
                     onFilters={(next) => update({ filters: next })}
                     filterIconOnly
                     actions={
-                        <>
-                            {scoped && (
-                                <Button
-                                    href={KnownPages.SocialPlanner}
-                                    size="sm"
-                                    variant="link"
-                                >
-                                    Svi odjeljci
-                                </Button>
-                            )}
-                            <Button
-                                size="sm"
-                                href={KnownPages.SocialPublishing}
-                                variant="outlined"
-                                className="max-md:min-h-11"
-                            >
-                                Društvene objave
-                            </Button>
-                            {(publishing || editableSection) && (
-                                <Button
-                                    size="sm"
-                                    color={publishing ? 'brand' : undefined}
-                                    className="max-md:min-h-11"
-                                    startDecorator={<Add className="size-4" />}
-                                    disabled={drag.pending}
-                                    onClick={() =>
-                                        publishing ? compose() : startPlan()
-                                    }
-                                >
-                                    {publishing ? 'Nova objava' : 'Novi plan'}
-                                </Button>
-                            )}
-                        </>
+                        !publishing && (
+                            <>
+                                {scoped && (
+                                    <Button
+                                        href={KnownPages.SocialPlanner}
+                                        size="sm"
+                                        variant="link"
+                                    >
+                                        Svi odjeljci
+                                    </Button>
+                                )}
+                                {editableSection && (
+                                    <Button
+                                        size="sm"
+                                        className="max-md:min-h-11"
+                                        startDecorator={
+                                            <Add className="size-4" />
+                                        }
+                                        disabled={drag.pending}
+                                        onClick={() => startPlan()}
+                                    >
+                                        Novi plan
+                                    </Button>
+                                )}
+                            </>
+                        )
                     }
                 >
                     <TabsList
                         aria-label="Prikaz plana"
-                        className="@max-xs/planner:[&>button]:px-1.5"
+                        className="@max-lg/planner:w-full @max-lg/planner:[&>button]:flex-1 @max-xs/planner:[&>button]:px-1.5"
                     >
                         <TabsTrigger value="calendar">
                             <CalendarDays aria-hidden className="size-4" />
-                            <span className="@2xl/planner:hidden">
-                                Raspored
-                            </span>
-                            <span className="hidden @2xl/planner:inline">
-                                Kalendar
-                            </span>
+                            {publishing ? (
+                                'Raspored'
+                            ) : (
+                                <>
+                                    <span className="@2xl/planner:hidden">
+                                        Raspored
+                                    </span>
+                                    <span className="hidden @2xl/planner:inline">
+                                        Kalendar
+                                    </span>
+                                </>
+                            )}
                         </TabsTrigger>
                         <TabsTrigger value="list">
                             <LayoutList aria-hidden className="size-4" />

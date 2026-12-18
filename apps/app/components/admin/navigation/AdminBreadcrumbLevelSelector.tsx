@@ -111,10 +111,6 @@ const breadcrumbSections: {
         pages: [
             { ...adminPages.Knowledge, icon: <Book className="size-4" /> },
             { ...adminPages.Projects, icon: <ListTodo className="size-4" /> },
-            {
-                ...adminPages.SocialPlanner,
-                icon: <Calendar className="size-4" />,
-            },
         ],
     },
     {
@@ -235,6 +231,10 @@ const breadcrumbSections: {
     {
         title: 'Komunikacija',
         pages: [
+            {
+                ...adminPages.SocialPlanner,
+                icon: <Calendar className="size-4" />,
+            },
             {
                 ...adminPages.CommunicationEmails,
                 icon: <Mail className="size-4" />,

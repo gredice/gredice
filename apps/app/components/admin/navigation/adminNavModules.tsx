@@ -103,8 +103,8 @@ function quickActionIcon(quickAction: { href: string; icon?: string | null }) {
         case KnownPages.Surveys:
             return <Tally3 className="size-5" />;
         case KnownPages.Notifications:
-        case KnownPages.SocialPublishing:
             return <Megaphone className="size-5" />;
+        case KnownPages.SocialPlanner:
         case KnownPages.Occasions:
         case KnownPages.Schedule:
             return <Calendar className="size-5" />;
@@ -400,11 +400,13 @@ export function buildAdminNavModules(
             label: 'Komunikacija',
             icon: <Comment className="size-5" />,
             entries: [
-                link(adminPages.SocialPlanner, <Calendar className="size-5" />),
-                link(
-                    adminPages.SocialPublishing,
-                    <Megaphone className="size-5" />,
-                ),
+                {
+                    ...link(
+                        adminPages.SocialPlanner,
+                        <Calendar className="size-5" />,
+                    ),
+                    keywords: 'društvene objave kalendar red objava povijest',
+                },
                 link(adminPages.Surveys, <Tally3 className="size-5" />),
                 group('communication.messages', 'Poruke', [
                     link(

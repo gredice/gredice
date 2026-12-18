@@ -109,8 +109,8 @@ export function SocialPostCard({
                         className={cx(
                             'relative grid shrink-0 place-items-center overflow-hidden rounded-lg border bg-linear-to-br from-emerald-800 via-teal-950 to-slate-950 text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring',
                             story
-                                ? 'aspect-9/16 w-14 @sm/post:w-20 @xl/post:w-24'
-                                : 'size-16 @sm/post:size-28 @xl/post:size-36',
+                                ? 'aspect-9/16 w-14 @sm/post:w-16'
+                                : 'size-16 @sm/post:size-24',
                         )}
                     >
                         {first.video ? (
@@ -153,20 +153,30 @@ export function SocialPostCard({
                     {post.destination}
                 </span>
                 <SocialPostRetry post={post} />
-                {onCopy && (
-                    <Button
-                        type="button"
-                        size="xs"
-                        variant="plain"
-                        title="Kopiraj u novu objavu"
-                        startDecorator={
-                            <Copy aria-hidden className="size-3.5" />
-                        }
-                        onClick={() => onCopy(post)}
-                    >
-                        Kopiraj
-                    </Button>
-                )}
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                    {onCopy && (
+                        <Button
+                            type="button"
+                            size="xs"
+                            variant="plain"
+                            title="Kopiraj u novu objavu"
+                            startDecorator={
+                                <Copy aria-hidden className="size-3.5" />
+                            }
+                            onClick={() => onCopy(post)}
+                        >
+                            Kopiraj
+                        </Button>
+                    )}
+                    {changeSchedule &&
+                        (post.status === 'scheduled' ||
+                            post.status === 'queued') && (
+                            <SocialPostScheduleMenu
+                                post={post}
+                                changeSchedule={changeSchedule}
+                            />
+                        )}
+                </div>
                 {post.providerPermalink &&
                     isAbsoluteUrl(post.providerPermalink) && (
                         <Button
@@ -185,14 +195,6 @@ export function SocialPostCard({
                         >
                             Otvori objavu
                         </Button>
-                    )}
-                {changeSchedule &&
-                    (post.status === 'scheduled' ||
-                        post.status === 'queued') && (
-                        <SocialPostScheduleMenu
-                            post={post}
-                            changeSchedule={changeSchedule}
-                        />
                     )}
             </div>
         </Card>

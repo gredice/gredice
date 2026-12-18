@@ -32,9 +32,9 @@ export function SocialPostTimeline({
     const { account, view, page, pages, posts } = feed;
     const days = Map.groupBy(posts, (post) => day.format(post.time));
     return (
-        <div className="mx-auto max-w-3xl space-y-8 py-6">
+        <div className="mx-auto max-w-3xl space-y-6 py-5">
             {Array.from(days, ([date, rows]) => (
-                <section key={date} className="space-y-4">
+                <section key={date} className="space-y-2">
                     <h2 className="text-sm font-semibold first-letter:uppercase">
                         {date}
                     </h2>

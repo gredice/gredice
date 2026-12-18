@@ -72,7 +72,7 @@ export function PlannerToolbar({
                     </span>
                 )}
                 <div className="flex flex-1 items-center gap-1 basis-52">
-                    <div className="ml-auto min-w-0 flex-1 max-w-64">
+                    <div className="ml-auto min-w-0 flex-1 max-w-64 @max-lg/planner:max-w-none">
                         <Input
                             type="search"
                             aria-label={searchLabel}

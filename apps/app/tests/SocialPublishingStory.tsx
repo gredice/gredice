@@ -12,7 +12,7 @@ import {
 import { SocialPublishingWorkspace } from '../app/admin/social-publishing/SocialPublishingWorkspace';
 import { socialPostProgress } from '../src/social/socialPublishingProgress';
 
-const account: PublishingAccount = {
+export const account: PublishingAccount = {
     id: 1,
     provider: 'tiktok',
     providerAccountKey: 'gredice',
@@ -23,7 +23,7 @@ const account: PublishingAccount = {
     allowedDestinations: null,
 };
 const date = new Date('2026-12-13T12:30:00Z');
-const post: SelectSocialPost = {
+export const post: SelectSocialPost = {
     id: 1,
     provider: 'tiktok',
     providerAccountKey: 'gredice',
