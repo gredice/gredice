@@ -35,6 +35,7 @@ export const PublicPagePaths = {
     AboutUs: '/o-nama',
     PublicApiDocs: '/docs',
     MCP: '/mcp',
+    Advice: '/savjeti',
     News: '/novosti',
     WhatsNew: '/novosti/sto-je-novo',
 

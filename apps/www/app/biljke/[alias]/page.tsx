@@ -1,3 +1,4 @@
+import { adviceLabel } from '@gredice/js/advice';
 import { decodeRouteParam } from '@gredice/js/uri';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
@@ -160,6 +161,7 @@ export default async function PlantPage(props: PageProps<'/biljke/[alias]'>) {
             <Stack spacing={8}>
                 <PublicBreadcrumbs
                     items={[
+                        { label: adviceLabel, href: KnownPages.Advice },
                         { label: 'Biljke', href: KnownPages.Plants },
                         { label: plant.information.name },
                     ]}

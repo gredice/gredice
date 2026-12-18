@@ -178,6 +178,12 @@ export async function LandingHowItWorks() {
                         </Typography>
                     </div>
                     <div className="flex flex-wrap gap-3">
+                        <Link
+                            className="inline-flex items-center underline underline-offset-4"
+                            href={KnownPages.Advice}
+                        >
+                            Savjeti i planovi sadnje
+                        </Link>
                         <NavigatingButton
                             href={getGardenBaseUrl()}
                             color="brand"

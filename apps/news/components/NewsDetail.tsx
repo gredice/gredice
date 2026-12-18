@@ -1,4 +1,10 @@
+import { adviceTopic } from '@gredice/js/advice';
+import {
+    createPublicBreadcrumbStructuredData,
+    type PublicBreadcrumbItems,
+} from '@gredice/js/breadcrumbs';
 import { getEntitiesFormatted } from '@gredice/storage';
+import { Breadcrumbs } from '@gredice/ui/Breadcrumbs';
 import {
     cmsImageObjectPosition,
     parseSectionData,
@@ -6,9 +12,11 @@ import {
     SectionsView,
     type SharedFaqEntry,
 } from '@gredice/ui/cms';
+import { PublicPagePaths } from '@gredice/ui/PublicChrome';
 import { connection } from 'next/server';
 import type { NewsDetail as NewsDetailEntry } from '../lib/news';
 import { formatNewsDate } from '../lib/news';
+import { AdviceReading } from './AdviceReading';
 import { sectionsComponentRegistry } from './shared/sectionsComponentRegistry';
 
 export async function NewsDetail({
@@ -18,14 +26,31 @@ export async function NewsDetail({
     entry: NewsDetailEntry;
     viewTransitionName?: string;
 }) {
+    const topic = adviceTopic({ ...entry, slug: entry.cmsSlug });
+    const trail: PublicBreadcrumbItems = [
+        { label: 'Naslovnica', href: PublicPagePaths.Landing },
+        { label: 'Savjeti', href: PublicPagePaths.Advice },
+        { label: entry.title },
+    ];
     let sections = parseSectionData(entry.content);
+    if (topic) {
+        // Root-relative editorial links leave the News basePath. Next Link would prepend /novosti.
+        sections = sections.map((section) => ({
+            ...section,
+            ctas: section.ctas?.map((cta) =>
+                cta.href?.startsWith('/')
+                    ? { ...cta, navigation: 'document' }
+                    : cta,
+            ),
+        }));
+    }
     if (
         sections.some(
             (section) =>
                 typeof section.faqSlugs === 'string' && section.faqSlugs.trim(),
         )
     ) {
-        // News is a separate deployment: only articles with shared answers need
+        // News is a separate deployment: articles with shared answers need
         // request-time rendering so FAQ edits do not wait for article ISR.
         await connection();
         sections = resolveFaqSections(
@@ -34,11 +59,37 @@ export async function NewsDetail({
         );
     }
     return (
-        <article className="grid gap-8">
+        <article className="grid grid-cols-1 gap-8">
             <header
-                className="news-card-view-transition mx-auto grid w-full max-w-4xl gap-4 px-4 pt-10 sm:px-6 lg:px-8"
+                className="news-card-view-transition mx-auto grid w-full min-w-0 max-w-4xl grid-cols-1 gap-4 px-4 pt-10 sm:px-6 lg:px-8"
                 style={viewTransitionName ? { viewTransitionName } : undefined}
             >
+                {topic && (
+                    <>
+                        <script type="application/ld+json">
+                            {JSON.stringify(
+                                createPublicBreadcrumbStructuredData(trail),
+                            ).replace(/</g, '\\u003c')}
+                        </script>
+                        <Breadcrumbs
+                            className="[&_li:has(a)]:shrink-0"
+                            items={trail.map(({ label, href }) =>
+                                href
+                                    ? {
+                                          label: (
+                                              <a
+                                                  className="truncate text-sm underline-offset-4 hover:underline"
+                                                  href={href}
+                                              >
+                                                  {label}
+                                              </a>
+                                          ),
+                                      }
+                                    : { label },
+                            )}
+                        />
+                    </>
+                )}
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
                     {entry.category ? <span>{entry.category}</span> : null}
                     {entry.publishedAt ? (
@@ -90,6 +141,7 @@ export async function NewsDetail({
                 renderMode={entry.renderMode}
                 sectionsData={sections}
             />
+            {topic && <AdviceReading topic={topic} tags={entry.tags} />}
         </article>
     );
 }

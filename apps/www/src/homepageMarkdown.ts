@@ -37,6 +37,8 @@ Dobivaš vlastitu podignutu gredicu od 2 m² na partnerskom OPG-u.
 2. **${landingSteps.grow.title}.** ${landingSteps.grow.description} [Sve radnje i cijene](${PUBLIC_SITE_ORIGIN}${KnownPages.Operations})
 3. **${landingSteps.harvest.title}.** ${landingSteps.harvest.description} [Provjeri dostavu](${PUBLIC_SITE_ORIGIN}${KnownPages.Delivery})
 
+[Savjeti i planovi sadnje](${PUBLIC_SITE_ORIGIN}${KnownPages.Advice})
+
 ## Cijene sadnje i radnji
 
 Plaćaš odabranu sadnju i naručene radnje. Košarica prikazuje ukupnu cijenu prije potvrde.

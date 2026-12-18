@@ -3,6 +3,7 @@ import {
     publicReadCached,
 } from '../cache/publicReadCache';
 import 'server-only';
+import { adviceMonth, adviceTopic } from '@gredice/js/advice';
 import { cursorCodec, cursorPage } from '@gredice/js/pagination';
 import { slugify } from '@gredice/js/slug';
 import {
@@ -129,6 +130,7 @@ const reservedCmsPageFirstSegments = new Set([
     'racun',
     'radnje',
     'recepti',
+    'savjeti',
     'robots.txt',
     'schedule',
     'stetnici',
@@ -557,6 +559,49 @@ async function cachedPublishedCmsList<T>(
         () => read(now),
         ['cms_pages'],
     );
+}
+
+/** Shared by the advice hub and related reading. Do not fetch bodies or the changelog archive. */
+export async function getPublishedAdviceGuides() {
+    const rows = await cachedPublishedCmsList('guide-sources-v1', async (now) =>
+        storage()
+            .select({
+                slug: cmsPages.slug,
+                title: cmsPages.title,
+                category: cmsPages.category,
+                tags: cmsPages.tags,
+                contentKind: cmsPages.contentKind,
+                canonicalPath: cmsPages.canonicalPath,
+                noIndex: cmsPages.noIndex,
+            })
+            .from(cmsPages)
+            .where(
+                and(
+                    publishedCmsPageFilter(),
+                    lte(cmsPages.publishedAt, now),
+                    sql`(${cmsPages.contentKind} = 'blog' or (${cmsPages.contentKind} = 'page' and ${cmsPages.slug} = 'planovi-sadnje'))`,
+                ),
+            )
+            .orderBy(desc(cmsPages.publishedAt), desc(cmsPages.id)),
+    );
+    return rows.flatMap((page) => {
+        if (
+            page.contentKind === 'blog' &&
+            newsArticleKind(page.slug) !== 'blog'
+        )
+            return [];
+        const topic = adviceTopic(page);
+        return topic && page.title.trim()
+            ? [
+                  {
+                      slug: page.slug,
+                      title: page.title,
+                      topic,
+                      month: topic === 'season' ? adviceMonth(page.tags) : null,
+                  },
+              ]
+            : [];
+    });
 }
 
 export function listPublishedCmsPages(page: {

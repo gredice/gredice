@@ -1,0 +1,147 @@
+import { expect, test } from './fixtures';
+
+const hub = '/savjeti';
+const label = 'Savjeti i planovi sadnje';
+const title = 'Savjeti za vrt i planovi sadnje';
+
+test.describe('garden advice hub', () => {
+    test.setTimeout(60_000);
+
+    test.describe('without JavaScript', () => {
+        test.use({
+            javaScriptEnabled: false,
+            viewport: { width: 360, height: 800 },
+        });
+        test('initial HTML has canonical, grouped resources, navigation and return links', async ({
+            page,
+        }) => {
+            const response = await page.goto(hub, {
+                waitUntil: 'domcontentloaded',
+            });
+            expect(response?.status()).toBe(200);
+            await expect(page).toHaveTitle(`${title} | Gredice`);
+            await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+                'href',
+                'https://www.gredice.com/savjeti',
+            );
+            const main = page.getByRole('main');
+            await expect(main.locator('h1')).toHaveText(title);
+            await expect(main.locator('h3,h4,h5,h6')).toHaveCount(0);
+            await expect(
+                main.locator('nav[aria-label="Breadcrumb"]'),
+            ).toContainText(label);
+            const trail = JSON.parse(
+                (await main
+                    .locator('script[type="application/ld+json"]')
+                    .textContent()) ?? '',
+            );
+            expect(trail['@type']).toBe('BreadcrumbList');
+            expect(
+                trail.itemListElement.map(
+                    (item: { name: string }) => item.name,
+                ),
+            ).toEqual(['Naslovnica', label]);
+            for (const heading of [
+                'Što saditi sada',
+                'Planovi za malu gredicu',
+                'Uzgoj biljaka',
+                'Kako funkcioniraju Gredice',
+            ]) {
+                await expect(
+                    main.getByRole('heading', { name: heading, level: 2 }),
+                ).toBeVisible();
+            }
+            for (const section of await main.locator('section').all()) {
+                await expect(section.locator('a').first()).toBeVisible();
+            }
+            for (const href of [
+                '/biljke?pregled=kalendar',
+                '/vodic-za-prvu-gredicu',
+                '/biljni-susjedi',
+                '/biljke',
+                '/bolesti',
+                '/stetnici',
+                '/sjetva',
+                '/cjenik',
+                '/dostava',
+                '/podignuta-gredica',
+            ]) {
+                await expect(main.locator(`a[href="${href}"]`)).toBeVisible();
+            }
+            await expect(
+                main.locator(
+                    'a[href^="/novosti/sto-je-novo"],a[href^="/savjeti/"]',
+                ),
+            ).toHaveCount(0);
+            await expect(
+                page.locator('footer').getByRole('link', { name: label }),
+            ).toHaveAttribute('href', hub);
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth),
+            ).toBe(360);
+            for (const path of [
+                '/',
+                '/biljke',
+                '/vodic-za-prvu-gredicu',
+                '/biljni-susjedi',
+            ]) {
+                await page.goto(path, { waitUntil: 'domcontentloaded' });
+                await expect(
+                    main.locator('a[href="/savjeti"]').first(),
+                ).toBeVisible();
+                if (path !== '/')
+                    await expect(
+                        main.locator(
+                            'nav[aria-label="Breadcrumb"] a[href="/savjeti"]',
+                        ),
+                    ).toBeVisible();
+            }
+        });
+    });
+
+    for (const width of [360, 768, 1280, 1536]) {
+        test(`keyboard navigation into and out of a guide at ${width}px`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await page.goto('/o-nama');
+            await expect(page.locator('html')).toHaveAttribute(
+                'data-public-environment',
+                'on',
+            );
+            if (width < 768) {
+                await page
+                    .getByRole('button', { name: 'Otvori navigaciju' })
+                    .press('Enter');
+            }
+            const nav =
+                width < 768
+                    ? page.getByRole('navigation', {
+                          name: 'Glavna navigacija',
+                      })
+                    : page.locator('header');
+            const entry = nav.getByRole('link', { name: label });
+            await expect(entry).toBeVisible();
+            await entry.press('Enter');
+            await expect(page).toHaveURL(/\/savjeti$/u);
+            const main = page.getByRole('main');
+            const guide = main.locator('a[href="/vodic-za-prvu-gredicu"]');
+            await guide.focus();
+            await page.keyboard.press('Tab');
+            await expect(
+                main.locator('a[href="/biljni-susjedi"]'),
+            ).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(guide).toBeFocused();
+            await page.keyboard.press('Enter');
+            await expect(page).toHaveURL(/\/vodic-za-prvu-gredicu$/u);
+            await main
+                .locator('nav[aria-label="Breadcrumb"] a[href="/savjeti"]')
+                .press('Enter');
+            await expect(main.locator('h1')).toHaveText(title);
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth),
+            ).toBe(width);
+        });
+    }
+});

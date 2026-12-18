@@ -207,6 +207,13 @@ export const Default: Story = {
 };
 
 export const Mobile: Story = {
+    play: async ({ canvasElement }) => {
+        await expect(
+            within(canvasElement).getByRole('link', {
+                name: 'Savjeti i planovi sadnje',
+            }),
+        ).toHaveAttribute('href', '/savjeti');
+    },
     globals: { viewport: { value: 'mobile1', isRotated: false } },
     decorators: [
         (Story) => (

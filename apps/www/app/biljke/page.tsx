@@ -1,3 +1,4 @@
+import { adviceLabel } from '@gredice/js/advice';
 import { orderBy } from '@gredice/js/arrays';
 import { Card } from '@gredice/ui/Card';
 import { PageHeader } from '@gredice/ui/PageHeader';
@@ -94,6 +95,7 @@ export default async function PlantsPage({
             <PublicBreadcrumbs
                 items={[
                     { label: 'Naslovnica', href: KnownPages.Landing },
+                    { label: adviceLabel, href: KnownPages.Advice },
                     { label: 'Biljke' },
                 ]}
             />

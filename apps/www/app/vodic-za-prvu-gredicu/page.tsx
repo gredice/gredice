@@ -1,3 +1,4 @@
+import { adviceLabel } from '@gredice/js/advice';
 import { firstRaisedBedTutorialPath } from '@gredice/js/raisedBedTutorial';
 import { Row } from '@gredice/ui/Row';
 import { Typography } from '@gredice/ui/Typography';
@@ -5,6 +6,7 @@ import { RelatedFaq } from '../../components/faq/RelatedFaq';
 import { CtaBand } from '../../components/shared/CtaBand';
 import { FactStrip } from '../../components/shared/FactStrip';
 import { FeedbackModal } from '../../components/shared/feedback/FeedbackModal';
+import { PublicBreadcrumbs } from '../../components/shared/seo/PublicBreadcrumbs';
 import { createPublicMetadata } from '../../lib/seo/publicMetadata';
 import { KnownPages } from '../../src/KnownPages';
 import { FirstBedGuideHelp } from './FirstBedGuideHelp';
@@ -25,6 +27,13 @@ export const metadata = createPublicMetadata({
 export default function FirstRaisedBedGuidePage() {
     return (
         <>
+            <PublicBreadcrumbs
+                items={[
+                    { label: 'Naslovnica', href: KnownPages.Landing },
+                    { label: adviceLabel, href: KnownPages.Advice },
+                    { label: 'Vodič za prvu gredicu' },
+                ]}
+            />
             <FirstBedGuideHero />
             <div className="mt-6 sm:mt-10">
                 <FactStrip

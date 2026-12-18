@@ -57,6 +57,7 @@ export const KnownPages = {
     Pricing: '/cjenik',
     Refunds: '/povrati-i-povrat-novca',
     Referrals: '/preporuke',
+    Advice: '/savjeti',
     News: '/novosti',
     WhatsNew: '/novosti/sto-je-novo',
     PublicGardens: '/vrtovi',

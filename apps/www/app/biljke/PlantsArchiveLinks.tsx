@@ -1,3 +1,4 @@
+import { GameGardenPlanIcon } from '@gredice/ui/GameIcons';
 import { Calendar, Comment, Truck } from '@gredice/ui/icons';
 import { Typography } from '@gredice/ui/Typography';
 import Link from 'next/link';
@@ -12,8 +13,20 @@ export function PlantsArchiveLinks() {
     return (
         <section
             aria-label="Korisne poveznice"
-            className="mt-8 grid gap-4 md:grid-cols-3"
+            className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
+            <Link href={KnownPages.Advice} className="rounded-lg">
+                <Card className={linkCardClassName}>
+                    <GameGardenPlanIcon aria-hidden className="size-6" />
+                    <Typography className="font-semibold">
+                        Savjeti i planovi sadnje
+                    </Typography>
+                    <Typography level="body2">
+                        Odaberi što sijati i koje biljke smjestiti jednu uz
+                        drugu.
+                    </Typography>
+                </Card>
+            </Link>
             <Link href={KnownPages.SowingCalendar} className="rounded-lg">
                 <Card className={linkCardClassName}>
                     <Calendar aria-hidden className="size-6 text-brand" />

@@ -32,10 +32,13 @@ incomplete until this editorial work is done. Never derive review metadata
 from `information.verified`, `updatedAt`, a deployment, an AI review or this
 document's date.
 
-The three autumn articles and `/planovi-sadnje` were not published at the time
-of the audit. `getRegionalCalendarRelatedGuides` includes their original URLs
-once their CMS records are published, dated, indexable and canonical. There
-are no duplicate articles or empty monthly routes.
+The calendar and `/savjeti` share published, dated, indexable, self-canonical
+guides. Use the blog category `Savjeti za vrt` and the Croatian month tag
+(e.g. `Rujan`) for seasonal articles. Use `Planovi sadnje` for plans, including
+the optional CMS page `/planovi-sadnje`. The hub also accepts `Uzgoj biljaka`,
+`Kako funkcioniraju Gredice`, `Priče iz stvarnih vrtova` and the existing
+`Dostava` category with the `Vodič` tag. News retains its original URLs.
+The hub links the regional calendar only when the review gate passes.
 
 ## Recording a real grower review
 

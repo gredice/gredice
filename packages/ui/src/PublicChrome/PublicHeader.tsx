@@ -30,7 +30,7 @@ function NavLinkButton({
             variant="plain"
             size="sm"
             className={[
-                'h-10 w-full shrink-0 justify-start whitespace-nowrap px-4 text-sm md:h-9 md:w-auto md:justify-center md:px-2.5',
+                'h-10 w-full shrink-0 justify-start whitespace-nowrap px-4 text-sm md:h-9 md:w-auto md:justify-center md:px-1.5 lg:px-2.5',
                 className,
             ]
                 .filter(Boolean)
@@ -53,7 +53,7 @@ export function PublicHeader({
             <PageNav
                 logo={
                     <Logotype
-                        className="h-[38px] w-[128px] sm:w-[140px]"
+                        className="h-[38px] w-[128px] sm:w-[140px] md:max-lg:w-[112px]"
                         aria-label="Gredice"
                         external
                     />
@@ -77,6 +77,24 @@ export function PublicHeader({
                         )}
                     >
                         Biljke
+                    </NavLinkButton>,
+                    <NavLinkButton
+                        key="advice"
+                        href={publicChromeHref(
+                            PublicPagePaths.Advice,
+                            linkMode,
+                        )}
+                        navigation={
+                            linkMode === 'www-origin' ? 'document' : 'client'
+                        }
+                    >
+                        <span>
+                            Savjeti
+                            <span className="md:max-lg:sr-only">
+                                {' '}
+                                i planovi sadnje
+                            </span>
+                        </span>
                     </NavLinkButton>,
                     <NavLinkButton
                         key="pricing"
@@ -106,10 +124,8 @@ export function PublicHeader({
             >
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                     <NavSearch
-                        // Centred from xl. From 2xl the search field doubles
-                        // in width, so it sits 5rem left of centre to stay
-                        // clear of the first nav link.
-                        className="shrink-0 md:-ml-1 xl:absolute xl:left-1/2 xl:top-1/2 xl:ml-0 xl:-translate-x-1/2 xl:-translate-y-1/2 2xl:left-[calc(50%-5rem)]"
+                        // Keep the search between the logo and the navigation, including the wider 2xl input.
+                        className="shrink-0 md:-ml-1 xl:absolute xl:left-[30%] xl:top-1/2 xl:ml-0 xl:-translate-x-1/2 xl:-translate-y-1/2"
                         linkMode={linkMode}
                         apiBasePath={apiBasePath}
                     />
