@@ -3,6 +3,7 @@ import type {
     SocialPostType,
     SocialProvider,
 } from '@gredice/storage';
+import type { InstagramProcessing } from '@gredice/storage/instagramProcessing';
 
 export type {
     SocialPostMediaUrl,
@@ -48,7 +49,32 @@ export type SocialPublishError = {
     details?: Record<string, unknown>;
 };
 
+// An Instagram container can confirm publication without returning the
+// media ID. Never use the upload ID for a subsequent media lookup.
+type PublishedInstagramContainer = {
+    ok: true;
+    providerPostId: null;
+    permalink: '';
+    metadata: Record<string, unknown> & {
+        mediaContainerId: string;
+        status: 'PUBLISHED';
+    };
+};
+
 export type SocialPublishResult = SocialPublishSuccess | SocialPublishError;
+
+export type SocialDeliveryResult =
+    | SocialPublishResult
+    | PublishedInstagramContainer
+    | InstagramPending;
+
+type InstagramPending = {
+    ok: true;
+    processing: InstagramProcessing;
+    providerPostId?: never;
+    permalink?: never;
+    metadata?: never;
+};
 
 export type SocialProviderValidationInput = Pick<
     SocialPostInput,
@@ -60,5 +86,5 @@ export interface SocialProviderAdapter {
     validateConfig(
         input?: SocialProviderValidationInput,
     ): SocialPublishError | null;
-    publishPost(input: SocialPostInput): Promise<SocialPublishResult>;
+    publishPost(input: SocialPostInput): Promise<SocialDeliveryResult>;
 }

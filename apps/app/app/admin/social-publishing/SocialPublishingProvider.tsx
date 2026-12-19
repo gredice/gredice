@@ -75,7 +75,7 @@ async function loadProgress(
 function active(post: SocialPostProgress) {
     return (
         post.status === 'queued' ||
-        post.status === 'submitting' ||
+        (post.status === 'submitting' && !post.mediaProcessing) ||
         (post.status === 'scheduled' &&
             post.scheduledAt !== null &&
             post.scheduledAt <= Date.now())
@@ -150,6 +150,7 @@ export function SocialPublishingProvider({
                             old.id === post.id &&
                             (old.status !== post.status ||
                                 old.nextCheckAt !== post.nextCheckAt ||
+                                old.mediaProcessing !== post.mediaProcessing ||
                                 old.retryVersion !== post.retryVersion),
                     ),
                 )

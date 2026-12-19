@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runDueWork } from './dueWork';
-import { confirmSocialPosts } from './socialConfirmation';
+import {
+    confirmSocialPosts,
+    processInstagramMedia,
+} from './socialConfirmation';
 
 test('a future confirmation hint skips Admin and a due one schedules the next lookup without running the publishing queue', async () => {
     process.env.SOCIAL_PUBLISHING_QUEUE_SECRET = 'test-only';
@@ -80,4 +83,45 @@ test('a future confirmation hint skips Admin and a due one schedules the next lo
         deps,
     );
     assert.deepEqual(calls, ['projection', 'ack']);
+});
+
+test('the Instagram minute job calls only the authenticated processing worker when due', async () => {
+    process.env.SOCIAL_PUBLISHING_QUEUE_SECRET = 'test-only';
+    process.env.GREDICE_ADMIN_APP_URL = 'https://admin.example.test';
+    const now = new Date();
+    const signal = {
+        generation: 1,
+        checkedAt: now.getTime(),
+        dueAt: now.getTime() + 60_000,
+    };
+    const calls: string[] = [];
+    const run = () =>
+        runDueWork(
+            'instagram-processing',
+            () =>
+                processInstagramMedia(async (url, init) => {
+                    calls.push(String(url));
+                    assert.equal(init?.method, 'POST');
+                    assert.equal(init.redirect, 'error');
+                    assert.equal(
+                        new Headers(init.headers).get('authorization'),
+                        'Bearer test-only',
+                    );
+                    return Response.json({ success: true, processed: 1 });
+                }),
+            { recoveryPreflight: true },
+            {
+                now: () => now,
+                read: async () => signal,
+                nextDueAt: async () => null,
+                acknowledge: async () => true,
+            },
+        );
+    await run();
+    assert.deepEqual(calls, []);
+    signal.dueAt = now.getTime();
+    assert.equal((await run()).status, 200);
+    assert.deepEqual(calls, [
+        'https://admin.example.test/api/social-publishing/instagram-processing',
+    ]);
 });

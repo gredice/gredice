@@ -1,4 +1,5 @@
 import type { SelectSocialAccount, SelectSocialPost } from '@gredice/storage';
+import { instagramProcessing } from '@gredice/storage/instagramProcessing';
 import type { ColorPaletteProp } from '@gredice/ui/Chip';
 import { KnownPages } from '../../../src/KnownPages';
 import type { PostPlacement } from '../../../src/social/publishingFormats';
@@ -74,6 +75,11 @@ function publishingPost(post: SelectSocialPost) {
 
 export type PublishingPost = ReturnType<typeof publishingPost>;
 
+export const mediaProcessingStatus = {
+    label: 'Obrada medija',
+    color: 'info',
+} as const;
+
 export const postStatuses = {
     created: { label: 'Kreirano', color: 'neutral' },
     queued: { label: 'U redu', color: 'warning' },
@@ -122,7 +128,10 @@ export function postTime(post: SelectSocialPost) {
             return post.publishedAt ?? post.submittedAt ?? post.updatedAt;
         case 'submitted':
             return post.submittedAt ?? post.updatedAt;
-        case 'submitting':
+        case 'submitting': {
+            const upload = instagramProcessing(post);
+            return upload ? new Date(upload.startedAt) : post.updatedAt;
+        }
         case 'failed':
             return post.updatedAt;
         case 'canceled':

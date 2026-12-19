@@ -11,6 +11,7 @@ export const dueWorkJobs = [
     'delivery-lifecycle-reconciliation',
     'stripe-checkout-orphan-recovery',
     'social-publishing',
+    'instagram-processing',
     'social-confirmation',
 ] as const;
 export type DueWorkJob = (typeof dueWorkJobs)[number];

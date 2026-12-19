@@ -705,3 +705,56 @@ test('history retains specific permission guidance and allows retry after a pre-
         ],
     );
 });
+
+test('Instagram upload stays in the queue and on its original calendar day without exposing container IDs', () => {
+    const post: SelectSocialPost = {
+        ...queued,
+        provider: 'instagram',
+        status: 'submitting',
+        destination: '123',
+        updatedAt: new Date(start.getTime() + 120000),
+        providerMetadata: {
+            instagramProcessing: {
+                startedAt: start.getTime(),
+                containerIds: ['999888777'],
+                phase: 'processing',
+            },
+        },
+    };
+    const feed = publishingFeed([], [post], {});
+    const item = feed.posts[0];
+    assert.equal(item.mediaProcessing, 'processing');
+    assert.equal(item.nextCheckAt, post.updatedAt.getTime() + 60_000);
+    assert.deepEqual(item.time, start);
+    assert.equal(item.retryVersion, null);
+    assert.equal(item.failureMessage, null);
+    assert.equal(item.uncertain, false);
+    assert.equal(plannerPosts([post])[0].fields.status, 'processing');
+    assert.doesNotMatch(JSON.stringify(feed), /999888777|instagramProcessing/);
+});
+
+test('legacy Instagram processing timeouts are safe to retry only with the exact pre-publish message and no receipt', () => {
+    const timeout: SelectSocialPost = {
+        ...queued,
+        provider: 'instagram',
+        status: 'failed',
+        failureCode: 'provider_unavailable',
+        failureMessage:
+            'Instagram nije potvrdio završetak obrade medija. Slanje nije potvrđeno. Prije ponovnog slanja provjeri objavu na odredišnom kanalu.',
+    };
+    const history = (patch: Partial<SelectSocialPost>) =>
+        publishingFeed([], [{ ...timeout, ...patch }], { view: 'failed' })
+            .posts[0];
+    const failure = history({});
+    assert.match(failure.failureMessage ?? '', /Objava nije poslana/);
+    assert.equal(failure.retryVersion, start.getTime());
+    for (const patch of [
+        { failureMessage: 'instagram publish request failed.' },
+        { providerSubmissionId: '987' },
+        { submittedAt: start },
+        { failureMetadata: { status: 500 } },
+    ]) {
+        assert.equal(history(patch).retryVersion, null);
+        assert.equal(history(patch).uncertain, true);
+    }
+});

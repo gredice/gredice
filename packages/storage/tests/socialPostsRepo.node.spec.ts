@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     changeSocialPostSchedule,
+    claimInstagramProcessing,
     claimSocialConfirmation,
     claimSocialPost,
     createSocialAccount,
@@ -11,6 +12,7 @@ import {
     getSocialAccount,
     getSocialAccountByProviderKey,
     getSocialPostById,
+    listDueInstagramPosts,
     listDueSocialConfirmations,
     listReadySocialPosts,
     listSocialAccounts,
@@ -631,4 +633,117 @@ test('WhatsApp callbacks bind sender, recipient and message and never downgrade 
         'ignored',
     );
     assert.equal((await getSocialPostById(id))?.status, 'published');
+});
+
+test('Instagram processing is recoverable, claimed once and separate from publishing and receipts', async () => {
+    createTestDb();
+    const input = {
+        provider: 'instagram',
+        providerAccountKey: 'brand-main',
+        destination: '123',
+        postType: 'story',
+        status: 'submitting',
+    } as const;
+    const { id } = await createSocialPost(input);
+    const state = {
+        containerIds: ['456'],
+        phase: 'processing',
+        startedAt: Date.now(),
+    };
+    const signals: [string, number][] = [];
+    const pending = await withDueWorkCommitSignals(
+        () =>
+            updateSocialPostStatus({
+                id,
+                status: 'submitting',
+                providerMetadata: { instagramProcessing: state },
+            }),
+        async (job, dueAt) => {
+            signals.push([job, dueAt]);
+        },
+    );
+    assert.ok(pending);
+    assert.equal(pending.submittedAt, null);
+    assert.equal(pending.providerSubmissionId, null);
+    const due = new Date(pending.updatedAt.getTime() + 60_000);
+    assert.deepEqual(signals, [['instagram-processing', due.getTime()]]);
+    assert.deepEqual(await getNextDueWorkAt('instagram-processing'), due);
+    await createSocialPost(input);
+    await createSocialPost({
+        ...input,
+        providerMetadata: { instagramProcessing: state, via: 'buffer' },
+    });
+    await createSocialPost({
+        ...input,
+        provider: 'facebook',
+        providerMetadata: { instagramProcessing: state },
+    });
+    assert.deepEqual(
+        await listDueInstagramPosts(new Date(due.getTime() - 1)),
+        [],
+    );
+    assert.equal(
+        await claimInstagramProcessing(pending, pending.updatedAt),
+        null,
+    );
+    assert.equal(
+        await claimSocialPost({ id, source: 'queue', now: due }),
+        null,
+    );
+    assert.ok(
+        !(await listDueSocialConfirmations(due)).some((row) => row.id === id),
+    );
+    const [candidate] = await listDueInstagramPosts(due);
+    assert.equal(candidate.id, id);
+    const claims = await Promise.all([
+        claimInstagramProcessing(candidate, due),
+        claimInstagramProcessing(candidate, due),
+    ]);
+    assert.equal(claims.filter(Boolean).length, 1);
+    const stale = claims.find(Boolean);
+    assert.ok(stale);
+    assert.deepEqual(await listDueInstagramPosts(due), []);
+    const later = new Date(due.getTime() + 60_000);
+    const available = await listDueInstagramPosts(later);
+    assert.deepEqual(
+        available.map((post) => post.id),
+        [id],
+    );
+    const resumed = await claimInstagramProcessing(available[0], later);
+    assert.ok(resumed);
+    const publish = (updatedAt: Date) =>
+        updateSocialPostStatus({
+            id,
+            expectedStatus: 'submitting',
+            expectedUpdatedAt: updatedAt,
+            status: 'submitting',
+            providerMetadata: {
+                instagramProcessing: { ...state, phase: 'publishing' },
+            },
+        });
+    assert.equal(await publish(stale.updatedAt), null);
+    const publishing = await publish(resumed.updatedAt);
+    assert.ok(publishing);
+    assert.equal(await publish(resumed.updatedAt), null);
+    const submitted = await updateSocialPostStatus({
+        id,
+        status: 'submitted',
+        expectedUpdatedAt: publishing.updatedAt,
+        expectedStatus: 'submitting',
+        providerSubmissionId: '987',
+        providerMetadata: { mediaContainerId: '456' },
+    });
+    assert.ok(submitted?.submittedAt);
+    assert.equal(await getNextDueWorkAt('instagram-processing'), null);
+    assert.deepEqual(
+        await listDueInstagramPosts(new Date(later.getTime() + 120000)),
+        [],
+    );
+    assert.ok(
+        (
+            await listDueSocialConfirmations(
+                new Date(submitted.submittedAt.getTime() + 60_000),
+            )
+        ).some((row) => row.id === id),
+    );
 });

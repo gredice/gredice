@@ -24,6 +24,7 @@ import { plannerOrder } from '../projects/boardModel';
 import { localTime } from '../social-publishing/composerModel';
 import {
     effectivePostType,
+    mediaProcessingStatus,
     postStatuses,
     postTime,
 } from '../social-publishing/publishingModel';
@@ -44,6 +45,7 @@ const deliveryStatuses = [
 export const allPlannerStatuses = [
     ...plannerStatuses,
     { value: 'delivered', label: 'Dostavljeno', color: 'success' as const },
+    { value: 'processing', ...mediaProcessingStatus },
     ...deliveryStatuses.map((value) => ({ value, ...postStatuses[value] })),
     {
         value: 'manual',
@@ -118,9 +120,11 @@ export function plannerPosts(posts: SelectSocialPost[]) {
             status:
                 status === 'published' && provider === 'whatsapp'
                     ? 'delivered'
-                    : status === 'submitted' && !nextProgressRead(post)
-                      ? 'manual'
-                      : status,
+                    : status === 'submitting' && nextProgressRead(post)
+                      ? 'processing'
+                      : status === 'submitted' && !nextProgressRead(post)
+                        ? 'manual'
+                        : status,
         };
         // Compare original content before truncation. Only a numeric identifier
         // crosses the server boundary, never the matching text or media URLs.

@@ -93,10 +93,27 @@ container before publishing. Only `FINISHED` allows the next step. A processing
 timeout leaves the post unsent. If the publish response itself is uncertain,
 check Threads before retrying.
 
-Instagram sends feed videos as Reels shared to the feed. Gredice waits for
-media processing before publishing, including each carousel item. If the
-bounded status checks time out, verify delivery before retrying. Facebook
-uses separate Story and Reel endpoints. A successful upload alone does not
+Direct Instagram feed videos are Reels shared to the feed. Gredice checks
+[Instagram container status](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
+after creating the upload. While Instagram processes a Story, Reel or carousel,
+**Obrada medija** keeps it in **Red objava**. You can close the browser.
+Only `FINISHED` allows carousel assembly or a publish request.
+
+The API minute dispatcher runs `instagram-processing` separately from the
+hourly publishing queue and the read-only confirmation worker. Deploy API
+and Admin together with the existing `SOCIAL_PUBLISHING_QUEUE_SECRET`.
+The Admin worker checks due uploads in batches of four. It uses the original
+ordered container IDs and rechecks the account, direct route and destination.
+Temporary read failures keep the upload pending. After five minutes without
+readiness, expiry or a processing error, the post is unsent and can be retried
+manually. Older processing timeouts have no saved container to resume.
+
+Before publishing a resumed upload, the worker records that it is publishing.
+An interrupted publish allows a status read only. A `PUBLISHED` response
+confirms delivery even without a link. An uncertain publish result requires
+**Provjeri kanal**. Never repeat a publish request to resolve uncertainty.
+
+Facebook uses separate Story and Reel endpoints. A successful upload alone does not
 count as a submission. Confirm final delivery on the Page when the status
 is **Poslano**.
 

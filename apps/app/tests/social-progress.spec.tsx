@@ -173,3 +173,49 @@ test('the panel waits for the scheduled check and stops refreshing on confirmed 
     await page.clock.fastForward(600_000);
     expect(reads).toBe(2);
 });
+
+test('Instagram upload processing is distinct from delivery confirmation across background checks', async ({
+    mount,
+    page,
+}) => {
+    const now = new Date('2026-12-19T14:24:00Z');
+    await page.clock.install({ time: now });
+    await page.evaluate(() =>
+        sessionStorage.setItem('social-publishing:admin', '[12]'),
+    );
+    let reads = 0;
+    await page.route('**/api/social-publishing/progress?*', async (route) => {
+        reads++;
+        await route.fulfill({
+            json: [
+                reads < 3
+                    ? {
+                          ...row(12, 'submitting'),
+                          destination: '1234',
+                          mediaProcessing:
+                              reads === 1 ? 'processing' : 'unavailable',
+                          nextCheckAt: now.getTime() + reads * 60_000,
+                      }
+                    : row(12, 'published'),
+            ],
+        });
+    });
+    await mount(<SocialProgressStory />);
+    const panel = page.getByRole('region', { name: 'Slanje objava' });
+    await expect(panel).toContainText('Obrada medija · 1');
+    await expect(panel).toContainText('Instagram obrađuje medij.');
+    await expect(panel).toContainText('Objavit ćemo automatski');
+    await expect(panel).toContainText('Sljedeća provjera oko 15:25');
+    await expect(panel).not.toContainText(
+        /Provjeri kanal|Čeka potvrdu|Objavljeno|Pokušaj ponovno/,
+    );
+    await page.clock.fastForward(45_000);
+    expect(reads).toBe(1);
+    await page.clock.fastForward(30_000);
+    await expect(panel).toContainText('Nastavljamo provjeravati u pozadini.');
+    await page.clock.fastForward(75_000);
+    await expect(panel).toContainText('Objavljeno · 1');
+    await expect(panel).not.toContainText('Obrada medija');
+    await page.clock.fastForward(600_000);
+    expect(reads).toBe(3);
+});

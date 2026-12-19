@@ -48,7 +48,10 @@ export default function SocialPublishingProgressPanel({
     const delivered = posts.filter(
         (post) => post.provider === 'whatsapp' && post.status === 'published',
     ).length;
-    const pending = posts.filter((post) => post.nextCheckAt).length;
+    const processing = posts.filter((post) => post.mediaProcessing).length;
+    const pending = posts.filter(
+        (post) => post.status === 'submitted' && post.nextCheckAt,
+    ).length;
     const manual = posts.filter(
         (post) => post.status === 'submitted' && !post.nextCheckAt,
     ).length;
@@ -56,7 +59,7 @@ export default function SocialPublishingProgressPanel({
     const Icon =
         error || failed || waiting
             ? Warning
-            : remaining || !posts.length
+            : remaining || processing || !posts.length
               ? LoaderSpinner
               : published === posts.length
                 ? Success
@@ -64,6 +67,7 @@ export default function SocialPublishingProgressPanel({
     const Toggle = expanded ? Down : Up;
     const summary = [
         remaining && `U obradi · ${remaining}`,
+        processing && `Obrada medija · ${processing}`,
         published - delivered && `Objavljeno · ${published - delivered}`,
         delivered && `Dostavljeno · ${delivered}`,
         pending && `Čeka potvrdu · ${pending}`,
@@ -105,7 +109,7 @@ export default function SocialPublishingProgressPanel({
                                   ? 'Provjera statusa…'
                                   : waiting
                                     ? 'Slanje traje dulje'
-                                    : remaining
+                                    : remaining || processing
                                       ? 'Prihvaćeno za slanje'
                                       : 'Rezultati slanja'}
                         </span>
@@ -192,7 +196,9 @@ export default function SocialPublishingProgressPanel({
                     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                         {(error || waiting) && (
                             <p role="alert" className="w-full text-xs">
-                                Provjeri status na kanalu prije novog slanja.
+                                {processing && !remaining
+                                    ? 'Osvježi status prije novog slanja. Zatvaranje ovog prikaza neće prekinuti obradu.'
+                                    : 'Provjeri status na kanalu prije novog slanja.'}
                             </p>
                         )}
                         <Button
@@ -202,7 +208,7 @@ export default function SocialPublishingProgressPanel({
                         >
                             Sve objave
                         </Button>
-                        {(error || waiting || !!pending) && (
+                        {(error || waiting || !!processing || !!pending) && (
                             <Button
                                 variant="outlined"
                                 size="xs"

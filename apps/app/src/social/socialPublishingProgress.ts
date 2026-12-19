@@ -1,5 +1,9 @@
 import type { SelectSocialPost } from '@gredice/storage';
 
+import {
+    instagramCheckDelay,
+    instagramProcessing,
+} from '@gredice/storage/instagramProcessing';
 import { socialConfirmation } from '@gredice/storage/socialConfirmation';
 
 import { facebookReelPermalink } from './facebookReelPermalink';
@@ -18,6 +22,17 @@ export function uncertainSocialResponse(details: unknown) {
     );
 }
 
+// The old adapter emitted this exact message only before media_publish.
+// It saved no container ID, so only an explicit retry can start a new upload.
+function legacyInstagramTimeout(post: SelectSocialPost) {
+    return (
+        post.provider === 'instagram' &&
+        post.failureCode === 'provider_unavailable' &&
+        post.failureMessage ===
+            'Instagram nije potvrdio završetak obrade medija. Slanje nije potvrđeno. Prije ponovnog slanja provjeri objavu na odredišnom kanalu.'
+    );
+}
+
 // A failed HTTP exchange does not necessarily mean a failed publication.
 // Treat unrecognised errors and any evidence of delivery as unsafe to replay.
 export function confirmedSocialFailure(post: SelectSocialPost) {
@@ -32,6 +47,7 @@ export function confirmedSocialFailure(post: SelectSocialPost) {
         return false;
     const details = post.failureMetadata;
     if (uncertainSocialResponse(details)) return false;
+    if (legacyInstagramTimeout(post)) return true;
     // Before HTTP status was retained these generic errors could also be
     // timeouts or conflicts. Never guess whether a historical request landed.
     if (
@@ -74,6 +90,8 @@ export function confirmedSocialFailure(post: SelectSocialPost) {
 
 function failureMessage(post: SelectSocialPost, confirmed: boolean) {
     if (post.status !== 'failed') return null;
+    if (confirmed && legacyInstagramTimeout(post))
+        return 'Instagram nije na vrijeme potvrdio završetak obrade medija. Objava nije poslana. Pokušaj ponovno.';
     if (!confirmed)
         return 'Slanje nije potvrđeno. Provjeri objavu na odredišnom kanalu prije novog slanja.';
     switch (post.failureCode) {
@@ -107,6 +125,9 @@ function failureMessage(post: SelectSocialPost, confirmed: boolean) {
 // WhatsApp pushes delivery receipts. Only the open panel reads our stored
 // status during the initial grace period. No provider check is enqueued.
 export function nextProgressRead(post: SelectSocialPost) {
+    const upload = instagramProcessing(post);
+    if (upload && upload.phase !== 'publishing')
+        return post.updatedAt.getTime() + instagramCheckDelay;
     if (
         post.provider === 'whatsapp' &&
         post.status === 'submitted' &&
@@ -145,6 +166,7 @@ function publishedPermalink(post: SelectSocialPost) {
 // Only this projection is returned by progress reads. Never forward provider
 // responses, failure metadata, credentials, or the contents of the post.
 export function socialPostProgress(post: SelectSocialPost) {
+    const upload = instagramProcessing(post);
     const retryable = confirmedSocialFailure(post);
     const confirmed = retryable || post.failureCode === 'publication_rejected';
     return {
@@ -156,6 +178,9 @@ export function socialPostProgress(post: SelectSocialPost) {
         status: post.status,
         scheduledAt: post.scheduledAt?.getTime() ?? null,
         nextCheckAt: nextProgressRead(post),
+        ...(upload && upload.phase !== 'publishing'
+            ? { mediaProcessing: upload.phase }
+            : {}),
         uncertain: post.status === 'failed' && !confirmed,
         retryVersion: retryable ? post.updatedAt.getTime() : null,
         failureMessage: failureMessage(post, confirmed),

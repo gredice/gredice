@@ -4,6 +4,7 @@ import { deliveryLifecycleNotificationMaximumAgeSeconds } from '../deliveryNotif
 import type { DueWorkJob } from '../dueWork';
 import { storage } from '../storage';
 import { getDeliveryLifecycleReconciliationCandidates } from './deliveryLifecycleNotificationsRepo';
+import { nextInstagramProcessingAt } from './instagramProcessingRepo';
 import { getDeliveryLifecycleEmailCandidates } from './notificationsRepo';
 import { nextSocialConfirmationAt } from './socialConfirmationRepo';
 import { listActiveStripeCheckoutAttemptsForReconciliation } from './stripeCheckoutAttemptRepo';
@@ -54,6 +55,7 @@ export async function getNextDueWorkAt(
     job: DueWorkJob,
     now = new Date(),
 ): Promise<Date | null> {
+    if (job === 'instagram-processing') return nextInstagramProcessingAt();
     if (job === 'social-confirmation') return nextSocialConfirmationAt(now);
     if (job === 'live-domain')
         return minimumDueAt(

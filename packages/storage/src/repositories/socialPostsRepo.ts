@@ -4,6 +4,10 @@ import { and, asc, desc, eq, inArray, isNull, lte, or } from 'drizzle-orm';
 import { storage } from '..';
 import { signalDueWork } from '../dueWork';
 import {
+    instagramCheckDelay,
+    instagramProcessing,
+} from '../instagramProcessing';
+import {
     type SelectSocialPost,
     type SocialPostStatus,
     type SocialPostType,
@@ -90,7 +94,10 @@ export async function createSocialPost(
 export async function updateSocialPostStatus(
     input: UpdateSocialPostStatusInput,
 ): Promise<SelectSocialPost | null> {
-    const now = new Date();
+    // A same-millisecond transition must invalidate the previous claim too.
+    const now = new Date(
+        Math.max(Date.now(), (input.expectedUpdatedAt?.getTime() ?? 0) + 1),
+    );
 
     const [updated] = await storage()
         .update(socialPosts)
@@ -132,6 +139,12 @@ export async function updateSocialPostStatus(
         await signalDueWork(
             'social-publishing',
             updated.status === 'queued' ? now : (updated.scheduledAt ?? now),
+        );
+    }
+    if (updated && instagramProcessing(updated)) {
+        await signalDueWork(
+            'instagram-processing',
+            new Date(now.getTime() + instagramCheckDelay),
         );
     }
     const check = updated && socialConfirmation(updated, now.getTime());
