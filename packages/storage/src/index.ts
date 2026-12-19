@@ -112,6 +112,7 @@ export * from './repositories/gardensRepo';
 export * from './repositories/harvestScheduleRepo';
 export * from './repositories/harvestTraceGroupsRepo';
 export * from './repositories/harvestTraceLinksRepo';
+export * from './repositories/instagramProcessingRepo';
 export * from './repositories/inventoryManagementRepo';
 export * from './repositories/inventoryRepo';
 export * from './repositories/invoicesRepo';

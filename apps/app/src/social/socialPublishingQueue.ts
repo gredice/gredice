@@ -8,7 +8,13 @@ import {
     type SocialPostStatus,
     updateSocialPostStatus,
 } from '@gredice/storage';
-import { createSocialProviderAdapter } from './providers';
+import { instagramProcessing } from '@gredice/storage/instagramProcessing';
+import {
+    createSocialProviderAdapter,
+    InstagramProviderAdapter,
+    providerUnavailable,
+    type SocialDeliveryResult,
+} from './providers';
 import { uncertainSocialResponse } from './socialPublishingProgress';
 
 export type SubmitSocialPostResult = {
@@ -55,119 +61,18 @@ export async function submitSocialPost(
         source: candidate.status === 'created' ? 'immediate' : 'queue',
     });
     if (!post) return null;
-    const claim = {
-        id: post.id,
-        expectedStatus: post.status,
-        expectedUpdatedAt: post.updatedAt,
-    };
     try {
         const adapter = createSocialProviderAdapter(post.provider);
         const configError = adapter.validateConfig({
             providerAccountKey: post.providerAccountKey,
         });
-        if (configError) {
-            await updateSocialPostStatus({
-                ...claim,
-                status: 'failed',
-                failureCode: configError.code,
-                failureMessage: configError.message,
-                failureMetadata: sanitizeProviderErrorDetails(
-                    configError.details,
-                ),
-            });
-            return {
-                ok: false,
-                errorCode: 'provider_error',
-                message: configError.message,
-                socialPostId: post.id,
-                status: 'failed',
-            };
-        }
-
-        const providerResult = await adapter.publishPost({
-            providerAccountKey: post.providerAccountKey,
-            postType: post.postType,
-            title: post.title ?? '',
-            body: post.body ?? undefined,
-            url: post.url ?? undefined,
-            destination: post.destination,
-            mediaUrls: normalizeStoredMediaUrls(post.mediaUrls),
-        });
-
-        if (!providerResult.ok) {
-            const uncertain =
-                providerResult.code === 'provider_unavailable' ||
-                providerResult.code === 'unknown_error' ||
-                uncertainSocialResponse(providerResult.details);
-            const message = uncertain
-                ? `${providerResult.message} ${uncertainMessage}`
-                : providerResult.message;
-            await updateSocialPostStatus({
-                ...claim,
-                status: 'failed',
-                failureCode: providerResult.code,
-                failureMessage: message,
-                failureMetadata: sanitizeProviderErrorDetails(
-                    providerResult.details,
-                ),
-            });
-
-            return {
-                ok: false,
-                errorCode: 'provider_error',
-                message,
-                uncertain,
-                socialPostId: post.id,
-                status: 'failed',
-            };
-        }
-
-        // Facebook video links can resolve before processing finishes.
-        const videoPending =
-            post.provider === 'facebook' &&
-            providerResult.metadata?.submittedAs === 'video';
-        const confirmed =
-            (providerResult.metadata?.via === 'buffer' &&
-                providerResult.metadata.status === 'sent') ||
-            (post.provider === 'google_business' &&
-                providerResult.metadata?.state === 'LIVE');
-        const finalStatus =
-            confirmed || (!videoPending && providerResult.permalink)
-                ? 'published'
-                : 'submitted';
-        const permalink =
-            finalStatus === 'published'
-                ? providerResult.permalink || null
-                : null;
-        await updateSocialPostStatus({
-            ...claim,
-            status: finalStatus,
-            providerSubmissionId: providerResult.providerPostId,
-            providerPermalink: permalink,
-            providerMetadata: {
-                ...(post.providerMetadata &&
-                typeof post.providerMetadata === 'object' &&
-                'accountId' in post.providerMetadata
-                    ? { accountId: post.providerMetadata.accountId }
-                    : {}),
-                ...providerResult.metadata,
-            },
-        });
-
-        return {
-            ok: true,
-            message:
-                finalStatus === 'published'
-                    ? 'Objava je objavljena.'
-                    : 'Objava je uspješno poslana.',
-            socialPostId: post.id,
-            status: finalStatus,
-            providerPermalink: permalink,
-        };
+        const result =
+            configError ?? (await adapter.publishPost(socialPostInput(post)));
+        return await recordSocialResult(post, result);
     } catch (error) {
         // A final status update can commit even if its response was lost.
         await updateSocialPostStatus({
-            ...claim,
+            ...postClaim(post),
             status: 'failed',
             failureCode: 'unexpected_publish_error',
             failureMessage: uncertainMessage,
@@ -183,6 +88,179 @@ export async function submitSocialPost(
             status: 'failed',
         };
     }
+}
+
+function postClaim(post: SelectSocialPost) {
+    return {
+        id: post.id,
+        expectedStatus: post.status,
+        expectedUpdatedAt: post.updatedAt,
+    };
+}
+
+function socialPostInput(post: SelectSocialPost) {
+    return {
+        providerAccountKey: post.providerAccountKey,
+        postType: post.postType,
+        title: post.title ?? '',
+        body: post.body ?? undefined,
+        url: post.url ?? undefined,
+        destination: post.destination,
+        mediaUrls: normalizeStoredMediaUrls(post.mediaUrls),
+    };
+}
+
+function accountMetadata(post: SelectSocialPost) {
+    return post.providerMetadata &&
+        typeof post.providerMetadata === 'object' &&
+        'accountId' in post.providerMetadata
+        ? { accountId: post.providerMetadata.accountId }
+        : {};
+}
+
+export async function resumeInstagramPost(
+    post: SelectSocialPost,
+    issue: string | null,
+) {
+    const state = instagramProcessing(post);
+    if (!state || (issue && state.phase === 'publishing')) {
+        return recordSocialResult(
+            post,
+            providerUnavailable('Nije moguće potvrditi objavu na Instagramu.'),
+        );
+    }
+    if (issue)
+        return recordSocialResult(post, {
+            ok: false,
+            code: 'media_not_ready',
+            retriable: true,
+            message: `Objava nije poslana. ${issue}`,
+        });
+
+    const timeout = AbortSignal.timeout(30_000);
+    const adapter = new InstagramProviderAdapter((url, init) =>
+        fetch(url, {
+            ...init,
+            signal: init?.signal
+                ? AbortSignal.any([timeout, init.signal])
+                : timeout,
+        }),
+    );
+    let current = post;
+    const result = await adapter.resume(
+        socialPostInput(post),
+        state,
+        async (containerId) => {
+            const publishing = await updateSocialPostStatus({
+                ...postClaim(post),
+                status: 'submitting',
+                providerMetadata: {
+                    ...accountMetadata(post),
+                    instagramProcessing: {
+                        ...state,
+                        containerIds: [containerId],
+                        phase: 'publishing',
+                    },
+                },
+            });
+            if (!publishing) throw new Error('Instagram processing claim lost');
+            current = publishing;
+        },
+    );
+    return recordSocialResult(current, result);
+}
+
+async function recordSocialResult(
+    post: SelectSocialPost,
+    providerResult: SocialDeliveryResult,
+): Promise<SubmitSocialPostResult | null> {
+    const claim = postClaim(post);
+    const account = accountMetadata(post);
+    if ('processing' in providerResult) {
+        const updated = await updateSocialPostStatus({
+            ...claim,
+            status: 'submitting',
+            providerMetadata: {
+                ...account,
+                instagramProcessing: providerResult.processing,
+            },
+        });
+        if (!updated) return null;
+        return {
+            ok: true,
+            message: 'Obrada medija nastavlja se u pozadini.',
+            socialPostId: post.id,
+            status: 'submitting',
+        };
+    }
+    if (!providerResult.ok) {
+        const uncertain =
+            providerResult.code === 'provider_unavailable' ||
+            providerResult.code === 'unknown_error' ||
+            uncertainSocialResponse(providerResult.details);
+        const message = uncertain
+            ? `${providerResult.message} ${uncertainMessage}`
+            : providerResult.message;
+        await updateSocialPostStatus({
+            ...claim,
+            providerMetadata: instagramProcessing(post) ? account : undefined,
+            status: 'failed',
+            failureCode: providerResult.code,
+            failureMessage: message,
+            failureMetadata: sanitizeProviderErrorDetails(
+                providerResult.details,
+            ),
+        });
+
+        return {
+            ok: false,
+            errorCode: 'provider_error',
+            message,
+            uncertain,
+            socialPostId: post.id,
+            status: 'failed',
+        };
+    }
+
+    // Facebook video links can resolve before processing finishes.
+    const videoPending =
+        post.provider === 'facebook' &&
+        providerResult.metadata?.submittedAs === 'video';
+    const confirmed =
+        (post.provider === 'instagram' &&
+            providerResult.metadata?.status === 'PUBLISHED' &&
+            providerResult.providerPostId === null) ||
+        (providerResult.metadata?.via === 'buffer' &&
+            providerResult.metadata.status === 'sent') ||
+        (post.provider === 'google_business' &&
+            providerResult.metadata?.state === 'LIVE');
+    const finalStatus =
+        confirmed || (!videoPending && providerResult.permalink)
+            ? 'published'
+            : 'submitted';
+    const permalink =
+        finalStatus === 'published' ? providerResult.permalink || null : null;
+    await updateSocialPostStatus({
+        ...claim,
+        status: finalStatus,
+        providerSubmissionId: providerResult.providerPostId,
+        providerPermalink: permalink,
+        providerMetadata: {
+            ...account,
+            ...providerResult.metadata,
+        },
+    });
+
+    return {
+        ok: true,
+        message:
+            finalStatus === 'published'
+                ? 'Objava je objavljena.'
+                : 'Objava je uspješno poslana.',
+        socialPostId: post.id,
+        status: finalStatus,
+        providerPermalink: permalink,
+    };
 }
 
 export function sanitizeProviderErrorDetails(

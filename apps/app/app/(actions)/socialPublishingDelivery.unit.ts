@@ -5,10 +5,14 @@ import type {
     SelectSocialPost,
     UpdateSocialPostStatusInput,
 } from '@gredice/storage';
+import {
+    instagramProcessing,
+    instagramProcessingWindow,
+} from '@gredice/storage/instagramProcessing';
 import { BufferClient } from '../../src/social/providers/buffer/bufferClient';
 import type {
+    SocialDeliveryResult,
     SocialPostInput,
-    SocialPublishResult,
 } from '../../src/social/providers/types';
 import { socialPostProgress } from '../../src/social/socialPublishingProgress';
 
@@ -18,14 +22,15 @@ const deliveries: SocialPostInput[] = [];
 let allowed = true;
 let enabled = true;
 let failedWrite = false;
-const denied: SocialPublishResult = {
+const denied: SocialDeliveryResult = {
     ok: false,
     code: 'auth_failed',
     message: 'Access denied',
     retriable: false,
     details: { reason: 'sensitive' },
 };
-let storyResult: SocialPublishResult;
+let storyResult: SocialDeliveryResult;
+let instagramLists = 0;
 const channel = {
     provider: 'instagram',
     providerAccountKey: 'fixture',
@@ -140,6 +145,16 @@ mock.module('@gredice/storage', {
                 failureMetadata: null,
             });
         },
+        listDueInstagramPosts: async () => {
+            instagramLists++;
+            return Array.from(posts.values()).filter((post) =>
+                instagramProcessing(post),
+            );
+        },
+        claimInstagramProcessing: async (post: SelectSocialPost) =>
+            post.updatedAt === get(post.id).updatedAt
+                ? update(post.id, {})
+                : null,
         claimSocialPost: async ({ id }: { id: number }) =>
             get(id).status === 'queued'
                 ? update(id, { status: 'submitting' })
@@ -183,6 +198,9 @@ const {
     processSocialPublishingQueueAction,
     retrySocialPostAction,
 } = await import('./socialPublishActions.ts');
+const { POST: processInstagram } = await import(
+    '../api/social-publishing/instagram-processing/route.ts'
+);
 const { GET } = await import('../api/social-publishing/progress/route.ts');
 
 function batch() {
@@ -211,6 +229,11 @@ function batch() {
 }
 
 test.beforeEach(() => {
+    instagramLists = 0;
+    process.env.SOCIAL_PUBLISHING_QUEUE_SECRET = 'test-secret';
+    process.env.SOCIAL_PROVIDER_INSTAGRAM_FIXTURE_ENABLED = 'true';
+    process.env.SOCIAL_PROVIDER_INSTAGRAM_FIXTURE_ACCESS_TOKEN =
+        'fixture-token';
     storyResult = denied;
     allowed = true;
     enabled = true;
@@ -427,4 +450,168 @@ test('a confirmed Buffer send needs no lookup and keeps the selected account eve
         channelId: 'ch',
     });
     assert.equal(socialPostProgress(story).nextCheckAt, null);
+});
+
+function tick(secret = 'test-secret') {
+    return processInstagram(
+        new Request('https://example.com/instagram-processing', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${secret}` },
+        }),
+    );
+}
+
+async function startInstagram(
+    phase: 'processing' | 'publishing' = 'processing',
+    age = 0,
+) {
+    storyResult = {
+        ok: true,
+        processing: {
+            containerIds: ['456789'],
+            phase,
+            startedAt: Date.now() - age,
+        },
+    };
+    await publishSocialPostAction(null, batch());
+    const worker = workers.shift();
+    assert.ok(worker);
+    await worker();
+    return get(posts.size);
+}
+
+test('direct Instagram Story survives failed status reads, races two workers and publishes the original container once', async (t) => {
+    const post = await startInstagram();
+    assert.equal(post.status, 'submitting');
+    assert.equal(post.submittedAt, null);
+    assert.equal(post.providerSubmissionId, null);
+    const progress = socialPostProgress(post);
+    assert.equal(progress.mediaProcessing, 'processing');
+    assert.equal(progress.retryVersion, null);
+    assert.ok(progress.nextCheckAt);
+    assert.doesNotMatch(JSON.stringify(progress), /456789|fixture-token/);
+    assert.equal((await tick('wrong')).status, 401);
+    assert.equal(instagramLists, 0);
+    const calls: string[] = [];
+    let marker = '';
+    let creationId = '';
+    const replies = [
+        Response.json({}, { status: 503 }),
+        Response.json({ status_code: 'IN_PROGRESS' }),
+        Response.json({ status_code: 'FINISHED' }),
+        Response.json({ id: '987' }),
+        Response.json({
+            permalink: 'https://instagram.com/stories/fixture/987',
+        }),
+    ];
+    t.mock.method(
+        globalThis,
+        'fetch',
+        async (url: string, init: RequestInit) => {
+            calls.push(new URL(url).pathname.split('/').at(-1) ?? '');
+            if (init.method === 'POST') {
+                marker = instagramProcessing(get(post.id))?.phase ?? '';
+                creationId =
+                    new URLSearchParams(String(init.body)).get('creation_id') ??
+                    '';
+            }
+            return replies.shift();
+        },
+    );
+    await tick();
+    assert.equal(
+        socialPostProgress(get(post.id)).mediaProcessing,
+        'unavailable',
+    );
+    await tick();
+    assert.equal(
+        socialPostProgress(get(post.id)).mediaProcessing,
+        'processing',
+    );
+    await Promise.all([tick(), tick()]);
+    await tick();
+    assert.deepEqual(calls, [
+        '456789',
+        '456789',
+        '456789',
+        'media_publish',
+        '987',
+    ]);
+    assert.equal(marker, 'publishing');
+    assert.equal(creationId, '456789');
+    const sent = get(post.id);
+    assert.equal(sent.status, 'published');
+    assert.equal(sent.providerSubmissionId, '987');
+    assert.ok(
+        sent.providerMetadata &&
+            typeof sent.providerMetadata === 'object' &&
+            'accountId' in sent.providerMetadata,
+    );
+    assert.equal(sent.providerMetadata.accountId, 7);
+    assert.equal(socialPostProgress(sent).nextCheckAt, null);
+    assert.equal(deliveries.length, 2);
+});
+
+test('a lost publish response or abandoned publish claim never causes another send', async (t) => {
+    const calls: string[] = [];
+    t.mock.method(
+        globalThis,
+        'fetch',
+        async (url: string, init: RequestInit) => {
+            calls.push(new URL(url).pathname.split('/').at(-1) ?? '');
+            if (init.method === 'POST') throw new Error('lost response');
+            return Response.json({ status_code: 'FINISHED' });
+        },
+    );
+    for (const phase of ['processing', 'publishing'] as const) {
+        const { id } = await startInstagram(phase);
+        await tick();
+        await tick();
+        const progress = socialPostProgress(get(id));
+        assert.equal(progress.status, 'failed');
+        assert.equal(progress.uncertain, true);
+        assert.equal(progress.retryVersion, null);
+    }
+    assert.deepEqual(calls, ['456789', 'media_publish', '456789']);
+});
+
+test('expired checks, revoked accounts, and processing failures leave a retryable unsent post', async (t) => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () =>
+        Response.json({ status_code: 'ERROR' }),
+    );
+    for (const reason of ['timeout', 'disabled', 'error']) {
+        const { id } = await startInstagram(
+            'processing',
+            reason === 'timeout' ? instagramProcessingWindow : 0,
+        );
+        enabled = reason !== 'disabled';
+        await tick();
+        enabled = true;
+        const progress = socialPostProgress(get(id));
+        assert.equal(progress.status, 'failed');
+        assert.equal(progress.uncertain, false);
+        assert.equal(progress.nextCheckAt, null);
+        assert.ok(progress.retryVersion);
+        assert.match(progress.failureMessage ?? '', /Objava nije poslana/);
+    }
+    assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('Instagram PUBLISHED resolves a crashed publish without inventing a media receipt or sending again', async (t) => {
+    const { id } = await startInstagram('publishing');
+    const requests: string[] = [];
+    t.mock.method(
+        globalThis,
+        'fetch',
+        async (_url: string, init: RequestInit) => {
+            requests.push(init.method ?? '');
+            return Response.json({ status_code: 'PUBLISHED', id: '456789' });
+        },
+    );
+    await tick();
+    await tick();
+    assert.deepEqual(requests, ['GET']);
+    assert.equal(get(id).status, 'published');
+    assert.equal(get(id).providerSubmissionId, null);
+    assert.equal(socialPostProgress(get(id)).nextCheckAt, null);
 });

@@ -507,13 +507,21 @@ test('direct Instagram video waits for processing and publishes a Reel exactly o
             { id: '200' },
             { permalink: 'https://instagram.com/p/200' },
         );
-        const result = await new InstagramProviderAdapter(send).publishPost({
+        const input: SocialPostInput = {
             providerAccountKey: 'brand',
             destination: '456',
             postType: 'video',
             title: 'Berba',
             mediaUrls: [clip],
-        });
+        };
+        const adapter = new InstagramProviderAdapter(send);
+        const upload = await adapter.publishPost(input);
+        assert.ok('processing' in upload);
+        const result = await adapter.resume(
+            input,
+            upload.processing,
+            async () => {},
+        );
         assert.ok(result.ok);
         assert.deepEqual(
             calls.map((c) => c.path),
@@ -1082,4 +1090,147 @@ test('setup reports TikTok self-only default and honors an explicit blank accoun
         }).privateTikTok,
         false,
     );
+});
+
+test('slow Instagram Reel returns a resumable upload and only the final media ID is a receipt', async () => {
+    await withEnv(directMetaEnv, async () => {
+        const { calls, send } = metaRequests(
+            { id: '100' },
+            { status_code: 'IN_PROGRESS' },
+            { status_code: 'FINISHED' },
+            { id: '200' },
+            {},
+        );
+        const input: SocialPostInput = {
+            providerAccountKey: 'brand',
+            destination: '456',
+            postType: 'reel',
+            title: 'Berba',
+            mediaUrls: [clip],
+        };
+        const first = await new InstagramProviderAdapter(send).publishPost(
+            input,
+        );
+        assert.ok('processing' in first);
+        assert.deepEqual(first.processing.containerIds, ['100']);
+        assert.equal(first.processing.phase, 'processing');
+        assert.equal(first.providerPostId, undefined);
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            ['media', '100'],
+        );
+        let publishClaims = 0;
+        const final = await new InstagramProviderAdapter(send).resume(
+            input,
+            first.processing,
+            async () => {
+                publishClaims++;
+            },
+        );
+        assert.ok(final.ok);
+        assert.equal(final.providerPostId, '200');
+        assert.equal(final.permalink, '');
+        assert.equal(publishClaims, 1);
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            ['media', '100', '100', 'media_publish', '200'],
+        );
+        assert.equal(calls[3].params.get('creation_id'), '100');
+    });
+});
+
+test('Instagram resumes ordered carousel children and then the parent without recreating either', async () => {
+    await withEnv(directMetaEnv, async () => {
+        const ready = { status_code: 'FINISHED' };
+        const { calls, send } = metaRequests(
+            { id: '101' },
+            { id: '102' },
+            ready,
+            {},
+            ready,
+            ready,
+            { id: '103' },
+            { status_code: 'IN_PROGRESS' },
+            ready,
+            { id: '104' },
+            { permalink: 'https://instagram.com/p/104' },
+        );
+        const input: SocialPostInput = {
+            providerAccountKey: 'brand',
+            destination: '456',
+            postType: 'carousel',
+            title: 'Berba',
+            mediaUrls: [photo, clip],
+        };
+        const adapter = new InstagramProviderAdapter(send);
+        let claims = 0;
+        const claim = async () => {
+            claims++;
+        };
+        const children = await adapter.publishPost(input);
+        assert.ok('processing' in children);
+        assert.deepEqual(children.processing.containerIds, ['101', '102']);
+        assert.equal(children.processing.phase, 'unavailable');
+        const parent = await adapter.resume(input, children.processing, claim);
+        assert.ok('processing' in parent);
+        assert.deepEqual(parent.processing.containerIds, ['103']);
+        assert.equal(
+            parent.processing.startedAt,
+            children.processing.startedAt,
+        );
+        assert.equal(claims, 0);
+        const result = await adapter.resume(input, parent.processing, claim);
+        assert.ok(result.ok);
+        assert.equal(result.providerPostId, '104');
+        assert.equal(claims, 1);
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            [
+                'media',
+                'media',
+                '101',
+                '102',
+                '101',
+                '102',
+                'media',
+                '103',
+                '103',
+                'media_publish',
+                '104',
+            ],
+        );
+        assert.equal(calls[6].params.get('children'), '101,102');
+        assert.equal(calls[9].params.get('creation_id'), '103');
+    });
+});
+
+test('a stale Instagram worker stops before media_publish even after FINISHED', async () => {
+    await withEnv(directMetaEnv, async () => {
+        const { calls, send } = metaRequests({ status_code: 'FINISHED' });
+        const input: SocialPostInput = {
+            providerAccountKey: 'brand',
+            destination: '456',
+            postType: 'story',
+            title: '',
+            mediaUrls: [clip],
+        };
+        await assert.rejects(
+            new InstagramProviderAdapter(send).resume(
+                input,
+                {
+                    phase: 'processing',
+                    containerIds: ['123'],
+                    startedAt: Date.now(),
+                },
+                async () => {
+                    throw new Error('stale claim');
+                },
+            ),
+            /stale claim/,
+        );
+        assert.deepEqual(
+            calls.map((c) => c.path),
+            ['123'],
+        );
+    });
 });

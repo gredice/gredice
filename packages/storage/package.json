@@ -22,6 +22,7 @@
         "./gardenBlockBatchPurchaseContract": "./src/gardenBlockBatchPurchaseContract.ts",
         "./autumnActivityContract": "./src/autumnActivityContract.ts",
         "./adventPhysicalGiftSurveyContract": "./src/adventPhysicalGiftSurveyContract.ts",
+        "./instagramProcessing": "./src/instagramProcessing.ts",
         "./socialConfirmation": "./src/socialConfirmation.ts",
         "./knowledge": "./src/knowledge.ts"
     },

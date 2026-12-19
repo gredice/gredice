@@ -1,7 +1,10 @@
 import type { NextRequest } from 'next/server';
 import { runDueWork } from '../../../../../lib/cron/dueWork';
 import { publishLiveDomain } from '../../../../../lib/cron/liveDomain';
-import { confirmSocialPosts } from '../../../../../lib/cron/socialConfirmation';
+import {
+    confirmSocialPosts,
+    processInstagramMedia,
+} from '../../../../../lib/cron/socialConfirmation';
 import { readDeliveryLifecycleEmailEnabled } from '../../../../../lib/notifications/deliveryLifecycleEmailWorker';
 import { deliveryLifecycleReconciliationEnabled } from '../../../../../lib/notifications/deliveryLifecycleReconciliationWorker';
 import { GET as automations } from '../automations/route';
@@ -44,6 +47,9 @@ export async function GET(request: NextRequest) {
                     enabled: deliveryLifecycleReconciliationEnabled(),
                 },
             ),
+            runDueWork('instagram-processing', () => processInstagramMedia(), {
+                recoveryPreflight: true,
+            }),
             runDueWork('social-confirmation', () => confirmSocialPosts(), {
                 recoveryPreflight: true,
             }),
