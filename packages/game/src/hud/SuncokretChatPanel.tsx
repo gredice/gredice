@@ -621,6 +621,15 @@ export function SuncokretChatPanel({
     const lastMessage = messages.at(-1);
     const pendingAssistantMessage =
         loading && lastMessage?.role === 'assistant' ? lastMessage : undefined;
+    // The separate thinking row shows until the answer's message arrives;
+    // that message is told so, to fade the row's pill out where it starts.
+    const showThinkingRow = loading && !pendingAssistantMessage;
+    // Whether the row showed at the last commit: the message that replaces
+    // it still sees true on its first render.
+    const [thinkingRowShown, setThinkingRowShown] = useState(showThinkingRow);
+    useEffect(() => {
+        setThinkingRowShown(showThinkingRow);
+    }, [showThinkingRow]);
     const thinkingIndicator = (
         <ChatMarker
             className={styles.statusPill}
@@ -705,10 +714,14 @@ export function SuncokretChatPanel({
                             debug={debug}
                             isStreaming={message === pendingAssistantMessage}
                             message={message}
+                            thinking={message === pendingAssistantMessage}
                             thinkingIndicator={
-                                message === pendingAssistantMessage
+                                message.role === 'assistant'
                                     ? thinkingIndicator
                                     : undefined
+                            }
+                            thinkingHandoff={
+                                thinkingRowShown && message === lastMessage
                             }
                             actions={
                                 message.id === `${seed?.id}-0` &&
@@ -740,7 +753,7 @@ export function SuncokretChatPanel({
                   },
               ]
             : []),
-        ...(loading && !pendingAssistantMessage
+        ...(showThinkingRow
             ? [
                   {
                       id: 'suncokret-loading',

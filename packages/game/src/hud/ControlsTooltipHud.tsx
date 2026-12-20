@@ -4,8 +4,6 @@ import { GameControllerIcon } from '@gredice/ui/GameIcons';
 import { Check } from '@gredice/ui/icons';
 import { Popper } from '@gredice/ui/Popper';
 import { useCallback, useEffect, useState } from 'react';
-import { observeDocumentVisibility } from '../hooks/documentVisibilityObserver';
-import { VisibilityAwareInterval } from '../hooks/visibilityAwareInterval';
 import { useIsLocalHudPreview } from '../localPreview';
 import { previewStorageKey } from '../previewStorageKey';
 import { useGameSceneRuntimeActive } from '../scene/sceneRuntimeActivity';
@@ -69,21 +67,6 @@ function shouldShowTooltip(record: TooltipState | undefined) {
     );
 }
 
-function prefersReducedMotion() {
-    return (
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-}
-
-/** Where the help's demonstration rests, also under reduced motion. */
-const restPhase = 0.75;
-/**
- * The demonstration plays three rounds when the card opens (about 8 s),
- * then stands still: no endless motion (WCAG 2.2.2).
- */
-const demoEndPhase = restPhase + Math.PI * 2 * 3;
-
 /**
  * Space between the card and the controls button: the 12 px of other HUD
  * poppers, plus room for the tail, so its tip stops just above the button.
@@ -135,16 +118,6 @@ export function ControlsTooltipHud({
     const storageKey = previewStorageKey(STORAGE_KEY, isLocalHudPreview);
     const [deviceType, setDeviceType] = useState<DeviceType>('desktop');
     const [open, setOpen] = useState(false);
-    const [phase, setPhase] = useState(restPhase);
-    // Every opening plays the demonstration again from its start.
-    const [shownOpen, setShownOpen] = useState(open);
-    if (shownOpen !== open) {
-        setShownOpen(open);
-        if (open) {
-            setPhase(restPhase);
-        }
-    }
-    const demoDone = phase >= demoEndPhase;
     const [marker, setMarker] = useState<HTMLSpanElement | null>(null);
     const alignOffset = useCallback(
         () => getButtonRowAlignOffset(marker),
@@ -171,32 +144,6 @@ export function ControlsTooltipHud({
         window.addEventListener('resize', syncDeviceType);
         return () => window.removeEventListener('resize', syncDeviceType);
     }, [isCloseup, mode, onDemandOnly, storageKey]);
-
-    useEffect(() => {
-        if (!open || demoDone || prefersReducedMotion()) return;
-
-        const interval = new VisibilityAwareInterval({
-            clearInterval: (handle) => window.clearInterval(Number(handle)),
-            documentVisible: !document.hidden,
-            intervalMs: 50,
-            runtimeActive,
-            setInterval: (callback, intervalMs) =>
-                window.setInterval(callback, intervalMs),
-            tick: () =>
-                setPhase((current) => Math.min(current + 0.12, demoEndPhase)),
-        });
-        const stopVisibilityTracking = observeDocumentVisibility({
-            documentTarget: document,
-            onVisibilityChange: (visible) =>
-                interval.setDocumentVisible(visible),
-            windowTarget: window,
-        });
-
-        return () => {
-            stopVisibilityTracking();
-            interval.dispose();
-        };
-    }, [demoDone, open, runtimeActive]);
 
     const dismiss = () => {
         setOpen(false);
@@ -273,7 +220,13 @@ export function ControlsTooltipHud({
                         </div>
                     }
                     mode={mode}
-                    phase={phase}
+                    // Every opening plays the demonstration from its start,
+                    // also one during the closing card's exit; it rests
+                    // after three rounds (WCAG 2.2.2), holds while the
+                    // garden is paused and stays still under reduced
+                    // motion, even switched on while it plays.
+                    paused={!runtimeActive}
+                    playing={open}
                 />
                 <GameCandyButton
                     aria-label="Zatvori"

@@ -1,15 +1,26 @@
 import { cx } from '@gredice/ui/utils';
+import type { CSSProperties } from 'react';
 import { gameToneClassName } from '../../shared-ui/game-pieces/GamePieces';
 import styles from './ControlsTooltip.module.css';
 
 export type MouseIconProps = {
+    /**
+     * How far the wheel stands from its rest, in the icon's units. Left
+     * out, it follows the zoom demonstration around it, if any.
+     */
     wheelOffset?: number;
     /** The input in use: the wheel or the left button turns grass. */
     active?: 'wheel' | 'left';
 };
 
+type WheelStyle = CSSProperties & { '--wheel-offset': string };
+
 /** A candy mouse: a cream body on a thick rim, with a grass accent. */
-export function MouseIcon({ wheelOffset = 0, active }: MouseIconProps) {
+export function MouseIcon({ wheelOffset, active }: MouseIconProps) {
+    const wheelStyle: WheelStyle | undefined =
+        wheelOffset === undefined
+            ? undefined
+            : { '--wheel-offset': `${wheelOffset.toString()}px` };
     return (
         <svg
             viewBox="0 0 20 28"
@@ -64,13 +75,14 @@ export function MouseIcon({ wheelOffset = 0, active }: MouseIconProps) {
             />
             <rect
                 x="7.5"
-                y={5.5 + wheelOffset}
+                y={5.5}
                 width="5"
                 height="6"
                 rx="2.5"
                 strokeWidth="1.25"
                 className={styles.mouseWheel}
                 data-active={active === 'wheel' ? 'true' : undefined}
+                style={wheelStyle}
             />
         </svg>
     );

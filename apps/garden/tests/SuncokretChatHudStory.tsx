@@ -5,7 +5,7 @@ import {
 } from '@gredice/ui/GameIcons';
 import * as ReactQuery from '@tanstack/react-query';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 import { GameFlagsContext } from '../../../packages/game/src/GameFlagsContext';
 import {
     gameHudBottomBarClassName,
@@ -141,6 +141,17 @@ const recommendationSorts = allSorts.map((plantSort) =>
         : plantSort,
 );
 
+const harvestReadyGarden = {
+    ...garden,
+    raisedBeds: garden.raisedBeds.map((bed) => ({
+        ...bed,
+        fields: bed.fields.map((field) => ({
+            ...field,
+            plantStatus: 'ready',
+        })),
+    })),
+};
+
 type ReturnVisit =
     | 'completed'
     | 'completed-bed'
@@ -163,18 +174,7 @@ function createQueryClient(returnVisit?: ReturnVisit) {
     );
     queryClient.setQueryData(
         currentGardenKeys('summer', gardenId),
-        returnVisit === 'harvest'
-            ? {
-                  ...garden,
-                  raisedBeds: garden.raisedBeds.map((bed) => ({
-                      ...bed,
-                      fields: bed.fields.map((field) => ({
-                          ...field,
-                          plantStatus: 'ready',
-                      })),
-                  })),
-              }
-            : garden,
+        returnVisit === 'harvest' ? harvestReadyGarden : garden,
     );
     queryClient.setQueryData(gardenAccountGroupsKeys, [
         {
@@ -413,6 +413,23 @@ export function SuncokretChatHudStory({
         () => createQueryClient(returnVisit),
         [returnVisit],
     );
+    // Tests ripen the plants, or clear them, so the greeting changes while
+    // it is shown: `detail` true makes them ready to harvest.
+    useEffect(() => {
+        const setHarvestReady = (event: Event) => {
+            const ready = event instanceof CustomEvent && event.detail === true;
+            queryClient.setQueryData(
+                currentGardenKeys('summer', gardenId),
+                ready ? harvestReadyGarden : garden,
+            );
+        };
+        window.addEventListener('test-suncokret-harvest', setHarvestReady);
+        return () =>
+            window.removeEventListener(
+                'test-suncokret-harvest',
+                setHarvestReady,
+            );
+    }, [queryClient]);
     const gameStore = useMemo(() => {
         const store = createGameState({
             appBaseUrl: 'http://localhost',
@@ -428,6 +445,22 @@ export function SuncokretChatHudStory({
         }
         return store;
     }, [focusedRaisedBed]);
+    // Tests step into the raised bed close-up and back out: `detail` true
+    // focuses the bed.
+    useEffect(() => {
+        const setCloseup = (event: Event) => {
+            gameStore
+                .getState()
+                .setView(
+                    event instanceof CustomEvent && event.detail === true
+                        ? { view: 'closeup', block: raisedBedBlock }
+                        : { view: 'normal' },
+                );
+        };
+        window.addEventListener('test-suncokret-closeup', setCloseup);
+        return () =>
+            window.removeEventListener('test-suncokret-closeup', setCloseup);
+    }, [gameStore]);
     const searchParams = new URLSearchParams({ vrt: gardenId.toString() });
     if (settingsSection) {
         searchParams.set('pregled', settingsSection);

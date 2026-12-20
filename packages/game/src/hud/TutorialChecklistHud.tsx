@@ -2,6 +2,7 @@
 
 import { Button } from '@gredice/ui/Button';
 import { Chip } from '@gredice/ui/Chip';
+import { Collapse } from '@gredice/ui/Collapse';
 import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Check, ExpandDown, Warning } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
@@ -12,7 +13,14 @@ import { cx } from '@gredice/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { parseAsString, useQueryState } from 'nuqs';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useShoppingCart } from '../hooks/useShoppingCart';
@@ -32,8 +40,10 @@ import { KnownPages } from '../knownPages';
 import { GameModal } from '../shared-ui/game-modal';
 import {
     gameHoverWiggleClassName,
+    gamePopClassName,
     gameStampClassName,
     useGameMotionReplay,
+    useGamePresence,
 } from '../shared-ui/game-motion';
 import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
 import { useSetRaisedBedCloseupParam } from '../useRaisedBedCloseup';
@@ -917,7 +927,7 @@ function TutorialChecklistContent({
                                     {group.completedCount}/{group.totalCount}
                                 </Chip>
                             </button>
-                            {expanded ? (
+                            <ChecklistGroupTasks expanded={expanded}>
                                 <Stack
                                     className="px-4 pb-4 pt-2"
                                     data-tutorial-checklist-group-tasks={
@@ -942,12 +952,37 @@ function TutorialChecklistContent({
                                         />
                                     ))}
                                 </Stack>
-                            ) : null}
+                            </ChecklistGroupTasks>
                         </Stack>
                     );
                 })}
             </Stack>
         </Stack>
+    );
+}
+
+/** How long a group takes to open or fold its tasks. */
+const groupFoldMs = 200;
+
+/**
+ * The tasks of one group: they unfold under its header and fold back into
+ * it, and leave once folded. A group that is open when the list opens is
+ * simply there.
+ */
+function ChecklistGroupTasks({
+    children,
+    expanded,
+}: {
+    children: ReactNode;
+    expanded: boolean;
+}) {
+    const { exiting, present } = useGamePresence(expanded, groupFoldMs);
+    return (
+        <Collapse appear={expanded} duration={groupFoldMs}>
+            {present ? (
+                <div inert={exiting || undefined}>{children}</div>
+            ) : null}
+        </Collapse>
     );
 }
 
@@ -1097,8 +1132,14 @@ export function TutorialChecklistHud({
                         icon={
                             allTasksFinished ? (
                                 // Wrapped so the stroke icon keeps its own
-                                // size instead of the artwork's 80 %.
-                                <span className="grid size-6 place-items-center md:size-7">
+                                // size instead of the artwork's 80 %. It pops
+                                // in as the last task is done.
+                                <span
+                                    className={cx(
+                                        'grid size-6 place-items-center md:size-7',
+                                        gamePopClassName,
+                                    )}
+                                >
                                     <Check
                                         aria-hidden="true"
                                         className="size-full"

@@ -189,6 +189,73 @@ test('real translucent complete preview rotates all four ways, moves by keyboard
     expect(writes).toEqual([]);
 });
 
+test('the measured bar stands still while its card rises, even when reduced motion cuts the rise short', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 390, height: 650 });
+    await source(page);
+    await mount(<PackLayoutPreviewFixture />);
+    await expect
+        .poll(async () => Boolean((await sample(page)).camera))
+        .toBe(true);
+    // Every frame, where the bar the camera measures stands.
+    await page.evaluate(() => {
+        const tops: number[] = [];
+        Reflect.set(window, '__packBarTops', tops);
+        const sampleFrame = () => {
+            const bar = document.querySelector('[data-pack-layout-surface]');
+            if (bar) tops.push(bar.getBoundingClientRect().top);
+            if (tops.length < 90) requestAnimationFrame(sampleFrame);
+        };
+        requestAnimationFrame(sampleFrame);
+    });
+
+    await page.locator('[data-owned-pack]').locator('summary').click();
+    await page
+        .getByRole('button', { name: 'Postavi kao na slici', exact: true })
+        .click();
+    const region = page.getByRole('region', {
+        name: 'Pregled rasporeda iz paketa',
+    });
+    await expect(region).toBeVisible();
+    // The card inside it is rising, not the measured bar itself.
+    expect(
+        await region.evaluate((element) =>
+            element
+                .getAnimations({ subtree: true })
+                .flatMap((animation) =>
+                    animation instanceof CSSAnimation &&
+                    animation.playState === 'running' &&
+                    animation.animationName.includes('game-rise') &&
+                    animation.effect instanceof KeyframeEffect
+                        ? [animation.effect.target === element ? 'bar' : 'card']
+                        : [],
+                ),
+        ),
+    ).toEqual(['card']);
+    // Switched on mid-rise, reduced motion drops the card's animation.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await settleMotion(region);
+    await page.waitForTimeout(400);
+    const settled = await region.evaluate(
+        (element) => element.getBoundingClientRect().top,
+    );
+    const tops = await page.evaluate(() => {
+        const list: unknown = Reflect.get(window, '__packBarTops');
+        return Array.isArray(list) ? list.map(Number) : [];
+    });
+    expect(tops.length).toBeGreaterThan(2);
+    for (const top of tops) expect(top).toBeCloseTo(settled, 1);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect
+        .poll(async () => (await sample(page)).ghosts, { timeout: 30000 })
+        .toBe(4);
+    await expect(
+        page.getByRole('button', { name: 'Potvrdi postavljanje' }),
+    ).toBeEnabled({ timeout: 30000 });
+});
+
 test('collision, missing quantities and stale garden retain full red preview and never submit', async ({
     mount,
     page,

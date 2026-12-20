@@ -30,6 +30,7 @@ import {
     raisedBedFieldSectionCount,
 } from '../utils/raisedBedBlocks';
 import { RaisedBed2DPlaceholder } from './raisedBed/RaisedBed2DPlaceholder';
+import { RaisedBedArrivalSlot } from './raisedBed/RaisedBedArrivalSlot';
 import { RaisedBedField } from './raisedBed/RaisedBedField';
 import { RaisedBedFieldSuggestions } from './raisedBed/RaisedBedFieldSuggestions';
 import { RaisedBedGreenhouseSuggestion } from './raisedBed/RaisedBedGreenhouseSuggestion';
@@ -83,12 +84,16 @@ function useCloseupFieldsReady(bedId: number | null, instant: boolean) {
         (state) => !state.gameCamera || state.closeupCameraSettled,
     );
     const [openedBedId, setOpenedBedId] = useState<number | null>(null);
+    // The bed whose opening waited for a camera move, if any.
+    const [movedForBedId, setMovedForBedId] = useState<number | null>(null);
 
     useEffect(() => {
         if (bedId === null || instant) {
             setOpenedBedId(bedId);
+            if (bedId === null) setMovedForBedId(null);
             return;
         }
+        if (!cameraReady && openedBedId !== bedId) setMovedForBedId(bedId);
         // A resize can reframe an open bed. Preserve edits and open dialogs.
         if (openedBedId === bedId) return;
         const reveal = () => setOpenedBedId(bedId);
@@ -101,7 +106,11 @@ function useCloseupFieldsReady(bedId: number | null, instant: boolean) {
         return () => window.clearTimeout(fallback);
     }, [bedId, cameraReady, instant, openedBedId]);
 
-    return bedId !== null && (instant || openedBedId === bedId);
+    return {
+        ready: bedId !== null && (instant || openedBedId === bedId),
+        /** It opened with no camera move to wait for. */
+        withoutMove: instant || movedForBedId !== bedId,
+    };
 }
 
 export function RaisedBedFieldHud({
@@ -143,10 +152,11 @@ export function RaisedBedFieldHud({
             gredica,
             linkedBedId,
         )?.id === openRaisedBed.id;
-    const fieldsReady = useCloseupFieldsReady(
-        view === 'closeup' ? (openRaisedBed?.id ?? null) : null,
-        instantTransition || polje !== null || showLinkedDiary,
-    );
+    const { ready: fieldsReady, withoutMove: openedWithoutMove } =
+        useCloseupFieldsReady(
+            view === 'closeup' ? (openRaisedBed?.id ?? null) : null,
+            instantTransition || polje !== null || showLinkedDiary,
+        );
     // Keep the exit available if a garden update removes the selected bed.
     const showCloseup = fieldsReady || (view === 'closeup' && !openRaisedBed);
     // Leaving the close-up clears the bed in the same update. Keep drawing
@@ -308,6 +318,11 @@ export function RaisedBedFieldHud({
                 className={cx(
                     'absolute z-40 top-[var(--raised-bed-title-bottom)] left-[var(--raised-bed-title-left)] flex max-w-[var(--raised-bed-title-max-width)] -translate-y-full items-center gap-2',
                     showCloseup && gameSlideInClassName,
+                    // On phones the title takes the account pill's row. The
+                    // pill fades out (150 ms, GameHud `makesWay`) as the
+                    // close-up opens; with no camera move to wait for, the
+                    // title waits four steps (180 ms) so the two never mix.
+                    openedWithoutMove && 'max-md:[--motion-index:4]',
                 )}
                 data-motion-from="top"
             >
@@ -328,14 +343,18 @@ export function RaisedBedFieldHud({
                     {currentGarden && raisedBed && (
                         <div className="flex min-w-0 flex-1 items-center">
                             {showGardenBedDetails && (
-                                <RaisedBedPhotosModal
-                                    gardenId={currentGarden.id}
-                                    raisedBedId={raisedBed.id}
-                                    subjectName={raisedBed.name}
-                                    triggerPlacement="hud"
-                                    hideWhenEmpty={!isLocalHudPreview}
-                                    className="rounded-full ring-2 ring-[#7bd03a] !shadow-none focus-visible:!ring-2 focus-visible:!ring-[#4c9a1d] focus-visible:!ring-offset-2"
-                                />
+                                // The photo takes the medallion's place when
+                                // the history loads; it pops in there.
+                                <RaisedBedArrivalSlot>
+                                    <RaisedBedPhotosModal
+                                        gardenId={currentGarden.id}
+                                        raisedBedId={raisedBed.id}
+                                        subjectName={raisedBed.name}
+                                        triggerPlacement="hud"
+                                        hideWhenEmpty={!isLocalHudPreview}
+                                        className="rounded-full ring-2 ring-[#7bd03a] !shadow-none focus-visible:!ring-2 focus-visible:!ring-[#4c9a1d] focus-visible:!ring-offset-2"
+                                    />
+                                </RaisedBedArrivalSlot>
                             )}
                             <GameModal
                                 open={isInfoOpen || showLinkedDiary}
@@ -486,18 +505,18 @@ export function RaisedBedFieldHud({
                             gardenId={currentGarden.id}
                             raisedBedId={raisedBed.id}
                         />
-                        <div className="flex shrink-0 empty:hidden">
+                        <RaisedBedArrivalSlot>
                             <RaisedBedGreenhouseSuggestion
                                 gardenId={currentGarden.id}
                                 raisedBedId={raisedBed.id}
                             />
-                        </div>
-                        <div className="flex shrink-0 empty:hidden">
+                        </RaisedBedArrivalSlot>
+                        <RaisedBedArrivalSlot>
                             <RaisedBedSensorInfo
                                 gardenId={currentGarden.id}
                                 raisedBedId={raisedBed.id}
                             />
-                        </div>
+                        </RaisedBedArrivalSlot>
                         {compact && suncokretTrigger?.()}
                     </div>
                 </>

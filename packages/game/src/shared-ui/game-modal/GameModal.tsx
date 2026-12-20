@@ -4,7 +4,9 @@ import { cx } from '@gredice/ui/utils';
 import {
     type CSSProperties,
     type ReactNode,
+    useEffect,
     useId,
+    useLayoutEffect,
     useRef,
     useState,
 } from 'react';
@@ -97,6 +99,28 @@ function useGameModalOrigin(open: boolean | undefined) {
     };
 }
 
+/** A layout effect in the browser; on the server, where none runs, a plain one. */
+const useClientLayoutEffect =
+    typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/**
+ * Base UI plays no entrance for a dialog that mounts already open, and the
+ * panels loaded on demand (wooden sign, gift box, overview) mount that way
+ * the first time they are asked for. Such a dialog is rendered closed for
+ * its first commit and opened in a layout effect, before the browser
+ * paints, so it pops out of its opener and its backdrop fades in like a
+ * dialog opened later, and is never a painted frame without its focus
+ * trap or Escape. A dialog that mounts closed, or opens itself from its
+ * trigger, renders as it is.
+ */
+function useOpenAfterMount(open: boolean | undefined) {
+    const [held, setHeld] = useState(open === true);
+    useClientLayoutEffect(() => {
+        if (held) setHeld(false);
+    }, [held]);
+    return held ? false : open;
+}
+
 /**
  * Every in-game modal: a cream game card with a chunky tertiary rim. On
  * desktop it is a floating card, thicker along the bottom, with a cream
@@ -131,6 +155,7 @@ export function GameModal({
 }: GameModalProps) {
     const framelessContentRef = useRef<HTMLDivElement>(null);
     const { origin, readOrigin } = useGameModalOrigin(open);
+    const shownOpen = useOpenAfterMount(open);
     const surfaceStyle: CSSProperties & { '--game-modal-origin'?: string } = {
         ...style,
         '--game-modal-origin': origin,
@@ -155,7 +180,7 @@ export function GameModal({
                 dismissible={dismissible}
                 hideClose
                 onOpenChange={handleOpenChange}
-                open={open}
+                open={shownOpen}
                 style={surfaceStyle}
                 initialFocus={() =>
                     (window.matchMedia(framelessPhoneQuery).matches &&
@@ -198,7 +223,7 @@ export function GameModal({
             dismissible={dismissible}
             hideClose={hideClose}
             onOpenChange={handleOpenChange}
-            open={open}
+            open={shownOpen}
             style={surfaceStyle}
             overlayClassName={cx(hudLayer && 'z-[46]', overlayClassName)}
             title={title}

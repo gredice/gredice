@@ -77,6 +77,7 @@ test('opens notification images in the viewer, clears the bubble, and does not a
     });
 
     await expect(bubble).toBeInViewport();
+    await waitForCardEntrances(page);
     const topElementIsBubble = await bubble.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return Boolean(
@@ -119,8 +120,34 @@ test('shows operation context and dismisses from the close control without openi
     const dismissButton = fixture.getByRole('button', {
         name: 'Odbaci obavijest: Održavajuća rezidba',
     });
+    await settleMotion(bubble);
+    // The last item's card shrinks into its tail, inert, and then goes.
+    const exit = page.evaluate(
+        () =>
+            new Promise<{ animation: string; inert: boolean }>((resolve) => {
+                const observer = new MutationObserver(() => {
+                    const card = document.querySelector(
+                        '[data-motion-state="exiting"]',
+                    );
+                    if (!(card instanceof HTMLElement)) return;
+                    observer.disconnect();
+                    resolve({
+                        animation: getComputedStyle(card).animationName,
+                        inert: card.inert,
+                    });
+                });
+                observer.observe(document.body, {
+                    attributes: true,
+                    subtree: true,
+                });
+            }),
+    );
     await dismissButton.click();
 
+    expect(await exit).toEqual({
+        animation: expect.stringContaining('game-pop-card-out'),
+        inert: true,
+    });
     await expect(fixture).toHaveAttribute('data-dismiss-count', '1');
     await expect(fixture).toHaveAttribute('data-bubble-open-count', '0');
     await expect(fixture).toHaveAttribute('data-raised-bed-click-count', '0');
@@ -437,4 +464,141 @@ test('the phone HUD leaves the gallery reachable and opening a photo reads just 
         'dots',
     );
     await expect(progress).toHaveText(/1 \/ 12/);
+});
+
+test('dismissing the focused last card from the keyboard hands focus to another card', async ({
+    mount,
+    page,
+}) => {
+    const fixture = await mount(<RaisedBedNotificationBubbleFixture overlap />);
+    await expect(fixture).toHaveAttribute('data-render-ready', 'true');
+    await waitForCardEntrances(page);
+    const first = fixture.locator(
+        '[data-notification-id="raised-bed-photo-notification"]',
+    );
+    const east = fixture.locator('[data-notification-id="east"]');
+    await first.locator('[data-raised-bed-notification-dismiss]').focus();
+    await page.keyboard.press('Enter');
+    await expect(first).toHaveCount(0);
+    // Focus stays in the garden, on the card that is left.
+    await expect
+        .poll(() =>
+            east.evaluate((card) => card.contains(document.activeElement)),
+        )
+        .toBe(true);
+});
+
+for (const { device, viewport } of [
+    { device: 'desktop', viewport: { width: 1280, height: 800 } },
+    { device: 'phone', viewport: { width: 360, height: 640 } },
+]) {
+    test(`dismissing the only card from the keyboard hands focus to a control you can see on ${device}`, async ({
+        mount,
+        page,
+    }) => {
+        test.setTimeout(120_000);
+        await page.setViewportSize(viewport);
+        await routeRaisedBedCloseupRequests(page);
+        const date = '2026-06-10T08:00:00Z';
+        let dismissed = false;
+        await page.route('**/raised-bed-notifications', (route) =>
+            route.fulfill({
+                json: {
+                    notifications: dismissed
+                        ? []
+                        : [
+                              {
+                                  id: 'water',
+                                  gardenId: 1,
+                                  raisedBedId: 1,
+                                  header: 'Zalijevanje',
+                                  category: 'garden',
+                                  content:
+                                      'Danas je na gredici Zabavna Plaža odrađeno zalijevanje.',
+                                  imageUrl: null,
+                                  iconUrl: null,
+                                  priority: 'high',
+                                  readAt: null,
+                                  createdAt: date,
+                                  timestamp: date,
+                                  linkUrl: null,
+                                  type: 'operation_completed',
+                                  metadata: {},
+                              },
+                          ],
+                },
+            }),
+        );
+        await page.route('**/raised-bed-notifications/*/dismiss', (route) => {
+            dismissed = true;
+            return route.fulfill({
+                json: { dismissedNotificationIds: ['water'] },
+            });
+        });
+        await mount(
+            <RaisedBedCloseupSceneFixture startAtOverview renderDetails />,
+        );
+        const card = page.locator('[data-raised-bed-notification-bubble]');
+        await expect(card).toBeInViewport({ timeout: 60_000 });
+        await waitForCardEntrances(page);
+        await card.locator('[data-raised-bed-notification-dismiss]').focus();
+        await page.keyboard.press('Enter');
+        await expect(card).toHaveCount(0);
+        // Focus stays in the garden, on a bottom control the player sees.
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    const active = document.activeElement;
+                    return (
+                        active instanceof HTMLElement &&
+                        active.closest('[data-game-hud-bottom-controls]') !==
+                            null &&
+                        active.checkVisibility({ visibilityProperty: true })
+                    );
+                }),
+            )
+            .toBe(true);
+    });
+}
+
+test("each card's exit keeps its own time when another bed's card leaves", async ({
+    mount,
+    page,
+}) => {
+    const fixture = await mount(<RaisedBedNotificationBubbleFixture overlap />);
+    await expect(fixture).toHaveAttribute('data-render-ready', 'true');
+    await waitForCardEntrances(page);
+    // Dismiss one card, the other 100 ms later; note when each has gone.
+    const times = await page.evaluate(async () => {
+        const dismiss = (id: string) => {
+            const button = document.querySelector(
+                `[data-notification-id="${id}"] [data-raised-bed-notification-dismiss]`,
+            );
+            if (!(button instanceof HTMLElement)) {
+                throw new Error(`Missing ${id}`);
+            }
+            button.click();
+            return performance.now();
+        };
+        const gone = (id: string) =>
+            new Promise<number>((resolve) => {
+                const check = () => {
+                    if (
+                        document.querySelector(`[data-notification-id="${id}"]`)
+                    ) {
+                        requestAnimationFrame(check);
+                        return;
+                    }
+                    resolve(performance.now());
+                };
+                check();
+            });
+        const firstDismissed = dismiss('raised-bed-photo-notification');
+        const firstGone = gone('raised-bed-photo-notification');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        dismiss('east');
+        return { firstDismissed, firstGone: await firstGone };
+    });
+    // The exit takes 140 ms; the second dismissal must not restart it.
+    expect(times.firstGone - times.firstDismissed).toBeLessThan(220);
 });

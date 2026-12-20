@@ -65,6 +65,9 @@ export async function SandboxGarden({
         >
             <DebugGameScene
                 className="h-full w-full"
+                // Like the real Garden route: the loader stays until the
+                // first complete frame, then the garden and the HUD arrive.
+                coordinateInitialReveal
                 dayNightCycleDisabled={false}
                 debugAvatarId={first(query.avatar)}
                 deferDetails={false}

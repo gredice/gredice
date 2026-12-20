@@ -172,18 +172,48 @@ test('animates login providers into the email form and focuses email', async ({
     await page.waitForTimeout(220);
     const modalCenterBefore = centerY(await dialog.boundingBox());
 
+    const hero = dialog.locator('img').first();
+    const heroRatio = await hero.evaluate((element) => {
+        const { height, width } = element.getBoundingClientRect();
+        return width / height;
+    });
     await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+    // Hold the form's entrance where it is, so it can be inspected after
+    // the hero has been watched; then watch the hero while its row folds
+    // away. It shrinks and fades whole; the row never squashes it flat.
+    const folding = await content.evaluate(async (element) => {
+        for (const animation of element.getAnimations()) animation.pause();
+        const hero = document.querySelector('[role="dialog"] img');
+        const frame = hero?.parentElement?.parentElement;
+        const ratios: number[] = [];
+        for (let frameIndex = 0; frameIndex < 30; frameIndex++) {
+            const running = frame
+                ?.getAnimations({ subtree: true })
+                .some((animation) => animation.playState === 'running');
+            if (!hero || !running) break;
+            const { height, width } = hero.getBoundingClientRect();
+            if (height > 0) ratios.push(width / height);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        return ratios;
+    });
+    expect(folding.length).toBeGreaterThan(0);
+    for (const ratio of folding) {
+        expect(ratio).toBeCloseTo(heroRatio, 1);
+    }
 
     await expect(content).toHaveAttribute('data-auth-content', 'email');
     await expect(page.getByRole('tab', { name: 'Prijava' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Registracija' })).toBeVisible();
     await expect(page.getByLabel('Email')).toBeFocused();
+    // The form starts partly drawn, so the card is never blank between
+    // the two steps.
     expect(await inspectEnterAnimation(content)).toMatchObject({
-        duration: 200,
-        easing: 'cubic-bezier(0, 0, 0.2, 1)',
+        duration: 220,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         finalOpacity: 1,
         finalTranslateY: 0,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: 8,
     });
     expect(centerY(await dialog.boundingBox())).toBeCloseTo(
@@ -219,11 +249,11 @@ test('keeps login and registration inside email and restores provider focus on b
         page.getByRole('button', { name: 'Nastavi sa Google' }),
     ).toBeVisible();
     expect(await inspectEnterAnimation(content)).toMatchObject({
-        duration: 200,
-        easing: 'cubic-bezier(0, 0, 0.2, 1)',
+        duration: 220,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         finalOpacity: 1,
         finalTranslateY: 0,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: -8,
     });
 
@@ -338,10 +368,10 @@ test('uses opacity-only 120 ms transitions with reduced motion in both direction
 
     expect(await inspectEnterAnimation(content)).toMatchObject({
         duration: 120,
-        easing: 'cubic-bezier(0, 0, 0.2, 1)',
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         finalOpacity: 1,
         finalTranslateY: 0,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: 0,
     });
 
@@ -352,7 +382,7 @@ test('uses opacity-only 120 ms transitions with reduced motion in both direction
     await expect(content).toHaveAttribute('data-auth-content', 'providers');
     expect(await inspectEnterAnimation(content)).toMatchObject({
         duration: 120,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: 0,
     });
 });

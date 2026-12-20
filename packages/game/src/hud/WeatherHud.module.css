@@ -200,3 +200,31 @@
         transform: none;
     }
 }
+
+/*
+ * The graph needs a wider panel (44 rem against 26 rem). Easing the width
+ * would make the pop-up re-measure and re-anchor on every frame, so its box
+ * takes the new width at once and re-anchors once; what shows of it widens
+ * from the old width to the new, cut by a clip that follows. The clip
+ * never changes the box. Narrowing back to the other views stays instant.
+ */
+.panel:has([data-weather-widen]) {
+    animation: weather-panel-widen var(--motion-duration-pop, 320ms)
+        var(--motion-ease-out, ease-out);
+}
+
+@keyframes weather-panel-widen {
+    from {
+        clip-path: inset(0 max(0px, calc(50% - 13rem)) round 1.375rem);
+    }
+
+    to {
+        clip-path: inset(0 0 round 1.375rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .panel:has([data-weather-widen]) {
+        animation: none;
+    }
+}

@@ -72,10 +72,6 @@ const authContentTransitionClassName =
     'w-full animate-in fade-in-0 duration-200 ease-out motion-reduce:duration-[120ms]';
 // Prijava and Registracija swap with the same rise.
 const authTabTransitionClassName = `${authContentTransitionClassName} motion-safe:slide-in-from-bottom-2`;
-const authContentDirectionClassNames = {
-    email: 'motion-safe:slide-in-from-bottom-2',
-    providers: 'motion-safe:slide-in-from-top-2',
-};
 
 export default function LoginModal({
     continueWithoutLoginLabel = 'Nastavi kao gost',
@@ -385,7 +381,7 @@ export default function LoginModal({
                                 key={authContent}
                                 className={
                                     shouldAnimateAuthContent
-                                        ? `${authContentTransitionClassName} ${authContentDirectionClassNames[authContent]}`
+                                        ? styles.authStep
                                         : 'w-full'
                                 }
                                 data-auth-content={authContent}

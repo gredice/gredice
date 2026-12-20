@@ -36,6 +36,7 @@ import {
     ItemsHudControlsTooltipStory,
     ItemsHudDragStateStory,
     ItemsHudDropTargetStory,
+    ItemsHudTapPlacementStory,
     LocalSandboxItemsHudStory,
     LowSunflowerBalanceItemsHudDragStateStory,
     LowSunflowerBalanceItemsHudStory,
@@ -510,6 +511,185 @@ test('controls instructions clear the item picker on tablet layouts', async ({
         'aria-expanded',
         'false',
     );
+});
+
+test('the controls help demonstration is a CSS animation that plays three rounds and rests under reduced motion', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ height: 800, width: 1280 });
+    await mount(<ItemsHudControlsTooltipStory />);
+
+    const board = page.locator('[data-controls-demo]');
+    await expect(board).toBeVisible();
+    const readAnimations = () =>
+        board.evaluate((element) =>
+            element.getAnimations().flatMap((animation) =>
+                animation instanceof CSSAnimation
+                    ? [
+                          {
+                              iterations:
+                                  animation.effect?.getComputedTiming()
+                                      .iterations,
+                              name: animation.animationName,
+                          },
+                      ]
+                    : [],
+            ),
+        );
+    const readPhase = () =>
+        board.evaluate((element) =>
+            Number.parseFloat(
+                getComputedStyle(element).getPropertyValue('--controls-phase'),
+            ),
+        );
+    expect(await readAnimations()).toEqual([
+        { iterations: 1, name: expect.stringContaining('controls-demo') },
+    ]);
+    const firstPhase = await readPhase();
+    await expect.poll(readPhase).not.toBe(firstPhase);
+
+    // One continuous timeline of three rounds that ends in the rest pose:
+    // no piece jumps, neither between rounds nor when it stops.
+    const poses = await board.evaluate((element) => {
+        const demo = element
+            .getAnimations()
+            .find((animation) => animation instanceof CSSAnimation);
+        if (!demo) return null;
+        const cubes = [...element.querySelectorAll('[data-face="top"]')];
+        const read = (time: number) => {
+            demo.currentTime = time;
+            return cubes.map((face) =>
+                face.parentElement
+                    ? getComputedStyle(face.parentElement).transform
+                    : '',
+            );
+        };
+        demo.pause();
+        const end = Number(demo.effect?.getComputedTiming().endTime ?? 0);
+        const rounds = [0, end / 3, (end * 2) / 3].map((time) => ({
+            after: read(time + 1),
+            before: read(Math.max(0, time - 1)),
+        }));
+        const result = {
+            cubes: cubes.length,
+            end: read(end - 1),
+            // A quarter of a round in, the pieces are on the move.
+            moving: read(end / 12),
+            rounds,
+            start: read(0),
+        };
+        demo.currentTime = 0;
+        demo.play();
+        return result;
+    });
+    if (!poses) throw new Error('No demonstration is playing.');
+    const matrix = (value: string) =>
+        (value.match(/-?[\d.]+(?:e-?\d+)?/gu) ?? []).map(Number);
+    const expectNear = (actual: string[], expected: string[]) => {
+        expect(actual).toHaveLength(expected.length);
+        actual.forEach((value, index) => {
+            const a = matrix(value);
+            const b = matrix(expected[index] ?? '');
+            expect(a).toHaveLength(b.length);
+            a.forEach((number, at) => {
+                expect(number).toBeCloseTo(b[at] ?? Number.NaN, 1);
+            });
+        });
+    };
+    expect(poses.cubes).toBeGreaterThan(0);
+    const moved = poses.moving.some((value, index) => {
+        const a = matrix(value);
+        const b = matrix(poses.start[index] ?? '');
+        return a.some((number, at) => Math.abs(number - (b[at] ?? 0)) > 0.05);
+    });
+    expect(moved).toBe(true);
+    expectNear(poses.end, poses.start);
+    for (const round of poses.rounds) expectNear(round.after, round.before);
+
+    // Closed and opened again at once, during the card's exit, it starts
+    // over instead of carrying on where it was.
+    const toggle = page.getByRole('button', { name: 'Sakrij kontrole' });
+    await page.waitForTimeout(600);
+    await board.evaluate((element) => {
+        Reflect.set(window, '__demoBoard', element);
+    });
+    await toggle.click();
+    // Reopened mid-exit, the same card comes back rather than a new one.
+    await page.getByRole('button', { name: 'Prikaži kontrole' }).click();
+    const restarted = await page.evaluate(() => {
+        const boards = [...document.querySelectorAll('[data-controls-demo]')];
+        const element = boards.at(-1);
+        return {
+            boards: boards.length,
+            sameBoard: element === Reflect.get(window, '__demoBoard'),
+            at: Number(
+                element
+                    ?.getAnimations()
+                    .find((animation) => animation instanceof CSSAnimation)
+                    ?.currentTime ?? Number.NaN,
+            ),
+        };
+    });
+    expect(restarted.boards).toBe(1);
+    expect(restarted.sameBoard).toBe(true);
+    expect(restarted.at).toBeLessThan(400);
+
+    // Switched on while the card is open, reduced motion stops it at rest.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(readAnimations).toEqual([]);
+    expect(await readPhase()).toBeCloseTo(0.75, 5);
+
+    // And switched off again, the demonstration plays once more.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(readAnimations).toHaveLength(1);
+});
+
+test('the touch demonstration pauses its fingertip rings with the board while the garden is paused', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await mount(<ItemsHudControlsTooltipStory />);
+    const board = page.locator('[data-controls-demo]');
+    await expect(board).toHaveAttribute('data-controls-demo', 'playing');
+    // The board's demonstration and each fingertip ring's ping.
+    const playStates = () =>
+        board.evaluate((element) =>
+            element
+                .getAnimations({ subtree: true })
+                .flatMap((animation) =>
+                    animation instanceof CSSAnimation &&
+                    /controls-(demo|ping)/u.test(animation.animationName)
+                        ? [
+                              `${animation.animationName.includes('ping') ? 'ring' : 'board'}:${animation.playState}`,
+                          ]
+                        : [],
+                ),
+        );
+    const states = await playStates();
+    expect(states).toContain('board:running');
+    expect(states).toContain('ring:running');
+
+    const setRuntime = (active: boolean) =>
+        page.evaluate(
+            (detail) =>
+                window.dispatchEvent(
+                    new CustomEvent('test-scene-runtime', { detail }),
+                ),
+            active,
+        );
+    await setRuntime(false);
+    await expect(board).toHaveAttribute('data-controls-demo', 'paused');
+    const paused = await playStates();
+    expect(paused.length).toBe(states.length);
+    expect(paused.every((state) => state.endsWith(':paused'))).toBe(true);
+
+    await setRuntime(true);
+    await expect(board).toHaveAttribute('data-controls-demo', 'playing');
+    expect(
+        (await playStates()).every((state) => state.endsWith(':running')),
+    ).toBe(true);
 });
 
 for (const viewport of [
@@ -1025,6 +1205,9 @@ test('terrain blocks are grouped by biome or material type', async ({
     mount,
     page,
 }) => {
+    // Ten groups, each popping its sockets and its Natrag in before they
+    // take a press: without the pops the walk fits the usual time.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize(TABLET_VIEWPORT);
     await mount(<ItemsHudAlignmentStory />);
 
@@ -1444,6 +1627,102 @@ test('the flyout tail opens out of the card rim above its socket', async ({
         flyout,
         socket,
     );
+});
+
+test('the item details card points its tail at the socket it opened from', async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(<ItemsHudAlignmentStory />);
+
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    await page.getByRole('button', { name: 'Namještaj' }).click();
+    const socket = page.getByRole('button', { name: 'Stool' });
+    await socket.click();
+    const tail = page.locator('[data-items-details-tail]');
+    await expect(tail).toBeVisible();
+    await expect(tail).toHaveAttribute('data-side', 'top');
+    const card = page.locator(
+        '[data-items-hud-surface]:has(> [data-items-details-tail])',
+    );
+    // The card can still be settling into place after it opens.
+    await expect
+        .poll(async () => {
+            const [tailBox, socketBox] = await Promise.all([
+                tail.boundingBox(),
+                socket.boundingBox(),
+            ]);
+            if (!tailBox || !socketBox) return Number.POSITIVE_INFINITY;
+            return Math.abs(
+                tailBox.x +
+                    tailBox.width / 2 -
+                    (socketBox.x + socketBox.width / 2),
+            );
+        })
+        .toBeLessThanOrEqual(1.5);
+    await expectTailJoinsCardRim(tail, card, socket);
+});
+
+test('on a short screen the details card opens beside its socket, its tail on that edge', async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // No room above or below the socket: the card opens to its right.
+    await page.setViewportSize({ width: 1280, height: 260 });
+    await mount(<ItemsHudAlignmentStory />);
+
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    await page.getByRole('button', { name: 'Namještaj' }).click();
+    const socket = page.getByRole('button', { name: 'Stool' });
+    await socket.click();
+    const tail = page.locator('[data-items-details-tail]');
+    await expect(tail).toHaveAttribute('data-side', 'right');
+    const card = page.locator(
+        '[data-items-hud-surface]:has(> [data-items-details-tail])',
+    );
+    // Level with the socket's middle once the card has settled.
+    await expect
+        .poll(async () => {
+            const [tailBox, socketBox] = await Promise.all([
+                tail.boundingBox(),
+                socket.boundingBox(),
+            ]);
+            if (!tailBox || !socketBox) return Number.POSITIVE_INFINITY;
+            return Math.abs(
+                tailBox.y +
+                    tailBox.height / 2 -
+                    (socketBox.y + socketBox.height / 2),
+            );
+        })
+        .toBeLessThanOrEqual(1.5);
+    const turn = await tail.evaluate((node) => {
+        const { a, b } = new DOMMatrix(getComputedStyle(node).transform);
+        return (Math.atan2(b, a) * 180) / Math.PI;
+    });
+    expect(Math.abs((((turn % 90) + 90) % 90) - 45)).toBeLessThan(0.5);
+    const [tailBox, cardBox, socketBox] = await Promise.all([
+        tail.boundingBox(),
+        card.boundingBox(),
+        socket.boundingBox(),
+    ]);
+    if (!tailBox || !cardBox || !socketBox) {
+        throw new Error('Expected the tail, its card and its socket');
+    }
+    // Its middle sits on the card's left rim, as on the top edge, and it
+    // stops short of the socket.
+    const rim = await card.evaluate((node) =>
+        Number.parseFloat(getComputedStyle(node).borderLeftWidth),
+    );
+    expect(
+        Math.abs(
+            tailBox.x +
+                tailBox.width / 2 -
+                (cardBox.x + rim - 4 * Math.SQRT1_2),
+        ),
+    ).toBeLessThanOrEqual(0.75);
+    expect(tailBox.x).toBeGreaterThan(socketBox.x + socketBox.width);
 });
 
 test('item sockets in a flyout show no name but keep their accessible name', async ({
@@ -1975,6 +2254,311 @@ test('dismissing a nested picker keeps its content during the close animation', 
     await expect(
         page.locator('[data-items-picker-content="true"]'),
     ).toHaveAttribute('data-active-items-picker', 'Dekoracija');
+});
+
+/**
+ * Notes every animation and transition that starts inside the open picker
+ * from now on, as `kind:name|where`: the header label, the header
+ * medallion, the Natrag button, a grid socket or the card itself.
+ */
+async function recordPickerMotion(page: Page) {
+    await page.evaluate(() => {
+        const started: string[] = [];
+        Object.assign(window, { __pickerMotion: started });
+        const whereIs = (target: EventTarget | null) => {
+            if (!(target instanceof HTMLElement)) return 'other';
+            if (target.matches('[data-items-picker-content]')) return 'card';
+            if (target.closest('[data-items-picker-scroll]')) return 'grid';
+            if (target.matches('button[aria-label="Natrag"]')) return 'back';
+            if (target.matches('[data-game-medallion]')) return 'medallion';
+            if (target.matches('span') && target.childElementCount === 0) {
+                return `label:${target.textContent ?? ''}`;
+            }
+            return 'other';
+        };
+        document.addEventListener('animationstart', (event) => {
+            started.push(
+                `animation:${event.animationName}|${whereIs(event.target)}`,
+            );
+        });
+        document.addEventListener('transitionrun', (event) => {
+            started.push(
+                `transition:${event.propertyName}|${whereIs(event.target)}`,
+            );
+        });
+    });
+    return {
+        read: () =>
+            page.evaluate(() => {
+                const started: unknown = Reflect.get(window, '__pickerMotion');
+                return Array.isArray(started) ? started.map(String) : [];
+            }),
+        clear: () =>
+            page.evaluate(() => {
+                const started: unknown = Reflect.get(window, '__pickerMotion');
+                if (Array.isArray(started)) started.length = 0;
+            }),
+    };
+}
+
+test('switching category fades the old flyout out quickly, while closing still shrinks it', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudAlignmentStory />);
+    // Notes how each leaving flyout leaves, a frame into its exit.
+    await page.evaluate(() => {
+        const exits: string[] = [];
+        Reflect.set(window, '__pickerExits', exits);
+        new MutationObserver((records) => {
+            for (const record of records) {
+                const element = record.target;
+                if (
+                    !(element instanceof HTMLElement) ||
+                    !element.hasAttribute('data-items-picker-content') ||
+                    !element.hasAttribute('data-ending-style')
+                ) {
+                    continue;
+                }
+                requestAnimationFrame(() => {
+                    const style = getComputedStyle(element);
+                    exits.push(
+                        `${style.transitionProperty}|${style.transitionDuration}|${style.getPropertyValue('scale')}`,
+                    );
+                });
+            }
+        }).observe(document.body, {
+            attributeFilter: ['data-ending-style'],
+            attributes: true,
+            subtree: true,
+        });
+    });
+    async function takeExits() {
+        return page.evaluate(() => {
+            const exits = Reflect.get(window, '__pickerExits');
+            return Array.isArray(exits) ? exits.splice(0) : [];
+        });
+    }
+    const picker = page.locator('[data-items-picker-content="true"]');
+
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    await settleMotion(picker);
+    await page.getByRole('button', { name: 'Blokovi', exact: true }).click();
+    let switching: string[] = [];
+    await expect
+        .poll(async () => {
+            switching = switching.concat(await takeExits());
+            return switching.length;
+        })
+        .toBe(1);
+
+    await expect(picker).toHaveCount(1);
+    await settleMotion(picker);
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    const closing = await takeExits();
+    expect(closing).toHaveLength(1);
+
+    // Each exit as what it transitions, its longest duration and its scale.
+    const exit = (entry: string) => {
+        const [properties = '', durations = '', scale] = entry.split('|');
+        return {
+            properties: properties.split(',').map((value) => value.trim()),
+            seconds: Math.max(
+                ...durations
+                    .split(',')
+                    .map((value) => Number.parseFloat(value)),
+            ),
+            scale,
+        };
+    };
+    const switched = exit(switching[0] ?? '');
+    const closed = exit(closing[0] ?? '');
+    // Closing shrinks back to the socket over the ordinary exit.
+    expect(closed.seconds).toBeGreaterThan(0);
+    expect(closed.scale).not.toBe('none');
+    // Switching only fades, and quicker than that.
+    expect(switched.properties).toEqual(['opacity']);
+    expect(switched.scale).toBe('none');
+    expect(switched.seconds).toBeGreaterThan(0);
+    expect(switched.seconds).toBeLessThan(closed.seconds);
+});
+
+test('switching a sub-category pops the header and the grid in again', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudAlignmentStory />);
+
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    const pickerContent = page.locator('[data-items-picker-content="true"]');
+    await settleMotion(pickerContent);
+    const motion = await recordPickerMotion(page);
+
+    await page.getByRole('button', { name: 'Malč' }).click();
+    await expect(pickerContent).toHaveAttribute(
+        'data-active-items-picker',
+        'Malč',
+    );
+    await expect
+        .poll(motion.read)
+        .toEqual(
+            expect.arrayContaining([
+                expect.stringMatching(
+                    /^animation:.*items-label-in.*\|label:Malč$/u,
+                ),
+                expect.stringMatching(/^animation:.*game-pop.*\|medallion$/u),
+                expect.stringMatching(/^animation:.*game-pop.*\|back$/u),
+                expect.stringMatching(
+                    /^animation:.*items-socket-pop.*\|grid$/u,
+                ),
+            ]),
+        );
+
+    await settleMotion(pickerContent);
+    await motion.clear();
+    await page.getByRole('button', { name: 'Natrag' }).click();
+    await expect(pickerContent).toHaveAttribute(
+        'data-active-items-picker',
+        'Dekoracija',
+    );
+    await expect(page.getByRole('button', { name: 'Natrag' })).toHaveCount(0);
+    await expect
+        .poll(motion.read)
+        .toEqual(
+            expect.arrayContaining([
+                expect.stringMatching(
+                    /^animation:.*items-label-in.*\|label:Dekoracija$/u,
+                ),
+                expect.stringMatching(/^animation:.*game-pop.*\|medallion$/u),
+                expect.stringMatching(
+                    /^animation:.*items-socket-pop.*\|grid$/u,
+                ),
+            ]),
+        );
+
+    // Round trips leave exactly one artwork medallion in the header: the
+    // medallion and the label are keyed apart, so neither is left behind.
+    const headerMedallions = () =>
+        pickerContent.evaluate((card) => {
+            const header = [...card.querySelectorAll('div')].find((element) =>
+                [...element.children].some((child) =>
+                    child.matches('[data-game-medallion]'),
+                ),
+            );
+            return header
+                ? [...header.children].filter((child) =>
+                      child.matches('[data-game-medallion]'),
+                  ).length
+                : 0;
+        });
+    for (let round = 0; round < 3; round += 1) {
+        await page.getByRole('button', { name: 'Malč' }).click();
+        await expect(pickerContent).toHaveAttribute(
+            'data-active-items-picker',
+            'Malč',
+        );
+        expect(await headerMedallions()).toBe(1);
+        await page.getByRole('button', { name: 'Natrag' }).click();
+        await expect(pickerContent).toHaveAttribute(
+            'data-active-items-picker',
+            'Dekoracija',
+        );
+        expect(await headerMedallions()).toBe(1);
+    }
+});
+
+test('a picker hidden for a drag fades and rises back, while opening does not rise', async ({
+    mount,
+    page,
+}) => {
+    await mount(<ItemsHudDragStateStory />);
+    const motion = await recordPickerMotion(page);
+
+    await page.getByRole('button', { name: 'Dekoracija' }).click();
+    const pickerContent = page.locator('[data-items-picker-content="true"]');
+    await settleMotion(pickerContent);
+    const opening = (await motion.read()).filter((entry) =>
+        entry.endsWith('|card'),
+    );
+    expect(opening).toEqual(expect.arrayContaining(['transition:scale|card']));
+    expect(opening).not.toContain('transition:translate|card');
+
+    await page.getByRole('button', { name: 'Malč' }).click();
+    const mulchButton = page.getByRole('button', {
+        name: 'Malč - kora drveta',
+    });
+    await dragLocatorByMouse(page, mulchButton);
+    await expect(pickerContent).toHaveAttribute(
+        'data-items-picker-drag-hidden',
+        'true',
+    );
+    await motion.clear();
+
+    await page.mouse.up();
+    await expect(pickerContent).toHaveAttribute(
+        'data-items-picker-drag-hidden',
+        'false',
+    );
+    await expect
+        .poll(motion.read)
+        .toEqual(
+            expect.arrayContaining([
+                'transition:opacity|card',
+                'transition:translate|card',
+            ]),
+        );
+    await settleMotion(pickerContent);
+    await expect(pickerContent).toHaveCSS('opacity', '1');
+    await expect(pickerContent).toHaveCSS('translate', 'none');
+});
+
+test('the recycle badge shrinks away when the carry ends while the tray is live at once', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize(MOBILE_VIEWPORT);
+    await mount(<ItemsHudTapPlacementStory raceControls />);
+    const pickup = page.getByRole('button', {
+        name: 'Promijeni nošenje bloka',
+    });
+    const tray = page.locator('[data-items-hud]');
+    const badgeLabel = tray.getByText('Recikliranje');
+
+    await pickup.dispatchEvent('click');
+    await expect(badgeLabel).toBeVisible();
+    await settleMotion(tray);
+
+    // The exit lasts 140 ms: read it in the same task as the press.
+    const leaving = await pickup.evaluate(async (button) => {
+        if (!(button instanceof HTMLElement)) throw new Error('Not a button');
+        button.click();
+        await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+        const trayElement = document.querySelector('[data-items-hud]');
+        const label = Array.from(
+            trayElement?.querySelectorAll('span') ?? [],
+        ).find((span) => span.textContent === 'Recikliranje');
+        const overlay = label?.parentElement?.parentElement;
+        return {
+            dropTarget:
+                trayElement?.getAttribute('data-items-hud-drop-target') ?? null,
+            overlayAnimations:
+                overlay
+                    ?.getAnimations()
+                    .flatMap((animation) =>
+                        animation instanceof CSSAnimation
+                            ? [animation.animationName]
+                            : [],
+                    ) ?? null,
+        };
+    });
+    expect(leaving.dropTarget).toBeNull();
+    expect(leaving.overlayAnimations).toEqual([
+        expect.stringContaining('game-pop-out'),
+    ]);
+    await expect(badgeLabel).toHaveCount(0);
 });
 
 test('touch drag cancellation clears HUD item placement', async ({

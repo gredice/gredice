@@ -8,6 +8,7 @@ import {
     InventoryHudStoredPacksStory,
     InventoryHudTriggerlessStory,
 } from './InventoryHudStory';
+import { settleMotion } from './motionTestSupport';
 
 test('a retired pack link opens the backpack with only the ordinary tabs', async ({
     mount,
@@ -121,6 +122,8 @@ test('inventory requests responsive plant thumbnails at their rendered size', as
     await mount(<InventoryHudBackpackOpenStory />);
 
     const plantImage = page.getByRole('img', { name: 'Cherry rajčica' });
+    // Measure the backpack once it has grown in, not mid-pop.
+    await settleMotion(page.getByRole('dialog', { name: 'Inventar' }));
 
     await expect(plantImage).toHaveAttribute(
         'sizes',
@@ -222,6 +225,8 @@ test('backpack explanation opens from the help medallion beside the close one', 
     const help = dialog.getByRole('button', { name: 'O ruksaku' });
     const close = dialog.getByRole('button', { name: 'Zatvori' });
     await expect(help).toHaveAttribute('title', 'O ruksaku');
+    // Measure the medallions once the backpack has grown in, not mid-pop.
+    await settleMotion(dialog);
     const [helpBox, closeBox] = await Promise.all([
         help.boundingBox(),
         close.boundingBox(),

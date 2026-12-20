@@ -119,18 +119,31 @@ export function toolPart(part: unknown) {
     return type.startsWith('tool-') ? part : null;
 }
 
-export function messagePartKey(part: unknown) {
-    if (!isRecord(part)) {
-        return 'part:unknown';
-    }
-
-    const type = typeof part.type === 'string' ? part.type : 'part';
-    const id = typeof part.id === 'string' ? part.id : null;
-    const toolCallId =
-        typeof part.toolCallId === 'string' ? part.toolCallId : null;
-    const text = typeof part.text === 'string' ? part.text.slice(0, 80) : null;
-
-    return `${type}:${id ?? toolCallId ?? text ?? debugJson(part).slice(0, 80)}`;
+/**
+ * React keys for a message's parts. A part with an ID or a tool call keeps
+ * it. Text and other parts without one are keyed by their place among the
+ * parts of their type, so a streamed text part keeps its key, and its
+ * element, while the text grows.
+ */
+export function messagePartKeys(parts: readonly unknown[]) {
+    const ordinals = new Map<string, number>();
+    const seen = new Map<string, number>();
+    return parts.map((part) => {
+        const record = isRecord(part) ? part : null;
+        const type = typeof record?.type === 'string' ? record.type : 'part';
+        const ordinal = ordinals.get(type) ?? 0;
+        ordinals.set(type, ordinal + 1);
+        const id =
+            typeof record?.id === 'string'
+                ? record.id
+                : typeof record?.toolCallId === 'string'
+                  ? record.toolCallId
+                  : null;
+        const key = `${type}:${id ?? `#${ordinal}`}`;
+        const duplicates = seen.get(key) ?? 0;
+        seen.set(key, duplicates + 1);
+        return duplicates === 0 ? key : `${key}:${duplicates}`;
+    });
 }
 
 export function toolName(part: Record<string, unknown>) {

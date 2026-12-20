@@ -1,10 +1,11 @@
 import { AvatarSelectionMenu } from '@gredice/ui/AvatarSelectionMenu';
-import { Edit } from '@gredice/ui/icons';
+import { Check, Edit } from '@gredice/ui/icons';
 import { UserAchievementProgress } from '@gredice/ui/UserAvatar';
-import type { FormEvent } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useUpdateUser } from '../../hooks/useUpdateUser';
 import { GameInput } from '../../shared-ui/game-pieces/GameInput';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import {
@@ -16,6 +17,38 @@ import { ProfileAvatar } from '../../shared-ui/ProfileAvatar';
 export function UserProfileCard() {
     const currentUser = useCurrentUser();
     const updateUser = useUpdateUser();
+    // The name in the field, once edited. The notice shows only while the
+    // field still holds the name the latest save confirmed, so it never
+    // speaks for an edit not yet sent.
+    const [draftName, setDraftName] = useState<string | null>(null);
+    const [noticeName, setNoticeName] = useState<string | null>(null);
+    // The name the server holds, as far as this card knows: the last name
+    // a save here confirmed, kept apart from the notice. Until then, the
+    // loaded profile. The loaded profile lags a save until its read
+    // refreshes, so an avatar save checks the field against this.
+    const [confirmedName, setConfirmedName] = useState<string | null>(null);
+    const latestSave = useRef(0);
+    const persistedName = currentUser.data?.displayName ?? '';
+    const currentName = (draftName ?? persistedName).trim();
+    const serverName = confirmedName ?? persistedName.trim();
+    const saved = noticeName !== null && noticeName === currentName;
+
+    async function save(
+        changes: Parameters<typeof updateUser.mutateAsync>[0],
+        noticeFor: string | null,
+    ) {
+        const saveId = ++latestSave.current;
+        setNoticeName(null);
+        try {
+            await updateUser.mutateAsync(changes);
+        } catch {
+            // The mutation reports the failure; no success to show.
+            return;
+        }
+        const sentName = changes.displayName?.trim();
+        if (sentName !== undefined) setConfirmedName(sentName);
+        if (saveId === latestSave.current) setNoticeName(noticeFor);
+    }
 
     const memberFormatter = new Intl.DateTimeFormat('hr-HR', {
         month: 'long',
@@ -34,11 +67,16 @@ export function UserProfileCard() {
             return;
         }
 
-        await updateUser.mutateAsync({ displayName });
+        await save({ displayName }, displayName.trim());
     };
 
     const handleAvatarChange = async (avatarUrl: string | null) => {
-        await updateUser.mutateAsync({ avatarUrl });
+        // Only the avatar is sent: the whole profile is saved only when the
+        // name in the field is the one the server holds.
+        await save(
+            { avatarUrl },
+            currentName === serverName ? currentName : null,
+        );
     };
 
     return (
@@ -71,6 +109,7 @@ export function UserProfileCard() {
                     <GameInput
                         className="flex-1"
                         name="displayName"
+                        onChange={(event) => setDraftName(event.target.value)}
                         label="Prikazano ime"
                         description="Ovo ime će biti prikazano u vašem profilu i na svim vašim objavama."
                         defaultValue={currentUser.data?.displayName}
@@ -97,6 +136,15 @@ export function UserProfileCard() {
                         Spremi
                     </GameCandyButton>
                 </div>
+                {saved ? (
+                    <GameNotice
+                        icon={<Check aria-hidden />}
+                        role="status"
+                        tone="grass"
+                    >
+                        Profil je spremljen.
+                    </GameNotice>
+                ) : null}
             </form>
         </GameSettingsCard>
     );

@@ -135,11 +135,15 @@ export function SurveyQuestionnaire({
                             return openingQuestionIds.has(question.id) ? (
                                 field
                             ) : (
+                                // Its row also opens from nothing, so the
+                                // questions below ease down to make room.
                                 <div
-                                    className="transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none"
+                                    className="grid grid-cols-[minmax(0,1fr)] grid-rows-[1fr] transition-[grid-template-rows,opacity,translate] duration-200 ease-out starting:grid-rows-[0fr] starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none"
                                     key={question.id}
                                 >
-                                    {field}
+                                    <div className="min-h-0 overflow-clip [overflow-clip-margin:0.5rem]">
+                                        {field}
+                                    </div>
                                 </div>
                             );
                         })}

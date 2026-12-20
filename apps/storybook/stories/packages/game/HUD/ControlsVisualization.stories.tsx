@@ -9,30 +9,6 @@ import {
     WireframeCube,
 } from '@packages/game/hud/controls-tooltip';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useEffect, useState } from 'react';
-
-const TWO_PI = Math.PI * 2;
-
-function AnimatedVisualization({
-    deviceType,
-    mode = 'edit',
-}: {
-    deviceType: 'desktop' | 'tablet' | 'mobile';
-    mode?: 'edit' | 'view';
-}) {
-    const [phase, setPhase] = useState(0.75);
-    useEffect(() => {
-        const id = setInterval(() => setPhase((p) => (p + 0.12) % TWO_PI), 50);
-        return () => clearInterval(id);
-    }, []);
-    return (
-        <ControlsVisualization
-            deviceType={deviceType}
-            mode={mode}
-            phase={phase}
-        />
-    );
-}
 
 const meta = {
     title: 'packages/game/HUD/ControlsVisualization',
@@ -40,13 +16,12 @@ const meta = {
     tags: ['autodocs'],
     args: {
         deviceType: 'desktop',
-        phase: 0.75,
     },
     parameters: {
         docs: {
             description: {
                 component:
-                    'Animated visual guide that shows players how to pan, zoom, and rotate the garden — adapts between desktop (mouse/keyboard) and touch layouts.',
+                    'Animated visual guide that shows players how to pan, zoom, and rotate the garden — adapts between desktop (mouse/keyboard) and touch layouts. The demonstration is a CSS animation: it plays three rounds and rests, and stays still under reduced motion.',
             },
         },
     },
@@ -64,12 +39,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Desktop: Story = {
     name: 'Showcase — Desktop',
-    render: () => <AnimatedVisualization deviceType="desktop" />,
+    render: () => <ControlsVisualization deviceType="desktop" />,
 };
 
 export const Mobile: Story = {
     name: 'Showcase — Mobile',
-    render: () => <AnimatedVisualization deviceType="mobile" />,
+    render: () => <ControlsVisualization deviceType="mobile" />,
 };
 
 export const ShortViewport: Story = {
@@ -77,7 +52,7 @@ export const ShortViewport: Story = {
         <div className="w-72 [--available-height:16rem]">
             <ControlsVisualization
                 deviceType="mobile"
-                phase={0.75}
+                playing={false}
                 heading={<h2 className="pb-2 font-semibold">Kontrole</h2>}
             />
         </div>
@@ -86,12 +61,12 @@ export const ShortViewport: Story = {
 
 export const ViewOnlyDesktop: Story = {
     name: 'View only — Desktop',
-    render: () => <AnimatedVisualization deviceType="desktop" mode="view" />,
+    render: () => <ControlsVisualization deviceType="desktop" mode="view" />,
 };
 
 export const ViewOnlyMobile: Story = {
     name: 'View only — Mobile',
-    render: () => <AnimatedVisualization deviceType="mobile" mode="view" />,
+    render: () => <ControlsVisualization deviceType="mobile" mode="view" />,
 };
 
 export const MoveDesktop: Story = {

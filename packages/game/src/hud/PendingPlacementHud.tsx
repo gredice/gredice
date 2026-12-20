@@ -8,6 +8,7 @@ import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import {
+    type ReactNode,
     useCallback,
     useEffect,
     useId,
@@ -38,6 +39,8 @@ import {
     gameMotionIndex,
     gamePopClassName,
     gameRiseClassName,
+    gameRiseOutClassName,
+    useGamePresence,
 } from '../shared-ui/game-motion';
 import { GameNotice } from '../shared-ui/game-pieces/GameNotice';
 import {
@@ -69,6 +72,46 @@ import { pendingHudPlacementCopy } from './pendingHudPlacementCopy';
  * the controls pops in after them.
  */
 const cardEntranceClassName = gameRiseClassName;
+
+/**
+ * The frame of the bars. When tap placement ends (Postavi, Odustani,
+ * Escape) the bars keep what they showed, sink and fade where they stood,
+ * inert and out of the layout, over the tray that is back and working at
+ * once. `data-pending-placement-hud="leaving"` tells the tray to pop its
+ * sockets in once the bars are gone (`ItemsHud.module.css`).
+ */
+function PendingPlacementBarsFrame({ bars }: { bars: ReactNode }) {
+    const visible = bars !== null;
+    // The bars as last shown, for their exit; a new render replaces them.
+    const [shownBars, setShownBars] = useState(bars);
+    if (visible && shownBars !== bars) {
+        setShownBars(bars);
+    }
+    const { exiting, present } = useGamePresence(visible);
+    if (!present) {
+        return null;
+    }
+
+    return (
+        <div
+            aria-hidden={exiting ? true : undefined}
+            className={cx(
+                'pointer-events-auto mb-3 flex min-w-0 max-w-[26rem] flex-col gap-2 md:mb-4 md:w-[26rem] xl:mb-5',
+                exiting
+                    ? cx(
+                          gameRiseOutClassName,
+                          'absolute inset-x-3 bottom-0 mx-auto',
+                      )
+                    : 'mx-3 flex-1 md:mx-auto md:flex-none',
+            )}
+            data-items-hud-surface="true"
+            data-pending-placement-hud={exiting ? 'leaving' : 'true'}
+            inert={exiting ? true : undefined}
+        >
+            {exiting ? shownBars : bars}
+        </div>
+    );
+}
 
 /**
  * The bars of tap-then-confirm placement on phones ("Dodirni pa potvrdi"),
@@ -323,7 +366,12 @@ export function PendingPlacementHud() {
     );
 
     if (!placement || !entityPlacement) {
-        return <>{noticeStack}</>;
+        return (
+            <>
+                {noticeStack}
+                <PendingPlacementBarsFrame bars={null} />
+            </>
+        );
     }
 
     const { block } = entityPlacement;
@@ -392,217 +440,223 @@ export function PendingPlacementHud() {
         void purchasePlacement(scope, command, target, current.id);
     };
 
-    return (
+    const bars = (
         <>
-            {noticeStack}
+            <GamePresence motion="rise" visible={detailsOpen}>
+                <section
+                    aria-label={label}
+                    className={cx(
+                        gameCardClassName,
+                        'flex min-w-0 items-start gap-3 p-3',
+                    )}
+                    data-pending-placement-details
+                    id={detailsId}
+                >
+                    <BlockImage
+                        alt=""
+                        blockName={placement.blockName}
+                        className="size-16 shrink-0 rounded-lg border"
+                        draggable={false}
+                        height={64}
+                        width={64}
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-sm leading-5">
+                        <p className="m-0 font-bold">{label}</p>
+                        <p className="m-0">
+                            {block.information.shortDescription}
+                        </p>
+                        <Link
+                            className="inline-flex min-h-11 items-center gap-1.5 font-bold text-primary underline-offset-2 hover:underline"
+                            href={KnownPages.GrediceBlock(label)}
+                            target="_blank"
+                        >
+                            <GameInformationIcon
+                                aria-hidden
+                                className="size-5 shrink-0"
+                            />
+                            {pendingHudPlacementCopy.moreInformation}
+                        </Link>
+                    </div>
+                </section>
+            </GamePresence>
             <div
-                className="pointer-events-auto mx-3 mb-3 flex min-w-0 max-w-[26rem] flex-1 flex-col gap-2 md:mx-auto md:mb-4 md:w-[26rem] md:flex-none xl:mb-5"
-                data-items-hud-surface="true"
-                data-pending-placement-hud
+                className={cx(
+                    gameCardClassName,
+                    cardEntranceClassName,
+                    'flex min-h-11 items-center gap-2.5 px-3 py-2 text-sm font-bold leading-5',
+                )}
+                data-pending-placement-hint={showBlocked ? 'blocked' : 'ready'}
+                style={gameMotionIndex(1)}
             >
-                <GamePresence motion="rise" visible={detailsOpen}>
-                    <section
-                        aria-label={label}
-                        className={cx(
-                            gameCardClassName,
-                            'flex min-w-0 items-start gap-3 p-3',
-                        )}
-                        data-pending-placement-details
-                        id={detailsId}
+                <GameBump
+                    className="shrink-0"
+                    detail="shake"
+                    trigger={blockedCount}
+                    when="increase"
+                >
+                    <GameMedallion
+                        className={gamePopClassName}
+                        size="sm"
+                        style={gameMotionIndex(2)}
+                        tone={showBlocked ? 'ripe' : 'carrot'}
                     >
                         <BlockImage
                             alt=""
                             blockName={placement.blockName}
-                            className="size-16 shrink-0 rounded-lg border"
                             draggable={false}
-                            height={64}
-                            width={64}
+                            height={32}
+                            width={32}
                         />
-                        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 text-sm leading-5">
-                            <p className="m-0 font-bold">{label}</p>
-                            <p className="m-0">
-                                {block.information.shortDescription}
-                            </p>
-                            <Link
-                                className="inline-flex min-h-11 items-center gap-1.5 font-bold text-primary underline-offset-2 hover:underline"
-                                href={KnownPages.GrediceBlock(label)}
-                                target="_blank"
-                            >
-                                <GameInformationIcon
-                                    aria-hidden
-                                    className="size-5 shrink-0"
-                                />
-                                {pendingHudPlacementCopy.moreInformation}
-                            </Link>
-                        </div>
-                    </section>
-                </GamePresence>
-                <div
-                    className={cx(
-                        gameCardClassName,
-                        cardEntranceClassName,
-                        'flex min-h-11 items-center gap-2.5 px-3 py-2 text-sm font-bold leading-5',
-                    )}
-                    data-pending-placement-hint={
-                        showBlocked ? 'blocked' : 'ready'
-                    }
-                    style={gameMotionIndex(1)}
+                    </GameMedallion>
+                </GameBump>
+                <p
+                    aria-atomic="true"
+                    aria-live="polite"
+                    className="m-0 min-w-0 flex-1"
                 >
-                    <GameBump
-                        className="shrink-0"
-                        detail="shake"
-                        trigger={blockedCount}
-                        when="increase"
-                    >
-                        <GameMedallion
-                            size="sm"
-                            tone={showBlocked ? 'ripe' : 'carrot'}
-                        >
-                            <BlockImage
-                                alt=""
-                                blockName={placement.blockName}
-                                draggable={false}
-                                height={32}
-                                width={32}
-                            />
-                        </GameMedallion>
-                    </GameBump>
-                    <p
-                        aria-atomic="true"
-                        aria-live="polite"
-                        className="m-0 min-w-0 flex-1"
-                    >
-                        {/* A new hint fades in over the old one. */}
-                        <span
-                            className={gameFadeInClassName}
-                            key={
-                                placement.confirming
-                                    ? pendingHudPlacementCopy.confirming
-                                    : hint
-                            }
-                        >
-                            {placement.confirming
+                    {/* A new hint fades in over the old one. */}
+                    <span
+                        className={gameFadeInClassName}
+                        key={
+                            placement.confirming
                                 ? pendingHudPlacementCopy.confirming
-                                : hint}
-                        </span>
-                    </p>
-                    {/* p-1 keeps a 44 px target around the 36 px medallion. */}
-                    <GameMedallionButton
-                        active={detailsOpen}
-                        aria-controls={detailsOpen ? detailsId : undefined}
-                        aria-expanded={detailsOpen}
-                        className="-m-1 p-1"
-                        data-pending-placement-action="details"
-                        icon={<GameInformationIcon aria-hidden />}
-                        label={pendingHudPlacementCopy.details}
-                        onClick={() =>
-                            setDetailsPlacementId(
-                                detailsOpen ? undefined : placement.id,
-                            )
+                                : hint
                         }
-                        size="sm"
-                        tone="water"
-                    />
-                </div>
-                {rejectedPlacementId === placement.id && (
-                    <GameNotice role="alert" tone="ripe">
-                        {pendingHudPlacementCopy.purchaseFailed}
-                    </GameNotice>
-                )}
-                <fieldset
-                    aria-label={pendingHudPlacementCopy.region}
-                    disabled={placement.confirming}
-                    className={cx(
-                        gameCardClassName,
-                        cardEntranceClassName,
-                        'm-0 flex min-w-0 items-center gap-2 p-2',
-                    )}
-                    style={gameMotionIndex(0)}
-                >
-                    <GameMedallionButton
-                        data-pending-placement-action="cancel"
-                        icon={
-                            <Image
-                                alt=""
-                                className={gamePopClassName}
-                                draggable={false}
-                                height={40}
-                                src={blockOptionsArtSrc.cancel}
-                                style={gameMotionIndex(1)}
-                                unoptimized
-                                width={40}
-                            />
-                        }
-                        label={pendingHudPlacementCopy.cancel}
-                        onClick={cancel}
-                    />
-                    <GameMedallionButton
-                        data-pending-placement-action="rotate-left"
-                        disabled={!rotatable}
-                        icon={
-                            <RotateArrowIcon
-                                className={gamePopClassName}
-                                direction="left"
-                                spins={rotations.left}
-                                style={gameMotionIndex(2)}
-                            />
-                        }
-                        label={pendingHudPlacementCopy.rotateLeft}
-                        onClick={() => {
-                            pendingStore.getState().rotate('left');
-                            setRotations((current) => ({
-                                ...current,
-                                left: current.left + 1,
-                            }));
-                        }}
-                        tone="water"
-                    />
-                    <GameMedallionButton
-                        data-pending-placement-action="rotate-right"
-                        disabled={!rotatable}
-                        icon={
-                            <RotateArrowIcon
-                                className={gamePopClassName}
-                                direction="right"
-                                spins={rotations.right}
-                                style={gameMotionIndex(3)}
-                            />
-                        }
-                        label={pendingHudPlacementCopy.rotateRight}
-                        onClick={() => {
-                            pendingStore.getState().rotate('right');
-                            setRotations((current) => ({
-                                ...current,
-                                right: current.right + 1,
-                            }));
-                        }}
-                        tone="water"
-                    />
-                    <GameCandyButton
-                        className="min-w-0 flex-1"
-                        data-pending-placement-action="confirm"
-                        data-pending-placement-rotation={getPendingHudPlacementSavedRotation(
-                            placement.rotation,
-                        )}
-                        disabled={!canSubmit}
-                        endDecorator={
-                            <span
-                                className={cx(
-                                    gameChipClassName,
-                                    'inline-flex items-center gap-0.5 px-1.5 py-px text-xs leading-4',
-                                )}
-                            >
-                                <SunflowerText>{priceText}</SunflowerText>
-                            </span>
-                        }
-                        onClick={confirm}
-                        tone="grass"
                     >
-                        <span>{pendingHudPlacementCopy.confirm}</span>
-                        <span aria-hidden="true">·</span>
-                    </GameCandyButton>
-                </fieldset>
+                        {placement.confirming
+                            ? pendingHudPlacementCopy.confirming
+                            : hint}
+                    </span>
+                </p>
+                {/* p-1 keeps a 44 px target around the 36 px medallion. */}
+                <GameMedallionButton
+                    active={detailsOpen}
+                    aria-controls={detailsOpen ? detailsId : undefined}
+                    aria-expanded={detailsOpen}
+                    className="-m-1 p-1"
+                    data-pending-placement-action="details"
+                    icon={
+                        <GameInformationIcon
+                            aria-hidden
+                            className={gamePopClassName}
+                            style={gameMotionIndex(3)}
+                        />
+                    }
+                    label={pendingHudPlacementCopy.details}
+                    onClick={() =>
+                        setDetailsPlacementId(
+                            detailsOpen ? undefined : placement.id,
+                        )
+                    }
+                    size="sm"
+                    tone="water"
+                />
             </div>
+            {rejectedPlacementId === placement.id && (
+                <GameNotice role="alert" tone="ripe">
+                    {pendingHudPlacementCopy.purchaseFailed}
+                </GameNotice>
+            )}
+            <fieldset
+                aria-label={pendingHudPlacementCopy.region}
+                disabled={placement.confirming}
+                className={cx(
+                    gameCardClassName,
+                    cardEntranceClassName,
+                    'm-0 flex min-w-0 items-center gap-2 p-2',
+                )}
+                style={gameMotionIndex(0)}
+            >
+                <GameMedallionButton
+                    data-pending-placement-action="cancel"
+                    icon={
+                        <Image
+                            alt=""
+                            className={gamePopClassName}
+                            draggable={false}
+                            height={40}
+                            src={blockOptionsArtSrc.cancel}
+                            style={gameMotionIndex(1)}
+                            unoptimized
+                            width={40}
+                        />
+                    }
+                    label={pendingHudPlacementCopy.cancel}
+                    onClick={cancel}
+                />
+                <GameMedallionButton
+                    data-pending-placement-action="rotate-left"
+                    disabled={!rotatable}
+                    icon={
+                        <RotateArrowIcon
+                            className={gamePopClassName}
+                            direction="left"
+                            spins={rotations.left}
+                            style={gameMotionIndex(2)}
+                        />
+                    }
+                    label={pendingHudPlacementCopy.rotateLeft}
+                    onClick={() => {
+                        pendingStore.getState().rotate('left');
+                        setRotations((current) => ({
+                            ...current,
+                            left: current.left + 1,
+                        }));
+                    }}
+                    tone="water"
+                />
+                <GameMedallionButton
+                    data-pending-placement-action="rotate-right"
+                    disabled={!rotatable}
+                    icon={
+                        <RotateArrowIcon
+                            className={gamePopClassName}
+                            direction="right"
+                            spins={rotations.right}
+                            style={gameMotionIndex(3)}
+                        />
+                    }
+                    label={pendingHudPlacementCopy.rotateRight}
+                    onClick={() => {
+                        pendingStore.getState().rotate('right');
+                        setRotations((current) => ({
+                            ...current,
+                            right: current.right + 1,
+                        }));
+                    }}
+                    tone="water"
+                />
+                <GameCandyButton
+                    className="min-w-0 flex-1"
+                    data-pending-placement-action="confirm"
+                    data-pending-placement-rotation={getPendingHudPlacementSavedRotation(
+                        placement.rotation,
+                    )}
+                    disabled={!canSubmit}
+                    endDecorator={
+                        <span
+                            className={cx(
+                                gameChipClassName,
+                                'inline-flex items-center gap-0.5 px-1.5 py-px text-xs leading-4',
+                            )}
+                        >
+                            <SunflowerText>{priceText}</SunflowerText>
+                        </span>
+                    }
+                    onClick={confirm}
+                    tone="grass"
+                >
+                    <span>{pendingHudPlacementCopy.confirm}</span>
+                    <span aria-hidden="true">·</span>
+                </GameCandyButton>
+            </fieldset>
+        </>
+    );
+
+    return (
+        <>
+            {noticeStack}
+            <PendingPlacementBarsFrame bars={bars} />
         </>
     );
 }

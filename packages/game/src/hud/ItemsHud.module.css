@@ -174,6 +174,63 @@
     pointer-events: none;
 }
 
+/*
+ * The item details card's tail, like the flyout's. The positioner places it
+ * along the edge at the socket (Popper `arrow`); its side says which edge,
+ * and the card can open on any side when the others have no room.
+ */
+.detailsTail {
+    width: 20px;
+    height: 20px;
+    border-right: 4px solid hsl(var(--tertiary));
+    border-bottom: 4px solid hsl(var(--tertiary));
+    background-color: hsl(var(--background));
+    background-clip: padding-box;
+    pointer-events: none;
+}
+
+/*
+ * The positioner measures along the edge from the card's outer corner; the
+ * tail sits inside the 3 px rim, so it moves back by that much.
+ */
+.detailsTail:is([data-side="top"], [data-side="bottom"]) {
+    margin-left: -3px;
+}
+
+.detailsTail:is([data-side="left"], [data-side="right"]) {
+    margin-top: -3px;
+}
+
+.detailsTail[data-side="top"] {
+    bottom: -13px;
+    transform: rotate(45deg);
+}
+
+.detailsTail[data-side="bottom"] {
+    top: -13px;
+    transform: rotate(225deg);
+}
+
+.detailsTail[data-side="left"] {
+    right: -13px;
+    transform: rotate(-45deg);
+}
+
+.detailsTail[data-side="right"] {
+    left: -13px;
+    transform: rotate(135deg);
+}
+
+/*
+ * The open category's name. A chip, group socket or Natrag swaps it: keyed
+ * by the name, the new one fades in where the old one stood. A plain fade,
+ * so it stays under reduced motion.
+ */
+.pickerLabel {
+    animation: items-label-in var(--motion-duration-press, 120ms) ease-out
+        backwards;
+}
+
 /* The grab handle of the bottom sheet. Swipe it down to close the sheet. */
 .sheetHandle {
     touch-action: none;
@@ -240,20 +297,22 @@
 }
 
 /*
- * The items of an opening category pop in one after another, the first
- * eight 45 ms apart and the rest with the eighth. Only items that mount
- * play: a sub-category brings its own in, scrolling never does. An item
- * that still waits its turn takes no pointer input, so its price button
- * cannot be pressed before it shows (`items-socket-wait`, held through the
- * delay by its backwards fill).
+ * The items of an opening category pop in as a quick ripple: a third of
+ * the HUD's stagger apart, the first eight in turn and the rest with the
+ * ninth, so the grid fills by about 300 ms and settles by 420 ms however
+ * many rows it has. Only items that mount play: a sub-category brings its
+ * own in, scrolling never does. An item that still waits its turn takes
+ * no pointer input, so its price button cannot be pressed before it shows
+ * (`items-socket-wait`, held through the delay by its backwards fill).
  */
 [data-items-picker-scroll] > * :is(.itemSocket, .priceChip, .itemName) {
     animation:
         items-socket-pop 300ms ease-out backwards,
         items-socket-wait 1ms backwards;
     animation-delay: calc(
-        var(--items-pop-index, 7) *
-        var(--motion-stagger, 45ms)
+        var(--items-pop-index, 8) *
+        var(--motion-stagger, 45ms) /
+        3
     );
 }
 
@@ -299,6 +358,131 @@
     --items-pop-index: 6;
 }
 
+[data-items-picker-scroll]
+    > :nth-child(8)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 7;
+}
+
+/*
+ * An item dragged out of the open category hides the card at once
+ * (`hidden`), so the garden under it takes the pointer. When the drag ends
+ * the card comes back: it fades in and rises 6 px from where it stands.
+ * Only that return plays it. On opening, Base UI holds
+ * `data-starting-style` and the card grows from its socket instead. The
+ * flyout keeps the game card's own scale and opacity, and adds `translate`;
+ * the sheet's transition already has it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    [data-items-picker-content][data-side]:not(
+        [data-starting-style],
+        [data-ending-style]
+    ):has(> .flyoutTail) {
+        transition:
+            scale var(--motion-duration-pop, 320ms)
+            var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+            opacity var(--motion-duration-exit, 140ms) ease-out,
+            translate var(--motion-duration-exit, 140ms)
+            var(--motion-ease-out, ease-out);
+    }
+
+    @starting-style {
+        [data-items-picker-content][data-side]:not([data-starting-style]):has(
+                > :is(.flyoutTail, .sheetHandle)
+            ) {
+            opacity: 0;
+            translate: 0 6px;
+        }
+    }
+}
+
+/*
+ * Switching category on wide screens: the card being replaced fades out
+ * where it is, in half the ordinary exit, instead of shrinking back to its
+ * socket over the one growing out of the next socket.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    :global(body):has([data-items-picker-content][data-open] > .flyoutTail)
+        [data-items-picker-content][data-side][data-ending-style]:has(
+            > .flyoutTail
+        ) {
+        scale: none;
+        transition: opacity calc(var(--motion-duration-exit, 140ms) / 2)
+            var(--motion-ease-in, ease-in);
+    }
+}
+
+/*
+ * Back from tap placement. The placement bars sink away over the tray
+ * (`data-pending-placement-hud="leaving"`, PendingPlacementHud), and the
+ * tray shows and works at once. Its card stays where it is, since the
+ * sheet and the HUD's obstacles measure it. Once the bars are gone its
+ * sockets pop in, in the grid's quick ripple. It is a transition from a
+ * starting style, and it plays only on this return, never when the tray
+ * first mounts (the HUD region rises it in then). The socket's own
+ * transition below lists the same properties, so the pop plays to the end
+ * after the bars unmount and this rule stops matching.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    [data-pending-placement-hud="leaving"] ~ [data-items-hud] .slotSocket {
+        transition:
+            scale var(--motion-duration-pop, 320ms)
+            var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+            rotate var(--motion-duration-pop, 320ms)
+            var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+            opacity var(--motion-duration-press, 120ms) ease-out,
+            transform 160ms ease-out,
+            box-shadow 160ms ease-out;
+        /*
+         * The ripple keeps its step after the HUD's reveal, which sets the
+         * region's `--motion-stagger` to 0 so late pieces pop at once: it
+         * reads `--motion-stagger-step`, which always holds the step.
+         */
+        transition-delay: calc(
+            var(--motion-duration-exit, 140ms) +
+            var(--items-tray-index, 0) *
+            var(--motion-stagger-step, 45ms) /
+            3
+        );
+    }
+
+    @starting-style {
+        [data-pending-placement-hud="leaving"] ~ [data-items-hud] .slotSocket {
+            opacity: 0;
+            rotate: -14deg;
+            scale: 0.3;
+        }
+    }
+}
+
+.slot:nth-child(2) .slotSocket {
+    --items-tray-index: 1;
+}
+
+.slot:nth-child(3) .slotSocket {
+    --items-tray-index: 2;
+}
+
+.slot:nth-child(4) .slotSocket {
+    --items-tray-index: 3;
+}
+
+.slot:nth-child(5) .slotSocket {
+    --items-tray-index: 4;
+}
+
+.slot:nth-child(6) .slotSocket {
+    --items-tray-index: 5;
+}
+
+.slot:nth-child(7) .slotSocket {
+    --items-tray-index: 6;
+}
+
+.slot:nth-child(8) .slotSocket {
+    --items-tray-index: 7;
+}
+
 /* The slot row behind the drop badge dims and comes back softly. */
 [data-items-hud] > div:has(> .slot) {
     transition: opacity 150ms ease-out;
@@ -309,11 +493,17 @@
         transition: transform 160ms var(--motion-ease-out, ease-out);
     }
 
+    /*
+     * Rotate and opacity are listed for the return from tap placement
+     * (above): a socket's pop keeps running when that rule stops matching.
+     */
     .slotSocket {
         transition:
             scale 160ms var(--motion-ease-out, ease-out),
             transform 160ms ease-out,
-            box-shadow 160ms ease-out;
+            box-shadow 160ms ease-out,
+            rotate 160ms var(--motion-ease-out, ease-out),
+            opacity var(--motion-duration-press, 120ms) ease-out;
     }
 
     .slotTab,
@@ -407,6 +597,12 @@
 
     [data-items-hud] > div:has(> .slot) {
         transition: none;
+    }
+}
+
+@keyframes items-label-in {
+    from {
+        opacity: 0;
     }
 }
 

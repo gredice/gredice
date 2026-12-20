@@ -2,6 +2,7 @@ import type {
     FavoriteEntityType,
     FavoriteItem,
     PlantData,
+    PlantSortData,
     SetFavoriteInput,
 } from '@gredice/client';
 import { expect, test } from '@playwright/experimental-ct-react';
@@ -1503,6 +1504,188 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         ).toHaveAttribute('aria-selected', 'true');
     });
 
+    test('fields waiting for their row after planting mode take no press', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <RaisedBedCloseupHudStory
+                scenario={{
+                    fields: Array.from({ length: 18 }, (_, positionIndex) => ({
+                        positionIndex,
+                        plantSortId: testSorts.tomato.id,
+                        plantStatus: 'sprouted',
+                        plantSowDate: daysAgoIso(40),
+                    })),
+                }}
+            />,
+        );
+        const planted = page.locator('[data-field-appearance="planted"]');
+        await expect(planted).toHaveCount(18);
+        await settleMotion(page.locator('[data-raised-bed-field-grid]'));
+
+        // Into planting mode and straight back: the tending fields return
+        // row by row, and a row still waiting must not be pressable.
+        const waiting = await page.evaluate(async () => {
+            const toggle = (label: string) => {
+                const button = document.querySelector(
+                    `button[aria-label="${label}"], button[title="${label}"]`,
+                );
+                if (!(button instanceof HTMLElement)) {
+                    throw new Error(`Missing ${label}`);
+                }
+                button.click();
+            };
+            toggle('Dodaj biljku u polje');
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            toggle('Završi dodavanje biljaka');
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const fields = Array.from(
+                document.querySelectorAll<HTMLElement>(
+                    '[data-field-appearance="planted"]',
+                ),
+            );
+            // A field waits while an entrance above it is still in its delay.
+            const waitingFields = fields.filter((field) => {
+                for (
+                    let element = field.parentElement;
+                    element;
+                    element = element.parentElement
+                ) {
+                    const inDelay = element
+                        .getAnimations()
+                        .some((animation) => {
+                            const delay = Number(
+                                animation.effect?.getTiming().delay ?? 0,
+                            );
+                            return (
+                                delay > 0 &&
+                                Number(animation.currentTime ?? 0) < delay
+                            );
+                        });
+                    if (inDelay) return true;
+                }
+                return false;
+            });
+            return {
+                waiting: waitingFields.length,
+                pressable: waitingFields.filter((field) => {
+                    const box = field.getBoundingClientRect();
+                    return field.contains(
+                        document.elementFromPoint(
+                            box.x + box.width / 2,
+                            box.y + box.height / 2,
+                        ),
+                    );
+                }).length,
+            };
+        });
+        expect(waiting.waiting).toBeGreaterThan(0);
+        expect(waiting.pressable).toBe(0);
+        await settleMotion(page.locator('[data-raised-bed-field-grid]'));
+        await expect(planted.last()).toHaveCSS('visibility', 'visible');
+    });
+
+    test('neighbour marks fade out together when their layer is turned off', async ({
+        mount,
+        page,
+    }) => {
+        // Tomato and basil, side by side, are good neighbours.
+        const companionSort = (
+            sort: PlantSortData,
+            neighbour: PlantData,
+        ): PlantSortData => ({
+            ...sort,
+            information: {
+                ...sort.information,
+                plant: {
+                    ...sort.information.plant,
+                    relationships: {
+                        antagonists: [],
+                        companions: [
+                            {
+                                id: neighbour.id,
+                                slug: neighbour.slug,
+                                name: neighbour.information.name,
+                                relationship: 'companion',
+                            },
+                        ],
+                    },
+                },
+            },
+        });
+        await mount(
+            <RaisedBedCloseupHudStory
+                scenario={{
+                    fields: [
+                        {
+                            positionIndex: 0,
+                            plantSortId: testSorts.tomato.id,
+                            plantStatus: 'sprouted',
+                            plantSowDate: daysAgoIso(40),
+                        },
+                        {
+                            positionIndex: 1,
+                            plantSortId: testSorts.basil.id,
+                            plantStatus: 'sprouted',
+                            plantSowDate: daysAgoIso(40),
+                        },
+                    ],
+                    sorts: [
+                        companionSort(
+                            testSorts.tomato,
+                            testSorts.basil.information.plant,
+                        ),
+                        companionSort(
+                            testSorts.basil,
+                            testSorts.tomato.information.plant,
+                        ),
+                    ],
+                }}
+            />,
+        );
+        const marks = page.locator('[data-relationship-status]');
+        await expect(marks.first()).toBeVisible();
+
+        const leaving = page.evaluate(
+            () =>
+                new Promise<boolean>((resolve) => {
+                    const observer = new MutationObserver(() => {
+                        const left = document.querySelectorAll(
+                            '[data-relationship-status]',
+                        );
+                        if (left.length === 0) {
+                            observer.disconnect();
+                            resolve(false);
+                            return;
+                        }
+                        const fading = Array.from(left).every(
+                            (mark) =>
+                                mark.getAttribute('data-motion-state') ===
+                                    'exiting' &&
+                                getComputedStyle(mark).animationName.includes(
+                                    'game-fade-out',
+                                ),
+                        );
+                        if (fading) {
+                            observer.disconnect();
+                            resolve(true);
+                        }
+                    });
+                    observer.observe(document.body, {
+                        attributes: true,
+                        childList: true,
+                        subtree: true,
+                    });
+                }),
+        );
+        await page
+            .getByRole('button', { name: 'Sakrij dobre i loše susjede' })
+            .click();
+        expect(await leaving).toBe(true);
+        await expect(marks).toHaveCount(0);
+    });
+
     test('opens the bed diary from a link with a normalized bed name', async ({
         mount,
         page,
@@ -1999,6 +2182,45 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         );
     });
 
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+        test(`a field's tone ${reducedMotion === 'reduce' ? 'switches at once' : 'cross-fades'} when its state changes while watched (${reducedMotion})`, async ({
+            mount,
+            page,
+        }) => {
+            await page.emulateMedia({ reducedMotion });
+            await mount(
+                <RaisedBedFieldHudStory
+                    scenario={plantedGrowingScenario()}
+                    positionIndex={0}
+                />,
+            );
+            const tile = page.locator('[data-field-appearance]').first();
+            await expect(tile).toHaveAttribute(
+                'data-field-appearance',
+                'planted',
+            );
+            await expect(tile).toHaveAttribute('data-tone', 'grass');
+            await settleMotion(tile);
+
+            // The field ripens: the face is a gradient, yet its colours blend.
+            const transitions = await tile.evaluate((element) => {
+                element.setAttribute('data-field-appearance', 'ready');
+                element.setAttribute('data-tone', 'sunflower');
+                return element
+                    .getAnimations()
+                    .filter((animation) => animation instanceof CSSTransition)
+                    .map((transition) => transition.transitionProperty)
+                    .filter((property) => property.startsWith('--field-tone'))
+                    .sort();
+            });
+            expect(transitions).toEqual(
+                reducedMotion === 'reduce' ? [] : ['--field-tone-tint'],
+            );
+            await settleMotion(tile);
+            await expect(tile).toHaveCSS('--field-tone-tint', /\S/);
+        });
+    }
+
     test('status popover allows reverting ready state back to sprouted', async ({
         mount,
         page,
@@ -2316,6 +2538,43 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         await expect(dialog.getByRole('tab', { name: /Radnje/ })).toBeVisible();
     });
 
+    test('recommendation list closed in the frame it opened leaves the DOM', async ({
+        mount,
+        page,
+    }) => {
+        await mount(
+            <RaisedBedFieldHudStory
+                scenario={plantedGrowingWithRecommendedOperationsScenario()}
+                positionIndex={0}
+            />,
+        );
+
+        await page.getByRole('button').first().click();
+        const operationsSection = page
+            .getByRole('dialog')
+            .locator('[data-recommendation-section="operations"]');
+        const operationsHeader = operationsSection.getByRole('button', {
+            name: /Radnje/,
+        });
+        await expect(operationsHeader).toBeVisible();
+
+        // Open and close before the collapse has moved: no transition runs
+        // back, so none ends, and the content must not stay behind.
+        await operationsHeader.evaluate(async (button) => {
+            if (!(button instanceof HTMLElement)) return;
+            button.click();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            button.click();
+        });
+        await expect(operationsHeader).toHaveAttribute(
+            'aria-expanded',
+            'false',
+        );
+        await expect(
+            operationsSection.locator('[data-recommendation-section-content]'),
+        ).toHaveCount(0);
+    });
+
     test('recommended operations list ends with all actions item', async ({
         mount,
         page,
@@ -2400,6 +2659,9 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             recommendationsList.locator('[data-operation-id="202"]'),
         ).toContainText('Zakazano');
 
+        // Closing before the list has opened at all removes it at once, with
+        // no collapse left to watch; let it open first.
+        await settleMotion(operationsCollapse);
         await operationsHeader.click();
         await expect(operationsSection.getByTitle('2 preporuka')).toHaveClass(
             /opacity-100/,
@@ -2443,6 +2705,146 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
                 .getByRole('tabpanel', { name: 'Radnje' })
                 .locator('[data-operation-id="202"]'),
         ).toContainText('Zakazano');
+    });
+
+    test('an operation that moves up the list slides to its new place', async ({
+        mount,
+        page,
+    }) => {
+        await mockFavoriteRequests(page, []);
+        await mount(
+            <RaisedBedFieldHudStory
+                scenario={plantedGrowingWithRecommendedOperationsScenario()}
+                positionIndex={0}
+            />,
+        );
+        await page.getByRole('button').first().click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('tab', { name: /Radnje/ }).click();
+        const rows = dialog
+            .getByRole('tabpanel', { name: 'Radnje' })
+            .locator('[data-operation-id]');
+        await expect(rows.nth(1)).toBeVisible();
+        const movingId = await rows.nth(1).getAttribute('data-operation-id');
+        if (!movingId) throw new Error('Missing second operation');
+        const moving = rows.and(
+            page.locator(`[data-operation-id="${movingId}"]`),
+        );
+        await settleMotion(dialog);
+
+        // Watch the row from the press on: it is laid out in its new place
+        // at once and slides there with `translate`.
+        const slide = moving.evaluate((row) => {
+            if (!(row instanceof HTMLElement)) {
+                throw new Error('Operation row is not an HTML element');
+            }
+            return new Promise<{ top: number; translate: boolean }>(
+                (resolve) => {
+                    const startTop = row.offsetTop;
+                    const deadline = performance.now() + 3000;
+                    const check = () => {
+                        const sliding = row
+                            .getAnimations()
+                            .some((animation) =>
+                                animation.effect instanceof KeyframeEffect
+                                    ? animation.effect
+                                          .getKeyframes()
+                                          .some(
+                                              (frame) =>
+                                                  frame.translate !== undefined,
+                                          )
+                                    : false,
+                            );
+                        if (
+                            (sliding && row.offsetTop !== startTop) ||
+                            performance.now() > deadline
+                        ) {
+                            resolve({
+                                top: row.offsetTop,
+                                translate: sliding,
+                            });
+                            return;
+                        }
+                        requestAnimationFrame(check);
+                    };
+                    check();
+                },
+            );
+        });
+        await moving.locator('[data-favorite-entity-id]').click();
+        expect(await slide).toEqual({ top: 0, translate: true });
+        await expect(rows.first()).toHaveAttribute(
+            'data-operation-id',
+            movingId,
+        );
+    });
+
+    test('filtering the operations while a row slides stops it in place', async ({
+        mount,
+        page,
+    }) => {
+        await mockFavoriteRequests(page, []);
+        await mount(
+            <RaisedBedFieldHudStory
+                scenario={plantedGrowingWithRecommendedOperationsScenario()}
+                positionIndex={0}
+            />,
+        );
+        await page.getByRole('button').first().click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('tab', { name: /Radnje/ }).click();
+        const panel = dialog.getByRole('tabpanel', { name: 'Radnje' });
+        const rows = panel.locator('[data-operation-id]');
+        await expect(rows.nth(1)).toBeVisible();
+        const movingId = await rows.nth(1).getAttribute('data-operation-id');
+        const labels: Record<string, string> = {
+            '201': 'Okopavanje',
+            '202': 'Uklanjanje korova',
+        };
+        const label = movingId ? labels[movingId] : undefined;
+        if (!movingId || !label) throw new Error('Missing second operation');
+        const moving = panel.locator(`[data-operation-id="${movingId}"]`);
+        await settleMotion(dialog);
+
+        // Bookmarked, it starts sliding to the top; filtered to it at once,
+        // it must stand in its place in the short list, not keep sliding.
+        const sliding = moving.evaluate(
+            (row) =>
+                new Promise<boolean>((resolve) => {
+                    const deadline = performance.now() + 3000;
+                    const check = () => {
+                        if (row.getAnimations().length > 0) {
+                            resolve(true);
+                            return;
+                        }
+                        if (performance.now() > deadline) {
+                            resolve(false);
+                            return;
+                        }
+                        requestAnimationFrame(check);
+                    };
+                    check();
+                }),
+        );
+        await moving.locator('[data-favorite-entity-id]').click();
+        expect(await sliding).toBe(true);
+        await panel.getByPlaceholder('Pretraži...').fill(label);
+        await expect(rows).toHaveCount(1);
+        expect(
+            await moving.evaluate((row) => {
+                if (!(row instanceof HTMLElement)) {
+                    throw new Error('Operation row is not an HTML element');
+                }
+                return {
+                    slides: row
+                        .getAnimations()
+                        .filter(
+                            (animation) => animation.playState === 'running',
+                        ).length,
+                    top: row.offsetTop,
+                };
+            }),
+        ).toEqual({ slides: 0, top: 0 });
     });
 
     test('recommendations group plant health operations with collapsed counts', async ({
@@ -2508,6 +2910,9 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             )
             .toBe(1);
 
+        // Closing before the list has opened at all removes it at once, with
+        // no collapse left to watch; let it open first.
+        await settleMotion(healthSection.locator('[data-collapse-state]'));
         await healthHeader.click();
         await expect(healthSection.getByTitle('1 preporuka')).toHaveClass(
             /opacity-100/,
@@ -2612,6 +3017,8 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             '[data-favorite-entity-type="operation"]',
         );
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        // Rows that changed places slide there; hit-test once they stand.
+        await settleMotion(operationsPanel);
         await toggle.scrollIntoViewIfNeeded();
         expect(
             await toggle.evaluate((button) => {

@@ -427,6 +427,189 @@ test('the closed chat greets from a bubble that opens the chat once per session'
     await expect(composer).toHaveValue('Kako pripremiti vrt za kišu?');
 });
 
+test('a greeting with news hops in place and keeps focus, and any later showing pops in at once', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+
+    const greetingCard = page.locator('[data-suncokret-greeting]');
+    const hello = page.getByRole('button', {
+        name: /Bok! Trebaš li pomoć u vrtu\?/,
+    });
+    await expect(hello).toBeVisible();
+    // The first greeting waits for the garden to settle.
+    await expect(greetingCard).toHaveCSS('animation-delay', '0.6s');
+    await greetingCard.evaluate((element) =>
+        Promise.all(
+            element.getAnimations().map((animation) => animation.finished),
+        ),
+    );
+    await hello.focus();
+    await greetingCard.evaluate((element) => {
+        Reflect.set(window, '__firstGreeting', element);
+    });
+
+    await page.evaluate(() =>
+        window.dispatchEvent(
+            new CustomEvent('test-suncokret-harvest', { detail: true }),
+        ),
+    );
+    const harvest = page.getByRole('button', { name: /berbu/ });
+    await expect(harvest).toBeVisible();
+    const news = await greetingCard.evaluate((element) => {
+        const bubble = element.querySelector('button');
+        return {
+            sameCard: Reflect.get(window, '__firstGreeting') === element,
+            bubbleFocused: document.activeElement === bubble,
+            cardAnimations: element
+                .getAnimations()
+                .filter((animation) => animation.playState === 'running')
+                .length,
+            bubbleAnimations: (bubble?.getAnimations() ?? []).map(
+                (animation) =>
+                    animation instanceof CSSAnimation
+                        ? animation.animationName
+                        : '',
+            ),
+        };
+    });
+    expect(news).toEqual({
+        sameCard: true,
+        bubbleFocused: true,
+        // The card does not pop again; the bubble hops.
+        cardAnimations: 0,
+        bubbleAnimations: [expect.stringContaining('game-hop')],
+    });
+
+    // Dismissed, then back to the first greeting: no wait this time.
+    await page
+        .getByRole('button', { name: 'Sakrij poruku Suncokreta' })
+        .click();
+    await expect(greetingCard).toHaveCount(0);
+    await page.evaluate(() =>
+        window.dispatchEvent(
+            new CustomEvent('test-suncokret-harvest', { detail: false }),
+        ),
+    );
+    await expect(hello).toBeVisible();
+    await expect(greetingCard).toHaveCSS('animation-delay', '0s');
+});
+
+test('back from the raised bed close-up, the first greeting does not wait again', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const greetingCard = page.locator('[data-suncokret-greeting]');
+    await expect(
+        page.getByRole('button', { name: /Bok! Trebaš li pomoć u vrtu\?/ }),
+    ).toBeVisible();
+    await expect(greetingCard).toHaveCSS('animation-delay', '0.6s');
+
+    const closeup = (focused: boolean) =>
+        page.evaluate(
+            (detail) =>
+                window.dispatchEvent(
+                    new CustomEvent('test-suncokret-closeup', { detail }),
+                ),
+            focused,
+        );
+    await closeup(true);
+    await expect(greetingCard).toHaveCount(0);
+    await closeup(false);
+    await expect(greetingCard).toBeVisible();
+    await expect(greetingCard).toHaveCSS('animation-delay', '0s');
+});
+
+test('the first opening of the chat grows out of the medallion too', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    // The panel is loaded on demand and used to mount already open, so its
+    // first opening skipped the entrance and the chat snapped in.
+    await page.evaluate(() => {
+        const started: string[] = [];
+        Reflect.set(window, '__startedChat', started);
+        function note(element: Element) {
+            if (
+                element instanceof HTMLElement &&
+                element.dataset.suncokretPlacement === 'anchored' &&
+                element.hasAttribute('data-starting-style')
+            ) {
+                started.push('anchored');
+            }
+        }
+        new MutationObserver((records) => {
+            for (const record of records) {
+                if (record.target instanceof Element) note(record.target);
+                for (const node of record.addedNodes) {
+                    if (!(node instanceof Element)) continue;
+                    note(node);
+                    for (const element of node.querySelectorAll(
+                        '[data-starting-style]',
+                    )) {
+                        note(element);
+                    }
+                }
+            }
+        }).observe(document.body, {
+            attributeFilter: ['data-starting-style'],
+            attributes: true,
+            childList: true,
+            subtree: true,
+        });
+    });
+    await mount(<SuncokretChatHudStory />);
+
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', {
+        name: 'Razgovor sa Suncokretom',
+    });
+    await expect(chat).toBeVisible();
+    const started = await page.evaluate(() =>
+        Reflect.get(window, '__startedChat'),
+    );
+    expect(started).toContain('anchored');
+    await expect(
+        page.locator('[data-suncokret-placement="anchored"]'),
+    ).toHaveCSS('scale', 'none');
+});
+
+test('on phones the chat grows out of the button that opened it', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize(MOBILE_VIEWPORT);
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+
+    const medallion = page.getByRole('button', { name: 'Suncokret AI' });
+    const box = await medallion.boundingBox();
+    if (!box) throw new Error('The Suncokret medallion is not on screen.');
+    await medallion.click();
+    const placement = page.locator('[data-suncokret-placement="bottom-right"]');
+    await expect(placement).toBeVisible();
+    // The resolved transform origin, in page pixels, is the medallion's
+    // middle: the card grows out of it, wherever the layout put it.
+    const origin = await placement.evaluate((element) => {
+        if (!(element instanceof HTMLElement)) return { x: NaN, y: NaN };
+        // Unscaled, in case the pop is still running.
+        const frame = { left: element.offsetLeft, top: element.offsetTop };
+        const [x, y] = getComputedStyle(element)
+            .transformOrigin.split(' ')
+            .map((value) => Number.parseFloat(value));
+        return { x: frame.left + (x ?? 0), y: frame.top + (y ?? 0) };
+    });
+    expect(Math.abs(origin.x - (box.x + box.width / 2))).toBeLessThanOrEqual(3);
+    expect(Math.abs(origin.y - (box.y + box.height / 2))).toBeLessThanOrEqual(
+        3,
+    );
+});
+
 test('debug chat exposes the model picker', async ({ mount, page }) => {
     await mockSuncokretRoutes(page);
     let requestBody: Record<string, unknown> | null = null;
@@ -859,6 +1042,250 @@ test('shows one thinking indicator while the reply is pending', async ({
     await expect(status).toHaveCount(0);
 });
 
+/** Answers the next chat request with a stream the test writes to. */
+async function holdChatStream(page: Page) {
+    const stream = await page.evaluateHandle(() => {
+        const { readable, writable } = new TransformStream<Uint8Array>();
+        const fetch = window.fetch;
+        window.fetch = (input, init) =>
+            typeof input === 'string' &&
+            input.endsWith('/api/ai/suncokret/chat')
+                ? Promise.resolve(
+                      new Response(readable, {
+                          headers: { 'content-type': 'text/event-stream' },
+                      }),
+                  )
+                : fetch(input, init);
+        return writable.getWriter();
+    });
+    return {
+        write: (chunks: Record<string, unknown>[], done = false) =>
+            stream.evaluate(
+                (writer, data) => writer.write(new TextEncoder().encode(data)),
+                uiMessageStream(chunks, done),
+            ),
+        close: () => stream.evaluate((writer) => writer.close()),
+    };
+}
+
+/** Notes every fade in the chat, to read later which held what. */
+async function recordAnswerMotion(page: Page) {
+    await page.evaluate(() => {
+        const fades: HTMLElement[] = [];
+        const exits: string[] = [];
+        Reflect.set(window, '__answerFades', fades);
+        Reflect.set(window, '__fadeOuts', exits);
+        document.addEventListener('animationstart', (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) return;
+            if (!target.closest('[data-suncokret-chat]')) return;
+            if (event.animationName.includes('game-fade-in')) {
+                fades.push(target);
+            }
+            if (event.animationName.includes('game-fade-out')) {
+                // Where it leaves: inside an answer, or the separate row.
+                const where = target.closest('[data-chat-message]')
+                    ? 'message'
+                    : 'row';
+                exits.push(`${where}:${target.textContent ?? ''}`);
+            }
+        });
+    });
+}
+
+function readAnswerMotion(page: Page, answerStart: string) {
+    return page.evaluate((answerStart) => {
+        const fades: unknown = Reflect.get(window, '__answerFades');
+        const exits: unknown = Reflect.get(window, '__fadeOuts');
+        const answerFades = (Array.isArray(fades) ? fades : []).filter(
+            (element): element is HTMLElement =>
+                element instanceof HTMLElement &&
+                (element.textContent ?? '').includes(answerStart),
+        );
+        const first = answerFades[0];
+        const pillExits = (Array.isArray(exits) ? exits : []).filter(
+            (text): text is string =>
+                typeof text === 'string' && text.includes('razmišlja'),
+        );
+        return {
+            fades: answerFades.length,
+            pillExits: pillExits.length,
+            pillExitsInMessage: pillExits.filter((text) =>
+                text.startsWith('message:'),
+            ).length,
+            // The element that faded in is still the one holding the answer.
+            sameElement: Boolean(first?.isConnected),
+            text: first?.textContent ?? null,
+        };
+    }, answerStart);
+}
+
+test('a streamed answer fades in once, keeps its element as words arrive, and old text never fades again', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const stream = await holdChatStream(page);
+    await recordAnswerMotion(page);
+
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
+    await chat.getByRole('textbox').fill('Što danas?');
+    await chat.getByRole('button', { name: 'Pošalji' }).click();
+    const status = chat.getByRole('status');
+    await expect(status).toHaveText('Suncokret razmišlja...');
+
+    // The message arrives empty: the pill moves into it.
+    await stream.write([
+        { type: 'start', messageId: 'assistant-today' },
+        { type: 'text-start', id: 'today' },
+    ]);
+    const answer = chat
+        .locator('[data-chat-message][data-align="start"]')
+        .last();
+    await expect(answer.getByRole('status')).toHaveText(
+        'Suncokret razmišlja...',
+    );
+
+    // Words arrive in separate deliveries, each shown as it comes.
+    let soFar = '';
+    for (const delta of ['Prvi', ' dio,', ' drugi', ' dio.']) {
+        soFar += delta;
+        await stream.write([{ type: 'text-delta', id: 'today', delta }]);
+        await expect(answer.getByText(soFar, { exact: true })).toBeVisible();
+    }
+    await expect
+        .poll(() => readAnswerMotion(page, 'Prvi'))
+        .toEqual({
+            fades: 1,
+            pillExits: 1,
+            pillExitsInMessage: 1,
+            sameElement: true,
+            text: 'Prvi dio, drugi dio.',
+        });
+
+    // Closed and opened again mid-stream, the answer is simply there.
+    await chat.getByRole('button', { name: 'Zatvori' }).click();
+    await expect(chat).toHaveCount(0);
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    await expect(chat.getByText('Prvi dio, drugi dio.')).toBeVisible();
+    await stream.write([{ type: 'text-delta', id: 'today', delta: ' Kraj.' }]);
+    await expect(chat.getByText('Prvi dio, drugi dio. Kraj.')).toBeVisible();
+    await stream.write(
+        [
+            { type: 'text-end', id: 'today' },
+            { type: 'finish', finishReason: 'stop' },
+        ],
+        true,
+    );
+    await stream.close();
+    await expect(status).toHaveCount(0);
+    expect((await readAnswerMotion(page, 'Prvi')).fades).toBe(1);
+});
+
+test('an answer arriving with its first words fades the thinking pill out', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const stream = await holdChatStream(page);
+    await recordAnswerMotion(page);
+
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
+    await chat.getByRole('textbox').fill('Što danas?');
+    await chat.getByRole('button', { name: 'Pošalji' }).click();
+    await expect(chat.getByRole('status')).toHaveText('Suncokret razmišlja...');
+    // Notes what the answer held when it first appeared, so the test knows
+    // its words came with it rather than after an empty message.
+    await chat.evaluate((dialog) => {
+        const answers = () =>
+            dialog.querySelectorAll('[data-chat-message][data-align="start"]');
+        const before = answers().length;
+        const observer = new MutationObserver(() => {
+            const list = answers();
+            if (list.length <= before) return;
+            observer.disconnect();
+            Reflect.set(
+                window,
+                '__firstAnswerText',
+                list[list.length - 1]?.textContent ?? '',
+            );
+        });
+        observer.observe(dialog, { childList: true, subtree: true });
+    });
+
+    await stream.write(
+        [
+            { type: 'start', messageId: 'assistant-now' },
+            { type: 'text-start', id: 'now' },
+            { type: 'text-delta', id: 'now', delta: 'Odmah odgovor.' },
+            { type: 'text-end', id: 'now' },
+            { type: 'finish', finishReason: 'stop' },
+        ],
+        true,
+    );
+    await stream.close();
+    await expect(chat.getByText('Odmah odgovor.')).toBeVisible();
+    expect(
+        await page.evaluate(() =>
+            String(Reflect.get(window, '__firstAnswerText')),
+        ),
+    ).toContain('Odmah odgovor.');
+    // The message itself rises in with its words; the pill still fades.
+    await expect
+        .poll(() => readAnswerMotion(page, 'Odmah'))
+        .toMatchObject({ pillExits: 1, pillExitsInMessage: 1 });
+    await expect(chat.getByRole('status')).toHaveCount(0);
+});
+
+test('an answer finishing in one delivery after an empty message fades its own pill out', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const stream = await holdChatStream(page);
+    await recordAnswerMotion(page);
+
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
+    await chat.getByRole('textbox').fill('Što danas?');
+    await chat.getByRole('button', { name: 'Pošalji' }).click();
+
+    // The empty answer shows the pill inside its bubble...
+    await stream.write([
+        { type: 'start', messageId: 'assistant-late' },
+        { type: 'text-start', id: 'late' },
+    ]);
+    const answer = chat
+        .locator('[data-chat-message][data-align="start"]')
+        .last();
+    await expect(answer.getByRole('status')).toHaveText(
+        'Suncokret razmišlja...',
+    );
+    // ...then its words and the finish land together, as when they fall
+    // in one throttle window: the pill fades with its words, not empty.
+    await stream.write(
+        [
+            { type: 'text-delta', id: 'late', delta: 'Sve odjednom.' },
+            { type: 'text-end', id: 'late' },
+            { type: 'finish', finishReason: 'stop' },
+        ],
+        true,
+    );
+    await stream.close();
+    await expect(
+        answer.getByText('Sve odjednom.', { exact: true }),
+    ).toBeVisible();
+    await expect
+        .poll(() => readAnswerMotion(page, 'Sve odjednom'))
+        .toMatchObject({ pillExits: 1, pillExitsInMessage: 1 });
+    await expect(chat.getByRole('status')).toHaveCount(0);
+});
+
 test('answering a tool approval keeps one spinner during the follow-up', async ({
     mount,
     page,
@@ -940,6 +1367,167 @@ test('answering a tool approval keeps one spinner during the follow-up', async (
         followUp.resolve();
     }
     await expect(page.getByText('Dodano u košaricu.')).toBeVisible();
+});
+
+test('a refused step pops its answer once, not again when the chat reopens', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    let requests = 0;
+    await page.route('**/api/ai/suncokret/chat', async (route) => {
+        requests += 1;
+        const chunks =
+            requests === 1
+                ? [
+                      { type: 'start', messageId: 'assistant-refused' },
+                      { type: 'start-step' },
+                      {
+                          type: 'tool-input-available',
+                          toolCallId: 'cart-call-2',
+                          toolName: 'addProductToCart',
+                          input: { productId: 'plant-sort-458', quantity: 1 },
+                      },
+                      {
+                          type: 'tool-approval-request',
+                          approvalId: 'approval-2',
+                          toolCallId: 'cart-call-2',
+                      },
+                      { type: 'finish-step' },
+                      { type: 'finish', finishReason: 'tool-calls' },
+                  ]
+                : [
+                      { type: 'start', messageId: 'assistant-refused' },
+                      { type: 'finish', finishReason: 'stop' },
+                  ];
+        await route.fulfill({
+            body: uiMessageStream(chunks),
+            headers: {
+                'content-type': 'text/event-stream',
+                'x-vercel-ai-ui-message-stream': 'v1',
+            },
+        });
+    });
+    await page.evaluate(() => {
+        const pops: string[] = [];
+        Reflect.set(window, '__answerPops', pops);
+        document.addEventListener('animationstart', (event) => {
+            const target = event.target;
+            if (
+                target instanceof HTMLElement &&
+                target.getAttribute('role') === 'status' &&
+                event.animationName.includes('game-pop')
+            ) {
+                pops.push(target.textContent ?? '');
+            }
+        });
+    });
+    const pops = () =>
+        page.evaluate(() => {
+            const list: unknown = Reflect.get(window, '__answerPops');
+            return Array.isArray(list) ? list.map(String) : [];
+        });
+
+    await mount(<SuncokretChatHudStory />);
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
+    await chat.getByLabel('Pitaj Suncokret').fill('Dodaj bosiljak');
+    await chat.getByRole('button', { name: 'Pošalji' }).click();
+    await chat.getByRole('button', { name: 'Odustani' }).click();
+    await expect(chat.getByText('Potvrda je zabilježena.')).toBeVisible();
+    await expect.poll(pops).toEqual(['Potvrda je zabilježena.']);
+
+    // Reopened, the answer is simply there.
+    await chat.getByRole('button', { name: 'Zatvori' }).click();
+    await expect(chat).toHaveCount(0);
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    await expect(chat.getByText('Potvrda je zabilježena.')).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(await pops()).toEqual(['Potvrda je zabilježena.']);
+});
+
+test('each step answered while in view pops its answer, even after an earlier one', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    let requests = 0;
+    await page.route('**/api/ai/suncokret/chat', async (route) => {
+        requests += 1;
+        const step = (id: string) => [
+            {
+                type: 'tool-input-available',
+                toolCallId: `cart-call-${id}`,
+                toolName: 'addProductToCart',
+                input: { productId: `plant-sort-${id}`, quantity: 1 },
+            },
+            {
+                type: 'tool-approval-request',
+                approvalId: `approval-${id}`,
+                toolCallId: `cart-call-${id}`,
+            },
+        ];
+        const chunks =
+            requests === 1
+                ? [
+                      { type: 'start', messageId: 'assistant-two-steps' },
+                      { type: 'start-step' },
+                      ...step('a'),
+                      ...step('b'),
+                      { type: 'finish-step' },
+                      { type: 'finish', finishReason: 'tool-calls' },
+                  ]
+                : [
+                      { type: 'start', messageId: 'assistant-two-steps' },
+                      { type: 'finish', finishReason: 'stop' },
+                  ];
+        await route.fulfill({
+            body: uiMessageStream(chunks),
+            headers: {
+                'content-type': 'text/event-stream',
+                'x-vercel-ai-ui-message-stream': 'v1',
+            },
+        });
+    });
+    await page.evaluate(() => {
+        const pops: string[] = [];
+        Reflect.set(window, '__answerPops', pops);
+        document.addEventListener('animationstart', (event) => {
+            const target = event.target;
+            if (
+                target instanceof HTMLElement &&
+                target.getAttribute('role') === 'status' &&
+                event.animationName.includes('game-pop')
+            ) {
+                pops.push(target.textContent ?? '');
+            }
+        });
+    });
+    const pops = () =>
+        page.evaluate(() => {
+            const list: unknown = Reflect.get(window, '__answerPops');
+            return Array.isArray(list) ? list.length : 0;
+        });
+
+    await mount(<SuncokretChatHudStory />);
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
+    await chat.getByLabel('Pitaj Suncokret').fill('Dodaj dvije biljke');
+    await chat.getByRole('button', { name: 'Pošalji' }).click();
+    const refuse = chat.getByRole('button', { name: 'Odustani' });
+    await expect(refuse).toHaveCount(2);
+    await refuse.first().click();
+    await expect.poll(pops).toBe(1);
+
+    // Reopened with the first answer already there, the second still pops.
+    await chat.getByRole('button', { name: 'Zatvori' }).click();
+    await expect(chat).toHaveCount(0);
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    await expect(refuse).toHaveCount(1);
+    await page.waitForTimeout(200);
+    expect(await pops()).toBe(1);
+    await refuse.click();
+    await expect.poll(pops).toBe(2);
 });
 
 test('completed AI cart actions refresh the active shopping-cart query', async ({

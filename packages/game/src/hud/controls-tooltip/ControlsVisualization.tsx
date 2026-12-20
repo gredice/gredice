@@ -15,7 +15,7 @@ import { PinchGesture } from './PinchGesture';
 import { RotateControls } from './RotateControls';
 import { ScrollWheelIndicator } from './ScrollWheelIndicator';
 import { TouchIndicator } from './TouchIndicator';
-import type { DeviceType, RotateDirection } from './types';
+import type { DeviceType } from './types';
 import { VisualizationSection } from './VisualizationSection';
 import { WireframeCube } from './WireframeCube';
 
@@ -24,19 +24,14 @@ export type ControlsVisualizationProps = {
     /** A row above the help columns, inside the card. */
     heading?: ReactNode;
     mode?: 'edit' | 'view';
-    phase: number;
+    /**
+     * Plays the demonstration: three rounds as the card opens, then it
+     * rests where it started. It never plays under reduced motion.
+     */
+    playing?: boolean;
+    /** Holds the demonstration where it is, while the garden is paused. */
+    paused?: boolean;
 };
-
-function getActivePanKey(phase: number) {
-    const x = Math.sin(phase);
-    const y = Math.cos(phase);
-
-    if (Math.abs(x) > Math.abs(y)) {
-        return x > 0 ? ('ArrowRight' as const) : ('ArrowLeft' as const);
-    }
-
-    return y > 0 ? ('ArrowUp' as const) : ('ArrowDown' as const);
-}
 
 function getAccessibleDescription(
     deviceType: DeviceType,
@@ -80,13 +75,7 @@ function PickupDropControls({ isTouchDevice }: { isTouchDevice: boolean }) {
     );
 }
 
-function BlockActionsControls({
-    isTouchDevice,
-    progress,
-}: {
-    isTouchDevice: boolean;
-    progress: number;
-}) {
+function BlockActionsControls({ isTouchDevice }: { isTouchDevice: boolean }) {
     return (
         <div className="flex items-center gap-1.5">
             {isTouchDevice ? (
@@ -96,11 +85,10 @@ function BlockActionsControls({
             )}
             <ControlsRule />
             <div
-                className="grid shrink-0 grid-cols-2 gap-[3px]"
-                style={{
-                    opacity: 0.35 + progress * 0.65,
-                    transform: `scale(${0.85 + progress * 0.15})`,
-                }}
+                className={cx(
+                    styles.actionDots,
+                    'grid shrink-0 grid-cols-2 gap-[3px]',
+                )}
             >
                 {blockActionTones.map((tone) => (
                     <div
@@ -149,23 +137,21 @@ function DoubleTapControls({ isTouchDevice }: { isTouchDevice: boolean }) {
     );
 }
 
+/**
+ * The controls help: one column per action, each a block standing in a
+ * socket that does what the input pieces under it show. The
+ * demonstration is a CSS animation of the card (`--controls-phase`), so
+ * nothing re-renders while it plays.
+ */
 export function ControlsVisualization({
     deviceType,
     heading,
     mode = 'edit',
-    phase,
+    paused = false,
+    playing = true,
 }: ControlsVisualizationProps) {
     const isTouchDevice = deviceType !== 'desktop';
     const showEditingControls = mode === 'edit';
-    const moveX = Math.sin(phase) * 14;
-    const moveY = Math.cos(phase) * 5;
-    const zoomProgress = Math.sin(phase * 0.9 + 0.6) * 0.5 + 0.5;
-    const rotatePhase = phase * 0.8;
-    const pickupProgress = Math.sin(phase * 1.1) * 0.5 + 0.5;
-    // Hold, then let go: the block rises a little and its actions pop up.
-    const optionsProgress = Math.sin(phase * 1.1 + 1.6) * 0.5 + 0.5;
-    const activeRotation: RotateDirection =
-        Math.cos(rotatePhase) > 0 ? 'cw' : 'ccw';
 
     return (
         <div
@@ -174,6 +160,9 @@ export function ControlsVisualization({
                 gameCardClassName,
                 styles.board,
             )}
+            data-controls-demo={
+                playing ? (paused ? 'paused' : 'playing') : undefined
+            }
         >
             <p className="sr-only">
                 {getAccessibleDescription(deviceType, mode)}
@@ -194,44 +183,34 @@ export function ControlsVisualization({
                 <VisualizationSection
                     title="Pomak"
                     label={isTouchDevice ? 'Povuci' : 'Strelice'}
-                    cube={<WireframeCube translateX={moveX} />}
+                    cube={<WireframeCube demo="pan" />}
                     controls={
                         isTouchDevice ? (
-                            <TouchIndicator
-                                touchX={moveX * 0.75}
-                                touchY={moveY}
-                            />
+                            <TouchIndicator demo="pan" />
                         ) : (
-                            <DesktopMoveControls
-                                activeKey={getActivePanKey(phase)}
-                            />
+                            <DesktopMoveControls demo="pan" />
                         )
                     }
                 />
                 <VisualizationSection
                     title="Zumiranje"
                     label={isTouchDevice ? 'Stisni' : 'Kotačić'}
-                    cube={<WireframeCube scale={0.78 + zoomProgress * 0.42} />}
+                    cube={<WireframeCube demo="zoom" />}
                     controls={
                         isTouchDevice ? (
-                            <PinchGesture spread={zoomProgress} />
+                            <PinchGesture demo="zoom" />
                         ) : (
-                            <ScrollWheelIndicator
-                                isZoomingIn={zoomProgress > 0.5}
-                                progress={zoomProgress}
-                            />
+                            <ScrollWheelIndicator demo="zoom" />
                         )
                     }
                 />
                 <VisualizationSection
                     title="Rotacija vrta"
                     label={isTouchDevice ? 'Tipke' : 'Q / W'}
-                    cube={
-                        <WireframeCube rotateY={Math.sin(rotatePhase) * 70} />
-                    }
+                    cube={<WireframeCube demo="rotate" />}
                     controls={
                         <RotateControls
-                            activeDirection={activeRotation}
+                            demo="rotate"
                             showKeyHints={!isTouchDevice}
                         />
                     }
@@ -241,12 +220,7 @@ export function ControlsVisualization({
                         <VisualizationSection
                             title="Pokupi / spusti"
                             label={blockOptionsHelpCopy.pickupGesture}
-                            cube={
-                                <WireframeCube
-                                    translateY={-2 - pickupProgress * 9}
-                                    scale={1 + pickupProgress * 0.08}
-                                />
-                            }
+                            cube={<WireframeCube demo="pickup" />}
                             controls={
                                 <PickupDropControls
                                     isTouchDevice={isTouchDevice}
@@ -260,11 +234,7 @@ export function ControlsVisualization({
                                     ? 'Dvaput dodirni'
                                     : 'Dvaput klikni'
                             }
-                            cube={
-                                <WireframeCube
-                                    rotateY={Math.sin(phase * 1.35) * 55}
-                                />
-                            }
+                            cube={<WireframeCube demo="turn" />}
                             controls={
                                 <DoubleTapControls
                                     isTouchDevice={isTouchDevice}
@@ -274,15 +244,10 @@ export function ControlsVisualization({
                         <VisualizationSection
                             title={blockOptionsHelpCopy.optionsLabel}
                             label={blockOptionsHelpCopy.optionsGesture}
-                            cube={
-                                <WireframeCube
-                                    translateY={-2 - optionsProgress * 4}
-                                />
-                            }
+                            cube={<WireframeCube demo="options" />}
                             controls={
                                 <BlockActionsControls
                                     isTouchDevice={isTouchDevice}
-                                    progress={optionsProgress}
                                 />
                             }
                         />

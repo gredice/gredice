@@ -1,0 +1,32 @@
+/*
+ * Muting or unmuting a channel moves its fill and thumb between the volume
+ * and the left end. They ease there instead of jumping. While the slider
+ * is held or has focus, they follow at once: a dragged thumb follows the
+ * finger from its first pixel, and a key moves it in the same frame (a
+ * key that unmutes, like End from muted, too). Base UI places the fill
+ * (the element right before the thumb) by its width and the thumb by its
+ * start inset.
+ */
+/* Nothing eases under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .muteEasing:not(
+            :has([data-pressed], [data-dragging], [data-game-slider] :focus)
+        )
+        :where([data-game-slider])
+        :where([data-index]) {
+        transition:
+            inset-inline-start var(--motion-duration-enter, 220ms)
+            var(--motion-ease-out, ease-out),
+            scale var(--motion-duration-press, 120ms)
+            var(--motion-ease-out, ease-out);
+    }
+
+    .muteEasing:not(
+            :has([data-pressed], [data-dragging], [data-game-slider] :focus)
+        )
+        :where([data-game-slider])
+        :where(:has(+ [data-index])) {
+        transition: width var(--motion-duration-enter, 220ms)
+            var(--motion-ease-out, ease-out);
+    }
+}

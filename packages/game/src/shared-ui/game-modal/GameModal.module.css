@@ -237,9 +237,52 @@
         translate: -50% 0;
     }
 
-    /* Not centred here, so the press point would be off: grow in place. */
+    /*
+     * Not centred here, so the press point would be off: it rises into
+     * place from below, slightly small, the way a sheet slides up.
+     */
     .surface.frameless[data-modal-surface="dialog"] {
-        transform-origin: 50% 50%;
+        transform-origin: 50% 100%;
+        transition:
+            scale var(--motion-duration-pop, 320ms)
+            var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+            translate var(--motion-duration-pop, 320ms)
+            var(--motion-ease-out, ease-out),
+            opacity var(--motion-duration-enter, 220ms)
+            var(--motion-ease-out, ease-out);
+    }
+
+    .surface.frameless[data-modal-surface="dialog"][data-starting-style] {
+        scale: 0.92;
+        translate: -50% 2rem;
+    }
+
+    .surface.frameless[data-modal-surface="dialog"][data-ending-style] {
+        scale: 0.96;
+        translate: -50% 1rem;
+        transition:
+            scale var(--motion-duration-exit, 140ms)
+            var(--motion-ease-in, ease-in),
+            translate var(--motion-duration-exit, 140ms)
+            var(--motion-ease-in, ease-in),
+            opacity var(--motion-duration-exit, 140ms)
+            var(--motion-ease-in, ease-in);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 767.98px),
+    (prefers-reduced-motion: reduce) and (max-height: 30rem) {
+    .surface.frameless[data-modal-surface="dialog"] {
+        transition: opacity var(--motion-duration-press, 120ms)
+            var(--motion-ease-out, ease-out);
+    }
+
+    .surface.frameless[data-modal-surface="dialog"][data-starting-style],
+    .surface.frameless[data-modal-surface="dialog"][data-ending-style] {
+        scale: none;
+        translate: -50% 0;
+        transition: opacity var(--motion-duration-exit, 140ms)
+            var(--motion-ease-in, ease-in);
     }
 }
 

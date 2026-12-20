@@ -15,6 +15,10 @@ import {
     resolveOwnedPackLayout,
 } from '../packLayouts/packLayoutProjection';
 import {
+    gameFadeInClassName,
+    gameRiseClassName,
+} from '../shared-ui/game-motion';
+import {
     gameCandyClassName,
     gameCardClassName,
 } from '../shared-ui/game-pieces/GamePieces';
@@ -126,10 +130,10 @@ export function PackLayoutPreviewHud() {
             tabIndex={-1}
             aria-label="Pregled rasporeda iz paketa"
             data-pack-layout-surface="true"
-            className={cx(
-                gameCardClassName,
-                'pointer-events-auto absolute bottom-16 left-1/2 z-30 w-80 max-w-[calc(100vw-1rem)] -translate-x-1/2 space-y-2 p-3 text-sm max-h-[45vh] overflow-auto',
-            )}
+            // The bar stands still where it is measured for the camera, and
+            // its card rises into it, so a cancelled rise leaves no stale
+            // rect behind.
+            className="pointer-events-auto absolute bottom-16 left-1/2 z-30 w-80 max-w-[calc(100vw-1rem)] -translate-x-1/2"
             onKeyDown={(event) => {
                 if (event.key === 'Escape' && !locked) {
                     event.preventDefault();
@@ -157,192 +161,203 @@ export function PackLayoutPreviewHud() {
                 }
             }}
         >
-            <p className="text-base font-extrabold">
-                {layout?.name.hr ?? 'Raspored iz kupljenog paketa'}
-            </p>
-            <p>
-                Već plaćeno · bez dodatne naplate. Predmeti nakon postavljanja
-                ostaju zasebno uređivi.
-            </p>
-            {layout && (
-                <details>
-                    <summary className="cursor-pointer font-bold">
-                        {getPackLayoutQuantities(layout).reduce(
-                            (total, item) => total + item.quantity,
-                            0,
-                        )}{' '}
-                        potrebno ·{' '}
-                        {getPackLayoutQuantities(layout).reduce(
-                            (total, item) => total + item.available,
-                            0,
-                        )}{' '}
-                        dostupno · predmeti
-                    </summary>
-                    <ul aria-label="Potrebni i dostupni predmeti">
-                        {getPackLayoutQuantities(layout).map((item) => (
-                            <li key={item.lineId}>
-                                {blockData?.find(
-                                    (block) =>
-                                        block.id.toString() ===
-                                        selection?.pack.lines.find(
-                                            (line) =>
-                                                line.lineId === item.lineId,
-                                        )?.entityId,
-                                )?.information.label ?? 'Predmet iz paketa'}
-                                : {item.quantity} potrebno · {item.available}{' '}
-                                dostupno
-                            </li>
-                        ))}
-                    </ul>
-                </details>
-            )}
-            {selection && !flow.session?.command && (
-                <>
-                    <p>
-                        Mjesto: {selection.anchor.x}, {selection.anchor.y} ·
-                        zakret: {selection.rotation * 90}°
-                    </p>
-                    <fieldset
-                        className="grid grid-cols-3 gap-1"
-                        aria-label="Pomicanje i zakret rasporeda"
+            <div
+                className={cx(
+                    gameCardClassName,
+                    gameRiseClassName,
+                    'max-h-[45vh] space-y-2 overflow-auto p-3 text-sm',
+                )}
+            >
+                <p className="text-base font-extrabold">
+                    {layout?.name.hr ?? 'Raspored iz kupljenog paketa'}
+                </p>
+                <p>
+                    Već plaćeno · bez dodatne naplate. Predmeti nakon
+                    postavljanja ostaju zasebno uređivi.
+                </p>
+                {layout && (
+                    <details>
+                        <summary className="cursor-pointer font-bold">
+                            {getPackLayoutQuantities(layout).reduce(
+                                (total, item) => total + item.quantity,
+                                0,
+                            )}{' '}
+                            potrebno ·{' '}
+                            {getPackLayoutQuantities(layout).reduce(
+                                (total, item) => total + item.available,
+                                0,
+                            )}{' '}
+                            dostupno · predmeti
+                        </summary>
+                        <ul aria-label="Potrebni i dostupni predmeti">
+                            {getPackLayoutQuantities(layout).map((item) => (
+                                <li key={item.lineId}>
+                                    {blockData?.find(
+                                        (block) =>
+                                            block.id.toString() ===
+                                            selection?.pack.lines.find(
+                                                (line) =>
+                                                    line.lineId === item.lineId,
+                                            )?.entityId,
+                                    )?.information.label ?? 'Predmet iz paketa'}
+                                    : {item.quantity} potrebno ·{' '}
+                                    {item.available} dostupno
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+                {selection && !flow.session?.command && (
+                    <>
+                        <p>
+                            Mjesto: {selection.anchor.x}, {selection.anchor.y} ·
+                            zakret: {selection.rotation * 90}°
+                        </p>
+                        <fieldset
+                            className="grid grid-cols-3 gap-1"
+                            aria-label="Pomicanje i zakret rasporeda"
+                        >
+                            <Button
+                                className={controlClassName}
+                                data-tone="cream"
+                                size="sm"
+                                variant="plain"
+                                disabled={locked}
+                                onClick={() => move(-1, 0)}
+                                aria-label="Pomakni lijevo"
+                            >
+                                ←
+                            </Button>
+                            <Button
+                                className={controlClassName}
+                                data-tone="cream"
+                                size="sm"
+                                variant="plain"
+                                disabled={locked}
+                                onClick={() => move(0, -1)}
+                                aria-label="Pomakni naprijed"
+                            >
+                                ↑
+                            </Button>
+                            <Button
+                                className={controlClassName}
+                                data-tone="cream"
+                                size="sm"
+                                variant="plain"
+                                disabled={locked}
+                                onClick={() => {
+                                    setReady(false);
+                                    update(turnPackLayout(selection));
+                                }}
+                            >
+                                Zakreni 90°
+                            </Button>
+                            <Button
+                                className={controlClassName}
+                                data-tone="cream"
+                                size="sm"
+                                variant="plain"
+                                disabled={locked}
+                                onClick={() => move(1, 0)}
+                                aria-label="Pomakni desno"
+                            >
+                                →
+                            </Button>
+                            <Button
+                                className={controlClassName}
+                                data-tone="cream"
+                                size="sm"
+                                variant="plain"
+                                disabled={locked}
+                                onClick={() => move(0, 1)}
+                                aria-label="Pomakni natrag"
+                            >
+                                ↓
+                            </Button>
+                            <Button
+                                className={controlClassName}
+                                data-tone="cream"
+                                size="sm"
+                                variant="plain"
+                                disabled={locked}
+                                onClick={cancel}
+                            >
+                                Odustani
+                            </Button>
+                        </fieldset>
+                        <p role="status">
+                            {unavailable
+                                ? 'Model se nije učitao. Osvježi stranicu pa ponovno otvori pregled.'
+                                : stale
+                                  ? 'Vrt se promijenio. Otvori novi pregled prije postavljanja.'
+                                  : (preview?.error ??
+                                    (preview?.valid
+                                        ? 'Raspored stane na odabrano mjesto.'
+                                        : 'Učitavanje rasporeda…'))}
+                        </p>
+                    </>
+                )}
+                {flow.session?.error && (
+                    <p
+                        role="alert"
+                        className={cx('text-destructive', gameFadeInClassName)}
                     >
+                        {flow.session.error}
+                    </p>
+                )}
+                {flow.session?.receipt ? (
+                    <>
+                        <p role="status" className={gameFadeInClassName}>
+                            Postavljeno {flow.session.receipt.placements.length}{' '}
+                            predmeta · dodatno naplaćeno 0.
+                        </p>
                         <Button
-                            className={controlClassName}
+                            className={gameCandyClassName('min-h-0 px-3')}
                             data-tone="cream"
                             size="sm"
                             variant="plain"
-                            disabled={locked}
-                            onClick={() => move(-1, 0)}
-                            aria-label="Pomakni lijevo"
-                        >
-                            ←
-                        </Button>
-                        <Button
-                            className={controlClassName}
-                            data-tone="cream"
-                            size="sm"
-                            variant="plain"
-                            disabled={locked}
-                            onClick={() => move(0, -1)}
-                            aria-label="Pomakni naprijed"
-                        >
-                            ↑
-                        </Button>
-                        <Button
-                            className={controlClassName}
-                            data-tone="cream"
-                            size="sm"
-                            variant="plain"
-                            disabled={locked}
                             onClick={() => {
-                                setReady(false);
-                                update(turnPackLayout(selection));
+                                flow.dismiss();
+                                update(null);
                             }}
                         >
-                            Zakreni 90°
+                            Zatvori
                         </Button>
-                        <Button
-                            className={controlClassName}
-                            data-tone="cream"
-                            size="sm"
-                            variant="plain"
-                            disabled={locked}
-                            onClick={() => move(1, 0)}
-                            aria-label="Pomakni desno"
-                        >
-                            →
-                        </Button>
-                        <Button
-                            className={controlClassName}
-                            data-tone="cream"
-                            size="sm"
-                            variant="plain"
-                            disabled={locked}
-                            onClick={() => move(0, 1)}
-                            aria-label="Pomakni natrag"
-                        >
-                            ↓
-                        </Button>
-                        <Button
-                            className={controlClassName}
-                            data-tone="cream"
-                            size="sm"
-                            variant="plain"
-                            disabled={locked}
-                            onClick={cancel}
-                        >
-                            Odustani
-                        </Button>
-                    </fieldset>
-                    <p role="status">
-                        {unavailable
-                            ? 'Model se nije učitao. Osvježi stranicu pa ponovno otvori pregled.'
-                            : stale
-                              ? 'Vrt se promijenio. Otvori novi pregled prije postavljanja.'
-                              : (preview?.error ??
-                                (preview?.valid
-                                    ? 'Raspored stane na odabrano mjesto.'
-                                    : 'Učitavanje rasporeda…'))}
-                    </p>
-                </>
-            )}
-            {flow.session?.error && (
-                <p role="alert" className="text-destructive">
-                    {flow.session.error}
-                </p>
-            )}
-            {flow.session?.receipt ? (
-                <>
-                    <p role="status">
-                        Postavljeno {flow.session.receipt.placements.length}{' '}
-                        predmeta · dodatno naplaćeno 0.
-                    </p>
+                    </>
+                ) : !selection && !flow.session?.command ? (
                     <Button
-                        className={gameCandyClassName('min-h-0 px-3')}
+                        className={gameCandyClassName('w-full')}
                         data-tone="cream"
-                        size="sm"
                         variant="plain"
-                        onClick={() => {
-                            flow.dismiss();
-                            update(null);
-                        }}
+                        onClick={() => flow.dismiss()}
                     >
                         Zatvori
                     </Button>
-                </>
-            ) : !selection && !flow.session?.command ? (
-                <Button
-                    className={gameCandyClassName('w-full')}
-                    data-tone="cream"
-                    variant="plain"
-                    onClick={() => flow.dismiss()}
-                >
-                    Zatvori
-                </Button>
-            ) : (
-                <Button
-                    className={gameCandyClassName('w-full')}
-                    data-tone="grass"
-                    variant="plain"
-                    disabled={
-                        flow.session?.pending ||
-                        (!flow.session?.command &&
-                            (!preview?.valid ||
-                                stale ||
-                                unavailable ||
-                                !layout ||
-                                !ready ||
-                                !framed))
-                    }
-                    onClick={() => void flow.confirm(layout, blockData)}
-                >
-                    {flow.session?.pending
-                        ? 'Provjera postavljanja…'
-                        : flow.session?.command
-                          ? 'Provjeri isti zahtjev'
-                          : 'Potvrdi postavljanje'}
-                </Button>
-            )}
+                ) : (
+                    <Button
+                        className={gameCandyClassName('w-full')}
+                        data-tone="grass"
+                        variant="plain"
+                        disabled={
+                            flow.session?.pending ||
+                            (!flow.session?.command &&
+                                (!preview?.valid ||
+                                    stale ||
+                                    unavailable ||
+                                    !layout ||
+                                    !ready ||
+                                    !framed))
+                        }
+                        onClick={() => void flow.confirm(layout, blockData)}
+                    >
+                        {flow.session?.pending
+                            ? 'Provjera postavljanja…'
+                            : flow.session?.command
+                              ? 'Provjeri isti zahtjev'
+                              : 'Potvrdi postavljanje'}
+                    </Button>
+                )}
+            </div>
         </section>
     );
 }

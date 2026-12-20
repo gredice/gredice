@@ -74,6 +74,26 @@ async function recordTransitions(page: Page, selector: string) {
         );
 }
 
+/** The point a dialog grew from, in viewport pixels. */
+function readDialogOrigin(dialog: Locator) {
+    return dialog.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const [x, y] = getComputedStyle(element)
+            .transformOrigin.split(' ')
+            .map(Number.parseFloat);
+        return { x: box.left + (x ?? 0), y: box.top + (y ?? 0) };
+    });
+}
+
+/** Opens the fixture's dialog without a press of its own. */
+function openWithoutPress(page: Page) {
+    return page
+        .getByRole('button', { name: 'Otvori bilješku' })
+        .evaluate((element) => {
+            if (element instanceof HTMLElement) element.click();
+        });
+}
+
 test('HUD pieces wait for the garden, then pop in one after another', async ({
     mount,
     page,
@@ -231,18 +251,74 @@ test('a game modal grows out of the button that opened it', async ({
     await settleMotion(dialog);
 
     // The point it grew from is the middle of the pressed button.
-    const origin = await dialog.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const [x, y] = getComputedStyle(element)
-            .transformOrigin.split(' ')
-            .map(Number.parseFloat);
-        return { x: box.left + (x ?? 0), y: box.top + (y ?? 0) };
-    });
+    const origin = await readDialogOrigin(dialog);
     expect(origin.x).toBeCloseTo(openerBox.x + openerBox.width / 2, 0);
     expect(origin.y).toBeCloseTo(openerBox.y + openerBox.height / 2, 0);
 
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
+});
+
+test('a game modal opened by a drag grows out of where it was dropped', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mount(<GameModalInitialFocusFixture focusSave={false} />);
+
+    await page.mouse.move(200, 700);
+    await page.mouse.down();
+    await page.mouse.move(900, 500, { steps: 4 });
+    await page.mouse.up();
+    await openWithoutPress(page);
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await settleMotion(dialog);
+    const origin = await readDialogOrigin(dialog);
+    expect(origin.x).toBeCloseTo(900, 0);
+    expect(origin.y).toBeCloseTo(500, 0);
+});
+
+test('a press the browser took over gives a game modal no origin', async ({
+    mount,
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mount(<GameModalInitialFocusFixture focusSave={false} />);
+
+    await page.evaluate(() => {
+        document.addEventListener(
+            'pointerdown',
+            (event) => {
+                document.documentElement.dataset.pressedPointer = String(
+                    event.pointerId,
+                );
+            },
+            { once: true },
+        );
+    });
+    await page.mouse.move(200, 700);
+    await page.mouse.down();
+    const pointerId = Number(
+        await page.locator('html').getAttribute('data-pressed-pointer'),
+    );
+    await page.evaluate((id) => {
+        document.dispatchEvent(
+            new PointerEvent('pointercancel', { bubbles: true, pointerId: id }),
+        );
+    }, pointerId);
+    await page.mouse.up();
+    await openWithoutPress(page);
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await settleMotion(dialog);
+    const box = await dialog.boundingBox();
+    if (!box) throw new Error('The dialog has no box.');
+    const origin = await readDialogOrigin(dialog);
+    expect(origin.x).toBeCloseTo(box.x + box.width / 2, 0);
+    expect(origin.y).toBeCloseTo(box.y + box.height / 2, 0);
 });
 
 test('a help card grows out of its "?" medallion', async ({ mount, page }) => {

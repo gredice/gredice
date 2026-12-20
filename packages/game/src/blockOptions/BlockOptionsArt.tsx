@@ -152,3 +152,10 @@ export const blockOptionsBubbleExitClassName = gamePopCardOutClassName;
  * scaled (its lift and 44 px buttons are measured while it enters).
  */
 export const blockOptionsBarPopClassName = styles.barPop;
+
+/**
+ * The candy of the Expand knob: it lifts on hover and grows past its size
+ * while dragged. Only the candy moves; the knob around it holds the
+ * pointer.
+ */
+export const blockOptionsExpandKnobClassName = styles.expandKnob;

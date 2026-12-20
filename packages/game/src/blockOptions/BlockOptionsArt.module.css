@@ -308,3 +308,29 @@
         transform: none;
     }
 }
+
+/*
+ * The candy of the Expand knob. Hover lifts it 2 px and swells it a
+ * little; a drag grows it past its size with the overshoot and holds it
+ * there. Under reduced motion it changes at once.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    .expandKnob {
+        transition:
+            translate var(--motion-duration-press, 120ms)
+            var(--motion-ease-out, ease-out),
+            scale var(--motion-duration-pop, 320ms)
+            var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1));
+    }
+}
+
+@media (hover: hover) {
+    [data-block-expand-handle]:hover:not([data-dragging="true"]) > .expandKnob {
+        translate: 0 -2px;
+        scale: 1.08;
+    }
+}
+
+[data-block-expand-handle][data-dragging="true"] > .expandKnob {
+    scale: 1.1;
+}

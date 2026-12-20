@@ -14,6 +14,10 @@ import { useIsLocalHudPreview } from '../../../localPreview';
 import { GameEventCalendar } from '../../../shared-ui/game-calendar/GameEventCalendar';
 import { GameModal, type GameModalHelp } from '../../../shared-ui/game-modal';
 import {
+    gameMotionIndex,
+    gamePopClassName,
+} from '../../../shared-ui/game-motion';
+import {
     GameCandyButton,
     GameMedallion,
     gameToneClassName,
@@ -26,6 +30,7 @@ import {
 import { OperationArtwork } from './OperationArtwork';
 import { OperationScheduleCalendar } from './OperationScheduleCalendar';
 import styles from './OperationScheduleModal.module.css';
+import { RaisedBedDialogNotice } from './RaisedBedDialogNotice';
 
 /** Characters left at which the note shows its counter. */
 const requestNoteCounterThreshold = 100;
@@ -196,7 +201,14 @@ export function OperationScheduleModal({
                         size="lg"
                         tone={isWatering ? 'water' : 'grass'}
                     >
-                        <OperationArtwork operation={operation} size={44} />
+                        {/* The artwork lands in its medallion just after
+                            the dialog has grown out. */}
+                        <span
+                            className={cx('grid', gamePopClassName)}
+                            style={gameMotionIndex(2)}
+                        >
+                            <OperationArtwork operation={operation} size={44} />
+                        </span>
                     </GameMedallion>
                     <div className={styles.heading}>
                         <p className={styles.eyebrow}>Zakazivanje radnje</p>
@@ -300,13 +312,15 @@ export function OperationScheduleModal({
                     </div>
                 </div>
                 {errorMessage ? (
-                    <p
-                        role="alert"
-                        className={cx(gameToneClassName, styles.notice)}
-                        data-tone="ripe"
-                    >
-                        {errorMessage}
-                    </p>
+                    <RaisedBedDialogNotice key={errorMessage}>
+                        <p
+                            role="alert"
+                            className={cx(gameToneClassName, styles.notice)}
+                            data-tone="ripe"
+                        >
+                            {errorMessage}
+                        </p>
+                    </RaisedBedDialogNotice>
                 ) : null}
                 <div className={styles.footer}>
                     <p className={styles.slot} data-operation-schedule-slot="">

@@ -1476,3 +1476,227 @@ test('mobile sort step scrolls the sowing date clear of sticky actions', async (
         (actionsBox?.y ?? 0) - 12,
     );
 });
+
+test.describe('closing after the sort flies to the basket', () => {
+    /** Answers the cart write after `delayMs`; says when it answered. */
+    async function routeCart(page: Page, delayMs: number) {
+        const answered = { at: 0 };
+        await page.route('**/api/gredice/**/shopping-cart', async (route) => {
+            if (route.request().method() === 'POST') {
+                await new Promise((resolve) => setTimeout(resolve, delayMs));
+                answered.at = Date.now();
+                await route.fulfill({ json: { success: true } });
+                return;
+            }
+            await route.fulfill({
+                json: {
+                    allowPurchase: true,
+                    hasDeliverableItems: false,
+                    id: 1,
+                    items: [],
+                    notes: [],
+                    total: 0,
+                    totalSunflowers: 0,
+                },
+            });
+        });
+        return answered;
+    }
+
+    /**
+     * Notes, from before the confirmation, when a copy of the sort starts
+     * flying, when it is gone and when the picker has closed. The page's
+     * clock is the test's (`Date.now`), so the times compare with the cart.
+     */
+    async function watchFlight(page: Page) {
+        await page.evaluate(() => {
+            // Kept on the page's root, where the test can read them back.
+            const times = document.documentElement.dataset;
+            const isFlight = (node: Node) =>
+                node instanceof HTMLElement &&
+                node.getAttribute('aria-hidden') === 'true' &&
+                node.style.zIndex === '1000';
+            new MutationObserver((records) => {
+                for (const record of records) {
+                    for (const node of Array.from(record.addedNodes)) {
+                        if (
+                            isFlight(node) &&
+                            node.parentElement === document.body
+                        ) {
+                            times.flew ??= String(Date.now());
+                        }
+                    }
+                    for (const node of Array.from(record.removedNodes)) {
+                        if (isFlight(node)) {
+                            times.landed ??= String(Date.now());
+                        }
+                    }
+                }
+                if (
+                    times.flew !== undefined &&
+                    !document.querySelector('[role="dialog"]')
+                ) {
+                    times.closed ??= String(Date.now());
+                }
+            }).observe(document.body, { childList: true, subtree: true });
+        });
+        return () =>
+            page.evaluate(() => {
+                const { closed, flew, landed } =
+                    document.documentElement.dataset;
+                const time = (value: string | undefined) =>
+                    value === undefined ? undefined : Number(value);
+                return {
+                    closed: time(closed),
+                    flew: time(flew),
+                    landed: time(landed),
+                };
+            });
+    }
+
+    async function confirmSort(page: Page) {
+        await page.getByRole('button', { name: 'Sijanje' }).click();
+        await page.getByRole('button', { name: /Rajčica/ }).click();
+        await page.getByRole('button', { name: /Cherry rajčica/ }).click();
+        await page.getByRole('button', { name: 'Dodaj u košaru' }).click();
+    }
+
+    /** When the picker's dialog left the page, by the page's clock. */
+    function closedAt(page: Page) {
+        return page.evaluate(
+            () =>
+                new Promise<number>((resolve) => {
+                    const check = () => {
+                        if (document.querySelector('[role="dialog"]')) {
+                            requestAnimationFrame(check);
+                            return;
+                        }
+                        resolve(Date.now());
+                    };
+                    check();
+                }),
+        );
+    }
+
+    test('a quick cart write keeps the picker open until the sort lands', async ({
+        mount,
+        page,
+    }) => {
+        await routeCart(page, 0);
+        await mount(<PlantPickerTestStory />);
+        const flight = await watchFlight(page);
+        await confirmSort(page);
+        const closed = await closedAt(page);
+        const { flew, landed } = await flight();
+        if (flew === undefined || landed === undefined) {
+            throw new Error('The sort did not fly to the basket');
+        }
+        // The flight takes 800 ms; the picker holds it until it lands.
+        expect(landed - flew).toBeGreaterThan(600);
+        expect(closed).toBeGreaterThanOrEqual(landed);
+    });
+
+    test('a flight that has landed keeps nothing waiting', async ({
+        mount,
+        page,
+    }) => {
+        // The flight lands while the request is still out.
+        const answered = await routeCart(page, 1200);
+        await mount(<PlantPickerTestStory />);
+        await confirmSort(page);
+        const closed = await closedAt(page);
+        expect(answered.at).toBeGreaterThan(0);
+        // A fixed wait after the request would hold the picker 800 ms more.
+        expect(closed - answered.at).toBeLessThan(500);
+    });
+
+    test('under reduced motion nothing flies and nothing waits', async ({
+        mount,
+        page,
+    }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const answered = await routeCart(page, 0);
+        await mount(<PlantPickerTestStory />);
+        const flight = await watchFlight(page);
+        await confirmSort(page);
+        const closed = await closedAt(page);
+        expect((await flight()).flew).toBeUndefined();
+        // Without a flight to watch, the picker goes with the request.
+        expect(closed - answered.at).toBeLessThan(500);
+    });
+
+    test('a write from a closed opening does not close the next one', async ({
+        mount,
+        page,
+    }) => {
+        const answered = await routeCart(page, 1200);
+        await mount(<PlantPickerTestStory />);
+        await confirmSort(page);
+        // Closed while the sort is in the air, then opened again.
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Sijanje' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await expect.poll(() => answered.at).toBeGreaterThan(0);
+        // Well past the old write's wait and its fallback.
+        await page.waitForTimeout(1200);
+        await expect(dialog).toBeVisible();
+        await expect(
+            dialog.getByRole('button', { name: /Rajčica/ }),
+        ).toBeVisible();
+    });
+
+    test('a write from a closed opening leaves the next one free to confirm', async ({
+        mount,
+        page,
+    }) => {
+        // The request is still out when the player closes the picker, so
+        // that opening has no flight left to wait for.
+        const answered = await routeCart(page, 400);
+        // With the sort chosen, every opening shows its confirmation.
+        await mount(
+            <PlantPickerTestStory
+                preselectedPlantId={1}
+                preselectedSortId={101}
+            />,
+        );
+        // Note the last moment any picker's confirmation was busy.
+        await page.evaluate(() => {
+            const watch = () => {
+                if (
+                    document.querySelector(
+                        '[role="dialog"] [aria-label="Ucitavanje"]',
+                    )
+                ) {
+                    document.documentElement.dataset.busyAt = String(
+                        Date.now(),
+                    );
+                }
+                requestAnimationFrame(watch);
+            };
+            watch();
+        });
+        await page.getByRole('button', { name: 'Sijanje' }).click();
+        await page.getByRole('button', { name: 'Dodaj u košaru' }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Sijanje' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(
+            dialog.getByRole('button', { name: /Dodaj u košaru/ }),
+        ).toBeVisible();
+        expect(answered.at).toBe(0);
+        await expect.poll(() => answered.at).toBeGreaterThan(0);
+        // Past the time a flight would have taken.
+        await page.waitForTimeout(1200);
+        const busyAt = Number(
+            await page.evaluate(
+                () => document.documentElement.dataset.busyAt ?? '0',
+            ),
+        );
+        expect(busyAt).toBeGreaterThan(0);
+        // The new opening is free as soon as the old write is answered.
+        expect(busyAt - answered.at).toBeLessThan(250);
+    });
+});

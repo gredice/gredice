@@ -7,8 +7,29 @@
  * it. Presses sink into the rim; under reduced motion nothing moves.
  */
 
+/*
+ * The tile's face, as colours the browser can blend: when a field changes
+ * state while it is watched (ordered, growing, ready) its tone cross-fades
+ * instead of snapping, although the face is a gradient. A flat tone is the
+ * same gradient with both stops alike.
+ */
+@property --field-tone-light {
+    syntax: "<color>";
+    inherits: false;
+    initial-value: #ffffff;
+}
+
+@property --field-tone-tint {
+    syntax: "<color>";
+    inherits: false;
+    initial-value: transparent;
+}
+
 /* A planted field: pass `data-tone` (grass or sunflower) with the tone class. */
 .tile {
+    --field-tone-light: #ffffff;
+    --field-tone-tint: var(--tone-tint);
+
     position: relative;
     display: grid;
     width: 100%;
@@ -20,8 +41,8 @@
     border-radius: 1rem;
     background: radial-gradient(
         circle at 50% 32%,
-        #ffffff 0,
-        var(--tone-tint) 70%
+        var(--field-tone-light) 0,
+        var(--field-tone-tint) 70%
     );
     color: var(--tone-ink);
     box-shadow: 0 4px 10px rgb(20 10 4 / 0.28);
@@ -31,6 +52,9 @@
         transform 160ms var(--motion-ease-out, ease-out),
         filter 160ms var(--motion-ease-out, ease-out),
         background-color 160ms var(--motion-ease-out, ease-out),
+        --field-tone-light 160ms var(--motion-ease-out, ease-out),
+        --field-tone-tint 160ms var(--motion-ease-out, ease-out),
+        color 160ms var(--motion-ease-out, ease-out),
         border-color 160ms var(--motion-ease-out, ease-out),
         box-shadow 200ms var(--motion-ease-out, ease-out),
         opacity 160ms var(--motion-ease-out, ease-out),
@@ -46,7 +70,7 @@
 
 .tile[data-field-appearance="draft"],
 .tile[data-field-appearance="ordered"] {
-    background: var(--tone-tint);
+    --field-tone-light: var(--tone-tint);
 }
 
 .tile[data-field-appearance="draft"] {

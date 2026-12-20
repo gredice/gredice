@@ -4,7 +4,6 @@ import type { SelectedPlantingOperationTarget } from '@gredice/js/plants';
 import { Alert } from '@gredice/ui/Alert';
 import { IconButton } from '@gredice/ui/IconButton';
 import { Close, Search } from '@gredice/ui/icons';
-import { List } from '@gredice/ui/List';
 import { NoDataPlaceholder } from '@gredice/ui/NoDataPlaceholder';
 import { Row } from '@gredice/ui/Row';
 import { ScrollArea } from '@gredice/ui/ScrollArea';
@@ -17,6 +16,7 @@ import { OperationListItemSkeleton } from '../OperationListItemSkeleton';
 import { OperationsListItem } from './OperationsListItem';
 import { sortOperationsForList } from './operationListSorting';
 import { isPlantTargetMetadataResolved } from './plantTargetMetadata';
+import { useListReorderMotion } from './useListReorderMotion';
 import { useOperationContextIndicators } from './useOperationContextIndicators';
 
 const MemoizedOperationsListItem = memo(OperationsListItem);
@@ -42,12 +42,16 @@ const OperationsListContent = memo(function OperationsListContent({
     shoppingCartOperationIds: Set<number>;
     scheduledOperationIds: Set<number>;
 }) {
+    // An operation put in the basket moves to the top: it slides there.
+    const listRef = useListReorderMotion<HTMLDivElement>(
+        operations?.map(({ id }) => id) ?? [],
+    );
     return (
         <ScrollArea
             className="overflow-hidden rounded-lg border bg-card"
             viewportClassName="max-h-96"
         >
-            <List className="divide-y">
+            <Stack className="divide-y" ref={listRef}>
                 {!isLoading && operations?.length === 0 && (
                     <NoDataPlaceholder className="p-4">
                         {search.length > 0
@@ -74,7 +78,7 @@ const OperationsListContent = memo(function OperationsListContent({
                         plantingTarget={plantingTarget}
                     />
                 ))}
-            </List>
+            </Stack>
         </ScrollArea>
     );
 });

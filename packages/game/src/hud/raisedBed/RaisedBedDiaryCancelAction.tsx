@@ -20,6 +20,7 @@ import {
 } from '../../hooks/useSelectedPlantingOwnerAction';
 import { useIsLocalHudPreview } from '../../localPreview';
 import { GameModal } from '../../shared-ui/game-modal';
+import { RaisedBedDialogNotice } from './shared/RaisedBedDialogNotice';
 
 export function RaisedBedDiaryCancelAction({
     disabledReason,
@@ -149,9 +150,13 @@ export function RaisedBedDiaryCancelAction({
                 </Alert>
 
                 {errorMessage ? (
-                    <Alert color="danger">
-                        <Typography level="body2">{errorMessage}</Typography>
-                    </Alert>
+                    <RaisedBedDialogNotice key={errorMessage}>
+                        <Alert color="danger">
+                            <Typography level="body2">
+                                {errorMessage}
+                            </Typography>
+                        </Alert>
+                    </RaisedBedDialogNotice>
                 ) : null}
 
                 {target.type === 'selectedPlanting' && !successMessage && (
@@ -165,9 +170,11 @@ export function RaisedBedDiaryCancelAction({
                     />
                 )}
                 {successMessage && (
-                    <Alert color="success">
-                        <SunflowerText>{successMessage}</SunflowerText>
-                    </Alert>
+                    <RaisedBedDialogNotice key={successMessage}>
+                        <Alert color="success">
+                            <SunflowerText>{successMessage}</SunflowerText>
+                        </Alert>
+                    </RaisedBedDialogNotice>
                 )}
                 <Row spacing={2} className="justify-end">
                     <Button

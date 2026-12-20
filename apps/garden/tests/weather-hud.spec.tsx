@@ -107,7 +107,53 @@ test('weather history loads only when the graph opens', async ({
     await expect(dateRange).toHaveCount(0);
     expect(historyRequests).toBe(0);
 
+    const details = page.locator('[data-weather-details="true"]');
+    const panelSize = () =>
+        details.evaluate((element) =>
+            element instanceof HTMLElement
+                ? { height: element.offsetHeight, width: element.offsetWidth }
+                : { height: 0, width: 0 },
+        );
+    await settleMotion(details);
+    const narrow = await panelSize();
     await graph.press('Enter');
+    await expect(details).toHaveAttribute('data-weather-widen', 'true');
+    // The box takes the graph's width at once, so the pop-up anchors once;
+    // only a clip on it widens, which leaves the box as it is.
+    const wide = await panelSize();
+    expect(wide.width).toBeGreaterThan(narrow.width);
+    // The panel's clip widens it: an animation of its clip-path runs now,
+    // and none is left on it once it settles.
+    const panelClip = () =>
+        details.evaluate((element) => {
+            for (
+                let panel = element.parentElement;
+                panel;
+                panel = panel.parentElement
+            ) {
+                const widening = panel
+                    .getAnimations()
+                    .find(
+                        (animation) =>
+                            animation instanceof CSSAnimation &&
+                            animation.effect instanceof KeyframeEffect &&
+                            animation.effect
+                                .getKeyframes()
+                                .some((keyframe) => 'clipPath' in keyframe),
+                    );
+                if (widening || panel.getAttribute('role') === 'dialog') {
+                    return {
+                        clipPath: getComputedStyle(panel).clipPath,
+                        widening: widening?.playState ?? null,
+                    };
+                }
+            }
+            return { clipPath: null, widening: null };
+        });
+    expect((await panelClip()).widening).toBe('running');
+    await settleMotion(details.locator('xpath=..'));
+    expect(await panelClip()).toEqual({ clipPath: 'none', widening: null });
+    expect((await panelSize()).width).toBe(wide.width);
     await expect(dateRange).toBeVisible();
     await expect.poll(() => historyRequests).toBeGreaterThan(0);
 });
@@ -294,6 +340,8 @@ test('forecast popover scrolls within desktop viewport with time of day', async 
     await expect(
         details.locator('[data-time-of-day-details="true"]'),
     ).toBeVisible();
+    // The forecast slides in; measure it once it has settled.
+    await settleMotion(details);
 
     const detailsBox = await details.boundingBox();
     expect(detailsBox).not.toBeNull();

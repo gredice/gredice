@@ -5,6 +5,7 @@ import { Close } from '@gredice/ui/icons';
 import { cx } from '@gredice/ui/utils';
 import dynamic from 'next/dynamic';
 import {
+    type MouseEvent,
     type ReactNode,
     useEffect,
     useMemo,
@@ -24,7 +25,7 @@ import {
     raisedBedNotificationDisplayContent,
     selectRaisedBedGardenNotifications,
 } from '../raisedBedNotifications';
-import { useGamePresence } from '../shared-ui/game-motion';
+import { useGameMotionReplay, useGamePresence } from '../shared-ui/game-motion';
 import { gameCardClassName } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import {
@@ -355,6 +356,49 @@ function useItemTrayClearance(triggerArea: HTMLElement | null) {
     return clearance;
 }
 
+/**
+ * The greeting's speech bubble. A greeting with news replacing the one shown
+ * hops in place: the button stays, so it keeps focus. It mounts with each
+ * showing, so a greeting that changed while hidden only pops in.
+ */
+function SuncokretGreetingBubble({
+    greeting,
+    onClick,
+}: {
+    greeting: SuncokretGreeting;
+    onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+    const replay = useGameMotionReplay<HTMLButtonElement>(greeting.key, 'hop');
+    return (
+        <button
+            ref={replay.ref}
+            type="button"
+            aria-haspopup={greeting.action ? undefined : 'dialog'}
+            className={cx(
+                gameCardClassName,
+                styles.greetingBubble,
+                replay.className,
+            )}
+            onClick={onClick}
+        >
+            <span className={styles.greetingName}>
+                Suncokret
+                <span className="sr-only">: </span>
+            </span>
+            <span className={styles.greetingText}>
+                <span className="md:hidden">{greeting.shortText}</span>
+                <span className="max-md:hidden">{greeting.text}</span>
+            </span>
+            {greeting.action && (
+                <span className="text-xs font-bold text-primary underline underline-offset-2">
+                    {greeting.action.label}
+                </span>
+            )}
+            <span aria-hidden="true" className={styles.greetingTail} />
+        </button>
+    );
+}
+
 export function SuncokretChatHud({
     showGardenUpdates = false,
 }: {
@@ -432,6 +476,20 @@ export function SuncokretChatHud({
         dismissedGreeting !== greeting.key;
     // A dismissed greeting, or one the chat replaces, shrinks into its tail.
     const greetingPresence = useGamePresence(showGreeting);
+    // Only the first greeting shown waits for the garden to settle; any
+    // later one, the first again included, pops in at once. Counted per
+    // showing on screen (the close-up hides it too), so the delay of a
+    // greeting on screen never changes.
+    const greetingOnScreen = !isCloseup && greetingPresence.present;
+    const [greetingWasOnScreen, setGreetingWasOnScreen] = useState(false);
+    const [greetingShowings, setGreetingShowings] = useState(0);
+    if (greetingOnScreen !== greetingWasOnScreen) {
+        setGreetingWasOnScreen(greetingOnScreen);
+        if (greetingOnScreen) {
+            setGreetingShowings((count) => count + 1);
+        }
+    }
+    const greetingAgain = greetingShowings > 1;
     if (!chat) return null;
     // Rendered while closed too, so the panel can leave with its exit.
     const renderPanel = (panel: ReactNode) => (
@@ -466,21 +524,15 @@ export function SuncokretChatHud({
                         <div
                             aria-hidden={greetingPresence.exiting || undefined}
                             className={styles.greeting}
+                            data-greeting-again={greetingAgain ? '' : undefined}
                             data-leaving={
                                 greetingPresence.exiting ? '' : undefined
                             }
                             data-suncokret-greeting={greeting.key}
                             inert={greetingPresence.exiting || undefined}
                         >
-                            <button
-                                type="button"
-                                aria-haspopup={
-                                    greeting.action ? undefined : 'dialog'
-                                }
-                                className={cx(
-                                    gameCardClassName,
-                                    styles.greetingBubble,
-                                )}
+                            <SuncokretGreetingBubble
+                                greeting={greeting}
                                 onClick={(event) => {
                                     if (greeting.action) {
                                         greeting.action.open();
@@ -492,29 +544,7 @@ export function SuncokretChatHud({
                                         medallion ?? event.currentTarget,
                                     );
                                 }}
-                            >
-                                <span className={styles.greetingName}>
-                                    Suncokret
-                                    <span className="sr-only">: </span>
-                                </span>
-                                <span className={styles.greetingText}>
-                                    <span className="md:hidden">
-                                        {greeting.shortText}
-                                    </span>
-                                    <span className="max-md:hidden">
-                                        {greeting.text}
-                                    </span>
-                                </span>
-                                {greeting.action && (
-                                    <span className="text-xs font-bold text-primary underline underline-offset-2">
-                                        {greeting.action.label}
-                                    </span>
-                                )}
-                                <span
-                                    aria-hidden="true"
-                                    className={styles.greetingTail}
-                                />
-                            </button>
+                            />
                             <button
                                 type="button"
                                 aria-label="Sakrij poruku Suncokreta"

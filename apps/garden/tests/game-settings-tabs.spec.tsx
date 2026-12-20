@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { GameSettingsTabsStory } from './GameSettingsTabsStory';
+import { settleMotion } from './motionTestSupport';
 
 const grassRim = 'rgb(76, 154, 29)';
 
@@ -409,3 +410,61 @@ for (const theme of ['light', 'dark'] as const) {
         expect(mutedBorder).not.toBe(unmutedBorder);
     });
 }
+
+test('muting eases the music fill and thumb, keys move them at once', async ({
+    mount,
+    page,
+}) => {
+    await mount(<GameSettingsTabsStory />);
+
+    const music = page.getByRole('slider', { name: 'Glazba' });
+    await expect(music).toBeVisible();
+    const slider = page.locator('[data-game-slider]').filter({ has: music });
+    const thumb = slider.locator('[data-index]');
+    const mute = page.getByRole('button', { name: 'Utišaj zvuk: Glazba' });
+    // Which of the thumb and the fill (the element before the thumb) are
+    // easing along the track right now. Chromium reports the thumb's start
+    // inset as `left`.
+    const easing = () =>
+        thumb.evaluate((element) => {
+            const moving = (target: Element | null, properties: string[]) =>
+                Boolean(
+                    target
+                        ?.getAnimations()
+                        .some(
+                            (animation) =>
+                                animation instanceof CSSTransition &&
+                                animation.playState === 'running' &&
+                                properties.includes(
+                                    animation.transitionProperty,
+                                ),
+                        ),
+                );
+            return {
+                fill: moving(element.previousElementSibling, ['width']),
+                thumb: moving(element, ['inset-inline-start', 'left']),
+            };
+        });
+
+    await mute.click();
+    await expect(music).toHaveValue('0');
+    expect(await easing()).toEqual({ fill: true, thumb: true });
+    await settleMotion(slider);
+
+    await mute.click();
+    await expect(music).not.toHaveValue('0');
+    expect(await easing()).toEqual({ fill: true, thumb: true });
+    await settleMotion(slider);
+
+    // From muted, End unmutes the channel with a key: the thumb and fill
+    // jump with it, and so they do for the next key right after.
+    await mute.click();
+    await settleMotion(slider);
+    await music.focus();
+    await music.press('End');
+    await expect(music).toHaveValue('100');
+    expect(await easing()).toEqual({ fill: false, thumb: false });
+    await music.press('Home');
+    await expect(music).toHaveValue('0');
+    expect(await easing()).toEqual({ fill: false, thumb: false });
+});

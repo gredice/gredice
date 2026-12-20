@@ -77,11 +77,47 @@
     opacity: 0;
 }
 
+/*
+ * The row only clips the hero as it closes: centred, not stretched, so the
+ * artwork keeps its shape while it shrinks and fades out whole.
+ */
 .heroFold {
     display: flex;
     min-height: 0;
+    align-items: center;
     justify-content: center;
     overflow: hidden;
+}
+
+/*
+ * The next step of the card, the providers or the email form, rises in
+ * from the side it lies on (the form from below, the providers from
+ * above). It starts partly drawn, so the card is never empty for a frame
+ * between the two steps.
+ */
+.authStep {
+    --login-step-y: 0.5rem;
+
+    width: 100%;
+    animation: login-step-in var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out) backwards;
+}
+
+.authStep[data-auth-content="providers"] {
+    --login-step-y: -0.5rem;
+}
+
+@keyframes login-step-in {
+    from {
+        opacity: 0.35;
+        transform: translateY(var(--login-step-y));
+    }
+}
+
+@keyframes login-step-fade {
+    from {
+        opacity: 0.35;
+    }
 }
 
 /*
@@ -110,6 +146,16 @@
     to {
         transform: none;
     }
+}
+
+/* Folding away, the hero shrinks and fades out whole. */
+.heroFrame[data-collapsed] .hero {
+    opacity: 0;
+    scale: 0.86;
+    transition:
+        opacity var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in),
+        scale var(--motion-duration-exit, 140ms) var(--motion-ease-in, ease-in);
 }
 
 /* "ili se prijavi": a small label between two card rules. */
@@ -460,6 +506,16 @@
 
     .notice {
         animation: login-notice-fade 120ms ease-out backwards;
+    }
+
+    .authStep {
+        animation: login-step-fade var(--motion-duration-press, 120ms)
+            var(--motion-ease-out, ease-out) backwards;
+    }
+
+    .heroFrame[data-collapsed] .hero {
+        scale: none;
+        transition: none;
     }
 
     .field,

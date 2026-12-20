@@ -14,6 +14,10 @@ import { cx } from '@gredice/ui/utils';
 import { type PointerEvent, useEffect } from 'react';
 import { gardenAvatarCameraZoomStep } from '../entities/avatar/gardenAvatarCameraZoom';
 import {
+    gameFadeInClassName,
+    gamePopCardClassName,
+} from '../shared-ui/game-motion';
+import {
     GameMedallionButton,
     gameCardClassName,
     gameChipClassName,
@@ -85,11 +89,17 @@ export function GardenAvatarHud() {
                         gameCardClassName,
                     )}
                 >
-                    {boatId
-                        ? 'W/S za vožnju · A/D za skretanje · E za izlazak iz barke · Esc za pregled'
-                        : seatId
-                          ? 'E ili smjer kretanja za ustajanje · Esc za pregled'
-                          : 'WASD za hodanje · Shift za trčanje · Ctrl za čučanj · kotačić za zumiranje · dvaput Space za dvostruki skok · naciljaj barku i klikni za ukrcaj · Esc za izlaz'}
+                    {/* Boarding, sitting or getting up fades the new keys in. */}
+                    <span
+                        key={boatId ? 'boat' : seatId ? 'seat' : 'walk'}
+                        className={gameFadeInClassName}
+                    >
+                        {boatId
+                            ? 'W/S za vožnju · A/D za skretanje · E za izlazak iz barke · Esc za pregled'
+                            : seatId
+                              ? 'E ili smjer kretanja za ustajanje · Esc za pregled'
+                              : 'WASD za hodanje · Shift za trčanje · Ctrl za čučanj · kotačić za zumiranje · dvaput Space za dvostruki skok · naciljaj barku i klikni za ukrcaj · Esc za izlaz'}
+                    </span>
                 </div>
             ) : null}
 
@@ -106,8 +116,10 @@ export function GardenAvatarHud() {
             {aimedBoatId && !boatId ? (
                 <div
                     className={cx(
-                        'absolute top-[calc(50%+1.25rem)] left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-xs',
+                        'absolute top-[calc(50%+1.25rem)] left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 text-xs [--motion-origin:50%_-1.25rem]',
                         gameChipClassName,
+                        // It grows out of the crosshair above it.
+                        gamePopCardClassName,
                     )}
                 >
                     Klikni za ukrcaj

@@ -18,7 +18,6 @@ export type { TouchIndicatorProps } from './TouchIndicator';
 export { TouchIndicator } from './TouchIndicator';
 export type {
     CubeOptions,
-    CubeVertex,
     DeviceType,
     PanKey,
     RotateDirection,

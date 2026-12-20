@@ -1,0 +1,24 @@
+/*
+ * A notice that appears inside a dialog (an error, a success) opens its
+ * own room: the height eases from nothing, so what is below it moves down
+ * instead of jumping, while the notice itself rises in.
+ */
+.notice {
+    overflow: clip;
+    overflow-clip-margin: 0.5rem;
+    interpolate-size: allow-keywords;
+    transition: height var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out);
+}
+
+@starting-style {
+    .notice {
+        height: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notice {
+        transition: none;
+    }
+}

@@ -34,7 +34,10 @@
      * - `pop` overshoots by about a tenth of the change, then settles.
      * - `press` for hover, press and colour; `exit` for leaving; `enter` for
      *   fades, slides and swaps; `pop` for pops with an overshoot.
-     * - `stagger` is the delay between neighbours arriving in a row.
+     * - `stagger` is the delay between neighbours arriving in a row. A
+     *   region may set it to 0 once its first entrance is over, so late
+     *   pieces arrive at once; `stagger-step` always holds the step, for a
+     *   row that ripples again later.
      */
     --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
@@ -43,7 +46,8 @@
     --motion-duration-exit: 140ms;
     --motion-duration-enter: 220ms;
     --motion-duration-pop: 320ms;
-    --motion-stagger: 45ms;
+    --motion-stagger-step: 45ms;
+    --motion-stagger: var(--motion-stagger-step);
 }
 
 .dark {

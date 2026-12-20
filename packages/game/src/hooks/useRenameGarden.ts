@@ -25,10 +25,15 @@ export function useRenameGarden(gardenId?: number) {
                 throw new Error('Garden name is required');
             }
 
-            await clientAuthenticated().api.gardens[':gardenId'].$patch({
+            const response = await clientAuthenticated().api.gardens[
+                ':gardenId'
+            ].$patch({
                 param: { gardenId: gardenId.toString() },
                 json: { name: trimmedName },
             });
+            if (!response.ok) {
+                throw new Error('Failed to rename garden');
+            }
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: gardenQueryKey });

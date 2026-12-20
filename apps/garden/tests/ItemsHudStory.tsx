@@ -81,6 +81,7 @@ import {
 } from '../../../packages/game/src/hud/pendingHudPlacement';
 import { defaultLocalSandboxStorageKey } from '../../../packages/game/src/localSandboxGarden';
 import { packLayoutGardenSignature } from '../../../packages/game/src/packLayouts/packLayoutPreviewState';
+import { registerGameSceneRuntimeActivity } from '../../../packages/game/src/scene/sceneRuntimeActivity';
 import {
     createGameState,
     GameStateContext,
@@ -1536,9 +1537,34 @@ export function HorseItemsHudStory() {
     );
 }
 
+/**
+ * Tests pause the garden scene's runtime (`detail` false), as when the tab is
+ * hidden, or resume it (`detail` true).
+ */
+function SceneRuntimeTestSwitch() {
+    useEffect(() => {
+        let registration: ReturnType<
+            typeof registerGameSceneRuntimeActivity
+        > | null = null;
+        const setRuntime = (event: Event) => {
+            const active =
+                event instanceof CustomEvent && event.detail === true;
+            registration ??= registerGameSceneRuntimeActivity(active);
+            registration.setActive(active);
+        };
+        window.addEventListener('test-scene-runtime', setRuntime);
+        return () => {
+            window.removeEventListener('test-scene-runtime', setRuntime);
+            registration?.unregister();
+        };
+    }, []);
+    return null;
+}
+
 export function ItemsHudControlsTooltipStory() {
     return (
         <ItemsHudTestProviders>
+            <SceneRuntimeTestSwitch />
             <div className="relative h-screen w-screen overflow-hidden">
                 <div
                     data-testid="bottom-hud"

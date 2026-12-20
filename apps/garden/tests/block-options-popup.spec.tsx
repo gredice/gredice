@@ -631,6 +631,106 @@ test('sandbox gardens offer Obriši and delete without a refund line', async ({
     expect(backend.unhandledGets).toEqual([]);
 });
 
+test('the remove confirmation grows out of the pressed tile and its dim fades in, every time', async ({
+    mount,
+    page,
+}) => {
+    const errors = await setUp(page);
+    const backend = await installBlockOptionsBackend(page, {
+        garden: createBlockOptionsFixtureGarden({ sandbox: true }),
+    });
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await mount(<BlockOptionsFixture sandbox />);
+    await waitForBlockOptionsFixture(page, { blockId: bush });
+    // Notes every dialog part that is given its starting style. The
+    // confirmation mounts already open the first time, which used to skip
+    // the entrance: the card and the full blur were there in one frame.
+    await page.evaluate(() => {
+        const started: string[] = [];
+        Reflect.set(window, '__startedRemoveParts', started);
+        function note(element: Element) {
+            if (
+                !(element instanceof HTMLElement) ||
+                !element.hasAttribute('data-starting-style')
+            ) {
+                return;
+            }
+            if (element.dataset.modalSurface) started.push('dialog');
+            if (element.dataset.modalBackdrop) started.push('backdrop');
+        }
+        new MutationObserver((records) => {
+            for (const record of records) {
+                if (record.target instanceof Element) note(record.target);
+                for (const node of record.addedNodes) {
+                    if (!(node instanceof Element)) continue;
+                    note(node);
+                    for (const element of node.querySelectorAll(
+                        '[data-starting-style]',
+                    )) {
+                        note(element);
+                    }
+                }
+            }
+        }).observe(document.body, {
+            attributeFilter: ['data-starting-style'],
+            attributes: true,
+            childList: true,
+            subtree: true,
+        });
+    });
+    async function takeStarted() {
+        return page.evaluate(() => {
+            const started = Reflect.get(window, '__startedRemoveParts');
+            if (!Array.isArray(started)) return [];
+            return started.splice(0).sort();
+        });
+    }
+
+    for (const round of ['first', 'again']) {
+        await openBlockOptions(page, bush);
+        const removeTile = tile(page, 'remove');
+        const tileBox = await removeTile.boundingBox();
+        if (!tileBox) throw new Error('The Obriši tile is not on screen.');
+        await removeTile.click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        expect(await takeStarted(), round).toEqual(
+            expect.arrayContaining(['backdrop', 'dialog']),
+        );
+        // It grows from where Obriši was pressed, not from its middle.
+        const origin = await dialog.evaluate((element) => {
+            const viewport = {
+                height: window.innerHeight,
+                width: window.innerWidth,
+            };
+            const value = element.style.getPropertyValue('--game-modal-origin');
+            const [x, y] = [...value.matchAll(/(-?\d+)px/g)].map((match) =>
+                Number(match[1]),
+            );
+            return {
+                x: viewport.width / 2 + (x ?? Number.NaN),
+                y: viewport.height / 2 + (y ?? Number.NaN),
+            };
+        });
+        expect(
+            Math.abs(origin.x - (tileBox.x + tileBox.width / 2)),
+            round,
+        ).toBeLessThanOrEqual(2);
+        expect(
+            Math.abs(origin.y - (tileBox.y + tileBox.height / 2)),
+            round,
+        ).toBeLessThanOrEqual(2);
+        await dialog
+            .getByRole('button', { name: blockRemoveCopy.cancel })
+            .click();
+        await expect(dialog).toHaveCount(0);
+    }
+
+    expect(errors).toEqual([]);
+    expect(backend.writes).toEqual([]);
+    expect(backend.unhandledGets).toEqual([]);
+});
+
 test('recycling a new raised bed names its cart items and removes them too', async ({
     mount,
     page,

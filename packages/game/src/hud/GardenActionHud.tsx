@@ -254,7 +254,13 @@ export function GardenActionHud({ enabled = true }: { enabled?: boolean }) {
                 )}
                 key={opened.key}
                 defaultOpen
-                onClose={() => setOpened(null)}
+                // A picker that another action replaced may still finish its
+                // write: it must not close the action that replaced it.
+                onClose={() =>
+                    setOpened((current) =>
+                        current === opened ? null : current,
+                    )
+                }
                 gardenId={openedAction.gardenId}
                 raisedBedId={openedAction.raisedBedId}
                 positionIndex={openedAction.positionIndex}

@@ -1,6 +1,7 @@
 'use client';
 
 import { CalendarDatePicker } from '@gredice/ui/CalendarDatePicker';
+import { Collapse } from '@gredice/ui/Collapse';
 import { GameCalendarIcon } from '@gredice/ui/GameIcons';
 import {
     Cloud,
@@ -21,6 +22,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveTime } from '../hooks/useLiveTime';
+import { useGamePresence } from '../shared-ui/game-motion';
 import {
     GameMedallion,
     gameCandyClassName,
@@ -272,6 +274,8 @@ function WeatherSliderLabel({
     );
 }
 
+const customWeatherFoldMs = 200;
+
 export function SandboxEnvironmentHud() {
     const currentTime = useLiveTime();
     const [customWeatherControlsOpen, setCustomWeatherControlsOpen] =
@@ -298,6 +302,11 @@ export function SandboxEnvironmentHud() {
     );
     const customWeatherSelected =
         customWeatherControlsOpen || !activeWeatherPreset;
+    // The sliders stay while they fold away, then leave.
+    const customWeatherFold = useGamePresence(
+        customWeatherSelected,
+        customWeatherFoldMs,
+    );
 
     useEffect(() => {
         if (weatherOverride) {
@@ -382,7 +391,7 @@ export function SandboxEnvironmentHud() {
                             Uvjeti
                         </span>
                     </div>
-                    <Stack spacing={4} className="px-4 pt-1 pb-4">
+                    <div className="px-4 pt-1 pb-4">
                         <div className="flex flex-wrap gap-1.5">
                             {weatherPresets.map((preset) => {
                                 const active =
@@ -419,181 +428,202 @@ export function SandboxEnvironmentHud() {
                                 Prilagođeno
                             </button>
                         </div>
-                        {customWeatherSelected ? (
-                            <Stack spacing={3}>
-                                <Slider
-                                    aria-label="Oblaci"
-                                    label={
-                                        <WeatherSliderLabel
-                                            icon={Cloud}
-                                            label="Oblaci"
-                                            value={formatPercent(
-                                                weather.cloudy,
-                                            )}
-                                        />
-                                    }
-                                    min={0}
-                                    max={1}
-                                    step={0.01}
-                                    value={[weather.cloudy]}
-                                    onValueChange={([nextValue]) => {
-                                        if (typeof nextValue === 'number') {
-                                            updateWeather({
-                                                cloudy: clampTimeOfDay(
-                                                    nextValue,
-                                                ),
-                                            });
+                        {/* The sliders unfold under the chips. The pop-up
+                            hangs from its chip, so while its height eases
+                            it keeps its place. */}
+                        <Collapse
+                            appear={customWeatherSelected}
+                            duration={customWeatherFoldMs}
+                        >
+                            {customWeatherFold.present ? (
+                                <Stack
+                                    className="pt-4"
+                                    inert={!customWeatherSelected || undefined}
+                                    spacing={3}
+                                >
+                                    <Slider
+                                        aria-label="Oblaci"
+                                        label={
+                                            <WeatherSliderLabel
+                                                icon={Cloud}
+                                                label="Oblaci"
+                                                value={formatPercent(
+                                                    weather.cloudy,
+                                                )}
+                                            />
                                         }
-                                    }}
-                                />
-                                <Slider
-                                    aria-label="Kiša"
-                                    label={
-                                        <WeatherSliderLabel
-                                            icon={Droplets}
-                                            label="Kiša"
-                                            value={formatPercent(weather.rainy)}
-                                        />
-                                    }
-                                    min={0}
-                                    max={1}
-                                    step={0.01}
-                                    value={[weather.rainy]}
-                                    onValueChange={([nextValue]) => {
-                                        if (typeof nextValue === 'number') {
-                                            updateWeather({
-                                                rainy: clampTimeOfDay(
-                                                    nextValue,
-                                                ),
-                                            });
+                                        min={0}
+                                        max={1}
+                                        step={0.01}
+                                        value={[weather.cloudy]}
+                                        onValueChange={([nextValue]) => {
+                                            if (typeof nextValue === 'number') {
+                                                updateWeather({
+                                                    cloudy: clampTimeOfDay(
+                                                        nextValue,
+                                                    ),
+                                                });
+                                            }
+                                        }}
+                                    />
+                                    <Slider
+                                        aria-label="Kiša"
+                                        label={
+                                            <WeatherSliderLabel
+                                                icon={Droplets}
+                                                label="Kiša"
+                                                value={formatPercent(
+                                                    weather.rainy,
+                                                )}
+                                            />
                                         }
-                                    }}
-                                />
-                                <Slider
-                                    aria-label="Snijeg"
-                                    label={
-                                        <WeatherSliderLabel
-                                            icon={Snowflake}
-                                            label="Snijeg"
-                                            value={formatPercent(weather.snowy)}
-                                        />
-                                    }
-                                    min={0}
-                                    max={1}
-                                    step={0.01}
-                                    value={[weather.snowy]}
-                                    onValueChange={([nextValue]) => {
-                                        if (typeof nextValue === 'number') {
-                                            updateWeather({
-                                                snowy: clampTimeOfDay(
-                                                    nextValue,
-                                                ),
-                                            });
+                                        min={0}
+                                        max={1}
+                                        step={0.01}
+                                        value={[weather.rainy]}
+                                        onValueChange={([nextValue]) => {
+                                            if (typeof nextValue === 'number') {
+                                                updateWeather({
+                                                    rainy: clampTimeOfDay(
+                                                        nextValue,
+                                                    ),
+                                                });
+                                            }
+                                        }}
+                                    />
+                                    <Slider
+                                        aria-label="Snijeg"
+                                        label={
+                                            <WeatherSliderLabel
+                                                icon={Snowflake}
+                                                label="Snijeg"
+                                                value={formatPercent(
+                                                    weather.snowy,
+                                                )}
+                                            />
                                         }
-                                    }}
-                                />
-                                <Slider
-                                    aria-label="Magla"
-                                    label={
-                                        <WeatherSliderLabel
-                                            icon={Cloud}
-                                            label="Magla"
-                                            value={formatPercent(weather.foggy)}
-                                        />
-                                    }
-                                    min={0}
-                                    max={1}
-                                    step={0.01}
-                                    value={[weather.foggy]}
-                                    onValueChange={([nextValue]) => {
-                                        if (typeof nextValue === 'number') {
-                                            updateWeather({
-                                                foggy: clampTimeOfDay(
-                                                    nextValue,
-                                                ),
-                                            });
+                                        min={0}
+                                        max={1}
+                                        step={0.01}
+                                        value={[weather.snowy]}
+                                        onValueChange={([nextValue]) => {
+                                            if (typeof nextValue === 'number') {
+                                                updateWeather({
+                                                    snowy: clampTimeOfDay(
+                                                        nextValue,
+                                                    ),
+                                                });
+                                            }
+                                        }}
+                                    />
+                                    <Slider
+                                        aria-label="Magla"
+                                        label={
+                                            <WeatherSliderLabel
+                                                icon={Cloud}
+                                                label="Magla"
+                                                value={formatPercent(
+                                                    weather.foggy,
+                                                )}
+                                            />
                                         }
-                                    }}
-                                />
-                                <Slider
-                                    aria-label="Oluja"
-                                    label={
-                                        <WeatherSliderLabel
-                                            icon={Lightning}
-                                            label="Oluja"
-                                            value={formatPercent(
-                                                weather.thundery ?? 0,
-                                            )}
-                                        />
-                                    }
-                                    min={0}
-                                    max={1}
-                                    step={0.01}
-                                    value={[weather.thundery ?? 0]}
-                                    onValueChange={([nextValue]) => {
-                                        if (typeof nextValue === 'number') {
-                                            updateWeather({
-                                                thundery:
-                                                    clampTimeOfDay(nextValue),
-                                            });
+                                        min={0}
+                                        max={1}
+                                        step={0.01}
+                                        value={[weather.foggy]}
+                                        onValueChange={([nextValue]) => {
+                                            if (typeof nextValue === 'number') {
+                                                updateWeather({
+                                                    foggy: clampTimeOfDay(
+                                                        nextValue,
+                                                    ),
+                                                });
+                                            }
+                                        }}
+                                    />
+                                    <Slider
+                                        aria-label="Oluja"
+                                        label={
+                                            <WeatherSliderLabel
+                                                icon={Lightning}
+                                                label="Oluja"
+                                                value={formatPercent(
+                                                    weather.thundery ?? 0,
+                                                )}
+                                            />
                                         }
-                                    }}
-                                />
-                                <Slider
-                                    aria-label="Vjetar"
-                                    label={
-                                        <WeatherSliderLabel
-                                            icon={Wind}
-                                            label="Vjetar"
-                                            value={formatWholeNumber(
-                                                weather.windSpeed ?? 0,
-                                            )}
-                                        />
-                                    }
-                                    min={0}
-                                    max={3}
-                                    step={1}
-                                    value={[weather.windSpeed ?? 0]}
-                                    onValueChange={([nextValue]) => {
-                                        if (typeof nextValue === 'number') {
-                                            updateWeather({
-                                                windSpeed: Math.min(
-                                                    3,
-                                                    Math.max(0, nextValue),
-                                                ),
-                                            });
+                                        min={0}
+                                        max={1}
+                                        step={0.01}
+                                        value={[weather.thundery ?? 0]}
+                                        onValueChange={([nextValue]) => {
+                                            if (typeof nextValue === 'number') {
+                                                updateWeather({
+                                                    thundery:
+                                                        clampTimeOfDay(
+                                                            nextValue,
+                                                        ),
+                                                });
+                                            }
+                                        }}
+                                    />
+                                    <Slider
+                                        aria-label="Vjetar"
+                                        label={
+                                            <WeatherSliderLabel
+                                                icon={Wind}
+                                                label="Vjetar"
+                                                value={formatWholeNumber(
+                                                    weather.windSpeed ?? 0,
+                                                )}
+                                            />
                                         }
-                                    }}
-                                />
-                                <Slider
-                                    aria-label="Snježni pokrov"
-                                    label={
-                                        <WeatherSliderLabel
-                                            icon={Snowflake}
-                                            label="Snježni pokrov"
-                                            value={formatCentimeters(
-                                                weather.snowAccumulation ?? 0,
-                                            )}
-                                        />
-                                    }
-                                    min={0}
-                                    max={50}
-                                    step={1}
-                                    value={[weather.snowAccumulation ?? 0]}
-                                    onValueChange={([nextValue]) => {
-                                        if (typeof nextValue === 'number') {
-                                            updateWeather({
-                                                snowAccumulation: Math.min(
-                                                    50,
-                                                    Math.max(0, nextValue),
-                                                ),
-                                            });
+                                        min={0}
+                                        max={3}
+                                        step={1}
+                                        value={[weather.windSpeed ?? 0]}
+                                        onValueChange={([nextValue]) => {
+                                            if (typeof nextValue === 'number') {
+                                                updateWeather({
+                                                    windSpeed: Math.min(
+                                                        3,
+                                                        Math.max(0, nextValue),
+                                                    ),
+                                                });
+                                            }
+                                        }}
+                                    />
+                                    <Slider
+                                        aria-label="Snježni pokrov"
+                                        label={
+                                            <WeatherSliderLabel
+                                                icon={Snowflake}
+                                                label="Snježni pokrov"
+                                                value={formatCentimeters(
+                                                    weather.snowAccumulation ??
+                                                        0,
+                                                )}
+                                            />
                                         }
-                                    }}
-                                />
-                            </Stack>
-                        ) : null}
-                    </Stack>
+                                        min={0}
+                                        max={50}
+                                        step={1}
+                                        value={[weather.snowAccumulation ?? 0]}
+                                        onValueChange={([nextValue]) => {
+                                            if (typeof nextValue === 'number') {
+                                                updateWeather({
+                                                    snowAccumulation: Math.min(
+                                                        50,
+                                                        Math.max(0, nextValue),
+                                                    ),
+                                                });
+                                            }
+                                        }}
+                                    />
+                                </Stack>
+                            ) : null}
+                        </Collapse>
+                    </div>
                 </Stack>
             </Popper>
             <span

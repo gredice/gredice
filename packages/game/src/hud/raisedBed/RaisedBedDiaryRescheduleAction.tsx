@@ -21,6 +21,7 @@ import {
 } from '../../hooks/useSelectedPlantingOwnerAction';
 import { useIsLocalHudPreview } from '../../localPreview';
 import { GameModal } from '../../shared-ui/game-modal';
+import { RaisedBedDialogNotice } from './shared/RaisedBedDialogNotice';
 
 export function RaisedBedDiaryRescheduleAction({
     disabledReason,
@@ -167,11 +168,13 @@ export function RaisedBedDiaryRescheduleAction({
                     </Stack>
 
                     {errorMessage ? (
-                        <Alert color="danger">
-                            <Typography level="body2">
-                                {errorMessage}
-                            </Typography>
-                        </Alert>
+                        <RaisedBedDialogNotice key={errorMessage}>
+                            <Alert color="danger">
+                                <Typography level="body2">
+                                    {errorMessage}
+                                </Typography>
+                            </Alert>
+                        </RaisedBedDialogNotice>
                     ) : null}
 
                     <CalendarDatePicker

@@ -176,6 +176,10 @@ test('removes keyed errors and omits the address when changing to pickup', async
     await expect(street).toHaveCount(0);
     await submit.click();
     await expect(form.getByText('Hvala ti!')).toBeVisible();
+    // Focus follows the answer to the thanks that replaced the form.
+    await expect(
+        form.getByRole('heading', { name: 'Hvala ti!' }),
+    ).toBeFocused();
     expect(submissions.at(-1)).toEqual([
         {
             questionId: 'method',
@@ -209,5 +213,7 @@ for (const status of ['expired', 'canceled', 'submitted']) {
             ),
         ).toBeVisible();
         await expect(component.getByRole('radio')).toHaveCount(0);
+        // Nothing was just sent, so nothing takes focus.
+        await expect(component.getByRole('heading')).not.toBeFocused();
     });
 }

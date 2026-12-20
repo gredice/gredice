@@ -3,11 +3,16 @@ import {
     normalizeWoodenSignMessage,
     sanitizeWoodenSignDraft,
 } from '@gredice/js/woodenSign';
+import { Collapse } from '@gredice/ui/Collapse';
 import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { useBlockMessage } from '../../hooks/useBlockMessage';
+import { useGamePresence } from '../../shared-ui/game-motion';
 import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import { WoodenSignPreview } from './WoodenSignPreview';
+
+/** How long the error notice takes to open or fold its room. */
+const noticeFoldMs = 200;
 
 /**
  * The form around one sign. The dialog holds `saving`, so it can stay open
@@ -82,15 +87,29 @@ export function WoodenSignEditor({
         updateMessage.error instanceof Error
             ? updateMessage.error.message
             : null;
+    // The notice opens its own room above the sign, so the sign eases down
+    // instead of jumping, and keeps its text while it folds away.
+    const [shownError, setShownError] = useState(errorMessage);
+    if (errorMessage && errorMessage !== shownError) {
+        setShownError(errorMessage);
+    }
+    const errorPresence = useGamePresence(Boolean(errorMessage), noticeFoldMs);
 
     return (
         <form onSubmit={handleSubmit}>
             {/* Above the sign, where an open keyboard does not cover it. */}
-            {errorMessage ? (
-                <GameNotice className="mb-2" role="alert" tone="ripe">
-                    {errorMessage}
-                </GameNotice>
-            ) : null}
+            <Collapse appear={Boolean(errorMessage)} duration={noticeFoldMs}>
+                {errorPresence.present && shownError ? (
+                    <GameNotice
+                        className="mb-2"
+                        inert={errorPresence.exiting || undefined}
+                        role={errorPresence.exiting ? undefined : 'alert'}
+                        tone="ripe"
+                    >
+                        {shownError}
+                    </GameNotice>
+                ) : null}
+            </Collapse>
             <WoodenSignPreview
                 onCancel={onClose}
                 onChange={(nextDraft) => {

@@ -2,7 +2,11 @@ import { Spinner } from '@gredice/ui/Spinner';
 import { cx } from '@gredice/ui/utils';
 import type { CSSProperties, ReactNode } from 'react';
 import { woodenSignColors } from '../../data/woodenSignColors';
-import { gameMotionIndex, gamePopClassName } from '../../shared-ui/game-motion';
+import {
+    gameFadeInClassName,
+    gameMotionIndex,
+    gamePopClassName,
+} from '../../shared-ui/game-motion';
 import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
 import styles from './WoodenSign.module.css';
 import { WoodenSignActionArtwork } from './WoodenSignActionArtwork';
@@ -65,14 +69,25 @@ export function WoodenSign({
                 className={cx(styles.save, gamePopClassName)}
                 disabled={saveState === 'unavailable'}
                 icon={
-                    saving ? (
-                        <Spinner
-                            className="size-6 motion-reduce:animate-none"
-                            loadingLabel="Spremanje"
+                    // The checkmark shrinks and fades away as the spinner
+                    // fades in where it stood.
+                    <span
+                        className={styles.saveIcon}
+                        data-saving={saving || undefined}
+                    >
+                        <WoodenSignActionArtwork
+                            art="confirm"
+                            className={styles.saveArt}
                         />
-                    ) : (
-                        <WoodenSignActionArtwork art="confirm" />
-                    )
+                        {saving ? (
+                            <span className={gameFadeInClassName}>
+                                <Spinner
+                                    className="size-6 motion-reduce:animate-none"
+                                    loadingLabel="Spremanje"
+                                />
+                            </span>
+                        ) : null}
+                    </span>
                 }
                 label="Spremi natpis"
                 size="lg"

@@ -11,7 +11,12 @@ import { cx } from '@gredice/ui/utils';
 import type { UIMessage } from 'ai';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+    gameFadeOutClassName,
+    gamePopClassName,
+    useGamePresence,
+} from '../shared-ui/game-motion';
 import { photoAnalysisAttachment } from './raisedBed/photoAnalysisChat';
 import styles from './SuncokretChat.module.css';
 import { SuncokretMessageText } from './SuncokretMessageText';
@@ -20,10 +25,11 @@ import {
     debugJson,
     isCompletedRecommendationPart,
     isToolApprovalRequested,
+    isToolApprovalRespondedState,
     isToolDeniedState,
     isToolErrorState,
     isToolRunningState,
-    messagePartKey,
+    messagePartKeys,
     textPart,
     toolActivitySummary,
     toolPart,
@@ -50,7 +56,9 @@ export function SuncokretChatMessage({
     isStreaming,
     message,
     actions,
+    thinking: thinkingLive = false,
     thinkingIndicator,
+    thinkingHandoff = false,
 }: {
     addToolApprovalResponse: ReturnType<
         typeof useChat
@@ -59,24 +67,40 @@ export function SuncokretChatMessage({
     isStreaming: boolean;
     message: UIMessage;
     actions?: ReactNode;
+    /** Whether the answer is still on its way: the pill shows until words do. */
+    thinking?: boolean;
+    /**
+     * The thinking pill. It stays given after the answer is done, so the pill
+     * still has its content while it fades out.
+     */
     thinkingIndicator?: ReactNode;
+    /**
+     * The separate thinking row showed until this message arrived: its pill
+     * fades out here even when the first words, or the whole answer, came
+     * with the message.
+     */
+    thinkingHandoff?: boolean;
 }) {
     const isUser = message.role === 'user';
     const analysis = !isUser
         ? photoAnalysisAttachment(message.metadata)
         : undefined;
-    const partKeyCounts = new Map<string, number>();
-    const keyedParts = message.parts.map((part) => {
-        const baseKey = messagePartKey(part);
-        const duplicateCount = partKeyCounts.get(baseKey) ?? 0;
-        partKeyCounts.set(baseKey, duplicateCount + 1);
-
-        return {
-            key:
-                duplicateCount === 0 ? baseKey : `${baseKey}:${duplicateCount}`,
-            part,
-        };
-    });
+    const partKeys = messagePartKeys(message.parts);
+    const keyedParts = message.parts.map((part, index) => ({
+        key: partKeys[index] ?? `part:${index}`,
+        part,
+    }));
+    // What the message already showed when it came into view is simply
+    // there: only text that arrives while it is watched fades in, whether
+    // or not the message is still streaming.
+    const [textKeysAtMount] = useState(
+        () =>
+            new Set(
+                keyedParts.flatMap(({ key, part }) =>
+                    textPart(part) ? [key] : [],
+                ),
+            ),
+    );
     const completedRecommendationParts = keyedParts.flatMap(({ key, part }) => {
         const toolData = toolPart(part);
         return toolData && isCompletedRecommendationPart(toolData)
@@ -108,8 +132,42 @@ export function SuncokretChatMessage({
     const hasDeniedTool = passiveToolParts.some((part) =>
         isToolDeniedState(toolState(part)),
     );
+    // Allowing or refusing a step replaces its buttons with this answer,
+    // which pops in each time a step is answered while in view: answers
+    // already given when the message came into view are simply there.
+    const answeredStepIds = passiveToolParts.flatMap((part, index) => {
+        const state = toolState(part);
+        return isToolDeniedState(state) || isToolApprovalRespondedState(state)
+            ? [
+                  typeof part.toolCallId === 'string'
+                      ? part.toolCallId
+                      : `#${index}`,
+              ]
+            : [];
+    });
+    const [answeredAtMount] = useState(() => new Set(answeredStepIds));
+    const newAnswers = answeredStepIds.filter(
+        (id) => !answeredAtMount.has(id),
+    ).length;
+    const answerPops = newAnswers > 0;
     const showToolSpinner =
         isStreaming || (hasRunningTool && !hasToolError && !hasDeniedTool);
+    // The thinking pill fades away where the first words fade in, so the
+    // answer takes its place instead of swapping with it in one frame.
+    const showThinking =
+        !showToolActivity &&
+        !hasText &&
+        toolParts.length === 0 &&
+        thinkingLive &&
+        Boolean(thinkingIndicator);
+    const thinking = useGamePresence(showThinking);
+    // Arriving with its first words already in, the message takes over the
+    // thinking row's pill only to fade it out.
+    const [handoffShown, setHandoffShown] = useState(
+        !showThinking && thinkingHandoff && Boolean(thinkingIndicator),
+    );
+    useEffect(() => setHandoffShown(false), []);
+    const handoff = useGamePresence(handoffShown);
 
     return (
         <ChatMessageLayout
@@ -134,7 +192,10 @@ export function SuncokretChatMessage({
                     'flex flex-col gap-2',
                     isUser
                         ? styles.userBubble
-                        : cx('w-full max-w-full', styles.assistantBubble),
+                        : cx(
+                              'relative w-full max-w-full',
+                              styles.assistantBubble,
+                          ),
                 )}
                 variant={isUser ? 'sunflower' : 'outline'}
             >
@@ -168,6 +229,7 @@ export function SuncokretChatMessage({
                         return (
                             <SuncokretMessageText
                                 key={key}
+                                enters={!textKeysAtMount.has(key)}
                                 isStreaming={isStreaming}
                             >
                                 {text}
@@ -208,7 +270,13 @@ export function SuncokretChatMessage({
                 })}
                 {showToolActivity ? (
                     <ChatMarker
-                        className={styles.statusPill}
+                        // The answer pops in where the buttons were, again
+                        // for each further answer.
+                        key={answerPops ? `answered:${newAnswers}` : 'activity'}
+                        className={cx(
+                            styles.statusPill,
+                            answerPops && gamePopClassName,
+                        )}
                         data-tone={hasToolError ? 'sunflower' : undefined}
                         icon={
                             showToolSpinner ? (
@@ -228,8 +296,19 @@ export function SuncokretChatMessage({
                             parts: passiveToolParts,
                         })}
                     </ChatMarker>
+                ) : thinking.exiting || handoff.present ? (
+                    // Out of the flow, over where the answer starts.
+                    <div
+                        aria-hidden="true"
+                        className={cx(
+                            'pointer-events-none absolute',
+                            gameFadeOutClassName,
+                        )}
+                    >
+                        {thinkingIndicator}
+                    </div>
                 ) : (
-                    !hasText && toolParts.length === 0 && thinkingIndicator
+                    thinking.present && thinkingIndicator
                 )}
                 {debug && Boolean(message.metadata) && (
                     <details>

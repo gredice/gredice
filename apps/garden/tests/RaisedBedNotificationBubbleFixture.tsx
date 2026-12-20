@@ -8,6 +8,7 @@ import { useHoveredBlockStore } from '../../../packages/game/src/controls/useHov
 import {
     RaisedBedNotificationBubble,
     RaisedBedNotificationImageViewer,
+    useRaisedBedNotificationBubbleExits,
 } from '../../../packages/game/src/hud/RaisedBedNotificationBubbles';
 import type { RaisedBedNotificationViewerImage } from '../../../packages/game/src/hud/RaisedBedNotificationSurface';
 import type { SelectedRaisedBedGardenNotification } from '../../../packages/game/src/raisedBedNotifications';
@@ -92,6 +93,24 @@ export function RaisedBedNotificationBubbleFixture({
     }
     const [viewerImage, setViewerImage] =
         useState<RaisedBedNotificationViewerImage | null>(null);
+    const [eastNotifications, setEastNotifications] = useState(() =>
+        overlap
+            ? [
+                  {
+                      ...fixtureNotification(),
+                      raisedBedId: 18,
+                      id: 'east',
+                  },
+              ]
+            : [],
+    );
+    // As in the garden: a card whose last item goes plays its exit.
+    const bubbles = useRaisedBedNotificationBubbleExits([
+        ...(notifications.length ? [{ raisedBedId: 17, notifications }] : []),
+        ...(eastNotifications.length
+            ? [{ raisedBedId: 18, notifications: eastNotifications }]
+            : []),
+    ]);
 
     return (
         <div
@@ -132,45 +151,48 @@ export function RaisedBedNotificationBubbleFixture({
                     <planeGeometry args={[3, 2]} />
                     <meshBasicMaterial color="#589b47" />
                 </mesh>
-                {notifications.length ? (
-                    <RaisedBedNotificationBubble
-                        block={block}
-                        notifications={notifications}
-                        onDismiss={({ id }) => {
-                            setDismissCount((count) => count + 1);
-                            remove(id);
-                        }}
-                        onOpen={({ id }) => {
-                            setBubbleOpenCount((count) => count + 1);
-                            remove(id);
-                        }}
-                        onOpenImage={({ id, header }, imageUrl) => {
-                            setImageOpenCount((count) => count + 1);
-                            setViewerImage({
-                                alt: header,
-                                src: imageUrl,
-                            });
-                            remove(id);
-                        }}
-                        position={[positionX, 0.25, 0]}
-                    />
-                ) : null}
-                {overlap ? (
-                    <RaisedBedNotificationBubble
-                        block={adjacentBlock}
-                        notifications={[
-                            {
-                                ...fixtureNotification(),
-                                raisedBedId: 18,
-                                id: 'east',
-                            },
-                        ]}
-                        onDismiss={() => undefined}
-                        onOpen={() => undefined}
-                        onOpenImage={() => undefined}
-                        position={[1, 0.25, 0]}
-                    />
-                ) : null}
+                {bubbles.map(({ group, leaving }) =>
+                    group.raisedBedId === 18 ? (
+                        <RaisedBedNotificationBubble
+                            block={adjacentBlock}
+                            key={group.raisedBedId}
+                            leaving={leaving}
+                            notifications={group.notifications}
+                            onDismiss={({ id }) =>
+                                setEastNotifications((items) =>
+                                    items.filter((item) => item.id !== id),
+                                )
+                            }
+                            onOpen={() => undefined}
+                            onOpenImage={() => undefined}
+                            position={[1, 0.25, 0]}
+                        />
+                    ) : (
+                        <RaisedBedNotificationBubble
+                            block={block}
+                            key={group.raisedBedId}
+                            leaving={leaving}
+                            notifications={group.notifications}
+                            onDismiss={({ id }) => {
+                                setDismissCount((count) => count + 1);
+                                remove(id);
+                            }}
+                            onOpen={({ id }) => {
+                                setBubbleOpenCount((count) => count + 1);
+                                remove(id);
+                            }}
+                            onOpenImage={({ id, header }, imageUrl) => {
+                                setImageOpenCount((count) => count + 1);
+                                setViewerImage({
+                                    alt: header,
+                                    src: imageUrl,
+                                });
+                                remove(id);
+                            }}
+                            position={[positionX, 0.25, 0]}
+                        />
+                    ),
+                )}
             </Canvas>
             <RaisedBedNotificationImageViewer
                 image={viewerImage}

@@ -2,6 +2,7 @@ import { GameHeartIcon, GameLightningIcon } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
 import {
     gameFadeInClassName,
+    gameFadeOutClassName,
     gameMotionIndex,
     gamePopClassName,
 } from '../../shared-ui/game-motion';
@@ -124,15 +125,20 @@ function relationshipConnectorPath(
 
 export function RaisedBedFieldRelationshipIndicator({
     indicator,
+    leaving = false,
     showBadge = true,
 }: {
     indicator: RaisedBedFieldRelationshipIndicatorData;
+    /** The layer was turned off: the marks fade out together. */
+    leaving?: boolean;
     showBadge?: boolean;
 }) {
     const title = relationshipTitle(indicator);
     // Turning the layer on pops the marks in across the bed, field by field.
     // The badge is placed with `translate`, so the pop's transform is free.
-    const entranceStyle = gameMotionIndex(indicator.positionIndex);
+    const entranceStyle = leaving
+        ? undefined
+        : gameMotionIndex(indicator.positionIndex);
 
     return (
         <>
@@ -141,7 +147,7 @@ export function RaisedBedFieldRelationshipIndicator({
                 aria-hidden
                 className={cx(
                     'pointer-events-none absolute -inset-0.5 z-0 overflow-visible',
-                    gameFadeInClassName,
+                    leaving ? gameFadeOutClassName : gameFadeInClassName,
                 )}
                 focusable="false"
                 preserveAspectRatio="none"
@@ -155,13 +161,15 @@ export function RaisedBedFieldRelationshipIndicator({
             </svg>
             {showBadge ? (
                 <div
+                    aria-hidden={leaving ? true : undefined}
                     aria-label={title}
                     className={cx(
                         'pointer-events-none absolute z-10',
                         raisedBedFieldRelationBadgeClassName,
                         directionClassNames[indicator.direction],
-                        gamePopClassName,
+                        leaving ? gameFadeOutClassName : gamePopClassName,
                     )}
+                    data-motion-state={leaving ? 'exiting' : 'present'}
                     data-relationship-status={indicator.status}
                     data-tone={
                         indicator.status === 'companion' ? 'grass' : 'ripe'

@@ -4,7 +4,7 @@ import { GameCameraIcon as Camera } from '@gredice/ui/GameIcons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
 import { Spinner } from '@gredice/ui/Spinner';
 import { cx } from '@gredice/ui/utils';
-import { type ReactNode, useEffect, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useGardenOperations } from '../../hooks/useGardenOperations';
 import { useOperationDefinitions } from '../../hooks/useOperations';
@@ -14,6 +14,7 @@ import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
 import { useShoppingCart } from '../../hooks/useShoppingCart';
 import { useIsLocalHudPreview } from '../../localPreview';
 import { GameModal, GameModalHeader } from '../../shared-ui/game-modal';
+import { gamePopClassName } from '../../shared-ui/game-motion';
 import {
     GameCandyButton,
     gameSocketClassName,
@@ -142,6 +143,14 @@ export function RaisedBedPhotosModal({
     const isLocalHudPreview = useIsLocalHudPreview();
     const { data: operationsData } = useOperationDefinitions();
     const setShoppingCartItem = useSetShoppingCartItem();
+    // A request confirmed in this opening of the album pops its new tag in;
+    // one already waiting when the album opened is simply there, also when
+    // a confirmation finishes after the album was closed and opened again.
+    const [albumOpening, setAlbumOpening] = useState(0);
+    const [confirmedInOpening, setConfirmedInOpening] = useState<number | null>(
+        null,
+    );
+    const photoRequestConfirmed = confirmedInOpening === albumOpening;
     const history = useGardenOperations({
         includeCompleted: true,
         pageSize: PHOTO_PAGE_SIZE,
@@ -375,6 +384,7 @@ export function RaisedBedPhotosModal({
                         gameToneClassName,
                         gameTagClassName,
                         styles.statusTag,
+                        photoRequestConfirmed && gamePopClassName,
                     )}
                     data-raised-bed-photo-status="cart"
                     data-tone="sunflower"
@@ -413,6 +423,7 @@ export function RaisedBedPhotosModal({
             gardenId={gardenId}
             operation={plantPhotoOperation}
             onConfirm={async (scheduledDate, requestNote) => {
+                const openingAtConfirm = albumOpening;
                 await setShoppingCartItem.mutateAsync({
                     amount: 1,
                     entityId: plantPhotoOperation.id.toString(),
@@ -425,6 +436,7 @@ export function RaisedBedPhotosModal({
                         scheduledDate: scheduledDate.toISOString(),
                     }),
                 });
+                setConfirmedInOpening(openingAtConfirm);
             }}
             positionIndex={positionIndex}
             raisedBedId={raisedBedId}
@@ -525,6 +537,9 @@ export function RaisedBedPhotosModal({
                 content: plantPhotoOperation
                     ? 'Fotografije snima vrtlar dok radi u gredici. Novu možeš i zatražiti: odaberi dan, potvrdi zahtjev u košari i vrtlar će snimiti biljku.'
                     : 'Fotografije snima vrtlar dok radi u gredici. Dodirni fotografiju za uvećani prikaz.',
+            }}
+            onOpenChange={(open) => {
+                if (open) setAlbumOpening((opening) => opening + 1);
             }}
             trigger={trigger}
         >

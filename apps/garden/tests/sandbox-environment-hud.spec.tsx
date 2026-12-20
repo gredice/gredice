@@ -23,8 +23,42 @@ test('sandbox environment HUD applies weather presets', async ({
     );
 
     await expect(page.getByRole('slider', { name: 'Kiša' })).toHaveCount(0);
+    // The sliders unfold: the fold's own rows ease open instead of the
+    // pop-up's height jumping.
+    const fold = page.locator('[data-collapse-state]');
+    await expect(fold).toHaveAttribute('data-collapse-state', 'closed');
+    const foldTransitions = fold.evaluate(
+        (element) =>
+            new Promise<string[]>((resolve) => {
+                const started: string[] = [];
+                element.addEventListener('transitionrun', (event) => {
+                    if (
+                        event instanceof TransitionEvent &&
+                        event.target === element
+                    ) {
+                        started.push(event.propertyName);
+                    }
+                });
+                // Every transition a change starts runs in the same frame.
+                element.addEventListener(
+                    'transitionrun',
+                    () =>
+                        requestAnimationFrame(() =>
+                            requestAnimationFrame(() => resolve(started)),
+                        ),
+                    { once: true },
+                );
+            }),
+    );
     await page.getByRole('button', { name: 'Prilagođeno' }).click();
     await expect(page.getByRole('slider', { name: 'Kiša' })).toBeVisible();
+    expect(await foldTransitions).toContain('grid-template-rows');
+    await expect(fold).toHaveAttribute('data-collapse-state', 'open');
+
+    // Back on a preset, they fold away and leave the page.
+    await page.getByRole('button', { name: 'Vedro' }).click();
+    await expect(fold).toHaveAttribute('data-collapse-state', 'closed');
+    await expect(fold.locator('input[type="range"]')).toHaveCount(0);
 });
 
 test('sandbox environment HUD can scrub time and change date', async ({

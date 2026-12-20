@@ -1,7 +1,8 @@
 import type { OperationData } from '@gredice/client';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useQueryState } from 'nuqs';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { outletGardenTargetGardenQueryKey } from '../../../packages/game/src/hooks/useOutletGardenTargetGarden';
 import { GardenActionHud } from '../../../packages/game/src/hud/GardenActionHud';
 import type { RaisedBedFieldTargetGarden } from '../../../packages/game/src/hud/raisedBed/plantPickerNavigation';
@@ -186,9 +187,27 @@ export function GardenActionStory({
             <QueryClientProvider client={queryClient}>
                 <GameStateContext.Provider value={store}>
                     <GardenActionStateProbe />
+                    <NextOperationLink />
                     <GardenActionHud />
                 </GameStateContext.Provider>
             </QueryClientProvider>
         </NuqsTestingAdapter>
     );
+}
+
+/**
+ * Follows a link to the scheduling shortcut while another action is open,
+ * as a public page in another tab would: no press in the garden, which a
+ * dialog would take as a press outside it. Tests send `garden-action-next`.
+ */
+function NextOperationLink() {
+    const [, setOperation] = useQueryState('radnja');
+    useEffect(() => {
+        const follow = () => {
+            void setOperation(shortcutOperation.id.toString());
+        };
+        window.addEventListener('garden-action-next', follow);
+        return () => window.removeEventListener('garden-action-next', follow);
+    }, [setOperation]);
+    return null;
 }

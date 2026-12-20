@@ -116,6 +116,51 @@
     justify-self: start;
 }
 
+/*
+ * The save medallion's face: the checkmark, and over it the spinner while
+ * the sign saves. They share one cell at the medallion's artwork size; the
+ * checkmark shrinks to 60% and fades out as the spinner fades in.
+ */
+.saveIcon {
+    display: grid;
+    width: 80%;
+    height: 80%;
+    place-items: center;
+    pointer-events: none;
+}
+
+.saveIcon > * {
+    grid-area: 1 / 1;
+}
+
+.saveArt {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 2px rgb(15 23 42 / 0.3));
+    user-select: none;
+    transition:
+        opacity var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in),
+        scale var(--motion-duration-exit, 140ms) var(--motion-ease-in, ease-in);
+}
+
+.saveIcon[data-saving] > .saveArt {
+    opacity: 0;
+    scale: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .saveArt {
+        transition: opacity var(--motion-duration-exit, 140ms)
+            var(--motion-ease-out, ease-out);
+    }
+
+    .saveIcon[data-saving] > .saveArt {
+        scale: none;
+    }
+}
+
 @media (min-width: 640px) {
     .face {
         height: 8rem;

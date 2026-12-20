@@ -96,6 +96,15 @@
     pointer-events: none;
 }
 
+/* Any greeting after the first shown pops in at once. */
+.greeting[data-greeting-again] {
+    animation-delay: 0s;
+}
+
+.greeting[data-greeting-again][data-leaving] {
+    animation-delay: 0s, 0s;
+}
+
 @media (min-width: 80rem) {
     .greeting {
         width: 14.5rem;

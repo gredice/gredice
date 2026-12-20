@@ -1,4 +1,4 @@
-import { gameRiseClassName } from '@gredice/game/game-motion';
+import { gameMotionIndex, gameRiseClassName } from '@gredice/game/game-motion';
 import { Button } from '@gredice/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Mail } from '@gredice/ui/icons';
@@ -15,7 +15,11 @@ export function EmailSentCard({
     return (
         <Card className={`w-full max-w-sm p-6 sm:p-10 ${gameRiseClassName}`}>
             <CardHeader>
-                <div className="flex items-center justify-center w-12 h-12 rounded-full bg-[#2f6e40] mx-auto mb-4">
+                {/* The envelope lands a beat after the card and settles. */}
+                <div
+                    className={`flex items-center justify-center w-12 h-12 rounded-full bg-[#2f6e40] mx-auto mb-4 ${gameRiseClassName}`}
+                    style={gameMotionIndex(2)}
+                >
                     <Mail className="w-6 h-6 text-white" />
                 </div>
                 <CardTitle className="text-center">Email poslan</CardTitle>
