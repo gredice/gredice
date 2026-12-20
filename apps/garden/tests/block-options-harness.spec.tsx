@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import sharp from 'sharp';
 import { BlockOptionsFixture } from '../../../packages/game/tests/BlockOptionsFixture';
 import {
     blockOptionsFixtureBlockIds,
@@ -164,6 +165,89 @@ test('mounts the garden and opens the options pop-up state through the probe', a
     expect(errors).toEqual([]);
     expect(backend.writes).toEqual([]);
     expect(backend.unhandledGets).toEqual([]);
+});
+
+test('the gift box outline follows its click bounce', async ({
+    mount,
+    page,
+}) => {
+    const errors = collectPageErrors(page);
+    const gift = { id: 'gift', name: 'GiftBox_BlueWhite', rotation: 0 };
+    const stacks = [
+        {
+            position: { x: 0, y: 0, z: 0 },
+            blocks: [{ id: 'grass', name: 'Block_Grass', rotation: 0 }, gift],
+        },
+    ];
+    await installBlockOptionsBackend(page, {
+        garden: createBlockOptionsFixtureGarden({ stacks }),
+    });
+    await page.setViewportSize(blockOptionsFixtureStageSizes.desktop);
+    await page.clock.install();
+    await mount(<BlockOptionsFixture stacks={stacks} />);
+    await waitForBlockOptionsFixture(page, { blockId: gift.id });
+    const point = await getBlockScreenPosition(page, gift.id);
+    await page.mouse.move(point.x, point.y, { steps: 6 });
+    await expect
+        .poll(
+            async () =>
+                (await readBlockOptionsProbe(page))?.outline.instancedCells,
+        )
+        .toEqual([{ x: 0, z: 0 }]);
+    // Leave room for queued frames on the software renderer before pausing.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 30_000));
+    // The blue front corner runs down the centre of the gift. Measure its
+    // bottom and the white stroke below it in the same rendered frame.
+    async function readEdges() {
+        const png = await page.screenshot({
+            clip: {
+                x: Math.round(point.x),
+                y: Math.round(point.y),
+                width: 1,
+                height: 50,
+            },
+            scale: 'css',
+        });
+        const pixels = await sharp(png).removeAlpha().raw().toBuffer();
+        let box = -1;
+        let outline = -1;
+        for (let i = 0; i < pixels.length; i += 3) {
+            const [r, g, b] = pixels.subarray(i, i + 3);
+            if (b > g && g > r) box = i / 3;
+            if (Math.min(r, g, b) > 245) outline = i / 3;
+        }
+        expect(box).toBeGreaterThan(0);
+        expect(outline).toBeGreaterThan(box);
+        return { box, outline };
+    }
+
+    const rest = await readEdges();
+    await page.mouse.click(point.x, point.y);
+    let hop = rest;
+    for (let frame = 0; frame < 10 && rest.box - hop.box < 5; frame++) {
+        await page.clock.runFor(16);
+        hop = await readEdges();
+    }
+    expect(rest.box - hop.box).toBeGreaterThanOrEqual(5);
+    // The anti-aliased blue edge can fall on either side of a pixel.
+    const gap = (edges: typeof rest) => edges.outline - edges.box;
+    expect(Math.abs(gap(hop) - gap(rest))).toBeLessThanOrEqual(1);
+    await captureBlockOptionsReview(page, {
+        path: test.info().outputPath('gift-box-mid-hop.png'),
+    });
+    await page.clock.resume();
+    await expect
+        .poll(() =>
+            page.evaluate(
+                (id) => window.__blockOptionsProbe?.readPlacement(id),
+                gift.id,
+            ),
+        )
+        .toBeNull();
+    const landed = await readEdges();
+    expect(landed.outline).toBe(rest.outline);
+    expect(Math.abs(landed.box - rest.box)).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
 });
 
 test('probe projects blocks, reports instanced outlines and follows the camera', async ({

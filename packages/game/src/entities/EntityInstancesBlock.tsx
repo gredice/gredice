@@ -117,7 +117,10 @@ import {
 } from './entityBlockInstanceIndex';
 import { canMeshBlockMaterial, GreedyBlockMesh } from './GreedyBlockMesh';
 import { blockPickupOutlineStyle } from './helpers/blockPickupOutlineStyle';
-import { HoverOutline } from './helpers/HoverOutline';
+import {
+    HoverOutline,
+    useRegisterAnimatedOutlinePart,
+} from './helpers/HoverOutline';
 import { QueuedPlacementDropAnimation } from './helpers/PlacementDropAnimation';
 import {
     type ModelInstancePart,
@@ -831,6 +834,7 @@ function EntityInstancesGeometryRenderer(
         [addressedChunks.addressByBlockId],
     );
     const animatedRenderIds = useGameState(selectAnimatedRenderIds);
+    const registerAnimatedOutlinePart = useRegisterAnimatedOutlinePart();
     const placementAnimationChunkCache = useMemo(
         () => createPlacementAnimationChunkCache<EntityBlockInstance>(),
         [],
@@ -1319,6 +1323,11 @@ function EntityInstancesGeometryRenderer(
             >
                 <group rotation={[0, data.rotation * (Math.PI / 2), 0]}>
                     <mesh
+                        ref={(mesh) =>
+                            mesh
+                                ? registerAnimatedOutlinePart?.(data.id, mesh)
+                                : undefined
+                        }
                         geometry={geometry}
                         material={material}
                         position={
@@ -1480,6 +1489,7 @@ function EntityInstancesGeometryRenderer(
                         key={`block-${instanceKey}-pickup-outline-${data.id}`}
                         {...blockPickupOutlineStyle}
                         hovered
+                        instanceId={data.id}
                     >
                         <group
                             position={data.position}
