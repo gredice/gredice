@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from '@playwright/test';
+import { settleMotion } from './motionTestSupport';
 import { SuncokretChatHudStory } from './SuncokretChatHudStory';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -1184,7 +1185,157 @@ test('a streamed answer fades in once, keeps its element as words arrive, and ol
     expect((await readAnswerMotion(page, 'Prvi')).fades).toBe(1);
 });
 
-test('an answer arriving with its first words fades the thinking pill out', async ({
+/** Opens the chat and asks; Suncokret's reply shows it thinking. */
+async function askAndWaitForThinking(page: Page) {
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
+    await chat.getByRole('textbox').fill('Što danas?');
+    await chat.getByRole('button', { name: 'Pošalji' }).click();
+    await expect(chat.getByRole('status')).toHaveText('Suncokret razmišlja...');
+    // Suncokret's reply: from the first moment, it holds the pill.
+    const reply = chat
+        .locator('[data-chat-message][data-align="start"]')
+        .last();
+    await settleMotion(chat);
+    return { chat, reply };
+}
+
+/** Notes the reply's own elements, to tell later whether it was remounted. */
+async function rememberReplyNodes(page: Page) {
+    await page.evaluate(() => {
+        const replies = document.querySelectorAll(
+            '[data-suncokret-chat] [data-chat-message][data-align="start"]',
+        );
+        const reply = replies[replies.length - 1];
+        Reflect.set(window, '__replyNodes', [
+            reply,
+            reply?.querySelector('[data-chat-message-header]'),
+            reply?.querySelector('[data-chat-message-header] > :first-child'),
+            reply?.querySelector('[data-chat-bubble]'),
+        ]);
+    });
+}
+
+function readReplyNodes(page: Page) {
+    return page.evaluate(() => {
+        const replies = document.querySelectorAll(
+            '[data-suncokret-chat] [data-chat-message][data-align="start"]',
+        );
+        const reply = replies[replies.length - 1];
+        const now = [
+            reply,
+            reply?.querySelector('[data-chat-message-header]'),
+            reply?.querySelector('[data-chat-message-header] > :first-child'),
+            reply?.querySelector('[data-chat-bubble]'),
+        ];
+        const before: unknown = Reflect.get(window, '__replyNodes');
+        const kept = Array.isArray(before)
+            ? now.map((node, index) => Boolean(node) && node === before[index])
+            : [];
+        return {
+            message: kept[0],
+            header: kept[1],
+            avatar: kept[2],
+            bubble: kept[3],
+        };
+    });
+}
+
+/**
+ * Samples every frame from now on: how visible each thinking pill is (told
+ * apart by element), how visible the words starting with `answerStart`
+ * are, and whether anything in the chat starts to rise in.
+ */
+async function recordHandOver(page: Page, answerStart: string) {
+    await page.evaluate((answerStart) => {
+        const chat = document.querySelector('[data-suncokret-chat]');
+        if (!chat) throw new Error('The chat is not open.');
+        const pillIds = new Map<Element, number>();
+        const summary = {
+            frames: 0,
+            // Neither the pill nor the words can be seen.
+            emptyFrames: 0,
+            // The pill and the words both clearly show.
+            overlapFrames: 0,
+            mostPillsAtOnce: 0,
+            pillElements: 0,
+            riseIns: 0,
+            wordsShown: false,
+        };
+        Reflect.set(window, '__handOver', summary);
+        const opacity = (element: Element | null) => {
+            let value = 1;
+            for (let node = element; node; node = node.parentElement) {
+                value *= Number(getComputedStyle(node).opacity);
+            }
+            return value;
+        };
+        const words = () => {
+            const walker = document.createTreeWalker(
+                chat,
+                NodeFilter.SHOW_TEXT,
+            );
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                if ((node.textContent ?? '').includes(answerStart)) {
+                    return opacity(node.parentElement);
+                }
+            }
+            return 0;
+        };
+        chat.addEventListener('animationstart', (event) => {
+            if (
+                event instanceof AnimationEvent &&
+                event.animationName.includes('game-rise-in')
+            ) {
+                summary.riseIns += 1;
+            }
+        });
+        const sample = () => {
+            const pills = [...chat.querySelectorAll('[role="status"]')].filter(
+                (pill) => (pill.textContent ?? '').includes('razmišlja'),
+            );
+            for (const pill of pills) {
+                if (!pillIds.has(pill)) pillIds.set(pill, pillIds.size);
+            }
+            const pill = Math.max(0, ...pills.map(opacity));
+            const shown = words();
+            summary.frames += 1;
+            if (pill === 0 && shown === 0) summary.emptyFrames += 1;
+            if (pill > 0.25 && shown > 0.25) summary.overlapFrames += 1;
+            summary.mostPillsAtOnce = Math.max(
+                summary.mostPillsAtOnce,
+                pills.length,
+            );
+            summary.pillElements = pillIds.size;
+            if (shown === 1 && pills.length === 0) summary.wordsShown = true;
+            requestAnimationFrame(sample);
+        };
+        // The first look is now, while Suncokret still thinks.
+        sample();
+    }, answerStart);
+}
+
+function readHandOver(page: Page) {
+    return page.evaluate((): unknown => Reflect.get(window, '__handOver'));
+}
+
+/** How long the words' fade-in waited, in ms. */
+function wordsFadeDelay(page: Page, text: string) {
+    return page.evaluate((text) => {
+        const fades: unknown = Reflect.get(window, '__answerFades');
+        const element = (Array.isArray(fades) ? fades : []).find(
+            (fade): fade is HTMLElement =>
+                fade instanceof HTMLElement &&
+                (fade.textContent ?? '').includes(text),
+        );
+        if (!element) return null;
+        const [first = ''] =
+            getComputedStyle(element).animationDelay.split(',');
+        return Math.round(Number.parseFloat(first) * 1000);
+    }, text);
+}
+
+test('an answer arriving whole takes over the thinking reply in place', async ({
     mount,
     page,
 }) => {
@@ -1192,31 +1343,11 @@ test('an answer arriving with its first words fades the thinking pill out', asyn
     await mount(<SuncokretChatHudStory />);
     const stream = await holdChatStream(page);
     await recordAnswerMotion(page);
+    const { chat, reply } = await askAndWaitForThinking(page);
+    await rememberReplyNodes(page);
+    await recordHandOver(page, 'Odmah');
 
-    await page.getByRole('button', { name: 'Suncokret AI' }).click();
-    const chat = page.getByRole('dialog', { name: 'Razgovor sa Suncokretom' });
-    await chat.getByRole('textbox').fill('Što danas?');
-    await chat.getByRole('button', { name: 'Pošalji' }).click();
-    await expect(chat.getByRole('status')).toHaveText('Suncokret razmišlja...');
-    // Notes what the answer held when it first appeared, so the test knows
-    // its words came with it rather than after an empty message.
-    await chat.evaluate((dialog) => {
-        const answers = () =>
-            dialog.querySelectorAll('[data-chat-message][data-align="start"]');
-        const before = answers().length;
-        const observer = new MutationObserver(() => {
-            const list = answers();
-            if (list.length <= before) return;
-            observer.disconnect();
-            Reflect.set(
-                window,
-                '__firstAnswerText',
-                list[list.length - 1]?.textContent ?? '',
-            );
-        });
-        observer.observe(dialog, { childList: true, subtree: true });
-    });
-
+    // The whole answer lands in the same update that ends the loading.
     await stream.write(
         [
             { type: 'start', messageId: 'assistant-now' },
@@ -1228,17 +1359,239 @@ test('an answer arriving with its first words fades the thinking pill out', asyn
         true,
     );
     await stream.close();
-    await expect(chat.getByText('Odmah odgovor.')).toBeVisible();
-    expect(
-        await page.evaluate(() =>
-            String(Reflect.get(window, '__firstAnswerText')),
-        ),
-    ).toContain('Odmah odgovor.');
-    // The message itself rises in with its words; the pill still fades.
+    await expect(reply.getByText('Odmah odgovor.')).toBeVisible();
+    await expect(chat.getByRole('status')).toHaveCount(0);
+    await settleMotion(chat);
+
+    // The same avatar, header and bubble, which do not rise in again.
+    expect(await readReplyNodes(page)).toEqual({
+        message: true,
+        header: true,
+        avatar: true,
+        bubble: true,
+    });
+    // One pill, which the words replace: never a frame with neither, nor
+    // one with both.
+    await expect
+        .poll(() => readHandOver(page))
+        .toMatchObject({
+            emptyFrames: 0,
+            overlapFrames: 0,
+            mostPillsAtOnce: 1,
+            pillElements: 1,
+            riseIns: 0,
+            wordsShown: true,
+        });
+    // The words wait for the pill's exit (140 ms), then fade in once.
+    expect(await wordsFadeDelay(page, 'Odmah')).toBe(135);
     await expect
         .poll(() => readAnswerMotion(page, 'Odmah'))
-        .toMatchObject({ pillExits: 1, pillExitsInMessage: 1 });
+        .toMatchObject({ fades: 1, pillExits: 1, pillExitsInMessage: 1 });
+
+    // Closed and opened again, the answer is simply there: nothing replays.
+    await chat.getByRole('button', { name: 'Zatvori' }).click();
+    await expect(chat).toHaveCount(0);
+    await page.evaluate(() => {
+        const replays: string[] = [];
+        Reflect.set(window, '__replays', replays);
+        document.addEventListener('animationstart', (event) => {
+            const target = event.target;
+            if (
+                target instanceof Element &&
+                target.closest('[data-chat-message]')
+            ) {
+                replays.push(event.animationName);
+            }
+        });
+    });
+    await page.getByRole('button', { name: 'Suncokret AI' }).click();
+    await expect(reply.getByText('Odmah odgovor.')).toBeVisible();
+    await settleMotion(chat);
     await expect(chat.getByRole('status')).toHaveCount(0);
+    expect(
+        await page.evaluate((): unknown => Reflect.get(window, '__replays')),
+    ).toEqual([]);
+});
+
+test('streamed first words wait for the pill to leave; later words fade in at once', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const stream = await holdChatStream(page);
+    await recordAnswerMotion(page);
+    const { chat, reply } = await askAndWaitForThinking(page);
+    await rememberReplyNodes(page);
+    await recordHandOver(page, 'Prvi');
+
+    // The message arrives with its first words and keeps streaming.
+    await stream.write([
+        { type: 'start', messageId: 'assistant-stream' },
+        { type: 'text-start', id: 'first' },
+        { type: 'text-delta', id: 'first', delta: 'Prvi odlomak.' },
+    ]);
+    await expect(reply.getByText('Prvi odlomak.')).toBeVisible();
+    await settleMotion(chat);
+    expect(await readReplyNodes(page)).toEqual({
+        message: true,
+        header: true,
+        avatar: true,
+        bubble: true,
+    });
+    await expect
+        .poll(() => readHandOver(page))
+        .toMatchObject({
+            emptyFrames: 0,
+            overlapFrames: 0,
+            mostPillsAtOnce: 1,
+            pillElements: 1,
+            riseIns: 0,
+            wordsShown: true,
+        });
+    expect(await wordsFadeDelay(page, 'Prvi')).toBe(135);
+
+    // A later paragraph has no pill to wait for.
+    await stream.write([
+        { type: 'text-end', id: 'first' },
+        { type: 'text-start', id: 'second' },
+        { type: 'text-delta', id: 'second', delta: 'Drugi odlomak.' },
+    ]);
+    await expect(reply.getByText('Drugi odlomak.')).toBeVisible();
+    await expect.poll(() => wordsFadeDelay(page, 'Drugi')).toBe(0);
+    // The first words keep the delay they started with.
+    expect(await wordsFadeDelay(page, 'Prvi')).toBe(135);
+
+    await stream.write(
+        [
+            { type: 'text-end', id: 'second' },
+            { type: 'finish', finishReason: 'stop' },
+        ],
+        true,
+    );
+    await stream.close();
+    await expect(chat.getByRole('status')).toHaveCount(0);
+    expect(await readReplyNodes(page)).toMatchObject({ message: true });
+});
+
+test('under reduced motion the first words do not wait for the pill', async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const stream = await holdChatStream(page);
+    await recordAnswerMotion(page);
+    const { chat, reply } = await askAndWaitForThinking(page);
+
+    await stream.write(
+        [
+            { type: 'start', messageId: 'assistant-calm' },
+            { type: 'text-start', id: 'calm' },
+            { type: 'text-delta', id: 'calm', delta: 'Mirno odgovor.' },
+            { type: 'text-end', id: 'calm' },
+            { type: 'finish', finishReason: 'stop' },
+        ],
+        true,
+    );
+    await stream.close();
+    await expect(reply.getByText('Mirno odgovor.')).toBeVisible();
+    expect(await wordsFadeDelay(page, 'Mirno')).toBe(0);
+    await expect(chat.getByRole('status')).toHaveCount(0);
+});
+
+test('a reply that fails fades its thinking place away', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const stream = await holdChatStream(page);
+    const { chat, reply } = await askAndWaitForThinking(page);
+    await reply.evaluate((element) => {
+        const exits: string[] = [];
+        Reflect.set(window, '__slotExits', exits);
+        element.addEventListener('animationstart', (event) => {
+            if (
+                event instanceof AnimationEvent &&
+                event.target === element &&
+                event.animationName.includes('game-fade-out')
+            ) {
+                exits.push(event.animationName);
+            }
+        });
+    });
+
+    await stream.write(
+        [
+            {
+                type: 'error',
+                errorText: 'Suncokret trenutno ne može odgovoriti.',
+            },
+        ],
+        true,
+    );
+    await expect(
+        chat.getByText('Suncokret trenutno ne može odgovoriti.'),
+    ).toBeVisible();
+    // It leaves with a fade, and then it is gone, pill and all.
+    await expect(
+        chat.locator('[data-chat-message][data-align="start"]'),
+    ).toHaveCount(0);
+    await expect(chat.getByRole('status')).toHaveCount(0);
+    expect(
+        await page.evaluate((): unknown => Reflect.get(window, '__slotExits')),
+    ).toHaveLength(1);
+    await expect(chat.getByText('Što danas?')).toBeVisible();
+});
+
+test('a conversation opened after a live answer shows no entrance and no pill', async ({
+    mount,
+    page,
+}) => {
+    await mockSuncokretRoutes(page);
+    await mount(<SuncokretChatHudStory />);
+    const stream = await holdChatStream(page);
+    const { chat, reply } = await askAndWaitForThinking(page);
+    await stream.write(
+        [
+            { type: 'start', messageId: 'assistant-live' },
+            { type: 'text-start', id: 'live' },
+            { type: 'text-delta', id: 'live', delta: 'Živi odgovor.' },
+            { type: 'text-end', id: 'live' },
+            { type: 'finish', finishReason: 'stop' },
+        ],
+        true,
+    );
+    await stream.close();
+    await expect(reply.getByText('Živi odgovor.')).toBeVisible();
+    await settleMotion(chat);
+
+    await page.evaluate(() => {
+        const entrances: string[] = [];
+        Reflect.set(window, '__entrances', entrances);
+        document.addEventListener('animationstart', (event) => {
+            const target = event.target;
+            if (
+                target instanceof Element &&
+                target.closest('[data-chat-message], [data-suncokret-fresh]')
+            ) {
+                entrances.push(event.animationName);
+            }
+        });
+    });
+    await chat.getByRole('button', { name: 'Prijašnji razgovori' }).click();
+    await page.getByRole('button', { name: /Priprema vrta za kišu/ }).click();
+    await expect(chat).toContainText(
+        'Provjeri odvodnju i zaštiti osjetljive biljke.',
+    );
+    await settleMotion(chat);
+    await expect(chat.getByRole('status')).toHaveCount(0);
+    await expect(chat.locator('[data-suncokret-fresh]')).toHaveCount(0);
+    expect(
+        await page.evaluate((): unknown => Reflect.get(window, '__entrances')),
+    ).toEqual([]);
 });
 
 test('an answer finishing in one delivery after an empty message fades its own pill out', async ({

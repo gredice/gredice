@@ -11,15 +11,20 @@ import { cx } from '@gredice/ui/utils';
 import type { UIMessage } from 'ai';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
     gameFadeOutClassName,
+    gameMotionExitMs,
+    gameMotionStaggerMs,
     gamePopClassName,
     useGamePresence,
 } from '../shared-ui/game-motion';
 import { photoAnalysisAttachment } from './raisedBed/photoAnalysisChat';
 import styles from './SuncokretChat.module.css';
-import { SuncokretMessageText } from './SuncokretMessageText';
+import {
+    SuncokretMessageText,
+    suncokretWordsWaitSteps,
+} from './SuncokretMessageText';
 import { SuncokretToolPart } from './SuncokretToolPart';
 import {
     debugJson,
@@ -54,17 +59,19 @@ export function SuncokretChatMessage({
     addToolApprovalResponse,
     debug,
     isStreaming,
+    leaving = false,
     message,
     actions,
     thinking: thinkingLive = false,
     thinkingIndicator,
-    thinkingHandoff = false,
 }: {
     addToolApprovalResponse: ReturnType<
         typeof useChat
     >['addToolApprovalResponse'];
     debug: boolean;
     isStreaming: boolean;
+    /** Its answer will not come (an error, a stop): it fades away. */
+    leaving?: boolean;
     message: UIMessage;
     actions?: ReactNode;
     /** Whether the answer is still on its way: the pill shows until words do. */
@@ -74,12 +81,6 @@ export function SuncokretChatMessage({
      * still has its content while it fades out.
      */
     thinkingIndicator?: ReactNode;
-    /**
-     * The separate thinking row showed until this message arrived: its pill
-     * fades out here even when the first words, or the whole answer, came
-     * with the message.
-     */
-    thinkingHandoff?: boolean;
 }) {
     const isUser = message.role === 'user';
     const analysis = !isUser
@@ -152,27 +153,31 @@ export function SuncokretChatMessage({
     const answerPops = newAnswers > 0;
     const showToolSpinner =
         isStreaming || (hasRunningTool && !hasToolError && !hasDeniedTool);
-    // The thinking pill fades away where the first words fade in, so the
-    // answer takes its place instead of swapping with it in one frame.
+    // The thinking pill fades away, out of the flow, before the first words
+    // fade in where it was: the answer takes its place without a swap in one
+    // frame or the two overlapping.
     const showThinking =
         !showToolActivity &&
         !hasText &&
         toolParts.length === 0 &&
         thinkingLive &&
         Boolean(thinkingIndicator);
-    const thinking = useGamePresence(showThinking);
-    // Arriving with its first words already in, the message takes over the
-    // thinking row's pill only to fade it out.
-    const [handoffShown, setHandoffShown] = useState(
-        !showThinking && thinkingHandoff && Boolean(thinkingIndicator),
+    // Faded out, the pill stays until the words waiting for it have begun:
+    // its removal runs on a timer, their fade on the frame clock, and no
+    // frame may show neither.
+    const thinking = useGamePresence(
+        showThinking,
+        gameMotionExitMs + suncokretWordsWaitSteps * gameMotionStaggerMs,
     );
-    useEffect(() => setHandoffShown(false), []);
-    const handoff = useGamePresence(handoffShown);
+    const thinkingLeaves = !showToolActivity && thinking.exiting;
 
     return (
         <ChatMessageLayout
             align={isUser ? 'end' : 'start'}
-            className={isUser ? undefined : styles.assistantMessage}
+            className={cx(
+                !isUser && styles.assistantMessage,
+                leaving && gameFadeOutClassName,
+            )}
             avatar={
                 isUser ? undefined : (
                     <Image
@@ -230,6 +235,7 @@ export function SuncokretChatMessage({
                             <SuncokretMessageText
                                 key={key}
                                 enters={!textKeysAtMount.has(key)}
+                                afterExit={thinkingLeaves}
                                 isStreaming={isStreaming}
                             >
                                 {text}
@@ -296,19 +302,25 @@ export function SuncokretChatMessage({
                             parts: passiveToolParts,
                         })}
                     </ChatMarker>
-                ) : thinking.exiting || handoff.present ? (
-                    // Out of the flow, over where the answer starts.
-                    <div
-                        aria-hidden="true"
-                        className={cx(
-                            'pointer-events-none absolute',
-                            gameFadeOutClassName,
-                        )}
-                    >
-                        {thinkingIndicator}
-                    </div>
                 ) : (
-                    thinking.present && thinkingIndicator
+                    thinking.present && (
+                        // In the flow while Suncokret thinks; leaving, out
+                        // of the flow over where the answer starts. One
+                        // pill from the first moment to the last.
+                        <div
+                            aria-hidden={thinkingLeaves || undefined}
+                            className={
+                                thinkingLeaves
+                                    ? cx(
+                                          'pointer-events-none absolute',
+                                          gameFadeOutClassName,
+                                      )
+                                    : undefined
+                            }
+                        >
+                            {thinkingIndicator}
+                        </div>
+                    )
                 )}
                 {debug && Boolean(message.metadata) && (
                     <details>
