@@ -60,14 +60,19 @@
 /*
  * The hero folds away (grid rows to nothing, with a fade) for the email
  * form instead of leaving in one frame, and its gap to the title closes
- * with it.
+ * with it. The fade starts at once and the row a moment later, so the hero
+ * has gone before the row cuts into it. The greeting line and the step
+ * below wait the same moment: everything that changes the card's height
+ * moves together.
  */
 .heroFrame {
     display: grid;
     grid-template-rows: 1fr;
     transition:
-        grid-template-rows 200ms var(--motion-ease-out, ease-out),
-        margin-bottom 200ms var(--motion-ease-out, ease-out),
+        grid-template-rows 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
+        margin-bottom 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
         opacity 200ms var(--motion-ease-out, ease-out);
 }
 
@@ -75,6 +80,43 @@
     grid-template-rows: 0fr;
     margin-bottom: -0.75rem;
     opacity: 0;
+}
+
+/*
+ * The greeting line under the title folds away the same way, in the same
+ * time, and is gone for assistive technology once it has.
+ */
+.introFrame {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+        grid-template-rows 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
+        margin-top 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
+        opacity 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
+        visibility 0s;
+}
+
+.introFrame[data-collapsed] {
+    grid-template-rows: 0fr;
+    margin-top: -0.25rem;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        grid-template-rows 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
+        margin-top 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
+        opacity 200ms var(--motion-ease-out, ease-out)
+        calc(var(--motion-duration-press, 120ms) / 2),
+        visibility 0s 260ms;
+}
+
+.introFold {
+    min-height: 0;
+    overflow: hidden;
 }
 
 /*
@@ -87,6 +129,38 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
+}
+
+/*
+ * The step takes its next height smoothly: it eases from the height it had
+ * (`useStepFrameHeight`) to its own new one. It takes the same time and
+ * curve as the hero and the greeting line folding above it, so the card
+ * changes height in one ease instead of jumping to the taller form and
+ * then settling. Only where `auto` can be interpolated; elsewhere the step
+ * takes its height at once. Clipped while it moves, with room for focus
+ * rings and the candy rims.
+ */
+@supports (interpolate-size: allow-keywords) {
+    .stepFrameResizing {
+        /* A flex item is otherwise never shorter than its content. */
+        min-height: 0;
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        overflow-clip-margin: 0.75rem;
+        animation: login-step-frame-height 200ms
+            var(--motion-ease-out, ease-out)
+            calc(var(--motion-duration-press, 120ms) / 2) backwards;
+    }
+}
+
+@keyframes login-step-frame-height {
+    from {
+        height: var(--step-from-height);
+    }
+
+    to {
+        height: auto;
+    }
 }
 
 /*
@@ -148,13 +222,16 @@
     }
 }
 
-/* Folding away, the hero shrinks and fades out whole. */
+/*
+ * Folding away, the hero shrinks and fades out whole, in the moment before
+ * its row starts to fold.
+ */
 .heroFrame[data-collapsed] .hero {
     opacity: 0;
     scale: 0.86;
     transition:
-        opacity var(--motion-duration-exit, 140ms)
-        var(--motion-ease-in, ease-in),
+        opacity var(--motion-duration-press, 120ms)
+        var(--motion-ease-out, ease-out),
         scale var(--motion-duration-exit, 140ms) var(--motion-ease-in, ease-in);
 }
 
@@ -520,8 +597,14 @@
 
     .field,
     .banner,
-    .heroFrame {
+    .heroFrame,
+    .introFrame,
+    .introFrame[data-collapsed] {
         transition: none;
+    }
+
+    .stepFrameResizing {
+        animation: none;
     }
 
     .banner:hover,

@@ -39,6 +39,7 @@ import {
     LoginProviderButton,
     providerArtClassName,
 } from './LoginProviderButton';
+import { useStepFrameHeight } from './useStepFrameHeight';
 
 const fetchLastLogin = () =>
     clientPublic().api.auth['last-login'].$get(
@@ -291,17 +292,23 @@ export default function LoginModal({
     };
 
     const authContent = emailExpanded ? 'email' : 'providers';
+    // The step eases to its next height while the hero folds, so the card
+    // changes height in one ease. The form is taller than the providers,
+    // and a centred card that grew at once would jump up.
+    const stepFrame = useStepFrameHeight(authContent, styles.stepFrameResizing);
     // With a guest button this is the start of the game, so it greets the
     // player. A caller's own title always shows as it is.
     const isStartScreen = Boolean(onContinueWithoutLogin);
     const heading =
         title ?? (isStartScreen ? 'Tvoj vrt te čeka' : defaultTitle);
-    // The greeting line offers the guest button, so it goes with it.
+    // The greeting line offers the guest button, so it goes with it: it
+    // folds away for the email form, like the hero.
     const intro =
         description ??
-        (isStartScreen && !emailExpanded
+        (isStartScreen
             ? 'Kreni odmah kao gost ili se prijavi u svoj vrt.'
             : undefined);
+    const introFolded = !description && emailExpanded;
     const bannerShown = open && showBanner;
 
     return (
@@ -364,19 +371,33 @@ export default function LoginModal({
                                     {heading}
                                 </Typography>
                                 {intro ? (
-                                    <Typography
-                                        level="body2"
-                                        className={cx(
-                                            styles.soft,
-                                            'max-w-[22rem] text-pretty font-semibold',
-                                        )}
+                                    <div
+                                        className={styles.introFrame}
+                                        data-collapsed={
+                                            introFolded || undefined
+                                        }
                                     >
-                                        {intro}
-                                    </Typography>
+                                        <div className={styles.introFold}>
+                                            <Typography
+                                                level="body2"
+                                                className={cx(
+                                                    styles.soft,
+                                                    'max-w-[22rem] text-pretty font-semibold',
+                                                )}
+                                            >
+                                                {intro}
+                                            </Typography>
+                                        </div>
+                                    </div>
                                 ) : null}
                             </Stack>
                         </Stack>
-                        <div className="w-full">
+                        <div
+                            ref={stepFrame.ref}
+                            className={cx('w-full', stepFrame.className)}
+                            style={stepFrame.style}
+                            onAnimationEnd={stepFrame.onAnimationEnd}
+                        >
                             <div
                                 key={authContent}
                                 className={
