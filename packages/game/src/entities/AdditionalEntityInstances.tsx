@@ -1434,6 +1434,7 @@ function RaisedBedHoverOutlines({
             <HoverOutline
                 key={`Raised_Bed-hover-${instance.id}`}
                 hovered
+                instanceId={instance.id}
                 maskContentKey={instance.id}
             >
                 <group
@@ -2173,6 +2174,7 @@ function GardenBoxHoverOutlines({
             <HoverOutline
                 key={`GardenBox-hover-${instance.id}`}
                 hovered
+                instanceId={instance.id}
                 thickness={7}
                 color="#f8fafc"
             >
@@ -2668,7 +2670,11 @@ function GiftBoxHoverOutlines({
         }
 
         return (
-            <HoverOutline key={`GiftBox-hover-${instance.id}`} hovered>
+            <HoverOutline
+                key={`GiftBox-hover-${instance.id}`}
+                hovered
+                instanceId={instance.id}
+            >
                 <group
                     position={instance.position}
                     rotation={[0, instance.rotation * (Math.PI / 2), 0]}

@@ -78,6 +78,7 @@ type HoverOutlineTarget = {
     active: boolean;
     color: string;
     contentKey: unknown;
+    instanceId?: string;
     object: Object3D;
     opacity: number;
     priority: number;
@@ -99,6 +100,10 @@ type HoverOutlineRegistry = {
     deleteTarget: (id: symbol) => void;
     getActiveTargets: () => HoverOutlineTarget[];
     getSnapshot: () => number;
+    registerAnimatedPart: (instanceId: string, part: Object3D) => () => void;
+    resolveAnimatedTargets: (
+        group: HoverOutlineTarget[],
+    ) => HoverOutlineTarget[];
     setTarget: (id: symbol, target: HoverOutlineTarget) => void;
     subscribe: (listener: () => void) => () => void;
 };
@@ -369,6 +374,7 @@ function useHoverOutlineRegistry() {
     const version = useRef(0);
 
     return useMemo<HoverOutlineRegistry>(() => {
+        const animatedParts = new Map<string, Set<Object3D>>();
         const notify = () => {
             version.current += 1;
             for (const listener of listeners.current) {
@@ -388,6 +394,41 @@ function useHoverOutlineRegistry() {
                     (target) => target.active && target.object.parent,
                 ),
             getSnapshot: () => version.current,
+            registerAnimatedPart: (instanceId, part) => {
+                const parts =
+                    animatedParts.get(instanceId) ?? new Set<Object3D>();
+                parts.add(part);
+                animatedParts.set(instanceId, parts);
+                return () => {
+                    parts.delete(part);
+                    if (!parts.size) animatedParts.delete(instanceId);
+                };
+            },
+            resolveAnimatedTargets: (group) => {
+                if (!animatedParts.size) return group;
+
+                // A hover proxy can cover several parts, while pickup has a
+                // proxy per part. Draw the moving meshes once per style.
+                const resolved: HoverOutlineTarget[] = [];
+                const seen = new Set<string>();
+                for (const target of group) {
+                    const { instanceId } = target;
+                    const parts = instanceId && animatedParts.get(instanceId);
+                    if (!instanceId || !parts) {
+                        resolved.push(target);
+                    } else if (!seen.has(instanceId)) {
+                        seen.add(instanceId);
+                        for (const object of parts) {
+                            resolved.push({
+                                ...target,
+                                object,
+                                contentKey: undefined,
+                            });
+                        }
+                    }
+                }
+                return resolved;
+            },
             setTarget: (id, target) => {
                 targets.current.set(id, target);
                 notify();
@@ -398,6 +439,14 @@ function useHoverOutlineRegistry() {
             },
         };
     }, []);
+}
+
+/**
+ * Register the base meshes while they animate outside the batch. The mask
+ * follows their current pose even when hover starts partway through a hop.
+ */
+export function useRegisterAnimatedOutlinePart() {
+    return useContext(HoverOutlineContext)?.registerAnimatedPart;
 }
 
 function useTargetId() {
@@ -698,6 +747,8 @@ export function HoverOutlineProvider({ children }: PropsWithChildren) {
 type HoverOutlineProps = PropsWithChildren<{
     color?: string;
     hovered?: boolean;
+    /** The placed instance represented by an invisible outline proxy. */
+    instanceId?: string;
     /** Opts rigid proxy geometry into mask reuse; change when its silhouette can change. */
     maskContentKey?: unknown;
     opacity?: number;
@@ -894,6 +945,7 @@ export function HoverOutline({
     children,
     color = 'white',
     hovered = false,
+    instanceId,
     maskContentKey,
     opacity = 1,
     pop,
@@ -917,6 +969,7 @@ export function HoverOutline({
             active: hovered,
             color,
             contentKey: maskContentKey,
+            instanceId,
             object: ref.current,
             opacity,
             priority,
@@ -929,6 +982,7 @@ export function HoverOutline({
         color,
         hovered,
         id,
+        instanceId,
         maskContentKey,
         opacity,
         priority,
@@ -1060,16 +1114,16 @@ export function HoverOutlineEffect() {
                 }
             }
 
-            const targetGroups = Array.from(targetsByStyle.values()).sort(
-                (left, right) => {
-                    const leftTarget = left[0];
-                    const rightTarget = right[0];
-                    return (
-                        (leftTarget?.priority ?? 0) -
-                        (rightTarget?.priority ?? 0)
-                    );
-                },
-            );
+            const targetGroups = Array.from(
+                targetsByStyle.values(),
+                registry.resolveAnimatedTargets,
+            ).sort((left, right) => {
+                const leftTarget = left[0];
+                const rightTarget = right[0];
+                return (
+                    (leftTarget?.priority ?? 0) - (rightTarget?.priority ?? 0)
+                );
+            });
 
             const cacheEntry = maskCacheRef.current;
             const cacheTargetGroup =
