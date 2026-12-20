@@ -264,7 +264,19 @@ tokens in `@gredice/ui/utilities.css`.
   has no effect there.
 - A test of an entrance or exit must fail when the motion is removed.
   Assert the running animation or transition itself, not only the settled
-  state.
+  state. Read it from `getAnimations()`, not from the computed style.
+- A transition that is already running keeps the timing it started with.
+  A rule that starts to match later (the next piece mounted, a sibling
+  opened) changes the computed style and not the motion. To change an exit
+  that is under way, take it over with an animation that has its own
+  `from`.
+- A placeholder and what replaces it (the Suncokret thinking pill, then
+  the answer) are one keyed item from the start. Two list items cannot
+  hand over in place: one leaves a gap and the other enters again.
+- A step that changes a card's height eases from the height it had to its
+  own new one (`interpolate-size: allow-keywords`), in the same time, curve
+  and delay as whatever folds beside it. A card that takes the taller
+  height at once and then settles jumps, most of all when it is centred.
 - A CSS module selector needs a local class, also inside `:is()` or
   `:has()`. The production build rejects a selector made only of
   attributes; component tests do not.
