@@ -4,6 +4,7 @@ import {
     ItemsHudAlignmentStory,
     ItemsHudTapPlacementStory,
 } from './ItemsHudStory';
+import { settleMotion } from './motionTestSupport';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const placeRoute = /\/api(?:\/gredice)?\/gardens\/\d+\/blocks$/u;
@@ -817,6 +818,9 @@ test.describe('narrow screen with a mouse', () => {
         await page.getByRole('button', { name: 'Kamen', exact: true }).click();
         const sheet = page.locator('[data-items-picker-layout="sheet"]');
         await expect(sheet).not.toHaveAttribute('data-starting-style', '');
+        // The pressed group button is gone, so the sheet takes focus back a
+        // frame later. A key pressed before that would go to the sheet.
+        await settleMotion(sheet);
         const stone = sheet.locator('[data-items-hud-entity="Block_Stone"]');
         await stone.press('Enter');
 

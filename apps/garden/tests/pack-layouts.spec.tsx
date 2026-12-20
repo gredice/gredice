@@ -81,9 +81,14 @@ async function start(page: import('@playwright/test').Page) {
     await page
         .getByRole('button', { name: 'Postavi kao na slici', exact: true })
         .click();
-    await expect(
-        page.getByRole('region', { name: 'Pregled rasporeda iz paketa' }),
-    ).toBeVisible();
+    const region = page.getByRole('region', {
+        name: 'Pregled rasporeda iz paketa',
+    });
+    await expect(region).toBeVisible();
+    // The card rises into the bar. A press on one of its buttons while it
+    // still moves makes Playwright retry with a forced scroll, which pushes
+    // the bar above the viewport, where the camera cannot frame the layout.
+    await settleMotion(region);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect
         .poll(async () => (await sample(page)).ghosts, { timeout: 30000 })
