@@ -5,6 +5,7 @@ import { LoaderSpinner } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
+import { gameMotionIndex, gameRiseInClassName } from '../shared-ui/game-motion';
 import {
     GameCandyButton,
     GameMedallion,
@@ -61,7 +62,7 @@ export function SuncokretConversationList({
                 )}
                 role="status"
             >
-                <LoaderSpinner className="size-5 animate-spin text-muted-foreground" />
+                <LoaderSpinner className="size-5 animate-spin text-muted-foreground motion-reduce:animate-none" />
                 <span className="sr-only">Učitavanje razgovora</span>
             </div>
         );
@@ -120,7 +121,7 @@ export function SuncokretConversationList({
             data-suncokret-conversations
         >
             <Stack spacing={2}>
-                {conversations.map((conversation) => {
+                {conversations.map((conversation, index) => {
                     const selected = conversation.id === currentConversationId;
                     const title =
                         conversation.title?.trim() || 'Razgovor sa Suncokretom';
@@ -132,7 +133,15 @@ export function SuncokretConversationList({
                             disabled={loading}
                             aria-current={selected ? 'true' : undefined}
                             onClick={() => onSelect(conversation.id)}
-                            className={styles.conversation}
+                            // The first rows rise in one after another;
+                            // the rest, and more loaded later, are there.
+                            className={cx(
+                                styles.conversation,
+                                index < 8 && gameRiseInClassName,
+                            )}
+                            style={
+                                index < 8 ? gameMotionIndex(index) : undefined
+                            }
                         >
                             <span className="flex items-center gap-2.5">
                                 <span

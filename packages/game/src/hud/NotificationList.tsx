@@ -14,12 +14,17 @@ import { cx } from '@gredice/ui/utils';
 import type { Route } from 'next';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNotifications } from '../hooks/useNotifications';
+import { readReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { useSetNotificationRead } from '../hooks/useSetNotificationRead';
+import {
+    gameRiseEachClassName,
+    gameRiseInClassName,
+} from '../shared-ui/game-motion';
 import { gameToneClassName } from '../shared-ui/game-pieces/GamePieces';
 import { NoNotificationsPlaceholder } from '../shared-ui/NoNotificationsPlaceholder';
 import { navigateNotificationLink } from './notificationNavigation';
@@ -208,6 +213,93 @@ function NotificationListItem({
     );
 }
 
+type ListedNotification = NotificationListItemProps['notification'];
+
+type NotificationRow = {
+    notification: ListedNotification;
+    leaving: boolean;
+};
+
+/** A read row fades, then its room closes: 140 ms + 200 ms. */
+const rowLeaveMs = 340;
+
+/**
+ * The rows to draw: the current notifications in order, plus the ones that
+ * just dropped out of the list (read in the unread view), kept where they
+ * were while they fade and close their gap.
+ */
+function reconcileRows(
+    rows: NotificationRow[],
+    notifications: ListedNotification[],
+): NotificationRow[] {
+    const incoming = new Set(notifications.map(({ id }) => id));
+    const next: NotificationRow[] = notifications.map((notification) => ({
+        notification,
+        leaving: false,
+    }));
+    rows.forEach((row, index) => {
+        if (incoming.has(row.notification.id)) return;
+        next.splice(Math.min(index, next.length), 0, {
+            notification: row.notification,
+            leaving: true,
+        });
+    });
+    return next;
+}
+
+function readListedNotifications(
+    notifications: ListedNotification[] | undefined,
+    unreadOnly: boolean | undefined,
+) {
+    if (!notifications) return [];
+    return unreadOnly
+        ? notifications.filter((notification) => !notification.readAt)
+        : notifications;
+}
+
+function useLeavingRows(
+    notifications: ListedNotification[] | undefined,
+    unreadOnly: boolean | undefined,
+) {
+    // Compared by the fetched list, which keeps its identity between
+    // renders. The filtered list is a new array every time, so comparing
+    // that would set state on every render.
+    const [source, setSource] = useState(notifications);
+    const [sourceUnreadOnly, setSourceUnreadOnly] = useState(unreadOnly);
+    const [rows, setRows] = useState<NotificationRow[]>(() =>
+        readListedNotifications(notifications, unreadOnly).map(
+            (notification) => ({ notification, leaving: false }),
+        ),
+    );
+    if (source !== notifications || sourceUnreadOnly !== unreadOnly) {
+        setSource(notifications);
+        setSourceUnreadOnly(unreadOnly);
+        setRows(
+            reconcileRows(
+                rows,
+                readListedNotifications(notifications, unreadOnly),
+            ),
+        );
+    }
+
+    // Restarts when another row starts leaving, so each row gets its whole
+    // exit. A row that already closed waits unseen for the last one.
+    const leavingIds = rows
+        .filter((row) => row.leaving)
+        .map((row) => row.notification.id)
+        .join(' ');
+    useEffect(() => {
+        if (!leavingIds) return;
+        const timeoutId = window.setTimeout(
+            () => setRows((current) => current.filter((row) => !row.leaving)),
+            readReducedMotion() ? 100 : rowLeaveMs,
+        );
+        return () => window.clearTimeout(timeoutId);
+    }, [leavingIds]);
+
+    return rows;
+}
+
 export function NotificationList({
     onNotificationSelected,
     read,
@@ -215,21 +307,25 @@ export function NotificationList({
     unreadOnly,
 }: NotificationProps) {
     const { data: currentUser } = useCurrentUser();
-    const { data: notifications, error } = useNotifications(
-        currentUser?.id,
-        read,
-        short ? 10 : 100,
-    );
-    const isLoading = false;
+    const {
+        data: notifications,
+        error,
+        isLoading,
+    } = useNotifications(currentUser?.id, read, short ? 10 : 100);
+    const rows = useLeavingRows(notifications, unreadOnly);
     if (isLoading) {
         return (
-            <Stack spacing={2}>
+            <Stack
+                aria-busy="true"
+                aria-label="Učitavanje obavijesti"
+                spacing={2}
+            >
                 {[...Array(3)].map((_, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: Allowed, skeleton
                     <Stack key={i} spacing={2} className="p-4">
-                        <Skeleton className="h-5 w-2/3" />
-                        <Skeleton className="h-12 w-full" />
-                        <Skeleton className="h-5 w-20" />
+                        <Skeleton className="h-5 w-2/3 motion-reduce:animate-none" />
+                        <Skeleton className="h-12 w-full motion-reduce:animate-none" />
+                        <Skeleton className="h-5 w-20 motion-reduce:animate-none" />
                     </Stack>
                 ))}
             </Stack>
@@ -246,22 +342,43 @@ export function NotificationList({
         );
     }
 
-    const visibleNotifications = unreadOnly
-        ? notifications?.filter((notification) => !notification.readAt)
-        : notifications;
-
-    if (!visibleNotifications?.length) {
-        return <NoNotificationsPlaceholder />;
+    if (!rows.length) {
+        return (
+            <div className={gameRiseInClassName}>
+                <NoNotificationsPlaceholder />
+            </div>
+        );
     }
 
+    // Rows rise in when the list arrives; a row that is read in the unread
+    // view fades and its gap closes, so the rows below glide up.
     return (
-        <List variant="outlined" className="border-none">
-            {visibleNotifications.map((notification) => (
-                <NotificationListItem
+        <List
+            variant="outlined"
+            className={cx('border-none', gameRiseEachClassName)}
+        >
+            {rows.map(({ leaving, notification }) => (
+                <div
+                    aria-hidden={leaving || undefined}
+                    className={cx(
+                        'grid transition-[grid-template-rows,opacity] ease-out motion-reduce:transition-none',
+                        leaving
+                            ? 'pointer-events-none grid-rows-[0fr] opacity-0 duration-200'
+                            : 'grid-rows-[1fr] duration-150',
+                    )}
+                    data-notification-row-leaving={leaving || undefined}
+                    inert={leaving || undefined}
                     key={notification.id}
-                    notification={notification}
-                    onNotificationSelected={onNotificationSelected}
-                />
+                >
+                    <div
+                        className={cx('min-h-0', leaving && 'overflow-hidden')}
+                    >
+                        <NotificationListItem
+                            notification={notification}
+                            onNotificationSelected={onNotificationSelected}
+                        />
+                    </div>
+                </div>
             ))}
         </List>
     );

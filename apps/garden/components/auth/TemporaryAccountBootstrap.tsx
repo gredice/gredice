@@ -1,6 +1,7 @@
 'use client';
 
 import { temporaryAccountLoginOpenChangedEvent } from '@gredice/game';
+import { GamePresence, gameRiseClassName } from '@gredice/game/game-motion';
 import { GameCandyButton, gameCardClassName } from '@gredice/game/game-pieces';
 import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
@@ -146,6 +147,9 @@ export function TemporaryAccountBootstrap({
 
     const showStatus =
         status === 'checking' || status === 'creating' || status === 'failed';
+    // The pill keeps what it said while it leaves.
+    const [shownStatus, setShownStatus] = useState(status);
+    if (showStatus && shownStatus !== status) setShownStatus(status);
     // The preview has done its job once an account is on its way, and the
     // player's own garden replaces it a moment later. Dropping it now keeps
     // its startup and GPU work out of the way of that garden. A failed guest
@@ -155,63 +159,65 @@ export function TemporaryAccountBootstrap({
     return (
         <>
             {showPreview ? children : null}
-            {showStatus && (
-                <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] z-[55] flex justify-center px-4">
-                    {status === 'checking' || status === 'creating' ? (
-                        <Row
-                            spacing={2.5}
-                            className={cx(
-                                gameCardClassName,
-                                styles.statusPill,
-                                'pointer-events-auto',
-                            )}
-                        >
-                            <Spinner
-                                loading
-                                className="size-4 shrink-0"
-                                loadingLabel="Pripremamo tvoj vrt..."
-                            />
+            {/* It is drawn before the page is sure to animate, so it rises
+                without starting transparent. */}
+            <GamePresence
+                className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] z-[55] flex justify-center px-4"
+                motion="rise"
+                visible={showStatus}
+            >
+                {shownStatus === 'checking' || shownStatus === 'creating' ? (
+                    <Row
+                        spacing={2.5}
+                        className={cx(
+                            gameCardClassName,
+                            styles.statusPill,
+                            'pointer-events-auto',
+                        )}
+                    >
+                        <Spinner
+                            loading
+                            className="size-4 shrink-0"
+                            loadingLabel="Pripremamo tvoj vrt..."
+                        />
+                        <Typography level="body2" className="font-extrabold">
+                            Pripremamo tvoj vrt...
+                        </Typography>
+                    </Row>
+                ) : (
+                    <div
+                        className={cx(
+                            gameCardClassName,
+                            gameRiseClassName,
+                            'pointer-events-auto max-w-md px-4 pt-3 pb-3.5',
+                        )}
+                        role="alert"
+                    >
+                        <Stack spacing={3}>
                             <Typography
                                 level="body2"
                                 className="font-extrabold"
                             >
-                                Pripremamo tvoj vrt...
+                                Nismo uspjeli pripremiti privremeni vrt.
                             </Typography>
-                        </Row>
-                    ) : (
-                        <div
-                            className={cx(
-                                gameCardClassName,
-                                'pointer-events-auto max-w-md px-4 pt-3 pb-3.5',
-                            )}
-                            role="alert"
-                        >
-                            <Stack spacing={3}>
-                                <Typography
-                                    level="body2"
-                                    className="font-extrabold"
+                            <Row spacing={2} className="flex-wrap">
+                                <GameCandyButton
+                                    onClick={handleRetry}
+                                    tone="grass"
                                 >
-                                    Nismo uspjeli pripremiti privremeni vrt.
-                                </Typography>
-                                <Row spacing={2} className="flex-wrap">
-                                    <GameCandyButton
-                                        onClick={handleRetry}
-                                        tone="grass"
-                                    >
-                                        Pokušaj ponovno
-                                    </GameCandyButton>
-                                    <GameCandyButton
-                                        onClick={() => setShowLogin(true)}
-                                        tone="cream"
-                                    >
-                                        Prijava
-                                    </GameCandyButton>
-                                </Row>
-                            </Stack>
-                        </div>
-                    )}
-                </div>
-            )}
+                                    Pokušaj ponovno
+                                </GameCandyButton>
+                                <GameCandyButton
+                                    onClick={() => setShowLogin(true)}
+                                    tone="cream"
+                                >
+                                    Prijava
+                                </GameCandyButton>
+                            </Row>
+                        </Stack>
+                    </div>
+                )}
+            </GamePresence>
             <LoginModal
                 dismissible={status !== 'awaiting-login'}
                 onAuthenticated={() => setStatus('ready')}

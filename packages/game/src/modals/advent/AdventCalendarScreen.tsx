@@ -28,6 +28,14 @@ export type AdventCalendarScreenProps = {
     openError: string | null;
     retryOpen?: () => void;
     refresh?: () => void;
+    /** The door that was pressed and is opening now. */
+    openingDay?: number | null;
+    /**
+     * The calendar was already shown in this dialog: its doors do not pop
+     * in again, and the progress fills on from `previousOpenedCount`.
+     */
+    boardSettled?: boolean;
+    previousOpenedCount?: number | null;
 };
 
 // Calendar grid layout - shuffled positions for visual interest
@@ -62,6 +70,9 @@ export function AdventCalendarScreen({
     actions,
     focusDay,
     retryDay,
+    openingDay,
+    boardSettled,
+    previousOpenedCount,
 }: AdventCalendarScreenProps) {
     const { enableAdventCalendarRedesignFlag } = useGameFlags();
     const focusRef = useRef<HTMLButtonElement>(null);
@@ -144,6 +155,7 @@ export function AdventCalendarScreen({
         return (
             <WinterAdventCalendar
                 actions={actions}
+                boardSettled={boardSettled}
                 calendar={calendar}
                 focusDay={focusDay}
                 focusRef={focusRef}
@@ -152,6 +164,8 @@ export function AdventCalendarScreen({
                 isOpening={isOpening}
                 onDayClick={onDayClick}
                 openError={openError}
+                openingDay={openingDay}
+                previousOpenedCount={previousOpenedCount}
                 recoveryId={recoveryId}
                 refresh={refresh}
                 retryDay={retryDay}

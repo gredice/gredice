@@ -1,8 +1,12 @@
 /*
  * A row of the profile navigation: a medallion and a label on a pill. The
- * open section turns into a grass candy, like a selected chip tab.
+ * open section turns into a grass candy, like a selected chip tab. The
+ * candy is painted on `::before`, so it pops onto the row it moved to
+ * instead of snapping (a gradient cannot transition).
  */
 .item {
+    position: relative;
+    isolation: isolate;
     min-height: 2.75rem;
     gap: 0.625rem;
     padding: 0.25rem 0.875rem 0.25rem 0.25rem;
@@ -11,16 +15,37 @@
     color: hsl(var(--foreground));
     font-weight: 700;
     transition:
-        background-color 120ms ease-out,
-        transform 120ms ease-out;
+        background-color 120ms var(--motion-ease-out, ease-out),
+        color 120ms var(--motion-ease-out, ease-out),
+        transform 120ms var(--motion-ease-out, ease-out);
+}
+
+.item::before {
+    position: absolute;
+    z-index: -1;
+    inset: -2px;
+    border: 2px solid #4c9a1d;
+    border-radius: inherit;
+    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
+    box-shadow:
+        0 2px 0 #4c9a1d,
+        inset 0 2px 0 rgb(255 255 255 / 0.45);
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    scale: 0.92;
+    transition:
+        opacity 160ms var(--motion-ease-out, ease-out),
+        scale 220ms var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .item:hover {
     background-color: color-mix(in srgb, hsl(var(--tertiary)) 28%, transparent);
+    transform: translateY(-1px);
 }
 
 .item:active {
-    transform: translateY(1px);
+    transform: translateY(2px);
 }
 
 .item:focus-visible {
@@ -30,13 +55,14 @@
 
 .selected,
 .selected:hover {
-    border-color: #4c9a1d;
-    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
+    background: transparent;
     color: #163b06;
     font-weight: 800;
-    box-shadow:
-        0 2px 0 #4c9a1d,
-        inset 0 2px 0 rgb(255 255 255 / 0.45);
+}
+
+.selected::before {
+    opacity: 1;
+    scale: 1;
 }
 
 /* A section heading between the groups. */
@@ -49,11 +75,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .item {
+    .item,
+    .item::before {
         transition: none;
     }
 
+    .item:hover,
     .item:active {
         transform: none;
+    }
+
+    .item::before {
+        scale: 1;
     }
 }

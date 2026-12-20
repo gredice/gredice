@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from '@playwright/test';
 import { GardenTabStory } from './GardenTabStory';
+import { settleMotion } from './motionTestSupport';
 
 async function openDangerZone(page: Page) {
     await page.getByRole('button', { name: /Zona opasnosti/ }).click();
@@ -261,8 +262,13 @@ test.describe('Garden tab', () => {
         await page.getByLabel('Aktivna gredica').click();
         await page.getByRole('option', { name: 'Gredica 1' }).click();
         await page.getByRole('button', { name: 'Napusti gredicu' }).click();
-        await page
-            .getByRole('alertdialog', { name: 'Napuštanje gredice' })
+        const confirmDialog = page.getByRole('alertdialog', {
+            name: 'Napuštanje gredice',
+        });
+        // The dialog fades in. Confirmed before it shows, it would leave at
+        // once, and the last check below reads it while it leaves.
+        await settleMotion(confirmDialog);
+        await confirmDialog
             .getByRole('button', { name: 'Napusti gredicu' })
             .click();
 

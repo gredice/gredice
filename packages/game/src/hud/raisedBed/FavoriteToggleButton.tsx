@@ -5,6 +5,7 @@ import { cx } from '@gredice/ui/utils';
 import type { MouseEvent } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { useFavoriteIds, useSetFavorite } from '../../hooks/useFavorites';
+import { GameBump } from '../../shared-ui/game-motion';
 
 const favoriteEntityLabels: Record<FavoriteEntityType, string> = {
     plant: 'biljku',
@@ -82,10 +83,13 @@ export function FavoriteToggleButton({
             })}
             variant={isFavorite ? 'soft' : 'plain'}
         >
-            <Bookmark
-                aria-hidden
-                className={cx('size-4', isFavorite && 'fill-current')}
-            />
+            {/* The bookmark swells once when it fills, not when it empties. */}
+            <GameBump trigger={isFavorite ? 1 : 0} when="increase">
+                <Bookmark
+                    aria-hidden
+                    className={cx('size-4', isFavorite && 'fill-current')}
+                />
+            </GameBump>
         </IconButton>
     );
 }

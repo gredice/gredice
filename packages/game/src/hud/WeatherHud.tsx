@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useWeatherForecast } from '../hooks/useWeatherForecast';
 import { useWeatherNow } from '../hooks/useWeatherNow';
+import { gamePopClassName } from '../shared-ui/game-motion';
 import {
     GameMedallion,
     gameCardClassName,
@@ -88,8 +89,10 @@ export function WeatherHud({ noWeather }: { noWeather?: boolean }) {
 
     function handleOpenChange(nextOpen: boolean) {
         setOpen(nextOpen);
-        // The panel opens on the weather now again next time.
-        if (!nextOpen) setView('current');
+        // The chip opens the panel on the weather now. The view is reset
+        // here and not on close, so the panel keeps what it shows while it
+        // shrinks away. `openWeatherHud` picks its own view.
+        if (nextOpen) setView('current');
     }
 
     return (
@@ -119,10 +122,19 @@ export function WeatherHud({ noWeather }: { noWeather?: boolean }) {
                                 tone="water"
                                 className={styles.medallion}
                             >
-                                {WeatherIcon ? <WeatherIcon.day /> : null}
+                                {WeatherIcon ? (
+                                    <WeatherIcon.day
+                                        className={styles.weatherArt}
+                                    />
+                                ) : null}
                             </GameMedallion>
                             {hasAlerts && (
-                                <span className={styles.alertBadge}>
+                                <span
+                                    className={cx(
+                                        styles.alertBadge,
+                                        gamePopClassName,
+                                    )}
+                                >
                                     <Warning
                                         aria-hidden
                                         className="size-3 shrink-0"

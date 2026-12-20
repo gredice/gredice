@@ -14,6 +14,7 @@
         "./analytics": "./src/analytics/GameAnalyticsContext.tsx",
         "./capture-pixels": "./src/viewers/publicGardenCapturePixels.ts",
         "./game-modal": "./src/shared-ui/game-modal/index.ts",
+        "./game-motion": "./src/shared-ui/game-motion/index.ts",
         "./game-pieces": "./src/shared-ui/game-pieces/GamePieces.tsx",
         "./garden-2d": "./src/GardenOverview2DDynamic.tsx",
         "./garden-scene-transition": "./src/GardenSceneTransition.tsx",

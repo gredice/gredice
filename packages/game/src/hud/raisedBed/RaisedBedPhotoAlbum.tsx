@@ -36,6 +36,13 @@ export function RaisedBedPhotoAlbum({
 }) {
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const [zoomed, setZoomed] = useState(false);
+    // The photo on the mat, and the one it replaced. The replaced photo
+    // fades out as the new one fades in, so the mat never shows bare.
+    const [loadedImageUrl, setLoadedImageUrl] = useState<string | null>(null);
+    const [replacedImageUrl, setReplacedImageUrl] = useState<string | null>(
+        null,
+    );
+    const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
     const photos = entries.flatMap((entry) =>
         entry.imageUrls.map((imageUrl, imageIndex) => ({
             key: `${entry.key}-${imageIndex}`,
@@ -53,6 +60,18 @@ export function RaisedBedPhotoAlbum({
 
     const { entry } = selected;
     const selectedAlt = `${entry.imageAlt} ${selected.imageIndex + 1}`;
+    const selectedLoaded = loadedImageUrl === selected.imageUrl;
+    const behindImageUrl = selectedLoaded ? replacedImageUrl : loadedImageUrl;
+
+    function showSelected(failed: boolean) {
+        if (selectedLoaded) return;
+        // A photo that failed to load is not kept as the one behind.
+        setReplacedImageUrl(
+            loadedImageUrl === failedImageUrl ? null : loadedImageUrl,
+        );
+        setLoadedImageUrl(selected.imageUrl);
+        if (failed) setFailedImageUrl(selected.imageUrl);
+    }
 
     return (
         <div className={styles.album}>
@@ -69,12 +88,30 @@ export function RaisedBedPhotoAlbum({
                     onClick={() => setZoomed(true)}
                 >
                     <span className={styles.polaroidPhoto}>
+                        {behindImageUrl &&
+                        behindImageUrl !== selected.imageUrl &&
+                        behindImageUrl !== failedImageUrl ? (
+                            // The last photo: it waits until the chosen one
+                            // loads, then fades out under it.
+                            // biome-ignore lint/performance/noImgElement: Operation photos come from runtime data and can use external blob hosts.
+                            <img
+                                alt=""
+                                aria-hidden
+                                className={`${styles.polaroidImage} ${styles.polaroidImageBehind}`}
+                                data-leaving={selectedLoaded ? 'true' : 'false'}
+                                key={behindImageUrl}
+                                src={behindImageUrl}
+                            />
+                        ) : null}
                         {/** biome-ignore lint/performance/noImgElement: Operation photos come from runtime data and can use external blob hosts. */}
                         <img
                             key={selected.imageUrl}
                             src={selected.imageUrl}
                             alt={selectedAlt}
                             className={styles.polaroidImage}
+                            data-loaded={selectedLoaded ? 'true' : 'false'}
+                            onError={() => showSelected(true)}
+                            onLoad={() => showSelected(false)}
                         />
                     </span>
                     <span className={styles.polaroidCaption}>

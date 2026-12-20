@@ -28,9 +28,8 @@ export function AudioHud() {
             icon={
                 <>
                     <GameSpeakerIcon />
-                    {shouldShowMuted ? (
-                        <span aria-hidden className={styles.slash} />
-                    ) : null}
+                    {/* Always there, so it can draw across and back. */}
+                    <span aria-hidden className={styles.slash} />
                 </>
             }
             label={

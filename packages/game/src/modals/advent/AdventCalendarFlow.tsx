@@ -1,6 +1,7 @@
 'use client';
 
 import { GameBellIcon, GameGiftIcon } from '@gredice/ui/GameIcons';
+import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useGameFlags } from '../../GameFlagsContext';
 import {
@@ -10,6 +11,10 @@ import {
     AdventRequestError,
     isAdventOpenUncertain,
 } from '../../hooks/adventCampaignRequests';
+import {
+    gameSwapClassName,
+    gameSwapFrameClassName,
+} from '../../shared-ui/game-motion';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import {
     getAdventDecorationProgress,
@@ -67,10 +72,35 @@ export function AdventCalendarFlow({
     const [failedDay, setFailedDay] = useState<number | null>(null);
     const [openError, setOpenError] = useState<string | null>(null);
     const [focusDay, setFocusDay] = useState<number | null>(null);
+    const [openingDay, setOpeningDay] = useState<number | null>(null);
     const opening = useRef(false);
     const detailRef = useRef<HTMLElement>(null);
     const reminderTrigger = useRef<HTMLButtonElement>(null);
     const restoreReminderFocus = useRef(false);
+    const welcomeShown =
+        screen.kind === 'welcome' &&
+        calendar.campaign.status === 'active' &&
+        calendar.finalReward.status === 'eligible';
+    const calendarShown =
+        !welcomeShown &&
+        (screen.kind === 'calendar' || screen.kind === 'welcome');
+    // The doors pop in when the calendar first shows. Coming back to it
+    // from an award or the gift collection, the board is simply there and
+    // only what changed moves.
+    const [calendarVisited, setCalendarVisited] = useState(calendarShown);
+    const [boardSettled, setBoardSettled] = useState(false);
+    if (calendarShown && !calendarVisited) setCalendarVisited(true);
+    if (!calendarShown && calendarVisited && !boardSettled) {
+        setBoardSettled(true);
+    }
+    // The opened count the board last showed, so the progress fills on
+    // from there. It is updated after the board commits.
+    const [boardOpenedCount, setBoardOpenedCount] = useState<number | null>(
+        null,
+    );
+    useEffect(() => {
+        if (calendarShown) setBoardOpenedCount(calendar.openedCount);
+    }, [calendarShown, calendar.openedCount]);
 
     useEffect(() => {
         if (screen.kind === 'calendar' || screen.kind === 'welcome') {
@@ -93,6 +123,7 @@ export function AdventCalendarFlow({
     async function openReward(day: number, verifyFirst = false) {
         if (opening.current) return;
         opening.current = true;
+        setOpeningDay(day);
         setFutureDay(null);
         setFailedDay(null);
         setOpenError(null);
@@ -128,6 +159,7 @@ export function AdventCalendarFlow({
             }
         } finally {
             opening.current = false;
+            setOpeningDay(null);
         }
     }
 
@@ -151,11 +183,7 @@ export function AdventCalendarFlow({
         }
     }
 
-    if (
-        screen.kind === 'welcome' &&
-        calendar.campaign.status === 'active' &&
-        calendar.finalReward.status === 'eligible'
-    ) {
+    if (welcomeShown) {
         return (
             <AdventWelcomeScreen
                 rulesUrl={calendar.campaign.rulesUrl}
@@ -175,6 +203,9 @@ export function AdventCalendarFlow({
                 isOpening={isOpening}
                 futureDay={futureDay}
                 focusDay={focusDay}
+                openingDay={isOpening ? openingDay : null}
+                boardSettled={boardSettled}
+                previousOpenedCount={boardOpenedCount}
                 retryDay={failedDay}
                 openError={openError}
                 retryOpen={
@@ -234,23 +265,37 @@ export function AdventCalendarFlow({
     let detail: ReactNode;
     switch (screen.kind) {
         case 'award':
+            // The next award of the same door slides in after the first.
             detail = (
-                <AdventAwardScreen
-                    receipt={screen.receipt}
-                    index={screen.index}
-                    timeZone={calendar.campaign.timeZone}
-                    nextOpensAt={calendar.campaign.nextOpensAt}
-                    simulated={simulated}
-                    showDestination={Boolean(redesign && !simulated)}
-                    finalRewardEarned={calendar.finalReward.status === 'earned'}
-                    onContinue={() => {
-                        if (screen.index + 1 < screen.receipt.rewards.length) {
-                            setScreen({ ...screen, index: screen.index + 1 });
-                        } else {
-                            returnToCalendar(screen.receipt.day);
+                <div
+                    className={cx(screen.index > 0 && gameSwapClassName)}
+                    key={`award-${screen.index}`}
+                >
+                    <AdventAwardScreen
+                        receipt={screen.receipt}
+                        index={screen.index}
+                        timeZone={calendar.campaign.timeZone}
+                        nextOpensAt={calendar.campaign.nextOpensAt}
+                        simulated={simulated}
+                        showDestination={Boolean(redesign && !simulated)}
+                        finalRewardEarned={
+                            calendar.finalReward.status === 'earned'
                         }
-                    }}
-                />
+                        onContinue={() => {
+                            if (
+                                screen.index + 1 <
+                                screen.receipt.rewards.length
+                            ) {
+                                setScreen({
+                                    ...screen,
+                                    index: screen.index + 1,
+                                });
+                            } else {
+                                returnToCalendar(screen.receipt.day);
+                            }
+                        }}
+                    />
+                </div>
             );
             break;
         case 'opened':
@@ -341,7 +386,10 @@ export function AdventCalendarFlow({
                     ? getAdventRewardSummary(reward)
                     : 'Detalji adventskog kalendara'
             }
-            className="outline-none"
+            className={cx(
+                'outline-none',
+                screen.kind === 'award' && gameSwapFrameClassName,
+            )}
         >
             {detail}
         </section>

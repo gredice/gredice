@@ -103,11 +103,11 @@
         0 3px 0 color-mix(in srgb, hsl(var(--tertiary)) 82%, #5a3a1f),
         inset 0 -4px 6px rgb(0 0 0 / 0.08);
     transition:
-        background-color 160ms ease,
-        border-color 160ms ease,
-        box-shadow 160ms ease,
-        color 160ms ease,
-        transform 160ms ease;
+        background-color 160ms var(--motion-ease-out, ease-out),
+        border-color 160ms var(--motion-ease-out, ease-out),
+        box-shadow 160ms var(--motion-ease-out, ease-out),
+        color 160ms var(--motion-ease-out, ease-out),
+        transform 160ms var(--motion-ease-out, ease-out);
 }
 
 .layoutCardNavigationButton.layoutCardNavigationButton:hover {
@@ -117,7 +117,7 @@
         hsl(var(--tertiary)) 24%,
         hsl(var(--background))
     );
-    transform: translateY(-2px) scale(1.04);
+    transform: translateY(-2px) scale(1.06);
 }
 
 .layoutCardNavigationButton.layoutCardNavigationButton:focus,
@@ -152,6 +152,29 @@
     to {
         opacity: 1;
         transform: translateX(0) scale(1);
+    }
+}
+
+/*
+ * While the last suggestion flies off, the next one comes forward from
+ * where the first card behind it rests, and settles with a small overshoot.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    .layoutSuggestionCard[data-card-motion="exit"]
+        ~ .layoutSuggestionCard[data-card-motion="idle"] {
+        animation: suggestion-card-enter 320ms var(--motion-ease-pop, ease-out)
+            both;
+    }
+}
+
+@keyframes suggestion-card-enter {
+    from {
+        opacity: 0.6;
+        transform: translateY(18px) scale(0.965);
+    }
+    to {
+        opacity: 1;
+        transform: none;
     }
 }
 
@@ -200,11 +223,11 @@
         inset 0 -4px 6px rgb(0 0 0 / 0.08);
     transform: translate(var(--layout-carousel-button-x), -50%);
     transition:
-        background-color 160ms ease,
-        border-color 160ms ease,
-        box-shadow 160ms ease,
-        color 160ms ease,
-        transform 160ms ease;
+        background-color 160ms var(--motion-ease-out, ease-out),
+        border-color 160ms var(--motion-ease-out, ease-out),
+        box-shadow 160ms var(--motion-ease-out, ease-out),
+        color 160ms var(--motion-ease-out, ease-out),
+        transform 160ms var(--motion-ease-out, ease-out);
 }
 
 .layoutCarouselButton.layoutCarouselButton:hover {
@@ -215,7 +238,7 @@
         hsl(var(--background))
     );
     transform: translate(var(--layout-carousel-button-x), calc(-50% - 2px))
-        scale(1.05);
+        scale(1.06);
 }
 
 .layoutCarouselButton.layoutCarouselButton:focus,
@@ -310,7 +333,7 @@
 }
 
 .option:active {
-    transform: translateY(1px);
+    transform: translateY(2px);
 }
 
 .option:focus-visible {
@@ -411,7 +434,9 @@
     flex: 1;
     border-radius: 9999px;
     background-color: color-mix(in srgb, hsl(var(--tertiary)) 45%, transparent);
-    transition: background-color 160ms ease-out;
+    transition:
+        background-color 160ms ease-out,
+        box-shadow 160ms ease-out;
 }
 
 .progressSegment[data-done="true"] {
@@ -423,6 +448,11 @@
     .wizardStepPanel,
     .layoutSuggestionCard[data-card-motion] {
         animation: none;
+    }
+
+    /* The card that would fly off does not wait in front of the next one. */
+    .layoutSuggestionCard[data-card-motion="exit"] {
+        display: none;
     }
 
     .option,

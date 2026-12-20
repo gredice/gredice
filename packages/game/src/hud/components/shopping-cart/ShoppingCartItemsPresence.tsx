@@ -7,6 +7,7 @@ import {
     useLayoutEffect,
     useState,
 } from 'react';
+import { readReducedMotion } from '../../../hooks/usePrefersReducedMotion';
 import type { ShoppingCartItemData } from '../../../hooks/useShoppingCart';
 import { ShoppingCartItem } from './ShoppingCartItem';
 import styles from './ShoppingCartItemsPresence.module.css';
@@ -164,6 +165,11 @@ function reconcilePresenceModel(
     };
 }
 
+const presenceDurationMs = 150;
+const reducedPresenceDurationMs = 100;
+/** After a removed row has faded, its room closes over this long. */
+const collapseDurationMs = 200;
+
 function PresenceSlot({
     children,
     itemId,
@@ -172,15 +178,25 @@ function PresenceSlot({
     state,
     transitionId,
 }: PresenceSlotProps) {
+    // A removed row fades out in place first, so its neighbours hold still
+    // while it goes; then its room eases shut instead of snapping. The
+    // empty state shares a cell with the rows, so it has no room to close.
+    const [collapsingTransitionId, setCollapsingTransitionId] = useState<
+        number | null
+    >(null);
+    const collapsing =
+        state === 'exiting' && collapsingTransitionId === transitionId;
+
     useEffect(() => {
         if (state === 'settled') {
             return;
         }
 
-        const reducedMotion = window.matchMedia(
-            '(prefers-reduced-motion: reduce)',
-        ).matches;
-        const durationMs = reducedMotion ? 100 : 150;
+        const reducedMotion = readReducedMotion();
+        const collapses = kind === 'item' && state === 'exiting';
+        const durationMs = reducedMotion
+            ? reducedPresenceDurationMs
+            : presenceDurationMs + (collapses ? collapseDurationMs : 0);
         const timeout = window.setTimeout(() => {
             onFinish(kind, itemId, state, transitionId);
         }, durationMs + 50);
@@ -195,15 +211,26 @@ function PresenceSlot({
                 styles.slot,
                 state === 'entering' && styles.entering,
                 state === 'exiting' && styles.exiting,
+                collapsing && styles.collapsing,
             )}
             data-shopping-cart-item-id={itemId}
             data-shopping-cart-presence={kind}
             data-shopping-cart-presence-state={state}
             inert={state === 'exiting' || undefined}
             onAnimationEnd={(event) => {
-                if (event.target === event.currentTarget) {
-                    onFinish(kind, itemId, state, transitionId);
+                if (event.target !== event.currentTarget) {
+                    return;
                 }
+                if (
+                    kind === 'item' &&
+                    state === 'exiting' &&
+                    !collapsing &&
+                    !readReducedMotion()
+                ) {
+                    setCollapsingTransitionId(transitionId);
+                    return;
+                }
+                onFinish(kind, itemId, state, transitionId);
             }}
         >
             {children}

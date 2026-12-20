@@ -31,6 +31,14 @@ import {
     useCurrentGardenQuery,
 } from '../hooks/useCurrentGarden';
 import { KnownPages } from '../knownPages';
+import {
+    GameBump,
+    GamePresence,
+    gameFadeInClassName,
+    gameMotionIndex,
+    gamePopClassName,
+    gameRiseClassName,
+} from '../shared-ui/game-motion';
 import { GameNotice } from '../shared-ui/game-pieces/GameNotice';
 import {
     GameCandyButton,
@@ -55,8 +63,12 @@ import {
 } from './pendingHudPlacement';
 import { pendingHudPlacementCopy } from './pendingHudPlacementCopy';
 
-const cardEntranceClassName =
-    'animate-in fade-in-0 duration-200 ease-out motion-safe:slide-in-from-bottom-3';
+/*
+ * The bars rise in one after another from the bottom one up, never scaled
+ * or transparent: their 44 px controls must work at once. The artwork in
+ * the controls pops in after them.
+ */
+const cardEntranceClassName = gameRiseClassName;
 
 /**
  * The bars of tap-then-confirm placement on phones ("Dodirni pa potvrdi"),
@@ -68,7 +80,8 @@ const cardEntranceClassName =
  * - a confirm card: Odustani, turn left, turn right and "Postavi · <price>".
  *
  * "Postavi" buys and places the item at the chosen rotation. An uncertain
- * purchase stays recoverable after the preview or tray goes away.
+ * purchase stays recoverable after the preview or tray goes away. When the
+ * spot turns blocked, the item's medallion shakes once.
  */
 export function PendingPlacementHud() {
     const pendingStore = usePendingHudPlacementStore();
@@ -112,6 +125,21 @@ export function PendingPlacementHud() {
     const detailsId = useId();
     const active = placement !== null;
     const detailsOpen = active && detailsPlacementId === placement.id;
+    const [rotations, setRotations] = useState({ left: 0, right: 0 });
+    // Each time the spot turns blocked (not while it stays blocked), the
+    // item's medallion shakes once.
+    const blocked =
+        active &&
+        !placement.confirming &&
+        (isSpotBlocked || !availability?.canPlace);
+    const [wasBlocked, setWasBlocked] = useState(blocked);
+    const [blockedCount, setBlockedCount] = useState(0);
+    if (wasBlocked !== blocked) {
+        setWasBlocked(blocked);
+        if (blocked) {
+            setBlockedCount((count) => count + 1);
+        }
+    }
     const gardenIdRef = useRef(gardenId);
 
     const cancel = useCallback(
@@ -372,12 +400,11 @@ export function PendingPlacementHud() {
                 data-items-hud-surface="true"
                 data-pending-placement-hud
             >
-                {detailsOpen && (
+                <GamePresence motion="rise" visible={detailsOpen}>
                     <section
                         aria-label={label}
                         className={cx(
                             gameCardClassName,
-                            cardEntranceClassName,
                             'flex min-w-0 items-start gap-3 p-3',
                         )}
                         data-pending-placement-details
@@ -409,7 +436,7 @@ export function PendingPlacementHud() {
                             </Link>
                         </div>
                     </section>
-                )}
+                </GamePresence>
                 <div
                     className={cx(
                         gameCardClassName,
@@ -419,27 +446,45 @@ export function PendingPlacementHud() {
                     data-pending-placement-hint={
                         showBlocked ? 'blocked' : 'ready'
                     }
+                    style={gameMotionIndex(1)}
                 >
-                    <GameMedallion
-                        size="sm"
-                        tone={showBlocked ? 'ripe' : 'carrot'}
+                    <GameBump
+                        className="shrink-0"
+                        detail="shake"
+                        trigger={blockedCount}
+                        when="increase"
                     >
-                        <BlockImage
-                            alt=""
-                            blockName={placement.blockName}
-                            draggable={false}
-                            height={32}
-                            width={32}
-                        />
-                    </GameMedallion>
+                        <GameMedallion
+                            size="sm"
+                            tone={showBlocked ? 'ripe' : 'carrot'}
+                        >
+                            <BlockImage
+                                alt=""
+                                blockName={placement.blockName}
+                                draggable={false}
+                                height={32}
+                                width={32}
+                            />
+                        </GameMedallion>
+                    </GameBump>
                     <p
                         aria-atomic="true"
                         aria-live="polite"
                         className="m-0 min-w-0 flex-1"
                     >
-                        {placement.confirming
-                            ? pendingHudPlacementCopy.confirming
-                            : hint}
+                        {/* A new hint fades in over the old one. */}
+                        <span
+                            className={gameFadeInClassName}
+                            key={
+                                placement.confirming
+                                    ? pendingHudPlacementCopy.confirming
+                                    : hint
+                            }
+                        >
+                            {placement.confirming
+                                ? pendingHudPlacementCopy.confirming
+                                : hint}
+                        </span>
                     </p>
                     {/* p-1 keeps a 44 px target around the 36 px medallion. */}
                     <GameMedallionButton
@@ -472,15 +517,18 @@ export function PendingPlacementHud() {
                         cardEntranceClassName,
                         'm-0 flex min-w-0 items-center gap-2 p-2',
                     )}
+                    style={gameMotionIndex(0)}
                 >
                     <GameMedallionButton
                         data-pending-placement-action="cancel"
                         icon={
                             <Image
                                 alt=""
+                                className={gamePopClassName}
                                 draggable={false}
                                 height={40}
                                 src={blockOptionsArtSrc.cancel}
+                                style={gameMotionIndex(1)}
                                 unoptimized
                                 width={40}
                             />
@@ -491,17 +539,43 @@ export function PendingPlacementHud() {
                     <GameMedallionButton
                         data-pending-placement-action="rotate-left"
                         disabled={!rotatable}
-                        icon={<RotateArrowIcon direction="left" />}
+                        icon={
+                            <RotateArrowIcon
+                                className={gamePopClassName}
+                                direction="left"
+                                spins={rotations.left}
+                                style={gameMotionIndex(2)}
+                            />
+                        }
                         label={pendingHudPlacementCopy.rotateLeft}
-                        onClick={() => pendingStore.getState().rotate('left')}
+                        onClick={() => {
+                            pendingStore.getState().rotate('left');
+                            setRotations((current) => ({
+                                ...current,
+                                left: current.left + 1,
+                            }));
+                        }}
                         tone="water"
                     />
                     <GameMedallionButton
                         data-pending-placement-action="rotate-right"
                         disabled={!rotatable}
-                        icon={<RotateArrowIcon direction="right" />}
+                        icon={
+                            <RotateArrowIcon
+                                className={gamePopClassName}
+                                direction="right"
+                                spins={rotations.right}
+                                style={gameMotionIndex(3)}
+                            />
+                        }
                         label={pendingHudPlacementCopy.rotateRight}
-                        onClick={() => pendingStore.getState().rotate('right')}
+                        onClick={() => {
+                            pendingStore.getState().rotate('right');
+                            setRotations((current) => ({
+                                ...current,
+                                right: current.right + 1,
+                            }));
+                        }}
                         tone="water"
                     />
                     <GameCandyButton

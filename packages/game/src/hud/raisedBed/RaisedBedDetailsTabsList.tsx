@@ -5,20 +5,50 @@ import {
     GameToolsIcon,
 } from '@gredice/ui/GameIcons';
 import { TabsList, TabsTrigger } from '@gredice/ui/Tabs';
+import { cx } from '@gredice/ui/utils';
+import {
+    gameHoverHopClassName,
+    gameHoverSwingClassName,
+    gameHoverWiggleClassName,
+    gameRiseInClassName,
+} from '../../shared-ui/game-motion';
 
-const diary = { value: 'diary', label: 'Dnevnik', Icon: GameJournalIcon };
+/**
+ * On a tab panel: the chosen tab's panel rises in. It does not slide in
+ * from the side, because the dialog it sits in scrolls sideways too.
+ */
+export const raisedBedTabPanelClassName = gameRiseInClassName;
+
+// Each tab's artwork plays one detail when the tab is hovered or focused.
+const diary = {
+    value: 'diary',
+    label: 'Dnevnik',
+    Icon: GameJournalIcon,
+    hoverClassName: gameHoverWiggleClassName,
+};
 const operations = {
     value: 'operations',
     label: 'Radnje',
     Icon: GameToolsIcon,
+    hoverClassName: gameHoverSwingClassName,
 };
 const bedTabs = [
     diary,
     operations,
-    { value: 'info', label: 'Informacije', Icon: GameInformationIcon },
+    {
+        value: 'info',
+        label: 'Informacije',
+        Icon: GameInformationIcon,
+        hoverClassName: gameHoverHopClassName,
+    },
 ];
 const plantTabs = [
-    { value: 'lifecycle', label: 'Biljka', Icon: GameSeedlingIcon },
+    {
+        value: 'lifecycle',
+        label: 'Biljka',
+        Icon: GameSeedlingIcon,
+        hoverClassName: gameHoverWiggleClassName,
+    },
     diary,
     operations,
 ];
@@ -39,7 +69,7 @@ export function RaisedBedDetailsTabsList({
         >
             {tabs
                 .filter(({ value }) => showOperations || value !== 'operations')
-                .map(({ value, label, Icon }) => (
+                .map(({ value, label, Icon, hoverClassName }) => (
                     <TabsTrigger
                         key={value}
                         value={value}
@@ -47,7 +77,10 @@ export function RaisedBedDetailsTabsList({
                     >
                         <Icon
                             aria-hidden
-                            className="size-4 shrink-0 sm:size-5"
+                            className={cx(
+                                'size-4 shrink-0 sm:size-5',
+                                hoverClassName,
+                            )}
                         />
                         <span>{label}</span>
                     </TabsTrigger>

@@ -13,8 +13,9 @@
  * night.
  */
 .dropZone {
-    border: 2px dashed var(--tone-rim);
-    border-bottom-width: 4px;
+    /* The game card's own rim widths, so only its style changes. */
+    border: 3px dashed var(--tone-rim);
+    border-bottom-width: 6px;
     background-color: color-mix(in srgb, var(--tone-surface) 94%, transparent);
     box-shadow: 0 8px 20px rgb(15 23 42 / 0.16);
 }
@@ -151,9 +152,12 @@
     --sparkle-distance: 2.25rem;
 }
 
-/* The carry hint grows out of its tail, which can sit off centre. */
+/*
+ * The carry hint grows out of its tail, which can sit off centre (the pop
+ * itself is the shared game-motion card pop).
+ */
 .bubble {
-    transform-origin: calc(50% + var(--block-move-carry-tail, 0px)) 100%;
+    --motion-origin: calc(50% + var(--block-move-carry-tail, 0px)) 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -189,8 +193,9 @@
         animation: burst-sparkle 440ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
     }
 
-    .bubble {
-        animation: bubble-pop 340ms ease-out both;
+    /* The drop badge grows out of the middle of the tray. */
+    .dropBadge {
+        animation: badge-pop 340ms ease-out backwards;
     }
 
     .barPop {
@@ -263,13 +268,19 @@
     }
 }
 
-@keyframes bubble-pop {
+/* The game-motion card pop, for the drop badge. */
+@keyframes badge-pop {
     0% {
-        transform: scale(0.5);
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    25% {
+        opacity: 1;
     }
 
     60% {
-        transform: scale(1.08);
+        transform: scale(1.04);
     }
 
     100% {

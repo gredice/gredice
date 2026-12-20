@@ -33,8 +33,8 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition:
-        background-color 120ms ease-out,
-        transform 120ms ease-out;
+        background-color var(--motion-duration-press, 120ms) ease-out,
+        transform var(--motion-duration-press, 120ms) ease-out;
 }
 
 .segment:hover,
@@ -42,8 +42,13 @@
     background-color: color-mix(in srgb, hsl(var(--tertiary)) 28%, transparent);
 }
 
+/* A chip lifts on hover without scaling and sinks 2 px when pressed. */
+.segment:hover {
+    transform: translateY(-1px);
+}
+
 .segment:active {
-    transform: translateY(1px);
+    transform: translateY(2px);
 }
 
 .segment:focus-visible {
@@ -71,6 +76,103 @@
     }
 }
 
+/*
+ * The weather artwork's parts move once on hover or keyboard focus, each
+ * in its own way: the sun turns a little, clouds drift, rain and snow
+ * fall a step, lightning flickers. Nothing moves on touch or under
+ * reduced motion.
+ */
+.weatherArt [data-weather-part] {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .segment:is(:hover, :focus-visible)
+        :is([data-weather-part="sun"], [data-weather-part="moon"]) {
+        animation: weather-part-turn 520ms var(--motion-ease-out, ease-out);
+    }
+
+    .segment:is(:hover, :focus-visible)
+        :is([data-weather-part="cloud"], [data-weather-part="fog"]) {
+        animation: weather-part-drift 560ms ease-in-out;
+    }
+
+    .segment:is(:hover, :focus-visible)
+        :is([data-weather-part="raindrop"], [data-weather-part="snowflake"]) {
+        animation: weather-part-fall 480ms ease-out;
+    }
+
+    .segment:is(:hover, :focus-visible) [data-weather-part="lightning"] {
+        animation: weather-part-flicker 420ms ease-out;
+    }
+}
+
+@keyframes weather-part-turn {
+    0% {
+        transform: none;
+    }
+
+    55% {
+        transform: rotate(20deg);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+@keyframes weather-part-drift {
+    0%,
+    100% {
+        transform: none;
+    }
+
+    50% {
+        transform: translateX(2px);
+    }
+}
+
+@keyframes weather-part-fall {
+    0% {
+        opacity: 1;
+        transform: none;
+    }
+
+    45% {
+        opacity: 0;
+        transform: translateY(3px);
+    }
+
+    46% {
+        transform: translateY(-2px);
+    }
+
+    100% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes weather-part-flicker {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    30% {
+        opacity: 0.35;
+    }
+
+    60% {
+        opacity: 1;
+    }
+
+    75% {
+        opacity: 0.6;
+    }
+}
+
 /* Weather warnings: a small amber token on the medallion. */
 .alertBadge {
     position: absolute;
@@ -93,6 +195,7 @@
         transition: none;
     }
 
+    .segment:hover,
     .segment:active {
         transform: none;
     }

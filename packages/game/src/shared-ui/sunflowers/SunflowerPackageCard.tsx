@@ -187,7 +187,9 @@ export function SunflowerPackageCard({
 
                             <details
                                 data-package-breakdown="compact"
-                                className="group mt-1 @[28rem]/package:hidden"
+                                // The breakdown folds open (the garden app
+                                // eases height to `auto`).
+                                className="group mt-1 @[28rem]/package:hidden [&::details-content]:h-0 [&::details-content]:overflow-clip [&::details-content]:transition-[height,content-visibility] [&::details-content]:duration-200 [&::details-content]:ease-out [&::details-content]:[transition-behavior:allow-discrete] open:[&::details-content]:h-auto motion-reduce:[&::details-content]:transition-none"
                             >
                                 <summary className="flex cursor-pointer list-none flex-col items-start gap-0.5 py-2 @[12rem]/package:flex-row @[12rem]/package:items-center @[12rem]/package:justify-between @[12rem]/package:gap-2 [&::-webkit-details-marker]:hidden">
                                     <span className="min-w-0">
@@ -204,7 +206,7 @@ export function SunflowerPackageCard({
                                         <PackageTotalChip className="text-[10px] @[12rem]/package:text-sm">
                                             {formatSunflowers(pkg.sunflowers)}
                                         </PackageTotalChip>
-                                        <ExpandDown className="size-3 text-foreground/75 transition-transform group-open:rotate-180 @[12rem]/package:size-4" />
+                                        <ExpandDown className="size-3 text-foreground/75 transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-open:rotate-180 motion-reduce:transition-none @[12rem]/package:size-4" />
                                     </span>
                                 </summary>
                                 <div className="pb-1 pt-0.5">

@@ -1,10 +1,17 @@
 import { Modal, type ModalProps } from '@gredice/ui/Modal';
 import { Popper } from '@gredice/ui/Popper';
 import { cx } from '@gredice/ui/utils';
-import { type ReactNode, useId, useRef } from 'react';
+import {
+    type CSSProperties,
+    type ReactNode,
+    useId,
+    useRef,
+    useState,
+} from 'react';
 import { type GameTone, gameCardClassName } from '../game-pieces/GamePieces';
 import styles from './GameModal.module.css';
 import { GameModalHeader } from './GameModalHeader';
+import { readPressTransformOrigin } from './pressOrigin';
 
 /** A guide for a modal, opened from its help medallion in a new tab. */
 export type GameModalHelpLink = {
@@ -68,12 +75,38 @@ const gameModalSurfaceClassName = cx(
 const framelessPhoneQuery = '(max-width: 767px), (max-height: 30rem)';
 
 /**
+ * The point a dialog grows out of: the button that opened it. It is read
+ * as the dialog opens, whether `open` is controlled or the dialog opens
+ * itself from its `trigger`, and kept while it is open so it shrinks back
+ * to the same button.
+ */
+function useGameModalOrigin(open: boolean | undefined) {
+    const [origin, setOrigin] = useState<string>();
+    const [wasOpen, setWasOpen] = useState(false);
+    const isOpen = Boolean(open);
+
+    if (isOpen !== wasOpen) {
+        setWasOpen(isOpen);
+        if (isOpen) setOrigin(readPressTransformOrigin());
+    }
+
+    return {
+        origin,
+        /** For a dialog that opens itself from its trigger. */
+        readOrigin: () => setOrigin(readPressTransformOrigin()),
+    };
+}
+
+/**
  * Every in-game modal: a cream game card with a chunky tertiary rim. On
  * desktop it is a floating card, thicker along the bottom, with a cream
  * close medallion set into its top right corner; on phones it stays the
  * bottom sheet of `@gredice/ui/Modal`, rimmed along its visible top and
  * sides. The header icon stands on a medallion in `headerIconTone`, and a
  * `help` guide opens from a matching "?" medallion beside the close one.
+ *
+ * The desktop card pops out of the button that opened it and shrinks back
+ * to it; the phone sheet slides up from the bottom edge.
  */
 export function GameModal({
     children,
@@ -88,18 +121,32 @@ export function GameModal({
     help,
     hideClose,
     hudLayer,
+    onOpenChange,
+    open,
     overlayClassName,
     showHeader,
+    style,
     title,
     ...rest
 }: GameModalProps) {
     const framelessContentRef = useRef<HTMLDivElement>(null);
+    const { origin, readOrigin } = useGameModalOrigin(open);
+    const surfaceStyle: CSSProperties & { '--game-modal-origin'?: string } = {
+        ...style,
+        '--game-modal-origin': origin,
+    };
+
+    function handleOpenChange(nextOpen: boolean) {
+        if (nextOpen && open === undefined) readOrigin();
+        onOpenChange?.(nextOpen);
+    }
 
     if (frameless) {
         return (
             <Modal
                 className={cx(
                     'rounded-none border-0 bg-transparent p-3 shadow-none outline-hidden sm:rounded-none',
+                    styles.surface,
                     styles.frameless,
                     hudLayer && 'z-[46]',
                     className,
@@ -107,6 +154,9 @@ export function GameModal({
                 disableMobile
                 dismissible={dismissible}
                 hideClose
+                onOpenChange={handleOpenChange}
+                open={open}
+                style={surfaceStyle}
                 initialFocus={() =>
                     (window.matchMedia(framelessPhoneQuery).matches &&
                         framelessContentRef.current?.closest<HTMLElement>(
@@ -139,6 +189,7 @@ export function GameModal({
         <Modal
             className={cx(
                 gameModalSurfaceClassName,
+                styles.surface,
                 hasCloseButton && styles.closeMedallion,
                 help && styles.withHelp,
                 hudLayer && 'z-[46]',
@@ -146,6 +197,9 @@ export function GameModal({
             )}
             dismissible={dismissible}
             hideClose={hideClose}
+            onOpenChange={handleOpenChange}
+            open={open}
+            style={surfaceStyle}
             overlayClassName={cx(hudLayer && 'z-[46]', overlayClassName)}
             title={title}
             {...rest}

@@ -6,6 +6,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { cx } from '@gredice/ui/utils';
 import type { CSSProperties, ReactNode } from 'react';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { DragGripIndicator } from './DragHandle';
 
 export function SortableFieldItem({
@@ -42,10 +43,12 @@ export function SortableFieldItem({
     });
 
     const isDraggable = showHandle && !disabled;
+    // Fields that make room still jump to their place under reduced motion.
+    const reducedMotion = usePrefersReducedMotion();
 
     const style: CSSProperties = {
         transform: CSS.Transform.toString(transform),
-        transition,
+        transition: reducedMotion ? undefined : transition,
         zIndex: isDragging ? 50 : undefined,
         position: 'relative',
     };

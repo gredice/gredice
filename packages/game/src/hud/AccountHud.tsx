@@ -41,6 +41,11 @@ import {
 } from '../notificationFilters';
 import { GameEmptyState } from '../shared-ui/GameEmptyState';
 import {
+    GameBump,
+    gameFadeInClassName,
+    gameHoverHopClassName,
+} from '../shared-ui/game-motion';
+import {
     GameCandyButton,
     GameMedallionButton,
     gameCardClassName,
@@ -403,7 +408,10 @@ export function AccountHud({
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
-                                className="hidden min-h-11 max-w-44 min-w-0 flex-col items-start justify-center rounded-xl px-1.5 text-left transition-colors hover:bg-tertiary/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex"
+                                className={cx(
+                                    'hidden min-h-11 max-w-44 min-w-0 flex-col items-start justify-center rounded-xl px-1.5 text-left transition-[background-color,translate] duration-150 ease-out hover:bg-tertiary/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0.5 md:flex',
+                                    gameFadeInClassName,
+                                )}
                                 title="Odaberi vrt"
                             >
                                 <span className="w-full truncate text-[15px] font-extrabold leading-5">
@@ -464,7 +472,21 @@ export function AccountHud({
                                 ? formatBadgeCount(unreadNotificationsCount)
                                 : undefined
                         }
-                        icon={<Inbox />}
+                        icon={
+                            // The inbox hops when a new notification
+                            // arrives while the garden is open.
+                            <GameBump
+                                className={cx(
+                                    'pointer-events-none grid size-4/5 place-items-center [&>svg]:size-full [&>svg]:drop-shadow-[0_2px_2px_rgb(15_23_42/0.3)]',
+                                    gameHoverHopClassName,
+                                )}
+                                detail="hop"
+                                trigger={unreadNotificationsCount}
+                                when="increase"
+                            >
+                                <Inbox />
+                            </GameBump>
+                        }
                         label="Obavijesti"
                         onClick={() =>
                             track('game_notifications_opened', {

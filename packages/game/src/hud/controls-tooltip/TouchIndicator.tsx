@@ -27,10 +27,7 @@ export function TouchIndicator({ touchX, touchY = 0 }: TouchIndicatorProps) {
                 }}
             >
                 <div
-                    className={cx(
-                        styles.fingertipRing,
-                        'absolute size-full motion-safe:animate-ping',
-                    )}
+                    className={cx(styles.fingertipRing, 'absolute size-full')}
                 />
                 <div className={cx(styles.fingertip, 'size-3.5')} />
             </div>

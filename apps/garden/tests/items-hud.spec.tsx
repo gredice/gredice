@@ -43,6 +43,7 @@ import {
     SandboxItemsHudStory,
     WinterItemsHudStory,
 } from './ItemsHudStory';
+import { settleMotion } from './motionTestSupport';
 
 const TABLET_VIEWPORT = { width: 820, height: 1180 };
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -201,7 +202,25 @@ const newBlockCatalogItems = [
     { label: 'Mjesečeva bačva', price: 100, picker: 'Rasvjeta' },
 ] as const;
 
+/**
+ * Waits until the picker has arrived: the phone sheet slides up from the
+ * dock and its items pop in, so geometry read earlier is mid-motion.
+ */
+async function waitForPickerMotion(locator: Locator) {
+    await settleMotion(locator);
+}
+
+/** Waits for the picker an item sits in, or for the item when it has none. */
+async function waitForItemPickerMotion(item: Locator) {
+    const picker = item.locator(
+        'xpath=ancestor::*[@data-items-picker-content][1]',
+    );
+    await settleMotion((await picker.count()) > 0 ? picker : item);
+}
+
 async function dragLocatorByMouse(page: Page, locator: Locator) {
+    // The picker pops open and its items pop in: aim once they stand still.
+    await waitForItemPickerMotion(locator);
     await locator.hover();
     const box = await locator.boundingBox();
     expect(box).not.toBeNull();
@@ -1576,10 +1595,17 @@ test('releasing during the picker exit animation does not request a drop', async
     page,
 }) => {
     await mount(<ItemsHudDragStateStory />);
+    // The picker is hidden while an item is dragged, so closing it then
+    // has nothing to move and it would leave at once. Hold it in its exit.
     await page.addStyleTag({
         content: `
+            @keyframes test-picker-exit-hold {
+                to {
+                    opacity: 0.99;
+                }
+            }
             [data-items-picker-content][data-ending-style] {
-                animation-duration: 5s !important;
+                animation: test-picker-exit-hold 5s !important;
             }
         `,
     });
@@ -1694,6 +1720,9 @@ async function touchSocket(
     socket: Locator,
     gesture: (move: (offsetY: number) => Promise<void>) => Promise<void>,
 ) {
+    // The sheet slides up and its items pop in: a point read before that
+    // is stale by the time the finger lands.
+    await waitForItemPickerMotion(socket);
     await expect(socket).toBeInViewport({ ratio: 1 });
     const box = await socket.boundingBox();
     if (!box) throw new Error('Missing socket bounds');
@@ -1729,6 +1758,7 @@ test.describe('touch item grid', () => {
             const grid = picker.locator('[data-items-picker-scroll]');
             const rake = grid.locator('[data-items-hud-entity="LeafRake"]');
             const drag = page.getByTestId('hud-placement-drag-state');
+            await waitForPickerMotion(picker);
 
             await touchSocket(page, rake, async (move) => {
                 await move(-24);
@@ -2071,6 +2101,8 @@ test('horse coat picker uses the mobile viewport without overflowing its control
         'xpath=ancestor::*[@data-items-hud-surface="true"][1]',
     );
     await expect(details).toBeVisible();
+    // The card grows out of its item; measure it once it has settled.
+    await settleMotion(details);
 
     const detailsBox = await details.boundingBox();
     expect(detailsBox).not.toBeNull();
@@ -2278,6 +2310,9 @@ test('decoration picker scrolls when the viewport is too short for all items', a
     const lastItem = page.getByRole('button', { name: 'CactusPricklyPear' });
 
     await expect(firstItem).toBeVisible();
+    await waitForPickerMotion(
+        page.locator('[data-items-picker-content="true"]'),
+    );
 
     const scrollArea = page.locator('[data-items-picker-scroll]');
     const popoverBox = await scrollArea.boundingBox();

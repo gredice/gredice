@@ -54,7 +54,7 @@ export function ScrollWheelIndicator({
                     <div
                         className={cx(
                             styles.grooveFill,
-                            'h-full transition-all duration-100',
+                            'h-full transition-[width] duration-100 motion-reduce:transition-none',
                         )}
                         style={{ width: `${progress * 100}%` }}
                     />

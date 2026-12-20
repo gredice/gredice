@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { cx } from '@gredice/ui/utils';
+import { useId, useState } from 'react';
 import {
     type GameCloudShadowMode,
     type GameQualityCustomProfile,
@@ -14,6 +15,7 @@ import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
 import {
     gameSettingsHintClassName,
     gameSettingsLabelClassName,
+    gameSettingsRevealClassName,
     gameSettingsRuleClassName,
 } from '../../shared-ui/game-pieces/gameSettingsClassNames';
 import { useGameState } from '../../useGameState';
@@ -79,6 +81,12 @@ function parseShadowMapSizeOption(value: ShadowMapSizeOption) {
 
 export function QualitySettingsCard() {
     const shadowsLabelId = useId();
+    // The custom settings ease open when the player picks them, not when
+    // the card opens with them already chosen.
+    const [customPicked, setCustomPicked] = useState(false);
+    const revealClassName = customPicked
+        ? gameSettingsRevealClassName
+        : undefined;
     const gameQualitySetting = useGameState(
         (state) => state.gameQualitySetting,
     );
@@ -94,6 +102,7 @@ export function QualitySettingsCard() {
 
     const handleQualityChange = (value: string) => {
         if (isGameQualitySetting(value)) {
+            setCustomPicked(true);
             setGameQualitySetting(value);
         }
     };
@@ -120,11 +129,21 @@ export function QualitySettingsCard() {
             </span>
             {gameQualitySetting === 'custom' && (
                 <>
-                    <div className={gameSettingsRuleClassName} />
-                    <div className={gameSettingsLabelClassName}>
+                    <div
+                        className={cx(
+                            gameSettingsRuleClassName,
+                            revealClassName,
+                        )}
+                    />
+                    <div
+                        className={cx(
+                            gameSettingsLabelClassName,
+                            revealClassName,
+                        )}
+                    >
                         Napredne postavke
                     </div>
-                    <div className="flex flex-col gap-2">
+                    <div className={cx('flex flex-col gap-2', revealClassName)}>
                         <GameSliderField
                             label="Oštrina prikaza"
                             valueLabel={formatDpr(customQualityProfile.dpr)}

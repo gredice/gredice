@@ -5,6 +5,7 @@ import {
     type ComponentProps,
     isValidElement,
     type MouseEvent,
+    useEffect,
     useId,
     useState,
 } from 'react';
@@ -26,6 +27,9 @@ export type AccordionProps = Omit<ComponentProps<typeof Card>, 'variant'> & {
     variant?: 'soft' | 'plain';
 };
 
+/** How long the content takes to fold open or shut, in ms. */
+const collapseMs = 200;
+
 export function Accordion({
     children,
     defaultOpen,
@@ -44,6 +48,21 @@ export function Accordion({
     const header = childrenArray[0];
     const content = childrenArray.slice(1).filter(isValidElement);
     const hasSplitContent = content.length > 0;
+    // Content that unmounts on exit stays until it has folded shut.
+    const [contentMounted, setContentMounted] = useState(openState);
+    const [mountedOpening, setMountedOpening] = useState(false);
+    if (openState && !contentMounted) {
+        setContentMounted(true);
+        setMountedOpening(true);
+    }
+    useEffect(() => {
+        if (openState || !contentMounted) return;
+        const timeoutId = window.setTimeout(
+            () => setContentMounted(false),
+            collapseMs,
+        );
+        return () => window.clearTimeout(timeoutId);
+    }, [openState, contentMounted]);
 
     function handleToggle(event: MouseEvent<HTMLButtonElement>) {
         if (disabled) {
@@ -89,16 +108,24 @@ export function Accordion({
                             <ExpandDown
                                 aria-hidden
                                 className={cx(
-                                    'size-5 shrink-0 transition-transform',
-                                    openState && '-scale-y-100',
+                                    'size-5 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none',
+                                    openState && 'rotate-180',
                                 )}
                             />
                         )}
                     </Row>
                 </button>
             </CardHeader>
-            {(!unmountOnExit || openState) && (
-                <Collapse appear={openState}>
+            {(!unmountOnExit || contentMounted) && (
+                // Mounted as it opens, it still folds open from nothing.
+                <Collapse
+                    appear={openState}
+                    className={cx(
+                        mountedOpening &&
+                            'starting:grid-rows-[0fr] starting:opacity-0',
+                    )}
+                    duration={collapseMs}
+                >
                     {hasSplitContent && (
                         <CardContent
                             id={contentId}

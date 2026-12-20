@@ -9,6 +9,8 @@ import { OperationImage } from '@gredice/ui/OperationImage';
 import { Row } from '@gredice/ui/Row';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
+import { useState } from 'react';
 import { useInventory } from '../../../hooks/useInventory';
 import { useSetShoppingCartItem } from '../../../hooks/useSetShoppingCartItem';
 import {
@@ -16,6 +18,7 @@ import {
     useAnimateFlyToShoppingCart,
 } from '../../../indicators/AnimateFlyTo';
 import { KnownPages } from '../../../knownPages';
+import { gamePopClassName } from '../../../shared-ui/game-motion';
 import { FavoriteToggleButton } from '../FavoriteToggleButton';
 import { OperationScheduleModal } from './OperationScheduleModal';
 
@@ -47,6 +50,10 @@ export function OperationsListItem({
     const setShoppingCartItem = useSetShoppingCartItem();
     const animateFlyToShoppingCart = useAnimateFlyToShoppingCart();
     const { data: inventory } = useInventory();
+    // The "U košari" line pops in when the player has just picked the work,
+    // not when the list opens with it already in the basket.
+    const [inShoppingCartAtMount] = useState(Boolean(inShoppingCart));
+    const justAddedToCart = Boolean(inShoppingCart) && !inShoppingCartAtMount;
 
     const price = formatPrice(operation.prices?.perOperation);
     const isHarvestOperation =
@@ -109,7 +116,10 @@ export function OperationsListItem({
                                 {inShoppingCart && (
                                     <Row
                                         spacing={0.75}
-                                        className="min-w-0 text-amber-600"
+                                        className={cx(
+                                            'min-w-0 text-amber-600',
+                                            justAddedToCart && gamePopClassName,
+                                        )}
                                         title="Radnja je u košari i još nije kupljena"
                                     >
                                         <ShoppingCart className="size-3.5 shrink-0" />

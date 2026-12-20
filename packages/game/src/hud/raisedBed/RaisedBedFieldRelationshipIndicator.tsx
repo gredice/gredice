@@ -1,5 +1,10 @@
 import { GameHeartIcon, GameLightningIcon } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
+import {
+    gameFadeInClassName,
+    gameMotionIndex,
+    gamePopClassName,
+} from '../../shared-ui/game-motion';
 import type { RaisedBedFieldRelationshipIndicator as RaisedBedFieldRelationshipIndicatorData } from './plantRelationshipSignals';
 import {
     raisedBedFieldRelationArtClassName,
@@ -125,15 +130,22 @@ export function RaisedBedFieldRelationshipIndicator({
     showBadge?: boolean;
 }) {
     const title = relationshipTitle(indicator);
+    // Turning the layer on pops the marks in across the bed, field by field.
+    // The badge is placed with `translate`, so the pop's transform is free.
+    const entranceStyle = gameMotionIndex(indicator.positionIndex);
 
     return (
         <>
             {/* biome-ignore lint/a11y/noSvgWithoutTitle: Decorative connector; the badge carries the accessible label. */}
             <svg
                 aria-hidden
-                className="pointer-events-none absolute -inset-0.5 z-0 overflow-visible"
+                className={cx(
+                    'pointer-events-none absolute -inset-0.5 z-0 overflow-visible',
+                    gameFadeInClassName,
+                )}
                 focusable="false"
                 preserveAspectRatio="none"
+                style={entranceStyle}
                 viewBox="0 0 100 100"
             >
                 <path
@@ -148,12 +160,14 @@ export function RaisedBedFieldRelationshipIndicator({
                         'pointer-events-none absolute z-10',
                         raisedBedFieldRelationBadgeClassName,
                         directionClassNames[indicator.direction],
+                        gamePopClassName,
                     )}
                     data-relationship-status={indicator.status}
                     data-tone={
                         indicator.status === 'companion' ? 'grass' : 'ripe'
                     }
                     role="img"
+                    style={entranceStyle}
                     title={title}
                 >
                     {indicator.status === 'companion' ? (

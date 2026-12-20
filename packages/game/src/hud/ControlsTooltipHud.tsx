@@ -9,6 +9,7 @@ import { VisibilityAwareInterval } from '../hooks/visibilityAwareInterval';
 import { useIsLocalHudPreview } from '../localPreview';
 import { previewStorageKey } from '../previewStorageKey';
 import { useGameSceneRuntimeActive } from '../scene/sceneRuntimeActivity';
+import { gameHoverWiggleClassName } from '../shared-ui/game-motion';
 import { GameCandyButton } from '../shared-ui/game-pieces/GamePieces';
 import { HudControlButton } from './components/HudControlButton';
 import type { DeviceType } from './controls-tooltip';
@@ -75,6 +76,14 @@ function prefersReducedMotion() {
     );
 }
 
+/** Where the help's demonstration rests, also under reduced motion. */
+const restPhase = 0.75;
+/**
+ * The demonstration plays three rounds when the card opens (about 8 s),
+ * then stands still: no endless motion (WCAG 2.2.2).
+ */
+const demoEndPhase = restPhase + Math.PI * 2 * 3;
+
 /**
  * Space between the card and the controls button: the 12 px of other HUD
  * poppers, plus room for the tail, so its tip stops just above the button.
@@ -126,7 +135,16 @@ export function ControlsTooltipHud({
     const storageKey = previewStorageKey(STORAGE_KEY, isLocalHudPreview);
     const [deviceType, setDeviceType] = useState<DeviceType>('desktop');
     const [open, setOpen] = useState(false);
-    const [phase, setPhase] = useState(0.75);
+    const [phase, setPhase] = useState(restPhase);
+    // Every opening plays the demonstration again from its start.
+    const [shownOpen, setShownOpen] = useState(open);
+    if (shownOpen !== open) {
+        setShownOpen(open);
+        if (open) {
+            setPhase(restPhase);
+        }
+    }
+    const demoDone = phase >= demoEndPhase;
     const [marker, setMarker] = useState<HTMLSpanElement | null>(null);
     const alignOffset = useCallback(
         () => getButtonRowAlignOffset(marker),
@@ -155,7 +173,7 @@ export function ControlsTooltipHud({
     }, [isCloseup, mode, onDemandOnly, storageKey]);
 
     useEffect(() => {
-        if (!open || prefersReducedMotion()) return;
+        if (!open || demoDone || prefersReducedMotion()) return;
 
         const interval = new VisibilityAwareInterval({
             clearInterval: (handle) => window.clearInterval(Number(handle)),
@@ -164,7 +182,8 @@ export function ControlsTooltipHud({
             runtimeActive,
             setInterval: (callback, intervalMs) =>
                 window.setInterval(callback, intervalMs),
-            tick: () => setPhase((current) => current + 0.12),
+            tick: () =>
+                setPhase((current) => Math.min(current + 0.12, demoEndPhase)),
         });
         const stopVisibilityTracking = observeDocumentVisibility({
             documentTarget: document,
@@ -177,7 +196,7 @@ export function ControlsTooltipHud({
             stopVisibilityTracking();
             interval.dispose();
         };
-    }, [open, runtimeActive]);
+    }, [demoDone, open, runtimeActive]);
 
     const dismiss = () => {
         setOpen(false);
@@ -228,7 +247,11 @@ export function ControlsTooltipHud({
                         active={open}
                         aria-controls="game-controls-tooltip"
                         aria-expanded={open}
-                        icon={<GameControllerIcon />}
+                        icon={
+                            <GameControllerIcon
+                                className={gameHoverWiggleClassName}
+                            />
+                        }
                         label={open ? 'Sakrij kontrole' : 'Prikaži kontrole'}
                     />
                 }

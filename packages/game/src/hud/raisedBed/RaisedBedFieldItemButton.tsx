@@ -1,7 +1,11 @@
 import { GameSeedPacketIcon } from '@gredice/ui/GameIcons';
 import { Spinner } from '@gredice/ui/Spinner';
 import { cx } from '@gredice/ui/utils';
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, CSSProperties } from 'react';
+import {
+    gameHoverWiggleClassName,
+    gamePopClassName,
+} from '../../shared-ui/game-motion';
 import {
     type GameTone,
     gameToneClassName,
@@ -101,7 +105,9 @@ export function RaisedBedFieldEmptyContent({
     return (
         <span aria-hidden className={styles.emptyContent}>
             <span className={styles.emptyMedallion}>
-                <GameSeedPacketIcon className={styles.emptyArt} />
+                <GameSeedPacketIcon
+                    className={cx(styles.emptyArt, gameHoverWiggleClassName)}
+                />
             </span>
             {label ? <span className={styles.emptyLabel}>{label}</span> : null}
         </span>
@@ -122,6 +128,9 @@ export function RaisedBedFieldGrowthBar({
 }) {
     const isStopped = Boolean(stoppedLabel);
     const width = isStopped ? 100 : Math.min(100, Math.max(0, progress));
+    const fillStyle: CSSProperties & { '--field-growth': string } = {
+        '--field-growth': `${width.toString()}%`,
+    };
 
     return (
         <span
@@ -129,11 +138,7 @@ export function RaisedBedFieldGrowthBar({
             data-field-growth-progress={isStopped ? 'stopped' : width}
             data-growth-state={isStopped ? 'stopped' : 'growing'}
         >
-            <span
-                aria-hidden
-                className={styles.growthFill}
-                style={{ width: `${width.toString()}%` }}
-            />
+            <span aria-hidden className={styles.growthFill} style={fillStyle} />
             <span className="sr-only">
                 {stoppedLabel ?? raisedBedFieldGrowthLabel(width)}
             </span>
@@ -144,7 +149,10 @@ export function RaisedBedFieldGrowthBar({
 /** The "Spremno" pill centred on the bottom edge of a field ready to harvest. */
 export function RaisedBedFieldReadyPill() {
     return (
-        <span className={styles.readyPill} data-field-ready-pill>
+        <span
+            className={cx(styles.readyPill, gamePopClassName)}
+            data-field-ready-pill
+        >
             Spremno
         </span>
     );

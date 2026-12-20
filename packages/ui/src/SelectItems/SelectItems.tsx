@@ -13,6 +13,7 @@ import {
     useState,
 } from 'react';
 import { Check, Down, Search, Up } from '../icons';
+import { popupMotionClassName } from '../lib/popupMotion';
 import type { UiDirection } from '../lib/primitiveTypes';
 import { Stack } from '../Stack';
 import { cx } from '../utils';
@@ -24,8 +25,10 @@ const triggerClassName =
     'flex h-10 w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground';
 const positionerClassName =
     'z-50 w-[var(--anchor-width)] min-w-32 max-w-[var(--available-width)]';
-const popupClassName =
-    'relative max-h-[min(24rem,var(--available-height))] min-w-32 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md outline-hidden data-[side=bottom]:translate-y-1 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:-translate-x-1 data-[side=left]:slide-in-from-right-2 data-[side=right]:translate-x-1 data-[side=right]:slide-in-from-left-2 data-[side=top]:-translate-y-1 data-[side=top]:slide-in-from-bottom-2 data-[starting-style]:animate-in data-[starting-style]:fade-in-0 data-[starting-style]:zoom-in-95 data-[ending-style]:animate-out data-[ending-style]:fade-out-0 data-[ending-style]:zoom-out-95 motion-reduce:animate-none motion-reduce:transition-none';
+const popupClassName = cx(
+    'relative max-h-[min(24rem,var(--available-height))] min-w-32 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md outline-hidden data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
+    popupMotionClassName,
+);
 const itemClassName =
     'relative flex w-full cursor-default select-none items-center rounded-xs py-1.5 pl-8 pr-2 text-sm outline-hidden data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
 

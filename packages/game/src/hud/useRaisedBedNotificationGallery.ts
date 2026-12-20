@@ -15,7 +15,11 @@ export function useRaisedBedNotificationGallery(
     const card = useRef<HTMLElement>(null);
     const start = useRef<{ id: number; x: number; y: number } | null>(null);
     const suppressClick = useRef(false);
-    const [selection, setSelection] = useState({ id: '', index: 0 });
+    const [selection, setSelection] = useState<{
+        direction: 'backward' | 'forward';
+        id: string;
+        index: number;
+    }>({ direction: 'forward', id: '', index: 0 });
     const count = notifications.length;
     // Keep the same item on refresh, or the nearest neighbour after dismissal.
     const selectedIndex = notifications.findIndex(
@@ -29,7 +33,11 @@ export function useRaisedBedNotificationGallery(
     function step(direction: number) {
         if (count < 2) return;
         const next = (index + direction + count) % count;
-        setSelection({ id: notifications[next].id, index: next });
+        setSelection({
+            direction: direction < 0 ? 'backward' : 'forward',
+            id: notifications[next].id,
+            index: next,
+        });
     }
 
     const onWheelStep = useEffectEvent(step);
@@ -55,7 +63,14 @@ export function useRaisedBedNotificationGallery(
     }, [count]);
 
     return {
+        /**
+         * Which way the last step went, for the next item's entrance; a
+         * dismissed item is followed by its neighbour, from the right.
+         */
+        direction: selectedIndex < 0 ? 'forward' : selection.direction,
         index,
+        /** The player has moved through the items or dismissed one. */
+        stepped: selection.id !== '',
         notification: notifications[index],
         previous: () => step(-1),
         next: () => step(1),

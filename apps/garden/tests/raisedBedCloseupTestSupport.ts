@@ -1,5 +1,6 @@
 import { expect } from '@playwright/experimental-ct-react';
 import type { Page } from '@playwright/test';
+import { settleMotion } from './motionTestSupport';
 import { raisedBedCloseupFixtureImageOrigin } from './raisedBedCloseupFixtureData';
 
 const plantPictures: Record<string, string> = {
@@ -19,6 +20,15 @@ const emptyPicture =
 function plantPicture(url: string) {
     const name = /\/plants\/([a-z]+)\.svg/u.exec(url)?.[1] ?? '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><text x="32" y="50" font-size="48" text-anchor="middle">${plantPictures[name] ?? '🌱'}</text></svg>`;
+}
+
+/**
+ * Waits until the close-up has finished arriving: the fields pop in, the
+ * title slides down and the action bar rises when it opens, so their boxes
+ * settle only after those entrances.
+ */
+export async function waitForRaisedBedCloseupEntrance(page: Page) {
+    await settleMotion(page.locator('[data-raised-bed-closeup-hud]'));
 }
 
 /**

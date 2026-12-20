@@ -161,6 +161,7 @@
  */
 .toggle {
     position: relative;
+    isolation: isolate;
     width: 3.25rem;
     min-width: 3.25rem;
     height: 1.875rem;
@@ -171,9 +172,33 @@
     box-shadow: inset 0 2px 0 var(--settings-well-shade);
     cursor: pointer;
     transition:
-        background-color 160ms ease-out,
-        border-color 160ms ease-out;
+        border-color 160ms var(--motion-ease-out, ease-out),
+        filter 160ms var(--motion-ease-out, ease-out);
     -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * The tone face, painted on its own layer so it fills in behind the knob
+ * instead of snapping (a gradient cannot transition).
+ */
+.toggle::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--tone-face) 70%, #ffffff) 0%,
+        var(--tone-face) 55%
+    );
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
+    content: "";
+    opacity: 0;
+    transition: opacity 160ms var(--motion-ease-out, ease-out);
+}
+
+.toggle[data-state="checked"]::before {
+    opacity: 1;
 }
 
 /* The 44 px hit target around the 30 px track. */
@@ -203,18 +228,14 @@
     );
     box-shadow: 0 1px 0 var(--settings-knob-rim);
     translate: 0 -50%;
-    transition: translate 160ms ease-out;
+    /* Settles past its end within 220 ms, inside the track's rim. */
+    transition: translate 220ms
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .toggle[data-state="checked"],
 .toggle[data-state="checked"]:hover {
     border-color: var(--tone-rim);
-    background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--tone-face) 70%, #ffffff) 0%,
-        var(--tone-face) 55%
-    );
-    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
 }
 
 .toggle[data-state="checked"] > span {
@@ -249,6 +270,7 @@
  */
 .checkbox {
     position: relative;
+    isolation: isolate;
     display: grid;
     width: 1.75rem;
     height: 1.75rem;
@@ -262,10 +284,32 @@
     color: var(--tone-ink);
     cursor: pointer;
     transition:
-        background-color 120ms ease-out,
-        border-color 120ms ease-out,
-        transform 120ms ease-out;
+        border-color 120ms var(--motion-ease-out, ease-out),
+        border-bottom-width 120ms var(--motion-ease-out, ease-out),
+        transform 120ms var(--motion-ease-out, ease-out);
     -webkit-tap-highlight-color: transparent;
+}
+
+/* The tone face, on its own layer so it fades in (a gradient cannot). */
+.checkbox::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 0.5rem;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--tone-face) 70%, #ffffff) 0%,
+        var(--tone-face) 55%
+    );
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
+    content: "";
+    opacity: 0;
+    transition: opacity 120ms var(--motion-ease-out, ease-out);
+}
+
+.checkbox[data-checked]::before,
+.checkbox[data-indeterminate]::before {
+    opacity: 1;
 }
 
 /* The 44 px hit target around the 28 px box. */
@@ -279,17 +323,14 @@
     width: 1.125rem;
     height: 1.125rem;
     stroke-width: 4;
+    /* The tick pops in when it is set; only the mark scales, not the box. */
+    animation: checkbox-tick-pop 260ms
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
 }
 
 .checkbox[data-checked],
 .checkbox[data-indeterminate] {
     border-color: var(--tone-rim);
-    background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--tone-face) 70%, #ffffff) 0%,
-        var(--tone-face) 55%
-    );
-    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
 }
 
 .checkbox:active:not([data-disabled], [data-readonly]) {
@@ -464,6 +505,16 @@
     opacity: 1;
     color: var(--settings-muted);
     stroke-width: 3;
+    transition: rotate 200ms
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+/* The chevron turns over while its list is open. */
+.wellButton:is([aria-expanded="true"], [data-popup-open]) > svg:last-child,
+.select
+    > button:is([aria-expanded="true"], [data-popup-open])
+    > svg:last-child {
+    rotate: 180deg;
 }
 
 .select > button:active:not(:disabled, [data-disabled]),
@@ -498,8 +549,8 @@
 
 /*
  * A segmented control: the list of `@gredice/ui/Tabs` as a well of pills,
- * the chosen one a grass candy. The sliding indicator of the tabs is
- * hidden, since the candy marks the choice.
+ * the chosen one a grass candy. The candy is the sliding indicator of the
+ * tabs, so it slides from one pill to the next.
  */
 .segmented {
     min-height: 2.75rem;
@@ -512,7 +563,16 @@
 }
 
 .segmented > :not([role="tab"]) {
-    display: none;
+    border: 2px solid #4c9a1d;
+    border-bottom-width: 3px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
+    transition:
+        translate 220ms
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+        width 220ms var(--motion-ease-out, ease-out),
+        height 220ms var(--motion-ease-out, ease-out);
 }
 
 .segmented > [role="tab"] {
@@ -539,11 +599,10 @@
     background: var(--settings-hover);
 }
 
-.segmented > [role="tab"][aria-selected="true"] {
-    border-color: #4c9a1d;
+.segmented > [role="tab"][aria-selected="true"],
+.segmented > [role="tab"][aria-selected="true"]:hover {
     border-bottom-width: 3px;
-    background: linear-gradient(180deg, #a4dd77 0%, #7bd03a 55%);
-    box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.45);
+    background: transparent;
     color: #163b06;
 }
 
@@ -763,10 +822,52 @@
     --settings-rule: color-mix(in srgb, var(--tone) 30%, transparent);
 }
 
+/*
+ * Settings that appear inside a card: the height grows from nothing (the
+ * garden app interpolates to `auto`) while they fade in. They are clipped
+ * only while growing, so focus rings show once they stand.
+ */
+.reveal {
+    animation: settings-reveal var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out);
+}
+
+@keyframes settings-reveal {
+    from {
+        height: 0;
+        opacity: 0;
+        overflow: clip;
+    }
+
+    99% {
+        overflow: clip;
+    }
+}
+
+@keyframes checkbox-tick-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.3) rotate(-8deg);
+    }
+
+    40% {
+        opacity: 1;
+    }
+
+    to {
+        transform: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .toggle,
+    .toggle::before,
     .toggle > span,
     .checkbox,
+    .checkbox::before,
+    .segmented > :not([role="tab"]),
+    .wellButton > svg:last-child,
+    .select > button > svg:last-child,
     .sliderThumb,
     .select > button,
     .wellButton {
@@ -783,5 +884,10 @@
     .sliderThumb[data-dragging],
     .slider [data-pressed] .sliderThumb {
         scale: none;
+    }
+
+    .checkbox svg,
+    .reveal {
+        animation: none;
     }
 }

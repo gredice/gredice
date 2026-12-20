@@ -1,4 +1,5 @@
 import { ExternalLink, Globe, Warning } from '@gredice/ui/icons';
+import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import { useUpdateGardenVisibility } from '../../hooks/useUpdateGardenVisibility';
 import { KnownPages } from '../../knownPages';
@@ -10,6 +11,7 @@ import {
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
 import { GameToggle } from '../../shared-ui/game-pieces/GameToggle';
+import { gameSettingsRevealClassName } from '../../shared-ui/game-pieces/gameSettingsClassNames';
 
 type GardenVisibilityCardProps = {
     gardenId: number;
@@ -24,9 +26,13 @@ export function GardenVisibilityCard({
 }: GardenVisibilityCardProps) {
     const updateVisibility = useUpdateGardenVisibility(gardenId);
     const [error, setError] = useState<string | null>(null);
+    // The link eases in when the garden is made public here, not when the
+    // card opens on a public garden.
+    const [toggled, setToggled] = useState(false);
     const publicUrl = KnownPages.GredicePublicGarden(gardenId);
 
     function handleVisibilityChange(nextPublic: boolean) {
+        setToggled(true);
         setError(null);
         updateVisibility.mutate(
             { isPublic: nextPublic },
@@ -63,18 +69,27 @@ export function GardenVisibilityCard({
                 />
             </GameSettingsRow>
             {isPublic ? (
-                <a
-                    className={gameCandyClassName(
-                        'inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm sm:self-end',
+                // The wrapper grows from nothing; the link's 44 px minimum
+                // would hold its own height open from the start.
+                <div
+                    className={cx(
+                        'flex flex-col sm:items-end',
+                        toggled && gameSettingsRevealClassName,
                     )}
-                    data-tone="cream"
-                    href={publicUrl}
-                    rel="noreferrer"
-                    target="_blank"
                 >
-                    <ExternalLink aria-hidden className="size-4" />
-                    Otvori prikaz vrta
-                </a>
+                    <a
+                        className={gameCandyClassName(
+                            'inline-flex min-h-11 items-center justify-center gap-2 px-4 text-sm',
+                        )}
+                        data-tone="cream"
+                        href={publicUrl}
+                        rel="noreferrer"
+                        target="_blank"
+                    >
+                        <ExternalLink aria-hidden className="size-4" />
+                        Otvori prikaz vrta
+                    </a>
+                </div>
             ) : null}
             {error ? (
                 <GameNotice

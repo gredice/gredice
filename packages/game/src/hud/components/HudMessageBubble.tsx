@@ -2,6 +2,7 @@
 
 import { cx } from '@gredice/ui/utils';
 import type { ReactNode } from 'react';
+import { gamePopCardClassName } from '../../shared-ui/game-motion';
 import styles from './HudMessageBubble.module.css';
 
 export type HudMessageBubblePosition = 'left' | 'right' | 'top' | 'bottom';
@@ -25,7 +26,8 @@ const positionClasses: Record<HudMessageBubblePosition, string> = {
 
 /**
  * A short cream speech bubble next to a HUD button, with a tail pointing
- * back at it. The whole bubble is a button.
+ * back at it. The whole bubble is a button. It pops out of its tail, like
+ * every bubble in the game.
  */
 export function HudMessageBubble({
     children,
@@ -40,6 +42,7 @@ export function HudMessageBubble({
             onClick={onClick}
             className={cx(
                 'absolute flex items-center whitespace-nowrap px-3 py-1.5 text-sm',
+                gamePopCardClassName,
                 styles.bubble,
                 positionClasses[position],
                 className,

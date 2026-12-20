@@ -49,6 +49,7 @@ import {
     useOutletOffers,
 } from '../../hooks/useOutletOffers';
 import { useAllSorts } from '../../hooks/usePlantSorts';
+import { readReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useSandboxPlant } from '../../hooks/useSandboxPlant';
 import { useSetShoppingCartItem } from '../../hooks/useSetShoppingCartItem';
@@ -61,6 +62,7 @@ import {
     showShoppingCartTransientHub,
 } from '../../hooks/useShoppingCartTransientHub';
 import { KnownPages } from '../../knownPages';
+import { gameSwapClassName } from '../../shared-ui/game-motion';
 import { useOutletOfferSelectionParam } from '../../useUrlState';
 import { AdvancedSowingPickerPreview } from './AdvancedSowingPickerPreview';
 import {
@@ -320,6 +322,20 @@ export function RaisedBedPlantPickerForm({
     if (selectedPlantId) {
         currentStep = 1;
     }
+    // Once the player moves between the steps, the next step slides in from
+    // its side, as in the first bed plan. The dialog's own entrance covers
+    // the step it opens on.
+    const [shownStep, setShownStep] = useState(currentStep);
+    const [stepMoved, setStepMoved] = useState(false);
+    if (shownStep !== currentStep) {
+        setShownStep(currentStep);
+        setStepMoved(true);
+    }
+    const stepSwapClassName = stepMoved ? gameSwapClassName : undefined;
+    const stepDirection = currentStep === 0 ? 'backward' : 'forward';
+    // The dialog scrolls both ways, so a step sliding in from the side is
+    // clipped a little past its own edge instead of widening the dialog.
+    const stepClipClassName = '-mx-2 overflow-x-clip px-2';
 
     const today = new Date();
     const currentMonth = today.getMonth();
@@ -590,7 +606,11 @@ export function RaisedBedPlantPickerForm({
                               : {}),
                       },
             );
-            await new Promise((resolve) => setTimeout(resolve, 800)); // Wait for animation to finish
+            // Keep the picker open while the plant flies to the basket.
+            // Nothing flies under reduced motion, so nothing to wait for.
+            if (!readReducedMotion()) {
+                await new Promise((resolve) => setTimeout(resolve, 800));
+            }
         } finally {
             scheduleHideShoppingCartTransientHub();
             dismiss();
@@ -993,24 +1013,30 @@ export function RaisedBedPlantPickerForm({
                             : undefined,
                 }))}
             />
-            <Stack>
-                <Typography level="h3" className="text-xl">
-                    {steps[currentStep].label}
-                </Typography>
-                <Typography level="body2">
-                    {steps[currentStep].subHeader}
-                </Typography>
-                {neighborPlants.length > 0 && (
-                    <Button
-                        className="self-start px-0"
-                        href={KnownPages.GrediceCompanionPlanting}
-                        size="sm"
-                        variant="link"
-                    >
-                        Kako čitati biljne susjede
-                    </Button>
-                )}
-            </Stack>
+            <div className={stepClipClassName}>
+                <Stack
+                    className={stepSwapClassName}
+                    data-motion-direction={stepDirection}
+                    key={`step-${currentStep.toString()}`}
+                >
+                    <Typography level="h3" className="text-xl">
+                        {steps[currentStep].label}
+                    </Typography>
+                    <Typography level="body2">
+                        {steps[currentStep].subHeader}
+                    </Typography>
+                    {neighborPlants.length > 0 && (
+                        <Button
+                            className="self-start px-0"
+                            href={KnownPages.GrediceCompanionPlanting}
+                            size="sm"
+                            variant="link"
+                        >
+                            Kako čitati biljne susjede
+                        </Button>
+                    )}
+                </Stack>
+            </div>
             {currentStep < 1 && (
                 <Input
                     id={searchInputId}
@@ -1043,367 +1069,389 @@ export function RaisedBedPlantPickerForm({
                 />
             )}
             {currentStep === 0 && (
-                <PlantsList
-                    neighborPlants={neighborPlants}
-                    outletOffersByPlantId={outletOffersByPlantId}
-                    search={search}
-                    onChange={handlePlantSelect}
-                />
+                <div className={stepClipClassName}>
+                    <div
+                        className={stepSwapClassName}
+                        data-motion-direction={stepDirection}
+                    >
+                        <PlantsList
+                            neighborPlants={neighborPlants}
+                            outletOffersByPlantId={outletOffersByPlantId}
+                            search={search}
+                            onChange={handlePlantSelect}
+                        />
+                    </div>
+                </div>
             )}
             {currentStep === 1 && selectedPlantId && (
                 <>
-                    <Stack spacing={4} className="pb-8 md:pb-0">
-                        <PlantsSortList
-                            plantId={selectedPlantId}
-                            selectedSortId={selectedSortId}
-                            onChange={handleSortSelect}
-                            search={search}
-                            neighborPlants={neighborPlants}
-                            flyToShoppingCart={flyToShoppingCart}
-                            outletOffersBySortId={outletOffersBySortId}
-                            inventoryAvailabilityBySortId={
-                                inventoryAvailabilityBySortId
-                            }
-                            inventorySelectedSortId={
-                                useInventoryItem ? selectedSortId : null
-                            }
-                            onInventoryToggle={handleSortInventoryToggle}
-                        />
-                        {!useOutletOffer &&
-                        advancedSowingPreview.status !== 'unsupported' ? (
-                            <AdvancedSowingPickerPreview
-                                bedFieldCount={raisedBedFieldCount}
-                                noticeId={advancedSowingNoticeId}
-                                onLayoutChange={
-                                    setSelectedAdvancedSowingLayoutKey
+                    <div className={stepClipClassName}>
+                        <Stack
+                            spacing={4}
+                            className={cx('pb-8 md:pb-0', stepSwapClassName)}
+                            data-motion-direction={stepDirection}
+                        >
+                            <PlantsSortList
+                                plantId={selectedPlantId}
+                                selectedSortId={selectedSortId}
+                                onChange={handleSortSelect}
+                                search={search}
+                                neighborPlants={neighborPlants}
+                                flyToShoppingCart={flyToShoppingCart}
+                                outletOffersBySortId={outletOffersBySortId}
+                                inventoryAvailabilityBySortId={
+                                    inventoryAvailabilityBySortId
                                 }
-                                preview={advancedSowingPreview}
-                                selectedLayoutKey={
-                                    selectedAdvancedSowingLayoutKey
+                                inventorySelectedSortId={
+                                    useInventoryItem ? selectedSortId : null
                                 }
-                                unavailableLayoutKeys={
-                                    advancedSowingUnavailableLayoutKeys
-                                }
+                                onInventoryToggle={handleSortInventoryToggle}
                             />
-                        ) : null}
-                        {directSowingBlocksMutation && selectedSortId ? (
-                            <Typography
-                                className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
-                                id={legacySowingNoticeId}
-                                level="body2"
-                                role="alert"
-                            >
-                                Ovo polje pripada postojećoj ili planiranoj
-                                naprednoj sjetvi. Obična sjetva ovdje nije
-                                dostupna; odaberi podržani drugačiji raspored
-                                ili drugo polje.
-                            </Typography>
-                        ) : null}
-                        {isSandbox ? (
-                            <Stack spacing={1}>
-                                <Typography level="body2" semiBold>
-                                    Starost biljke
+                            {!useOutletOffer &&
+                            advancedSowingPreview.status !== 'unsupported' ? (
+                                <AdvancedSowingPickerPreview
+                                    bedFieldCount={raisedBedFieldCount}
+                                    noticeId={advancedSowingNoticeId}
+                                    onLayoutChange={
+                                        setSelectedAdvancedSowingLayoutKey
+                                    }
+                                    preview={advancedSowingPreview}
+                                    selectedLayoutKey={
+                                        selectedAdvancedSowingLayoutKey
+                                    }
+                                    unavailableLayoutKeys={
+                                        advancedSowingUnavailableLayoutKeys
+                                    }
+                                />
+                            ) : null}
+                            {directSowingBlocksMutation && selectedSortId ? (
+                                <Typography
+                                    className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                                    id={legacySowingNoticeId}
+                                    level="body2"
+                                    role="alert"
+                                >
+                                    Ovo polje pripada postojećoj ili planiranoj
+                                    naprednoj sjetvi. Obična sjetva ovdje nije
+                                    dostupna; odaberi podržani drugačiji
+                                    raspored ili drugo polje.
                                 </Typography>
-                                <Row spacing={1} className="flex-wrap">
-                                    {SANDBOX_AGE_PRESETS.map(
-                                        (preset, presetIndex) => (
-                                            <Button
-                                                key={preset.label}
-                                                variant={
-                                                    presetIndex ===
-                                                    sandboxAgeIndex
-                                                        ? 'solid'
-                                                        : 'outlined'
-                                                }
-                                                size="sm"
-                                                onClick={() =>
-                                                    setSandboxAgeIndex(
-                                                        presetIndex,
-                                                    )
-                                                }
-                                            >
-                                                {preset.label}
-                                            </Button>
-                                        ),
-                                    )}
-                                </Row>
-                            </Stack>
-                        ) : (
-                            <>
-                                {selectedOutletOffers.length > 0 ||
-                                selectedOutletOfferUnavailable ? (
-                                    <Stack spacing={2}>
-                                        <Typography level="body2" semiBold>
-                                            Način sijanja
-                                        </Typography>
-                                        <div
-                                            role="radiogroup"
-                                            aria-label="Način sijanja"
-                                            className="grid gap-2 md:grid-cols-2"
-                                        >
-                                            <label
-                                                className={cx(
-                                                    'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
-                                                    !useOutletOffer
-                                                        ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
-                                                        : 'border-input bg-card hover:bg-muted',
-                                                )}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    className="sr-only"
-                                                    name={sowingModeName}
-                                                    value="scheduled"
-                                                    checked={!useOutletOffer}
-                                                    onChange={() => {
-                                                        track(
-                                                            'game_outlet_offer_toggled',
-                                                            {
-                                                                garden_id:
-                                                                    gardenId,
-                                                                outlet_offer_id:
-                                                                    selectedOutletOfferId ??
-                                                                    selectedOutletOffer?.id,
-                                                                position_index:
-                                                                    positionIndex,
-                                                                raised_bed_id:
-                                                                    raisedBedId,
-                                                                sort_id:
-                                                                    selectedSortId,
-                                                                use_outlet_offer: false,
-                                                            },
-                                                        );
-                                                        setUseOutletOffer(
-                                                            false,
-                                                        );
-                                                        setSelectedOutletOfferId(
-                                                            null,
-                                                        );
-                                                    }}
-                                                />
-                                                <Row
-                                                    alignItems="start"
-                                                    justifyContent="space-between"
-                                                    spacing={2}
-                                                >
-                                                    <Stack
-                                                        spacing={1}
-                                                        className="min-w-0"
-                                                    >
-                                                        <Typography
-                                                            level="body2"
-                                                            semiBold
-                                                        >
-                                                            Planirano sijanje
-                                                        </Typography>
-                                                        <Typography
-                                                            level="body3"
-                                                            secondary
-                                                        >
-                                                            Odaberi termin za
-                                                            novu biljku.
-                                                        </Typography>
-                                                    </Stack>
-                                                    {!useOutletOffer ? (
-                                                        <Check className="size-5 shrink-0" />
-                                                    ) : null}
-                                                </Row>
-                                            </label>
-                                            {selectedOutletOffers.map(
-                                                (offer) => {
-                                                    const selected =
-                                                        selectedOutletOffer?.id ===
-                                                        offer.id;
-
-                                                    return (
-                                                        <label
-                                                            key={offer.id}
-                                                            className={cx(
-                                                                'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
-                                                                selected
-                                                                    ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
-                                                                    : 'border-input bg-card hover:bg-muted',
-                                                            )}
-                                                        >
-                                                            <input
-                                                                type="radio"
-                                                                className="sr-only"
-                                                                name={
-                                                                    sowingModeName
-                                                                }
-                                                                value={`outlet-${offer.id}`}
-                                                                checked={
-                                                                    selected
-                                                                }
-                                                                onChange={() => {
-                                                                    track(
-                                                                        'game_outlet_offer_toggled',
-                                                                        {
-                                                                            garden_id:
-                                                                                gardenId,
-                                                                            outlet_offer_id:
-                                                                                offer.id,
-                                                                            position_index:
-                                                                                positionIndex,
-                                                                            raised_bed_id:
-                                                                                raisedBedId,
-                                                                            sort_id:
-                                                                                selectedSortId,
-                                                                            use_outlet_offer: true,
-                                                                        },
-                                                                    );
-                                                                    setUseOutletOffer(
-                                                                        true,
-                                                                    );
-                                                                    setSelectedOutletOfferId(
-                                                                        offer.id,
-                                                                    );
-                                                                    setUseInventoryItem(
-                                                                        false,
-                                                                    );
-                                                                }}
-                                                            />
-                                                            <Row
-                                                                alignItems="start"
-                                                                justifyContent="space-between"
-                                                                spacing={2}
-                                                            >
-                                                                <Stack
-                                                                    spacing={1}
-                                                                    className="min-w-0"
-                                                                >
-                                                                    <Typography
-                                                                        level="body2"
-                                                                        semiBold
-                                                                    >
-                                                                        <span className="inline-flex items-center gap-1.5">
-                                                                            <Discount
-                                                                                aria-hidden
-                                                                                className="size-4 shrink-0"
-                                                                            />
-                                                                            Outlet
-                                                                            sadnica
-                                                                        </span>
-                                                                    </Typography>
-                                                                    <Typography
-                                                                        level="body3"
-                                                                        secondary
-                                                                    >
-                                                                        Sjetva{' '}
-                                                                        {outletDateFormatter.format(
-                                                                            new Date(
-                                                                                offer.sowingDate,
-                                                                            ),
-                                                                        )}{' '}
-                                                                        ·{' '}
-                                                                        {outletCurrencyFormatter.format(
-                                                                            offer.outletPrice,
-                                                                        )}
-                                                                    </Typography>
-                                                                    <Typography
-                                                                        level="body3"
-                                                                        secondary
-                                                                    >
-                                                                        Preostalo{' '}
-                                                                        {
-                                                                            offer.remainingQuantity
-                                                                        }{' '}
-                                                                        · do{' '}
-                                                                        {outletDateFormatter.format(
-                                                                            new Date(
-                                                                                offer.endAt,
-                                                                            ),
-                                                                        )}
-                                                                    </Typography>
-                                                                </Stack>
-                                                                {selected ? (
-                                                                    <Check className="size-5 shrink-0" />
-                                                                ) : null}
-                                                            </Row>
-                                                        </label>
-                                                    );
-                                                },
-                                            )}
-                                        </div>
-                                        {selectedOutletOfferUnavailable ? (
-                                            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-                                                Odabrana outlet sadnica više
-                                                nije dostupna. Odaberi drugu
-                                                outlet sadnicu ili planirano
-                                                sijanje.
-                                            </div>
-                                        ) : null}
-                                    </Stack>
-                                ) : null}
-                                {selectedOutletOffer ? (
-                                    <div className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-900 dark:border-green-900 dark:bg-green-950/40 dark:text-green-100">
-                                        Presadnica je posijana{' '}
-                                        {outletDateFormatter.format(
-                                            new Date(
-                                                selectedOutletOffer.sowingDate,
-                                            ),
-                                        )}{' '}
-                                        u stakleniku. Rezervacija se čuva kratko
-                                        nakon dodavanja u košaru.
-                                    </div>
-                                ) : selectedOutletOfferUnavailable ? null : (
-                                    <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.75rem,auto)] items-end gap-2 rounded-lg border border-green-200 bg-green-50/70 p-3 dark:border-green-900 dark:bg-green-950/30">
-                                        <div className="min-w-0 space-y-1.5">
-                                            <CalendarDatePicker
-                                                className="w-full border-green-200 bg-card dark:border-green-900"
-                                                fullWidth
-                                                id={plantDateInputId}
-                                                label={
-                                                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                        <Calendar className="size-4 shrink-0 text-green-700 dark:text-green-300" />
-                                                        <span className="min-w-0">
-                                                            Datum sijanja
-                                                        </span>
-                                                    </span>
-                                                }
-                                                max={max}
-                                                min={min}
-                                                name="plantDate"
-                                                onValueChange={(date) =>
-                                                    handlePlantDateChange(date)
-                                                }
-                                                value={plantDate}
-                                            />
-                                        </div>
-                                        <div className="min-w-0 space-y-1.5">
-                                            <label
-                                                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-                                                htmlFor={
-                                                    greenhouseSowingSwitchId
-                                                }
-                                                id={greenhouseSowingLabelId}
-                                            >
-                                                <Sprout className="size-4 shrink-0 text-green-700 dark:text-green-300" />
-                                                <span className="min-w-0">
-                                                    Sijanje u stakleniku
-                                                </span>
-                                            </label>
-                                            <div className="flex h-10 items-center justify-center rounded-md border border-green-200 bg-card px-3 dark:border-green-900">
-                                                <Switch
-                                                    aria-labelledby={
-                                                        greenhouseSowingLabelId
-                                                    }
-                                                    checked={sowInGreenhouse}
-                                                    id={
-                                                        greenhouseSowingSwitchId
-                                                    }
-                                                    onCheckedChange={
-                                                        handleGreenhouseSowingChange
+                            ) : null}
+                            {isSandbox ? (
+                                <Stack spacing={1}>
+                                    <Typography level="body2" semiBold>
+                                        Starost biljke
+                                    </Typography>
+                                    <Row spacing={1} className="flex-wrap">
+                                        {SANDBOX_AGE_PRESETS.map(
+                                            (preset, presetIndex) => (
+                                                <Button
+                                                    key={preset.label}
+                                                    variant={
+                                                        presetIndex ===
+                                                        sandboxAgeIndex
+                                                            ? 'solid'
+                                                            : 'outlined'
                                                     }
                                                     size="sm"
+                                                    onClick={() =>
+                                                        setSandboxAgeIndex(
+                                                            presetIndex,
+                                                        )
+                                                    }
+                                                >
+                                                    {preset.label}
+                                                </Button>
+                                            ),
+                                        )}
+                                    </Row>
+                                </Stack>
+                            ) : (
+                                <>
+                                    {selectedOutletOffers.length > 0 ||
+                                    selectedOutletOfferUnavailable ? (
+                                        <Stack spacing={2}>
+                                            <Typography level="body2" semiBold>
+                                                Način sijanja
+                                            </Typography>
+                                            <div
+                                                role="radiogroup"
+                                                aria-label="Način sijanja"
+                                                className="grid gap-2 md:grid-cols-2"
+                                            >
+                                                <label
+                                                    className={cx(
+                                                        'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+                                                        !useOutletOffer
+                                                            ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
+                                                            : 'border-input bg-card hover:bg-muted',
+                                                    )}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        className="sr-only"
+                                                        name={sowingModeName}
+                                                        value="scheduled"
+                                                        checked={
+                                                            !useOutletOffer
+                                                        }
+                                                        onChange={() => {
+                                                            track(
+                                                                'game_outlet_offer_toggled',
+                                                                {
+                                                                    garden_id:
+                                                                        gardenId,
+                                                                    outlet_offer_id:
+                                                                        selectedOutletOfferId ??
+                                                                        selectedOutletOffer?.id,
+                                                                    position_index:
+                                                                        positionIndex,
+                                                                    raised_bed_id:
+                                                                        raisedBedId,
+                                                                    sort_id:
+                                                                        selectedSortId,
+                                                                    use_outlet_offer: false,
+                                                                },
+                                                            );
+                                                            setUseOutletOffer(
+                                                                false,
+                                                            );
+                                                            setSelectedOutletOfferId(
+                                                                null,
+                                                            );
+                                                        }}
+                                                    />
+                                                    <Row
+                                                        alignItems="start"
+                                                        justifyContent="space-between"
+                                                        spacing={2}
+                                                    >
+                                                        <Stack
+                                                            spacing={1}
+                                                            className="min-w-0"
+                                                        >
+                                                            <Typography
+                                                                level="body2"
+                                                                semiBold
+                                                            >
+                                                                Planirano
+                                                                sijanje
+                                                            </Typography>
+                                                            <Typography
+                                                                level="body3"
+                                                                secondary
+                                                            >
+                                                                Odaberi termin
+                                                                za novu biljku.
+                                                            </Typography>
+                                                        </Stack>
+                                                        {!useOutletOffer ? (
+                                                            <Check className="size-5 shrink-0" />
+                                                        ) : null}
+                                                    </Row>
+                                                </label>
+                                                {selectedOutletOffers.map(
+                                                    (offer) => {
+                                                        const selected =
+                                                            selectedOutletOffer?.id ===
+                                                            offer.id;
+
+                                                        return (
+                                                            <label
+                                                                key={offer.id}
+                                                                className={cx(
+                                                                    'block cursor-pointer rounded-lg border p-3 text-left transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+                                                                    selected
+                                                                        ? 'border-green-500 bg-green-50 text-green-950 dark:border-green-700 dark:bg-green-950/40 dark:text-green-100'
+                                                                        : 'border-input bg-card hover:bg-muted',
+                                                                )}
+                                                            >
+                                                                <input
+                                                                    type="radio"
+                                                                    className="sr-only"
+                                                                    name={
+                                                                        sowingModeName
+                                                                    }
+                                                                    value={`outlet-${offer.id}`}
+                                                                    checked={
+                                                                        selected
+                                                                    }
+                                                                    onChange={() => {
+                                                                        track(
+                                                                            'game_outlet_offer_toggled',
+                                                                            {
+                                                                                garden_id:
+                                                                                    gardenId,
+                                                                                outlet_offer_id:
+                                                                                    offer.id,
+                                                                                position_index:
+                                                                                    positionIndex,
+                                                                                raised_bed_id:
+                                                                                    raisedBedId,
+                                                                                sort_id:
+                                                                                    selectedSortId,
+                                                                                use_outlet_offer: true,
+                                                                            },
+                                                                        );
+                                                                        setUseOutletOffer(
+                                                                            true,
+                                                                        );
+                                                                        setSelectedOutletOfferId(
+                                                                            offer.id,
+                                                                        );
+                                                                        setUseInventoryItem(
+                                                                            false,
+                                                                        );
+                                                                    }}
+                                                                />
+                                                                <Row
+                                                                    alignItems="start"
+                                                                    justifyContent="space-between"
+                                                                    spacing={2}
+                                                                >
+                                                                    <Stack
+                                                                        spacing={
+                                                                            1
+                                                                        }
+                                                                        className="min-w-0"
+                                                                    >
+                                                                        <Typography
+                                                                            level="body2"
+                                                                            semiBold
+                                                                        >
+                                                                            <span className="inline-flex items-center gap-1.5">
+                                                                                <Discount
+                                                                                    aria-hidden
+                                                                                    className="size-4 shrink-0"
+                                                                                />
+                                                                                Outlet
+                                                                                sadnica
+                                                                            </span>
+                                                                        </Typography>
+                                                                        <Typography
+                                                                            level="body3"
+                                                                            secondary
+                                                                        >
+                                                                            Sjetva{' '}
+                                                                            {outletDateFormatter.format(
+                                                                                new Date(
+                                                                                    offer.sowingDate,
+                                                                                ),
+                                                                            )}{' '}
+                                                                            ·{' '}
+                                                                            {outletCurrencyFormatter.format(
+                                                                                offer.outletPrice,
+                                                                            )}
+                                                                        </Typography>
+                                                                        <Typography
+                                                                            level="body3"
+                                                                            secondary
+                                                                        >
+                                                                            Preostalo{' '}
+                                                                            {
+                                                                                offer.remainingQuantity
+                                                                            }{' '}
+                                                                            · do{' '}
+                                                                            {outletDateFormatter.format(
+                                                                                new Date(
+                                                                                    offer.endAt,
+                                                                                ),
+                                                                            )}
+                                                                        </Typography>
+                                                                    </Stack>
+                                                                    {selected ? (
+                                                                        <Check className="size-5 shrink-0" />
+                                                                    ) : null}
+                                                                </Row>
+                                                            </label>
+                                                        );
+                                                    },
+                                                )}
+                                            </div>
+                                            {selectedOutletOfferUnavailable ? (
+                                                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+                                                    Odabrana outlet sadnica više
+                                                    nije dostupna. Odaberi drugu
+                                                    outlet sadnicu ili planirano
+                                                    sijanje.
+                                                </div>
+                                            ) : null}
+                                        </Stack>
+                                    ) : null}
+                                    {selectedOutletOffer ? (
+                                        <div className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-900 dark:border-green-900 dark:bg-green-950/40 dark:text-green-100">
+                                            Presadnica je posijana{' '}
+                                            {outletDateFormatter.format(
+                                                new Date(
+                                                    selectedOutletOffer.sowingDate,
+                                                ),
+                                            )}{' '}
+                                            u stakleniku. Rezervacija se čuva
+                                            kratko nakon dodavanja u košaru.
+                                        </div>
+                                    ) : selectedOutletOfferUnavailable ? null : (
+                                        <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.75rem,auto)] items-end gap-2 rounded-lg border border-green-200 bg-green-50/70 p-3 dark:border-green-900 dark:bg-green-950/30">
+                                            <div className="min-w-0 space-y-1.5">
+                                                <CalendarDatePicker
+                                                    className="w-full border-green-200 bg-card dark:border-green-900"
+                                                    fullWidth
+                                                    id={plantDateInputId}
+                                                    label={
+                                                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                            <Calendar className="size-4 shrink-0 text-green-700 dark:text-green-300" />
+                                                            <span className="min-w-0">
+                                                                Datum sijanja
+                                                            </span>
+                                                        </span>
+                                                    }
+                                                    max={max}
+                                                    min={min}
+                                                    name="plantDate"
+                                                    onValueChange={(date) =>
+                                                        handlePlantDateChange(
+                                                            date,
+                                                        )
+                                                    }
+                                                    value={plantDate}
                                                 />
                                             </div>
+                                            <div className="min-w-0 space-y-1.5">
+                                                <label
+                                                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                                                    htmlFor={
+                                                        greenhouseSowingSwitchId
+                                                    }
+                                                    id={greenhouseSowingLabelId}
+                                                >
+                                                    <Sprout className="size-4 shrink-0 text-green-700 dark:text-green-300" />
+                                                    <span className="min-w-0">
+                                                        Sijanje u stakleniku
+                                                    </span>
+                                                </label>
+                                                <div className="flex h-10 items-center justify-center rounded-md border border-green-200 bg-card px-3 dark:border-green-900">
+                                                    <Switch
+                                                        aria-labelledby={
+                                                            greenhouseSowingLabelId
+                                                        }
+                                                        checked={
+                                                            sowInGreenhouse
+                                                        }
+                                                        id={
+                                                            greenhouseSowingSwitchId
+                                                        }
+                                                        onCheckedChange={
+                                                            handleGreenhouseSowingChange
+                                                        }
+                                                        size="sm"
+                                                    />
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </Stack>
+                                    )}
+                                </>
+                            )}
+                        </Stack>
+                    </div>
                     <Row
                         data-plant-picker-actions
                         className="-mx-4 -mb-4 sticky bottom-0 z-10 flex-wrap items-center justify-between gap-2 border-t bg-background/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xs max-[340px]:flex-col max-[340px]:items-stretch max-[340px]:justify-start md:static md:mx-0 md:mb-0 md:flex-nowrap md:border-t-0 md:bg-transparent md:p-0 md:backdrop-blur-none"

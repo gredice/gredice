@@ -5,9 +5,15 @@ import { GameProfileIcon } from '@gredice/ui/GameIcons';
 import { SquareArrowRightEnter } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
+import {
+    gameRiseInClassName,
+    gameRiseOutClassName,
+    useGamePresence,
+} from '../shared-ui/game-motion';
 import {
     GameMedallion,
     gameCandyClassName,
@@ -67,7 +73,10 @@ export function TemporaryAccountAuthHud() {
             );
     }, []);
 
-    if (loginRequested) {
+    // Rises in with the HUD and leaves smoothly once sign-in is requested,
+    // instead of vanishing; gone from the page once it has left.
+    const banner = useGamePresence(!loginRequested);
+    if (!banner.present) {
         return null;
     }
 
@@ -88,40 +97,49 @@ export function TemporaryAccountAuthHud() {
             className="pointer-events-none fixed top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[var(--game-safe-area-right,0px)] left-[var(--game-safe-area-left,0px)] z-[55] flex justify-center px-14 sm:px-4"
             data-game-hud-temporary-auth="true"
         >
-            <HudCard
-                className="pointer-events-auto static max-w-full p-1.5 sm:pl-2"
-                open
-                position="floating"
+            <div
+                aria-hidden={banner.exiting || undefined}
+                className={cx(
+                    'min-w-0 max-w-full',
+                    banner.exiting ? gameRiseOutClassName : gameRiseInClassName,
+                )}
+                inert={banner.exiting || undefined}
             >
-                <Row spacing={3} className="min-w-0">
-                    <span className="hidden shrink-0 sm:block">
-                        <GameMedallion size="sm">
-                            <GameProfileIcon />
-                        </GameMedallion>
-                    </span>
-                    <Typography
-                        className="hidden min-w-0 font-extrabold sm:block"
-                        level="body2"
-                    >
-                        Već imaš Gredice račun?
-                    </Typography>
-                    <Button
-                        className={gameCandyClassName(
-                            'min-h-9 whitespace-nowrap px-3',
-                        )}
-                        data-tone="grass"
-                        variant="plain"
-                        onClick={handleLoginRequest}
-                        size="sm"
-                        startDecorator={
-                            <SquareArrowRightEnter className="size-4" />
-                        }
-                        type="button"
-                    >
-                        Prijava ili registracija
-                    </Button>
-                </Row>
-            </HudCard>
+                <HudCard
+                    className="pointer-events-auto static max-w-full p-1.5 sm:pl-2"
+                    open
+                    position="floating"
+                >
+                    <Row spacing={3} className="min-w-0">
+                        <span className="hidden shrink-0 sm:block">
+                            <GameMedallion size="sm">
+                                <GameProfileIcon />
+                            </GameMedallion>
+                        </span>
+                        <Typography
+                            className="hidden min-w-0 font-extrabold sm:block"
+                            level="body2"
+                        >
+                            Već imaš Gredice račun?
+                        </Typography>
+                        <Button
+                            className={gameCandyClassName(
+                                'min-h-9 whitespace-nowrap px-3',
+                            )}
+                            data-tone="grass"
+                            variant="plain"
+                            onClick={handleLoginRequest}
+                            size="sm"
+                            startDecorator={
+                                <SquareArrowRightEnter className="size-4" />
+                            }
+                            type="button"
+                        >
+                            Prijava ili registracija
+                        </Button>
+                    </Row>
+                </HudCard>
+            </div>
         </div>,
         portalContainer,
     );

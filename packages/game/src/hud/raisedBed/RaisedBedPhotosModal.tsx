@@ -106,14 +106,14 @@ function RaisedBedPhotoThumbnail({
                     <img
                         src={imageUrl}
                         alt=""
-                        className="size-full object-cover transition-transform duration-300 group-hover:scale-105 group-focus-visible:scale-105"
+                        className="size-full object-cover transition-[scale] duration-160 ease-out group-hover:scale-106 group-focus-visible:scale-106 motion-reduce:transition-none"
                         data-raised-bed-photo-media
                         loading="lazy"
                     />
                 </>
             ) : (
                 <span
-                    className="flex size-full items-center justify-center transition-transform duration-300 group-hover:scale-105 group-focus-visible:scale-105"
+                    className="flex size-full items-center justify-center transition-[scale] duration-160 ease-out group-hover:scale-106 group-focus-visible:scale-106 motion-reduce:transition-none"
                     data-raised-bed-photo-media
                 >
                     {fallback ?? (
@@ -122,7 +122,7 @@ function RaisedBedPhotoThumbnail({
                 </span>
             )}
             <span
-                className="pointer-events-none absolute inset-0 bg-white/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                className="pointer-events-none absolute inset-0 bg-white/30 opacity-0 transition-opacity duration-160 ease-out group-hover:opacity-100 group-focus-visible:opacity-100"
                 data-raised-bed-photo-hover-overlay
             />
         </span>
@@ -236,7 +236,7 @@ export function RaisedBedPhotosModal({
 
     const stackedThumbnail = (
         <span
-            className="relative flex size-full items-center justify-center overflow-hidden rounded-[0.625rem] transition-transform duration-300 group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transition-none"
+            className="relative flex size-full items-center justify-center overflow-hidden rounded-[0.625rem] transition-[scale] duration-160 ease-out group-hover:scale-106 group-focus-visible:scale-106 motion-reduce:transition-none"
             data-raised-bed-photo-media
         >
             {latestImageUrls.length > 0 ? (
@@ -273,7 +273,7 @@ export function RaisedBedPhotosModal({
             <button
                 type="button"
                 className={cx(
-                    'group relative inline-flex size-20 shrink-0 items-center justify-center rounded-xl p-0 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-2 hover:cursor-zoom-in',
+                    'group relative inline-flex size-20 shrink-0 items-center justify-center rounded-xl p-0 transition-[box-shadow] duration-160 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-2 hover:cursor-zoom-in',
                     latestImageUrl
                         ? 'overflow-hidden shadow-sm ring-1 ring-black/10 hover:shadow-md'
                         : 'overflow-visible',
@@ -299,7 +299,7 @@ export function RaisedBedPhotosModal({
             <button
                 type="button"
                 className={cx(
-                    'group relative inline-flex size-11 min-h-11 shrink-0 items-center justify-center overflow-hidden rounded-xl p-0 shadow-sm ring-1 ring-black/10 transition hover:cursor-zoom-in hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-2',
+                    'group relative inline-flex size-11 min-h-11 shrink-0 items-center justify-center overflow-hidden rounded-xl p-0 shadow-sm ring-1 ring-black/10 transition-[box-shadow] duration-160 ease-out hover:cursor-zoom-in hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-lime-700 focus-visible:ring-offset-2',
                     className,
                 )}
                 aria-label={triggerLabel}
@@ -324,7 +324,7 @@ export function RaisedBedPhotosModal({
             >
                 {stackedThumbnail}
                 <span
-                    className="pointer-events-none absolute inset-1 rounded-[0.625rem] bg-white/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                    className="pointer-events-none absolute inset-1 rounded-[0.625rem] bg-white/30 opacity-0 transition-opacity duration-160 ease-out group-hover:opacity-100 group-focus-visible:opacity-100"
                     data-raised-bed-photo-hover-overlay
                 />
                 {photoCount > 0 && (

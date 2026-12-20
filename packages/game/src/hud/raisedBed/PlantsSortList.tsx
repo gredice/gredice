@@ -21,6 +21,7 @@ import {
     useAnimateFlyToShoppingCart,
 } from '../../indicators/AnimateFlyTo';
 import { KnownPages } from '../../knownPages';
+import { gameStampClassName } from '../../shared-ui/game-motion';
 import { OutletBadge } from '../components/OutletBadge';
 import { FavoriteToggleButton } from './FavoriteToggleButton';
 import { PlantListItemSkeleton } from './PlantListItemSkeleton';
@@ -108,7 +109,10 @@ function PlantSortListItem({
 
     return (
         <Stack
-            className={cx(selectedSortId === sort.id && 'bg-muted')}
+            className={cx(
+                'transition-colors duration-160 ease-out motion-reduce:transition-none',
+                selectedSortId === sort.id && 'bg-muted',
+            )}
             data-plant-picker-sort-id={sort.id}
         >
             <Button
@@ -160,7 +164,7 @@ function PlantSortListItem({
                     </Stack>
                 </Row>
                 {selectedSortId === sort.id && (
-                    <span title="Odabrano">
+                    <span title="Odabrano" className={gameStampClassName}>
                         <Check aria-hidden className="size-5 shrink-0" />
                     </span>
                 )}

@@ -5,6 +5,10 @@ import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { getLeafRakingTargets } from '../cosmeticLeafRaking/leafRaking';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import {
+    gameHoverWiggleClassName,
+    gamePopCardClassName,
+} from '../shared-ui/game-motion';
+import {
     GameCandyButton,
     GameMedallion,
     gameCardClassName,
@@ -53,7 +57,7 @@ export function LeafRakingHud() {
             sideOffset={12}
             trigger={
                 <HudControlButton
-                    icon={<GameLeafIcon />}
+                    icon={<GameLeafIcon className={gameHoverWiggleClassName} />}
                     label="Ukrasno jesensko lišće"
                 />
             }
@@ -63,6 +67,8 @@ export function LeafRakingHud() {
                 className={cx(
                     'pointer-events-auto w-60 max-w-[calc(100vw-1rem)] space-y-3 p-3 text-sm',
                     gameCardClassName,
+                    // Grows up out of the leaf button under it.
+                    gamePopCardClassName,
                 )}
             >
                 <div className="flex items-center gap-2">

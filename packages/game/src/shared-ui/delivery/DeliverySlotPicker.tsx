@@ -14,6 +14,11 @@ import { Skeleton } from '@gredice/ui/Skeleton';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+    gameRiseEachClassName,
+    gameSwapClassName,
+    gameSwapFrameClassName,
+} from '../game-motion';
 
 const LOADING_DAY_KEYS = ['first', 'second', 'third', 'fourth'];
 
@@ -305,6 +310,14 @@ export function DeliverySlotPicker({
         value,
     ]);
 
+    // After the player moves through the weeks the next week's days slide
+    // in from the side of the arrow, and a new day's times rise in; what the
+    // picker opens with simply shows.
+    const [weekStep, setWeekStep] = useState<'forward' | 'backward' | null>(
+        null,
+    );
+    const [dayPicked, setDayPicked] = useState(false);
+
     useEffect(() => {
         if (autoFocus && !disabled && focusTargetKey) {
             focusTargetRef.current?.focus();
@@ -317,6 +330,9 @@ export function DeliverySlotPicker({
         if (!nextWeek) {
             return;
         }
+
+        setWeekStep(nextWeekIndex < selectedWeekIndex ? 'backward' : 'forward');
+        setDayPicked(true);
 
         setPreferredWeekKey(nextWeek.key);
         setPreferredDayKey(
@@ -432,84 +448,103 @@ export function DeliverySlotPicker({
                     )}
 
                     {selectedWeek && selectedWeek.days.length > 0 ? (
-                        <fieldset
-                            className="m-0 grid min-w-0 auto-cols-[minmax(3.2rem,1fr)] grid-flow-col gap-2 overflow-x-auto border-0 p-0 pb-1"
-                            disabled={disabled}
-                        >
-                            <legend className="sr-only">Odaberi dan</legend>
-                            {selectedWeek.days.map((day) => {
-                                const isSelected = day.key === selectedDay?.key;
-                                const isToday = day.key === todayKey;
+                        <div className={gameSwapFrameClassName}>
+                            <fieldset
+                                className={cx(
+                                    'm-0 grid min-w-0 auto-cols-[minmax(3.2rem,1fr)] grid-flow-col gap-2 overflow-x-auto border-0 p-0 pb-1',
+                                    weekStep && gameSwapClassName,
+                                )}
+                                data-motion-direction={weekStep ?? undefined}
+                                disabled={disabled}
+                                key={selectedWeek.key}
+                            >
+                                <legend className="sr-only">Odaberi dan</legend>
+                                {selectedWeek.days.map((day) => {
+                                    const isSelected =
+                                        day.key === selectedDay?.key;
+                                    const isToday = day.key === todayKey;
 
-                                return (
-                                    <button
-                                        key={day.key}
-                                        aria-current={
-                                            isToday ? 'date' : undefined
-                                        }
-                                        aria-label={`${formatters.fullDate.format(day.date)}, ${slotCountLabel(day.slots.length)}${isToday ? ', danas' : ''}`}
-                                        aria-pressed={isSelected}
-                                        className={cx(
-                                            'relative flex min-h-[5.5rem] min-w-0 flex-col items-center justify-center rounded-lg border px-2.5 py-2 text-center transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed',
-                                            isSelected
-                                                ? 'border-primary bg-primary/10 text-primary ring-1 ring-inset ring-primary/40'
-                                                : 'border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted/50',
-                                        )}
-                                        disabled={disabled}
-                                        ref={
-                                            !selectedSlotDayKey && isSelected
-                                                ? focusTargetRef
-                                                : undefined
-                                        }
-                                        onClick={() => {
-                                            setPreferredDayKey(day.key);
-
-                                            if (
-                                                selectedSlotDayKey &&
-                                                selectedSlotDayKey !== day.key
-                                            ) {
-                                                onValueChange(undefined);
+                                    return (
+                                        <button
+                                            key={day.key}
+                                            aria-current={
+                                                isToday ? 'date' : undefined
                                             }
-                                        }}
-                                        type="button"
-                                    >
-                                        {isToday && (
-                                            <span className="absolute left-1 top-1 rounded-full bg-primary px-1 py-0.5 text-[0.45rem] font-bold uppercase leading-none tracking-wide text-primary-foreground">
-                                                Danas
+                                            aria-label={`${formatters.fullDate.format(day.date)}, ${slotCountLabel(day.slots.length)}${isToday ? ', danas' : ''}`}
+                                            aria-pressed={isSelected}
+                                            className={cx(
+                                                'relative flex min-h-[5.5rem] min-w-0 flex-col items-center justify-center rounded-lg border px-2.5 py-2 text-center transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed',
+                                                isSelected
+                                                    ? 'border-primary bg-primary/10 text-primary ring-1 ring-inset ring-primary/40'
+                                                    : 'border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted/50',
+                                            )}
+                                            disabled={disabled}
+                                            ref={
+                                                !selectedSlotDayKey &&
+                                                isSelected
+                                                    ? focusTargetRef
+                                                    : undefined
+                                            }
+                                            onClick={() => {
+                                                // Times already on show
+                                                // do not arrive again.
+                                                if (
+                                                    day.key !== selectedDay?.key
+                                                ) {
+                                                    setDayPicked(true);
+                                                }
+                                                setPreferredDayKey(day.key);
+
+                                                if (
+                                                    selectedSlotDayKey &&
+                                                    selectedSlotDayKey !==
+                                                        day.key
+                                                ) {
+                                                    onValueChange(undefined);
+                                                }
+                                            }}
+                                            type="button"
+                                        >
+                                            {isToday && (
+                                                <span className="absolute left-1 top-1 rounded-full bg-primary px-1 py-0.5 text-[0.45rem] font-bold uppercase leading-none tracking-wide text-primary-foreground">
+                                                    Danas
+                                                </span>
+                                            )}
+                                            <span
+                                                aria-hidden
+                                                className={cx(
+                                                    'absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-muted text-[0.5rem] font-bold text-foreground/70',
+                                                    isSelected &&
+                                                        'bg-primary text-primary-foreground',
+                                                )}
+                                            >
+                                                {day.slots.length}
                                             </span>
-                                        )}
-                                        <span
-                                            aria-hidden
-                                            className={cx(
-                                                'absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-muted text-[0.5rem] font-bold text-foreground/70',
-                                                isSelected &&
-                                                    'bg-primary text-primary-foreground',
-                                            )}
-                                        >
-                                            {day.slots.length}
-                                        </span>
-                                        <span
-                                            className={cx(
-                                                'text-[0.65rem] font-bold uppercase tracking-wide',
-                                                isToday && 'mt-3',
-                                            )}
-                                        >
-                                            {formatters.weekday.format(
-                                                day.date,
-                                            )}
-                                        </span>
-                                        <span className="text-xl font-bold leading-tight">
-                                            {formatters.dayNumber.format(
-                                                day.date,
-                                            )}
-                                        </span>
-                                        <span className="text-[0.65rem] text-foreground/70">
-                                            {formatters.month.format(day.date)}
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                        </fieldset>
+                                            <span
+                                                className={cx(
+                                                    'text-[0.65rem] font-bold uppercase tracking-wide',
+                                                    isToday && 'mt-3',
+                                                )}
+                                            >
+                                                {formatters.weekday.format(
+                                                    day.date,
+                                                )}
+                                            </span>
+                                            <span className="text-xl font-bold leading-tight">
+                                                {formatters.dayNumber.format(
+                                                    day.date,
+                                                )}
+                                            </span>
+                                            <span className="text-[0.65rem] text-foreground/70">
+                                                {formatters.month.format(
+                                                    day.date,
+                                                )}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </fieldset>
+                        </div>
                     ) : (
                         <div className="rounded-lg border border-dashed border-border bg-muted/30 px-5 py-7 text-center">
                             <Calendar
@@ -539,8 +574,12 @@ export function DeliverySlotPicker({
                                 </Typography>
                             </div>
                             <fieldset
-                                className="m-0 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2 border-0 p-0"
+                                className={cx(
+                                    'm-0 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2 border-0 p-0',
+                                    dayPicked && gameRiseEachClassName,
+                                )}
                                 disabled={disabled}
+                                key={selectedDay.key}
                             >
                                 <legend className="sr-only">
                                     Odaberi vrijeme za{' '}

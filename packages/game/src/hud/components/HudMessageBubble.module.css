@@ -18,10 +18,24 @@
     font-weight: 800;
     box-shadow: 0 8px 18px rgb(42 27 15 / 0.16);
     cursor: pointer;
-    transition:
-        transform 140ms ease-out,
-        filter 140ms ease-out;
     -webkit-tap-highlight-color: transparent;
+}
+
+/* The bubble pops out of its tail, the side that faces its button. */
+.bubble[data-position="right"] {
+    --motion-origin: 0% 50%;
+}
+
+.bubble[data-position="left"] {
+    --motion-origin: 100% 50%;
+}
+
+.bubble[data-position="top"] {
+    --motion-origin: 50% 100%;
+}
+
+.bubble[data-position="bottom"] {
+    --motion-origin: 50% 0%;
 }
 
 .bubble[data-variant="green"] {
@@ -46,6 +60,25 @@
 
 .bubble:active {
     filter: brightness(0.98);
+}
+
+/* A card lifts on hover without growing, and sinks when pressed. */
+@media (prefers-reduced-motion: no-preference) {
+    .bubble {
+        transition:
+            transform 160ms var(--motion-ease-out, ease-out),
+            filter 160ms ease-out;
+    }
+
+    .bubble:active {
+        transform: translateY(2px);
+    }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .bubble:hover:not(:active) {
+        transform: translateY(-2px);
+    }
 }
 
 .bubble:focus-visible {
@@ -89,10 +122,4 @@
     top: -0.5625rem;
     left: 50%;
     transform: translateX(-50%) rotate(-135deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .bubble {
-        transition: none;
-    }
 }

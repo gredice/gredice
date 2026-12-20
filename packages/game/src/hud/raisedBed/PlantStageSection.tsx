@@ -103,10 +103,10 @@ function LegendDot({
             <span
                 className={`block size-2.5 rounded-full border ${legendBorderColorClass ?? legendColorClass.replace('bg-', 'border-')}`}
             />
-            {/* Inner fill (shown when filled or pulsing). Use absolute inset to keep border static. */}
+            {/* Inner fill (shown when filled or pulsing). Use absolute inset to keep border static. The current stage pulses three times, not forever. */}
             {(legendFilled || legendPulse) && (
                 <span
-                    className={`absolute inset-[2px] rounded-full ${legendColorClass} ${legendPulse ? 'animate-pulse' : ''}`}
+                    className={`absolute inset-[2px] rounded-full ${legendColorClass} ${legendPulse ? 'animate-pulse [animation-iteration-count:3] motion-reduce:animate-none' : ''}`}
                 />
             )}
         </span>

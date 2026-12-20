@@ -64,6 +64,7 @@ button from scratch. The pieces live in
 | Notice | Status, error and paused messages | `GameNotice` |
 | Empty state | A list with nothing in it | `GameEmptyState` in `shared-ui` |
 | Calendar | Picking a day for an operation or watering | `shared-ui/game-calendar` |
+| Motion | How any piece arrives, leaves, changes or draws the eye | `shared-ui/game-motion`, see [Motion](#motion) |
 
 When a piece needs its own CSS, colour it by tone: put `gameToneClassName`
 and a `data-tone` on the element and use the `--tone`, `--tone-tint`,
@@ -185,6 +186,69 @@ These follow the motion rules in [GAME_ART.md](./GAME_ART.md).
   are instant or fade.
 - Use CSS transitions or the existing springs. No frame loops for interface
   motion.
+- Nothing decorative moves for ever. A cue that asks for attention plays a
+  few times and rests. Loading indicators may loop, and so do the loops
+  agreed for the advent calendar.
+
+### One motion system
+
+Every screen uses the same motion, from
+`packages/game/src/shared-ui/game-motion`. Do not write a new keyframe for
+something this table covers. Curves and timings are the `--motion-*`
+tokens in `@gredice/ui/utilities.css`.
+
+| Moment | Use |
+| --- | --- |
+| A piece appears: a medallion, sticker, tile art, icon button | `gamePopClassName`; a row with `gamePopEachClassName` on the parent |
+| A card, bubble or toast with a tail or trigger appears | `gamePopCardClassName`, with `--motion-origin` at the tail |
+| A bar that is measured or must work at once | `gameRiseClassName`: no scale, never transparent |
+| Rows, messages, notices, loaded content | `gameRiseInClassName`; a list with `gameRiseEachClassName` |
+| A tab, step, page or month inside a stable frame | `gameSwapClassName` on the keyed content, `data-motion-direction` by order; in a dialog put `gameSwapFrameClassName` on the frame, or the slide widens it |
+| Something leaves | `GamePresence`, or `useGamePresence` with an exit class: 140 ms, never slower than the entrance |
+| A balance, total or price changes | `GameCount`: the digits roll and the text stays in the DOM; `rollIn` also rolls an awarded amount up from zero |
+| A count badge appears or grows | `GameBadge` pops and bumps by itself |
+| A value changed, something landed, an action failed or succeeded | `useGameMotionReplay` or `GameBump` with `bump`, `hop`, `wiggle`, `swing`, `shake`, `spin` or `stamp` |
+| Artwork inside a control | One `gameHover…ClassName` detail: it plays once on hover or keyboard focus, never on touch |
+| A progress bar or ring fills | A transition on its width or dash offset, 420 ms `var(--motion-ease-out)` |
+| Height changes | Ease it: grid rows, `height` to `auto`, or `Collapse` |
+
+- Stagger the first paint of a row by 45 ms a piece
+  (`gameMotionIndex`, `gameStaggerClassName`), for about eight pieces at
+  most. The place in the row is not inherited: the element with the index
+  carries the entrance class.
+- A piece that waits for its turn is not painted yet, so it must not take a
+  press either. The shared entrances see to that. A local stagger must do
+  the same, as the item tray does for its price buttons.
+- Pop-ups and dialogs need no entrance of their own. A `Popper`, `Menu`,
+  `Tooltip` or select list that is a game card grows out of its anchor and
+  shrinks back to it. A `GameModal` pops out of the button or tile that was
+  pressed to open it and closes back into it; its phone sheet slides. A
+  dialog that fades out must keep its content until the exit is over.
+  Escape and the keyboard play the same exit as a press. Only a tooltip
+  that follows another one, or shows for keyboard focus, appears at once.
+- A piece kept mounted for its exit is `inert` and takes no part in what
+  happens next: cancel its pending requests, and give the next thing its
+  own `key` so it does not inherit the leaving one's state.
+- State that decides whether an entrance plays (a row is new, a view was
+  switched) is compared by something stable, never by a list built during
+  render, and is cleared once the piece is out of view, so coming back
+  does not play it again.
+- The HUD mounts while the loader still covers the garden. `GameHud` holds
+  every entrance in its regions at the first frame until the garden shows,
+  then the pieces pop in one after another; the loader fades out as the
+  garden fades in. A piece that joins a row later pops at once.
+- `GameNotice` and `GameEmptyState` bring their own entrance.
+- The class names are in `gameMotionClassNames.ts`, which has no hooks, so
+  server components can use them. Import from the folder's `index.ts`.
+- In component tests, call `settleMotion` (`apps/garden/tests/motionTestSupport.ts`)
+  on the piece before reading a box, starting a touch gesture, or pressing
+  something in a dialog that has only just opened. A dialog closed before
+  it has shown leaves at once, with no exit to observe. Call it between two
+  presses on the same button too: a button still lifting under the pointer
+  is not stable to Playwright, and its retries scroll the page.
+- A CSS module selector needs a local class, also inside `:is()` or
+  `:has()`. The production build rejects a selector made only of
+  attributes; component tests do not.
 
 ## Layout
 
@@ -504,6 +568,8 @@ scene.
       colour alone.
 - [ ] Pops overshoot 6% to 10% and settle within 450 ms. Nothing moves under
       reduced motion.
+- [ ] What appears, leaves or changes uses the game motion system, with no
+      one-off keyframe, `transition-all` or endless decorative loop.
 - [ ] Checked at 360 px and on desktop, in light and dark, by day and night.
 - [ ] Pinned sources and the game icon usage baseline are updated.
 - [ ] Nothing is copied from the reference game.

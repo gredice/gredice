@@ -5,6 +5,7 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
 import { useCurrentAccount } from '../../hooks/useCurrentAccount';
+import { GameCount } from '../../shared-ui/game-motion';
 import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
 import { DailyRewardOverview } from '../../shared-ui/sunflowers/DailyRewardOverview';
 import { SunflowerPackagesPanel } from '../../shared-ui/sunflowers/SunflowerPackagesPanel';
@@ -16,6 +17,8 @@ export function SunflowersTab({
     readOnly?: boolean;
 } = {}) {
     const { data: currentAccount } = useCurrentAccount();
+    const balance =
+        currentAccount?.sunflowers.amount ?? (readOnly ? 0 : undefined);
 
     return (
         <Stack spacing={6}>
@@ -41,8 +44,9 @@ export function SunflowersTab({
                             <Typography level="body2">
                                 Trenutno imaš{' '}
                                 <strong>
-                                    {currentAccount?.sunflowers.amount ??
-                                        (readOnly ? 0 : undefined)}
+                                    {balance === undefined ? undefined : (
+                                        <GameCount value={String(balance)} />
+                                    )}
                                 </strong>{' '}
                                 suncokreta za korištenje u svom vrtu.
                             </Typography>

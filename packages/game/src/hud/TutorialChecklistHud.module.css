@@ -21,7 +21,8 @@
         linear-gradient(#000 0 0);
     mask-composite: exclude;
     pointer-events: none;
-    animation: tutorial-task-glow 2.6s linear infinite;
+    /* Three turns to catch the eye, then the glow rests (no endless loop). */
+    animation: tutorial-task-glow 2.6s linear 3;
     background: conic-gradient(
         from var(--tutorial-task-glow-angle),
         rgb(34 197 94 / 0) 0deg,

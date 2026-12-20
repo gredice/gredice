@@ -33,6 +33,21 @@
     pointer-events: none;
 }
 
+/*
+ * Once faded, a removed row closes its room and the gap after it, so the
+ * rows below glide up instead of jumping.
+ */
+.exiting.collapsing {
+    display: grid;
+    animation: shopping-cart-item-collapse 200ms
+        var(--motion-ease-out, ease-out) both;
+}
+
+.collapsing > * {
+    min-height: 0;
+    overflow: hidden;
+}
+
 @keyframes shopping-cart-item-enter {
     from {
         opacity: 0;
@@ -54,6 +69,20 @@
     to {
         opacity: 0;
         transform: translateY(4px);
+    }
+}
+
+@keyframes shopping-cart-item-collapse {
+    from {
+        opacity: 0;
+        grid-template-rows: 1fr;
+        margin-bottom: 0;
+    }
+
+    to {
+        opacity: 0;
+        grid-template-rows: 0fr;
+        margin-bottom: -1rem;
     }
 }
 

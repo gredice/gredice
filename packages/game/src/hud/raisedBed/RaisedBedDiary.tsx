@@ -20,6 +20,10 @@ import {
     isDiaryRescheduleTargetEligible,
 } from '../../hooks/useRescheduleDiaryEntry';
 import { GameModal } from '../../shared-ui/game-modal';
+import {
+    gameMotionIndex,
+    gameRiseInClassName,
+} from '../../shared-ui/game-motion';
 import { RaisedBedDiaryAiAction } from './RaisedBedDiaryAiAction';
 import { RaisedBedDiaryCancelAction } from './RaisedBedDiaryCancelAction';
 import { RaisedBedDiaryRescheduleAction } from './RaisedBedDiaryRescheduleAction';
@@ -266,14 +270,20 @@ export function DiaryList({
                     }
                 />
             )}
-            {entries?.map((entry) => {
+            {entries?.map((entry, index) => {
                 const aiHistory = aiHistoryByEntryId.get(entry.id);
                 const entryActions = renderEntryAction?.(entry, aiHistory);
 
                 return (
                     <div
                         key={entry.id}
-                        className="w-full min-w-0 max-w-full"
+                        // Entries rise in as the diary loads, the first six
+                        // one after another; a later page arrives at once.
+                        className={cx(
+                            'w-full min-w-0 max-w-full',
+                            gameRiseInClassName,
+                        )}
+                        style={gameMotionIndex(index < 6 ? index : 0)}
                         data-diary-entry
                     >
                         {entry.isMarkdown ? (

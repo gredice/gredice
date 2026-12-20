@@ -1,11 +1,17 @@
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import type { ReactNode } from 'react';
+import {
+    gameMotionIndex,
+    gamePopClassName,
+    gameRiseInClassName,
+} from './game-motion/gameMotionClassNames';
 
 /**
  * The empty state of a HUD list: a centred game icon, a short bold line,
  * an optional muted detail line and optional actions. Pass the icon with
- * `aria-hidden`, since the title names the state.
+ * `aria-hidden`, since the title names the state. The icon pops in and the
+ * lines follow it.
  */
 export function GameEmptyState({
     icon,
@@ -28,25 +34,42 @@ export function GameEmptyState({
             )}
             data-game-empty-state=""
         >
-            <span className="mb-1 flex size-12 items-center justify-center [&>svg]:size-12 [&>svg]:shrink-0">
+            <span
+                className={cx(
+                    'mb-1 flex size-12 items-center justify-center [&>svg]:size-12 [&>svg]:shrink-0',
+                    gamePopClassName,
+                )}
+            >
                 {icon}
             </span>
             <Typography
                 level="body2"
-                className="font-extrabold"
+                className={cx('font-extrabold', gameRiseInClassName)}
                 data-game-empty-state-title=""
+                style={gameMotionIndex(1)}
             >
                 {title}
             </Typography>
             {description && (
                 <Typography
                     level="body3"
-                    className="font-semibold text-muted-foreground"
+                    className={cx(
+                        'font-semibold text-muted-foreground',
+                        gameRiseInClassName,
+                    )}
+                    style={gameMotionIndex(2)}
                 >
                     {description}
                 </Typography>
             )}
-            {children && <div className="mt-2">{children}</div>}
+            {children && (
+                <div
+                    className={cx('mt-2', gameRiseInClassName)}
+                    style={gameMotionIndex(3)}
+                >
+                    {children}
+                </div>
+            )}
         </div>
     );
 }

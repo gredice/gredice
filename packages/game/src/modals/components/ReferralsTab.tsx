@@ -17,9 +17,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import Confetti from 'react-confetti-boom';
 import { currentAccountKeys } from '../../hooks/useCurrentAccount';
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { useReferrals } from '../../hooks/useReferrals';
 import { tutorialChecklistKeys } from '../../hooks/useTutorialChecklist';
 import { GameModal } from '../../shared-ui/game-modal';
+import { gamePopClassName } from '../../shared-ui/game-motion';
 import { GameSectionHeader } from '../../shared-ui/game-pieces/GameSectionHeader';
 
 async function errorMessageFromResponse(response: Response, fallback: string) {
@@ -54,6 +56,7 @@ export function ReferralsTab() {
     const { data, refetch } = useReferrals();
     const [useCode, setUseCode] = useState('');
     const [showRewardConfetti, setShowRewardConfetti] = useState(false);
+    const reducedMotion = usePrefersReducedMotion();
     const [changeCodeOpen, setChangeCodeOpen] = useState(false);
     const [newCode, setNewCode] = useState('');
     const [codeCopyState, setCodeCopyState] = useState<CopyState>('idle');
@@ -178,7 +181,8 @@ export function ReferralsTab() {
 
     return (
         <Stack spacing={6} className="relative">
-            {showRewardConfetti ? (
+            {/* No burst under reduced motion (GAME_UI.md "Motion"). */}
+            {showRewardConfetti && !reducedMotion ? (
                 <div className="pointer-events-none fixed inset-0 z-50">
                     <Confetti mode="fall" particleCount={80} />
                 </div>
@@ -229,7 +233,7 @@ export function ReferralsTab() {
                                             {codeCopyState === 'copied' ? (
                                                 <Check
                                                     aria-hidden
-                                                    className="size-4"
+                                                    className={`size-4 ${gamePopClassName}`}
                                                 />
                                             ) : (
                                                 <Copy
@@ -274,7 +278,10 @@ export function ReferralsTab() {
                                     variant="plain"
                                 >
                                     {linkCopyState === 'copied' ? (
-                                        <Check aria-hidden className="size-4" />
+                                        <Check
+                                            aria-hidden
+                                            className={`size-4 ${gamePopClassName}`}
+                                        />
                                     ) : (
                                         <Copy aria-hidden className="size-4" />
                                     )}

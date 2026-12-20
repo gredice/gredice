@@ -1,6 +1,7 @@
 'use client';
 
 import { clientPublic } from '@gredice/client';
+import { gameRiseClassName } from '@gredice/game/game-motion';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
 import { Typography } from '@gredice/ui/Typography';
@@ -41,7 +42,9 @@ export function DeleteAccountCard() {
     }
 
     return (
-        <Card className="max-w-md mx-auto mt-10 p-6 text-center bg-background">
+        <Card
+            className={`max-w-md mx-auto mt-10 p-6 text-center bg-background ${gameRiseClassName}`}
+        >
             <h2 className="text-xl font-bold mb-4">Potvrdi brisanje računa</h2>
             {result ? (
                 <Typography level="body1">{result}</Typography>

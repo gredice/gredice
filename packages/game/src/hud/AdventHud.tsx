@@ -2,9 +2,16 @@
 
 import { GameSantaHatIcon } from '@gredice/ui/GameIcons';
 import { useSearchParam } from '@gredice/ui/hooks';
+import { cx } from '@gredice/ui/utils';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useAdventCalendar } from '../hooks/useAdventCalendar';
+import {
+    GameBump,
+    gameHoverWiggleClassName,
+    gamePopCardOutClassName,
+    useGamePresence,
+} from '../shared-ui/game-motion';
 import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
 import { useAdventDateSimulation } from './AdventDateSimulationProvider';
 import { HudMessageBubble } from './components/HudMessageBubble';
@@ -73,6 +80,18 @@ export function AdventHud({ showTrigger = true }: { showTrigger?: boolean }) {
         ? dayToOpen !== undefined && !simulatedDismissals?.includes(dayToOpen)
         : liveMessage.showMessage;
 
+    // The bubble pops out of its tail (its own entrance) and shrinks back
+    // into it when it is dismissed, instead of vanishing. It keeps the
+    // words it had while it leaves, because by then the day may be gone.
+    const message = useGamePresence(showMessage);
+    const messageText =
+        dayToOpen === today
+            ? 'Novi dan je stigao! 🎄'
+            : `Još danas možeš otvoriti ${dayToOpen}. polje!`;
+    const [shownMessageText, setShownMessageText] = useState(messageText);
+    if (showMessage && shownMessageText !== messageText)
+        setShownMessageText(messageText);
+
     const triggerVisible =
         showTrigger &&
         calendar &&
@@ -103,25 +122,46 @@ export function AdventHud({ showTrigger = true }: { showTrigger?: boolean }) {
             {triggerVisible && (
                 <div className="relative flex items-center gap-2">
                     {/* Message bubble */}
-                    {showMessage && (
-                        <HudMessageBubble
-                            position="right"
-                            variant="green"
-                            onClick={handleMessageClick}
-                        >
-                            {dayToOpen === today
-                                ? 'Novi dan je stigao! 🎄'
-                                : `Još danas možeš otvoriti ${dayToOpen}. polje!`}
-                        </HudMessageBubble>
+                    {message.present && (
+                        // The wrapper takes no room; it only takes the
+                        // leaving bubble out of reach.
+                        <div className="contents" inert={message.exiting}>
+                            <HudMessageBubble
+                                className={
+                                    message.exiting
+                                        ? gamePopCardOutClassName
+                                        : undefined
+                                }
+                                position="right"
+                                variant="green"
+                                onClick={
+                                    message.exiting
+                                        ? undefined
+                                        : handleMessageClick
+                                }
+                            >
+                                {shownMessageText}
+                            </HudMessageBubble>
+                        </div>
                     )}
                     <div className="relative">
-                        {/* Pulsating sunflower ring when there's a day to open */}
-                        {dayToOpen !== undefined && (
-                            <div className="pointer-events-none absolute -inset-1 rounded-full border-2 border-[#ffb300] animate-ping motion-reduce:hidden" />
-                        )}
+                        {/* A day to open: the badge dot pops on, and the
+                            hat flops once when the day arrives, instead
+                            of a ring that pings without end. */}
                         <GameMedallionButton
                             badge={dayToOpen !== undefined || undefined}
-                            icon={<GameSantaHatIcon />}
+                            icon={
+                                <GameBump
+                                    className={cx(
+                                        'pointer-events-none grid size-4/5 place-items-center [&>svg]:size-full [&>svg]:drop-shadow-[0_2px_2px_rgb(15_23_42/0.3)]',
+                                        gameHoverWiggleClassName,
+                                    )}
+                                    detail="wiggle"
+                                    trigger={dayToOpen}
+                                >
+                                    <GameSantaHatIcon />
+                                </GameBump>
+                            }
                             label={label}
                             medallionClassName="md:size-14"
                             onClick={openCalendar}

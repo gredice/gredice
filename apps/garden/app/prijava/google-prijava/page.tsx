@@ -1,6 +1,7 @@
 'use client';
 
 import { getBrowserGrediceAppOrigin } from '@gredice/client';
+import { gameRiseClassName } from '@gredice/game/game-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
@@ -28,7 +29,7 @@ export default function GoogleLoginPage() {
 
     return (
         <div className="flex items-center justify-center min-h-screen">
-            <Card className="w-[350px] p-12">
+            <Card className={`w-[350px] p-12 ${gameRiseClassName}`}>
                 <CardHeader>
                     <svg
                         className="mx-auto size-12 mb-4"

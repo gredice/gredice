@@ -31,7 +31,7 @@ export function Collapse({
         <div
             data-collapse-state={appear ? 'open' : 'closed'}
             className={cx(
-                'grid overflow-hidden transition-[grid-template-rows,opacity] [transition-duration:var(--collapse-duration)]',
+                'grid overflow-hidden transition-[grid-template-rows,opacity] [transition-duration:var(--collapse-duration)] motion-reduce:transition-none',
                 appear
                     ? 'grid-rows-[1fr] opacity-100'
                     : 'grid-rows-[0fr] opacity-0',

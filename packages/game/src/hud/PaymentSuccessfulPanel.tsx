@@ -8,9 +8,14 @@ import { Stack } from '@gredice/ui/Stack';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import Image from 'next/image';
-import Confetti from 'react-confetti-boom';
+import { BlockOptionsBurst } from '../blockOptions/BlockOptionsArt';
 import { useGameAudio } from '../hooks/useGameAudio';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    gameMotionIndex,
+    gamePopClassName,
+    gameWiggleClassName,
+} from '../shared-ui/game-motion';
 import {
     GameMedallion,
     gameCandyClassName,
@@ -53,9 +58,20 @@ export function PaymentSuccessfulPanel({
                 <Stack spacing={5} className="[grid-area:content]">
                     <Stack spacing={3}>
                         <Row spacing={3} className="mb-1">
-                            <GameMedallion size="lg" tone="grass">
-                                <GameReceiptIcon />
-                            </GameMedallion>
+                            {/* A game moment: the receipt pops in with the
+                                one-shot confetti burst (none under reduced
+                                motion). */}
+                            <span className="relative shrink-0">
+                                <GameMedallion
+                                    className={gamePopClassName}
+                                    size="lg"
+                                    style={gameMotionIndex(2)}
+                                    tone="grass"
+                                >
+                                    <GameReceiptIcon />
+                                </GameMedallion>
+                                <BlockOptionsBurst className="top-1/2 left-1/2" />
+                            </span>
                             <Typography
                                 level="h2"
                                 className="min-w-0 text-3xl font-extrabold md:text-4xl"
@@ -73,18 +89,18 @@ export function PaymentSuccessfulPanel({
                         variant="plain"
                         data-tone="grass"
                         className={gameCandyClassName('min-h-12 text-base')}
-                        endDecorator={
-                            <Navigate className="size-5 motion-safe:animate-pulse" />
-                        }
+                        endDecorator={<Navigate className="size-5" />}
                         onClick={() => handleOpenChange(false)}
                     >
                         Kreni u avanturu
                     </Button>
                 </Stack>
                 <div className="flex h-full w-full flex-row items-end justify-center rounded-[1.375rem] border-2 border-tertiary/60 bg-tertiary/20 bg-[radial-gradient(circle_at_50%_88%,rgb(123_208_58_/_0.4)_0,rgb(229_247_210_/_0.45)_36%,transparent_70%)] pt-4 dark:bg-[radial-gradient(circle_at_50%_88%,rgb(123_208_58_/_0.32)_0,rgb(123_208_58_/_0.1)_36%,transparent_70%)] [grid-area:sunflower]">
-                    <Confetti mode="fall" />
                     <div className="size-40 relative">
+                        {/* The mascot sways once after the receipt lands. */}
                         <Image
+                            className={gameWiggleClassName}
+                            style={{ animationDelay: '360ms' }}
                             src={sunflowerMascotArtwork}
                             alt="Suncokret"
                             width={160}

@@ -1,7 +1,11 @@
 'use client';
 import { useChat } from '@ai-sdk/react';
 import { getBrowserGrediceAppOrigin } from '@gredice/client';
-import { ChatMarker, ChatMessageScroller } from '@gredice/ui/Chat';
+import {
+    ChatMarker,
+    ChatMessageScroller,
+    type ChatMessageScrollerItem,
+} from '@gredice/ui/Chat';
 import { GameHistoryIcon } from '@gredice/ui/GameIcons';
 import { Add, ArrowLeft, Close, LoaderSpinner, Send } from '@gredice/ui/icons';
 import { Row } from '@gredice/ui/Row';
@@ -24,6 +28,10 @@ import {
     useState,
 } from 'react';
 import { useGameFlags } from '../GameFlagsContext';
+import {
+    gameRiseInClassName,
+    gameSwapClassName,
+} from '../shared-ui/game-motion';
 import {
     GameCandyButton,
     GameMedallion,
@@ -87,6 +95,46 @@ type ConversationContext = Pick<
     'gardenId' | 'raisedBedId' | 'positionIndex' | 'uiContext'
 >;
 
+/**
+ * The chat items that joined one or two at a time while the chat was in
+ * view: a sent message, the thinking pill, an answer. A restored or switched
+ * conversation arrives all at once, so its items are not fresh.
+ *
+ * `fresh` items rise in. They stop being fresh once the chat leaves view
+ * (closed, or showing its history), so coming back does not play them
+ * again. `wrapped` items keep the element the entrance sits on, so losing
+ * the entrance does not remount a message.
+ */
+function useFreshItemIds(ids: readonly string[], inView: boolean) {
+    const [known, setKnown] = useState<ReadonlySet<string>>(() => new Set(ids));
+    const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+    const [wrapped, setWrapped] = useState<ReadonlySet<string>>(
+        () => new Set(),
+    );
+    // As sets, so a repeated id cannot look like a change on every render.
+    const current = new Set(ids);
+    const added = [...current].filter((id) => !known.has(id));
+    if (added.length > 0 || known.size + added.length !== current.size) {
+        setKnown(current);
+        const arrived = inView && added.length <= 2 ? added : [];
+        setWrapped(
+            new Set([
+                ...[...wrapped].filter((id) => current.has(id)),
+                ...arrived,
+            ]),
+        );
+        if (arrived.length > 0) {
+            setFresh(new Set([...fresh, ...arrived]));
+        } else if (added.length > 2) {
+            setFresh(new Set());
+        }
+    }
+    if (!inView && fresh.size > 0) {
+        setFresh(new Set());
+    }
+    return { fresh, wrapped };
+}
+
 export function SuncokretChatPanel({
     open,
     target,
@@ -127,6 +175,13 @@ export function SuncokretChatPanel({
         context: ConversationContext;
     } | null>(null);
     const [chatView, setChatView] = useState<'chat' | 'conversations'>('chat');
+    // The view that first shows is simply there; a switch slides in.
+    const [shownChatView, setShownChatView] = useState(chatView);
+    const [chatViewSwitched, setChatViewSwitched] = useState(false);
+    if (shownChatView !== chatView) {
+        setShownChatView(chatView);
+        setChatViewSwitched(true);
+    }
     const [conversations, setConversations] = useState<
         SuncokretConversationSummary[]
     >([]);
@@ -624,11 +679,104 @@ export function SuncokretChatPanel({
         </GameCandyButton>
     ));
 
+    const baseScrollerItems: ChatMessageScrollerItem[] = [
+        ...(preparation
+            ? [
+                  {
+                      id: 'suncokret-preparation',
+                      scrollAnchor: true,
+                      content: preparation,
+                  },
+              ]
+            : []),
+        ...groupSuncokretMessageTimestamps(messages, seed).map(
+            ({ message, timestamp }) => ({
+                id: message.id,
+                scrollAnchor:
+                    message.role === 'user' ||
+                    Boolean(photoAnalysisAttachment(message.metadata)),
+                content: (
+                    <>
+                        {timestamp && (
+                            <SuncokretMessageTimestamp timestamp={timestamp} />
+                        )}
+                        <SuncokretChatMessage
+                            addToolApprovalResponse={addToolApprovalResponse}
+                            debug={debug}
+                            isStreaming={message === pendingAssistantMessage}
+                            message={message}
+                            thinkingIndicator={
+                                message === pendingAssistantMessage
+                                    ? thinkingIndicator
+                                    : undefined
+                            }
+                            actions={
+                                message.id === `${seed?.id}-0` &&
+                                activeConversationId === conversationId
+                                    ? seedActions
+                                    : undefined
+                            }
+                        />
+                    </>
+                ),
+            }),
+        ),
+        ...(showSeededSuggestions
+            ? [
+                  {
+                      id: 'suncokret-seed-suggestions',
+                      content: (
+                          <Stack spacing={2} className="w-full px-3">
+                              <Typography
+                                  level="body3"
+                                  className="font-semibold text-muted-foreground"
+                              >
+                                  Nastavi razgovor jednim od prijedloga ili
+                                  pitaj svoje pitanje.
+                              </Typography>
+                              {suggestionButtons}
+                          </Stack>
+                      ),
+                  },
+              ]
+            : []),
+        ...(loading && !pendingAssistantMessage
+            ? [
+                  {
+                      id: 'suncokret-loading',
+                      content: <div className="ml-10">{thinkingIndicator}</div>,
+                  },
+              ]
+            : []),
+    ];
+    const freshItems = useFreshItemIds(
+        baseScrollerItems.map((item) => item.id),
+        open && chatView === 'chat',
+    );
+    // Messages that arrive while the chat is in view rise in; a restored
+    // or switched conversation is simply there.
+    const scrollerItems = baseScrollerItems.map((item) => {
+        if (!freshItems.wrapped.has(item.id)) return item;
+        const fresh = freshItems.fresh.has(item.id);
+        return {
+            ...item,
+            content: (
+                <div
+                    className={fresh ? gameRiseInClassName : undefined}
+                    data-suncokret-fresh={fresh ? '' : undefined}
+                >
+                    {item.content}
+                </div>
+            ),
+        };
+    });
+
     const panel = (
         <div
             aria-label="Razgovor sa Suncokretom"
             className={cx(
                 gameCardClassName,
+                styles.chatPanel,
                 'flex h-[min(680px,calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-1rem))] w-full max-w-[440px] flex-col overflow-hidden md:h-[min(720px,calc(100dvh-var(--game-safe-area-top,0px)-var(--game-safe-area-bottom,0px)-5rem))]',
             )}
             data-suncokret-chat
@@ -732,301 +880,225 @@ export function SuncokretChatPanel({
                 </Row>
             </Row>
 
-            {chatView === 'conversations' ? (
-                <SuncokretConversationList
-                    conversations={conversations}
-                    currentConversationId={activeConversationId}
-                    error={conversationsError}
-                    loading={conversationsLoading}
-                    onLoadMore={
-                        conversationsCursor
-                            ? () => {
-                                  void loadConversationPage(
-                                      conversationsCursor,
-                                  );
-                              }
-                            : undefined
-                    }
-                    onSelect={(conversationId) => {
-                        void selectConversation(conversationId);
-                    }}
-                />
-            ) : (
-                <>
-                    <ChatMessageScroller
-                        ariaBusy={loading}
-                        ariaLabel="Poruke sa Suncokretom"
-                        autoScroll={!isPhotoConversation || hasUserMessages}
-                        className={cx('flex-1', styles.messages)}
-                        defaultScrollPosition={
-                            isPhotoConversation
-                                ? hasUserMessages
-                                    ? 'last-anchor'
-                                    : 'start'
-                                : 'end'
+            {/* Switching between the chat and its history slides the
+                next view in from its side. */}
+            <div
+                className={cx(
+                    'flex min-h-0 flex-1 flex-col',
+                    chatViewSwitched && gameSwapClassName,
+                )}
+                data-motion-direction={
+                    chatView === 'chat' ? 'backward' : undefined
+                }
+                key={chatView}
+            >
+                {chatView === 'conversations' ? (
+                    <SuncokretConversationList
+                        conversations={conversations}
+                        currentConversationId={activeConversationId}
+                        error={conversationsError}
+                        loading={conversationsLoading}
+                        onLoadMore={
+                            conversationsCursor
+                                ? () => {
+                                      void loadConversationPage(
+                                          conversationsCursor,
+                                      );
+                                  }
+                                : undefined
                         }
-                        emptyContent={
-                            <Stack
-                                alignItems="center"
-                                spacing={4}
-                                className="w-full px-3 text-center"
-                            >
-                                <GameMedallion tone="sunflower" size="xl">
-                                    <Image
-                                        src={sunflowerMascotArtwork}
-                                        alt=""
-                                        width={64}
-                                        height={64}
-                                        className={styles.mascotArt}
-                                    />
-                                </GameMedallion>
-                                <Stack spacing={1} alignItems="center">
-                                    <Typography
-                                        level="h6"
-                                        className="font-extrabold"
+                        onSelect={(conversationId) => {
+                            void selectConversation(conversationId);
+                        }}
+                    />
+                ) : (
+                    <>
+                        <ChatMessageScroller
+                            ariaBusy={loading}
+                            ariaLabel="Poruke sa Suncokretom"
+                            autoScroll={!isPhotoConversation || hasUserMessages}
+                            className={cx('flex-1', styles.messages)}
+                            defaultScrollPosition={
+                                isPhotoConversation
+                                    ? hasUserMessages
+                                        ? 'last-anchor'
+                                        : 'start'
+                                    : 'end'
+                            }
+                            emptyContent={
+                                <Stack
+                                    alignItems="center"
+                                    spacing={4}
+                                    className="w-full px-3 text-center"
+                                >
+                                    <GameMedallion tone="sunflower" size="xl">
+                                        <Image
+                                            src={sunflowerMascotArtwork}
+                                            alt=""
+                                            width={64}
+                                            height={64}
+                                            className={styles.mascotArt}
+                                        />
+                                    </GameMedallion>
+                                    <Stack spacing={1} alignItems="center">
+                                        <Typography
+                                            level="h6"
+                                            className="font-extrabold"
+                                        >
+                                            Kako ti mogu pomoći?
+                                        </Typography>
+                                        <Typography
+                                            level="body3"
+                                            className="max-w-72 font-semibold text-muted-foreground"
+                                        >
+                                            Pitaj me o stanju vrta, sadnji ili
+                                            radnjama koje slijede.
+                                        </Typography>
+                                    </Stack>
+                                    <Stack spacing={2} className="w-full">
+                                        {suggestionButtons}
+                                    </Stack>
+                                </Stack>
+                            }
+                            items={scrollerItems}
+                        />
+
+                        <Stack spacing={2} className="p-3">
+                            {!restored &&
+                                (restoreError ? (
+                                    <div
+                                        role="alert"
+                                        className="flex flex-wrap items-center gap-2 text-sm font-semibold text-destructive"
                                     >
-                                        Kako ti mogu pomoći?
-                                    </Typography>
+                                        Razgovor se trenutno ne može učitati.
+                                        <GameCandyButton
+                                            size="sm"
+                                            tone="cream"
+                                            onClick={() =>
+                                                setRestoreAttempt(
+                                                    (attempt) => attempt + 1,
+                                                )
+                                            }
+                                        >
+                                            Pokušaj ponovno
+                                        </GameCandyButton>
+                                    </div>
+                                ) : (
                                     <Typography
                                         level="body3"
-                                        className="max-w-72 font-semibold text-muted-foreground"
+                                        role="status"
+                                        className="font-semibold"
                                     >
-                                        Pitaj me o stanju vrta, sadnji ili
-                                        radnjama koje slijede.
+                                        Učitavanje razgovora...
                                     </Typography>
-                                </Stack>
-                                <Stack spacing={2} className="w-full">
-                                    {suggestionButtons}
-                                </Stack>
-                            </Stack>
-                        }
-                        items={[
-                            ...(preparation
-                                ? [
-                                      {
-                                          id: 'suncokret-preparation',
-                                          scrollAnchor: true,
-                                          content: preparation,
-                                      },
-                                  ]
-                                : []),
-                            ...groupSuncokretMessageTimestamps(
-                                messages,
-                                seed,
-                            ).map(({ message, timestamp }) => ({
-                                id: message.id,
-                                scrollAnchor:
-                                    message.role === 'user' ||
-                                    Boolean(
-                                        photoAnalysisAttachment(
-                                            message.metadata,
-                                        ),
-                                    ),
-                                content: (
-                                    <>
-                                        {timestamp && (
-                                            <SuncokretMessageTimestamp
-                                                timestamp={timestamp}
-                                            />
-                                        )}
-                                        <SuncokretChatMessage
-                                            addToolApprovalResponse={
-                                                addToolApprovalResponse
-                                            }
-                                            debug={debug}
-                                            isStreaming={
-                                                message ===
-                                                pendingAssistantMessage
-                                            }
-                                            message={message}
-                                            thinkingIndicator={
-                                                message ===
-                                                pendingAssistantMessage
-                                                    ? thinkingIndicator
-                                                    : undefined
-                                            }
-                                            actions={
-                                                message.id ===
-                                                    `${seed?.id}-0` &&
-                                                activeConversationId ===
-                                                    conversationId
-                                                    ? seedActions
-                                                    : undefined
-                                            }
-                                        />
-                                    </>
-                                ),
-                            })),
-                            ...(showSeededSuggestions
-                                ? [
-                                      {
-                                          id: 'suncokret-seed-suggestions',
-                                          content: (
-                                              <Stack
-                                                  spacing={2}
-                                                  className="w-full px-3"
-                                              >
-                                                  <Typography
-                                                      level="body3"
-                                                      className="font-semibold text-muted-foreground"
-                                                  >
-                                                      Nastavi razgovor jednim od
-                                                      prijedloga ili pitaj svoje
-                                                      pitanje.
-                                                  </Typography>
-                                                  {suggestionButtons}
-                                              </Stack>
-                                          ),
-                                      },
-                                  ]
-                                : []),
-                            ...(loading && !pendingAssistantMessage
-                                ? [
-                                      {
-                                          id: 'suncokret-loading',
-                                          content: (
-                                              <div className="ml-10">
-                                                  {thinkingIndicator}
-                                              </div>
-                                          ),
-                                      },
-                                  ]
-                                : []),
-                        ]}
-                    />
-
-                    <Stack spacing={2} className="p-3">
-                        {!restored &&
-                            (restoreError ? (
+                                ))}
+                            {blocked && (
                                 <div
-                                    role="alert"
-                                    className="flex flex-wrap items-center gap-2 text-sm font-semibold text-destructive"
+                                    className={cx(
+                                        gameToneClassName,
+                                        'rounded-2xl border-2 border-(--tone) border-b-4 border-b-(--tone-rim) bg-[#fff4c2] px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:bg-(--tone-surface)',
+                                    )}
+                                    data-tone="sunflower"
                                 >
-                                    Razgovor se trenutno ne može učitati.
-                                    <GameCandyButton
-                                        size="sm"
-                                        tone="cream"
-                                        onClick={() =>
-                                            setRestoreAttempt(
-                                                (attempt) => attempt + 1,
-                                            )
-                                        }
-                                    >
-                                        Pokušaj ponovno
-                                    </GameCandyButton>
+                                    {weeklyUsageExhausted
+                                        ? 'Tjedni limit je iskorišten.'
+                                        : 'Limit za zadnja 24 sata je iskorišten.'}{' '}
+                                    Nastavak je moguć{' '}
+                                    {formatRetryAt(limit?.retryAt)}.
                                 </div>
-                            ) : (
-                                <Typography
-                                    level="body3"
-                                    role="status"
-                                    className="font-semibold"
+                            )}
+                            {error && (
+                                <div
+                                    className={cx(
+                                        gameToneClassName,
+                                        'rounded-2xl border-2 border-[#f5a59d] border-b-4 border-b-[#d93224] bg-(--tone-surface) px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:border-[#f23b2c]/60 dark:border-b-[#d93224]',
+                                    )}
+                                    data-tone="ripe"
                                 >
-                                    Učitavanje razgovora...
-                                </Typography>
-                            ))}
-                        {blocked && (
-                            <div
-                                className={cx(
-                                    gameToneClassName,
-                                    'rounded-2xl border-2 border-(--tone) border-b-4 border-b-(--tone-rim) bg-[#fff4c2] px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:bg-(--tone-surface)',
-                                )}
-                                data-tone="sunflower"
+                                    {error.message}
+                                </div>
+                            )}
+                            <form
+                                onSubmit={onSubmit}
+                                className={styles.composer}
                             >
-                                {weeklyUsageExhausted
-                                    ? 'Tjedni limit je iskorišten.'
-                                    : 'Limit za zadnja 24 sata je iskorišten.'}{' '}
-                                Nastavak je moguć{' '}
-                                {formatRetryAt(limit?.retryAt)}.
-                            </div>
-                        )}
-                        {error && (
-                            <div
-                                className={cx(
-                                    gameToneClassName,
-                                    'rounded-2xl border-2 border-[#f5a59d] border-b-4 border-b-[#d93224] bg-(--tone-surface) px-3 py-2 text-xs font-bold text-(--tone-surface-ink) dark:border-[#f23b2c]/60 dark:border-b-[#d93224]',
-                                )}
-                                data-tone="ripe"
-                            >
-                                {error.message}
-                            </div>
-                        )}
-                        <form onSubmit={onSubmit} className={styles.composer}>
-                            <textarea
-                                aria-label="Pitaj Suncokret"
-                                value={input}
-                                disabled={
-                                    loading ||
-                                    blocked ||
-                                    !restored ||
-                                    Boolean(preparation)
-                                }
-                                onChange={(event) =>
-                                    setInput(event.target.value)
-                                }
-                                onKeyDown={(event) => {
-                                    if (
-                                        event.key === 'Enter' &&
-                                        !event.shiftKey
-                                    ) {
-                                        event.preventDefault();
-                                        sendPrompt(input);
-                                    }
-                                }}
-                                className="min-h-10 max-h-28 min-w-0 flex-1 resize-none border-0 bg-transparent px-2.5 py-2.5 text-sm font-medium leading-5 outline-hidden placeholder:font-semibold placeholder:text-muted-foreground disabled:cursor-not-allowed"
-                                placeholder="Pitaj Suncokret..."
-                                rows={1}
-                            />
-                            <Row spacing={1.5} className="shrink-0">
-                                {visibleUsage && (
-                                    <SuncokretUsageButton
-                                        day={visibleUsage.day}
-                                        week={visibleUsage.week}
-                                    />
-                                )}
-                                <GameCandyButton
-                                    aria-label={
-                                        loading
-                                            ? 'Suncokret odgovara'
-                                            : 'Pošalji'
-                                    }
-                                    title={
-                                        loading
-                                            ? 'Suncokret odgovara'
-                                            : 'Pošalji'
-                                    }
-                                    type="submit"
-                                    tone="grass"
-                                    size="sm"
+                                <textarea
+                                    aria-label="Pitaj Suncokret"
+                                    value={input}
                                     disabled={
                                         loading ||
                                         blocked ||
                                         !restored ||
-                                        Boolean(preparation) ||
-                                        input.trim().length === 0
+                                        Boolean(preparation)
                                     }
-                                    className="size-10 shrink-0 px-0"
-                                >
-                                    {loading ? (
-                                        <LoaderSpinner className="size-4 animate-spin" />
-                                    ) : (
-                                        <Send className="size-[1.125rem]" />
+                                    onChange={(event) =>
+                                        setInput(event.target.value)
+                                    }
+                                    onKeyDown={(event) => {
+                                        if (
+                                            event.key === 'Enter' &&
+                                            !event.shiftKey
+                                        ) {
+                                            event.preventDefault();
+                                            sendPrompt(input);
+                                        }
+                                    }}
+                                    className="min-h-10 max-h-28 min-w-0 flex-1 resize-none border-0 bg-transparent px-2.5 py-2.5 text-sm font-medium leading-5 outline-hidden placeholder:font-semibold placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                                    placeholder="Pitaj Suncokret..."
+                                    rows={1}
+                                />
+                                <Row spacing={1.5} className="shrink-0">
+                                    {visibleUsage && (
+                                        <SuncokretUsageButton
+                                            day={visibleUsage.day}
+                                            week={visibleUsage.week}
+                                        />
                                     )}
-                                </GameCandyButton>
-                            </Row>
-                        </form>
-                        {debug && statusInfo && (
-                            <details className="text-xs text-muted-foreground">
-                                <summary className="cursor-pointer">
-                                    Debug
-                                </summary>
-                                <pre className="mt-1 max-h-36 overflow-auto rounded-sm bg-muted p-2">
-                                    {debugJson(statusInfo)}
-                                </pre>
-                            </details>
-                        )}
-                    </Stack>
-                </>
-            )}
+                                    <GameCandyButton
+                                        aria-label={
+                                            loading
+                                                ? 'Suncokret odgovara'
+                                                : 'Pošalji'
+                                        }
+                                        title={
+                                            loading
+                                                ? 'Suncokret odgovara'
+                                                : 'Pošalji'
+                                        }
+                                        type="submit"
+                                        tone="grass"
+                                        size="sm"
+                                        disabled={
+                                            loading ||
+                                            blocked ||
+                                            !restored ||
+                                            Boolean(preparation) ||
+                                            input.trim().length === 0
+                                        }
+                                        className="size-10 shrink-0 px-0"
+                                    >
+                                        {loading ? (
+                                            <LoaderSpinner className="size-4 animate-spin motion-reduce:animate-none" />
+                                        ) : (
+                                            <Send className="size-[1.125rem]" />
+                                        )}
+                                    </GameCandyButton>
+                                </Row>
+                            </form>
+                            {debug && statusInfo && (
+                                <details className="text-xs text-muted-foreground">
+                                    <summary className="cursor-pointer">
+                                        Debug
+                                    </summary>
+                                    <pre className="mt-1 max-h-36 overflow-auto rounded-sm bg-muted p-2">
+                                        {debugJson(statusInfo)}
+                                    </pre>
+                                </details>
+                            )}
+                        </Stack>
+                    </>
+                )}
+            </div>
         </div>
     );
     return renderPanel ? renderPanel(panel) : panel;

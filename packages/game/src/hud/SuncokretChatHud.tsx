@@ -24,6 +24,7 @@ import {
     raisedBedNotificationDisplayContent,
     selectRaisedBedGardenNotifications,
 } from '../raisedBedNotifications';
+import { useGamePresence } from '../shared-ui/game-motion';
 import { gameCardClassName } from '../shared-ui/game-pieces/GamePieces';
 import { useGameState } from '../useGameState';
 import {
@@ -424,19 +425,25 @@ export function SuncokretChatHud({
         setHasOpenedChatPanel(true);
     }
     const isCloseup = view === 'closeup';
-    if (!chat) return null;
     const showGreeting =
-        hydrated && !chat.open && dismissedGreeting !== greeting.key;
-    const renderPanel = (panel: ReactNode) =>
-        chat.open ? (
-            <SuncokretChatPositioner
-                anchorElement={chat.anchorElement}
-                isCloseup={isCloseup}
-                onClose={chat.closeChat}
-            >
-                {panel}
-            </SuncokretChatPositioner>
-        ) : null;
+        Boolean(chat) &&
+        hydrated &&
+        !chat?.open &&
+        dismissedGreeting !== greeting.key;
+    // A dismissed greeting, or one the chat replaces, shrinks into its tail.
+    const greetingPresence = useGamePresence(showGreeting);
+    if (!chat) return null;
+    // Rendered while closed too, so the panel can leave with its exit.
+    const renderPanel = (panel: ReactNode) => (
+        <SuncokretChatPositioner
+            anchorElement={chat.anchorElement}
+            isCloseup={isCloseup}
+            onClose={chat.closeChat}
+            open={chat.open}
+        >
+            {panel}
+        </SuncokretChatPositioner>
+    );
     return (
         <>
             {!isCloseup && (
@@ -455,10 +462,15 @@ export function SuncokretChatHud({
                             : undefined
                     }
                 >
-                    {showGreeting && (
+                    {greetingPresence.present && (
                         <div
+                            aria-hidden={greetingPresence.exiting || undefined}
                             className={styles.greeting}
+                            data-leaving={
+                                greetingPresence.exiting ? '' : undefined
+                            }
                             data-suncokret-greeting={greeting.key}
+                            inert={greetingPresence.exiting || undefined}
                         >
                             <button
                                 type="button"

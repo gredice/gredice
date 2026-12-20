@@ -13,6 +13,7 @@ import { Spinner } from '@gredice/ui/Spinner';
 import { useState } from 'react';
 import { useAccountAchievements } from '../../hooks/useAccountAchievements';
 import { GameModal } from '../game-modal';
+import { gameRiseEachClassName } from '../game-motion';
 import { AchievementApprovalNotice } from './AchievementApprovalNotice';
 
 export function AchievementsOverview() {
@@ -22,6 +23,11 @@ export function AchievementsOverview() {
     );
     const families = getAchievementFamilies(query.data?.achievements ?? []);
     const selected = families.find((family) => family.key === selectedKey);
+    // The family dialog keeps its family while it closes, so it does not
+    // fade out empty under the collection's title.
+    const [shownKey, setShownKey] = useState(selectedKey);
+    if (selectedKey && shownKey !== selectedKey) setShownKey(selectedKey);
+    const shown = families.find((family) => family.key === shownKey);
 
     if (query.isLoading)
         return (
@@ -51,7 +57,7 @@ export function AchievementsOverview() {
                 </p>
             )}
             <div className="max-h-[calc(100dvh-15rem)] overflow-y-auto p-1 md:max-h-[calc(100dvh-24rem)]">
-                <div className="grid gap-3">
+                <div className={`grid gap-3 ${gameRiseEachClassName}`}>
                     {families.map((family) => (
                         <AchievementFamilyCard
                             key={family.key}
@@ -66,13 +72,13 @@ export function AchievementsOverview() {
                 onOpenChange={(open) => {
                     if (!open) setSelectedKey(null);
                 }}
-                title={selected?.label ?? 'Postignuća'}
+                title={shown?.label ?? 'Postignuća'}
                 showHeader
                 className="max-w-xl"
             >
-                {selected && (
+                {shown && (
                     <AchievementFamilyDetails
-                        family={selected}
+                        family={shown}
                         activity={query.data?.activity}
                     />
                 )}

@@ -28,11 +28,11 @@ export function AdventCalendarHelp({ children }: { children: ReactNode }) {
                 'w-72 max-w-[calc(100vw-2rem)] space-y-2 p-4 text-sm leading-snug',
             )}
             data-advent-help=""
-            // Inside the modal's focus trap the card would hand focus to the
-            // dialog as it closes; Escape returns it to the medallion.
-            onEscapeKeyDown={() => {
-                requestAnimationFrame(() => triggerRef.current?.focus());
-            }}
+            // Inside the modal's focus trap, a card removed while it holds
+            // focus hands it to the dialog, which takes it again a frame
+            // later. Escape moves focus to the medallion first, while the
+            // card is still there, so nothing is lost and nothing takes it.
+            onEscapeKeyDown={() => triggerRef.current?.focus()}
             side="bottom"
             sideOffset={8}
             trigger={

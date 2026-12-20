@@ -1,6 +1,8 @@
 /*
  * The sound medallion while muted (or waiting for a click to start): the
- * speaker greys out under a red slash, so the state reads at a glance.
+ * speaker greys out under a red slash, so the state reads at a glance. The
+ * slash draws across the speaker when it mutes and pulls back when sound
+ * comes on; under reduced motion it only fades.
  */
 .muted [data-game-medallion] > svg {
     filter: grayscale(1);
@@ -18,8 +20,15 @@
     box-shadow:
         0 0 0 2px #ffffff,
         0 2px 0 2px #9d1f15;
-    transform: translate(-50%, -50%) rotate(-45deg);
+    opacity: 0;
+    /* Scaled along its own length, so it grows from its middle. */
+    transform: translate(-50%, -50%) rotate(-45deg) scaleX(0);
     pointer-events: none;
+}
+
+.muted .slash {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 /* Night: the slash is cut out of the slate medallion, not ringed in white. */
@@ -28,4 +37,31 @@
         0 0 0 2px
         color-mix(in srgb, hsl(var(--foreground)) 14%, hsl(var(--background))),
         0 2px 0 2px #9d1f15;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-game-medallion] > svg:has(~ .slash) {
+        transition:
+            filter 160ms ease-out,
+            opacity 160ms ease-out;
+    }
+
+    .slash {
+        transition:
+            transform 160ms var(--motion-ease-in, ease-in),
+            opacity 120ms ease-in 40ms;
+    }
+
+    .muted .slash {
+        transition:
+            transform var(--motion-duration-enter, 220ms)
+            var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+            opacity 80ms ease-out;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .slash {
+        transition: opacity 120ms ease-out;
+    }
 }

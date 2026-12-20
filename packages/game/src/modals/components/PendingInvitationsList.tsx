@@ -1,6 +1,7 @@
 import { Spinner } from '@gredice/ui/Spinner';
 import { useAccountInvitations } from '../../hooks/useAccountInvitations';
 import { useCancelInvitation } from '../../hooks/useInvitationMutations';
+import { gameRiseEachClassName } from '../../shared-ui/game-motion';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
 import {
@@ -41,7 +42,7 @@ export function PendingInvitationsList() {
             <span className={gameSettingsLabelClassName}>
                 Poslane pozivnice
             </span>
-            <div className="flex flex-col gap-2">
+            <div className={`flex flex-col gap-2 ${gameRiseEachClassName}`}>
                 {invitations.data.map((invitation) => (
                     <GameSettingsRow
                         key={invitation.id}

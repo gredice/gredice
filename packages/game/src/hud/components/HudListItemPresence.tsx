@@ -2,9 +2,18 @@
 
 import { cx } from '@gredice/ui/utils';
 import { type ReactNode, useEffect, useState } from 'react';
+import {
+    gamePopClassName,
+    gamePopOutClassName,
+} from '../../shared-ui/game-motion';
 
 const hudListItemTransitionMs = 300;
 
+/**
+ * A piece of a HUD column that comes and goes, like the basket medallion.
+ * The column makes room for it while it pops in (GAME_UI.md "Motion"), and
+ * closes the gap after it has shrunk away.
+ */
 export function HudListItemPresence({
     children,
     className,
@@ -51,10 +60,9 @@ export function HudListItemPresence({
             }
             inert={isInteractive ? undefined : true}
             className={cx(
-                'grid origin-top transition-[grid-template-rows,opacity,transform,margin] duration-300 ease-out motion-reduce:transition-none',
-                isEntered
-                    ? 'mt-0 grid-rows-[1fr] translate-x-0 opacity-100'
-                    : '-mt-3 grid-rows-[0fr] -translate-x-4 opacity-0',
+                'grid transition-[grid-template-rows,margin] duration-300 ease-out motion-reduce:transition-none',
+                isEntered ? 'mt-0 grid-rows-[1fr]' : '-mt-3 grid-rows-[0fr]',
+                visible ? gamePopClassName : gamePopOutClassName,
                 className,
             )}
         >

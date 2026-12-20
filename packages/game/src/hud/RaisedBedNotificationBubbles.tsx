@@ -1,10 +1,15 @@
 'use client';
 
 import type { BlockData } from '@gredice/client';
+import { cx } from '@gredice/ui/utils';
 import { Html } from '@react-three/drei';
 import { useEffect, useState } from 'react';
 import { useHoveredBlockStore } from '../controls/useHoveredBlockStore';
 import type { CurrentGarden } from '../hooks/useCurrentGarden';
+import {
+    gameMotionIndex,
+    gamePopCardClassName,
+} from '../shared-ui/game-motion';
 import type { Block } from '../types/Block';
 import type { GardenStack } from '../types/Stack';
 import { useGameState } from '../useGameState';
@@ -91,9 +96,14 @@ export function getRaisedBedNotificationAnchor(
 
 export function RaisedBedNotificationBubble({
     block,
+    entranceIndex = 0,
     position,
     ...props
-}: RaisedBedNotificationBubbleProps & RaisedBedNotificationAnchor) {
+}: RaisedBedNotificationBubbleProps &
+    RaisedBedNotificationAnchor & {
+        /** Its place among the beds' cards, which pop in one after another. */
+        entranceIndex?: number;
+    }) {
     const [hovered, setHovered] = useState(false);
     useEffect(() => {
         if (!hovered) return;
@@ -121,7 +131,20 @@ export function RaisedBedNotificationBubble({
                 }
                 onPointerLeave={() => setHovered(false)}
             >
-                <RaisedBedNotificationBubbleContent {...props} />
+                {/*
+                 * Drei moves the outer element every frame and this one is
+                 * placed with translate, so the card grows out of its tail
+                 * on a wrapper of its own and lifts when hovered.
+                 */}
+                <div
+                    className={cx(
+                        gamePopCardClassName,
+                        'transition-[translate] duration-160 ease-out motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none',
+                    )}
+                    style={gameMotionIndex(entranceIndex)}
+                >
+                    <RaisedBedNotificationBubbleContent {...props} />
+                </div>
             </div>
         </Html>
     );
@@ -161,7 +184,7 @@ export function RaisedBedNotificationBubbles({
 
     return (
         <>
-            {groups.map(({ raisedBedId, notifications }) => {
+            {groups.map(({ raisedBedId, notifications }, index) => {
                 const anchor = getRaisedBedNotificationAnchor(
                     blockData,
                     garden,
@@ -171,6 +194,7 @@ export function RaisedBedNotificationBubbles({
                     <RaisedBedNotificationBubble
                         key={raisedBedId}
                         {...anchor}
+                        entranceIndex={index}
                         notifications={notifications}
                         operations={operations}
                         onDismiss={dismissNotification}

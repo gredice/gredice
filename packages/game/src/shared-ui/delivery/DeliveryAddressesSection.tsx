@@ -21,6 +21,7 @@ import {
     useUpdateDeliveryAddress,
 } from '../../hooks/useDeliveryAddressMutations';
 import { GameModal } from '../game-modal';
+import { gameRiseEachClassName } from '../game-motion';
 
 interface AddressFormData {
     label: string;
@@ -393,7 +394,7 @@ export function DeliveryAddressesSection() {
             {isLoading ? (
                 <Typography>Učitavanje adresa...</Typography>
             ) : addresses && addresses.length > 0 ? (
-                <Stack spacing={2}>
+                <Stack spacing={2} className={gameRiseEachClassName}>
                     {addresses.map((address) => (
                         <AddressCard key={address.id} address={address} />
                     ))}

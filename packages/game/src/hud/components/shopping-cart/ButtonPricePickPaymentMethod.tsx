@@ -3,8 +3,9 @@ import { Row } from '@gredice/ui/Row';
 import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useSunflowerTransferAnimation } from '../../../indicators/SunflowerTransfer/useSunflowerTransferAnimation';
+import { gameRiseInClassName } from '../../../shared-ui/game-motion';
 import {
     gameChipClassName,
     gameToneClassName,
@@ -32,6 +33,16 @@ export function ButtonPricePickPaymentMethod({
 }) {
     const paymentTargetRef = useRef<HTMLButtonElement>(null);
     const runSunflowerTransfer = useSunflowerTransferAnimation();
+    // The price rises in when the currency switches, not when the row mounts.
+    const [shownCurrency, setShownCurrency] = useState(isSunflower);
+    const [currencySwitched, setCurrencySwitched] = useState(false);
+    if (shownCurrency !== isSunflower) {
+        setShownCurrency(isSunflower);
+        setCurrencySwitched(true);
+    }
+    const priceSwapClassName = currencySwitched
+        ? gameRiseInClassName
+        : undefined;
 
     if (price == null || price === undefined) {
         return <Typography level="body1">Nevaljan iznos</Typography>;
@@ -73,7 +84,9 @@ export function ButtonPricePickPaymentMethod({
                     className={cx(
                         gameChipClassName,
                         'inline-flex items-center gap-1 px-2 py-0.5',
+                        priceSwapClassName,
                     )}
+                    key="sunflower"
                 >
                     {formattedDisplayPrice}
                     <GameSunflowerIcon aria-hidden className="size-4" />
@@ -81,7 +94,11 @@ export function ButtonPricePickPaymentMethod({
             ) : (
                 <Typography
                     level="body1"
-                    className="font-extrabold tabular-nums"
+                    className={cx(
+                        'font-extrabold tabular-nums',
+                        priceSwapClassName,
+                    )}
+                    key="eur"
                 >
                     {formattedDisplayPrice}
                 </Typography>
@@ -97,7 +114,7 @@ export function ButtonPricePickPaymentMethod({
                 data-tone="sunflower"
                 className={cx(
                     gameToneClassName,
-                    'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                    'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                     isToggleDisabled
                         ? 'cursor-not-allowed border-tertiary/60 bg-tertiary/20 opacity-50'
                         : isSunflower
@@ -119,7 +136,7 @@ export function ButtonPricePickPaymentMethod({
             >
                 <span
                     className={cx(
-                        'flex size-5 items-center justify-center rounded-full bg-white text-md font-bold text-black shadow-[0_2px_0_rgb(42_27_15/0.2)] transition-transform',
+                        'flex size-5 items-center justify-center rounded-full bg-white text-md font-bold text-black shadow-[0_2px_0_rgb(42_27_15/0.2)] transition-transform duration-200 ease-(--motion-ease-pop) motion-reduce:transition-none',
                         isSunflower ? 'translate-x-5.5' : 'translate-x-0.5',
                         isToggleDisabled && 'opacity-60',
                     )}

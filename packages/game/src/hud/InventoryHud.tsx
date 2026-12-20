@@ -30,6 +30,10 @@ import { useOperations } from '../hooks/useOperations';
 import { useSorts } from '../hooks/usePlantSorts';
 import { GameModal, type GameModalHelp } from '../shared-ui/game-modal';
 import {
+    gameHoverHopClassName,
+    useGameMotionReplay,
+} from '../shared-ui/game-motion';
+import {
     GameCandyButton,
     GameMedallionButton,
     gameChipTabClassName,
@@ -751,6 +755,14 @@ export function InventoryHud({
         setBackpackTabParam(normalizeBackpackTab(value, extraTab?.value));
     };
 
+    // The backpack hops when something new lands in it (a reward, a
+    // delivery), not when items are used up.
+    const backpackHop = useGameMotionReplay<HTMLImageElement>(
+        backpackItemsTotal,
+        'hop',
+        { when: 'increase' },
+    );
+
     const tabCountClassName =
         'ml-1 rounded-full bg-background/70 px-1.5 text-[10px] font-extrabold leading-4 tabular-nums';
 
@@ -794,8 +806,13 @@ export function InventoryHud({
                             <Image
                                 alt=""
                                 aria-hidden="true"
+                                className={cx(
+                                    gameHoverHopClassName,
+                                    backpackHop.className,
+                                )}
                                 data-inventory-trigger-icon="true"
                                 draggable={false}
+                                ref={backpackHop.ref}
                                 height={48}
                                 loading="eager"
                                 src={inventoryBackpackIconSrc}

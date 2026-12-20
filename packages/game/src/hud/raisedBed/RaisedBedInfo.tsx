@@ -10,7 +10,10 @@ import { usePreviewWriteNotice } from '../../hooks/usePreviewWriteNotice';
 import { useUpdateRaisedBed } from '../../hooks/useUpdateRaisedBed';
 import { SuncokretChatTrigger } from '../SuncokretChatTrigger';
 import { suncokretContextConversationLabel } from '../suncokretChatContext';
-import { RaisedBedDetailsTabsList } from './RaisedBedDetailsTabsList';
+import {
+    RaisedBedDetailsTabsList,
+    raisedBedTabPanelClassName,
+} from './RaisedBedDetailsTabsList';
 import { RaisedBedInfoTab } from './RaisedBedInfoTab';
 import { RaisedBedOperationHistoryList } from './RaisedBedOperationHistoryList';
 import { RaisedBedOperationsTab } from './RaisedBedOperationsTab';
@@ -89,13 +92,19 @@ export function RaisedBedInfo({
                 <div className="flex justify-center">
                     <RaisedBedDetailsTabsList view="bed" />
                 </div>
-                <TabsContent value="info">
+                <TabsContent
+                    className={raisedBedTabPanelClassName}
+                    value="info"
+                >
                     <RaisedBedInfoTab
                         gardenId={gardenId}
                         raisedBedId={raisedBed.id}
                     />
                 </TabsContent>
-                <TabsContent value="diary">
+                <TabsContent
+                    className={raisedBedTabPanelClassName}
+                    value="diary"
+                >
                     <ScrollArea
                         className="-mx-4 md:-mx-6"
                         viewportClassName="max-h-96 md:max-h-[60dvh]"
@@ -106,7 +115,10 @@ export function RaisedBedInfo({
                         />
                     </ScrollArea>
                 </TabsContent>
-                <TabsContent value="operations">
+                <TabsContent
+                    className={raisedBedTabPanelClassName}
+                    value="operations"
+                >
                     <RaisedBedOperationsTab
                         gardenId={gardenId}
                         raisedBedId={raisedBed.id}

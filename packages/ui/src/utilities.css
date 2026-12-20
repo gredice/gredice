@@ -24,6 +24,26 @@
 :root {
     --brand: 136.6 41.4% 30.8%;
     --brand-foreground: 0 0% 100%;
+
+    /*
+     * Motion: one set of curves and timings, so the same kind of change
+     * moves the same way everywhere. The game builds its entrances on them
+     * (`packages/game/src/shared-ui/game-motion`, GAME_UI.md "Motion").
+     *
+     * - `out` for things arriving or settling, `in` for things leaving.
+     * - `pop` overshoots by about a tenth of the change, then settles.
+     * - `press` for hover, press and colour; `exit` for leaving; `enter` for
+     *   fades, slides and swaps; `pop` for pops with an overshoot.
+     * - `stagger` is the delay between neighbours arriving in a row.
+     */
+    --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+    --motion-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --motion-duration-press: 120ms;
+    --motion-duration-exit: 140ms;
+    --motion-duration-enter: 220ms;
+    --motion-duration-pop: 320ms;
+    --motion-stagger: 45ms;
 }
 
 .dark {

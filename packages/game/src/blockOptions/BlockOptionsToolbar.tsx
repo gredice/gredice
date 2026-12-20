@@ -14,8 +14,14 @@ import {
     useState,
 } from 'react';
 import {
+    GameBump,
+    gameFadeInClassName,
+    gamePopCardClassName,
+} from '../shared-ui/game-motion';
+import {
     BlockOptionsBurst,
     BlockOptionsMedallion,
+    blockOptionsBubbleExitClassName,
     blockOptionsTileClassName,
 } from './BlockOptionsArt';
 import type {
@@ -39,6 +45,13 @@ export type BlockOptionsToolbarProps = {
     status?: BlockOptionsToolbarStatus | null;
     /** Kept in the page but hidden while a move it started is running. */
     hidden?: boolean;
+    /** Closed and leaving: it shrinks into its tail and takes no input. */
+    exiting?: boolean;
+    /**
+     * How often each tile was pressed while unavailable: a new count
+     * shakes that tile's medallion once.
+     */
+    nudges?: Partial<Record<BlockOptionsActionId, number>>;
     /**
      * Side of the block the bubble is on, and where its tail meets that
      * side. The pop-up layer updates both on the element while the camera
@@ -114,11 +127,15 @@ function stopUnlessFromMoveTile(event: SyntheticEvent) {
  * It is a HUD game card: cream with a chunky rim, its tiles candy
  * medallions with the generated artwork. It pops out of its tail with a
  * confetti burst at the block, and the medallions bounce in one after
- * another; under reduced motion it only fades in.
+ * another; under reduced motion it only fades in. A tile pressed while
+ * unavailable shakes its medallion, and the bubble shrinks back into its
+ * tail when it closes.
  */
 export function BlockOptionsToolbar({
     actions,
+    exiting = false,
     hidden = false,
+    nudges,
     label,
     onAction,
     onMovePointerDown,
@@ -149,6 +166,20 @@ export function BlockOptionsToolbar({
             }
         };
     }, []);
+
+    // A leaving bubble takes no input, so focus must not stay inside it.
+    useLayoutEffect(() => {
+        const root = rootRef.current;
+        const active = document.activeElement;
+        if (
+            exiting &&
+            root &&
+            active instanceof HTMLElement &&
+            root.contains(active)
+        ) {
+            active.blur();
+        }
+    }, [exiting]);
 
     const setRootRef = useCallback(
         (node: HTMLDivElement) => {
@@ -211,12 +242,16 @@ export function BlockOptionsToolbar({
             ref={setRootRef}
             className={cx(
                 'group/block-options relative w-max rounded-2xl border-2 border-b-4 border-tertiary bg-background p-1.5 text-foreground shadow-[0_6px_16px_rgb(15_23_42/0.18)]',
-                // A playful pop with a small overshoot; a plain fade when
+                // The game's card pop with a small overshoot, out of the
+                // tail, and back into it when it closes; a plain fade when
                 // the player prefers reduced motion.
-                'animate-in fade-in-0 duration-200 motion-safe:zoom-in-50 motion-safe:duration-[350ms] motion-safe:ease-[cubic-bezier(0.34,1.8,0.64,1)]',
-                'data-[side=above]:origin-[var(--block-options-tail,50%)_100%] data-[side=below]:origin-[var(--block-options-tail,50%)_0%] data-[side=left]:origin-[100%_var(--block-options-tail,50%)] data-[side=right]:origin-[0%_var(--block-options-tail,50%)]',
+                exiting
+                    ? blockOptionsBubbleExitClassName
+                    : gamePopCardClassName,
+                'data-[side=above]:[--motion-origin:var(--block-options-tail,50%)_100%] data-[side=below]:[--motion-origin:var(--block-options-tail,50%)_0%] data-[side=left]:[--motion-origin:100%_var(--block-options-tail,50%)] data-[side=right]:[--motion-origin:0%_var(--block-options-tail,50%)]',
                 hidden && 'pointer-events-none invisible',
             )}
+            inert={exiting || undefined}
             data-block-options-control
             data-block-options-popup
             data-side={side}
@@ -263,11 +298,16 @@ export function BlockOptionsToolbar({
                             type="button"
                             variant="plain"
                         >
-                            <BlockOptionsMedallion
-                                art={getBlockOptionsActionArt(action)}
-                                pop
-                                popIndex={popIndices[index] ?? 3}
-                            />
+                            <GameBump
+                                detail="shake"
+                                trigger={nudges?.[action.id] ?? 0}
+                            >
+                                <BlockOptionsMedallion
+                                    art={getBlockOptionsActionArt(action)}
+                                    pop
+                                    popIndex={popIndices[index] ?? 3}
+                                />
+                            </GameBump>
                             <span
                                 className="whitespace-nowrap leading-4"
                                 data-block-options-label
@@ -289,14 +329,28 @@ export function BlockOptionsToolbar({
                     data-block-options-status
                     role="status"
                 >
-                    {status?.kind === 'status' ? status.message : null}
+                    {status?.kind === 'status' ? (
+                        <span
+                            className={gameFadeInClassName}
+                            key={status.message}
+                        >
+                            {status.message}
+                        </span>
+                    ) : null}
                 </p>
                 <p
                     className="font-bold text-red-700 dark:text-red-300"
                     data-block-options-alert
                     role="alert"
                 >
-                    {status?.kind === 'alert' ? status.message : null}
+                    {status?.kind === 'alert' ? (
+                        <span
+                            className={gameFadeInClassName}
+                            key={status.message}
+                        >
+                            {status.message}
+                        </span>
+                    ) : null}
                 </p>
             </div>
             {/* The tail opens out of the rim: only its two sides are drawn,

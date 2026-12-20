@@ -5,6 +5,7 @@ import {
     readRaisedBedCloseupBoxes,
     readRaisedBedCloseupFrame,
     routeRaisedBedCloseupRequests,
+    waitForRaisedBedCloseupEntrance,
 } from './raisedBedCloseupTestSupport';
 
 // The close-up's whole HUD (title, fields, side buttons, action bar and the
@@ -44,6 +45,8 @@ async function mountCloseup(
         'opacity',
         '1',
     );
+    // The fields, title and bar pop and rise in; measure them once settled.
+    await waitForRaisedBedCloseupEntrance(page);
     await expect(page.locator('[data-raised-bed-title-cluster]')).toBeVisible();
     await expect(page.locator('[data-raised-bed-action-bar]')).toBeVisible();
     if (props.night) {

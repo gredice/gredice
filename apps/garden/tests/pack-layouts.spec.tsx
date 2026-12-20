@@ -7,6 +7,7 @@ import {
     packLayoutFixturePurchaseId,
 } from '../../../packages/game/tests/ownedPackLayoutFixture';
 import { PackLayoutPreviewFixture } from '../../../packages/game/tests/PackLayoutPreviewFixture';
+import { settleMotion } from './motionTestSupport';
 import { expect, test } from './webglComponentTest';
 
 test.use({ hasTouch: true });
@@ -211,9 +212,15 @@ test('collision, missing quantities and stale garden retain full red preview and
             (height: number) => height > 0.4,
         ),
     ).toBe(true);
-    await page.getByRole('button', { name: 'Pomakni lijevo' }).click();
-    await page.getByRole('button', { name: 'Pomakni lijevo' }).click();
-    await page.getByRole('button', { name: 'Pomakni lijevo' }).click();
+    // A press on a button that is still lifting under the pointer makes
+    // Playwright retry with a forced scroll, which can push the preview card
+    // above the viewport, where the camera can no longer frame the layout.
+    const moveLeft = page.getByRole('button', { name: 'Pomakni lijevo' });
+    await moveLeft.click();
+    await settleMotion(moveLeft);
+    await moveLeft.click();
+    await settleMotion(moveLeft);
+    await moveLeft.click();
     await expect(
         page.getByRole('button', { name: 'Potvrdi postavljanje' }),
     ).toBeEnabled();

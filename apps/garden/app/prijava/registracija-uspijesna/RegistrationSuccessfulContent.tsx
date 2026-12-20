@@ -1,3 +1,4 @@
+import { gameRiseClassName } from '@gredice/game/game-motion';
 import { Button } from '@gredice/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Mail } from '@gredice/ui/icons';
@@ -30,7 +31,7 @@ export async function RegistrationSuccessfulContent({
 
     return (
         <div className="flex items-center justify-center min-h-screen">
-            <Card className="w-[350px] p-12">
+            <Card className={`w-[350px] p-12 ${gameRiseClassName}`}>
                 <CardHeader>
                     <div className="flex items-center justify-center w-12 h-12 rounded-full bg-[#2f6e40] mx-auto mb-4">
                         <Mail className="size-6 text-white" />

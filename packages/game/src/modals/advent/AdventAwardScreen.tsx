@@ -23,6 +23,12 @@ import { useBlockData } from '../../hooks/useBlockData';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import {
+    GameCount,
+    gameMotionIndex,
+    gamePopClassName,
+    gameRiseInClassName,
+} from '../../shared-ui/game-motion';
+import {
     gameCandyClassName,
     gameChipClassName,
 } from '../../shared-ui/game-pieces/GamePieces';
@@ -112,7 +118,8 @@ export function AdventAwardScreen({
                 </div>
             )}
 
-            <div className="relative z-10">
+            {/* The award pops out of the door; its texts follow. */}
+            <div className={cx('relative z-10', gamePopClassName)}>
                 {reward.kind === 'sunflowers' ? (
                     <Image
                         src={sunflowerSantaMascotArtwork}
@@ -126,7 +133,12 @@ export function AdventAwardScreen({
                 )}
             </div>
 
-            <Stack spacing={2} role="status">
+            <Stack
+                spacing={2}
+                role="status"
+                className={gameRiseInClassName}
+                style={gameMotionIndex(1)}
+            >
                 <Typography
                     level="h4"
                     className={
@@ -144,7 +156,7 @@ export function AdventAwardScreen({
                                 aria-hidden
                                 className="size-11"
                             />
-                            {reward.amount}
+                            <GameCount rollIn value={String(reward.amount)} />
                             <span className="sr-only"> suncokreta</span>
                         </>
                     ) : (
@@ -210,7 +222,10 @@ export function AdventAwardScreen({
             <Button
                 variant="plain"
                 size="lg"
-                className={gameCandyClassName('min-h-12 px-6')}
+                className={gameCandyClassName(
+                    cx('min-h-12 px-6', gameRiseInClassName),
+                )}
+                style={gameMotionIndex(2)}
                 data-tone="grass"
                 onClick={onContinue}
                 endDecorator={<Navigate className="size-5 shrink-0" />}

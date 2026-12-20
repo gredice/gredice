@@ -12,6 +12,7 @@ import { blockCatalogQueryOptions } from './hooks/blockCatalogQuery';
 import { gardenAccountGroupsQueryOptions } from './hooks/useGardenAccountGroups';
 import { GardenLoadingIndicator } from './indicators/GardenLoadingIndicator';
 import type { GardenLoadingStage } from './indicators/gardenLoadingProgress';
+import { GamePresence } from './shared-ui/game-motion';
 
 const GameSceneInner = dynamic(
     () => import('./GameSceneWrapper').then((mod) => mod.GameSceneWrapper),
@@ -131,13 +132,21 @@ export function GameSceneDynamic(props: GameSceneProps) {
     return (
         <GameLoadingContext.Provider value={contextValue}>
             <GameSceneInner {...props} />
-            {(showIndicator || coordinateInitialReveal) && !isReady && (
+            {/* The loader fades out as the garden fades in. */}
+            <GamePresence
+                appear={false}
+                motion="fade"
+                visible={
+                    (showIndicator || Boolean(coordinateInitialReveal)) &&
+                    !isReady
+                }
+            >
                 <GardenLoadingIndicator
                     progressStage={
                         coordinateInitialReveal ? loadingStage : undefined
                     }
                 />
-            )}
+            </GamePresence>
         </GameLoadingContext.Provider>
     );
 }

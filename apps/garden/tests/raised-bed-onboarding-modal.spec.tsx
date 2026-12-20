@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from '@playwright/test';
+import { settleMotion } from './motionTestSupport';
 import {
     RaisedBedOnboardingModalEventStory as OnboardingEventStory,
     RaisedBedOnboardingHandoffStory as OnboardingHandoffStory,
@@ -143,6 +144,8 @@ test('raised-bed onboarding uses a near full-screen desktop modal', async ({
         height: document.documentElement.clientHeight,
         width: document.documentElement.clientWidth,
     }));
+    // The dialog pops open: measure it and its parts once it has settled.
+    await settleMotion(dialog);
     await expect
         .poll(async () => Math.round((await dialog.boundingBox())?.width ?? 0))
         .toBeGreaterThanOrEqual(layoutViewport.width - 80);

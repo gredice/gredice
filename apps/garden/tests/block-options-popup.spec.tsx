@@ -1103,16 +1103,21 @@ test('keyboard: arrows, Home and End move between tiles without panning the came
 
 test.describe('reduced motion', () => {
     /**
-     * Opens the pop-up, pauses its opening animation and reads the scale at
-     * every 5 ms of it, so the curve does not depend on the frame rate.
+     * Opens the pop-up, pauses its opening animation (the keyframes whose
+     * scoped name contains `keyframes`) and reads the scale at every 5 ms of
+     * it, so the curve does not depend on the frame rate.
      */
-    async function sampleOpeningScale(page: Page, blockId: string) {
-        // Opens the pop-up and samples its `enter` animation in one page
+    async function sampleOpeningScale(
+        page: Page,
+        blockId: string,
+        keyframes: string,
+    ) {
+        // Opens the pop-up and samples its opening animation in one page
         // task: the sampler is armed before the pop-up renders, so a slow
         // software-rendered frame cannot let the 450 ms animation finish
         // (and leave `getAnimations()`) before it is found.
         return page.evaluate(
-            (id) =>
+            ({ id, name }) =>
                 new Promise<{
                     scales: number[];
                     animation: string;
@@ -1134,7 +1139,7 @@ test.describe('reduced motion', () => {
                             .find(
                                 (candidate) =>
                                     candidate instanceof CSSAnimation &&
-                                    candidate.animationName === 'enter',
+                                    candidate.animationName.includes(name),
                             );
                         if (!element || !(animation instanceof CSSAnimation)) {
                             if (performance.now() - started < 5000) {
@@ -1168,7 +1173,7 @@ test.describe('reduced motion', () => {
                     window.__blockOptionsProbe?.openBlockOptions(id);
                     find();
                 }),
-            blockId,
+            { id: blockId, name: keyframes },
         );
     }
 
@@ -1182,23 +1187,30 @@ test.describe('reduced motion', () => {
         await mount(<BlockOptionsFixture />);
         await waitForBlockOptionsFixture(page, { blockId: beachBall });
 
-        const popping = await sampleOpeningScale(page, beachBall);
-        expect(popping.animation).toBe('enter');
+        // The shared game-motion card pop (`gamePopCardClassName`).
+        const popping = await sampleOpeningScale(
+            page,
+            beachBall,
+            'game-pop-card',
+        );
+        expect(popping.animation).toContain('game-pop-card');
         // Settles within 450 ms.
         expect(popping.duration).toBeGreaterThan(0);
         expect(popping.duration).toBeLessThanOrEqual(450);
         expect(popping.scales.length).toBeGreaterThan(3);
         expect(Math.min(...popping.scales)).toBeLessThan(0.95);
-        // Overshoot of 6-10% (GAME_ART.md), then settled at 1.
-        expect(Math.max(...popping.scales)).toBeGreaterThan(1.04);
+        // A card's small overshoot (the game-motion card pop peaks at 1.04;
+        // pieces overshoot 6-10%), then settled at 1.
+        expect(Math.max(...popping.scales)).toBeGreaterThan(1.03);
         expect(Math.max(...popping.scales)).toBeLessThan(1.1);
         expect(popping.scales.at(-1)).toBe(1);
         await page.keyboard.press('Escape');
         await expect.poll(() => readEditingMode(page)).toBeNull();
 
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        const calm = await sampleOpeningScale(page, beachBall);
-        expect(calm.animation).toBe('enter');
+        // Reduced motion turns the card pop into a fade.
+        const calm = await sampleOpeningScale(page, beachBall, 'game-fade-in');
+        expect(calm.animation).toContain('game-fade-in');
         expect(calm.scales.length).toBeGreaterThan(3);
         expect(calm.scales.every((scale) => scale === 1)).toBe(true);
 

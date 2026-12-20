@@ -1049,8 +1049,10 @@ function OperationStatusProgressIndicator({
             className={cx(
                 'size-1.5 rounded-full border border-tertiary bg-background',
                 step.reached && !step.failed && 'border-green-600 bg-green-500',
+                // The pending step pulses three times to draw the eye, then
+                // rests; nothing moves under reduced motion.
                 step.pending &&
-                    'animate-pulse border-green-500 bg-green-500/20',
+                    'border-green-500 bg-green-500/20 motion-safe:animate-[pulse_2s_cubic-bezier(0.4,0,0.6,1)_3]',
                 step.skipped && 'border-muted-foreground/30 bg-muted',
                 step.failed &&
                     step.status === 'blocked' &&
@@ -1250,7 +1252,7 @@ function OperationStatusSummary({
                             ? `Status radnje: ${config.label}. ${terminalReasonTitle}`
                             : `Status radnje: ${config.label}`
                     }
-                    className="flex max-w-full shrink-0 flex-col items-end rounded-md px-1 py-0.5 text-right transition hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="flex max-w-full shrink-0 flex-col items-end rounded-md px-1 py-0.5 text-right transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     onBlur={clearTooltipIntent}
                     onClick={(event) => {
                         event.preventDefault();

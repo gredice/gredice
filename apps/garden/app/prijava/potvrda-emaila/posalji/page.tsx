@@ -1,3 +1,4 @@
+import { gameRiseClassName } from '@gredice/game/game-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { MailCheck } from '@gredice/ui/icons';
 import { Stack } from '@gredice/ui/Stack';
@@ -8,7 +9,9 @@ import { SendVerifyEmailButton } from '../../SendVerifyEmailButton';
 export default function EmailVerificationSendPage() {
     return (
         <div className="flex min-h-dvh items-center justify-center px-4 py-6">
-            <Card className="w-full max-w-sm p-6 sm:p-10">
+            <Card
+                className={`w-full max-w-sm p-6 sm:p-10 ${gameRiseClassName}`}
+            >
                 <CardHeader>
                     <div className="flex items-center justify-center size-12 rounded-full bg-[#2f6e40] mx-auto mb-4">
                         <MailCheck className="w-6 h-6 text-white" />

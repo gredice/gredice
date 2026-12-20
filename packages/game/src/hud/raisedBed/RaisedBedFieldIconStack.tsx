@@ -174,15 +174,18 @@ export function RaisedBedFieldIconStack({ children }: { children: ReactNode }) {
                                 ? (item.key ?? String(item))
                                 : String(item)
                         }
+                        // Tailwind moves and scales with the `translate` and
+                        // `scale` properties, so those are what ease. Under
+                        // reduced motion the stack still spreads, at once.
                         className={cx(
-                            'absolute origin-top-right transition-[filter,transform] duration-150 ease-out',
+                            'absolute origin-top-right transition-[filter,translate,scale] duration-160 ease-out motion-reduce:transition-none',
                             '[&_button]:pointer-events-auto',
                             'group-hover:translate-x-[calc(var(--field-icon-spread)*-1)]',
-                            'group-hover:scale-110 group-hover:drop-shadow-lg',
+                            'motion-safe:group-hover:scale-108 group-hover:drop-shadow-lg',
                             'group-focus-within:translate-x-[calc(var(--field-icon-spread)*-1)]',
-                            'group-focus-within:scale-110 group-focus-within:drop-shadow-lg',
+                            'motion-safe:group-focus-within:scale-108 group-focus-within:drop-shadow-lg',
                             isTouchExpanded &&
-                                'translate-x-[calc(var(--field-icon-spread)*-1)] scale-110 drop-shadow-lg',
+                                'translate-x-[calc(var(--field-icon-spread)*-1)] motion-safe:scale-108 drop-shadow-lg',
                         )}
                         style={
                             {

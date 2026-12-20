@@ -23,3 +23,10 @@ export const gameSettingsWellButtonClassName = styles.wellButton;
  * draw the tabs as a well of pills, the chosen one a grass candy.
  */
 export const gameSegmentedClassName = styles.segmented;
+
+/**
+ * Settings that appear inside a card when another setting turns them on
+ * (quiet hours, custom quality, a share link): the card's height eases
+ * open around them instead of jumping. Put it on the element that mounts.
+ */
+export const gameSettingsRevealClassName = styles.reveal;

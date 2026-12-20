@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect } from 'react';
 import { holdBlockInteractions } from '../controls/blockInteractionSuppression';
+import { useGamePresence } from '../shared-ui/game-motion';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { BlockMoveCarryBubble } from './BlockMoveCarryBubble';
 import { BlockOptionsPopupLayer } from './BlockOptionsPopupLayer';
@@ -10,7 +11,8 @@ import { useBlockEditingAutoClose } from './useBlockEditingAutoClose';
 
 /**
  * The in-scene part of block editing, mounted inside the Canvas: the options
- * pop-up (kept mounted while a move it started is running), the carry hint
+ * pop-up (kept mounted while a move it started is running, and for its
+ * exit after it closes), the carry hint
  * and the Expand preview. It also closes editing when its context goes away.
  *
  * While it is mounted a hold-release may open the pop-up (a hidden HUD does
@@ -22,6 +24,8 @@ export function BlockOptionsScene() {
     useBlockEditingAutoClose();
     const store = useGameStateStore();
     const mode = useGameState((state) => state.blockEditing?.mode ?? null);
+    // The pop-up stays mounted for its exit after editing closes.
+    const popup = useGamePresence(mode === 'menu' || mode === 'moving');
 
     useEffect(() => store.getState().registerBlockOptionsUi(), [store]);
     useEffect(
@@ -31,8 +35,10 @@ export function BlockOptionsScene() {
 
     return (
         <Suspense fallback={null}>
-            {mode === 'menu' || mode === 'moving' ? (
-                <BlockOptionsPopupLayer />
+            {/* A carry started from the keyboard has its own bubble over
+                the same block, so the menu does not linger under it. */}
+            {popup.present && mode !== 'carry' ? (
+                <BlockOptionsPopupLayer exiting={popup.exiting} />
             ) : null}
             {mode === 'carry' ? <BlockMoveCarryBubble /> : null}
             {mode === 'expand' ? <BlockExpandPreviewLayer /> : null}

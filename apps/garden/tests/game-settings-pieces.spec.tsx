@@ -5,6 +5,7 @@ import {
     GameSettingsPiecesStory,
     GameSettingsSheetSliderStory,
 } from './GameSettingsPiecesStory';
+import { settleMotion } from './motionTestSupport';
 
 const grassRim = 'rgb(76, 154, 29)';
 const ripeRim = 'rgb(157, 31, 21)';
@@ -674,6 +675,8 @@ test('the select well opens its list as a game card with 44 px options', async (
     await expect(
         page.locator('[data-game-select-list]').getByRole('option'),
     ).toHaveCount(3);
+    // The card grows out of the well; measure once it has settled.
+    await settleMotion(page.getByRole('listbox').locator('..'));
     const optionBox = await option.boundingBox();
     expect(optionBox?.height).toBeGreaterThanOrEqual(44);
     // The card around the list stands on a thicker bottom rim.

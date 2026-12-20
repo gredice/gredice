@@ -22,6 +22,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { gameSwapClassName } from '../game-motion';
 import {
     GameMedallionButton,
     gameCandyClassName,
@@ -405,6 +406,28 @@ export function GameEventCalendar({
     const selectedMonth =
         selectedMonthIndex >= 0 ? months[selectedMonthIndex] : null;
     const canGoBack = selectedMonthIndex > 0;
+    // A new month slides in from the side it lies on. The month the
+    // calendar opens on is simply there.
+    const [shownMonth, setShownMonth] = useState<{
+        direction: 'backward' | 'forward';
+        index: number;
+        key: string | null;
+        moved: boolean;
+    }>({
+        direction: 'forward',
+        index: selectedMonthIndex,
+        key: selectedMonth?.key ?? null,
+        moved: false,
+    });
+    if (selectedMonth && shownMonth.key !== selectedMonth.key) {
+        setShownMonth({
+            direction:
+                selectedMonthIndex < shownMonth.index ? 'backward' : 'forward',
+            index: selectedMonthIndex,
+            key: selectedMonth.key,
+            moved: shownMonth.key !== null,
+        });
+    }
     const canGoForward =
         selectedMonthIndex >= 0 && selectedMonthIndex < months.length - 1;
 
@@ -631,7 +654,15 @@ export function GameEventCalendar({
                             </span>
                         ))}
                     </div>
-                    <div className={styles.grid} ref={gridRef}>
+                    <div
+                        className={cx(
+                            styles.grid,
+                            shownMonth.moved && gameSwapClassName,
+                        )}
+                        data-motion-direction={shownMonth.direction}
+                        key={selectedMonth.key}
+                        ref={gridRef}
+                    >
                         {visibleDays.map((day, index) => (
                             <GameEventCalendarDayView
                                 key={day.key}

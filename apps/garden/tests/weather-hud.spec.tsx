@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Page } from '@playwright/test';
 import { TimeOfDayVisualization } from '../../../packages/game/src/hud/components/TimeOfDayVisualization';
+import { settleMotion } from './motionTestSupport';
 import { WeatherHudStory } from './WeatherHudStory';
 
 const DESKTOP_VIEWPORT = { width: 770, height: 610 };
@@ -19,6 +20,8 @@ async function expectWeatherTimeVisualizationWithinViewport(
     const timeOfDayDetails = page.locator('[data-time-of-day-details="true"]');
     await expect(popover).toBeVisible();
     await expect(timeOfDayDetails).toBeVisible();
+    // The popup grows out of the chip; measure it once it has settled.
+    await settleMotion(page.locator('body'));
 
     const popoverBox = await popover.boundingBox();
     const timeOfDayDetailsBox = await timeOfDayDetails.boundingBox();

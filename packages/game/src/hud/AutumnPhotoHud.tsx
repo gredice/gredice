@@ -20,6 +20,7 @@ import {
     gardenAccountGroupsKeys,
 } from '../hooks/useGardenAccountGroups';
 import { GameModal } from '../shared-ui/game-modal';
+import { gameHoverHopClassName } from '../shared-ui/game-motion';
 import {
     GameCandyButton,
     gameToneClassName,
@@ -254,7 +255,9 @@ export function AutumnPhotoHud() {
                 headerIcon={<GameCameraIcon className="size-9" />}
                 trigger={
                     <HudControlButton
-                        icon={<GameCameraIcon />}
+                        icon={
+                            <GameCameraIcon className={gameHoverHopClassName} />
+                        }
                         label="Jesenski foto trenuci"
                     />
                 }

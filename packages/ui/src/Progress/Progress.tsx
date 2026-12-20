@@ -47,7 +47,7 @@ export function Progress({
         >
             <ProgressPrimitive.Indicator
                 className={cx(
-                    'h-full rounded-full bg-primary transition-all data-[indeterminate]:animate-pulse',
+                    'h-full rounded-full bg-primary transition-[width] duration-300 ease-out motion-reduce:transition-none data-[indeterminate]:animate-pulse motion-reduce:data-[indeterminate]:animate-none',
                     trackClassName,
                 )}
                 style={{ width: `${percentage}%` }}

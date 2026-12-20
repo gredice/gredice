@@ -140,7 +140,7 @@ export function GardenOverview2DContent({
             data-garden-renderer="2d"
             className={cx(
                 styles.interactionSurface,
-                'relative h-full w-full animate-in overflow-hidden fade-in duration-500',
+                'relative h-full w-full overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300',
                 className,
             )}
         >

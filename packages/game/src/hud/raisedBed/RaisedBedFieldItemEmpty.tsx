@@ -1,8 +1,11 @@
 import { GameBasketIcon } from '@gredice/ui/GameIcons';
 import { MoreHorizontal } from '@gredice/ui/icons';
 import { PlantOrSortImage } from '@gredice/ui/plants';
+import { cx } from '@gredice/ui/utils';
+import { useState } from 'react';
 import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import type { ShoppingCartItemData } from '../../hooks/useShoppingCart';
+import { gameMotionIndex, gamePopClassName } from '../../shared-ui/game-motion';
 import type { RaisedBedFieldPlantHistoryEntry } from '../../utils/raisedBedFields';
 import { readAdvancedSowingCartItemSelectionSummary } from './advancedSowingSubmission';
 import { PlantPicker } from './PlantPicker';
@@ -113,6 +116,12 @@ export function RaisedBedFieldItemEmpty({
     )
         ? { gardenId, positionIndex, raisedBedId }
         : plantPickerProps;
+    // A plant added while the bed is open (picked, sown by quick sowing or
+    // dragged here) pops onto its field, then its basket badge follows. The
+    // plants already here when the field appeared arrived with the bed.
+    const [cartItemIdAtMount] = useState(cartPlantItem?.id ?? null);
+    const plantArrived =
+        cartPlantItem !== null && cartPlantItem.id !== cartItemIdAtMount;
     const visiblePlantHistory = plantHistory.slice(-2);
     const shouldShowAllPlantHistory = plantHistory.length > 2;
 
@@ -156,7 +165,15 @@ export function RaisedBedFieldItemEmpty({
                                         cartPlantItem.shopData.name ??
                                         'Nepoznato'
                                     }
-                                    className={raisedBedFieldArtClassName}
+                                    className={cx(
+                                        raisedBedFieldArtClassName,
+                                        plantArrived && gamePopClassName,
+                                    )}
+                                    style={
+                                        plantArrived
+                                            ? gameMotionIndex(positionIndex)
+                                            : undefined
+                                    }
                                     width={52}
                                     height={52}
                                 />
@@ -227,7 +244,15 @@ export function RaisedBedFieldItemEmpty({
                         trigger={
                             <button
                                 type="button"
-                                className={raisedBedFieldBadgeClassName}
+                                className={cx(
+                                    raisedBedFieldBadgeClassName,
+                                    plantArrived && gamePopClassName,
+                                )}
+                                style={
+                                    plantArrived
+                                        ? gameMotionIndex(positionIndex + 6)
+                                        : undefined
+                                }
                                 data-tone="carrot"
                                 title="U košarici"
                                 aria-label="Otvori sadnju u košarici"

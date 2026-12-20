@@ -142,6 +142,10 @@ export function RaisedBedSensorHistoryChart({
                     fillOpacity={1}
                     dot={false}
                     activeDot={false}
+                    // Draw in within the interface's entrance time, not the
+                    // default 1.5 s; Recharts skips it under reduced motion.
+                    animationDuration={400}
+                    animationEasing="ease-out"
                 />
             </AreaChart>
         </ResponsiveContainer>

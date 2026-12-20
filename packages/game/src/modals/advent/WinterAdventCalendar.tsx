@@ -1,6 +1,6 @@
 import { GameGiftIcon, GameSantaHatIcon } from '@gredice/ui/GameIcons';
 import { cx } from '@gredice/ui/utils';
-import type { Ref } from 'react';
+import type { CSSProperties, Ref } from 'react';
 import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import {
     GameCandyButton,
@@ -25,6 +25,7 @@ import { getWinterAdventLighting } from './winterAdventLighting';
  */
 export function WinterAdventCalendar({
     actions,
+    boardSettled = false,
     calendar,
     focusDay,
     focusRef,
@@ -33,6 +34,8 @@ export function WinterAdventCalendar({
     isOpening,
     onDayClick,
     openError,
+    openingDay,
+    previousOpenedCount,
     recoveryId,
     refresh,
     retryDay,
@@ -77,11 +80,25 @@ export function WinterAdventCalendar({
           ? `Dan ${future.day} otvara se ${formatAdventOpening(future.opensAt, campaign.timeZone)}.`
           : '';
 
+    const total = Math.max(days.length, 1);
+    // Back on the board, the fill grows on from where it stood before.
+    const fillStyle: CSSProperties & {
+        '--progress': string;
+        '--progress-from'?: string;
+    } = {
+        '--progress': `${(openedCount / total) * 100}%`,
+        '--progress-from':
+            boardSettled && previousOpenedCount != null
+                ? `${(previousOpenedCount / total) * 100}%`
+                : undefined,
+    };
+
     return (
         <section
             aria-label="Zimski vrt"
             className={styles.calendar}
             data-advent-calendar-redesign=""
+            data-advent-board-settled={boardSettled || undefined}
             data-advent-light={lighting.phase}
             style={lighting.style}
         >
@@ -130,12 +147,7 @@ export function WinterAdventCalendar({
                     data-tone="grass"
                     role="progressbar"
                 >
-                    <span
-                        className={styles.progressFill}
-                        style={{
-                            width: `${(openedCount / Math.max(days.length, 1)) * 100}%`,
-                        }}
-                    />
+                    <span className={styles.progressFill} style={fillStyle} />
                 </div>
                 <GameMedallion
                     className={styles.progressGift}
@@ -171,6 +183,8 @@ export function WinterAdventCalendar({
                             }
                             isToday={day.day === campaign.today}
                             onClick={retry ?? (() => onDayClick(day))}
+                            opening={openingDay === day.day}
+                            returned={boardSettled && focusDay === day.day}
                             retry={Boolean(retry)}
                             status={day.status}
                         />
