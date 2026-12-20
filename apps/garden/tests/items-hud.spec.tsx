@@ -2322,8 +2322,29 @@ test('switching category fades the old flyout out quickly, while closing still s
                 }
                 requestAnimationFrame(() => {
                     const style = getComputedStyle(element);
+                    // What is running, not what the style now asks for:
+                    // an exit keeps the timing it started with.
+                    const running = element
+                        .getAnimations()
+                        .flatMap((animation) => {
+                            const milliseconds = String(
+                                animation.effect?.getComputedTiming().duration,
+                            );
+                            if (animation instanceof CSSTransition) {
+                                return [
+                                    `${animation.transitionProperty}:${milliseconds}`,
+                                ];
+                            }
+                            return animation instanceof CSSAnimation &&
+                                animation.animationName.includes(
+                                    'items-flyout-switch-out',
+                                )
+                                ? [`switch-out:${milliseconds}`]
+                                : [];
+                        })
+                        .join(',');
                     exits.push(
-                        `${style.transitionProperty}|${style.transitionDuration}|${style.getPropertyValue('scale')}`,
+                        `${style.transitionProperty}|${style.transitionDuration}|${style.getPropertyValue('scale')}|${running}`,
                     );
                 });
             }
@@ -2361,9 +2382,17 @@ test('switching category fades the old flyout out quickly, while closing still s
 
     // Each exit as what it transitions, its longest duration and its scale.
     const exit = (entry: string) => {
-        const [properties = '', durations = '', scale] = entry.split('|');
+        const [properties = '', durations = '', scale, running = ''] =
+            entry.split('|');
         return {
             properties: properties.split(',').map((value) => value.trim()),
+            running: running
+                .split(',')
+                .filter(Boolean)
+                .map((value) => {
+                    const [property, milliseconds] = value.split(':');
+                    return { milliseconds: Number(milliseconds), property };
+                }),
             seconds: Math.max(
                 ...durations
                     .split(',')
@@ -2382,6 +2411,18 @@ test('switching category fades the old flyout out quickly, while closing still s
     expect(switched.scale).toBe('none');
     expect(switched.seconds).toBeGreaterThan(0);
     expect(switched.seconds).toBeLessThan(closed.seconds);
+    // The fade that runs is that quick one: the ordinary exit had already
+    // started, so the quick fade takes it over, and nothing shrinks.
+    expect(switched.running).toContainEqual({
+        milliseconds: switched.seconds * 1000,
+        property: 'switch-out',
+    });
+    expect(switched.running.map(({ property }) => property)).not.toContain(
+        'scale',
+    );
+    const closedRunning = closed.running.map(({ property }) => property);
+    expect(closedRunning).toContain('scale');
+    expect(closedRunning).not.toContain('switch-out');
 });
 
 test('switching a sub-category pops the header and the grid in again', async ({

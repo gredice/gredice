@@ -400,15 +400,26 @@
  * Switching category on wide screens: the card being replaced fades out
  * where it is, in half the ordinary exit, instead of shrinking back to its
  * socket over the one growing out of the next socket.
+ *
+ * The old card starts leaving a commit before the next slot opens, so its
+ * ordinary exit is already running, and a running transition keeps the
+ * timing it started with. An animation therefore takes the fade over, and
+ * holds the card hidden until that exit ends and the card is removed. It
+ * starts from full: both commits come from one press, so the exit has not
+ * drawn a frame yet. (Without a `from` the card would vanish at once: the
+ * animation would start from the exit's end value.)
  */
 @media (prefers-reduced-motion: no-preference) {
-    :global(body):has([data-items-picker-content][data-open] > .flyoutTail)
+    :global(body):has(.slot[data-open="true"])
         [data-items-picker-content][data-side][data-ending-style]:has(
             > .flyoutTail
         ) {
         scale: none;
         transition: opacity calc(var(--motion-duration-exit, 140ms) / 2)
             var(--motion-ease-in, ease-in);
+        animation: items-flyout-switch-out
+            calc(var(--motion-duration-exit, 140ms) / 2)
+            var(--motion-ease-in, ease-in) forwards;
     }
 }
 
@@ -597,6 +608,16 @@
 
     [data-items-hud] > div:has(> .slot) {
         transition: none;
+    }
+}
+
+@keyframes items-flyout-switch-out {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
     }
 }
 
