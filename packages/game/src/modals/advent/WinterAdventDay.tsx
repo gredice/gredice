@@ -3,6 +3,7 @@ import Image from 'next/image';
 import type { Ref } from 'react';
 import { blockOptionsArtSrc } from '../../blockOptions/blockOptionsArtwork';
 import type { AdventCalendarDay } from '../../hooks/adventCampaignRequests';
+import { gamePopClassName } from '../../shared-ui/game-motion';
 import { gameToneClassName } from '../../shared-ui/game-pieces/GamePieces';
 import { getAdventDayLabel } from './AdventDayCell';
 import styles from './WinterAdventCalendar.module.css';
@@ -28,11 +29,17 @@ export function WinterAdventDay({
     onClick,
     buttonRef,
     id,
+    opening = false,
+    returned = false,
 }: {
     day: number;
     status: AdventCalendarDay['status'];
     isToday: boolean;
     retry: boolean;
+    /** Pressed and opening: the door stays sunk and its gift shakes. */
+    opening?: boolean;
+    /** Back from this door's award or detail: its check pops in. */
+    returned?: boolean;
     disabled: boolean;
     onClick: () => void;
     buttonRef?: Ref<HTMLButtonElement>;
@@ -58,6 +65,7 @@ export function WinterAdventDay({
             data-advent-day={day}
             data-advent-day-state={status}
             data-available-today={(isToday && available) || undefined}
+            data-opening={opening || undefined}
             data-tone={available ? 'sunflower' : 'cream'}
             disabled={disabled}
             id={id}
@@ -89,7 +97,10 @@ export function WinterAdventDay({
                 <Image
                     alt=""
                     aria-hidden="true"
-                    className={styles.openedMark}
+                    className={cx(
+                        styles.openedMark,
+                        returned && gamePopClassName,
+                    )}
                     data-advent-opened-mark=""
                     draggable={false}
                     height={44}

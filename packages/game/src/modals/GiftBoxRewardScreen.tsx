@@ -9,6 +9,12 @@ import { cx } from '@gredice/ui/utils';
 import Confetti from 'react-confetti-boom';
 import { useOperations } from '../hooks/useOperations';
 import { usePlantSort } from '../hooks/usePlantSorts';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import {
+    gameMotionIndex,
+    gamePopClassName,
+    gameRiseInClassName,
+} from '../shared-ui/game-motion';
 import {
     gameCandyClassName,
     gameSocketClassName,
@@ -44,12 +50,28 @@ export function GiftBoxRewardScreen({
     const { data: plantSort } = usePlantSort(plantSortId);
     const { data: operations } = useOperations();
     const operation = operations?.find((item) => item.id === operationId);
+    const reducedMotion = usePrefersReducedMotion();
 
     return (
         <Stack spacing={8} className="items-center text-center p-8 relative">
-            <Confetti mode="fall" particleCount={60} />
+            {/* No burst under reduced motion (GAME_UI.md "Motion"). */}
+            {!reducedMotion && (
+                <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 hidden motion-safe:block"
+                >
+                    <Confetti mode="fall" particleCount={60} />
+                </div>
+            )}
 
-            <div className={cx(gameSocketClassName, 'relative z-10 size-40')}>
+            {/* The reward pops out of the box; its texts follow. */}
+            <div
+                className={cx(
+                    gameSocketClassName,
+                    'relative z-10 size-40',
+                    gamePopClassName,
+                )}
+            >
                 {reward.kind === 'plant' ? (
                     <PlantOrSortImage
                         width={120}
@@ -65,10 +87,18 @@ export function GiftBoxRewardScreen({
             </div>
 
             <Stack spacing={2}>
-                <Typography level="h4" className="font-extrabold">
+                <Typography
+                    level="h4"
+                    className={cx('font-extrabold', gameRiseInClassName)}
+                    style={gameMotionIndex(1)}
+                >
                     {rewardTitle}
                 </Typography>
-                <Typography level="body1" className="text-muted-foreground">
+                <Typography
+                    level="body1"
+                    className={cx('text-muted-foreground', gameRiseInClassName)}
+                    style={gameMotionIndex(2)}
+                >
                     Poklon je dodan u tvoj ruksak.
                 </Typography>
             </Stack>
@@ -76,7 +106,10 @@ export function GiftBoxRewardScreen({
             <Button
                 variant="plain"
                 size="lg"
-                className={gameCandyClassName('min-h-12 px-6')}
+                className={gameCandyClassName(
+                    cx('min-h-12 px-6', gameRiseInClassName),
+                )}
+                style={gameMotionIndex(3)}
                 data-tone="grass"
                 onClick={onClose}
             >

@@ -2,7 +2,12 @@
 
 import { cx } from '@gredice/ui/utils';
 import dynamic from 'next/dynamic';
+import { useState } from 'react';
 import { useWeatherNow } from '../../../hooks/useWeatherNow';
+import {
+    gameSwapClassName,
+    gameSwapFrameClassName,
+} from '../../../shared-ui/game-motion';
 import { TimeOfDayDetails } from '../TimeOfDayDetails';
 import { WeatherForecastDetails } from './WeatherForecastDetails';
 import { WeatherDataSources, WeatherNowDetails } from './WeatherNowDetails';
@@ -25,6 +30,12 @@ const WeatherHistoryPanel = dynamic(
         ),
     },
 );
+
+const viewOrder: Record<WeatherPopoverView, number> = {
+    current: 0,
+    forecast: 1,
+    graph: 2,
+};
 
 function preloadWeatherHistoryPanel() {
     void import('./WeatherHistoryModal').catch(() => undefined);
@@ -49,6 +60,20 @@ export function WeatherDetails({
     // Without the weather now, the panel can only show the forecast.
     const shownView = view === 'current' && !hasCurrent ? 'forecast' : view;
     const isForecast = shownView === 'forecast';
+    // A tab switch slides the next view in from the side of its tab; the
+    // view the panel opens on simply shows with the panel.
+    const [previousView, setPreviousView] = useState(shownView);
+    const [swapDirection, setSwapDirection] = useState<
+        'forward' | 'backward' | null
+    >(null);
+    if (previousView !== shownView) {
+        setSwapDirection(
+            viewOrder[shownView] > viewOrder[previousView]
+                ? 'forward'
+                : 'backward',
+        );
+        setPreviousView(shownView);
+    }
 
     return (
         <div
@@ -82,13 +107,25 @@ export function WeatherDetails({
                 className="min-h-0 overflow-y-auto overscroll-contain"
                 data-weather-details-scroll="true"
             >
-                {shownView === 'graph' && (
-                    <WeatherHistoryPanel className="p-3" />
-                )}
-                {shownView === 'forecast' && <WeatherForecastDetails />}
-                {shownView === 'current' && (
-                    <WeatherNowDetails farmId={farmId} />
-                )}
+                {/* The frame clips the view while it slides in, so the
+                    scroller never grows a sideways scrollbar. */}
+                <div className={gameSwapFrameClassName}>
+                    <div
+                        className={
+                            swapDirection ? gameSwapClassName : undefined
+                        }
+                        data-motion-direction={swapDirection ?? undefined}
+                        key={shownView}
+                    >
+                        {shownView === 'graph' && (
+                            <WeatherHistoryPanel className="p-3" />
+                        )}
+                        {shownView === 'forecast' && <WeatherForecastDetails />}
+                        {shownView === 'current' && (
+                            <WeatherNowDetails farmId={farmId} />
+                        )}
+                    </div>
+                </div>
             </div>
             <WeatherDataSources
                 showMeteoAlarm={

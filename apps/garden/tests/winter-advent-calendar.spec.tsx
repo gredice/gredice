@@ -194,6 +194,12 @@ test('Enter retries the failed door without moving focus first', async ({
 }) => {
     await mount(<AdventDateSimulationFixture redesign showControls />);
     const dialog = await openCalendarWithGiftError(page);
+    // The dialog takes focus a frame after it opens. A door pressed before
+    // that is disabled while it opens, and the dialog's own focus then lands
+    // on the close button instead.
+    await expect(
+        dialog.getByRole('button', { name: 'Zatvori kalendar' }),
+    ).toBeFocused();
     await dialog
         .getByRole('button', { name: 'Dan 12 – danas, dostupno za otvaranje' })
         .press('Enter');

@@ -5,6 +5,10 @@ import type { FormEvent, HTMLAttributes, MouseEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Button } from '../Button';
 import { Input } from '../Input';
+import {
+    backdropMotionClassName,
+    dialogMotionClassName,
+} from '../lib/popupMotion';
 import { getTriggerRender } from '../lib/triggerRender';
 import { Row } from '../Row';
 import { Stack } from '../Stack';
@@ -117,11 +121,17 @@ export function ModalConfirm({
                 </AlertDialogPrimitive.Trigger>
             ) : null}
             <AlertDialogPrimitive.Portal>
-                <AlertDialogPrimitive.Backdrop className="fixed inset-0 z-50 min-h-dvh bg-background/80 backdrop-blur-xs data-[starting-style]:animate-in data-[starting-style]:fade-in-0 data-[ending-style]:animate-out data-[ending-style]:fade-out-0 motion-reduce:animate-none motion-reduce:transition-none supports-[-webkit-touch-callout:none]:absolute" />
+                <AlertDialogPrimitive.Backdrop
+                    className={cx(
+                        'fixed inset-0 z-50 min-h-dvh bg-background/80 backdrop-blur-xs supports-[-webkit-touch-callout:none]:absolute',
+                        backdropMotionClassName,
+                    )}
+                />
                 <AlertDialogPrimitive.Viewport className="pointer-events-none fixed inset-0 z-50">
                     <AlertDialogPrimitive.Popup
                         className={cx(
-                            'pointer-events-auto fixed left-1/2 top-1/2 z-50 grid w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg duration-200 data-[starting-style]:animate-in data-[starting-style]:fade-in-0 data-[starting-style]:zoom-in-95 data-[ending-style]:animate-out data-[ending-style]:fade-out-0 data-[ending-style]:zoom-out-95 motion-reduce:animate-none motion-reduce:transition-none sm:rounded-lg md:w-full',
+                            'pointer-events-auto fixed left-1/2 top-1/2 z-50 grid w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 border bg-background p-6 shadow-lg sm:rounded-lg md:w-full',
+                            dialogMotionClassName,
                             className,
                         )}
                         {...rest}

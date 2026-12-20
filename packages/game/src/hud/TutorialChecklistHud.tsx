@@ -27,8 +27,14 @@ import {
     useMarkTutorialChecklistTaskReady,
     useTutorialChecklist,
 } from '../hooks/useTutorialChecklist';
+import { animateSunflowerPointToHud } from '../indicators/SunflowerTransfer/useSunflowerTransferAnimation';
 import { KnownPages } from '../knownPages';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    gameHoverWiggleClassName,
+    gameStampClassName,
+    useGameMotionReplay,
+} from '../shared-ui/game-motion';
 import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
 import { useSetRaisedBedCloseupParam } from '../useRaisedBedCloseup';
 import { useBackpackOpenParam, useShoppingCartOpenParam } from '../useUrlState';
@@ -481,18 +487,29 @@ function useOpenTaskTarget(
     };
 }
 
+/** The centre of a pressed claim button, in viewport pixels. */
+type ClaimOrigin = { x: number; y: number };
+
 function TutorialChecklistTaskRow({
     onClaim,
     onOpen,
     pending,
     task,
 }: {
-    onClaim: (task: TutorialChecklistTask) => void;
+    onClaim: (task: TutorialChecklistTask, origin: ClaimOrigin) => void;
     onOpen: (task: TutorialChecklistTask) => void;
     pending: boolean;
     task: TutorialChecklistTask;
 }) {
     const rewardSettled = isTaskRewardSettled(task);
+    // The check stamps in when the reward is claimed here, not for tasks
+    // that were already done when the list opened.
+    const [shownSettled, setShownSettled] = useState(rewardSettled);
+    const [justSettled, setJustSettled] = useState(false);
+    if (shownSettled !== rewardSettled) {
+        setShownSettled(rewardSettled);
+        setJustSettled(rewardSettled);
+    }
     const readyToClaim = task.claimable;
     const disabled = pending || rewardSettled;
     const canOpen =
@@ -531,7 +548,14 @@ function TutorialChecklistTaskRow({
                     rewardSettled ? 'completed' : 'pending'
                 }
             >
-                {rewardSettled ? <Check className="size-4" /> : null}
+                {rewardSettled ? (
+                    <Check
+                        className={cx(
+                            'size-4',
+                            justSettled && gameStampClassName,
+                        )}
+                    />
+                ) : null}
             </span>
             <Stack spacing={1} className="min-w-0">
                 <Typography
@@ -561,7 +585,14 @@ function TutorialChecklistTaskRow({
                     color="success"
                     disabled={disabled || task.status === 'blocked'}
                     loading={pending}
-                    onClick={() => onClaim(task)}
+                    onClick={(event) => {
+                        const rect =
+                            event.currentTarget.getBoundingClientRect();
+                        onClaim(task, {
+                            x: rect.left + rect.width / 2,
+                            y: rect.top + rect.height / 2,
+                        });
+                    }}
                     size="sm"
                     variant="solid"
                 >
@@ -610,7 +641,10 @@ function TutorialChecklistContent({
     >({});
     const { track } = useGameAnalytics();
 
-    async function handleTaskAction(task: TutorialChecklistTask) {
+    async function handleTaskAction(
+        task: TutorialChecklistTask,
+        origin?: ClaimOrigin,
+    ) {
         track('game_tutorial_checklist_task_clicked', {
             ...checklistProgressProperties(checklistQuery.data),
             ...checklistTaskProperties(task),
@@ -618,6 +652,13 @@ function TutorialChecklistContent({
 
         if (task.claimable) {
             const nextState = await claimTask.mutateAsync(task.key);
+            // The reward flies from the claim button into the balance.
+            if (origin && task.rewardSunflowers > 0) {
+                animateSunflowerPointToHud({
+                    amount: task.rewardSunflowers,
+                    from: origin,
+                });
+            }
             const claimedTask = findChecklistTask(nextState, task.key) ?? task;
             track('game_tutorial_checklist_task_claimed', {
                 ...checklistProgressProperties(nextState),
@@ -943,6 +984,13 @@ export function TutorialChecklistHud({
     const { failed: fieldVisitFailed, open: openFieldVisit } =
         useTutorialFieldVisit(handleFieldVisit);
     const claimableCount = data?.totals.claimableCount ?? 0;
+    // A reward that becomes ready makes the task list wiggle once, instead
+    // of a ring that pings for as long as the reward waits.
+    const claimWiggle = useGameMotionReplay<HTMLImageElement>(
+        claimableCount,
+        'wiggle',
+        { when: 'increase' },
+    );
     const {
         allTasksFinished,
         dismissalReady,
@@ -1036,7 +1084,6 @@ export function TutorialChecklistHud({
                         badge={
                             claimableCount > 0 ? (
                                 <span data-tutorial-checklist-claim-dot="true">
-                                    <span className="absolute inset-0 -z-10 rounded-full bg-[#d93224] animate-ping motion-reduce:hidden" />
                                     {claimableCount > 99
                                         ? '99+'
                                         : claimableCount}
@@ -1071,8 +1118,13 @@ export function TutorialChecklistHud({
                                 <Image
                                     alt=""
                                     aria-hidden="true"
+                                    className={cx(
+                                        gameHoverWiggleClassName,
+                                        claimWiggle.className,
+                                    )}
                                     data-tutorial-checklist-trigger-icon="true"
                                     draggable={false}
+                                    ref={claimWiggle.ref}
                                     height={44}
                                     loading="eager"
                                     src={tutorialTaskListIconSrc}

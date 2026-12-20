@@ -138,6 +138,7 @@ import {
     createStaticPacketPreviewConfig,
     StaticPacketPreviewContext,
 } from './scene/webgpu/staticPacketPreviewContext';
+import { GamePresence } from './shared-ui/game-motion';
 import type { Block } from './types/Block';
 import type { Stack } from './types/Stack';
 import {
@@ -825,9 +826,15 @@ const GameSceneContent = memo(function GameSceneContent({
             }
             className={cx(
                 styles.interactionSurface,
+                // The Garden fades in as its loader fades out; previews and
+                // embeds, which have no loader to hand over from, fade in
+                // slowly. Neither moves under reduced motion.
                 coordinateInitialReveal
-                    ? !initialSceneReady && 'opacity-0'
-                    : 'animate-in duration-1000 fade-in',
+                    ? cx(
+                          'transition-opacity duration-300 ease-out motion-reduce:transition-none',
+                          !initialSceneReady && 'opacity-0',
+                      )
+                    : 'motion-safe:animate-in motion-safe:duration-1000 motion-safe:fade-in',
                 className,
             )}
             {...rest}
@@ -1321,6 +1328,7 @@ const GameSceneContent = memo(function GameSceneContent({
                 <GameHudDynamic
                     debugHud={showDebugHud}
                     noWeather={noWeather}
+                    revealed={initialSceneReady}
                     suppressOpeningHud={
                         suppressOpeningHud || !initialSceneReady
                     }
@@ -1349,11 +1357,15 @@ const GameSceneContent = memo(function GameSceneContent({
                         </ProfileFaunaFrameContext.Provider>
                     </StaticPacketPreviewContext.Provider>
                 </GardenInitialRevealContext.Provider>
-                {!loadingContext && !initialSceneReady && (
+                <GamePresence
+                    appear={false}
+                    motion="fade"
+                    visible={!loadingContext && !initialSceneReady}
+                >
                     <GardenLoadingIndicator
                         progressStage={initialReveal ?? undefined}
                     />
-                )}
+                </GamePresence>
             </SceneBlockDataProvider>
         </GardenStartupShaderPrewarmContext.Provider>
     );

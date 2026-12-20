@@ -3,6 +3,7 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import type { HTMLAttributes, ReactElement, ReactNode } from 'react';
 import { useCallback, useState } from 'react';
+import { popupMotionClassName } from '../lib/popupMotion';
 import type {
     UiAlign,
     UiCollisionPadding,
@@ -183,7 +184,8 @@ export function Popper({
                 >
                     <PopoverPrimitive.Popup
                         className={cx(
-                            'z-50 w-72 rounded-lg border bg-popover text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[starting-style]:animate-in data-[starting-style]:fade-in-0 data-[starting-style]:zoom-in-95 data-[ending-style]:animate-out data-[ending-style]:fade-out-0 data-[ending-style]:zoom-out-95 motion-reduce:animate-none motion-reduce:transition-none',
+                            'z-50 w-72 rounded-lg border bg-popover text-popover-foreground shadow-md outline-hidden',
+                            popupMotionClassName,
                             className,
                         )}
                         finalFocus={getFocusBehavior(onCloseAutoFocus)}

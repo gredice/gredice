@@ -1,29 +1,38 @@
 import { cx } from '@gredice/ui/utils';
-import { animated, type SpringValue, to } from '@react-spring/web';
 import type React from 'react';
 import { createPortal } from 'react-dom';
+import {
+    AnimateFlyToFlight,
+    type AnimateFlyToFlightOptions,
+} from './AnimateFlyToFlight';
+import type { FlyToFlight } from './useAnimateFlyTo';
 
 export type AnimateFlyToItemProps = {
     children: React.ReactNode;
     className?: string;
     style?: React.CSSProperties;
     ref?: React.Ref<HTMLDivElement>;
-    animations?: Array<number>;
-    springs?: Array<{
-        x: SpringValue<number>;
-        y: SpringValue<number>;
-        scale: SpringValue<number>;
-        opacity: SpringValue<number>;
-    }>;
+    flights?: FlyToFlight[];
+    flightOptions?: AnimateFlyToFlightOptions;
+    onLanded?: (id: number) => void;
 };
+
+const defaultFlightOptions: AnimateFlyToFlightOptions = {
+    duration: 800,
+    bounceScale: 1.3,
+    shrinkScale: 0.3,
+};
+
+function ignoreLanding() {}
 
 export const AnimateFlyToItem: React.FC<AnimateFlyToItemProps> = ({
     children,
     className,
     style,
     ref,
-    animations = [],
-    springs = [],
+    flights = [],
+    flightOptions = defaultFlightOptions,
+    onLanded = ignoreLanding,
     ...props
 }) => {
     return (
@@ -38,38 +47,23 @@ export const AnimateFlyToItem: React.FC<AnimateFlyToItemProps> = ({
                 {children}
             </div>
 
-            {/* Render animated elements in portal to document.body */}
-            {typeof document !== 'undefined' &&
-                createPortal(
-                    animations.map((animationId, index) => {
-                        const spring = springs[index];
-                        if (!spring) return null;
-
-                        return (
-                            <animated.div
-                                key={animationId}
-                                className={cx(
-                                    'absolute left-0 top-0 inline-block pointer-events-none',
-                                    className,
-                                )}
-                                style={{
-                                    willChange: 'transform, opacity',
-                                    transform: to(
-                                        [spring.x, spring.y, spring.scale],
-                                        (x, y, scale) =>
-                                            `translate(${x ?? 0}px, ${y ?? 0}px) scale(${scale ?? 1})`,
-                                    ),
-                                    opacity: spring.opacity ?? 1,
-                                    zIndex: 1000,
-                                    ...style,
-                                }}
-                            >
-                                {children}
-                            </animated.div>
-                        );
-                    }),
-                    document.body,
-                )}
+            {/* Copies in flight, above everything in document.body */}
+            {typeof document !== 'undefined' && flights.length > 0
+                ? createPortal(
+                      flights.map((flight) => (
+                          <AnimateFlyToFlight
+                              className={className}
+                              flight={flight}
+                              key={flight.id}
+                              onLanded={onLanded}
+                              options={flightOptions}
+                          >
+                              {children}
+                          </AnimateFlyToFlight>
+                      )),
+                      document.body,
+                  )
+                : null}
         </>
     );
 };

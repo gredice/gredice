@@ -29,6 +29,7 @@ import {
 } from '../hooks/useWhatsNewEntries';
 import { KnownPages } from '../knownPages';
 import { GameModal } from '../shared-ui/game-modal';
+import { GamePresence } from '../shared-ui/game-motion';
 import {
     GameMedallion,
     GameMedallionButton,
@@ -336,77 +337,80 @@ export function WhatsNewWidget({
         markNewestEntrySeen();
     }, [markNewestEntrySeen, modalOpen]);
 
-    if (!widgetEnabled || !latestEntry || (!hasUnreadEntries && !modalOpen)) {
+    if (!widgetEnabled || !latestEntry) {
         return null;
     }
 
     return (
         <>
-            {hasUnreadEntries ? (
-                <div className="pointer-events-none absolute bottom-[calc(var(--game-safe-area-bottom,0px)+4.75rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] z-20 md:bottom-[calc(var(--game-safe-area-bottom,0px)+4rem)]">
-                    <div
-                        className={cx(
-                            gameCardClassName,
-                            'pointer-events-auto relative w-[min(21rem,calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1rem))] overflow-hidden',
-                        )}
+            {/* The card rises in and fades away when it is read or hidden. */}
+            <GamePresence
+                className="pointer-events-none absolute bottom-[calc(var(--game-safe-area-bottom,0px)+4.75rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] z-20 md:bottom-[calc(var(--game-safe-area-bottom,0px)+4rem)]"
+                motion="riseIn"
+                visible={hasUnreadEntries}
+            >
+                <div
+                    className={cx(
+                        gameCardClassName,
+                        'pointer-events-auto relative w-[min(21rem,calc(100vw-var(--game-safe-area-left,0px)-var(--game-safe-area-right,0px)-1rem))] overflow-hidden',
+                    )}
+                >
+                    <button
+                        className="grid w-full grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 px-2.5 py-2 pr-11 text-left transition-colors duration-150 hover:bg-tertiary/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        onClick={() => {
+                            setExpandedEntryId(latestEntry.id);
+                            setModalOpen(true);
+                            markNewestEntrySeen();
+                            track('game_whats_new_widget_opened', {
+                                entryId: latestEntry.id,
+                                source: 'hud_widget',
+                            });
+                        }}
+                        type="button"
                     >
-                        <button
-                            className="grid w-full grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 px-2.5 py-2 pr-11 text-left transition-colors hover:bg-tertiary/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                            onClick={() => {
-                                setExpandedEntryId(latestEntry.id);
-                                setModalOpen(true);
-                                markNewestEntrySeen();
-                                track('game_whats_new_widget_opened', {
-                                    entryId: latestEntry.id,
-                                    source: 'hud_widget',
-                                });
-                            }}
-                            type="button"
-                        >
-                            {latestEntry.metaImageUrl ? (
-                                <ChangelogCoverImage
-                                    className="h-14 w-14"
-                                    pointOfInterestX={latestEntry.metaImagePoiX}
-                                    pointOfInterestY={latestEntry.metaImagePoiY}
-                                    src={latestEntry.metaImageUrl}
-                                />
-                            ) : (
-                                <GameMedallion
-                                    className="justify-self-center"
-                                    size="lg"
-                                    tone="sunflower"
-                                >
-                                    <GameIdeaIcon />
-                                </GameMedallion>
-                            )}
-                            <Stack className="min-w-0 items-start" spacing={1}>
-                                <span className={gameTagClassName}>
-                                    Što je novo
-                                </span>
-                                <Typography
-                                    className="line-clamp-2 font-extrabold"
-                                    level="body2"
-                                >
-                                    {latestEntry.title}
-                                </Typography>
-                            </Stack>
-                        </button>
-                        <span className="absolute right-2 top-2 flex">
-                            <GameMedallionButton
-                                icon={
-                                    <Close
-                                        aria-hidden
-                                        className="size-3.5 stroke-[3]"
-                                    />
-                                }
-                                label="Sakrij novost"
-                                onClick={markNewestEntrySeen}
-                                size="xs"
+                        {latestEntry.metaImageUrl ? (
+                            <ChangelogCoverImage
+                                className="h-14 w-14"
+                                pointOfInterestX={latestEntry.metaImagePoiX}
+                                pointOfInterestY={latestEntry.metaImagePoiY}
+                                src={latestEntry.metaImageUrl}
                             />
-                        </span>
-                    </div>
+                        ) : (
+                            <GameMedallion
+                                className="justify-self-center"
+                                size="lg"
+                                tone="sunflower"
+                            >
+                                <GameIdeaIcon />
+                            </GameMedallion>
+                        )}
+                        <Stack className="min-w-0 items-start" spacing={1}>
+                            <span className={gameTagClassName}>
+                                Što je novo
+                            </span>
+                            <Typography
+                                className="line-clamp-2 font-extrabold"
+                                level="body2"
+                            >
+                                {latestEntry.title}
+                            </Typography>
+                        </Stack>
+                    </button>
+                    <span className="absolute right-2 top-2 flex">
+                        <GameMedallionButton
+                            icon={
+                                <Close
+                                    aria-hidden
+                                    className="size-3.5 stroke-[3]"
+                                />
+                            }
+                            label="Sakrij novost"
+                            onClick={markNewestEntrySeen}
+                            size="xs"
+                        />
+                    </span>
                 </div>
-            ) : null}
+            </GamePresence>
             <GameModal
                 className="max-w-2xl overflow-hidden p-0"
                 onOpenChange={setModalOpen}

@@ -1,0 +1,36 @@
+/*
+ * The HUD's first appearance (GAME_UI.md "Motion"). Its pieces mount while
+ * the garden is still hidden behind the loader, so every entrance in a
+ * region waits at its first frame until the garden shows
+ * (`data-hud-revealed`), then the pieces pop in one after another. Once
+ * that is over a piece that joins a row later pops in at once.
+ */
+.region.region[data-hud-revealed="false"],
+.region.region[data-hud-revealed="false"] *,
+.region.region[data-hud-revealed="false"] *::before,
+.region.region[data-hud-revealed="false"] *::after {
+    animation-play-state: paused;
+}
+
+.region[data-hud-settled="true"] {
+    --motion-stagger: 0ms;
+}
+
+/*
+ * A piece that makes way on phones while a raised bed is open: it fades,
+ * then leaves the layout. The list covers what `HudListItemPresence` eases
+ * as well, since some of these pieces are one.
+ */
+.makesWay {
+    transition:
+        opacity 150ms ease-out,
+        display 150ms allow-discrete,
+        grid-template-rows 300ms ease-out,
+        margin 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .makesWay {
+        transition: none;
+    }
+}

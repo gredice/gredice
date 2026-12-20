@@ -5,12 +5,21 @@ import { Popper } from '@gredice/ui/Popper';
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useClaimDailyReward } from '../hooks/useClaimDailyReward';
 import { useCurrentAccount } from '../hooks/useCurrentAccount';
 import { useDailyReward } from '../hooks/useDailyReward';
 import { useShoppingCart } from '../hooks/useShoppingCart';
+import { useFlyToLandings } from '../indicators/AnimateFlyTo/flyToLanding';
+import { animateSunflowerPointToHud } from '../indicators/SunflowerTransfer/useSunflowerTransferAnimation';
 import { KnownPages } from '../knownPages';
+import {
+    GameBump,
+    GameCount,
+    gameHoverWiggleClassName,
+    gamePopClassName,
+    gameRiseInClassName,
+} from '../shared-ui/game-motion';
 import {
     GameCandyButton,
     GameMedallion,
@@ -53,6 +62,22 @@ function DailyRewardInfo({ canOfferClaim }: { canOfferClaim: boolean }) {
     const claimDailyReward = useClaimDailyReward();
     if (!data) return null;
     const currentDay = data.current.day >= 7 ? '7+' : data.current.day;
+    const rewardAmount = data.current.amount;
+
+    function handleClaim(event: MouseEvent<HTMLButtonElement>) {
+        // The reward flies from the pressed button into the balance.
+        const rect = event.currentTarget.getBoundingClientRect();
+        const from = {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+        };
+        claimDailyReward.mutate(undefined, {
+            onSuccess: () => {
+                animateSunflowerPointToHud({ amount: rewardAmount, from });
+            },
+        });
+    }
+
     return (
         <div className="mx-3 flex flex-col gap-2 rounded-2xl bg-tertiary/20 p-3">
             <span className="text-sm font-extrabold">Dnevna aktivnost</span>
@@ -70,7 +95,7 @@ function DailyRewardInfo({ canOfferClaim }: { canOfferClaim: boolean }) {
                 <GameCandyButton
                     tone="grass"
                     disabled={claimDailyReward.isPending}
-                    onClick={() => claimDailyReward.mutate()}
+                    onClick={handleClaim}
                 >
                     {claimDailyReward.isPending
                         ? 'Preuzimam…'
@@ -83,7 +108,10 @@ function DailyRewardInfo({ canOfferClaim }: { canOfferClaim: boolean }) {
                 </p>
             )}
             {claimDailyReward.isSuccess && !data.canClaim && (
-                <p className="text-sm font-bold" role="status">
+                <p
+                    className={cx('text-sm font-bold', gameRiseInClassName)}
+                    role="status"
+                >
                     Dnevna nagrada je preuzeta.
                 </p>
             )}
@@ -185,9 +213,10 @@ function SunflowersCard({
                 </span>
                 {typeof balance === 'number' && (
                     <SunflowerAmountChip className="mr-auto md:hidden">
-                        <span data-sunflowers-card-balance>
-                            {formatSunflowers(balance)}
-                        </span>
+                        <GameCount
+                            data-sunflowers-card-balance
+                            value={formatSunflowers(balance)}
+                        />
                     </SunflowerAmountChip>
                 )}
                 <Popper
@@ -261,6 +290,9 @@ function SunflowersAmount({
             ? formatSunflowersCompact(displayedSunflowerCount)
             : amount;
     const isShortened = compactAmount !== amount;
+    // Sunflowers that fly in (rewards, the payment switch) land on the
+    // medallion: it swells once when they arrive.
+    const landings = useFlyToLandings('sunflowers');
 
     return (
         <Popper
@@ -278,12 +310,19 @@ function SunflowersAmount({
                     data-sunflowers-hud-target
                     className={styles.chip}
                 >
-                    <GameMedallion
-                        tone="sunflower"
-                        className={styles.medallion}
-                    >
-                        <GameSunflowerIcon className={styles.medallionArt} />
-                    </GameMedallion>
+                    <GameBump detail="bump" trigger={landings}>
+                        <GameMedallion
+                            tone="sunflower"
+                            className={styles.medallion}
+                        >
+                            <GameSunflowerIcon
+                                className={cx(
+                                    styles.medallionArt,
+                                    gameHoverWiggleClassName,
+                                )}
+                            />
+                        </GameMedallion>
+                    </GameBump>
                     <span className="sr-only">Suncokret</span>{' '}
                     <span className={styles.amount}>
                         {isLoading ? (
@@ -310,16 +349,19 @@ function SunflowersAmount({
                                 >
                                     {compactAmount}
                                 </span>
-                                <span className="max-md:sr-only">{amount}</span>
+                                <span className="max-md:sr-only">
+                                    <GameCount value={amount} />
+                                </span>
                             </>
                         ) : (
-                            amount
+                            <GameCount value={amount} />
                         )}
                     </span>
                     {dailyRewardAmount !== null && (
                         <span
                             className={cx(
                                 gameChipClassName,
+                                gamePopClassName,
                                 'absolute bottom-[-0.625rem] left-1 whitespace-nowrap px-1.5 text-xs leading-4',
                             )}
                         >

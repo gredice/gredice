@@ -45,7 +45,7 @@ export function PinchGesture({ spread }: PinchGestureProps) {
                     <div
                         className={cx(
                             styles.fingertipRing,
-                            'absolute size-full motion-safe:animate-ping',
+                            'absolute size-full',
                         )}
                     />
                     <div className={cx(styles.fingertip, 'size-3')} />

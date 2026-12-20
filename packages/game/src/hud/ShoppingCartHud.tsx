@@ -6,9 +6,15 @@ import { useEffect, useState } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useShoppingCart } from '../hooks/useShoppingCart';
 import { useShoppingCartTransientHub } from '../hooks/useShoppingCartTransientHub';
+import { useFlyToLandings } from '../indicators/AnimateFlyTo/flyToLanding';
 import { useIsLocalHudPreview } from '../localPreview';
 import type { DeliveryStepSummary } from '../shared-ui/delivery/DeliveryStep';
 import { GameModal } from '../shared-ui/game-modal';
+import {
+    gameHoverHopClassName,
+    gamePopClassName,
+    useGameMotionReplay,
+} from '../shared-ui/game-motion';
 import { GameMedallionButton } from '../shared-ui/game-pieces/GamePieces';
 import { useShoppingCartOpenParam } from '../useUrlState';
 import { HudListItemPresence } from './components/HudListItemPresence';
@@ -42,6 +48,9 @@ export function ShoppingCartHud({
     const [deliverySummary, setDeliverySummary] =
         useState<DeliveryStepSummary | null>(null);
     const showTransientHub = useShoppingCartTransientHub(enabled && isOpen);
+    // The basket hops when something flown from a bed lands in it.
+    const landings = useFlyToLandings('shopping-cart');
+    const basketHop = useGameMotionReplay<HTMLImageElement>(landings, 'hop');
 
     useEffect(() => {
         if (enabled && isOpen && !isLocalHudPreview) {
@@ -89,9 +98,15 @@ export function ShoppingCartHud({
                 className={cx(railStyles.panel, 'md:max-w-2xl')}
                 headerIcon={
                     checkoutStep === 'delivery' ? (
-                        <Truck className="size-7 shrink-0" />
+                        <Truck
+                            className={cx('size-7 shrink-0', gamePopClassName)}
+                            key="delivery"
+                        />
                     ) : checkoutStep === 'harvest' ? (
-                        <Calendar className="size-7 shrink-0" />
+                        <Calendar
+                            className={cx('size-7 shrink-0', gamePopClassName)}
+                            key="harvest"
+                        />
                     ) : (
                         <Image
                             alt=""
@@ -122,10 +137,15 @@ export function ShoppingCartHud({
                             <Image
                                 alt=""
                                 aria-hidden="true"
+                                className={cx(
+                                    gameHoverHopClassName,
+                                    basketHop.className,
+                                )}
                                 data-shopping-basket-trigger-icon="true"
                                 draggable={false}
                                 height={45}
                                 loading="eager"
+                                ref={basketHop.ref}
                                 src={shoppingBasketIconSrc}
                                 unoptimized
                                 width={48}

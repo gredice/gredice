@@ -5,6 +5,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { UserAvatar } from '@gredice/ui/UserAvatar';
 import { useCurrentAccountUsers } from '../../hooks/useCurrentAccountUsers';
 import { GameModal } from '../../shared-ui/game-modal';
+import { gameRiseEachClassName } from '../../shared-ui/game-motion';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import { GameSettingsRow } from '../../shared-ui/game-pieces/GameSettingsRow';
@@ -71,7 +72,9 @@ export function AccountUsersCard() {
             {accountUsers.isSuccess && (accountUsers.data?.length ?? 0) > 0 && (
                 <>
                     <div className={gameSettingsRuleClassName} />
-                    <div className="flex flex-col gap-2">
+                    <div
+                        className={`flex flex-col gap-2 ${gameRiseEachClassName}`}
+                    >
                         {accountUsers.data?.map((user) => (
                             <GameSettingsRow
                                 key={user.id}

@@ -89,7 +89,7 @@ export function GardenOperationsDayGroup({
                 <ExpandDown
                     aria-hidden="true"
                     className={cx(
-                        'mt-1 size-4 shrink-0 text-muted-foreground transition-transform',
+                        'mt-1 size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
                         isExpanded && 'rotate-180',
                     )}
                 />

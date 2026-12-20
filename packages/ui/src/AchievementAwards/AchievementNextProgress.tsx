@@ -51,8 +51,9 @@ export function AchievementNextProgress({
                         aria-valuetext={label}
                         className="h-1.5 overflow-hidden rounded-full bg-muted"
                     >
+                        {/* It fills from empty when the details open. */}
                         <div
-                            className="h-full rounded-full bg-primary"
+                            className="h-full origin-left rounded-full bg-primary transition-[scale] duration-[420ms] ease-out starting:[scale:0_1] motion-reduce:transition-none"
                             style={{ width: `${(value / threshold) * 100}%` }}
                         />
                     </div>

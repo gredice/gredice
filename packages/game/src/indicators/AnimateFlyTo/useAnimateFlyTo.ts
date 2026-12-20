@@ -1,5 +1,6 @@
-import { config, useSprings } from '@react-spring/web';
 import { useCallback, useRef, useState } from 'react';
+import { readReducedMotion } from '../../hooks/usePrefersReducedMotion';
+import { type FlyToTarget, reportFlyToLanding } from './flyToLanding';
 
 export type AnimationOptions = {
     duration?: number;
@@ -7,73 +8,78 @@ export type AnimationOptions = {
     shrinkScale?: number;
 };
 
+export type FlyToPoint = { x: number; y: number };
+
+export type FlyToFlight = {
+    id: number;
+    /** The flying copy's box when it took off, in viewport pixels. */
+    from: { x: number; y: number; width: number; height: number };
+    getTarget: () => FlyToPoint;
+};
+
+let nextFlightId = 0;
+
+/**
+ * Flies a copy of the wrapped element into a HUD target and reports the
+ * landing, so the target can react. `getTarget` returns the target's
+ * centre in viewport pixels; it is read when the flight starts and again
+ * when it leaves its lift, so a target that is still arriving is met.
+ * Under reduced motion nothing flies and the landing is reported at once.
+ */
 export function useAnimateFlyTo(
-    targetX: number,
-    targetY: number,
+    target: FlyToTarget,
+    getTarget: () => FlyToPoint,
     options: AnimationOptions = {},
 ) {
     const { duration = 800, bounceScale = 1.3, shrinkScale = 0.3 } = options;
-
-    const [animations, setAnimations] = useState<number[]>([]);
+    const [flights, setFlights] = useState<FlyToFlight[]>([]);
     const elementRef = useRef<HTMLDivElement | null>(null);
 
-    const [springs, api] = useSprings(animations.length, () => {
-        if (!elementRef.current) {
-            console.warn('Element reference is not set for animation');
-            return {
-                from: { x: 0, y: 0, scale: 1, opacity: 1 },
-                to: { x: 0, y: 0, scale: 1, opacity: 0 },
-            };
+    const run = useCallback(() => {
+        const element = elementRef.current;
+        if (!element || readReducedMotion()) {
+            reportFlyToLanding(target);
+            return;
         }
 
-        const rect = elementRef.current.getBoundingClientRect();
-
-        return {
+        const rect = element.getBoundingClientRect();
+        nextFlightId += 1;
+        const flight: FlyToFlight = {
+            id: nextFlightId,
             from: {
                 x: rect.left,
                 y: rect.top,
-                scale: 1,
-                opacity: 1,
+                width: rect.width,
+                height: rect.height,
             },
-            to: async (next) => {
-                await next({
-                    x: rect.left,
-                    y: rect.top - 10,
-                    scale: bounceScale,
-                    config: { ...config.wobbly, duration: duration * 0.2 },
-                });
-                await next({
-                    x: targetX,
-                    y: targetY,
-                    scale: 1,
-                    config: { ...config.gentle, duration: duration * 0.7 },
-                });
-                await next({
-                    scale: shrinkScale,
-                    opacity: 0,
-                    config: { ...config.slow, duration: duration * 0.1 },
-                });
-            },
+            getTarget,
         };
-    });
-
-    const run = useCallback(async () => {
-        setAnimations((prev) => [...prev, Date.now()]);
-    }, []);
+        setFlights((current) => [...current, flight]);
+    }, [getTarget, target]);
 
     const reset = useCallback(() => {
-        api.stop();
-        setAnimations([]);
-    }, [api]);
+        setFlights([]);
+    }, []);
+
+    const handleLanded = useCallback(
+        (id: number) => {
+            setFlights((current) =>
+                current.filter((flight) => flight.id !== id),
+            );
+            reportFlyToLanding(target);
+        },
+        [target],
+    );
 
     return {
         run,
         reset,
-        isAnimating: animations.length > 0,
+        isAnimating: flights.length > 0,
         props: {
             ref: elementRef,
-            animations,
-            springs,
+            flights,
+            onLanded: handleLanded,
+            flightOptions: { duration, bounceScale, shrinkScale },
         },
     };
 }

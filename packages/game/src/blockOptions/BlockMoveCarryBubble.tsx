@@ -7,6 +7,7 @@ import { type Camera, type Object3D, Vector3 } from 'three';
 import { useBlockData } from '../hooks/useBlockData';
 import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useSceneRenderRequest } from '../scene/SceneTime';
+import { gamePopCardClassName } from '../shared-ui/game-motion';
 import { useGameState } from '../useGameState';
 import { getBlockMoveCarryMessage } from './BlockMoveCarryAnnouncer';
 import {
@@ -164,7 +165,7 @@ export function BlockMoveCarryBubble() {
                     and the clamped position above never see it. */}
                 <div
                     className={cx(
-                        'flex items-center gap-2 rounded-2xl border-2 border-b-4 border-tertiary bg-background py-1 pr-3 pl-1 text-left text-sm font-bold leading-snug text-foreground shadow-[0_6px_16px_rgb(15_23_42/0.18)] animate-in fade-in-0 duration-200',
+                        'flex items-center gap-2 rounded-2xl border-2 border-b-4 border-tertiary bg-background py-1 pr-3 pl-1 text-left text-sm font-bold leading-snug text-foreground shadow-[0_6px_16px_rgb(15_23_42/0.18)]',
                         blockOptionsBubblePopClassName,
                     )}
                 >
@@ -173,8 +174,15 @@ export function BlockMoveCarryBubble() {
                 </div>
                 {/* Its side corners sit in the card's 4 px bottom rim, 1.8 px
                     above the card's edge, where each 3 px edge's end meets
-                    the rim's inner edge, so the rim turns into the tail. */}
-                <span className="absolute top-full left-[calc(50%+var(--block-move-carry-tail,0px))] size-3 -translate-x-1/2 -translate-y-[65%] rotate-45 border-r-[3px] border-b-[3px] border-tertiary bg-background bg-clip-padding" />
+                    the rim's inner edge, so the rim turns into the tail.
+                    It pops with the card, from its own middle, so a
+                    full-size tail never points at a half-size card. */}
+                <span
+                    className={cx(
+                        'absolute top-full left-[calc(50%+var(--block-move-carry-tail,0px))] size-3 -translate-x-1/2 -translate-y-[65%] rotate-45 border-r-[3px] border-b-[3px] border-tertiary bg-background bg-clip-padding [--motion-origin:50%_50%]',
+                        gamePopCardClassName,
+                    )}
+                />
             </div>
         </Html>
     );

@@ -1,5 +1,10 @@
 import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import {
+    readReducedMotion,
+    usePrefersReducedMotion,
+} from '../../hooks/usePrefersReducedMotion';
+import { reportFlyToLanding } from '../AnimateFlyTo/flyToLanding';
 
 type Point = {
     x: number;
@@ -15,47 +20,11 @@ type SunflowerTransferOptions = {
 };
 
 const HUD_TARGET_SELECTOR = '[data-sunflowers-hud-target]';
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const activeTransferCleanups = new Set<() => void>();
 
-function getPrefersReducedMotion() {
-    if (
-        typeof window === 'undefined' ||
-        typeof window.matchMedia !== 'function'
-    ) {
-        return false;
-    }
-
-    return window.matchMedia(REDUCED_MOTION_QUERY).matches;
-}
-
-function usePrefersReducedMotion() {
-    const [prefersReducedMotion, setPrefersReducedMotion] = useState(
-        getPrefersReducedMotion,
-    );
-
-    useEffect(() => {
-        if (
-            typeof window === 'undefined' ||
-            typeof window.matchMedia !== 'function'
-        ) {
-            return;
-        }
-
-        const mediaQueryList = window.matchMedia(REDUCED_MOTION_QUERY);
-        const handleChange = () => {
-            setPrefersReducedMotion(mediaQueryList.matches);
-        };
-
-        setPrefersReducedMotion(mediaQueryList.matches);
-        mediaQueryList.addEventListener('change', handleChange);
-
-        return () => {
-            mediaQueryList.removeEventListener('change', handleChange);
-        };
-    }, []);
-
-    return prefersReducedMotion;
+/** The chip reacts when sunflowers land in it (`useFlyToLandings`). */
+function reportHudLanding() {
+    reportFlyToLanding('sunflowers');
 }
 
 function clearActiveTransfers() {
@@ -70,6 +39,17 @@ function getElementCenter(element: HTMLElement): Point {
         x: rect.left + rect.width / 2,
         y: rect.top + rect.height / 2,
     };
+}
+
+/**
+ * The sunflower chip, when it is on screen. A chip that is mounted but
+ * hidden measures as an empty box at 0, 0, which is no place to fly to.
+ */
+function findHudTarget() {
+    const element = document.querySelector<HTMLElement>(HUD_TARGET_SELECTOR);
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 ? element : null;
 }
 
 function getFallbackHudTarget(): Point {
@@ -221,10 +201,12 @@ function animateParticle({
 function startSunflowerTransfer({
     amount,
     from,
+    onLanded,
     to,
 }: {
     amount: number;
     from: Point;
+    onLanded?: () => void;
     to: Point;
 }) {
     clearActiveTransfers();
@@ -274,7 +256,13 @@ function startSunflowerTransfer({
 
     void Promise.allSettled(
         animations.map((animation) => animation.finished),
-    ).then(cleanup);
+    ).then((results) => {
+        const landed = results.every((result) => result.status === 'fulfilled');
+        cleanup();
+        if (landed) {
+            onLanded?.();
+        }
+    });
 }
 
 export function animateSunflowerHudToPoint({
@@ -284,11 +272,11 @@ export function animateSunflowerHudToPoint({
     amount?: number;
     to: Point;
 }) {
-    if (getPrefersReducedMotion() || typeof document === 'undefined') {
+    if (readReducedMotion() || typeof document === 'undefined') {
         return;
     }
 
-    const hudElement = document.querySelector<HTMLElement>(HUD_TARGET_SELECTOR);
+    const hudElement = findHudTarget();
     if (!hudElement) {
         return;
     }
@@ -307,15 +295,17 @@ export function animateSunflowerPointToHud({
     amount?: number;
     from: Point;
 }) {
-    if (getPrefersReducedMotion() || typeof document === 'undefined') {
+    if (readReducedMotion() || typeof document === 'undefined') {
+        reportHudLanding();
         return;
     }
 
-    const hudElement = document.querySelector<HTMLElement>(HUD_TARGET_SELECTOR);
+    const hudElement = findHudTarget();
 
     startSunflowerTransfer({
         amount,
         from,
+        onLanded: reportHudLanding,
         to: hudElement ? getElementCenter(hudElement) : getFallbackHudTarget(),
     });
 }
@@ -334,11 +324,13 @@ export function useSunflowerTransferAnimation() {
                 typeof document === 'undefined' ||
                 !paymentElement
             ) {
+                if (direction === 'payment-to-hud') {
+                    reportHudLanding();
+                }
                 return;
             }
 
-            const hudElement =
-                document.querySelector<HTMLElement>(HUD_TARGET_SELECTOR);
+            const hudElement = findHudTarget();
             if (!hudElement) {
                 return;
             }
@@ -351,6 +343,10 @@ export function useSunflowerTransferAnimation() {
             startSunflowerTransfer({
                 amount,
                 from: getElementCenter(sourceElement),
+                onLanded:
+                    direction === 'payment-to-hud'
+                        ? reportHudLanding
+                        : undefined,
                 to: getElementCenter(targetElement),
             });
         },

@@ -24,6 +24,10 @@ import {
     type SelectedRaisedBedGardenNotification,
 } from '../raisedBedNotifications';
 import {
+    gameHoverSpinClassName,
+    gameSwapClassName,
+} from '../shared-ui/game-motion';
+import {
     GameMedallion,
     GameMedallionButton,
     gameCardClassName,
@@ -76,6 +80,7 @@ export function RaisedBedNotificationBubbleContent({
     const gallery = useRaisedBedNotificationGallery(notifications);
     const { notification } = gallery;
     const [failedMediaUrls, setFailedMediaUrls] = useState<string[]>([]);
+    const [firstNotificationId] = useState(notification?.id);
     if (!notification) return null;
 
     const multiple = notifications.length > 1;
@@ -96,6 +101,12 @@ export function RaisedBedNotificationBubbleContent({
     const actionLabel = `Otvori obavijest za gredicu: ${notification.header}`;
     const dismissLabel = `Odbaci obavijest: ${notification.header}`;
     const content = raisedBedNotificationDisplayContent(notification.content);
+    // After a step or a dismissal the next item slides in from the side it
+    // came from; the card itself keeps its place and size.
+    const swapClassName =
+        gallery.stepped || notification.id !== firstNotificationId
+            ? gameSwapClassName
+            : undefined;
     const showContent = content && content !== notification.header.trim();
 
     function handleOpen() {
@@ -160,9 +171,13 @@ export function RaisedBedNotificationBubbleContent({
                     <>
                         {/** biome-ignore lint/performance/noImgElement: Notification media uses runtime URLs from the authenticated API. */}
                         <img
-                            key={mediaUrl}
+                            key={`${notification.id}-${mediaUrl}`}
                             alt={notification.header}
-                            className="size-full object-cover"
+                            className={cx(
+                                'size-full object-cover',
+                                swapClassName,
+                            )}
+                            data-motion-direction={gallery.direction}
                             data-raised-bed-notification-image
                             draggable={false}
                             onError={() =>
@@ -181,12 +196,15 @@ export function RaisedBedNotificationBubbleContent({
                     </>
                 ) : (
                     <span
+                        key={notification.id}
                         className={cx(
                             'block px-3',
+                            swapClassName,
                             multiple
                                 ? 'pt-1.5 pb-0.5'
                                 : 'py-2 [@media(max-height:740px)]:py-1.5',
                         )}
+                        data-motion-direction={gallery.direction}
                     >
                         <span className="flex min-h-7 items-center gap-1.5 pr-5">
                             {artwork}
@@ -216,7 +234,9 @@ export function RaisedBedNotificationBubbleContent({
                 data-raised-bed-notification-dismiss
                 onClick={() => onDismiss(notification)}
             >
-                <BlockOptionsMedallion art="cancel" size="sm" />
+                <span className={cx('grid', gameHoverSpinClassName)}>
+                    <BlockOptionsMedallion art="cancel" size="sm" />
+                </span>
             </button>
             {multiple ? (
                 <div className="relative flex h-6 items-center justify-center">

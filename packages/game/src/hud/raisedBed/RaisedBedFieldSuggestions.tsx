@@ -1,6 +1,12 @@
 import { Typography } from '@gredice/ui/Typography';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+    type CSSProperties,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import {
     type CurrentGarden,
     useCurrentGardenQuery,
@@ -16,6 +22,7 @@ import {
 import { useSnapshotTime } from '../../hooks/useSnapshotTime';
 import { isRaisedBedAbandoned } from '../../raisedBedConstants';
 import { ButtonGreen } from '../../shared-ui/ButtonGreen';
+import { GamePresence } from '../../shared-ui/game-motion';
 import {
     countRaisedBedOccupiedFields,
     findRaisedBedOccupiedField,
@@ -204,10 +211,20 @@ function getSeasonForDate(date: Date | null): QuickSeedType {
     return 'winter';
 }
 
+const quickSowingPresenceStyle: CSSProperties & Record<string, string> = {
+    '--motion-origin': '0 1.5rem',
+};
+
 export function RaisedBedFieldSuggestions({
+    active = true,
     gardenId,
     raisedBedId,
 }: {
+    /**
+     * False while the bed's HUD is leaving: the card is still drawn, but a
+     * pick still waiting for its data must not fill the cart any more.
+     */
+    active?: boolean;
     gardenId: number;
     raisedBedId: number;
 }) {
@@ -228,14 +245,14 @@ export function RaisedBedFieldSuggestions({
     const [busy, setBusy] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const selectedQuery = JSON.stringify(gardenQueryKey);
-    // biome-ignore lint/correctness/useExhaustiveDependencies: switching query, garden or bed cancels its pending selection.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: switching query, garden or bed, or leaving the bed, cancels its pending selection.
     useLayoutEffect(() => {
         setBusy(false);
         setErrorMessage(null);
         return () => {
             activeRequest.current = null;
         };
-    }, [gardenId, raisedBedId, selectedQuery, queryClient]);
+    }, [active, gardenId, raisedBedId, selectedQuery, queryClient]);
     const setCartItem = useSetShoppingCartItem();
     const season = getSeasonForDate(useSnapshotTime());
     const hasRequiredData = Boolean(
@@ -277,8 +294,6 @@ export function RaisedBedFieldSuggestions({
 
     if (!hasRequiredData || !isRaisedBedValid) return null;
 
-    if (isRaisedBedFull) return null;
-
     // Get seasonal option and standard options
     const seasonalOption = quickSeedOptions[season];
     const standardOptions = Object.entries(quickSeedOptions).filter(
@@ -289,6 +304,7 @@ export function RaisedBedFieldSuggestions({
 
     async function handleQuickPick(type: QuickSeedType) {
         if (
+            !active ||
             blockPreviewWrite() ||
             activeRequest.current ||
             currentGarden?.id !== gardenId
@@ -367,66 +383,79 @@ export function RaisedBedFieldSuggestions({
         }
     }
 
+    // When the last field is filled the card shrinks back into the side of
+    // the bed it fills; it grows out again if a field is emptied.
     return (
-        <RaisedBedCard
-            data-quick-sowing-recommendations
-            className="flex w-fit flex-col items-center gap-1 rounded-full px-2 py-2 md:w-auto md:self-stretch md:gap-2 md:rounded-[1.375rem] md:px-2 md:pb-4 md:pt-3"
+        <GamePresence
+            appear={false}
+            motion="popCard"
+            style={quickSowingPresenceStyle}
+            visible={!isRaisedBedFull}
         >
-            <Typography
-                level="body2"
-                className="hidden text-primary md:block dark:text-lime-50"
-                noWrap
+            <RaisedBedCard
+                data-quick-sowing-recommendations
+                className="flex w-fit flex-col items-center gap-1 rounded-full px-2 py-2 md:w-auto md:self-stretch md:gap-2 md:rounded-[1.375rem] md:px-2 md:pb-4 md:pt-3"
             >
-                Brzo sijanje
-            </Typography>
-            <div className="flex flex-col gap-2">
-                {/* Seasonal option */}
-                {seasonalOption && (
-                    <ButtonGreen
-                        variant="plain"
-                        className={quickSowingButtonClassName}
-                        shape="round-on-phones"
-                        startDecorator={
-                            <span className="text-xl">
-                                {seasonalOption.emoji}
+                <Typography
+                    level="body2"
+                    className="hidden text-primary md:block dark:text-lime-50"
+                    noWrap
+                >
+                    Brzo sijanje
+                </Typography>
+                <div className="flex flex-col gap-2">
+                    {/* Seasonal option */}
+                    {seasonalOption && (
+                        <ButtonGreen
+                            variant="plain"
+                            className={quickSowingButtonClassName}
+                            shape="round-on-phones"
+                            startDecorator={
+                                <span className="text-xl">
+                                    {seasonalOption.emoji}
+                                </span>
+                            }
+                            onClick={() => handleQuickPick(season)}
+                            loading={busy || isLoadingShoppingCart}
+                        >
+                            <span className="hidden md:block">
+                                {seasonalOption.label}
                             </span>
-                        }
-                        onClick={() => handleQuickPick(season)}
-                        loading={busy || isLoadingShoppingCart}
-                    >
-                        <span className="hidden md:block">
-                            {seasonalOption.label}
-                        </span>
-                    </ButtonGreen>
-                )}
+                        </ButtonGreen>
+                    )}
 
-                {/* Standard options */}
-                {standardOptions.map(([type, option]) => (
-                    <ButtonGreen
-                        key={type}
-                        variant="plain"
-                        className={quickSowingButtonClassName}
-                        shape="round-on-phones"
-                        startDecorator={
-                            <span className="text-xl">{option.emoji}</span>
-                        }
-                        onClick={() => handleQuickPick(type as QuickSeedType)}
-                        loading={busy || isLoadingShoppingCart}
-                    >
-                        <span className="hidden md:block">{option.label}</span>
-                    </ButtonGreen>
-                ))}
-            </div>
-            {errorMessage && (
-                <Typography level="body3" role="alert">
-                    {errorMessage}
-                </Typography>
-            )}
-            {notice && (
-                <Typography level="body3" role="status">
-                    {notice}
-                </Typography>
-            )}
-        </RaisedBedCard>
+                    {/* Standard options */}
+                    {standardOptions.map(([type, option]) => (
+                        <ButtonGreen
+                            key={type}
+                            variant="plain"
+                            className={quickSowingButtonClassName}
+                            shape="round-on-phones"
+                            startDecorator={
+                                <span className="text-xl">{option.emoji}</span>
+                            }
+                            onClick={() =>
+                                handleQuickPick(type as QuickSeedType)
+                            }
+                            loading={busy || isLoadingShoppingCart}
+                        >
+                            <span className="hidden md:block">
+                                {option.label}
+                            </span>
+                        </ButtonGreen>
+                    ))}
+                </div>
+                {errorMessage && (
+                    <Typography level="body3" role="alert">
+                        {errorMessage}
+                    </Typography>
+                )}
+                {notice && (
+                    <Typography level="body3" role="status">
+                        {notice}
+                    </Typography>
+                )}
+            </RaisedBedCard>
+        </GamePresence>
     );
 }

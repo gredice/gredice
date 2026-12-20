@@ -5,7 +5,10 @@ import type {
     ReactNode,
     Ref,
 } from 'react';
+import { GameBadge } from './GameBadge';
 import styles from './GamePieces.module.css';
+
+export { GameBadge };
 
 /**
  * Colour role of a game piece (GAME_ART.md role table): sunflower yellow,
@@ -106,31 +109,6 @@ export function GameMedallion({
             data-game-medallion=""
             data-tone={tone}
             {...rest}
-        >
-            {children}
-        </span>
-    );
-}
-
-/**
- * A red count badge pinned to the top right of its (relative) parent.
- * Without children it is a plain dot. Decorative: put the count in the
- * name of the control it sits on.
- */
-export function GameBadge({
-    children,
-    className,
-}: {
-    children?: ReactNode;
-    className?: string;
-}) {
-    const dot = children === undefined || children === null;
-    return (
-        <span
-            aria-hidden
-            className={cx(styles.badge, className)}
-            data-dot={dot ? 'true' : undefined}
-            data-game-badge=""
         >
             {children}
         </span>

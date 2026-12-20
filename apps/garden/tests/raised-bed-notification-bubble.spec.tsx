@@ -1,14 +1,26 @@
+import type { Page } from '@playwright/test';
+import { settleMotion } from './motionTestSupport';
 import { RaisedBedCloseupSceneFixture } from './RaisedBedCloseupSceneFixture';
 import { RaisedBedNotificationBubbleFixture } from './RaisedBedNotificationBubbleFixture';
 import { raisedBedCloseupFixtureImageOrigin } from './raisedBedCloseupFixtureData';
 import { routeRaisedBedCloseupRequests } from './raisedBedCloseupTestSupport';
 import { expect, test } from './webglComponentTest';
 
+/**
+ * Each card grows out of its tail when it appears; wait for it to settle
+ * before comparing boxes.
+ */
+async function waitForCardEntrances(page: Page) {
+    await settleMotion(page.locator('body'));
+}
+
 test('renders notification media edge-to-edge and follows its raised-bed anchor', async ({
     mount,
+    page,
 }) => {
     const fixture = await mount(<RaisedBedNotificationBubbleFixture />);
     await expect(fixture).toHaveAttribute('data-render-ready', 'true');
+    await waitForCardEntrances(page);
 
     const bubble = fixture.getByRole('button', {
         name: 'Otvori obavijest za gredicu: Nova fotografija gredice Sjever',
@@ -139,6 +151,7 @@ test('bounds long operation context so the dismiss control stays on screen', asy
     await expect(
         bubble.getByText('Održavajuća rezidba', { exact: true }),
     ).toHaveCSS('text-align', 'left');
+    await waitForCardEntrances(page);
     const bubbleBox = await bubble.boundingBox();
     const dismissBox = await dismissButton.boundingBox();
     expect(bubbleBox).not.toBeNull();
@@ -186,6 +199,7 @@ test('brings the hovered card above its neighbour and clears its bed outline on 
     const second = fixture.locator('[data-notification-id="east"]');
     await expect(first).toBeInViewport();
     await expect(second).toBeInViewport();
+    await waitForCardEntrances(page);
     const box = await first.boundingBox();
     if (!box) throw new Error('Missing first card');
     const overlap = { x: box.x + 90, y: box.y + 55 };
@@ -228,6 +242,7 @@ test('browses without marking items read, then dismisses only the current item',
     const next = card.getByRole('button', { name: 'Sljedeća obavijest' });
     const previous = card.getByRole('button', { name: 'Prethodna obavijest' });
     await expect(marker).toHaveCSS('transition-property', /transform/);
+    await waitForCardEntrances(page);
     const dot = await marker.boundingBox();
     if (!dot) throw new Error('Missing current notification indicator');
     for (const arrow of [previous, next]) {

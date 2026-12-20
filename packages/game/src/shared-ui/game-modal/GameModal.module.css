@@ -1,4 +1,52 @@
 /*
+ * How a game modal arrives (GAME_UI.md "Motion"). The desktop card pops out
+ * of the button that opened it: GameModal sets `--game-modal-origin` to
+ * that point, and without one the card grows from its middle. It passes its
+ * size by a few pixels, settles, and shrinks back to the same point,
+ * quicker, when it closes. Base UI holds `data-starting-style` for the
+ * first frame and `data-ending-style` while it leaves. The phone sheet
+ * keeps its slide from the bottom edge, on the shared curve; while a finger
+ * drags it there is no transition.
+ */
+.surface[data-modal-surface="dialog"] {
+    transform-origin: var(--game-modal-origin, 50% 50%);
+    transition:
+        scale var(--motion-duration-pop, 320ms)
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+        opacity 160ms ease-out;
+}
+
+.surface[data-modal-surface="dialog"][data-starting-style] {
+    scale: 0.8;
+    opacity: 0;
+}
+
+.surface[data-modal-surface="dialog"][data-ending-style] {
+    scale: 0.9;
+    opacity: 0;
+    transition:
+        scale var(--motion-duration-exit, 140ms) var(--motion-ease-in, ease-in),
+        opacity var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in);
+}
+
+.surface[data-modal-surface="sheet"]:not([data-swiping]) {
+    transition-timing-function: var(--motion-ease-out, ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .surface[data-modal-surface="dialog"] {
+        transition: opacity 120ms ease-out;
+    }
+
+    .surface[data-modal-surface="dialog"][data-starting-style],
+    .surface[data-modal-surface="dialog"][data-ending-style] {
+        scale: none;
+        transition: opacity 100ms ease-in;
+    }
+}
+
+/*
  * The corner pieces of a game modal: the close button `@gredice/ui/Modal`
  * adds as the last button of the desktop dialog and, when the modal has a
  * guide, the help medallion GameModal puts before it: a link to a guide
@@ -187,6 +235,11 @@
         top: var(--frameless-top);
         max-height: calc(100dvh - var(--frameless-top) - 0.5rem);
         translate: -50% 0;
+    }
+
+    /* Not centred here, so the press point would be off: grow in place. */
+    .surface.frameless[data-modal-surface="dialog"] {
+        transform-origin: 50% 50%;
     }
 }
 

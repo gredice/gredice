@@ -48,3 +48,35 @@
         animation: shopping-cart-step-fade 120ms ease-out;
     }
 }
+
+/*
+ * The frame around the steps eases from the last step's height to the new
+ * one's. Only where `auto` can be interpolated; elsewhere it snaps as
+ * before. Clipped while it moves, with room for focus rings.
+ */
+@supports (interpolate-size: allow-keywords) {
+    .frameResizing {
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        overflow-clip-margin: 0.5rem;
+        animation: shopping-cart-step-frame-height 220ms
+            var(--motion-ease-out, ease-out);
+    }
+}
+
+@keyframes shopping-cart-step-frame-height {
+    from {
+        height: var(--step-from-height);
+    }
+
+    to {
+        height: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .frameResizing {
+        overflow: visible;
+        animation: none;
+    }
+}

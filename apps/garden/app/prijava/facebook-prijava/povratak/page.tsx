@@ -1,3 +1,4 @@
+import { gameRiseClassName } from '@gredice/game/game-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@gredice/ui/Card';
 import { Row } from '@gredice/ui/Row';
 import { Spinner } from '@gredice/ui/Spinner';
@@ -9,7 +10,7 @@ import { UrlAuthForward } from '../../UrlAuthForward';
 export default function FacebookCallbackPage() {
     return (
         <div className="flex items-center justify-center min-h-screen">
-            <Card className="w-[350px] p-12">
+            <Card className={`w-[350px] p-12 ${gameRiseClassName}`}>
                 <CardHeader>
                     <svg
                         className="mx-auto size-12 text-[#1877F2]  mb-4"

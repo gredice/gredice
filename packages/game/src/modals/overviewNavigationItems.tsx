@@ -13,6 +13,12 @@ import {
     GameTrophyIcon,
 } from '@gredice/ui/GameIcons';
 import type { ReactElement } from 'react';
+import {
+    gameHoverHopClassName,
+    gameHoverSpinClassName,
+    gameHoverSwingClassName,
+    gameHoverWiggleClassName,
+} from '../shared-ui/game-motion';
 
 type OverviewNavItem = {
     nodeId: string;
@@ -27,6 +33,9 @@ type OverviewNavGroup = {
     items: OverviewNavItem[];
 };
 
+// Each section's artwork plays one detail when its row is hovered or
+// focused: the gear turns, the mailbox swings, pieces that receive things
+// hop, the rest wiggle.
 export const overviewNavGroups: OverviewNavGroup[] = [
     {
         label: 'Profil',
@@ -34,7 +43,10 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             {
                 nodeId: 'profile-general',
                 icon: (
-                    <GameSettingsIcon aria-hidden className="size-6 shrink-0" />
+                    <GameSettingsIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverSpinClassName}`}
+                    />
                 ),
                 label: 'Generalno',
                 value: 'generalno',
@@ -42,7 +54,10 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             {
                 nodeId: 'profile-achievements',
                 icon: (
-                    <GameTrophyIcon aria-hidden className="size-6 shrink-0" />
+                    <GameTrophyIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverWiggleClassName}`}
+                    />
                 ),
                 label: 'Postignuća',
                 value: 'postignuca',
@@ -52,7 +67,7 @@ export const overviewNavGroups: OverviewNavGroup[] = [
                 icon: (
                     <GameSunflowerIcon
                         aria-hidden
-                        className="size-6 shrink-0"
+                        className={`size-6 shrink-0 ${gameHoverWiggleClassName}`}
                     />
                 ),
                 label: 'Suncokreti',
@@ -61,7 +76,10 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             {
                 nodeId: 'profile-delivery',
                 icon: (
-                    <GameDeliveryIcon aria-hidden className="size-6 shrink-0" />
+                    <GameDeliveryIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverHopClassName}`}
+                    />
                 ),
                 label: 'Dostava',
                 value: 'dostava',
@@ -69,14 +87,22 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             {
                 nodeId: 'profile-notifications',
                 icon: (
-                    <GameMailboxIcon aria-hidden className="size-6 shrink-0" />
+                    <GameMailboxIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverSwingClassName}`}
+                    />
                 ),
                 label: 'Obavijesti',
                 value: 'obavijesti',
             },
             {
                 nodeId: 'profile-referrals',
-                icon: <GameGiftIcon aria-hidden className="size-6 shrink-0" />,
+                icon: (
+                    <GameGiftIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverHopClassName}`}
+                    />
+                ),
                 label: 'Preporuke',
                 value: 'preporuke',
             },
@@ -88,7 +114,10 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             {
                 nodeId: 'account-garden',
                 icon: (
-                    <GameGardenIcon aria-hidden className="size-6 shrink-0" />
+                    <GameGardenIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverHopClassName}`}
+                    />
                 ),
                 label: 'Vrt',
                 value: 'vrt',
@@ -96,7 +125,10 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             {
                 nodeId: 'account-users',
                 icon: (
-                    <GameProfileIcon aria-hidden className="size-6 shrink-0" />
+                    <GameProfileIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverHopClassName}`}
+                    />
                 ),
                 label: 'Korisnici',
                 value: 'korisnici',
@@ -104,7 +136,10 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             {
                 nodeId: 'account-billing',
                 icon: (
-                    <GameReceiptIcon aria-hidden className="size-6 shrink-0" />
+                    <GameReceiptIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverWiggleClassName}`}
+                    />
                 ),
                 label: 'Računi i plaćanja',
                 value: 'racuni',
@@ -120,7 +155,7 @@ export const overviewNavGroups: OverviewNavGroup[] = [
                 icon: (
                     <GameControllerIcon
                         aria-hidden
-                        className="size-6 shrink-0"
+                        className={`size-6 shrink-0 ${gameHoverWiggleClassName}`}
                     />
                 ),
                 label: 'Igra',
@@ -128,14 +163,22 @@ export const overviewNavGroups: OverviewNavGroup[] = [
             },
             {
                 nodeId: 'profile-security',
-                icon: <GameLockIcon aria-hidden className="size-6 shrink-0" />,
+                icon: (
+                    <GameLockIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverWiggleClassName}`}
+                    />
+                ),
                 label: 'Sigurnost',
                 value: 'sigurnost',
             },
             {
                 nodeId: 'profile-sound',
                 icon: (
-                    <GameSpeakerIcon aria-hidden className="size-6 shrink-0" />
+                    <GameSpeakerIcon
+                        aria-hidden
+                        className={`size-6 shrink-0 ${gameHoverWiggleClassName}`}
+                    />
                 ),
                 label: 'Zvuk',
                 value: 'zvuk',

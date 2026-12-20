@@ -165,7 +165,7 @@ export function AdventDayCell({
     };
 
     const baseClasses = cx(
-        'overflow-hidden relative w-full rounded-xs h-full flex items-center justify-center font-bold text-2xl transition-all duration-200',
+        'overflow-hidden relative w-full rounded-xs h-full flex items-center justify-center font-bold text-2xl transition-[background-color,scale] duration-200',
         'cursor-pointer hover:bg-white/30 motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none',
     );
 

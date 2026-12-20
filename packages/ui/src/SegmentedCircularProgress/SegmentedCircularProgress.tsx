@@ -94,7 +94,8 @@ export const SegmentedCircularProgress: React.FC<
                                 cy={center}
                                 r={radius}
                                 fill="none"
-                                className={`${segment.color} ${segment.pulse ? 'animate-pulse' : ''}`}
+                                // A pulse draws the eye three times, then holds still.
+                                className={`${segment.color} ${segment.pulse ? 'animate-pulse [animation-iteration-count:3] motion-reduce:animate-none' : ''}`}
                                 strokeLinecap="round"
                                 strokeWidth={strokeWidth}
                                 strokeDasharray={valueDashArray}

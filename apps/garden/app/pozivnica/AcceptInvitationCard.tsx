@@ -1,6 +1,7 @@
 'use client';
 
 import { clientAuthenticated } from '@gredice/client';
+import { gameRiseClassName } from '@gredice/game/game-motion';
 import { SignedIn, SignedOut } from '@gredice/ui/auth';
 import { Button } from '@gredice/ui/Button';
 import { Card } from '@gredice/ui/Card';
@@ -62,7 +63,9 @@ export function AcceptInvitationCard() {
     }
 
     return (
-        <Card className="max-w-md mx-auto mt-10 p-6 text-center bg-background">
+        <Card
+            className={`max-w-md mx-auto mt-10 p-6 text-center bg-background ${gameRiseClassName}`}
+        >
             <Stack spacing={8} alignItems="center">
                 <Typography level="h5" semiBold>
                     Pozivnica za pridruživanje

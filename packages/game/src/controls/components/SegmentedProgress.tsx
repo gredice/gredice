@@ -2,6 +2,7 @@ import { Check, Close } from '@gredice/ui/icons';
 import { Progress } from '@gredice/ui/Progress';
 import { cx } from '@gredice/ui/utils';
 import { Fragment, type HTMLAttributes, type ReactNode } from 'react';
+import { gamePopClassName } from '../../shared-ui/game-motion';
 
 export type SegmentedProgressProps = {
     segments: {
@@ -69,15 +70,25 @@ export function SegmentedProgress({
                                     'absolute inset-0 flex items-center justify-center',
                                     (segment.highlighted ||
                                         segment.indeterminate) &&
-                                        'border-green-500 border-2 rounded-full animate-pulse',
+                                        'border-green-500 border-2 rounded-full',
+                                    // Loading pulses while it lasts; the
+                                    // current step only draws the eye three
+                                    // times, then stays still.
+                                    segment.indeterminate
+                                        ? 'animate-pulse motion-reduce:animate-none'
+                                        : segment.highlighted &&
+                                              'motion-safe:animate-[pulse_2s_cubic-bezier(0.4,0,0.6,1)_3]',
                                 )}
                             >
                                 {segment.failed ? (
                                     <Close className="size-3 text-red-500" />
                                 ) : (
+                                    // Pops in when the step completes (it
+                                    // returns from `hidden`).
                                     <Check
                                         className={cx(
                                             'size-3 text-white',
+                                            gamePopClassName,
                                             segment.value < 100 && 'hidden',
                                         )}
                                     />

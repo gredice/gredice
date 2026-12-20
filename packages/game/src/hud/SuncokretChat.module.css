@@ -78,9 +78,22 @@
     position: relative;
     max-width: min(13rem, calc(100vw - 2rem));
     pointer-events: auto;
-    animation: suncokret-greeting-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1)
-        600ms both;
+    /* The game's card pop, out of the tail, once the garden has settled. */
+    animation: suncokret-greeting-pop 340ms ease-out 600ms both;
     transform-origin: 85% 100%;
+}
+
+/*
+ * Dismissed or opened: it shrinks back into its tail. The entrance stays in
+ * the list, so the exit starts from wherever that has got to: a greeting
+ * dismissed before it has shown stays unseen instead of flashing in to leave.
+ */
+.greeting[data-leaving] {
+    animation:
+        suncokret-greeting-pop 340ms ease-out 600ms both,
+        suncokret-greeting-out var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in) forwards;
+    pointer-events: none;
 }
 
 @media (min-width: 80rem) {
@@ -115,7 +128,7 @@
 }
 
 .greeting .greetingBubble:active {
-    transform: translateY(1px);
+    transform: translateY(2px);
 }
 
 .greeting .greetingBubble:focus-visible {
@@ -200,7 +213,11 @@
 }
 
 .greetingDismiss:hover {
-    transform: scale(1.08);
+    transform: translateY(-1px) scale(1.08);
+}
+
+.greetingDismiss:active {
+    transform: translateY(1px);
 }
 
 .greetingDismiss:focus-visible {
@@ -213,16 +230,69 @@
     height: 0.75rem;
 }
 
+/* The game-motion card pop (`gamePopCardClassName`), with its own delay. */
 @keyframes suncokret-greeting-pop {
-    from {
+    0% {
         opacity: 0;
-        transform: translateY(6px) scale(0.86);
+        transform: scale(0.6);
     }
 
-    to {
+    25% {
         opacity: 1;
+    }
+
+    60% {
+        transform: scale(1.04);
+    }
+
+    100% {
         transform: none;
     }
+}
+
+@keyframes suncokret-greeting-out {
+    to {
+        opacity: 0;
+        transform: scale(0.85);
+    }
+}
+
+@keyframes suncokret-fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
+/*
+ * The open chat beside the medallion (wide screens) grows out of the
+ * medallion's side with the game's card pop and shrinks back into it, like
+ * every game card popup (GamePieces `.card[data-side]`). Its popup is a
+ * transparent shell around the card, so the motion is set on the shell.
+ * On phones `SuncokretChatPositioner` pops it from the bottom corner.
+ */
+[data-suncokret-placement="anchored"][data-side]:has(> .chatPanel) {
+    transition:
+        scale var(--motion-duration-pop, 320ms)
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+        opacity var(--motion-duration-exit, 140ms) ease-out;
+}
+
+[data-suncokret-placement="anchored"][data-side][data-starting-style]:has(
+    > .chatPanel
+) {
+    scale: 0.6;
+    opacity: 0;
+}
+
+[data-suncokret-placement="anchored"][data-side][data-ending-style]:has(
+    > .chatPanel
+) {
+    scale: 0.85;
+    opacity: 0;
+    transition:
+        scale var(--motion-duration-exit, 140ms) var(--motion-ease-in, ease-in),
+        opacity var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in);
 }
 
 /*
@@ -258,12 +328,16 @@
 
 .conversation:hover {
     filter: brightness(1.02);
-    transform: translateY(-1px);
+    transform: translateY(-2px);
 }
 
 .conversation:focus-visible {
     outline: 3px solid hsl(var(--primary));
     outline-offset: 2px;
+}
+
+.conversation:active:not(:disabled) {
+    transform: translateY(2px);
 }
 
 .conversation[aria-current="true"] {
@@ -489,12 +563,77 @@
     height: 100%;
     border-radius: 9999px;
     box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4);
-    transition: width 300ms ease-out;
+    transition: width 420ms var(--motion-ease-out, ease-out);
+}
+
+/* The arcs of the usage rings ease to their new length, like the bars. */
+.usageArc {
+    transition:
+        stroke-dasharray 420ms var(--motion-ease-out, ease-out),
+        color 150ms ease-out;
+}
+
+/*
+ * Recommendations under an answer that just arrived pop in one after
+ * another (a restored conversation's are simply there). The legend is the
+ * fieldset's first child.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    [data-suncokret-fresh] .recommendations > [data-suncokret-recommendation] {
+        animation: suncokret-chip-pop 300ms ease-out backwards;
+        animation-delay: calc(
+            var(--chip-index, 0) *
+            var(--motion-stagger, 45ms)
+        );
+    }
+
+    .recommendations > :nth-child(3) {
+        --chip-index: 1;
+    }
+
+    .recommendations > :nth-child(4) {
+        --chip-index: 2;
+    }
+
+    .recommendations > :nth-child(5) {
+        --chip-index: 3;
+    }
+
+    .recommendations > :nth-child(6) {
+        --chip-index: 4;
+    }
+
+    .recommendations > :nth-child(7) {
+        --chip-index: 5;
+    }
+}
+
+/* The game-motion card pop, for a recommendation chip. */
+@keyframes suncokret-chip-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    25% {
+        opacity: 1;
+    }
+
+    60% {
+        transform: scale(1.04);
+    }
+
+    100% {
+        transform: none;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
+    /* Coming back after the button row folds fades too, as leaving does. */
     .hudTrigger {
-        transition: none;
+        transition:
+            opacity 120ms ease-out,
+            visibility 0s linear 0s;
     }
 
     /* Making way for the button row on phones only fades. */
@@ -514,6 +653,24 @@
         animation: none;
     }
 
+    .greeting[data-leaving] {
+        animation: suncokret-fade-out 100ms ease-in forwards;
+    }
+
+    [data-suncokret-placement="anchored"][data-side]:has(> .chatPanel) {
+        transition: opacity 120ms ease-out;
+    }
+
+    [data-suncokret-placement="anchored"][data-side][data-starting-style]:has(
+        > .chatPanel
+    ),
+    [data-suncokret-placement="anchored"][data-side][data-ending-style]:has(
+        > .chatPanel
+    ) {
+        scale: none;
+        transition: opacity 100ms ease-in;
+    }
+
     .greeting .greetingBubble,
     .greetingDismiss,
     .conversation,
@@ -521,10 +678,16 @@
         transition: none;
     }
 
+    .usageArc {
+        transition: color 150ms ease-out;
+    }
+
     .greeting .greetingBubble:hover,
     .greeting .greetingBubble:active,
     .greetingDismiss:hover,
-    .conversation:hover {
+    .greetingDismiss:active,
+    .conversation:hover,
+    .conversation:active:not(:disabled) {
         transform: none;
     }
 }

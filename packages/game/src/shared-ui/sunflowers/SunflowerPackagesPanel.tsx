@@ -23,6 +23,7 @@ import {
     useSunflowerPackages,
 } from '../../hooks/useSunflowerPackages';
 import { formatSunflowers } from '../../utils/sunflowerPricing';
+import { gameRiseInClassName } from '../game-motion';
 import { GameCandyButton, gameCardClassName } from '../game-pieces/GamePieces';
 import { SunflowerPackageCard } from './SunflowerPackageCard';
 
@@ -227,14 +228,25 @@ export function SunflowerPackagesPanel() {
             ) : null}
 
             {initialOffers.length > 0 || mainPackages.length > 0 ? (
-                <div className="grid min-w-0 grid-cols-3 gap-x-1 gap-y-4 @[20rem]/sunflower-packages:gap-x-2 @[36rem]/sunflower-packages:gap-x-3">
+                <div
+                    className={cx(
+                        'grid min-w-0 grid-cols-3 gap-x-1 gap-y-4 @[20rem]/sunflower-packages:gap-x-2 @[36rem]/sunflower-packages:gap-x-3',
+                        gameRiseInClassName,
+                    )}
+                >
                     {initialOffers.map((pkg) => packageCard(pkg, true))}
                     {mainPackages.map((pkg) => packageCard(pkg))}
                 </div>
             ) : null}
 
             {upsellPackage && upsellTriggerPackage ? (
-                <div className={cx(gameCardClassName, 'p-4')}>
+                <div
+                    className={cx(
+                        gameCardClassName,
+                        gameRiseInClassName,
+                        'p-4',
+                    )}
+                >
                     <Stack spacing={4}>
                         <Row spacing={3} alignItems="start">
                             <SunflowerPackageVisual

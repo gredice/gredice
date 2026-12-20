@@ -1,7 +1,7 @@
 'use client';
 
 import { visibleSurveyQuestions } from '@gredice/js/surveys';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../Card';
 import { Stack } from '../Stack';
@@ -78,6 +78,11 @@ export function SurveyQuestionnaire({
         surveyKey,
         answers,
     );
+    // A follow-up question that an answer reveals fades and rises in; the
+    // questions the survey opens with simply show.
+    const [openingQuestionIds] = useState(
+        () => new Set(visibleQuestions.map((question) => question.id)),
+    );
     const description = visibleIntroDescription(
         introDescription,
         questions.some((q) => isLegacyDeliveryContactQuestion(surveyKey, q)),
@@ -111,21 +116,33 @@ export function SurveyQuestionnaire({
             <CardContent>
                 <div ref={content}>
                     <Stack spacing={6}>
-                        {visibleQuestions.map((question, index) => (
-                            <SurveyQuestionField
-                                answer={answers[question.id]}
-                                error={
-                                    fieldErrors[question.key] ??
-                                    fieldErrors[question.id]
-                                }
-                                index={index}
-                                key={question.id}
-                                question={question}
-                                onAnswerChange={(value) =>
-                                    onAnswerChange(question.id, value)
-                                }
-                            />
-                        ))}
+                        {visibleQuestions.map((question, index) => {
+                            const field = (
+                                <SurveyQuestionField
+                                    answer={answers[question.id]}
+                                    error={
+                                        fieldErrors[question.key] ??
+                                        fieldErrors[question.id]
+                                    }
+                                    index={index}
+                                    key={question.id}
+                                    question={question}
+                                    onAnswerChange={(value) =>
+                                        onAnswerChange(question.id, value)
+                                    }
+                                />
+                            );
+                            return openingQuestionIds.has(question.id) ? (
+                                field
+                            ) : (
+                                <div
+                                    className="transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none"
+                                    key={question.id}
+                                >
+                                    {field}
+                                </div>
+                            );
+                        })}
 
                         {surveyKey === 'delivery_satisfaction' &&
                             visibleQuestions.some((q) => {

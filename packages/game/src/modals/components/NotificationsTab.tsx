@@ -36,6 +36,7 @@ import {
     type NotificationsFilter,
     type NotificationsView,
 } from '../../notificationFilters';
+import { gameSwapClassName } from '../../shared-ui/game-motion';
 import { GameInput } from '../../shared-ui/game-pieces/GameInput';
 import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import {
@@ -51,6 +52,7 @@ import {
     gameSegmentedClassName,
     gameSettingsHintClassName,
     gameSettingsLabelClassName,
+    gameSettingsRevealClassName,
     gameSettingsRuleClassName,
 } from '../../shared-ui/game-pieces/gameSettingsClassNames';
 import { SurveyInbox } from './SurveyInbox';
@@ -329,6 +331,13 @@ export function NotificationsTab({
 }: NotificationsTabProps = {}) {
     const [activeView, setActiveView] =
         useState<NotificationsView>(initialView);
+    // After the first switch, the panel slides in from the side its tab
+    // stands on; the panel the tab opened with simply shows.
+    const [viewSwitched, setViewSwitched] = useState(false);
+    // Quiet hours and the digest period ease open when they are switched on
+    // here, not when saved settings arrive.
+    const [quietHoursToggled, setQuietHoursToggled] = useState(false);
+    const [digestToggled, setDigestToggled] = useState(false);
     const [notificationsFilter, setNotificationsFilter] =
         useState<NotificationsFilter>(initialFilter);
     const [quietHoursEnabled, setQuietHoursEnabled] = useState(false);
@@ -713,6 +722,7 @@ export function NotificationsTab({
                 value={activeView}
                 onValueChange={(value: string) => {
                     if (isNotificationsView(value)) {
+                        setViewSwitched(true);
                         setActiveView(value);
                     }
                 }}
@@ -724,7 +734,18 @@ export function NotificationsTab({
                     <TabsTrigger value="notifications">Obavijesti</TabsTrigger>
                     <TabsTrigger value="settings">Postavke</TabsTrigger>
                 </TabsList>
-                <TabsContent value="notifications" className="mt-3">
+                <TabsContent
+                    value="notifications"
+                    // Only the view coming in swaps: the one going out
+                    // would stay beside it until its own swap had ended.
+                    className={cx(
+                        'mt-3',
+                        viewSwitched &&
+                            activeView === 'notifications' &&
+                            gameSwapClassName,
+                    )}
+                    data-motion-direction="backward"
+                >
                     <Stack spacing={3}>
                         <span className={gameSettingsLabelClassName}>
                             Popis obavijesti
@@ -771,7 +792,15 @@ export function NotificationsTab({
                         </GameSettingsCard>
                     </Stack>
                 </TabsContent>
-                <TabsContent value="settings" className="mt-3 min-h-0">
+                <TabsContent
+                    value="settings"
+                    className={cx(
+                        'mt-3 min-h-0',
+                        viewSwitched &&
+                            activeView === 'settings' &&
+                            gameSwapClassName,
+                    )}
+                >
                     <Stack spacing={3}>
                         <WhatsNewNotificationToggle />
                         <GameSettingsCard>
@@ -942,6 +971,7 @@ export function NotificationsTab({
                                                         );
                                                         return;
                                                     }
+                                                    setQuietHoursToggled(true);
                                                     setQuietHoursEnabled(true);
                                                     saveAllPreferenceSettings({
                                                         quietEnabled: true,
@@ -964,7 +994,13 @@ export function NotificationsTab({
                                         </GameNotice>
                                     )}
                                     {quietHoursEnabled && (
-                                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                        <div
+                                            className={cx(
+                                                'grid grid-cols-1 gap-3 md:grid-cols-2',
+                                                quietHoursToggled &&
+                                                    gameSettingsRevealClassName,
+                                            )}
+                                        >
                                             <GameInput
                                                 label="Od"
                                                 type="time"
@@ -1029,6 +1065,7 @@ export function NotificationsTab({
                                             checked={digestEnabled}
                                             disabled={settingsBusy}
                                             onCheckedChange={(checked) => {
+                                                setDigestToggled(true);
                                                 setDigestEnabled(checked);
                                                 saveAllPreferenceSettings({
                                                     summaryEnabled: checked,
@@ -1038,6 +1075,11 @@ export function NotificationsTab({
                                     </GameSettingsRow>
                                     {digestEnabled && (
                                         <GameSelect
+                                            className={
+                                                digestToggled
+                                                    ? gameSettingsRevealClassName
+                                                    : undefined
+                                            }
                                             label="Razdoblje sažetka"
                                             value={digestFrequency}
                                             onValueChange={(value) => {

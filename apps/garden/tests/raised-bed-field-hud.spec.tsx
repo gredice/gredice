@@ -6,6 +6,7 @@ import type {
 } from '@gredice/client';
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page, Route } from '@playwright/test';
+import { settleMotion } from './motionTestSupport';
 import {
     OperationFavoriteTestStory,
     RaisedBedCloseupHudStory,
@@ -3621,6 +3622,9 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             .first();
         await expect(dialog).toBeVisible();
         await expect(diaryViewport).toBeVisible();
+        // The dialog grows out of the title it was opened from; measure it
+        // once it has settled.
+        await settleMotion(dialog);
 
         const dialogBox = await dialog.boundingBox();
         const diaryViewportBox = await diaryViewport.boundingBox();

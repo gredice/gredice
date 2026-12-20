@@ -125,6 +125,47 @@
     box-shadow: 0 10px 24px rgb(42 27 15 / 0.16);
 }
 
+/*
+ * A card that floats beside something (a `@gredice/ui` Popper, menu or
+ * tooltip, which Base UI marks with `data-side`) grows out of what it
+ * belongs to: the positioner's `--transform-origin` is the point on the
+ * card nearest its button. It pops open past its size and settles, and
+ * shrinks back to the button, quicker, when it closes. Base UI holds
+ * `data-starting-style` for the first frame and `data-ending-style` while
+ * it leaves. A card that should arrive another way (a bottom sheet) sets
+ * its own transition in its module.
+ */
+.card[data-side] {
+    transform-origin: var(--transform-origin);
+    transition:
+        scale var(--motion-duration-pop, 320ms)
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+        opacity var(--motion-duration-exit, 140ms) ease-out;
+}
+
+.card[data-side][data-starting-style] {
+    scale: 0.6;
+    opacity: 0;
+}
+
+.card[data-side][data-ending-style] {
+    scale: 0.85;
+    opacity: 0;
+    transition:
+        scale var(--motion-duration-exit, 140ms) var(--motion-ease-in, ease-in),
+        opacity var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in);
+}
+
+/*
+ * A tooltip that follows another one, or shows for keyboard focus, appears
+ * at once. Closing with Escape still plays the exit, like any other close.
+ */
+.card[data-side][data-instant="delay"],
+.card[data-side][data-instant="focus"] {
+    transition: none;
+}
+
 /* A thin rule between the parts of a card. */
 .cardRule {
     flex-shrink: 0;
@@ -245,6 +286,11 @@
     pointer-events: none;
 }
 
+/* A badge pops onto its button when it first shows. */
+.badgePop {
+    animation: badge-pop 300ms ease-out backwards;
+}
+
 /* Night: the badge is cut out of the dark card instead of ringed in white. */
 :global(.dark) .badge {
     border-color: hsl(var(--background));
@@ -276,7 +322,8 @@
     transition:
         transform 120ms ease-out,
         border-bottom-width 120ms ease-out,
-        filter 120ms ease-out;
+        filter 120ms ease-out,
+        opacity 120ms ease-out;
 }
 
 .candy:hover:not(:disabled, [aria-disabled="true"]) {
@@ -293,6 +340,14 @@
 .candy[aria-disabled="true"] {
     filter: grayscale(0.7);
     opacity: 0.6;
+}
+
+/*
+ * A candy that is working on its press (`aria-busy`) breathes until the
+ * answer comes, so a greyed button is not mistaken for a dead one.
+ */
+.candy[aria-busy="true"] {
+    animation: candy-busy 800ms ease-in-out infinite alternate;
 }
 
 .candy:focus-visible {
@@ -481,12 +536,58 @@
     white-space: nowrap;
 }
 
+@keyframes candy-busy {
+    from {
+        opacity: 0.6;
+    }
+
+    to {
+        opacity: 0.95;
+    }
+}
+
+@keyframes badge-pop {
+    0% {
+        transform: scale(0.3);
+    }
+
+    60% {
+        transform: scale(1.12);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .medallion,
     .candy,
     .chipTab,
     .socket {
         transition: none;
+    }
+
+    /* Popup cards only fade; badges just show. */
+    .card[data-side] {
+        transition: opacity 120ms ease-out;
+    }
+
+    .card[data-side][data-starting-style],
+    .card[data-side][data-ending-style] {
+        scale: none;
+        transition: opacity 100ms ease-in;
+    }
+
+    /* Last, so an instant tooltip stays instant. */
+    .card[data-side][data-instant="delay"],
+    .card[data-side][data-instant="focus"] {
+        transition: none;
+    }
+
+    .badgePop,
+    .candy[aria-busy="true"] {
+        animation: none;
     }
 
     .medallionButton:hover .medallion,

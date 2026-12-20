@@ -28,10 +28,13 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition:
-        transform 160ms ease-out,
-        filter 160ms ease-out,
-        background-color 160ms ease-out,
-        border-color 160ms ease-out;
+        transform 160ms var(--motion-ease-out, ease-out),
+        filter 160ms var(--motion-ease-out, ease-out),
+        background-color 160ms var(--motion-ease-out, ease-out),
+        border-color 160ms var(--motion-ease-out, ease-out),
+        box-shadow 200ms var(--motion-ease-out, ease-out),
+        opacity 160ms var(--motion-ease-out, ease-out),
+        scale 200ms var(--motion-ease-pop, ease-out);
 }
 
 /* Ready to harvest: the sunflower tile with a soft glow ring. */
@@ -199,10 +202,19 @@
 
 .growthFill {
     display: block;
+    width: var(--field-growth, 0%);
     height: 100%;
     border-radius: 9999px;
     background: linear-gradient(180deg, #b6ef6e 0%, #5bb52a 100%);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+    /* The bar fills to its value as the field arrives, and when it grows. */
+    transition: width 420ms var(--motion-ease-out, ease-out);
+}
+
+@starting-style {
+    .growth .growthFill {
+        width: 0;
+    }
 }
 
 /* A plant that died or waits to be removed. */
@@ -319,6 +331,26 @@
     --tone-ink: #2a1b0f;
 }
 
+/* A badge lifts under the pointer and sinks into its rim when pressed. */
+.stackBadge {
+    transition:
+        transform 160ms var(--motion-ease-out, ease-out),
+        box-shadow 160ms var(--motion-ease-out, ease-out);
+}
+
+@media (hover: hover) {
+    .stackBadge:hover {
+        transform: translateY(-2px);
+    }
+}
+
+.stackBadge:active {
+    transform: translateY(2px);
+    box-shadow:
+        0 0 0 var(--tone-rim),
+        0 1px 3px rgb(20 10 4 / 0.3);
+}
+
 .stackBadge:focus-visible {
     outline: 3px solid #fefaf6;
     outline-offset: 1px;
@@ -373,13 +405,17 @@
 
 @media (prefers-reduced-motion: reduce) {
     .tile,
-    .emptyMedallion {
+    .emptyMedallion,
+    .growthFill,
+    .stackBadge {
         transition: none;
     }
 
     .tile:hover:not(:disabled),
     .tile:active:not(:disabled),
-    .tile:hover:not(:disabled) .emptyMedallion {
+    .tile:hover:not(:disabled) .emptyMedallion,
+    .stackBadge:hover,
+    .stackBadge:active {
         transform: none;
     }
 

@@ -15,7 +15,15 @@ import {
     GameHistoryIcon as History,
     GameSeedPacketIcon as PlantingSeedIcon,
 } from '@gredice/ui/GameIcons';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { cx } from '@gredice/ui/utils';
+import {
+    type CSSProperties,
+    type ReactNode,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useAllSorts } from '../../hooks/usePlantSorts';
@@ -27,6 +35,14 @@ import { useSwapShoppingCartPositions } from '../../hooks/useSwapShoppingCartPos
 import { useIsLocalHudPreview } from '../../localPreview';
 import { previewStorageKey } from '../../previewStorageKey';
 import { isRaisedBedAbandoned } from '../../raisedBedConstants';
+import {
+    gameHoverHopClassName,
+    gameHoverSpinClassName,
+    gameHoverWiggleClassName,
+    gameMotionIndex,
+    gamePopClassName,
+    gamePopEachClassName,
+} from '../../shared-ui/game-motion';
 import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
 import { raisedBedFieldSectionCount } from '../../utils/raisedBedBlocks';
 import {
@@ -48,6 +64,15 @@ import { RaisedBedFieldInvalidShape } from './RaisedBedFieldInvalidShape';
 import { RaisedBedFieldItem } from './RaisedBedFieldItem';
 import { RaisedBedFieldRelationshipIndicator } from './RaisedBedFieldRelationshipIndicator';
 import { SortableFieldItem } from './SortableFieldItem';
+
+/*
+ * The fields pop in from the top left corner along the diagonals when the
+ * close-up opens. The step is short, so the whole bed has arrived within
+ * about 400 ms and no field waits long to be tapped.
+ */
+const fieldEntranceStyle: CSSProperties & Record<string, string> = {
+    '--motion-stagger': '14ms',
+};
 
 type PendingFieldMove = {
     fromPositionIndex: number;
@@ -540,7 +565,12 @@ export function RaisedBedField({
 
     return (
         <div className="relative size-full">
-            <div className="absolute -left-[3.25rem] bottom-0 z-30 flex flex-col gap-2.5">
+            <div
+                className={cx(
+                    'absolute -left-[3.25rem] bottom-0 z-30 flex flex-col gap-2.5',
+                    gamePopEachClassName,
+                )}
+            >
                 <RaisedBedFieldLayerToggle
                     isPressed={isPlantingMode}
                     label={plantingModeToggleLabel}
@@ -554,7 +584,10 @@ export function RaisedBedField({
                     }}
                     storageName="planting"
                 >
-                    <PlantingSeedIcon aria-hidden />
+                    <PlantingSeedIcon
+                        aria-hidden
+                        className={gameHoverWiggleClassName}
+                    />
                 </RaisedBedFieldLayerToggle>
                 {hasPlantHistory && (
                     <RaisedBedFieldLayerToggle
@@ -569,7 +602,10 @@ export function RaisedBedField({
                         }
                         storageName="history"
                     >
-                        <History aria-hidden />
+                        <History
+                            aria-hidden
+                            className={gameHoverSpinClassName}
+                        />
                     </RaisedBedFieldLayerToggle>
                 )}
                 <RaisedBedFieldLayerToggle
@@ -584,7 +620,12 @@ export function RaisedBedField({
                     }
                     storageName="relationships"
                 >
-                    <span className="flex items-center justify-center -space-x-1.5">
+                    <span
+                        className={cx(
+                            'flex items-center justify-center -space-x-1.5',
+                            gameHoverHopClassName,
+                        )}
+                    >
                         <GameHeartIcon
                             aria-hidden
                             className="size-5 shrink-0"
@@ -620,6 +661,7 @@ export function RaisedBedField({
                     <div
                         className="size-full grid"
                         style={{
+                            ...fieldEntranceStyle,
                             gridTemplateRows: `repeat(${totalRows}, minmax(0, 1fr))`,
                         }}
                     >
@@ -662,8 +704,18 @@ export function RaisedBedField({
                                                 showHandle={isInCart}
                                             >
                                                 {({ isDragging }) => (
+                                                    // The sortable node is
+                                                    // dnd-kit's to move, so
+                                                    // the field pops in here.
                                                     <div
-                                                        className="relative size-full"
+                                                        className={cx(
+                                                            'relative size-full',
+                                                            gamePopClassName,
+                                                        )}
+                                                        style={gameMotionIndex(
+                                                            row.index +
+                                                                column.index,
+                                                        )}
                                                         inert={
                                                             !isPlantingMode &&
                                                             advancedSowingPositionIndices.has(

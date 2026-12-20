@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { settleMotion } from './motionTestSupport';
 import { TutorialChecklistHudStory } from './TutorialChecklistHudStory';
 
 test('keeps the checklist hidden until its data loads, then animates it into the HUD list', async ({
@@ -93,8 +94,11 @@ test('tutorial checklist trigger is a sunflower medallion with progress in its n
     // Claimable rewards show as a red count badge on the medallion.
     await expect(claimDot).toBeVisible();
     await expect(claimDot).toHaveText('1');
-    await expect(claimDot.locator('.animate-ping')).toHaveCount(1);
+    // The badge pops in once; no ring pings for as long as a reward waits.
+    await expect(claimDot.locator('.animate-ping')).toHaveCount(0);
 
+    // The medallion and its badge pop in; measure them once settled.
+    await settleMotion(page.locator('body'));
     const triggerBox = await trigger.boundingBox();
     expect(Math.round(triggerBox?.width ?? 0)).toBeGreaterThanOrEqual(44);
     expect(Math.round(triggerBox?.height ?? 0)).toBeGreaterThanOrEqual(44);

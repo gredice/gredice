@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { useGameAnalytics } from '../analytics/GameAnalyticsContext';
 import { useOutletOffers } from '../hooks/useOutletOffers';
+import { gameHoverHopClassName } from '../shared-ui/game-motion';
 import { GameBadge, GameMedallion } from '../shared-ui/game-pieces/GamePieces';
 import { HudListItemPresence } from './components/HudListItemPresence';
 import railStyles from './HudRail.module.css';
@@ -50,6 +51,7 @@ export function OutletHud({
                     <Image
                         alt=""
                         aria-hidden="true"
+                        className={gameHoverHopClassName}
                         data-outlet-trigger-icon="true"
                         draggable={false}
                         height={44}

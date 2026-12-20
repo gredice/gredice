@@ -10,6 +10,14 @@ import { useIsLocalHudPreview } from '../localPreview';
 import { isRaisedBedAbandoned } from '../raisedBedConstants';
 import { GameModal } from '../shared-ui/game-modal';
 import {
+    gameHoverHopClassName,
+    gameMotionIndex,
+    gamePopCardClassName,
+    gameRiseClassName,
+    gameSlideInClassName,
+    useGamePresence,
+} from '../shared-ui/game-motion';
+import {
     GameMedallion,
     GameMedallionButton,
 } from '../shared-ui/game-pieces/GamePieces';
@@ -51,6 +59,13 @@ const COMPACT_SIDE_PANEL_GAP = 2;
  */
 const closeupCardClassName =
     'border-[3px] border-b-[6px] border-tertiary bg-background text-foreground shadow-[0_10px_24px_rgb(42_27_15_/_0.16)]';
+
+/** Quick sowing grows out of the side of the fields it fills. */
+const quickSowingMotionStyle: CSSProperties & Record<string, string | number> =
+    {
+        ...gameMotionIndex(3),
+        '--motion-origin': '0 1.5rem',
+    };
 
 function centerOffset(offset: number) {
     const operator = offset >= 0 ? '+' : '-';
@@ -115,25 +130,35 @@ export function RaisedBedFieldHud({
     const { mutate: removeRaisedBedCloseupParam } =
         useRemoveRaisedBedCloseupParam();
     const closeupBlock = useGameState((state) => state.closeupBlock);
-    const raisedBed = closeupBlock
+    const openRaisedBed = closeupBlock
         ? findRaisedBedByBlockId(currentGarden, closeupBlock.id)
         : null;
     const showLinkedDiary =
         bedTab === 'diary' &&
         polje === null &&
         currentGarden != null &&
-        raisedBed !== null &&
+        openRaisedBed !== null &&
         findRaisedBedByCloseupTarget(
             currentGarden.raisedBeds,
             gredica,
             linkedBedId,
-        )?.id === raisedBed.id;
+        )?.id === openRaisedBed.id;
     const fieldsReady = useCloseupFieldsReady(
-        view === 'closeup' ? (raisedBed?.id ?? null) : null,
+        view === 'closeup' ? (openRaisedBed?.id ?? null) : null,
         instantTransition || polje !== null || showLinkedDiary,
     );
     // Keep the exit available if a garden update removes the selected bed.
-    const showCloseup = fieldsReady || (view === 'closeup' && !raisedBed);
+    const showCloseup = fieldsReady || (view === 'closeup' && !openRaisedBed);
+    // Leaving the close-up clears the bed in the same update. Keep drawing
+    // the last one, inert, while the HUD fades out, so the fields, title and
+    // bar leave together instead of vanishing under an empty fade.
+    const { exiting: leaving } = useGamePresence(showCloseup);
+    const [shownRaisedBed, setShownRaisedBed] =
+        useState<typeof openRaisedBed>(null);
+    if (showCloseup && openRaisedBed && shownRaisedBed !== openRaisedBed) {
+        setShownRaisedBed(openRaisedBed);
+    }
+    const raisedBed = openRaisedBed ?? (leaving ? shownRaisedBed : null);
     const canUseRaisedBedActions = raisedBed
         ? raisedBed.isValid && !isRaisedBedAbandoned(raisedBed.status)
         : false;
@@ -192,7 +217,8 @@ export function RaisedBedFieldHud({
           };
     // The close-up camera frames the bed under the fields.
     const setCloseupFrame = useSetRaisedBedCloseupFrame();
-    const hasRaisedBed = Boolean(raisedBed);
+    // Only the open bed frames the camera, never the one leaving.
+    const hasRaisedBed = Boolean(openRaisedBed);
     const frameScale = layout?.scale;
     const frameOffsetX = layout?.bedOffset.x;
     const frameOffsetY = layout?.bedOffset.y;
@@ -252,8 +278,10 @@ export function RaisedBedFieldHud({
     return (
         <div
             className={cx(
-                'opacity-0 transition-opacity pointer-events-none duration-300',
-                showCloseup && 'opacity-100 pointer-events-auto',
+                'opacity-0 transition-opacity pointer-events-none',
+                showCloseup
+                    ? 'opacity-100 pointer-events-auto duration-300'
+                    : 'duration-[var(--motion-duration-exit)] ease-in',
             )}
             data-raised-bed-closeup-hud={compact ? 'compact' : 'wide'}
             inert={!showCloseup}
@@ -275,7 +303,14 @@ export function RaisedBedFieldHud({
              * screen it stays below the top of the screen instead. On
              * phones it is a bar in the top row, beside the sunflowers.
              */}
-            <div className="absolute z-40 top-[var(--raised-bed-title-bottom)] left-[var(--raised-bed-title-left)] flex max-w-[var(--raised-bed-title-max-width)] -translate-y-full items-center gap-2">
+            {/* Measured for size only, so it may slide in from the top. */}
+            <div
+                className={cx(
+                    'absolute z-40 top-[var(--raised-bed-title-bottom)] left-[var(--raised-bed-title-left)] flex max-w-[var(--raised-bed-title-max-width)] -translate-y-full items-center gap-2',
+                    showCloseup && gameSlideInClassName,
+                )}
+                data-motion-from="top"
+            >
                 {compact
                     ? // Suncokret stands in the action bar when there is one.
                       !showRaisedBedActions && suncokretTrigger?.()
@@ -372,6 +407,7 @@ export function RaisedBedFieldHud({
                         icon={
                             <Image
                                 alt=""
+                                className={gameHoverHopClassName}
                                 draggable={false}
                                 height={36}
                                 src={blockOptionsArtSrc.confirm}
@@ -390,12 +426,16 @@ export function RaisedBedFieldHud({
                 data-raised-bed-field-grid
                 className="absolute z-0 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-grid-left)] w-[var(--raised-bed-grid-size)] h-[var(--raised-bed-grid-height)]"
             >
-                {fieldsReady && currentGarden && raisedBed ? (
+                {(fieldsReady || leaving) && currentGarden && raisedBed ? (
                     <>
                         {show2DPlaceholder ? <RaisedBed2DPlaceholder /> : null}
                         <div className="relative z-10 size-full">
+                            {/* Keyed, so a bed opened while the last one
+                                is still leaving starts clean instead of
+                                inheriting its pending moves. */}
                             <RaisedBedField
                                 gardenId={currentGarden.id}
+                                key={`${currentGarden.id}:${raisedBed.id}`}
                                 raisedBedId={raisedBed.id}
                             />
                         </div>
@@ -405,8 +445,15 @@ export function RaisedBedFieldHud({
             {currentGarden && raisedBed && showRaisedBedActions && (
                 <>
                     {/* Quick sowing stays beside the fields it fills. */}
-                    <div className="absolute z-40 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-side-panel-left)]">
+                    <div
+                        className={cx(
+                            'absolute z-40 top-[var(--raised-bed-grid-top)] left-[var(--raised-bed-side-panel-left)]',
+                            showCloseup && gamePopCardClassName,
+                        )}
+                        style={quickSowingMotionStyle}
+                    >
                         <RaisedBedFieldSuggestions
+                            active={!leaving}
                             gardenId={currentGarden.id}
                             raisedBedId={raisedBed.id}
                         />
@@ -422,12 +469,18 @@ export function RaisedBedFieldHud({
                         className={cx(
                             closeupCardClassName,
                             'absolute z-40 flex items-center gap-2 p-2',
+                            // Measured, so it rises without scaling, after
+                            // the title; it drops away as the HUD fades.
+                            showCloseup && gameRiseClassName,
+                            leaving &&
+                                'motion-safe:translate-y-2 motion-safe:transition-[translate] motion-safe:duration-[var(--motion-duration-exit)] motion-safe:ease-in',
                             compact
                                 ? 'right-[calc(var(--game-safe-area-right,0px)+0.5rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] mx-auto w-fit flex-wrap justify-center rounded-[2.125rem]'
                                 : 'bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-[1.375rem]',
                         )}
                         data-raised-bed-action-bar
                         ref={setActionBarElement}
+                        style={gameMotionIndex(2)}
                     >
                         <RaisedBedWatering
                             gardenId={currentGarden.id}

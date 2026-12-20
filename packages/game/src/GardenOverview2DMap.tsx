@@ -308,9 +308,10 @@ export function GardenOverview2DMap({
             data-panning={isPanning ? 'true' : 'false'}
             aria-label="Pomicanje tlocrta vrta"
             className={cx(
-                'absolute inset-0 touch-none cursor-grab overflow-auto overscroll-contain bg-[radial-gradient(circle_at_top,#dcfce7_0%,#bbf7d0_38%,#86efac_100%)] transition-[filter,opacity,transform] duration-300 dark:bg-[radial-gradient(circle_at_top,#163522_0%,#10271a_45%,#07150d_100%)]',
+                'absolute inset-0 touch-none cursor-grab overflow-auto overscroll-contain bg-[radial-gradient(circle_at_top,#dcfce7_0%,#bbf7d0_38%,#86efac_100%)] transition-[filter,opacity,scale] duration-300 ease-out motion-reduce:transition-[opacity] dark:bg-[radial-gradient(circle_at_top,#163522_0%,#10271a_45%,#07150d_100%)]',
                 isPanning && 'cursor-grabbing',
-                isCloseup && 'pointer-events-none scale-95 opacity-0',
+                isCloseup &&
+                    'pointer-events-none opacity-0 motion-safe:scale-95',
             )}
             style={{
                 filter: `brightness(${solarEclipseScales.ambient.toFixed(3)}) saturate(${(0.82 + solarEclipseScales.sunGlow * 0.18).toFixed(3)})`,
@@ -431,7 +432,7 @@ export function GardenOverview2DMap({
                                         aria-label={`Otvori gredicu ${raisedBed.name}, ${plantedFieldCount} posađenih polja`}
                                         data-raised-bed-name={raisedBed.name}
                                         className={cx(
-                                            'pointer-events-auto absolute inset-0 z-30 rounded-xl bg-lime-300/5 outline-none ring-lime-600/70 transition group-hover/bed:bg-lime-300/15 group-hover/bed:ring-2 focus-visible:ring-4 dark:ring-lime-300/80',
+                                            'pointer-events-auto absolute inset-0 z-30 rounded-xl bg-lime-300/5 outline-none ring-lime-600/70 transition-[background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none group-hover/bed:bg-lime-300/15 group-hover/bed:ring-2 focus-visible:ring-4 dark:ring-lime-300/80',
                                             activeHudPlacementDrag &&
                                                 'pointer-events-none',
                                         )}
@@ -478,7 +479,7 @@ export function GardenOverview2DMap({
                                       key={item.block.id}
                                       type="button"
                                       aria-label="Pregledaj poklon kutiju"
-                                      className="relative z-30 rounded-xl outline-none ring-yellow-500 transition hover:ring-2 focus-visible:ring-4"
+                                      className="relative z-30 rounded-xl outline-none ring-yellow-500 transition-[box-shadow,translate] duration-150 ease-out motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none hover:ring-2 focus-visible:ring-4"
                                       style={gridAreaStyle(
                                           item,
                                           previewTrackPadding,

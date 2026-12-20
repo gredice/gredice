@@ -57,10 +57,43 @@
     );
 }
 
+/*
+ * The hero folds away (grid rows to nothing, with a fade) for the email
+ * form instead of leaving in one frame, and its gap to the title closes
+ * with it.
+ */
+.heroFrame {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+        grid-template-rows 200ms var(--motion-ease-out, ease-out),
+        margin-bottom 200ms var(--motion-ease-out, ease-out),
+        opacity 200ms var(--motion-ease-out, ease-out);
+}
+
+.heroFrame[data-collapsed] {
+    grid-template-rows: 0fr;
+    margin-bottom: -0.75rem;
+    opacity: 0;
+}
+
+.heroFold {
+    display: flex;
+    min-height: 0;
+    justify-content: center;
+    overflow: hidden;
+}
+
+/*
+ * The hero pops up from its foot. It is drawn from the first frame of a
+ * server-rendered page, so it scales in but never starts transparent.
+ */
 .hero {
     width: 11rem;
     height: auto;
-    animation: login-hero-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms both;
+    transform-origin: 50% 100%;
+    animation: login-hero-pop 320ms
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)) 60ms backwards;
 }
 
 @media (max-height: 600px) {
@@ -71,12 +104,10 @@
 
 @keyframes login-hero-pop {
     from {
-        opacity: 0;
         transform: translateY(6px) scale(0.86);
     }
 
     to {
-        opacity: 1;
         transform: none;
     }
 }
@@ -247,7 +278,15 @@
 }
 
 /* A problem to fix: a ripe-red panel with a "!" token. */
+/*
+ * A sign-in problem rises in, then shakes once: that did not work. Under
+ * reduced motion it only fades in.
+ */
 .notice {
+    animation:
+        login-notice-rise var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out) backwards,
+        login-notice-shake 320ms ease-in-out var(--motion-duration-enter, 220ms);
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
@@ -275,6 +314,42 @@
     font-weight: 900;
     line-height: 1;
     box-shadow: 0 2px 0 var(--tone-rim);
+}
+
+@keyframes login-notice-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@keyframes login-notice-shake {
+    0%,
+    100% {
+        transform: none;
+    }
+
+    20% {
+        transform: translateX(-4px);
+    }
+
+    45% {
+        transform: translateX(4px);
+    }
+
+    70% {
+        transform: translateX(-3px);
+    }
+
+    88% {
+        transform: translateX(1px);
+    }
+}
+
+@keyframes login-notice-fade {
+    from {
+        opacity: 0;
+    }
 }
 
 /* "Zaboravljena zaporka?": a bold text link with a 44 px target. */
@@ -338,7 +413,7 @@
 }
 
 .banner:active {
-    transform: translateY(1px);
+    transform: translateY(2px);
 }
 
 .banner:focus-visible {
@@ -383,8 +458,13 @@
         animation: none;
     }
 
+    .notice {
+        animation: login-notice-fade 120ms ease-out backwards;
+    }
+
     .field,
-    .banner {
+    .banner,
+    .heroFrame {
         transition: none;
     }
 

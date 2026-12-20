@@ -197,24 +197,168 @@
     font-size: 0.8125rem;
 }
 
+/*
+ * The bottom sheet slides up from the dock and back down, instead of
+ * growing from its anchor like the floating cards (GamePieces
+ * `.card[data-side]`). The sheet is the popup that holds the grab handle.
+ * It slides by a `transform` transition, so a sheet closed while it is
+ * still coming up turns round from where it is, and the swipe's inline
+ * `translate` adds to it: a sheet let go part way down slides on from
+ * there. A swipe let go short of closing eases back; while the finger is on
+ * the handle the sheet follows it without delay.
+ */
+[data-items-picker-content][data-side]:has(> .sheetHandle) {
+    transition:
+        transform var(--motion-duration-pop, 320ms)
+        var(--motion-ease-out, ease-out),
+        opacity var(--motion-duration-exit, 140ms) ease-out,
+        translate var(--motion-duration-enter, 220ms)
+        var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+[data-items-picker-content][data-side]:has(> .sheetHandle:active) {
+    transition-property: transform, opacity;
+}
+
+[data-items-picker-content][data-side][data-starting-style]:has(
+    > .sheetHandle
+) {
+    scale: none;
+    transform: translateY(100%);
+}
+
+/* Quicker out than in, and gone before the tray resets what it showed. */
+[data-items-picker-content][data-side][data-ending-style]:has(> .sheetHandle) {
+    scale: none;
+    opacity: 0;
+    transform: translateY(100%);
+    transition:
+        transform var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in),
+        opacity var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in);
+}
+
+/*
+ * The items of an opening category pop in one after another, the first
+ * eight 45 ms apart and the rest with the eighth. Only items that mount
+ * play: a sub-category brings its own in, scrolling never does. An item
+ * that still waits its turn takes no pointer input, so its price button
+ * cannot be pressed before it shows (`items-socket-wait`, held through the
+ * delay by its backwards fill).
+ */
+[data-items-picker-scroll] > * :is(.itemSocket, .priceChip, .itemName) {
+    animation:
+        items-socket-pop 300ms ease-out backwards,
+        items-socket-wait 1ms backwards;
+    animation-delay: calc(
+        var(--items-pop-index, 7) *
+        var(--motion-stagger, 45ms)
+    );
+}
+
+[data-items-picker-scroll]
+    > :nth-child(1)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 0;
+}
+
+[data-items-picker-scroll]
+    > :nth-child(2)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 1;
+}
+
+[data-items-picker-scroll]
+    > :nth-child(3)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 2;
+}
+
+[data-items-picker-scroll]
+    > :nth-child(4)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 3;
+}
+
+[data-items-picker-scroll]
+    > :nth-child(5)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 4;
+}
+
+[data-items-picker-scroll]
+    > :nth-child(6)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 5;
+}
+
+[data-items-picker-scroll]
+    > :nth-child(7)
+    :is(.itemSocket, .priceChip, .itemName) {
+    --items-pop-index: 6;
+}
+
+/* The slot row behind the drop badge dims and comes back softly. */
+[data-items-hud] > div:has(> .slot) {
+    transition: opacity 150ms ease-out;
+}
+
 @media (prefers-reduced-motion: no-preference) {
     .slotBody {
-        transition: transform 160ms ease-out;
+        transition: transform 160ms var(--motion-ease-out, ease-out);
+    }
+
+    .slotSocket {
+        transition:
+            scale 160ms var(--motion-ease-out, ease-out),
+            transform 160ms ease-out,
+            box-shadow 160ms ease-out;
+    }
+
+    .slotTab,
+    .slotLabel {
+        transition:
+            background-color 160ms ease-out,
+            border-color 160ms ease-out,
+            color 160ms ease-out;
+    }
+
+    /* A held socket ready to drag (touch) lifts, as if picked up. */
+    .itemSocket {
+        transition:
+            transform 160ms var(--motion-ease-out, ease-out),
+            border-color 160ms ease-out,
+            box-shadow 160ms ease-out;
+    }
+
+    .itemSocket[data-active="true"] {
+        transform: translateY(-2px) scale(1.06);
+        transition:
+            transform 220ms
+            var(--motion-ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)),
+            border-color 160ms ease-out,
+            box-shadow 160ms ease-out;
     }
 
     .priceChip {
         transition:
-            transform 120ms ease-out,
+            transform 120ms var(--motion-ease-out, ease-out),
             filter 120ms ease-out;
     }
 
+    .groupBadge {
+        transition: transform 160ms var(--motion-ease-out, ease-out);
+    }
+
+    /* A socket held ready to drag keeps its lift under the finger. */
     .slot:active:not([data-open="true"]) .slotBody,
-    .itemSocket:active {
-        transform: translateY(1px);
+    .itemSocket:active:not([data-active="true"]) {
+        transform: translateY(2px);
     }
 
     .priceChip:active:not(:disabled) {
-        transform: translateY(1px);
+        transform: translateY(2px);
     }
 }
 
@@ -223,12 +367,71 @@
         transform: translateY(-2px);
     }
 
-    .itemSocket:hover:not(:active) {
-        transform: translateY(-2px);
+    .slot:hover:not([data-open="true"], :active) .slotSocket {
+        scale: 1.06;
+    }
+
+    .itemSocket:hover:not(:active, [data-active="true"]) {
+        transform: translateY(-2px) scale(1.06);
+    }
+
+    /* A group socket's chevron nudges the way it opens. */
+    .itemSocket:hover:not(:active) .groupBadge {
+        transform: translateX(2px);
     }
 
     .priceChip:hover:not(:disabled, :active) {
         filter: brightness(1.04);
-        transform: translateY(-1px);
+        transform: translateY(-2px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-items-picker-content][data-side]:has(> .sheetHandle) {
+        transition: opacity 120ms ease-out;
+    }
+
+    [data-items-picker-content][data-side][data-starting-style]:has(
+        > .sheetHandle
+    ),
+    [data-items-picker-content][data-side][data-ending-style]:has(
+        > .sheetHandle
+    ) {
+        transform: none;
+        transition: opacity 100ms ease-in;
+    }
+
+    [data-items-picker-scroll] > * :is(.itemSocket, .priceChip, .itemName) {
+        animation: none;
+    }
+
+    [data-items-hud] > div:has(> .slot) {
+        transition: none;
+    }
+}
+
+@keyframes items-socket-wait {
+    from {
+        pointer-events: none;
+    }
+}
+
+/* The shared piece pop (game-motion `game-pop`), for the grid's sockets. */
+@keyframes items-socket-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.3) rotate(-14deg);
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    60% {
+        transform: scale(1.08) rotate(3deg);
+    }
+
+    100% {
+        transform: none;
     }
 }

@@ -56,7 +56,7 @@ export function SuncokretUsageButton({
                     type="button"
                     variant="plain"
                     className={cx(
-                        'group size-10 shrink-0 text-muted-foreground transition-transform hover:-translate-y-px active:translate-y-px motion-reduce:transform-none',
+                        'group size-10 shrink-0 text-muted-foreground motion-safe:transition-[translate] motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0.5',
                         styles.usageTrigger,
                         exhaustedUsage && 'text-red-700',
                     )}
@@ -89,10 +89,15 @@ export function SuncokretUsageButton({
                                     fill="none"
                                     pathLength="100"
                                     stroke="currentColor"
-                                    strokeDasharray={`${dayRemaining} ${100 - dayRemaining}`}
                                     strokeLinecap="round"
                                     strokeWidth="2.5"
-                                    className="text-emerald-600 transition-colors group-hover:text-emerald-700 dark:text-emerald-400 dark:group-hover:text-emerald-300"
+                                    className={cx(
+                                        styles.usageArc,
+                                        'text-emerald-600 group-hover:text-emerald-700 dark:text-emerald-400 dark:group-hover:text-emerald-300',
+                                    )}
+                                    style={{
+                                        strokeDasharray: `${dayRemaining} ${100 - dayRemaining}`,
+                                    }}
                                 />
                             )}
                         </g>
@@ -117,10 +122,15 @@ export function SuncokretUsageButton({
                                     fill="none"
                                     pathLength="100"
                                     stroke="currentColor"
-                                    strokeDasharray={`${weekRemaining} ${100 - weekRemaining}`}
                                     strokeLinecap="round"
                                     strokeWidth="2.5"
-                                    className="text-amber-400 transition-colors group-hover:text-amber-500 dark:text-amber-500 dark:group-hover:text-amber-400"
+                                    className={cx(
+                                        styles.usageArc,
+                                        'text-amber-400 group-hover:text-amber-500 dark:text-amber-500 dark:group-hover:text-amber-400',
+                                    )}
+                                    style={{
+                                        strokeDasharray: `${weekRemaining} ${100 - weekRemaining}`,
+                                    }}
                                 />
                             )}
                         </g>

@@ -29,6 +29,14 @@ Gredice components rather than `@base-ui/react` directly. First-party Radix and
 Vaul imports or dependency declarations are prohibited; the
 `lint:ui-primitives` and `test:ui-primitives` checks enforce this boundary.
 
+Pop-ups and dialogs enter and leave with CSS transitions, from the class
+strings in `packages/ui/src/lib/popupMotion.ts`. Base UI keeps
+`data-starting-style` for one frame only, so a keyframe animation scoped to
+it (`data-[starting-style]:animate-in`) is cancelled before it shows. Style
+the starting and ending states and let a transition run between them. The
+`--motion-*` tokens in `@gredice/ui/utilities.css` hold the shared curves
+and durations.
+
 Third-party packages may carry their own primitive implementation internally.
 In particular, `@mdxeditor/editor` currently brings Radix transitively for the
 App and WWW editors; that does not make Radix part of the Gredice UI contract.

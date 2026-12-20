@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import { BlockOptionsHud } from './blockOptions/BlockOptionsHud';
+import styles from './GameHud.module.css';
 import type { GardenViewMode } from './gardenViewMode';
 import { useCurrentGarden } from './hooks/useCurrentGarden';
 import { useCurrentUser } from './hooks/useCurrentUser';
@@ -47,6 +48,12 @@ import { WhatsNewWidget } from './hud/WhatsNewWidget';
 import { useIsLocalHudPreview } from './localPreview';
 import { GiftBoxModal } from './modals/GiftBoxModal';
 import { WoodenSignModal } from './modals/WoodenSignModal';
+import {
+    gameMotionIndex,
+    gamePopClassName,
+    gamePopEachClassName,
+    gameRiseInClassName,
+} from './shared-ui/game-motion';
 import { useGameState } from './useGameState';
 
 const OverviewModal = dynamic(() =>
@@ -68,12 +75,12 @@ export const gameHudBottomBarClassName =
  * tray and Suncokret's medallion keep the same insets from the bottom.
  */
 export const gameHudBottomControlsClassName =
-    'self-start flex flex-row flex-wrap items-end justify-start gap-2.5 pt-3 pb-2 pl-3 md:p-4 xl:p-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out xl:absolute xl:bottom-0 xl:left-0';
+    'self-start flex flex-row flex-wrap items-end justify-start gap-2.5 pt-3 pb-2 pl-3 md:p-4 xl:p-5 xl:absolute xl:bottom-0 xl:left-0';
 
 export const gameHudBottomItemsClassName = 'flex w-full justify-center';
 
-const gameHudEntranceClassName =
-    'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 motion-safe:ease-out';
+/** How long the HUD's first pieces take to pop in, with their stagger. */
+const hudRevealSettleMs = 900;
 
 const gameHudCloseupBottomTransitionClassName =
     'motion-safe:transition-[opacity,transform] motion-safe:duration-300 motion-safe:ease-in-out motion-reduce:transition-none';
@@ -90,15 +97,37 @@ export function getGameHudBottomCloseupClassName(isCloseup: boolean) {
 export function GameHud({
     debugHud,
     noWeather,
+    revealed = true,
     suppressOpeningHud,
     viewMode = '3d',
 }: {
     debugHud?: boolean;
     noWeather?: boolean;
+    /**
+     * Whether the garden behind the HUD shows yet. The HUD mounts while the
+     * loader still covers it; its pieces wait and pop in when this turns
+     * true.
+     */
+    revealed?: boolean;
     suppressOpeningHud?: boolean;
     viewMode?: GardenViewMode;
 }) {
     const [whatsNewOpenRequestId, setWhatsNewOpenRequestId] = useState(0);
+    // After the first pieces have popped in one after another, a piece that
+    // joins its row later pops at once.
+    const [revealSettled, setRevealSettled] = useState(false);
+    useEffect(() => {
+        if (!revealed) return;
+        const timeoutId = window.setTimeout(
+            () => setRevealSettled(true),
+            hudRevealSettleMs,
+        );
+        return () => window.clearTimeout(timeoutId);
+    }, [revealed]);
+    const regionProps = {
+        'data-hud-revealed': revealed ? 'true' : 'false',
+        'data-hud-settled': revealSettled ? 'true' : 'false',
+    };
     const overviewRequested = Boolean(useSearchParams().get('pregled'));
     const hasOpenedOverview = useHasOpened(overviewRequested);
     const [
@@ -133,9 +162,12 @@ export function GameHud({
     const showAdventSimulation = useAdventDateSimulation().active;
     const showLoadedAccountEconomy =
         Boolean(currentGarden) && showAccountEconomy;
+    // On phones a raised bed's title takes the top row, so these pieces
+    // make way: they fade, then leave the layout, and pop back afterwards.
     const closeupHiddenHudClassName = cx(
         'empty:hidden',
-        isCloseup && 'hidden md:block',
+        styles.makesWay,
+        isCloseup && 'max-md:hidden max-md:opacity-0',
     );
     const currentGardenId = currentGarden?.id ?? null;
     const raisedBedOnboardingAvailable = Boolean(currentGarden) && !isSandbox;
@@ -180,18 +212,26 @@ export function GameHud({
             ) : null}
             <div
                 data-game-hud-top-left
+                {...regionProps}
                 inert={blockExpandActive ? true : undefined}
                 className={cx(
                     'pointer-events-none [&>*]:pointer-events-auto absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] left-[calc(var(--game-safe-area-left,0px)+0.5rem)] flex flex-col items-start gap-3 [&>*:first-child]:mb-1',
-                    gameHudEntranceClassName,
-                    'motion-safe:slide-in-from-left-4',
+                    styles.region,
+                    gamePopEachClassName,
                 )}
             >
                 {showGameHud && (
                     // On phones the raised bed's title bar takes this place
                     // while a bed is open. The card keeps its room, so the
-                    // buttons under it stay where they are.
-                    <div className={cx(isCloseup && 'max-md:invisible')}>
+                    // buttons under it stay where they are. A wide card
+                    // rises in; the round pieces under it pop.
+                    <div
+                        className={cx(
+                            gameRiseInClassName,
+                            'transition-[opacity,visibility] duration-150 ease-out motion-reduce:transition-none',
+                            isCloseup && 'max-md:invisible max-md:opacity-0',
+                        )}
+                    >
                         <AccountHud
                             readOnly={isLocalHudPreview}
                             viewMode={viewMode}
@@ -254,10 +294,11 @@ export function GameHud({
             </div>
             <div
                 data-game-hud-top-right
+                {...regionProps}
                 className={cx(
                     'pointer-events-none [&>*]:pointer-events-auto absolute top-[calc(var(--game-safe-area-top,0px)+0.5rem)] right-[calc(var(--game-safe-area-right,0px)+0.5rem)] flex items-end flex-col-reverse gap-3 md:flex-row md:items-center',
-                    gameHudEntranceClassName,
-                    'motion-safe:slide-in-from-right-4',
+                    styles.region,
+                    gamePopEachClassName,
                 )}
             >
                 <div className={closeupHiddenHudClassName}>
@@ -282,12 +323,14 @@ export function GameHud({
                 {chatEnabled && (
                     <div
                         data-game-hud-bottom-right
+                        {...regionProps}
+                        style={gameMotionIndex(3)}
                         className={cx(
                             // The same insets as the bottom-left medallions: on
                             // phones it stands just above the tray, like them.
                             'pointer-events-none absolute right-[calc(var(--game-safe-area-right,0px)+0.75rem)] bottom-[calc(var(--game-safe-area-bottom,0px)+0.5rem)] z-40 md:right-[calc(var(--game-safe-area-right,0px)+1rem)] md:bottom-[calc(var(--game-safe-area-bottom,0px)+1rem)] xl:right-[calc(var(--game-safe-area-right,0px)+1.25rem)] xl:bottom-[calc(var(--game-safe-area-bottom,0px)+1.25rem)]',
-                            gameHudEntranceClassName,
-                            'motion-safe:slide-in-from-right-4',
+                            styles.region,
+                            gamePopClassName,
                         )}
                     >
                         <SuncokretChatHud
@@ -301,12 +344,15 @@ export function GameHud({
                 <div className={gameHudBottomBarClassName}>
                     <div
                         data-game-hud-bottom-controls
+                        {...regionProps}
                         aria-hidden={isCloseup || blockExpandActive}
                         inert={
                             isCloseup || blockExpandActive ? true : undefined
                         }
                         className={cx(
                             gameHudBottomControlsClassName,
+                            styles.region,
+                            gameRiseInClassName,
                             getGameHudBottomCloseupClassName(isCloseup),
                         )}
                     >
@@ -336,12 +382,16 @@ export function GameHud({
                     </div>
                     <div
                         data-game-hud-bottom-items
+                        {...regionProps}
                         aria-hidden={isCloseup || blockExpandActive}
                         inert={
                             isCloseup || blockExpandActive ? true : undefined
                         }
+                        style={gameMotionIndex(1)}
                         className={cx(
                             gameHudBottomItemsClassName,
+                            styles.region,
+                            gameRiseInClassName,
                             getGameHudBottomCloseupClassName(isCloseup),
                         )}
                     >

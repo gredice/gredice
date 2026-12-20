@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator } from '@playwright/test';
 import { OpenGardenOperationsHudStory } from './GardenOperationsHudStory';
+import { settleMotion } from './motionTestSupport';
 import { NotificationsCardStory } from './NotificationsCardStory';
 
 /** Measures an empty state, centring against the popover it sits in. */
@@ -90,6 +91,8 @@ test.describe('HUD empty states', () => {
         const notifications = await mount(<NotificationsCardStory />);
         const notificationsEmptyState = page.locator('[data-game-empty-state]');
         await expect(notificationsEmptyState).toBeVisible();
+        // An empty state rises in and its icon pops: measure it settled.
+        await settleMotion(page.locator('body'));
         const notificationMetrics = await emptyStateMetrics(
             notificationsEmptyState,
             '[data-testid="notifications-card"]',
@@ -102,6 +105,7 @@ test.describe('HUD empty states', () => {
         await expect(
             tasksEmptyState.locator('svg[aria-hidden="true"]'),
         ).toHaveCount(1);
+        await settleMotion(page.locator('body'));
         const taskMetrics = await emptyStateMetrics(
             tasksEmptyState,
             '[role="dialog"]',

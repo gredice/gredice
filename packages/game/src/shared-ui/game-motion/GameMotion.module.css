@@ -1,0 +1,657 @@
+/*
+ * How game pieces move (GAME_UI.md "Motion"). Every entrance, exit and
+ * one-shot detail of the in-game interface comes from here, so a pop is the
+ * same pop on every screen. Curves and timings are the `--motion-*` tokens
+ * in `@gredice/ui/utilities.css`.
+ *
+ * Entrances play once when the element mounts and leave no style behind,
+ * so hover and press transforms work as soon as they end. A row staggers
+ * by `--motion-index` (set it with `gameMotionIndex`, or put `.stagger` on
+ * the parent). Details replay when their element is remounted, which
+ * `GameBump` does for a changing value.
+ *
+ * A piece that starts hidden and still waits for its turn in a row cannot
+ * be pressed: `game-wait` runs beside its entrance and takes pointer input
+ * away for exactly the delay. It can still take focus.
+ *
+ * Nothing here loops. Under reduced motion nothing moves: an entrance that
+ * starts hidden fades in, everything else is instant.
+ */
+
+/*
+ * The place in a staggered row belongs to one element: registered as not
+ * inherited, so a piece deep inside the third child does not wait with it.
+ */
+@property --motion-index {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
+}
+
+/* A piece pops in: small and turned, past its size, then settled. */
+.pop {
+    animation:
+        game-pop 300ms ease-out backwards,
+        game-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+/*
+ * A card or bubble grows out of what it belongs to. Set `--motion-origin`
+ * to the point it grows from; it defaults to the middle of its bottom edge,
+ * where a tail usually is.
+ */
+.popCard {
+    transform-origin: var(--motion-origin, 50% 100%);
+    animation:
+        game-pop-card 340ms ease-out backwards,
+        game-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+/*
+ * A bar or card that is measured as it mounts, or must show and work at
+ * once: it rises the HUD gap with a bounce. Never scaled, never transparent.
+ */
+.rise {
+    animation: game-rise 360ms ease-out backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+/* Content arriving in a stable frame: a row, a panel, a message. */
+.riseIn {
+    animation:
+        game-rise-in var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out) backwards,
+        game-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+/* Appears in place. */
+.fadeIn {
+    animation:
+        game-fade-in var(--motion-duration-enter, 220ms) ease-out backwards,
+        game-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+/*
+ * A HUD region arriving from the edge it lives on. Set `data-motion-from`
+ * to `top`, `right`, `bottom` or `left`.
+ */
+.slideIn {
+    --motion-slide-x: 0;
+    --motion-slide-y: 0;
+
+    animation:
+        game-slide-in 300ms var(--motion-ease-out, ease-out) backwards,
+        game-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+.slideIn[data-motion-from="top"] {
+    --motion-slide-y: -1rem;
+}
+
+.slideIn[data-motion-from="right"] {
+    --motion-slide-x: 1rem;
+}
+
+.slideIn[data-motion-from="bottom"] {
+    --motion-slide-y: 1rem;
+}
+
+.slideIn[data-motion-from="left"] {
+    --motion-slide-x: -1rem;
+}
+
+/*
+ * The next view of a card: a step, a tab, a page. It comes in from the
+ * side it lies on, `data-motion-direction="backward"` from the other one.
+ */
+.swap {
+    --motion-swap-x: 1.25rem;
+
+    animation: game-swap 260ms var(--motion-ease-out, ease-out) backwards;
+}
+
+.swap[data-motion-direction="backward"] {
+    --motion-swap-x: -1.25rem;
+}
+
+/* A neutral swap, for views with no order between them. */
+.swap[data-motion-direction="none"] {
+    --motion-swap-x: 0;
+}
+
+/*
+ * The stable frame around a swap, where it stands in something that
+ * scrolls sideways, like a dialog: the view sliding in is cut at the
+ * frame's sides instead of widening what holds it.
+ */
+.swapFrame {
+    overflow-x: clip;
+}
+
+/* Children arrive one after another, up to twelve; the rest come together. */
+.stagger > :nth-child(2) {
+    --motion-index: 1;
+}
+
+.stagger > :nth-child(3) {
+    --motion-index: 2;
+}
+
+.stagger > :nth-child(4) {
+    --motion-index: 3;
+}
+
+.stagger > :nth-child(5) {
+    --motion-index: 4;
+}
+
+.stagger > :nth-child(6) {
+    --motion-index: 5;
+}
+
+.stagger > :nth-child(7) {
+    --motion-index: 6;
+}
+
+.stagger > :nth-child(8) {
+    --motion-index: 7;
+}
+
+.stagger > :nth-child(9) {
+    --motion-index: 8;
+}
+
+.stagger > :nth-child(10) {
+    --motion-index: 9;
+}
+
+.stagger > :nth-child(11) {
+    --motion-index: 10;
+}
+
+.stagger > :nth-child(n + 12) {
+    --motion-index: 11;
+}
+
+/*
+ * On a row of pieces: every direct child pops in, one after another, also a
+ * child that joins later. A child with its own entrance class keeps it.
+ */
+:where(.popEach) > * {
+    animation:
+        game-pop 300ms ease-out backwards,
+        game-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+/* The same for rows and cards: each child fades in while rising. */
+:where(.riseEach) > * {
+    animation:
+        game-rise-in var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out) backwards,
+        game-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+/* Leaving: the reverse of arriving, quicker. Used by `GamePresence`. */
+.popOut {
+    animation: game-pop-out var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in) forwards;
+    pointer-events: none;
+}
+
+.popCardOut {
+    transform-origin: var(--motion-origin, 50% 100%);
+    animation: game-pop-card-out var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in) forwards;
+    pointer-events: none;
+}
+
+.riseOut {
+    animation: game-rise-out var(--motion-duration-exit, 140ms)
+        var(--motion-ease-in, ease-in) forwards;
+    pointer-events: none;
+}
+
+.fadeOut {
+    animation: game-fade-out var(--motion-duration-exit, 140ms) ease-in forwards;
+    pointer-events: none;
+}
+
+/* One-shot details. Each plays once, then the element is still. */
+
+/* A value changed: its badge, chip or number swells and settles. */
+.bump {
+    animation: game-bump var(--motion-duration-pop, 320ms) ease-out;
+}
+
+/* Something landed in it or it has news: a short hop. */
+.hop {
+    animation: game-hop 420ms ease-out;
+}
+
+/* It wants a look: a quick wobble around its middle. */
+.wiggle {
+    animation: game-wiggle 520ms ease-in-out;
+}
+
+/* A hanging thing rings: it swings from its top, like a bell. */
+.swing {
+    transform-origin: 50% 12%;
+    animation: game-swing 640ms ease-in-out;
+}
+
+/* That did not work: a short sideways shake. */
+.shake {
+    animation: game-shake 320ms ease-in-out;
+}
+
+/* A turn: refresh, rotate, sync. */
+.spin {
+    animation: game-spin 520ms var(--motion-ease-out, ease-out);
+}
+
+/* Done: a check or a reward stamps in. */
+.stamp {
+    animation: game-stamp 360ms ease-out backwards;
+}
+
+/*
+ * The same details on artwork inside a control, played once each time the
+ * control is hovered or focused from the keyboard. Touch has no hover, so
+ * nothing sticks after a tap.
+ */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :is(button, a, [role="button"], [role="tab"], [role="menuitem"]):is(
+            :hover,
+            :focus-visible
+        ):not(:disabled, [aria-disabled="true"])
+        .hoverWiggle {
+        animation: game-wiggle 520ms ease-in-out;
+    }
+
+    :is(button, a, [role="button"], [role="tab"], [role="menuitem"]):is(
+            :hover,
+            :focus-visible
+        ):not(:disabled, [aria-disabled="true"])
+        .hoverSwing {
+        transform-origin: 50% 12%;
+        animation: game-swing 640ms ease-in-out;
+    }
+
+    :is(button, a, [role="button"], [role="tab"], [role="menuitem"]):is(
+            :hover,
+            :focus-visible
+        ):not(:disabled, [aria-disabled="true"])
+        .hoverHop {
+        animation: game-hop 420ms ease-out;
+    }
+
+    :is(button, a, [role="button"], [role="tab"], [role="menuitem"]):is(
+            :hover,
+            :focus-visible
+        ):not(:disabled, [aria-disabled="true"])
+        .hoverSpin {
+        animation: game-spin 520ms var(--motion-ease-out, ease-out);
+    }
+}
+
+/*
+ * A number that rolls to its value (`GameCount`). The text is in the DOM
+ * for screen readers and tests but not painted; each digit is a strip of
+ * 0 to 9 one line tall that slides to its figure, and separators stand
+ * still. Digits are keyed from the end, so only changed places move.
+ */
+.count {
+    position: relative;
+    display: inline-flex;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.countText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.countRoll {
+    display: inline-flex;
+    align-items: baseline;
+}
+
+.countDigit {
+    display: block;
+    height: 1lh;
+    overflow: hidden;
+}
+
+.countDigit::before {
+    display: block;
+    content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+    text-align: center;
+    white-space: pre;
+    transform: translateY(calc(var(--count-digit, 0) * -10%));
+    transition: transform 420ms var(--motion-ease-out, ease-out);
+}
+
+/* `rollIn`: the digits start on zero and roll to the number as it shows. */
+@starting-style {
+    .count[data-count-roll-in] .countDigit::before {
+        transform: translateY(0);
+    }
+}
+
+.countMark::before {
+    content: attr(data-mark);
+    white-space: pre;
+}
+
+@keyframes game-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.3) rotate(-14deg);
+    }
+
+    20% {
+        opacity: 1;
+    }
+
+    60% {
+        transform: scale(1.08) rotate(3deg);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+@keyframes game-pop-card {
+    0% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    25% {
+        opacity: 1;
+    }
+
+    60% {
+        transform: scale(1.04);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+/* Mirrors `bar-pop` in `BlockOptionsArt.module.css`. */
+@keyframes game-rise {
+    0% {
+        transform: translateY(0.5rem);
+    }
+
+    60% {
+        transform: translateY(-0.1875rem);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+@keyframes game-rise-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes game-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes game-slide-in {
+    from {
+        opacity: 0;
+        transform: translate(var(--motion-slide-x), var(--motion-slide-y));
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes game-swap {
+    from {
+        opacity: 0;
+        transform: translateX(var(--motion-swap-x));
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Held through an entrance's delay by its backwards fill, then over. */
+@keyframes game-wait {
+    from {
+        pointer-events: none;
+    }
+}
+
+@keyframes game-pop-out {
+    to {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+}
+
+@keyframes game-pop-card-out {
+    to {
+        opacity: 0;
+        transform: scale(0.85);
+    }
+}
+
+@keyframes game-rise-out {
+    to {
+        opacity: 0;
+        transform: translateY(0.375rem);
+    }
+}
+
+@keyframes game-fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes game-bump {
+    0% {
+        transform: scale(1);
+    }
+
+    35% {
+        transform: scale(1.28);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+@keyframes game-hop {
+    0% {
+        transform: none;
+    }
+
+    30% {
+        transform: translateY(-0.375rem) scale(1.06);
+    }
+
+    60% {
+        transform: translateY(0) scale(0.97);
+    }
+
+    80% {
+        transform: translateY(-0.125rem);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+@keyframes game-wiggle {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    15% {
+        transform: rotate(-11deg);
+    }
+
+    35% {
+        transform: rotate(9deg);
+    }
+
+    55% {
+        transform: rotate(-6deg);
+    }
+
+    75% {
+        transform: rotate(3deg);
+    }
+}
+
+@keyframes game-swing {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+
+    15% {
+        transform: rotate(16deg);
+    }
+
+    35% {
+        transform: rotate(-13deg);
+    }
+
+    55% {
+        transform: rotate(8deg);
+    }
+
+    75% {
+        transform: rotate(-4deg);
+    }
+}
+
+@keyframes game-shake {
+    0%,
+    100% {
+        transform: none;
+    }
+
+    20% {
+        transform: translateX(-0.3125rem);
+    }
+
+    45% {
+        transform: translateX(0.25rem);
+    }
+
+    70% {
+        transform: translateX(-0.1875rem);
+    }
+
+    88% {
+        transform: translateX(0.0625rem);
+    }
+}
+
+@keyframes game-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes game-stamp {
+    0% {
+        opacity: 0;
+        transform: scale(1.7) rotate(-12deg);
+    }
+
+    55% {
+        opacity: 1;
+        transform: scale(0.92) rotate(2deg);
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Entrances that start hidden fade in; nothing moves. */
+    .pop,
+    .popCard,
+    .riseIn,
+    .fadeIn,
+    .slideIn,
+    .swap,
+    .stamp,
+    :where(.popEach) > *,
+    :where(.riseEach) > * {
+        animation: game-fade-in 120ms ease-out backwards;
+        animation-delay: 0s;
+    }
+
+    .popOut,
+    .popCardOut,
+    .riseOut,
+    .fadeOut {
+        animation: game-fade-out 100ms ease-in forwards;
+    }
+
+    .rise,
+    .bump,
+    .hop,
+    .wiggle,
+    .swing,
+    .shake,
+    .spin {
+        animation: none;
+    }
+
+    .countDigit::before {
+        transition: none;
+    }
+}

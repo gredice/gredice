@@ -8,6 +8,10 @@ import {
     useSyncExternalStore,
 } from 'react';
 import { Close } from '../icons';
+import {
+    backdropMotionClassName,
+    dialogMotionClassName,
+} from '../lib/popupMotion';
 import { getTriggerRender } from '../lib/triggerRender';
 import { cx } from '../utils';
 
@@ -152,7 +156,8 @@ function DesktopModal({
                 <DialogPrimitive.Backdrop
                     data-modal-backdrop="desktop"
                     className={cx(
-                        'fixed inset-0 z-50 min-h-dvh bg-background/80 backdrop-blur-xs data-[starting-style]:animate-in data-[starting-style]:fade-in-0 data-[ending-style]:animate-out data-[ending-style]:fade-out-0 motion-reduce:animate-none motion-reduce:transition-none supports-[-webkit-touch-callout:none]:absolute',
+                        'fixed inset-0 z-50 min-h-dvh bg-background/80 backdrop-blur-xs supports-[-webkit-touch-callout:none]:absolute',
+                        backdropMotionClassName,
                         overlayClassName,
                     )}
                 />
@@ -162,8 +167,10 @@ function DesktopModal({
                             ? {}
                             : { 'aria-describedby': undefined })}
                         initialFocus={initialFocus}
+                        data-modal-surface="dialog"
                         className={cx(
-                            'pointer-events-auto fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg min-w-0 -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-auto overflow-y-auto overscroll-contain border bg-background p-6 shadow-lg duration-200 [overflow-wrap:anywhere] data-[starting-style]:animate-in data-[starting-style]:fade-in-0 data-[starting-style]:zoom-in-95 data-[ending-style]:animate-out data-[ending-style]:fade-out-0 data-[ending-style]:zoom-out-95 motion-reduce:animate-none motion-reduce:transition-none sm:rounded-lg',
+                            'pointer-events-auto fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg min-w-0 -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-auto overflow-y-auto overscroll-contain border bg-background p-6 shadow-lg [overflow-wrap:anywhere] sm:rounded-lg',
+                            dialogMotionClassName,
                             className,
                         )}
                         {...rest}
@@ -251,6 +258,7 @@ function MobileModal({
                                 ? {}
                                 : { 'aria-describedby': undefined })}
                             initialFocus={initialFocus}
+                            data-modal-surface="sheet"
                             className={cx(
                                 'fixed inset-x-0 bottom-0 z-50 mt-4 flex max-h-[calc(100dvh-1rem)] w-full max-w-full min-w-0 touch-none flex-col overflow-hidden rounded-t-[10px] border bg-background outline-hidden [transform:translateY(var(--drawer-swipe-movement-y))] transition-transform duration-300 ease-out data-[swiping]:select-none data-[swiping]:duration-0 data-[starting-style]:[transform:translateY(calc(100%+2px))] data-[ending-style]:[transform:translateY(calc(100%+2px))] data-[ending-style]:duration-[calc(var(--drawer-swipe-strength,1)*300ms)] motion-reduce:!animate-none motion-reduce:!transition-none motion-reduce:!duration-0',
                                 className,

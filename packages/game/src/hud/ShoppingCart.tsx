@@ -32,6 +32,7 @@ import {
     HarvestScheduleStep,
 } from '../shared-ui/delivery/HarvestScheduleStep';
 import { isHarvestDateWithinRange } from '../shared-ui/delivery/harvestSchedule';
+import { GameCount } from '../shared-ui/game-motion';
 import {
     GameCandyButton,
     gameChipClassName,
@@ -382,30 +383,35 @@ export function ShoppingCart({
                 </Alert>
             )}
             <Stack>
+                {/* The hint fades first, then its room eases shut (and the
+                    other way round), so the rows below glide instead of
+                    jumping. */}
                 <div
                     className={cx(
-                        'opacity-0 transition-opacity duration-150',
+                        'grid opacity-0 transition-[opacity,grid-template-rows,margin-bottom] duration-150 ease-out motion-reduce:transition-none',
                         reserveSunflowersSuggestionLayout
-                            ? 'h-auto mb-4'
-                            : 'h-0',
+                            ? 'grid-rows-[1fr] mb-4'
+                            : 'grid-rows-[0fr]',
                         showSunflowersSuggestion
                             ? 'opacity-100'
                             : 'pointer-events-none',
                     )}
                     data-shopping-cart-sunflowers-suggestion
                 >
-                    <div
-                        className={cx(
-                            gameToneClassName,
-                            'rounded-2xl border-2 border-(--tone) bg-(--tone-surface) px-3 py-2 text-sm font-semibold text-(--tone-surface-ink)',
-                        )}
-                        data-tone="sunflower"
-                    >
-                        Dio košare možeš platiti u{' '}
-                        <span>
-                            <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
-                        </span>
-                        . Odaberi željeni način plaćanja desno od cijene.
+                    <div className="min-h-0 overflow-hidden">
+                        <div
+                            className={cx(
+                                gameToneClassName,
+                                'rounded-2xl border-2 border-(--tone) bg-(--tone-surface) px-3 py-2 text-sm font-semibold text-(--tone-surface-ink)',
+                            )}
+                            data-tone="sunflower"
+                        >
+                            Dio košare možeš platiti u{' '}
+                            <span>
+                                <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
+                            </span>
+                            . Odaberi željeni način plaćanja desno od cijene.
+                        </div>
                     </div>
                 </div>
                 <Stack>
@@ -448,10 +454,13 @@ export function ShoppingCart({
                                     level="body1"
                                     className="font-extrabold tabular-nums"
                                 >
-                                    {cart?.total.toFixed(2) ??
-                                        (isLocalHudPreview
-                                            ? '0.00'
-                                            : undefined)}{' '}
+                                    {cart ? (
+                                        <GameCount
+                                            value={cart.total.toFixed(2)}
+                                        />
+                                    ) : isLocalHudPreview ? (
+                                        '0.00'
+                                    ) : undefined}{' '}
                                     €
                                 </Typography>
                                 {(cart?.totalSunflowers ?? 0) > 0 && (
@@ -462,11 +471,11 @@ export function ShoppingCart({
                                             'inline-flex items-center gap-1 px-2.5 py-0.5',
                                         )}
                                     >
-                                        {(cart?.totalSunflowers ?? 0) > 0
-                                            ? formatSunflowers(
-                                                  cart?.totalSunflowers ?? 0,
-                                              )
-                                            : '0'}{' '}
+                                        <GameCount
+                                            value={formatSunflowers(
+                                                cart?.totalSunflowers ?? 0,
+                                            )}
+                                        />{' '}
                                         <GameSunflowerIcon className="inline-block size-[1.2em]" />
                                     </Typography>
                                 )}

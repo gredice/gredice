@@ -2,6 +2,7 @@ import { GameSunflowerIcon } from '@gredice/ui/GameIcons';
 import { Row } from '@gredice/ui/Row';
 import { Typography } from '@gredice/ui/Typography';
 import type { useShoppingCart } from '../../../hooks/useShoppingCart';
+import { GameCount } from '../../../shared-ui/game-motion';
 import { formatSunflowers } from '../../../utils/sunflowerPricing';
 
 export function SunflowerCheckoutBalance({
@@ -16,7 +17,7 @@ export function SunflowerCheckoutBalance({
             <Row justifyContent="space-between" spacing={4}>
                 <Typography level="body1">Za plaćanje</Typography>
                 <Typography level="body1" bold>
-                    {formatSunflowers(pendingSunflowers)}{' '}
+                    <GameCount value={formatSunflowers(pendingSunflowers)} />{' '}
                     <span className="text-lg">
                         <GameSunflowerIcon className="inline-block size-[1.2em] align-[-0.2em]" />
                     </span>

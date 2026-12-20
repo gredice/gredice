@@ -55,7 +55,10 @@ import {
     raisedBedFieldPlantingLabels,
 } from './plantLifecycleMilestones';
 import { RaisedBedAdvancedSowingPlantingDetails } from './RaisedBedAdvancedSowingPlantingDetails';
-import { RaisedBedDetailsTabsList } from './RaisedBedDetailsTabsList';
+import {
+    RaisedBedDetailsTabsList,
+    raisedBedTabPanelClassName,
+} from './RaisedBedDetailsTabsList';
 import { RaisedBedFieldIconStack } from './RaisedBedFieldIconStack';
 import {
     RaisedBedFieldGrowthBar,
@@ -668,7 +671,10 @@ export function RaisedBedFieldItemPlanted({
                             showOperations={!isHistorical}
                         />
                         {!isHistorical && (
-                            <TabsContent value="operations">
+                            <TabsContent
+                                className={raisedBedTabPanelClassName}
+                                value="operations"
+                            >
                                 {selectedPlanting ? (
                                     <SelectedPlantingOperations
                                         gardenId={gardenId}
@@ -686,6 +692,7 @@ export function RaisedBedFieldItemPlanted({
                             </TabsContent>
                         )}
                         <TabsContent
+                            className={raisedBedTabPanelClassName}
                             data-plant-details-bed={raisedBedId}
                             data-plant-details-confirmed={hasConfirmedPlanting(
                                 field.plantStatus,
@@ -716,6 +723,7 @@ export function RaisedBedFieldItemPlanted({
                             </ScrollArea>
                         </TabsContent>
                         <TabsContent
+                            className={raisedBedTabPanelClassName}
                             data-plant-details-bed={raisedBedId}
                             data-plant-details-confirmed={hasConfirmedPlanting(
                                 field.plantStatus,

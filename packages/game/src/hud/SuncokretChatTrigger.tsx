@@ -4,6 +4,7 @@ import { sunflowerMascotArtwork } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import type { Ref } from 'react';
+import { gameHoverWiggleClassName } from '../shared-ui/game-motion';
 import {
     GameMedallionButton,
     type GameMedallionSize,
@@ -98,7 +99,10 @@ export function SuncokretChatTrigger({
                         draggable={false}
                         width={artworkSize}
                         height={artworkSize}
-                        className={styles.mascotArt}
+                        className={cx(
+                            styles.mascotArt,
+                            gameHoverWiggleClassName,
+                        )}
                     />
                 }
             />

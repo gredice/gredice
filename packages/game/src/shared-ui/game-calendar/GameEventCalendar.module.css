@@ -7,6 +7,11 @@
  * Tailwind utilities.
  */
 .calendar {
+    /*
+     * A new month slides in from the side; the board clips it, so the
+     * dialog around it never scrolls sideways while it does.
+     */
+    overflow-x: clip;
     /* Done and planned markers; `data-accent="blue"` turns them water. */
     --calendar-accent: #4c9a1d;
     --calendar-cart: #c8620a;
@@ -206,7 +211,22 @@ button.dayFlat[data-has-entries="true"]:hover {
 
 .calendar
     .day[data-selectable="true"]:not([data-event-calendar-selected]):active {
-    transform: translateY(1px);
+    transform: translateY(2px);
+}
+
+/* The day the player picks pops into its grass candy, inside its cell. */
+.calendar .day[data-event-calendar-selected] {
+    animation: calendar-day-pick 240ms var(--motion-ease-pop, ease-out);
+}
+
+@keyframes calendar-day-pick {
+    from {
+        transform: scale(0.92);
+    }
+
+    to {
+        transform: none;
+    }
 }
 
 /*
@@ -425,6 +445,10 @@ button.dayFlat[data-has-entries="true"]:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .calendar .day[data-event-calendar-selected] {
+        animation: none;
+    }
+
     .calendar
         .day[data-selectable="true"]:not([data-event-calendar-selected]):hover,
     .calendar

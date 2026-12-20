@@ -105,7 +105,7 @@
 }
 
 .polaroid:active {
-    transform: translateY(1px);
+    transform: translateY(2px);
 }
 
 .polaroid:focus-visible,
@@ -115,6 +115,7 @@
 }
 
 .polaroidPhoto {
+    position: relative;
     display: block;
     overflow: hidden;
     aspect-ratio: 4 / 3;
@@ -127,6 +128,34 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+}
+
+/*
+ * Another photo is chosen: the last one stays on the mat until the new one
+ * has loaded, then the new one fades in over it.
+ */
+.polaroidImage[data-loaded="false"] {
+    opacity: 0;
+}
+
+.polaroidImage[data-loaded="true"] {
+    transition: opacity 160ms var(--motion-ease-out, ease-out);
+}
+
+.polaroidImageBehind {
+    position: absolute;
+    inset: 0;
+}
+
+.polaroidImageBehind[data-leaving="true"] {
+    animation: polaroid-image-leave 160ms var(--motion-ease-out, ease-out)
+        forwards;
+}
+
+@keyframes polaroid-image-leave {
+    to {
+        opacity: 0;
+    }
 }
 
 .polaroidCaption {
@@ -430,8 +459,14 @@
 
 @media (prefers-reduced-motion: reduce) {
     .polaroid,
+    .polaroidImage[data-loaded="true"],
     .thumb {
         transition: none;
+    }
+
+    .polaroidImageBehind[data-leaving="true"] {
+        animation: none;
+        opacity: 0;
     }
 
     .polaroid:hover,

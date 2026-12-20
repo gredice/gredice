@@ -28,6 +28,7 @@ import {
     useCurrentAccount,
 } from '../../hooks/useCurrentAccount';
 import { formatSunflowers } from '../../utils/sunflowerPricing';
+import { gameRiseInClassName } from '../game-motion';
 import { gameChipClassName } from '../game-pieces/GamePieces';
 import { NoSunflowersPlaceholder } from './NoSunflowersPlaceholder';
 import {
@@ -265,8 +266,10 @@ function SunflowerHistoryRow({
     label: string;
 }) {
     return (
+        // A row rises in when it arrives: on load, after a claim or with
+        // the next page.
         <ListItem
-            className="rounded-2xl py-1.5 hover:bg-transparent"
+            className={`rounded-2xl py-1.5 hover:bg-transparent ${gameRiseInClassName}`}
             label={
                 <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">

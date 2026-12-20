@@ -2,6 +2,7 @@ import { Spinner } from '@gredice/ui/Spinner';
 import { cx } from '@gredice/ui/utils';
 import type { CSSProperties, ReactNode } from 'react';
 import { woodenSignColors } from '../../data/woodenSignColors';
+import { gameMotionIndex, gamePopClassName } from '../../shared-ui/game-motion';
 import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
 import styles from './WoodenSign.module.css';
 import { WoodenSignActionArtwork } from './WoodenSignActionArtwork';
@@ -45,20 +46,23 @@ export function WoodenSign({
                 <span className={cx(styles.nail, 'bottom-1.5 left-1.5')} />
                 <span className={cx(styles.nail, 'bottom-1.5 right-1.5')} />
             </div>
+            {/* The two medallions pop in beside the sign, one after the
+                other, as it opens. */}
             <GameMedallionButton
-                className={styles.cancel}
+                className={cx(styles.cancel, gamePopClassName)}
                 disabled={saving}
                 icon={<WoodenSignActionArtwork art="cancel" />}
                 label="Odustani"
                 onClick={onCancel}
                 size="lg"
+                style={gameMotionIndex(2)}
             />
             <div aria-hidden className={styles.post} />
             {/* Not `disabled` while saving, so focus stays in the dialog. */}
             <GameMedallionButton
                 aria-busy={saving || undefined}
                 aria-disabled={saving || undefined}
-                className={styles.save}
+                className={cx(styles.save, gamePopClassName)}
                 disabled={saveState === 'unavailable'}
                 icon={
                     saving ? (
@@ -72,6 +76,7 @@ export function WoodenSign({
                 }
                 label="Spremi natpis"
                 size="lg"
+                style={gameMotionIndex(3)}
                 tone="grass"
                 type="submit"
             />

@@ -104,7 +104,15 @@ function projectToCanvas(
  * requested only when the block, the bubble's size or the HUD changes;
  * camera moves already request their own.
  */
-export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
+export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer({
+    exiting = false,
+}: {
+    /**
+     * The pop-up has closed and is leaving: it keeps showing what it showed
+     * last while it shrinks into its tail, and takes no input.
+     */
+    exiting?: boolean;
+}) {
     const store = useGameStateStore();
     const editing = useGameState((state) =>
         state.blockEditing?.mode === 'menu' ||
@@ -132,6 +140,10 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
     const [status, setStatus] = useState<
         (BlockOptionsToolbarStatus & { sequence: number }) | null
     >(null);
+    // Presses on unavailable tiles, counted per tile: each one shakes it.
+    const [nudges, setNudges] = useState<
+        Partial<Record<BlockOptionsActionId, number>>
+    >({});
 
     const blockId = editing?.blockId ?? null;
     const visualAnchor =
@@ -183,6 +195,38 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
     );
     const blockName = target?.block.name ?? editing?.blockName ?? '';
     const label = getBlockOptionsBlockLabel(blockData, blockName);
+    const toolbarStatus = status?.sequence === sequence ? status : null;
+    const hidden = editing?.mode === 'moving';
+
+    // What the pop-up showed last, so it can keep showing it while it
+    // leaves after editing has closed.
+    const [shown, setShown] = useState<{
+        actions: NonNullable<typeof actions>;
+        anchor: NonNullable<typeof anchor>;
+        hidden: boolean;
+        label: string;
+        status: BlockOptionsToolbarStatus | null;
+    } | null>(null);
+    if (
+        editing &&
+        anchor &&
+        actions &&
+        (shown?.actions !== actions ||
+            shown.anchor !== anchor ||
+            shown.hidden !== hidden ||
+            shown.label !== label ||
+            shown.status !== toolbarStatus)
+    ) {
+        setShown({ actions, anchor, hidden, label, status: toolbarStatus });
+    }
+    const view = editing
+        ? anchor && actions
+            ? shown
+            : null
+        : exiting
+          ? shown
+          : null;
+    const viewAnchor = view?.anchor ?? null;
 
     // Placement state read by the frame callback, kept out of React.
     const requestRenderRef = useRef(requestRender);
@@ -202,9 +246,9 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
     );
 
     useEffect(() => {
-        bottomYRef.current = anchor?.bottomY ?? 0;
+        bottomYRef.current = viewAnchor?.bottomY ?? 0;
         requestRender(renderReason);
-    }, [anchor, requestRender]);
+    }, [viewAnchor, requestRender]);
 
     useEffect(() => {
         // `canvasSize` is a dependency: the canvas can move or resize
@@ -360,6 +404,10 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
         setStatus(next && sequence !== null ? { ...next, sequence } : null);
     }
 
+    function nudgeTile(id: BlockOptionsActionId) {
+        setNudges((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }));
+    }
+
     function readActiveMenu() {
         const current = store.getState().blockEditing;
         if (
@@ -395,6 +443,7 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
         }
         trackAction(id, action.disabledReason !== null);
         if (action.disabledReason !== null) {
+            nudgeTile(id);
             showStatus({ kind: 'status', message: action.disabledReason });
             return;
         }
@@ -467,6 +516,7 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
         }
         trackAction('move', action.disabledReason !== null);
         if (action.disabledReason !== null) {
+            nudgeTile('move');
             showStatus({ kind: 'status', message: action.disabledReason });
             return;
         }
@@ -488,30 +538,37 @@ export const BlockOptionsPopupLayer = memo(function BlockOptionsPopupLayer() {
         }
     }
 
-    if (!editing || !anchor || !actions) {
+    // Editing closed from a running move: the bubble was hidden, so there
+    // is nothing to see leave.
+    if (!view || (!editing && view.hidden)) {
         return null;
     }
 
     return (
         <Html
             calculatePosition={calculatePosition}
-            position={anchor.top}
+            position={view.anchor.top}
+            // While it leaves, presses go through to the garden behind it.
+            style={editing ? undefined : { pointerEvents: 'none' }}
             zIndexRange={[70, 61]}
         >
             <div
                 ref={wrapperRef}
-                className="data-[placed=false]:invisible"
+                // Its entrance waits, paused, until it is placed and shows.
+                className="data-[placed=false]:invisible data-[placed=false]:**:[animation-play-state:paused]!"
                 data-block-options-popup-layer
                 data-placed="false"
             >
                 <BlockOptionsToolbar
                     ref={handleBubble}
-                    actions={actions}
-                    hidden={editing.mode === 'moving'}
-                    label={label}
+                    actions={view.actions}
+                    exiting={!editing}
+                    hidden={view.hidden}
+                    label={view.label}
+                    nudges={nudges}
                     onAction={handleAction}
                     onMovePointerDown={handleMovePointerDown}
-                    status={status?.sequence === sequence ? status : null}
+                    status={view.status}
                 />
             </div>
         </Html>

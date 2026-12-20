@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { seedMessages } from '../../../packages/game/src/hud/suncokretChatUtils';
+import { settleMotion } from './motionTestSupport';
 import { SuncokretChatHudStory } from './SuncokretChatHudStory';
 
 test.use({ timezoneId: 'Europe/Zagreb' });
@@ -155,6 +156,9 @@ for (const viewport of [
             chat.locator('[data-chat-message-scroller] img').first(),
         ).toBeVisible();
         await expect(chat).toContainText('Grah ima zrele mahune.');
+        // The panel pops open and a new message rises in: three boxes read
+        // one after another only agree once that is over.
+        await settleMotion(page.locator('body'));
         const answer = chat
             .locator('[data-chat-message][data-align="start"]')
             .first();

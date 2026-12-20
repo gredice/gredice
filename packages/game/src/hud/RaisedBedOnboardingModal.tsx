@@ -34,6 +34,7 @@ import {
 } from '../hooks/useShoppingCartTransientHub';
 import { KnownPages } from '../knownPages';
 import { GameModal } from '../shared-ui/game-modal';
+import { gameMotionIndex, gamePopClassName } from '../shared-ui/game-motion';
 import {
     GameMedallion,
     GameMedallionButton,
@@ -223,12 +224,19 @@ function LayoutGrid({
                             }
                         >
                             {placement ? (
+                                // A new plan pops its plants into the
+                                // fields from the top left corner.
                                 <PlantOrSortImage
                                     alt={placement.cropDetails.sortName}
-                                    className="object-cover"
+                                    className={cx(
+                                        'object-cover',
+                                        gamePopClassName,
+                                    )}
                                     fill
+                                    key={placement.cropDetails.sortName}
                                     plantSort={placement.cropDetails.sort}
                                     sizes="76px"
+                                    style={gameMotionIndex(row + col)}
                                 />
                             ) : null}
                             {positionIndex === companionPosition && (

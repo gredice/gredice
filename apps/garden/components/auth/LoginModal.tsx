@@ -70,6 +70,8 @@ const defaultTitle = 'Prijava';
 
 const authContentTransitionClassName =
     'w-full animate-in fade-in-0 duration-200 ease-out motion-reduce:duration-[120ms]';
+// Prijava and Registracija swap with the same rise.
+const authTabTransitionClassName = `${authContentTransitionClassName} motion-safe:slide-in-from-bottom-2`;
 const authContentDirectionClassNames = {
     email: 'motion-safe:slide-in-from-bottom-2',
     providers: 'motion-safe:slide-in-from-top-2',
@@ -97,6 +99,11 @@ export default function LoginModal({
     const [emailExpanded, setEmailExpanded] = useState(false);
     const [shouldAnimateAuthContent, setShouldAnimateAuthContent] =
         useState(false);
+    // Remounts the hero when the providers come back, so it pops in again.
+    const [heroReturns, setHeroReturns] = useState(0);
+    // The form only rises in after a tab was switched, not when the email
+    // view opens (that view rises as a whole).
+    const [tabSwitched, setTabSwitched] = useState(false);
     const emailTriggerId = useId();
     const restoreEmailTriggerFocusRef = useRef(false);
     const lastLoginProvider = useLastLoginProvider(
@@ -247,24 +254,34 @@ export default function LoginModal({
         });
     };
 
-    function handleOpenChange(nextOpen: boolean) {
-        if (!nextOpen) {
+    // The dialog keeps the view it shows while it closes, and starts over
+    // when it opens again, before it is painted.
+    const [wasOpen, setWasOpen] = useState(open);
+    if (wasOpen !== open) {
+        setWasOpen(open);
+        if (open) {
             setActiveTab(defaultTab);
             setEmailExpanded(false);
             setError(undefined);
             setShouldAnimateAuthContent(false);
+            setTabSwitched(false);
         }
+    }
+
+    function handleOpenChange(nextOpen: boolean) {
         onOpenChange?.(nextOpen);
     }
 
     const handleTabChange = (value: string) => {
         if (value === 'login' || value === 'register') {
+            setTabSwitched(true);
             setActiveTab(value);
             setError(undefined);
         }
     };
 
     const handleEmailExpand = () => {
+        setTabSwitched(false);
         setShouldAnimateAuthContent(true);
         setEmailExpanded(true);
     };
@@ -272,6 +289,7 @@ export default function LoginModal({
     const handleProvidersBack = () => {
         restoreEmailTriggerFocusRef.current = true;
         setShouldAnimateAuthContent(true);
+        setHeroReturns((count) => count + 1);
         setEmailExpanded(false);
         setError(undefined);
     };
@@ -321,16 +339,26 @@ export default function LoginModal({
                             alignItems="center"
                             className="pt-1 text-center"
                         >
-                            {emailExpanded ? null : (
-                                <Image
-                                    alt=""
-                                    className={styles.hero}
-                                    height={336}
-                                    src={loginGardenHeroArtwork}
-                                    unoptimized
-                                    width={496}
-                                />
-                            )}
+                            {/* The hero folds away for the email form and
+                                pops back with the providers. */}
+                            <div
+                                aria-hidden
+                                className={styles.heroFrame}
+                                data-collapsed={emailExpanded || undefined}
+                                inert={emailExpanded || undefined}
+                            >
+                                <div className={styles.heroFold}>
+                                    <Image
+                                        alt=""
+                                        className={styles.hero}
+                                        height={336}
+                                        key={heroReturns}
+                                        src={loginGardenHeroArtwork}
+                                        unoptimized
+                                        width={496}
+                                    />
+                                </div>
+                            </div>
                             <Stack spacing={1} alignItems="center">
                                 <Typography
                                     level="h3"
@@ -473,7 +501,15 @@ export default function LoginModal({
                                         </TabsList>
                                         <TabsContent
                                             value="login"
-                                            className="mt-0"
+                                            className={cx(
+                                                'mt-0',
+                                                // Only the tab coming in:
+                                                // the one going out would
+                                                // stay beside it to finish.
+                                                tabSwitched &&
+                                                    activeTab === 'login' &&
+                                                    authTabTransitionClassName,
+                                            )}
                                         >
                                             <Stack spacing={3}>
                                                 <EmailPasswordForm
@@ -482,7 +518,7 @@ export default function LoginModal({
                                                     submitText="Prijava"
                                                 />
                                                 {error && (
-                                                    <LoginNotice>
+                                                    <LoginNotice key={error}>
                                                         {error}
                                                     </LoginNotice>
                                                 )}
@@ -490,7 +526,15 @@ export default function LoginModal({
                                         </TabsContent>
                                         <TabsContent
                                             value="register"
-                                            className="mt-0"
+                                            className={cx(
+                                                'mt-0',
+                                                // Only the tab coming in:
+                                                // the one going out would
+                                                // stay beside it to finish.
+                                                tabSwitched &&
+                                                    activeTab === 'register' &&
+                                                    authTabTransitionClassName,
+                                            )}
                                         >
                                             <Stack spacing={3}>
                                                 <EmailPasswordForm
@@ -500,7 +544,7 @@ export default function LoginModal({
                                                     registration
                                                 />
                                                 {error && (
-                                                    <LoginNotice>
+                                                    <LoginNotice key={error}>
                                                         {error}
                                                     </LoginNotice>
                                                 )}

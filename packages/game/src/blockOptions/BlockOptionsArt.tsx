@@ -1,6 +1,10 @@
 import { cx } from '@gredice/ui/utils';
 import Image from 'next/image';
 import {
+    gamePopCardClassName,
+    gamePopCardOutClassName,
+} from '../shared-ui/game-motion';
+import {
     GameMedallion,
     gameCandyClassName,
     gameChipClassName,
@@ -128,8 +132,20 @@ export function BlockOptionsBurst({ className }: { className?: string }) {
  */
 export const blockOptionsPopClassName = styles.pop;
 
-/** The carry hint grows out of its tail with a small overshoot. */
-export const blockOptionsBubblePopClassName = styles.bubble;
+/**
+ * The carry hint grows out of its tail with a small overshoot: the shared
+ * card pop, from the tail's offset.
+ */
+export const blockOptionsBubblePopClassName = cx(
+    gamePopCardClassName,
+    styles.bubble,
+);
+
+/**
+ * A bubble shrinks back into the point it grew from (`--motion-origin`)
+ * and fades as it leaves: the shared card exit.
+ */
+export const blockOptionsBubbleExitClassName = gamePopCardOutClassName;
 
 /**
  * The Expand bar rises with a small bounce, never from transparent and never
