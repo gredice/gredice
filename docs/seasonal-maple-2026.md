@@ -30,12 +30,12 @@ Reproduce browser captures with `GREDICE_GARDEN_CT_PORT=3197 pnpm --dir apps/gar
 
 ## 21 December 2026 spring blossom verification
 
-The dense mixed grove now runs in full spring as well as autumn. In local headless Chromium with SwiftShader on macOS arm64, each spring run recorded 20 frames at device scale 1, including the first shadow pass. Both tiers stayed below the current limits of 155,000 triangles and 400 draws per frame.
+The dense mixed grove now runs in full spring as well as autumn. Both seasons ran twice per quality tier in local headless Chromium with SwiftShader on macOS arm64. Each run recorded 20 frames at device scale 1, including the first shadow pass. The table shows the range of spring peaks. Both tiers stayed below the current limits of 155,000 triangles and 400 draws per frame.
 
 | Spring quality and canvas | Peak triangles | Peak draws |
 | --- | ---: | ---: |
-| High, 680 × 520 at zoom 90 | 101,761 | 224 |
-| Low, 390 × 440 at zoom 57 | 63,793 | 99 |
+| High, 680 × 520 at zoom 90 | 113,347–113,787 | 214–215 |
+| Low, 390 × 440 at zoom 57 | 59,265–63,793 | 97–99 |
 
 These are fixture render counts. The spring review images for both the maple and the shrub were captured with Chromium and SwiftShader in the Playwright 1.62.1 Ubuntu 26.04 image.
 

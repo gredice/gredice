@@ -50,6 +50,8 @@ export function SeasonalMapleProbe({
         if (dense) {
             // The first loaded frame includes shadow-map construction. Keep
             // that peak as well as a sample after the scene has settled.
+            // React can take another frame to commit the ready report.
+            if (frameCosts.current.length === 20) return;
             frameCosts.current.push({
                 draws: gl.info.render.calls,
                 triangles: gl.info.render.triangles,

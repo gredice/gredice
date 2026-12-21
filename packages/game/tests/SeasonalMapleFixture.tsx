@@ -289,6 +289,7 @@ export function SeasonalMapleFixture({
                                     </div>
                                 </Html>
                                 <SeasonalMapleProbe
+                                    key={dense ? revision : undefined}
                                     ready={Boolean(ready)}
                                     onReady={onReady}
                                     scenario={scenario}
