@@ -80,12 +80,15 @@ export function registerFoliageLod(
     scale: Vector3,
     leaves: LeafKind[],
     kind: 'crown' | 'default' = 'default',
+    leafEnd?: { vertices: number; indices: number },
 ) {
     const source = geometry.index;
     if (!source || !leaves.length) return;
     // Retained parts (wood, stems and pots) precede the leaf vertices.
-    let firstVertex = geometry.attributes.position.count;
-    let retainedCount = source.count;
+    let firstVertex = leafEnd?.vertices ?? geometry.attributes.position.count;
+    let retainedCount = leafEnd?.indices ?? source.count;
+    // Blossom follows the leaves. Keep the whole flower at both zooms.
+    const trailing = source.array.subarray(retainedCount);
     for (const kind of leaves) {
         const rim = leafRimSize(kind);
         firstVertex -= rim + 1;
@@ -93,7 +96,7 @@ export function registerFoliageLod(
     }
     const retained = source.array.subarray(0, retainedCount);
     function reduce(pattern: Record<LeafKind, number[]>) {
-        let length = retainedCount;
+        let length = retainedCount + trailing.length;
         for (const kind of leaves) length += pattern[kind].length;
         const index =
             geometry.attributes.position.count <= 65535
@@ -107,6 +110,7 @@ export function registerFoliageLod(
                 index[cursor++] = vertex + offset;
             vertex += leafRimSize(kind) + 1;
         }
+        index.set(trailing, cursor);
         return { index, counts: [] };
     }
 

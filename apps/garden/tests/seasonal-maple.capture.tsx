@@ -108,7 +108,17 @@ async function checkShrubs(
         expect(shrub.foliage).toHaveLength(1);
         const colors = shrub.foliage[0].colors;
         expect(colors.length).toBeGreaterThan(0);
-        expect(shrub.foliage[0].triangles).toBe(trianglesByStage[shrub.stage]);
+        const flowering = !disabled && scenario.startsWith('spring');
+        const extraTriangles =
+            shrub.foliage[0].triangles - trianglesByStage[shrub.stage];
+        const blossoms = extraTriangles / meshes.SeasonalMaple_Blossom;
+        if (flowering) {
+            expect(Number.isInteger(blossoms)).toBe(true);
+            expect(blossoms).toBeGreaterThan(0);
+            expect(blossoms).toBeLessThanOrEqual(14);
+        } else {
+            expect(extraTriangles).toBe(0);
+        }
         if (
             disabled ||
             scenario === 'summer' ||
@@ -119,9 +129,28 @@ async function checkShrubs(
                     ? data.cached.leafColor
                     : (springColors[scenario] ?? data.cached.leafColor),
             );
+            // Each appended flower is a fan with one centre and one rim
+            // vertex per triangle. All the preceding leaves stay uniform.
+            const leafValues =
+                colors.length -
+                blossoms * (meshes.SeasonalMaple_Blossom + 1) * 3;
+            expect(leafValues).toBeGreaterThan(0);
             expect(
-                colors.every((value, index) => value === colors[index % 3]),
+                colors
+                    .slice(0, leafValues)
+                    .every((value, index) => value === colors[index % 3]),
             ).toBe(true);
+            if (flowering)
+                expect(
+                    colors
+                        .slice(leafValues)
+                        .some(
+                            (red, i, rgb) =>
+                                i % 3 === 0 &&
+                                red > rgb[i + 2] &&
+                                rgb[i + 2] > rgb[i + 1],
+                        ),
+                ).toBe(true);
         }
         if (scenario === 'autumn' && !disabled)
             expect(new Set(colors).size).toBeGreaterThan(3);
@@ -233,14 +262,19 @@ test('seasonal maple follows shared clock and disable toggles without changing c
     }
 });
 
-for (const small of [false, true])
-    test(`seasonal maple dense mixed grove ${small ? 'low' : 'high'}`, async ({
+for (const [scenario, small] of [
+    ['autumn', false],
+    ['autumn', true],
+    ['springFull', false],
+    ['springFull', true],
+] as const)
+    test(`seasonal maple dense mixed grove ${small ? 'low' : 'high'} ${scenario}`, async ({
         mount,
     }) => {
         const fixture = await mount(
             <SeasonalMapleFixture
                 rotation={0}
-                scenario="autumn"
+                scenario={scenario}
                 dense
                 small={small}
             />,
@@ -248,6 +282,7 @@ for (const small of [false, true])
         await expect(fixture).toHaveAttribute('data-ready', /.+/);
         const data: {
             sourceIds: string[];
+            shrubs: { foliage: { triangles: number }[] }[];
             leaves: number;
             frameCosts: { draws: number; triangles: number }[];
         } = JSON.parse((await fixture.getAttribute('data-ready')) ?? '{}');
@@ -256,8 +291,15 @@ for (const small of [false, true])
             expect.arrayContaining(['legacy-bush', ...mapleSources]),
         );
         expect(data.sourceIds).not.toContain('shrub-disabled');
-        expect(data.leaves).toBeGreaterThan(0);
-        expect(data.leaves).toBeLessThanOrEqual(small ? 24 : 160);
+        if (scenario === 'springFull') {
+            expect(data.leaves).toBe(0);
+            expect(data.shrubs[0].foliage[0].triangles).toBeGreaterThan(
+                trianglesByStage.full,
+            );
+        } else {
+            expect(data.leaves).toBeGreaterThan(0);
+            expect(data.leaves).toBeLessThanOrEqual(small ? 24 : 160);
+        }
         const { frameCosts } = data;
         expect(frameCosts).toHaveLength(20);
         const peakDraws = Math.max(...frameCosts.map((frame) => frame.draws));
@@ -267,6 +309,7 @@ for (const small of [false, true])
         const settled = frameCosts.slice(-5);
         console.log(
             'Dense mixed grove',
+            scenario,
             small ? 'low' : 'high',
             JSON.stringify({
                 sources: data.sourceIds.length,
@@ -277,7 +320,6 @@ for (const small of [false, true])
             }),
         );
         expect(peakDraws).toBeLessThan(400);
-        // The 2026-12 maple has 3,715 triangles, up from 3,330.
         expect(peakTriangles).toBeLessThan(155_000);
         for (const frame of settled) expect(frame.triangles).toBeGreaterThan(0);
     });

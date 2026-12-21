@@ -85,16 +85,24 @@ export function AutumnShrubProbe({
         );
         if (!legacyBush || !(canopy instanceof Mesh))
             throw new Error('Missing reference bush canopy');
-        // Seasonal vertex colours live on a clone of the matching GLTF mesh.
+        // The smooth crown keeps the model's positions, followed in spring
+        // by whole flowers. Compare the surface itself to identify its stage.
+        const position = canopy.geometry.attributes.position;
+        const flowerSize =
+            bush.nodes.Bush_Blossom.geometry.attributes.position.count;
         const legacyBushStage = Object.entries({
             full: bush.nodes.Bush_1_1,
             thinning: bush.nodes.Bush_AutumnThinning,
             sparse: bush.nodes.Bush_AutumnSparse,
-        }).find(
-            ([, node]) =>
-                node.geometry.attributes.position.count ===
-                canopy.geometry.attributes.position.count,
-        )?.[0];
+        }).find(([, node]) => {
+            const base = node.geometry.attributes.position;
+            const extra = position.count - base.count;
+            return (
+                extra >= 0 &&
+                extra % flowerSize === 0 &&
+                base.array.every((value, i) => value === position.array[i])
+            );
+        })?.[0];
         const legacyBushColors: string[] = [];
         legacyBush.traverse((node) => {
             if (

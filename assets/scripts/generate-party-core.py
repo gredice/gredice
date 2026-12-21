@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import party_style  # noqa: E402
 import redesign_homes  # noqa: E402
 import redesign_stones  # noqa: E402
+import spring_blossom  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "game-assets"
 TEXTURES_DIR = Path(__file__).resolve().parents[1] / "game-textures"
@@ -598,6 +599,7 @@ def restyle_raised_bed():
 
 # --------------------------------------------------------------------- tree
 def restyle_tree():
+    spring_blossom.build_blossom("Tree", 5, 0.091)
     obj = bpy.data.objects["Tree 1"]
     set_material_slots(
         obj, ["Material.Planks", "Material.Leaves", "Material.GrassPart"]
@@ -631,15 +633,18 @@ def restyle_tree():
     assign(trunk, 0)
 
     # One softly lobed canopy with a flat underside where it meets the trunk.
-    canopy = add_lobed_blob(
-        bm,
-        (0.0, 0.0, 1.3),
-        (0.5 * crown_scale, 0.5 * crown_scale, 0.45),
-        TREE_CROWN_LOBES,
-        floor=0.92,
-        sharpness=10,
-    )
-    assign(canopy, 1)
+    def crown_mesh(mesh, subdivisions):
+        return add_lobed_blob(
+            mesh,
+            (0.0, 0.0, 1.3),
+            (0.5 * crown_scale, 0.5 * crown_scale, 0.45),
+            TREE_CROWN_LOBES,
+            subdivisions=subdivisions,
+            floor=0.92,
+            sharpness=10,
+        )
+
+    assign(crown_mesh(bm, 4), 1)
     # The runtime still draws a second foliage part from this slot. A small
     # core hidden inside the canopy keeps that part without showing it.
     core = add_blob(bm, (0.0, 0.0, 1.3), (0.1, 0.1, 0.1), subdivisions=1)
@@ -647,6 +652,21 @@ def restyle_tree():
 
     bmesh.ops.transform(bm, matrix=to_local, verts=bm.verts)
     replace_mesh(obj, bm)
+
+    # The same envelope one subdivision lighter under the spring flowers.
+    # This saves 960 triangles per full tree from the first shadow pass.
+    name = "Tree_SpringFull"
+    spring = bpy.data.objects.get(name)
+    if spring is None:
+        spring = bpy.data.objects.new(name, bpy.data.meshes.new(name))
+        bpy.context.collection.objects.link(spring)
+    spring.matrix_world = obj.matrix_world
+    set_material_slots(spring, ["Material.Leaves"])
+    bm = bmesh.new()
+    assign(crown_mesh(bm, 3), 0)
+    bmesh.ops.transform(bm, matrix=to_local, verts=bm.verts)
+    replace_mesh(spring, bm)
+    spring.modifiers.clear()
 
     for object_name, blobs in TREE_AUTUMN_STAGES.items():
         stage = bpy.data.objects[object_name]
@@ -810,6 +830,7 @@ def build_bush_mesh(obj, blobs, slots, lobes=None):
 
 
 def restyle_bush():
+    spring_blossom.build_blossom("Bush", 5, 0.078)
     foliage = bpy.data.materials["Material.ColorPaletteMain"]
     tint_textured_material(foliage, BUSH_PALETTE_TINT)
     # Leaves sit in the satin band, like the tree canopy.

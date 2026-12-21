@@ -8,6 +8,7 @@ import {
     getAutumnTreeCanopyStage,
     type LeafyStage,
     resolveTreeFoliageColorProgress,
+    treeCanopyGeometry,
 } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
 import { useIdleBreathingUniforms } from '../scene/IdleBreathingMotion';
@@ -30,11 +31,13 @@ export function TreeCanopyBatch({
     palette,
     stage,
     renderSnow,
+    flowering,
     snowOverlayMinCoverage,
 }: {
     instances: EntityBlockInstance[];
     palette: string;
     stage: LeafyStage;
+    flowering: boolean;
     renderSnow: boolean;
     snowOverlayMinCoverage: number;
 }) {
@@ -102,11 +105,7 @@ export function TreeCanopyBatch({
     }, [materials, stage, breathing, webgpu]);
     useEffect(() => () => sprigMaterial?.dispose(), [sprigMaterial]);
     const colored = useAutumnFoliageGeometry(
-        stage === 'full'
-            ? nodes.Tree_1_2.geometry
-            : stage === 'thinning'
-              ? nodes.Tree_AutumnThinning.geometry
-              : nodes.Tree_AutumnSparse.geometry,
+        treeCanopyGeometry(nodes, stage, flowering),
         nodes.Tree_1_2.geometry,
         materials['Material.Leaves'].color,
         progress,
@@ -117,7 +116,10 @@ export function TreeCanopyBatch({
         'tree',
         palette,
         stage,
-        selected.length > 0,
+        {
+            enabled: selected.length > 0,
+            blossom: flowering ? nodes.Tree_Blossom.geometry : undefined,
+        },
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Tree_1_3.geometry,

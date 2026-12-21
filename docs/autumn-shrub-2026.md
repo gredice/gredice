@@ -46,7 +46,7 @@ The entity reads `useAutumnState` and `useSeasonState`, including the common
 | Early/mid autumn | Full gold/orange crown; colour progresses with the shared curve |
 | Late autumn | ID-seeded thinning and sparse stages; red at the end |
 | Winter | Bare branches once retention reaches 0.1 |
-| Spring | Bare initially, then green buds, thinning foliage and full green regrowth |
+| Spring | Bare initially, then green buds and pink flowers on the thinning and full crowns |
 | Per-entity or global weather disabled | Full green crown without snow on the shrub |
 
 Each foliage mesh owns its runtime material. Seasonal updates never recolour
@@ -72,9 +72,11 @@ mass orange. Roughness is 0.6 for wood and 0.55 for foliage; all materials are
 nonmetallic and nonemissive. The scene renders rain and the shrub can carry
 a light snow layer.
 
-The lazy GLB is **60,260 bytes**, with seven stored meshes, three material roles
-and **2,996 stored triangles**. The renderer mounts the wood and up to one
-foliage pair.
+The lazy GLB is **61,884 bytes**, with eight stored meshes, four material roles
+and **3,012 stored triangles**. The renderer mounts the wood and up to one
+foliage pair. The table gives the smooth canopy cost before blossom. In
+spring each lobe adds up to four flowers when thinning and five when full.
+Each flower uses 16 triangles and shares the lobe's draw.
 
 | Stage | Rendered triangles | Base-pass draws |
 | --- | ---: | ---: |

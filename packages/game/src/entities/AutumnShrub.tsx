@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import type { Mesh } from 'three';
+import type { BufferGeometry, Color, Mesh } from 'three';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useFoliagePreview } from '../hooks/useFoliagePreview';
-import { useSeasonState } from '../hooks/useSeasonState';
+import { useSeasonState, useSpringBlossom } from '../hooks/useSeasonState';
 import type { CanopyStage } from '../scene/autumnCanopy';
 import { animated } from '../scene/sceneSpring';
 import type { EntityInstanceProps } from '../types/runtime/EntityInstanceProps';
@@ -13,12 +13,18 @@ import { getAutumnShrubAppearance } from './autumnShrubAppearance';
 import { useAnimatedEntityYaw } from './helpers/useAnimatedEntityRotation';
 import { WeatheredEntityPart } from './helpers/WeatheredEntityPart';
 
-function useShrubLobe(node: Mesh, stage: CanopyStage) {
+function useShrubLobe(
+    node: Mesh,
+    stage: CanopyStage,
+    blossom: BufferGeometry | undefined,
+    tint: Color,
+) {
     const { geometry } = useFoliagePreview(
         node.geometry,
         'shrub',
         node.name,
         stage,
+        { blossom, tint },
     );
     return useMemo(() => {
         if (geometry === node.geometry) return node;
@@ -35,18 +41,24 @@ export function AutumnShrub({
     weatherDisabled,
 }: EntityInstanceProps) {
     const { nodes } = useGameGLTF('AutumnShrub');
+    const flowering = useSpringBlossom(weatherDisabled);
     const autumn = useAutumnState();
     const season = useSeasonState();
     const globallyDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
     );
     const disabled = Boolean(weatherDisabled || globallyDisabled);
-    const { stage, gold, russet } = getAutumnShrubAppearance({
-        autumn,
-        season: season.season,
-        blockId: block.id,
-        disabled,
-    });
+    const { stage, gold, russet } = useMemo(
+        () =>
+            getAutumnShrubAppearance({
+                autumn,
+                season: season.season,
+                blockId: block.id,
+                disabled,
+            }),
+        [autumn, season.season, block.id, disabled],
+    );
+    const blossom = flowering ? nodes.AutumnShrub_Blossom.geometry : undefined;
     const height = useStackHeight(stack, block);
     const yaw = useAnimatedEntityYaw(rotation);
     const goldLobe = useShrubLobe(
@@ -56,6 +68,8 @@ export function AutumnShrub({
               ? nodes.AutumnShrub_SparseGold
               : nodes.AutumnShrub_FullGold,
         stage,
+        blossom,
+        gold,
     );
     const russetLobe = useShrubLobe(
         stage === 'thinning'
@@ -64,6 +78,8 @@ export function AutumnShrub({
               ? nodes.AutumnShrub_SparseRusset
               : nodes.AutumnShrub_FullRusset,
         stage,
+        blossom,
+        russet,
     );
     const foliage = stage === 'bare' ? [] : [goldLobe, russetLobe];
     const snow = disabled

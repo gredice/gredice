@@ -207,6 +207,8 @@ export function AutumnSceneProbe({
             if (
                 (object.name.startsWith('Autumn:Canopy:') ||
                     object.name.startsWith('Autumn:BushCanopy:') ||
+                    object.name === 'SeasonalMaple_Canopy' ||
+                    /^AutumnShrub_.*Gold$/.test(object.name) ||
                     object.name.startsWith('BlockInstances:Bush:canopy:') ||
                     object.name.startsWith('BlockInstances:Tree:canopy:')) &&
                 object instanceof Mesh &&

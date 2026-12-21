@@ -3,6 +3,7 @@ import type { Group } from 'three';
 import { useAutumnFoliageGeometry } from '../hooks/useAutumnFoliageGeometry';
 import { useAutumnState } from '../hooks/useAutumnState';
 import { useFoliagePreview } from '../hooks/useFoliagePreview';
+import { useSpringBlossom } from '../hooks/useSeasonState';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
 import { getAutumnCanopyStage } from '../scene/autumnCanopy';
 import { getAutumnPaletteSeed } from '../scene/autumnPalette';
@@ -33,6 +34,7 @@ export function Bush({
     const sourceRef = useRef<Group>(null);
     useRegisterAutumnSource(block.id, sourceRef, !weatherDisabled, 'bush');
     const { nodes, materials } = useGameGLTF('Bush');
+    const flowering = useSpringBlossom(weatherDisabled);
     const autumn = useAutumnState();
     const visualizationDisabled = useGameState(
         (state) => state.weatherVisualizationDisabled,
@@ -65,6 +67,10 @@ export function Bush({
         'bush',
         palette,
         canopyStage,
+        {
+            blossom: flowering ? nodes.Bush_Blossom.geometry : undefined,
+            tint: bushTextureColor,
+        },
     );
     const sprigGeometry = useAutumnFoliageGeometry(
         nodes.Bush_1_2.geometry,
@@ -102,7 +108,9 @@ export function Bush({
                 />
             </mesh>
             <SnowOverlay
-                geometry={clustered ? leafGeometry : canopyGeometry}
+                geometry={
+                    clustered || flowering ? leafGeometry : canopyGeometry
+                }
                 {...snowPresets.bushCore}
                 renderOrder={2}
             />

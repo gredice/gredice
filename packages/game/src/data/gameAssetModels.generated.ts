@@ -17,7 +17,7 @@ export const gameAssetModels = {
         url: '/assets/models/PumpkinLanternWink.glb?v=f1ccddfd35e6',
     },
     BirdFeeder: { url: '/assets/models/BirdFeeder.glb?v=6ed371ee77a8' },
-    SeasonalMaple: { url: '/assets/models/SeasonalMaple.glb?v=35460f49e13b' },
+    SeasonalMaple: { url: '/assets/models/SeasonalMaple.glb?v=d45e880f923b' },
     AutumnWreathPost: {
         url: '/assets/models/AutumnWreathPost.glb?v=7a85ff07faf6',
     },
@@ -61,7 +61,7 @@ export const gameAssetModels = {
     WoodlandMushrooms: {
         url: '/assets/models/WoodlandMushrooms.glb?v=f32045ad83cb',
     },
-    AutumnShrub: { url: '/assets/models/AutumnShrub.glb?v=d0b5776d2084' },
+    AutumnShrub: { url: '/assets/models/AutumnShrub.glb?v=e0d9867836b5' },
     AutumnAsterPot: { url: '/assets/models/AutumnAsterPot.glb?v=1d67a82c21a7' },
     HarvestWheelbarrow: {
         url: '/assets/models/HarvestWheelbarrow.glb?v=d73b0a1b7635',
@@ -120,11 +120,11 @@ export const gameAssetModels = {
     GiftBox: { url: '/assets/models/GiftBox.glb?v=7bd9d8cca30f' },
     Seed: { url: '/assets/models/Seed.glb?v=f393ebc386df' },
     Stick: { url: '/assets/models/Stick.glb?v=13cbed3ac7fa' },
-    Tree: { url: '/assets/models/Tree.glb?v=3a98882321c7' },
+    Tree: { url: '/assets/models/Tree.glb?v=5956f16a764e' },
     Pine: { url: '/assets/models/Pine.glb?v=0e3e4a511176' },
     DeadTreeTall: { url: '/assets/models/DeadTreeTall.glb?v=98b7396e40c1' },
     DeadTreeStump: { url: '/assets/models/DeadTreeStump.glb?v=e01194a239e7' },
-    Bush: { url: '/assets/models/Bush.glb?v=0ea27180fe55' },
+    Bush: { url: '/assets/models/Bush.glb?v=e2eda428e5ef' },
     StoneSmall: { url: '/assets/models/StoneSmall.glb?v=3a2ee8bc3543' },
     MulchHey: { url: '/assets/models/MulchHey.glb?v=2ef0d1fdbef6' },
     MulchCoconut: { url: '/assets/models/MulchCoconut.glb?v=4b519d1c07fa' },

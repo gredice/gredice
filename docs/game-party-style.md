@@ -346,7 +346,8 @@ What changed in the palette:
   shows all four side by side and winter remnants vary from red to amber.
   Falling and settled leaves and the leaf-raking puff use the same roles.
   Spring canopies lean up to 35% toward the spring green role, then return to
-  summer green.
+  summer green. In spring the tree, bush, seasonal maple and autumn shrub
+  also carry pink flowers with pale centres on their live crowns.
 - **Holidays.** Gift boxes, the snowman, the advent pine and its star and
   lights, and the pumpkin-trail badges take their colours from the roles.
 - **Instanced paths.** Instanced and retained renderers draw every restyled
@@ -1324,7 +1325,7 @@ improvements below to follow-ups under #5933.
 - 2 and 5, timber and shared wood, settled in #5919. See [Timber](../GAME_ART.md#timber).
 - 6, oversized props: resolved in #5920.
 - 7 and 8, night grade, night water and day shadow hue: #5918.
-- 9, spring blossom: #5916.
+- 9, spring blossom, resolved in #5916.
 - 10, advent pine snow: done in #5917. Its snow caps, baubles and light
   string were redone on 2026-12-18, see
   [Advent pine](../GAME_ART.md#advent-pine).
@@ -1363,9 +1364,8 @@ improvements below to follow-ups under #5933.
    to 0.25. Pushing further turns gold canopy undersides olive and soil sides
    pink. With the day shade veil, the midday soil side of the terrain reads
    raspberry (`#8e4a5c`). Accept these, or retune?
-9. Spring: spring canopies only lean 35% toward the spring green role, and
-   there is no blossom pink anywhere in the game. Add blossom, which needs new
-   geometry, or accept spring as fresh green only?
+9. Spring blossom (#5916) uses Blender flower meshes on both smooth and
+   detailed deciduous crowns. See [Time of day and seasons](../GAME_ART.md#time-of-day-and-seasons).
 10. ~~Advent pine: it is snowed over in every season and weather, so it reads
     as a lilac-white cone on a summer lawn. Keep the permanent snow, or show it
     only in winter weather?~~ Decided 2026-12-01 (#5917): it keeps its snow

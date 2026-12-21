@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { AutumnGustLeaseFixture } from '../../../packages/game/tests/AutumnGustLeaseFixture';
 import { AutumnVisualFixture } from '../../../packages/game/tests/AutumnVisualFixture';
 import { expect, snapshotTest, test } from './webglComponentTest';
@@ -29,6 +30,63 @@ test('disabled seasonal weather keeps summer color', async ({ mount }) => {
     await expect(fixture).toHaveAttribute('data-canopies', summer ?? '');
     await expect(fixture).toHaveAttribute('data-sprigs', summerSprigs ?? '');
 });
+
+async function pinkPixels(image: Buffer) {
+    const pixels = await sharp(image).removeAlpha().raw().toBuffer();
+    let pink = 0;
+    for (let i = 0; i < pixels.length; i += 3) {
+        const green = pixels[i + 1];
+        if (pixels[i] > green + 35 && pixels[i + 2] > green + 12) pink++;
+    }
+    return pink;
+}
+
+for (const [vegetation, instanced, tier] of [
+    ['Tree', true, 'low'],
+    ['Tree', false, 'high'],
+    ['Bush', false, 'low'],
+    ['Bush', true, 'high'],
+    ['SeasonalMaple', false, 'low'],
+    ['AutumnShrub', false, 'high'],
+] as const) {
+    test(`spring blossom on ${vegetation} at ${tier} when instanced=${instanced}`, async ({
+        mount,
+    }, testInfo) => {
+        const props = { vegetation, instanced, tier, detailedTrees: true };
+        const fixture = await mount(
+            <AutumnVisualFixture {...props} calendarDate={[2024, 5, 10]} />,
+        );
+        await expect(fixture).toHaveAttribute('data-canopies', /.+/);
+        const spring = await fixture.getAttribute('data-canopies');
+        const canvas = fixture.locator('canvas');
+        // Check visible petals, including palette multiplication on bushes.
+        const image = await canvas.screenshot({
+            path: testInfo.outputPath('spring.png'),
+        });
+        expect(await pinkPixels(image)).toBeGreaterThan(60);
+
+        if (instanced) {
+            await fixture.update(
+                <AutumnVisualFixture
+                    {...props}
+                    calendarDate={[2024, 5, 10]}
+                    weatherDisabled
+                />,
+            );
+            await expect(fixture).not.toHaveAttribute(
+                'data-canopies',
+                spring ?? '',
+            );
+            expect(await pinkPixels(await canvas.screenshot())).toBe(0);
+        }
+        await fixture.update(<AutumnVisualFixture {...props} stage="summer" />);
+        await expect(fixture).not.toHaveAttribute(
+            'data-canopies',
+            spring ?? '',
+        );
+        expect(await pinkPixels(await canvas.screenshot())).toBe(0);
+    });
+}
 
 test('grass blocks render fewer wildflowers as autumn progresses', async ({
     mount,

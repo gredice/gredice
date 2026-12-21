@@ -12,3 +12,14 @@ export function useSeasonState() {
         defaultSeasonState,
     );
 }
+
+/** Blossoms follow the same clock and weather switches as the leaves. */
+export function useSpringBlossom(weatherDisabled?: boolean) {
+    const spring = useOptionalGameState(
+        (state) =>
+            state.seasonState.season === 'spring' &&
+            !state.weatherVisualizationDisabled,
+        false,
+    );
+    return spring && !weatherDisabled;
+}

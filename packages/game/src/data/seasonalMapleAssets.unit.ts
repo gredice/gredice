@@ -207,8 +207,8 @@ describe('Deciduous seasonal maple release', () => {
             const document = JSON.parse(
                 bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString(),
             );
-            assert.equal(document.meshes.length, 4);
-            assert.equal(document.materials.length, 2);
+            assert.equal(document.meshes.length, 5);
+            assert.equal(document.materials.length, 3);
             assert.equal(document.textures, undefined);
             assert.equal(document.animations, undefined);
             assert.ok(lazyGameAssetNames.includes(asset));
@@ -233,7 +233,7 @@ describe('Deciduous seasonal maple release', () => {
             });
             // Five crown pads, five thinner ones and three sparse tufts since
             // the 2026-12 redesign.
-            assert.equal(triangles, 3715);
+            assert.equal(triangles, 3715 + 16); // One four-petal blossom template.
             assert.ok(bytes.length < 250_000);
             for (const material of document.materials) {
                 assert.equal(material.pbrMetallicRoughness.metallicFactor, 0);

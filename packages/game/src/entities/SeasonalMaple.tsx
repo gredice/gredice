@@ -6,7 +6,7 @@ import {
     useFoliagePreview,
     useFoliagePreviewSettings,
 } from '../hooks/useFoliagePreview';
-import { useSeasonState } from '../hooks/useSeasonState';
+import { useSeasonState, useSpringBlossom } from '../hooks/useSeasonState';
 import { RainWetOverlay } from '../rain/RainWetOverlay';
 import { useRegisterAutumnSource } from '../scene/AutumnSources';
 import { getAutumnCanopyStage } from '../scene/autumnCanopy';
@@ -31,6 +31,7 @@ export function SeasonalMaple({
     weatherDisabled,
 }: EntityInstanceProps) {
     const { nodes, materials } = useGameGLTF('SeasonalMaple');
+    const flowering = useSpringBlossom(weatherDisabled);
     const autumn = useAutumnState();
     const season = useSeasonState();
     const globalDisabled = useGameState(
@@ -89,6 +90,11 @@ export function SeasonalMaple({
         'maple',
         seed,
         stage,
+        {
+            blossom: flowering
+                ? nodes.SeasonalMaple_Blossom.geometry
+                : undefined,
+        },
     );
     const sourceRef = useRef<Group>(null);
     useRegisterAutumnSource(block.id, sourceRef, !disabled, 'maple');
@@ -126,14 +132,18 @@ export function SeasonalMaple({
                 />
                 {!disabled && (
                     <SnowOverlay
-                        geometry={clustered ? geometry : source.geometry}
+                        geometry={
+                            clustered || flowering ? geometry : source.geometry
+                        }
                         maxThickness={0.025}
                         coverageMultiplier={0.45}
                     />
                 )}
                 {!disabled && (
                     <RainWetOverlay
-                        geometry={clustered ? geometry : source.geometry}
+                        geometry={
+                            clustered || flowering ? geometry : source.geometry
+                        }
                         glossiness={0.15}
                     />
                 )}

@@ -567,7 +567,7 @@ albedo to author, and `AUTUMN_REMAP` and `SEASONAL_REMAP` in
 | Winter | Warm lamp | `#f2cc66`, emissive `#ffd36b` | 0.5 | Fairy lights, winter lamps |
 | Winter | Aurora teal, violet | `#3ad6c4`, `#9c63ec` | 0.15 | The aurora band inlaid in magic ice, which glows at night. Nothing else. |
 | Spring | Spring green | `#8ee04e` | 0.5 | Fresh leaves and buds |
-| Spring | Blossom pink, blossom white (neutral) | `#f26aaf`, `#f2d4e2` | 0.5 | Blossom |
+| Spring | Blossom pink, blossom white (neutral) | `#f26aaf`, `#f2d4e2` | 0.5 | Cupped petals and their pale centres on deciduous crowns |
 
 Summer uses the base roles. Wood keeps its shared wood profiles in every
 season. The two glow roles give the colour the glowing part shows by day and,
@@ -715,6 +715,16 @@ look. Nothing is a muted exception.
 - Seasons change hue, not brightness or saturation. Autumn is clear orange,
   red and gold. Winter is clean blue-white snow with warm accents. Spring is
   fresh light green with blossom pinks. Summer is the base palette.
+- In spring, the round tree and bush carry five-petal flowers. The seasonal
+  maple and autumn shrub carry smaller four-petal flowers. They open on the
+  returning foliage and last until summer. Bare branches, the shrub's low
+  layer of fallen leaves and evergreens stay clear.
+- `assets/scripts/spring_blossom.py` builds one flower in garden units for
+  each model. `scene/springBlossom.ts` places copies on the exposed surface
+  of the current crown, with fewer on the smaller stages. Petals share the
+  leaves' draw, satin finish, movement and shadows on every quality tier.
+  The spring tree's smooth full dome uses 320 triangles instead of 1,280
+  to leave room for up to 14 flowers of 20 triangles each.
 - Wildflower clusters on grass thin out during early autumn. They are gone by
   the start of mid-autumn and return in spring.
 - In winter the round tree is bare: branches only, no crown ball, and lying
