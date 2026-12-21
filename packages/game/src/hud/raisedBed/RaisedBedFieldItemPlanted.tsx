@@ -23,6 +23,7 @@ import { ScrollArea } from '@gredice/ui/ScrollArea';
 import { Stack } from '@gredice/ui/Stack';
 import { Tabs, TabsContent } from '@gredice/ui/Tabs';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import type { CurrentGarden } from '../../hooks/useCurrentGarden';
@@ -30,6 +31,7 @@ import { useLiveTime } from '../../hooks/useLiveTime';
 import { usePlantSort } from '../../hooks/usePlantSorts';
 import { KnownPages } from '../../knownPages';
 import { GameModal } from '../../shared-ui/game-modal';
+import { gameFadeOutClassName } from '../../shared-ui/game-motion';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import type { RaisedBedFieldTabValue } from '../../useUrlState';
 import {
@@ -111,8 +113,10 @@ export function RaisedBedFieldItemPlanted({
     open: openProp,
     requestedTab,
     plantHistory = [],
+    plantHistoryLeaving = false,
     plantTabs,
     isHistorical = false,
+    leaving = false,
     triggerOverride,
     triggerVariant = 'field',
 }: {
@@ -127,12 +131,16 @@ export function RaisedBedFieldItemPlanted({
     open?: boolean;
     requestedTab?: RaisedBedFieldTabValue;
     plantHistory?: RaisedBedFieldPlantHistoryEntry[];
+    /** The earlier plants layer was turned off: their badges fade out. */
+    plantHistoryLeaving?: boolean;
     plantTabs?: {
         items: readonly RaisedBedPlantTab[];
         onValueChange: (value: string) => void;
         value: string;
     };
     isHistorical?: boolean;
+    /** An avatar whose layer was turned off: it fades out, inert. */
+    leaving?: boolean;
     triggerOverride?: ReactElement | null;
     triggerVariant?: 'field' | 'avatar';
 }) {
@@ -396,7 +404,12 @@ export function RaisedBedFieldItemPlanted({
     const avatarTrigger = (
         <button
             type="button"
-            className={raisedBedFieldCreamBadgeClassName}
+            aria-hidden={leaving ? true : undefined}
+            className={cx(
+                raisedBedFieldCreamBadgeClassName,
+                leaving && gameFadeOutClassName,
+            )}
+            inert={leaving ? true : undefined}
             title={`Povijest biljke: ${plantSort.information.name}`}
             aria-label={`Povijest biljke ${plantSort.information.name}`}
             onPointerDown={(event) => event.stopPropagation()}
@@ -479,7 +492,12 @@ export function RaisedBedFieldItemPlanted({
                     trigger={
                         <button
                             type="button"
-                            className={raisedBedFieldCreamBadgeClassName}
+                            aria-hidden={plantHistoryLeaving ? true : undefined}
+                            className={cx(
+                                raisedBedFieldCreamBadgeClassName,
+                                plantHistoryLeaving && gameFadeOutClassName,
+                            )}
+                            inert={plantHistoryLeaving ? true : undefined}
                             title={`Povijest biljaka (${plantHistory.length})`}
                             aria-label={`Prikaži povijest biljaka za polje ${positionIndex + 1}`}
                             onPointerDown={(event) => event.stopPropagation()}
@@ -503,6 +521,7 @@ export function RaisedBedFieldItemPlanted({
                     }
                     fieldOverride={historyEntry}
                     isHistorical
+                    leaving={plantHistoryLeaving}
                     positionIndex={positionIndex}
                     raisedBedId={raisedBedId}
                     triggerVariant="avatar"

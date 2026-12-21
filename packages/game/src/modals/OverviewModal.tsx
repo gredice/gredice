@@ -26,6 +26,10 @@ import { AchievementsTab } from './components/AchievementsTab';
 import { DeliveryTab } from './components/DeliveryTab';
 import { GameTab } from './components/GameTab';
 import { GardenTab } from './components/GardenTab';
+import {
+    GeneralTabArrival,
+    GeneralTabSkeleton,
+} from './components/GeneralTabSkeleton';
 import { NotificationsTab } from './components/NotificationsTab';
 import { ReferralsTab } from './components/ReferralsTab';
 import { SecurityTab } from './components/SecurityTab';
@@ -35,8 +39,9 @@ import { OverviewNavigation } from './OverviewNavigation';
 import { overviewNavItems } from './overviewNavigationItems';
 import { overviewSectionHelp } from './overviewSectionHelp';
 
-const GeneralTab = dynamic(() =>
-    import('./components/GeneralTab').then((module) => module.GeneralTab),
+const GeneralTab = dynamic(
+    () => import('./components/GeneralTab').then((module) => module.GeneralTab),
+    { loading: () => <GeneralTabSkeleton /> },
 );
 
 function sectionOrder(value: string | null | undefined) {
@@ -202,7 +207,11 @@ export function OverviewModal({
                         data-motion-direction={sectionSwap ?? undefined}
                         key={section ?? 'none'}
                     >
-                        {section === 'generalno' && <GeneralTab />}
+                        {section === 'generalno' && (
+                            <GeneralTabArrival>
+                                <GeneralTab />
+                            </GeneralTabArrival>
+                        )}
                         {section === 'vrt' && <GardenTab />}
                         {section === 'igra' && <GameTab />}
                         {section === 'sigurnost' && <SecurityTab />}

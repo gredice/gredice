@@ -11,19 +11,30 @@ import { cx } from '@gredice/ui/utils';
 import type { UIMessage } from 'ai';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import {
+    gameFadeOutClassName,
+    gameMotionExitMs,
+    gameMotionStaggerMs,
+    gamePopClassName,
+    useGamePresence,
+} from '../shared-ui/game-motion';
 import { photoAnalysisAttachment } from './raisedBed/photoAnalysisChat';
 import styles from './SuncokretChat.module.css';
-import { SuncokretMessageText } from './SuncokretMessageText';
+import {
+    SuncokretMessageText,
+    suncokretWordsWaitSteps,
+} from './SuncokretMessageText';
 import { SuncokretToolPart } from './SuncokretToolPart';
 import {
     debugJson,
     isCompletedRecommendationPart,
     isToolApprovalRequested,
+    isToolApprovalRespondedState,
     isToolDeniedState,
     isToolErrorState,
     isToolRunningState,
-    messagePartKey,
+    messagePartKeys,
     textPart,
     toolActivitySummary,
     toolPart,
@@ -48,8 +59,10 @@ export function SuncokretChatMessage({
     addToolApprovalResponse,
     debug,
     isStreaming,
+    leaving = false,
     message,
     actions,
+    thinking: thinkingLive = false,
     thinkingIndicator,
 }: {
     addToolApprovalResponse: ReturnType<
@@ -57,26 +70,38 @@ export function SuncokretChatMessage({
     >['addToolApprovalResponse'];
     debug: boolean;
     isStreaming: boolean;
+    /** Its answer will not come (an error, a stop): it fades away. */
+    leaving?: boolean;
     message: UIMessage;
     actions?: ReactNode;
+    /** Whether the answer is still on its way: the pill shows until words do. */
+    thinking?: boolean;
+    /**
+     * The thinking pill. It stays given after the answer is done, so the pill
+     * still has its content while it fades out.
+     */
     thinkingIndicator?: ReactNode;
 }) {
     const isUser = message.role === 'user';
     const analysis = !isUser
         ? photoAnalysisAttachment(message.metadata)
         : undefined;
-    const partKeyCounts = new Map<string, number>();
-    const keyedParts = message.parts.map((part) => {
-        const baseKey = messagePartKey(part);
-        const duplicateCount = partKeyCounts.get(baseKey) ?? 0;
-        partKeyCounts.set(baseKey, duplicateCount + 1);
-
-        return {
-            key:
-                duplicateCount === 0 ? baseKey : `${baseKey}:${duplicateCount}`,
-            part,
-        };
-    });
+    const partKeys = messagePartKeys(message.parts);
+    const keyedParts = message.parts.map((part, index) => ({
+        key: partKeys[index] ?? `part:${index}`,
+        part,
+    }));
+    // What the message already showed when it came into view is simply
+    // there: only text that arrives while it is watched fades in, whether
+    // or not the message is still streaming.
+    const [textKeysAtMount] = useState(
+        () =>
+            new Set(
+                keyedParts.flatMap(({ key, part }) =>
+                    textPart(part) ? [key] : [],
+                ),
+            ),
+    );
     const completedRecommendationParts = keyedParts.flatMap(({ key, part }) => {
         const toolData = toolPart(part);
         return toolData && isCompletedRecommendationPart(toolData)
@@ -108,13 +133,51 @@ export function SuncokretChatMessage({
     const hasDeniedTool = passiveToolParts.some((part) =>
         isToolDeniedState(toolState(part)),
     );
+    // Allowing or refusing a step replaces its buttons with this answer,
+    // which pops in each time a step is answered while in view: answers
+    // already given when the message came into view are simply there.
+    const answeredStepIds = passiveToolParts.flatMap((part, index) => {
+        const state = toolState(part);
+        return isToolDeniedState(state) || isToolApprovalRespondedState(state)
+            ? [
+                  typeof part.toolCallId === 'string'
+                      ? part.toolCallId
+                      : `#${index}`,
+              ]
+            : [];
+    });
+    const [answeredAtMount] = useState(() => new Set(answeredStepIds));
+    const newAnswers = answeredStepIds.filter(
+        (id) => !answeredAtMount.has(id),
+    ).length;
+    const answerPops = newAnswers > 0;
     const showToolSpinner =
         isStreaming || (hasRunningTool && !hasToolError && !hasDeniedTool);
+    // The thinking pill fades away, out of the flow, before the first words
+    // fade in where it was: the answer takes its place without a swap in one
+    // frame or the two overlapping.
+    const showThinking =
+        !showToolActivity &&
+        !hasText &&
+        toolParts.length === 0 &&
+        thinkingLive &&
+        Boolean(thinkingIndicator);
+    // Faded out, the pill stays until the words waiting for it have begun:
+    // its removal runs on a timer, their fade on the frame clock, and no
+    // frame may show neither.
+    const thinking = useGamePresence(
+        showThinking,
+        gameMotionExitMs + suncokretWordsWaitSteps * gameMotionStaggerMs,
+    );
+    const thinkingLeaves = !showToolActivity && thinking.exiting;
 
     return (
         <ChatMessageLayout
             align={isUser ? 'end' : 'start'}
-            className={isUser ? undefined : styles.assistantMessage}
+            className={cx(
+                !isUser && styles.assistantMessage,
+                leaving && gameFadeOutClassName,
+            )}
             avatar={
                 isUser ? undefined : (
                     <Image
@@ -134,7 +197,10 @@ export function SuncokretChatMessage({
                     'flex flex-col gap-2',
                     isUser
                         ? styles.userBubble
-                        : cx('w-full max-w-full', styles.assistantBubble),
+                        : cx(
+                              'relative w-full max-w-full',
+                              styles.assistantBubble,
+                          ),
                 )}
                 variant={isUser ? 'sunflower' : 'outline'}
             >
@@ -168,6 +234,8 @@ export function SuncokretChatMessage({
                         return (
                             <SuncokretMessageText
                                 key={key}
+                                enters={!textKeysAtMount.has(key)}
+                                afterExit={thinkingLeaves}
                                 isStreaming={isStreaming}
                             >
                                 {text}
@@ -208,7 +276,13 @@ export function SuncokretChatMessage({
                 })}
                 {showToolActivity ? (
                     <ChatMarker
-                        className={styles.statusPill}
+                        // The answer pops in where the buttons were, again
+                        // for each further answer.
+                        key={answerPops ? `answered:${newAnswers}` : 'activity'}
+                        className={cx(
+                            styles.statusPill,
+                            answerPops && gamePopClassName,
+                        )}
                         data-tone={hasToolError ? 'sunflower' : undefined}
                         icon={
                             showToolSpinner ? (
@@ -229,7 +303,24 @@ export function SuncokretChatMessage({
                         })}
                     </ChatMarker>
                 ) : (
-                    !hasText && toolParts.length === 0 && thinkingIndicator
+                    thinking.present && (
+                        // In the flow while Suncokret thinks; leaving, out
+                        // of the flow over where the answer starts. One
+                        // pill from the first moment to the last.
+                        <div
+                            aria-hidden={thinkingLeaves || undefined}
+                            className={
+                                thinkingLeaves
+                                    ? cx(
+                                          'pointer-events-none absolute',
+                                          gameFadeOutClassName,
+                                      )
+                                    : undefined
+                            }
+                        >
+                            {thinkingIndicator}
+                        </div>
+                    )
                 )}
                 {debug && Boolean(message.metadata) && (
                     <details>

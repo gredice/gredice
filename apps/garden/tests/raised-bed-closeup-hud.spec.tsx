@@ -367,3 +367,14 @@ for (const screen of shortDesktops) {
         });
     }
 }
+
+test('on a phone the title waits for the account pill to leave its row', async ({
+    mount,
+    page,
+}) => {
+    // The fixture has no camera move to wait for, like a linked bed.
+    await mountCloseup({ mount, page }, { height: 844, width: 390 });
+    const title = page.locator(':has(> [data-raised-bed-title-cluster])');
+    // The pill fades out in 150 ms; the title starts after it.
+    await expect(title).toHaveCSS('animation-delay', /0\.18s/);
+});

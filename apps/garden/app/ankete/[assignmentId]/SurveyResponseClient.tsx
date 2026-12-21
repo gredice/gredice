@@ -1,6 +1,7 @@
 'use client';
 
 import { clientAuthenticated } from '@gredice/client';
+import { gameRiseInClassName } from '@gredice/game/game-motion';
 import { formatDeliveryCount } from '@gredice/js/i18n';
 import { visibleSurveyQuestions } from '@gredice/js/surveys';
 import { Button } from '@gredice/ui/Button';
@@ -85,6 +86,12 @@ export function SurveyResponseClient({
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    // The form that had focus is gone once an answer is sent: focus moves to
+    // the thanks, so keyboard and screen reader users land on it.
+    const thanksTitle = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (submitted) thanksTitle.current?.focus();
+    }, [submitted]);
 
     useEffect(() => {
         let canceled = false;
@@ -301,8 +308,12 @@ export function SurveyResponseClient({
         runtime.response ||
         runtime.assignment.status === 'submitted'
     ) {
+        // Thanks for an answer just sent rises in where the form stood; a
+        // survey answered before simply shows.
         return (
             <SurveyStateCard
+                className={submitted ? gameRiseInClassName : undefined}
+                titleRef={submitted ? thanksTitle : undefined}
                 backHref="/"
                 backLabel="Natrag u vrt"
                 title={

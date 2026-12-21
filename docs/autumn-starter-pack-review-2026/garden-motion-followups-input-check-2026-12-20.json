@@ -1,0 +1,46 @@
+{
+  "recordedAt": "2026-12-20T15:11:52.000Z",
+  "scope": "Compare the reviewed autumn arrangements after the garden motion follow-ups. The item picker gained motion: its sub-category swap, the return after a drag, the recycle badge exit and a tail on the details card. No arrangement, public preview or publication setting changes.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/leafy-pine-recapture-2026-12-18.json"
+    },
+    "candidate": {
+      "commit": "59330829e43acf94e2329162431e66e492ddf816",
+      "tree": "fada172c38d240b5779d94404c3faa68eaf1d569",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32931 GREDICE_TEST_SWIFTSHADER=1 pnpm --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Re-capture the candidate over the committed archive and compare every PNG byte with Git. Compare the six capture records. Only the candidate was captured; the base is the archive the leafy pine recapture refreshed."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only the top-level Git source changed in the six capture records; they were restored.",
+    "manifestSha256": "bfe88db20e7b11c8dcc7a95622e2bbff3379ba3d48a2d3aa51d543d64c0dbd64",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "pilotOnly": {
+    "files": [
+      "ItemsHud.tsx"
+    ],
+    "review": "The item picker is outside the arrangement captures. Its groups, items and order are unchanged; only how its pieces arrive and leave changed. The picker suites (items-hud, autumn-collections, items-hud-tap-placement) passed, 244 tests."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/hud/ItemsHud.tsx",
+      "previousSha256": "a96119d88ec87b5092e3ee6851d5bb3495faf874cbd9ab3c9225c9bd35679876",
+      "currentSha256": "d368533acf4a04958416d4fdcc82f1ef88c0af4d8711217646a074f7cea11b5b",
+      "note": "Pinned in the pilot selection only."
+    }
+  ]
+}

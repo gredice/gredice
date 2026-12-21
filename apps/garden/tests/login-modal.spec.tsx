@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page, Route } from '@playwright/test';
 import { LoginModalStory } from './LoginModalStory';
+import { settleMotion } from './motionTestSupport';
 
 type AuthResponse = {
     body: unknown;
@@ -172,24 +173,259 @@ test('animates login providers into the email form and focuses email', async ({
     await page.waitForTimeout(220);
     const modalCenterBefore = centerY(await dialog.boundingBox());
 
+    const hero = dialog.locator('img').first();
+    const heroRatio = await hero.evaluate((element) => {
+        const { height, width } = element.getBoundingClientRect();
+        return width / height;
+    });
     await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+    // Hold the form's entrance where it is, so it can be inspected after
+    // the hero has been watched; then watch the hero while its row folds
+    // away. It shrinks and fades whole; the row never squashes it flat.
+    const folding = await content.evaluate(async (element) => {
+        for (const animation of element.getAnimations()) animation.pause();
+        const hero = document.querySelector('[role="dialog"] img');
+        const frame = hero?.parentElement?.parentElement;
+        const ratios: number[] = [];
+        for (let frameIndex = 0; frameIndex < 30; frameIndex++) {
+            const running = frame
+                ?.getAnimations({ subtree: true })
+                .some((animation) => animation.playState === 'running');
+            if (!hero || !running) break;
+            const { height, width } = hero.getBoundingClientRect();
+            if (height > 0) ratios.push(width / height);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        return ratios;
+    });
+    expect(folding.length).toBeGreaterThan(0);
+    for (const ratio of folding) {
+        expect(ratio).toBeCloseTo(heroRatio, 1);
+    }
 
     await expect(content).toHaveAttribute('data-auth-content', 'email');
     await expect(page.getByRole('tab', { name: 'Prijava' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Registracija' })).toBeVisible();
     await expect(page.getByLabel('Email')).toBeFocused();
+    // The form starts partly drawn, so the card is never blank between
+    // the two steps.
     expect(await inspectEnterAnimation(content)).toMatchObject({
-        duration: 200,
-        easing: 'cubic-bezier(0, 0, 0.2, 1)',
+        duration: 220,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         finalOpacity: 1,
         finalTranslateY: 0,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: 8,
     });
     expect(centerY(await dialog.boundingBox())).toBeCloseTo(
         modalCenterBefore,
         0,
     );
+});
+
+/** Records the card's box on every frame until `readCardBoxes` is called. */
+async function recordCardBoxes(page: Page) {
+    await page.evaluate(() => {
+        const boxes: { height: number; top: number }[] = [];
+        Reflect.set(window, '__loginCardBoxes', boxes);
+        Reflect.set(window, '__loginCardBoxesDone', false);
+        const sample = () => {
+            if (Reflect.get(window, '__loginCardBoxesDone')) return;
+            const card = document.querySelector('[role="dialog"]');
+            if (card) {
+                const { height, top } = card.getBoundingClientRect();
+                boxes.push({ height, top });
+            }
+            requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+    });
+}
+
+async function readCardBoxes(page: Page) {
+    return page.evaluate(() => {
+        Reflect.set(window, '__loginCardBoxesDone', true);
+        const boxes: unknown = Reflect.get(window, '__loginCardBoxes');
+        if (!Array.isArray(boxes)) return [];
+        return boxes.flatMap((box: unknown) =>
+            box &&
+            typeof box === 'object' &&
+            'height' in box &&
+            'top' in box &&
+            typeof box.height === 'number' &&
+            typeof box.top === 'number'
+                ? [{ height: box.height, top: box.top }]
+                : [],
+        );
+    });
+}
+
+/** Whether the step is easing its height right now. */
+async function stepHeightEases(content: Locator) {
+    return content.evaluate((element) =>
+        (element.parentElement?.getAnimations() ?? []).some(
+            (animation) =>
+                animation instanceof CSSAnimation &&
+                animation.animationName.includes('login-step-frame-height'),
+        ),
+    );
+}
+
+for (const { name, guest } of [
+    { name: 'the sign-in card', guest: false },
+    { name: 'the start screen', guest: true },
+]) {
+    test(`${name} takes the next step's height in one ease, without jumping`, async ({
+        mount,
+        page,
+    }) => {
+        await mount(<LoginModalStory guest={guest} />);
+
+        const dialog = page.getByRole('dialog', {
+            exact: true,
+            name: 'Prijava',
+        });
+        const content = page.getByTestId('auth-content-transition');
+        await expect(dialog).toBeVisible();
+        await settleMotion(dialog);
+
+        // The form is taller than the providers. The card is centred, so
+        // taking that height at once would throw its top edge up, before
+        // the folding hero brings it part of the way back.
+        await recordCardBoxes(page);
+        await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+        expect(await stepHeightEases(content)).toBe(true);
+        await expect(content).toHaveAttribute('data-auth-content', 'email');
+        await settleMotion(dialog);
+        const forward = await readCardBoxes(page);
+        const first = forward.at(0);
+        const last = forward.at(-1);
+        if (!first || !last) throw new Error('Expected recorded card boxes');
+        expect(Math.abs(last.height - first.height)).toBeGreaterThan(4);
+        for (const box of forward) {
+            expect(box.top).toBeGreaterThanOrEqual(
+                Math.min(first.top, last.top) - 2,
+            );
+            expect(box.top).toBeLessThanOrEqual(
+                Math.max(first.top, last.top) + 2,
+            );
+        }
+        // Settled, nothing clips the form any more.
+        expect(await stepHeightEases(content)).toBe(false);
+
+        // And back to the providers.
+        await recordCardBoxes(page);
+        await page
+            .getByRole('button', { name: 'Natrag na druge načine prijave' })
+            .click();
+        expect(await stepHeightEases(content)).toBe(true);
+        await expect(content).toHaveAttribute('data-auth-content', 'providers');
+        await settleMotion(dialog);
+        const back = await readCardBoxes(page);
+        const backFirst = back.at(0);
+        const backLast = back.at(-1);
+        if (!backFirst || !backLast) {
+            throw new Error('Expected recorded card boxes');
+        }
+        expect(backLast.height).toBeCloseTo(first.height, 0);
+        for (const box of back) {
+            expect(box.top).toBeGreaterThanOrEqual(
+                Math.min(backFirst.top, backLast.top) - 2,
+            );
+            expect(box.top).toBeLessThanOrEqual(
+                Math.max(backFirst.top, backLast.top) + 2,
+            );
+        }
+    });
+}
+
+test('the hero fades out whole before its row folds', async ({
+    mount,
+    page,
+}) => {
+    await mount(<LoginModalStory />);
+
+    const dialog = page.getByRole('dialog', { exact: true, name: 'Prijava' });
+    await expect(dialog).toBeVisible();
+    await settleMotion(dialog);
+    // Every frame: how much of the hero its row still shows, and how
+    // opaque the hero is by then.
+    await page.evaluate(() => {
+        const frames: { opacity: number; shown: number }[] = [];
+        Reflect.set(window, '__loginHeroFrames', frames);
+        const started = performance.now();
+        const sample = () => {
+            const hero = document.querySelector('[role="dialog"] img');
+            const row = hero?.parentElement;
+            const frame = row?.parentElement;
+            if (hero && row && frame) {
+                const heroBox = hero.getBoundingClientRect();
+                const rowBox = row.getBoundingClientRect();
+                const visible =
+                    Math.min(heroBox.bottom, rowBox.bottom) -
+                    Math.max(heroBox.top, rowBox.top);
+                frames.push({
+                    opacity:
+                        Number(getComputedStyle(hero).opacity) *
+                        Number(getComputedStyle(frame).opacity),
+                    shown:
+                        heroBox.height > 0
+                            ? Math.max(0, visible) / heroBox.height
+                            : 0,
+                });
+            }
+            if (performance.now() - started < 1500) {
+                requestAnimationFrame(sample);
+            }
+        };
+        requestAnimationFrame(sample);
+    });
+
+    await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+    await expect(page.getByLabel('Email')).toBeFocused();
+    await settleMotion(dialog);
+
+    const frames = await page.evaluate(() => {
+        const list: unknown = Reflect.get(window, '__loginHeroFrames');
+        if (!Array.isArray(list)) return [];
+        return list.flatMap((frame: unknown) =>
+            frame &&
+            typeof frame === 'object' &&
+            'opacity' in frame &&
+            'shown' in frame &&
+            typeof frame.opacity === 'number' &&
+            typeof frame.shown === 'number'
+                ? [{ opacity: frame.opacity, shown: frame.shown }]
+                : [],
+        );
+    });
+    // It was whole and solid, and it ends folded away.
+    expect(frames.at(0)).toEqual({ opacity: 1, shown: 1 });
+    expect(frames.at(-1)?.shown).toBeLessThan(0.05);
+    // Wherever the row cuts into the hero, the hero has all but gone.
+    for (const frame of frames) {
+        if (frame.shown < 0.85) expect(frame.opacity).toBeLessThan(0.15);
+    }
+});
+
+test("the card takes the next step's height at once under reduced motion", async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mount(<LoginModalStory guest />);
+
+    const dialog = page.getByRole('dialog', { exact: true, name: 'Prijava' });
+    const content = page.getByTestId('auth-content-transition');
+    await expect(dialog).toBeVisible();
+    await page.getByRole('button', { name: 'Nastavi s emailom' }).click();
+
+    await expect(content).toHaveAttribute('data-auth-content', 'email');
+    expect(await stepHeightEases(content)).toBe(false);
+    // The greeting line that offers the guest button is gone with it.
+    await expect(
+        dialog.getByText('Kreni odmah kao gost ili se prijavi u svoj vrt.'),
+    ).toBeHidden();
 });
 
 test('keeps login and registration inside email and restores provider focus on back', async ({
@@ -219,17 +455,20 @@ test('keeps login and registration inside email and restores provider focus on b
         page.getByRole('button', { name: 'Nastavi sa Google' }),
     ).toBeVisible();
     expect(await inspectEnterAnimation(content)).toMatchObject({
-        duration: 200,
-        easing: 'cubic-bezier(0, 0, 0.2, 1)',
+        duration: 220,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         finalOpacity: 1,
         finalTranslateY: 0,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: -8,
     });
 
     const emailTrigger = page.getByRole('button', {
         name: 'Nastavi s emailom',
     });
+    // The step is clipped only while it eases to its height, with room for
+    // the focus ring. Settled, nothing clips the ring.
+    await expect.poll(() => stepHeightEases(content)).toBe(false);
     const focusPresentation = await inspectKeyboardFocus(emailTrigger);
     expect(focusPresentation.focused).toBe(true);
     expect(focusPresentation.clippingAncestors).toEqual([]);
@@ -338,10 +577,10 @@ test('uses opacity-only 120 ms transitions with reduced motion in both direction
 
     expect(await inspectEnterAnimation(content)).toMatchObject({
         duration: 120,
-        easing: 'cubic-bezier(0, 0, 0.2, 1)',
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         finalOpacity: 1,
         finalTranslateY: 0,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: 0,
     });
 
@@ -352,7 +591,7 @@ test('uses opacity-only 120 ms transitions with reduced motion in both direction
     await expect(content).toHaveAttribute('data-auth-content', 'providers');
     expect(await inspectEnterAnimation(content)).toMatchObject({
         duration: 120,
-        initialOpacity: 0,
+        initialOpacity: 0.35,
         initialTranslateY: 0,
     });
 });

@@ -5,7 +5,11 @@ import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import type { ShoppingCartItemData } from '../../hooks/useShoppingCart';
-import { gameMotionIndex, gamePopClassName } from '../../shared-ui/game-motion';
+import {
+    gameFadeOutClassName,
+    gameMotionIndex,
+    gamePopClassName,
+} from '../../shared-ui/game-motion';
 import type { RaisedBedFieldPlantHistoryEntry } from '../../utils/raisedBedFields';
 import { readAdvancedSowingCartItemSelectionSummary } from './advancedSowingSubmission';
 import { PlantPicker } from './PlantPicker';
@@ -77,6 +81,7 @@ export function RaisedBedFieldItemEmpty({
     gardenId,
     isCartPending,
     plantHistory = [],
+    plantHistoryLeaving = false,
     raisedBedId,
     positionIndex,
     isDragging,
@@ -88,6 +93,8 @@ export function RaisedBedFieldItemEmpty({
     cartPlantItem: ShoppingCartItemData | null;
     isCartPending: boolean;
     plantHistory?: RaisedBedFieldPlantHistoryEntry[];
+    /** The earlier plants layer was turned off: their badges fade out. */
+    plantHistoryLeaving?: boolean;
     positionIndex: number;
     isDragging?: boolean;
     showOperations?: boolean;
@@ -205,7 +212,14 @@ export function RaisedBedFieldItemEmpty({
                         trigger={
                             <button
                                 type="button"
-                                className={raisedBedFieldCreamBadgeClassName}
+                                aria-hidden={
+                                    plantHistoryLeaving ? true : undefined
+                                }
+                                className={cx(
+                                    raisedBedFieldCreamBadgeClassName,
+                                    plantHistoryLeaving && gameFadeOutClassName,
+                                )}
+                                inert={plantHistoryLeaving ? true : undefined}
                                 title={`Povijest biljaka (${plantHistory.length})`}
                                 aria-label={`Prikaži povijest biljaka za polje ${positionIndex + 1}`}
                                 onPointerDown={(event) =>
@@ -233,6 +247,7 @@ export function RaisedBedFieldItemEmpty({
                         }
                         fieldOverride={historyEntry}
                         isHistorical
+                        leaving={plantHistoryLeaving}
                         positionIndex={positionIndex}
                         raisedBedId={raisedBedId}
                         triggerVariant="avatar"

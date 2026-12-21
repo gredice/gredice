@@ -3,6 +3,12 @@ import { SunflowerText } from '@gredice/ui/SunflowerVisuals';
 import { cx } from '@gredice/ui/utils';
 import { type MouseEvent, useLayoutEffect, useRef } from 'react';
 import {
+    GameCount,
+    gameFadeInClassName,
+    useGameMotionReplay,
+} from '../../shared-ui/game-motion';
+import { formatSunflowers } from '../../utils/sunflowerPricing';
+import {
     BlockOptionsMedallion,
     blockOptionsBarPopClassName,
     blockOptionsCandyClassName,
@@ -233,6 +239,11 @@ export function BlockExpandPanel({
     total,
 }: BlockExpandPanelProps) {
     const sectionRef = useRef<HTMLElement>(null);
+    // The total rolls to its new value and its sunflower swells once when
+    // it grows.
+    const totalBump = useGameMotionReplay<HTMLSpanElement>(total, 'bump', {
+        when: 'increase',
+    });
     const liftedBottom = useBlockExpandBarLift(sectionRef, liftAboveLiveHud);
     useBlockExpandBarRectReport(sectionRef, onBarRectChange ?? null);
 
@@ -282,10 +293,15 @@ export function BlockExpandPanel({
             tabIndex={-1}
         >
             {earlier ? (
+                // Fades in where it stands: the bar's height is measured, so
+                // nothing here may slide or scale.
                 <fieldset
                     aria-label={blockExpandCopy.earlierRegion}
                     data-block-expand-earlier={earlier.actions.kind}
-                    className="min-w-0 space-y-2 rounded-xl border-2 border-tertiary border-dashed bg-muted/60 p-2 text-xs"
+                    className={cx(
+                        gameFadeInClassName,
+                        'min-w-0 space-y-2 rounded-xl border-2 border-tertiary border-dashed bg-muted/60 p-2 text-xs',
+                    )}
                 >
                     <p className="truncate font-medium">
                         {blockExpandCopy.earlierTitle(
@@ -298,7 +314,10 @@ export function BlockExpandPanel({
                     {earlier.alert ? (
                         <p
                             role="alert"
-                            className="text-red-700 dark:text-red-300"
+                            className={cx(
+                                gameFadeInClassName,
+                                'text-red-700 dark:text-red-300',
+                            )}
                         >
                             {earlier.alert}
                         </p>
@@ -351,9 +370,18 @@ export function BlockExpandPanel({
                                     'inline-flex items-center px-2.5 py-0.5 tabular-nums',
                                 )}
                             >
-                                <SunflowerText>
-                                    {formatSunflowerChip(total)}
-                                </SunflowerText>
+                                {/* The sunflower swells inside the chip's
+                                    padding, clear of the label beside it. */}
+                                <span
+                                    ref={totalBump.ref}
+                                    className={cx(
+                                        'inline-flex',
+                                        totalBump.className,
+                                    )}
+                                >
+                                    <SunflowerText>🌻 </SunflowerText>
+                                </span>
+                                <GameCount value={formatSunflowers(total)} />
                             </span>
                         </p>
                     ) : null}
@@ -372,7 +400,13 @@ export function BlockExpandPanel({
             <div className="min-h-4 space-y-1 text-xs empty:hidden">
                 {statusInSummary ? null : <p role="status">{status ?? ''}</p>}
                 {alert ? (
-                    <p role="alert" className="text-red-700 dark:text-red-300">
+                    <p
+                        role="alert"
+                        className={cx(
+                            gameFadeInClassName,
+                            'text-red-700 dark:text-red-300',
+                        )}
+                    >
                         {alert}
                     </p>
                 ) : null}

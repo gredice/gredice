@@ -85,6 +85,10 @@ export function WeatherDetails({
             )}
             data-weather-details="true"
             data-weather-view={shownView}
+            // Switched to the wider graph: the panel widens into place.
+            data-weather-widen={
+                shownView === 'graph' && swapDirection ? 'true' : undefined
+            }
         >
             <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
                 <WeatherViewToggle

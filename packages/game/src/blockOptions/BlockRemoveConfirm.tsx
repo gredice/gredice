@@ -15,6 +15,7 @@ import { useCurrentGarden } from '../hooks/useCurrentGarden';
 import { useShoppingCart } from '../hooks/useShoppingCart';
 import { useIsLocalHudPreview } from '../localPreview';
 import { GameModal } from '../shared-ui/game-modal';
+import { gameRiseInClassName } from '../shared-ui/game-motion';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { triggerPlaceHaptic } from '../utils/haptics';
 import {
@@ -264,7 +265,9 @@ export function BlockRemoveConfirm() {
                     </Typography>
                 ) : null}
                 {failed ? (
-                    <Alert color="danger">{blockRemoveCopy.error}</Alert>
+                    <Alert className={gameRiseInClassName} color="danger">
+                        {blockRemoveCopy.error}
+                    </Alert>
                 ) : null}
                 <Row justifyContent="end" spacing={2}>
                     <Button

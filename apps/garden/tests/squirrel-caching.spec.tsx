@@ -34,6 +34,27 @@ for (const tier of ['low', 'high'] as const) {
                         ?.renderLeaseOwners,
             ),
         ).not.toContain('fauna:squirrels');
+        // The squirrel can render while the other Suspense boundaries still
+        // show null, even after loading ends. Wait for all four models to
+        // mount (Squirrel, Tree, Stool and BlockSand, used by both ground
+        // types) and for the tree to populate the autumn layer.
+        await expect
+            .poll(
+                () =>
+                    page.evaluate(() => {
+                        const profile = window.__grediceGameProfile;
+                        return (
+                            (profile?.sceneResourceCache?.referenced ?? 0) >=
+                                4 &&
+                            (profile?.autumnGroundLeafClusters ?? 0) > 0
+                        );
+                    }),
+                {
+                    message:
+                        'All four models and autumn ground leaves should mount',
+                },
+            )
+            .toBe(true);
         await page.locator('canvas').screenshot({
             path: test.info().outputPath(`squirrel-carry-${tier}.png`),
         });

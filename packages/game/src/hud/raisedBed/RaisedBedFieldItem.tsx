@@ -2,6 +2,7 @@ import { ADVANCED_SOWING_MAX_PLANTINGS_PER_FIELD } from '@gredice/js/plants';
 import { useEffect } from 'react';
 import type { CurrentGarden } from '../../hooks/useCurrentGarden';
 import type { ShoppingCartItemData } from '../../hooks/useShoppingCart';
+import { useGamePresence } from '../../shared-ui/game-motion';
 import {
     normalizeRaisedBedFieldTab,
     useRaisedBedCloseupParams,
@@ -53,7 +54,10 @@ export function RaisedBedFieldItem({
         raisedBed?.fields,
         positionIndex,
     );
-    const visiblePlantHistory = showPlantHistoryBadges ? plantHistory : [];
+    // Turned off, the earlier plants fade out before they go.
+    const historyLayer = useGamePresence(showPlantHistoryBadges);
+    const visiblePlantHistory = historyLayer.present ? plantHistory : [];
+    const plantHistoryLeaving = historyLayer.exiting;
     const hasField = Boolean(field);
     const focusedPositionIndex =
         typeof fieldDetailsParam === 'number' && fieldDetailsParam > 0
@@ -120,6 +124,7 @@ export function RaisedBedFieldItem({
                 cartPlantItem={cartPlantItem}
                 gardenId={gardenId}
                 plantHistory={visiblePlantHistory}
+                plantHistoryLeaving={plantHistoryLeaving}
                 isCartPending={isCartPending}
                 raisedBedId={raisedBedId}
                 positionIndex={positionIndex}
@@ -160,6 +165,7 @@ export function RaisedBedFieldItem({
                     cartPlantItem={cartPlantItem}
                     gardenId={gardenId}
                     plantHistory={visiblePlantHistory}
+                    plantHistoryLeaving={plantHistoryLeaving}
                     isCartPending={isCartPending}
                     raisedBedId={raisedBedId}
                     positionIndex={positionIndex}
@@ -202,6 +208,7 @@ export function RaisedBedFieldItem({
                     : undefined
             }
             plantHistory={visiblePlantHistory}
+            plantHistoryLeaving={plantHistoryLeaving}
             raisedBedId={raisedBedId}
             positionIndex={positionIndex}
         />

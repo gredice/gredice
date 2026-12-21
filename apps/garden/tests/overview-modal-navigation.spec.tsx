@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/experimental-ct-react';
+import { settleMotion } from './motionTestSupport';
 import { OverviewModalStory } from './OverviewModalStory';
 
 test('opens billing from the settings modal navigation', async ({
@@ -72,7 +73,9 @@ for (const { href, label, section } of [
             dialog.locator(`a[href="${href}"]:not([data-game-modal-help])`),
         ).toHaveCount(0);
 
-        // A matching pair of 44 px medallions in the top right corner.
+        // A matching pair of 44 px medallions in the top right corner,
+        // read once the dialog has popped open.
+        await settleMotion(dialog);
         const close = dialog.getByRole('button', { name: 'Zatvori' });
         const [helpBox, closeBox, dialogBox] = await Promise.all([
             help.boundingBox(),
@@ -109,6 +112,7 @@ test('the help medallion sits in the corner of the phone bottom sheet', async ({
     await expect(dialog.getByRole('button', { name: 'Zatvori' })).toHaveCount(
         0,
     );
+    await settleMotion(dialog);
     const [helpBox, dialogBox, contentBox] = await Promise.all([
         help.boundingBox(),
         dialog.boundingBox(),

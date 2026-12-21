@@ -1,17 +1,24 @@
+import styles from './ControlsTooltip.module.css';
 import { RotateButton } from './RotateButton';
-import type { RotateDirection } from './types';
+import type { ControlsDemo, RotateDirection } from './types';
 
 export type RotateControlsProps = {
-    activeDirection: RotateDirection;
+    activeDirection?: RotateDirection;
+    /** Presses the keys with the help card's rotate demonstration. */
+    demo?: Extract<ControlsDemo, 'rotate'>;
     showKeyHints: boolean;
 };
 
 export function RotateControls({
     activeDirection,
+    demo,
     showKeyHints,
 }: RotateControlsProps) {
     return (
-        <div className="flex items-center gap-1.5">
+        <div
+            className={`${styles.rotateKeys} flex items-center gap-1.5`}
+            data-demo={demo}
+        >
             <RotateButton
                 direction="cw"
                 activeDirection={activeDirection}

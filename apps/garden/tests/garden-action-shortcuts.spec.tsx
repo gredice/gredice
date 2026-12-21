@@ -69,6 +69,43 @@ test('variety link preselects the variety without adding to the cart', async ({
     });
 });
 
+test('a sowing shortcut replaced while its write is out leaves the next action open', async ({
+    mount,
+    page,
+}) => {
+    let answered = false;
+    await page.route('**/api/gredice/**/shopping-cart', async (route) => {
+        if (route.request().method() === 'POST') {
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            answered = true;
+        }
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ success: true, items: [] }),
+        });
+    });
+    await mount(<GardenActionStory searchParams="sijanje=1&sorta=101" />);
+    await page
+        .getByRole('button', { name: 'Dodaj u košaru', exact: true })
+        .click();
+    // Another shortcut takes the sowing picker's place before it is answered.
+    await expect(
+        page.getByRole('dialog', { name: 'Sijanje biljke' }),
+    ).toBeVisible();
+    await page.evaluate(() =>
+        window.dispatchEvent(new Event('garden-action-next')),
+    );
+    const schedule = page.getByRole('dialog', {
+        name: 'Zakaži radnju: Okopavanje',
+    });
+    await expect(schedule).toBeVisible();
+    await expect.poll(() => answered).toBe(true);
+    // Past the old picker's flight and its fallback.
+    await page.waitForTimeout(1200);
+    await expect(schedule).toBeVisible();
+});
+
 test('unavailable varieties retain the existing purchase guard', async ({
     mount,
     page,

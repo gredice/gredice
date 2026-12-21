@@ -90,6 +90,72 @@ test.describe('raised bed photos modal', () => {
         ).toBeVisible();
     });
 
+    test('a confirmed request pops its tag in that opening only', async ({
+        mount,
+        page,
+    }) => {
+        // The cart answers the write, then lists what was written.
+        let requested: Record<string, unknown> | null = null;
+        await page.route('**/shopping-cart', async (route) => {
+            if (route.request().method() === 'POST') {
+                const body: unknown = route.request().postDataJSON();
+                if (typeof body === 'object' && body !== null) {
+                    requested = Object.fromEntries(Object.entries(body));
+                }
+                await route.fulfill({ json: { success: true } });
+                return;
+            }
+            await route.fulfill({
+                json: {
+                    allowPurchase: true,
+                    hasDeliverableItems: false,
+                    id: 1,
+                    items: requested
+                        ? [
+                              {
+                                  ...requested,
+                                  cartId: 1,
+                                  currency: 'eur',
+                                  id: 77,
+                                  isDeleted: false,
+                                  status: 'new',
+                              },
+                          ]
+                        : [],
+                    notes: [],
+                    total: 0,
+                    totalSunflowers: 0,
+                },
+            });
+        });
+        await mount(<RaisedBedPhotosModalStory state="empty" />);
+        let dialog = await openPlantPhotos(page);
+        await dialog
+            .getByRole('button', { name: /Zatraži fotografiju/u })
+            .click();
+        const schedule = page.getByRole('dialog', {
+            name: 'Zakaži radnju: Fotografija biljke',
+        });
+        await schedule
+            .getByRole('button', { name: 'Potvrdi', exact: true })
+            .click();
+        const tag = dialog.locator('[data-raised-bed-photo-status="cart"]');
+        await expect(tag).toBeVisible();
+        await expect(tag).toHaveCSS('animation-name', /game-pop/u);
+
+        // Closed and opened again, the tag waiting in the cart is just there.
+        await page.keyboard.press('Escape');
+        await expect(
+            page.getByRole('dialog', { name: 'Fotografije biljke' }),
+        ).toHaveCount(0);
+        dialog = await openPlantPhotos(page);
+        const reopenedTag = dialog.locator(
+            '[data-raised-bed-photo-status="cart"]',
+        );
+        await expect(reopenedTag).toBeVisible();
+        await expect(reopenedTag).toHaveCSS('animation-name', 'none');
+    });
+
     test('the help medallion explains where photos come from', async ({
         mount,
         page,

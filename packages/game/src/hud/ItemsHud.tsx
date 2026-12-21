@@ -70,6 +70,11 @@ import {
 } from '../itemsHudDropTarget';
 import { KnownPages } from '../knownPages';
 import {
+    gamePopClassName,
+    gamePopOutClassName,
+    useGamePresence,
+} from '../shared-ui/game-motion';
+import {
     GameMedallion,
     GameMedallionButton,
     gameCardClassName,
@@ -1555,12 +1560,22 @@ export function EntityItem({
             <div className="relative">
                 <Popper
                     open={open}
-                    sideOffset={12}
+                    // Room for the tail, which points at the socket. The
+                    // edge gap stays the 8 px the phone-wide card leaves.
+                    sideOffset={24}
+                    collisionPadding={8}
+                    arrow={
+                        <span
+                            className={styles.detailsTail}
+                            data-items-details-tail
+                        />
+                    }
+                    arrowPadding={20}
                     onOpenChange={(open) => setOpen(open)}
                     data-items-hud-surface="true"
                     className={cx(
                         gameCardClassName,
-                        'p-3',
+                        'relative p-3',
                         isHorse
                             ? 'w-[calc(100vw-1rem)] max-w-md'
                             : 'w-fit max-w-xs md:w-80',
@@ -1961,7 +1976,6 @@ function PickerItem({
     const hudDragSessionIdRef = useRef<symbol | null>(null);
     const resetSubPickerAfterCloseRef = useRef(false);
     const hudDragRestoreTimeoutRef = useRef<number | null>(null);
-    const subPickerResetTimeoutRef = useRef<number | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const currentLabel = activeSubPicker?.label ?? label;
     const currentImageSrc = activeSubPicker?.imageSrc ?? imageSrc;
@@ -2012,28 +2026,15 @@ function PickerItem({
         hudDragRestoreTimeoutRef.current = null;
     }, []);
 
-    const clearSubPickerResetTimeout = useCallback(() => {
-        if (subPickerResetTimeoutRef.current === null) {
-            return;
-        }
-
-        window.clearTimeout(subPickerResetTimeoutRef.current);
-        subPickerResetTimeoutRef.current = null;
-    }, []);
-
     const resetClosedSubPicker = useCallback(() => {
         resetSubPickerAfterCloseRef.current = false;
         setSubPickerPath([]);
     }, []);
 
+    // The leaving card keeps its group; the next opening starts at the top.
     const scheduleClosedSubPickerReset = useCallback(() => {
-        clearSubPickerResetTimeout();
         resetSubPickerAfterCloseRef.current = true;
-        subPickerResetTimeoutRef.current = window.setTimeout(
-            resetClosedSubPicker,
-            180,
-        );
-    }, [clearSubPickerResetTimeout, resetClosedSubPicker]);
+    }, []);
 
     const restorePickerAfterHudDrag = useCallback(() => {
         hudDragRestoreTimeoutRef.current = null;
@@ -2044,11 +2045,10 @@ function PickerItem({
         (sessionId: symbol) => {
             hudDragSessionIdRef.current = sessionId;
             clearHudDragRestoreTimeout();
-            clearSubPickerResetTimeout();
             resetSubPickerAfterCloseRef.current = false;
             setHiddenForHudDrag(true);
         },
-        [clearHudDragRestoreTimeout, clearSubPickerResetTimeout],
+        [clearHudDragRestoreTimeout],
     );
 
     const handleHudDragEnd = useCallback(
@@ -2073,7 +2073,6 @@ function PickerItem({
                 if (pickerCloseController.signal.aborted) {
                     setPickerCloseController(new AbortController());
                 }
-                clearSubPickerResetTimeout();
                 if (resetSubPickerAfterCloseRef.current) {
                     resetClosedSubPicker();
                 }
@@ -2091,7 +2090,6 @@ function PickerItem({
         },
         [
             clearHudDragRestoreTimeout,
-            clearSubPickerResetTimeout,
             pickerCloseController,
             resetClosedSubPicker,
             scheduleClosedSubPickerReset,
@@ -2119,10 +2117,9 @@ function PickerItem({
             }
             handleOpenChange(false);
             // Opening the category again later starts from its top level.
-            clearSubPickerResetTimeout();
             resetSubPickerAfterCloseRef.current = true;
         },
-        [beginPendingPlacement, clearSubPickerResetTimeout, handleOpenChange],
+        [beginPendingPlacement, handleOpenChange],
     );
 
     // A newly picked group starts at the top of its list.
@@ -2138,9 +2135,8 @@ function PickerItem({
     useEffect(
         () => () => {
             clearHudDragRestoreTimeout();
-            clearSubPickerResetTimeout();
         },
-        [clearHudDragRestoreTimeout, clearSubPickerResetTimeout],
+        [clearHudDragRestoreTimeout],
     );
 
     useEffect(() => {
@@ -2251,12 +2247,18 @@ function PickerItem({
                         }
                         label="Natrag"
                         size="sm"
+                        className={gamePopClassName}
                         onClick={() =>
                             showSubPicker(subPickerPath.slice(0, -1))
                         }
                     />
                 )}
-                <GameMedallion tone="grass" size="sm">
+                <GameMedallion
+                    key={`art:${currentLabel}`}
+                    className={gamePopClassName}
+                    tone="grass"
+                    size="sm"
+                >
                     <Image
                         src={currentImageSrc}
                         alt=""
@@ -2266,7 +2268,9 @@ function PickerItem({
                     />
                 </GameMedallion>
                 <span
+                    key={`label:${currentLabel}`}
                     className={cx(
+                        styles.pickerLabel,
                         'min-w-0 flex-1 truncate font-extrabold',
                         isSheet
                             ? 'text-[17px] leading-6'
@@ -2316,6 +2320,7 @@ function PickerItem({
                 </div>
             ) : null}
             <div
+                key={`items:${currentLabel}`}
                 ref={scrollRef}
                 data-items-picker-scroll
                 className={cx(
@@ -2422,6 +2427,7 @@ export function ItemsHud({
     // The dock stays mounted, so Odustani can bring back the open category.
     const pendingPlacementActive = usePendingHudPlacementActive();
     const dropTargetVisible = Boolean(pickupBlock);
+    const dropBadge = useGamePresence(dropTargetVisible);
     const dropTargetLabel = isSandbox ? 'Obriši' : 'Recikliranje';
     // Sandbox gardens delete with no refund: the red bin, not the crate.
     const dropTargetArt = isSandbox ? 'delete' : 'recycle';
@@ -2460,16 +2466,18 @@ export function ItemsHud({
                     // tablets its slots keep a phone's spacing instead of
                     // spreading out.
                     'pointer-events-auto relative mx-3 mb-3 min-w-0 max-w-[26rem] flex-1 px-2.5 pb-2 pt-0.5 md:mx-auto md:mb-4 md:w-fit md:max-w-[calc(100vw-1rem)] md:flex-none md:px-3 xl:mb-5',
-                    'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 motion-safe:duration-300 motion-safe:ease-out',
                     dropTargetVisible &&
                         blockOptionsDropZoneClassName(dropTargetActive),
                     pendingPlacementActive && 'hidden',
                 )}
             >
-                {dropTargetVisible && (
+                {dropBadge.present && (
                     <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-3"
+                        className={cx(
+                            'pointer-events-none absolute inset-0 z-10 grid place-items-center px-3',
+                            dropBadge.exiting && gamePopOutClassName,
+                        )}
                     >
                         <div
                             className={blockOptionsDropBadgeClassName}

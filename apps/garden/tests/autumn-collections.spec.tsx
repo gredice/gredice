@@ -5,6 +5,7 @@ import {
     ItemsHudDragStateStory,
     LocalSandboxItemsHudStory,
 } from './ItemsHudStory';
+import { settleMotion } from './motionTestSupport';
 
 test('autumn collections remain readable and keyboard reachable on mobile', async ({
     mount,
@@ -47,6 +48,8 @@ test('autumn collections remain readable and keyboard reachable on mobile', asyn
     const pumpkin = picker.locator(
         '[data-items-hud-entity="HarvestPumpkinSquatOrange"]',
     );
+    // As below: the sheet takes focus back a frame after the group opens.
+    await settleMotion(picker);
     await pumpkin.focus();
     await page.keyboard.press('Enter');
     await expect(
@@ -171,6 +174,9 @@ for (const reference of [
         );
         const summary = preview.locator('summary');
         await expect(summary).toHaveText('Primjer rasporeda · 2 × 3');
+        // The pressed group button is gone, so the sheet takes focus back a
+        // frame later. Focus set before that would be lost again.
+        await settleMotion(preview);
         await summary.focus();
         await page.keyboard.press('Enter');
         await expect(preview).toHaveAttribute('open', '');

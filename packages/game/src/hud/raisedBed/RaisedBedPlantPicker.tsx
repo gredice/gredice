@@ -32,6 +32,7 @@ import { Typography } from '@gredice/ui/Typography';
 import { cx } from '@gredice/ui/utils';
 import {
     type ChangeEvent,
+    useEffect,
     useEffectEvent,
     useId,
     useLayoutEffect,
@@ -61,6 +62,7 @@ import {
     scheduleHideShoppingCartTransientHub,
     showShoppingCartTransientHub,
 } from '../../hooks/useShoppingCartTransientHub';
+import { useFlyToLandings } from '../../indicators/AnimateFlyTo';
 import { KnownPages } from '../../knownPages';
 import { gameSwapClassName } from '../../shared-ui/game-motion';
 import { useOutletOfferSelectionParam } from '../../useUrlState';
@@ -89,6 +91,12 @@ import {
 // Sandbox ("play") gardens let you pick how grown the plant should look. Each
 // preset backdates the sow date so the existing generation rendering draws a
 // plant at the chosen maturity.
+/**
+ * The longest a picked sort takes to reach the basket: the default flight
+ * (800 ms, `useAnimateFlyTo`) and a few frames before it takes off.
+ */
+const flyToShoppingCartLongestFlightMs = 1000;
+
 const SANDBOX_AGE_PRESETS = [
     { label: 'Mlada', ageDays: 14, status: 'sprouted' },
     { label: 'Srednja', ageDays: 40, status: 'sprouted' },
@@ -229,6 +237,7 @@ export function RaisedBedPlantPickerForm({
     positionIndex,
     openedByTrigger,
     dismiss,
+    showing,
     sandboxAgeIndex,
     setSandboxAgeIndex,
     pendingWrite,
@@ -240,7 +249,10 @@ export function RaisedBedPlantPickerForm({
     selectedCartItemId,
 }: Omit<PlantPickerProps, 'trigger'> & {
     openedByTrigger: boolean;
-    dismiss: () => void;
+    /** Closes this opening of the picker, if it still shows; says if it did. */
+    dismiss: () => boolean;
+    /** Whether this form's opening is still the one on screen. */
+    showing: () => boolean;
     sandboxAgeIndex: number;
     setSandboxAgeIndex: (index: number) => void;
     pendingWrite: boolean;
@@ -284,6 +296,25 @@ export function RaisedBedPlantPickerForm({
         preselectedPlantOptions ?? null,
     );
     const [flyToShoppingCart, setFlyToShoppingCart] = useState(false);
+    // The picker stays open until the chosen sort has landed in the basket:
+    // the copy in flight is drawn by the sort's row and leaves with it.
+    const shoppingCartLandings = useFlyToLandings('shopping-cart');
+    const shoppingCartLandingsRef = useRef(shoppingCartLandings);
+    const shoppingCartLandingWaitRef = useRef<{
+        check: () => void;
+        settle: () => void;
+    } | null>(null);
+    useEffect(() => {
+        shoppingCartLandingsRef.current = shoppingCartLandings;
+        shoppingCartLandingWaitRef.current?.check();
+    }, [shoppingCartLandings]);
+    // A form that goes away stops waiting at once.
+    useEffect(
+        () => () => {
+            shoppingCartLandingWaitRef.current?.settle();
+        },
+        [],
+    );
     const [useInventoryItem, setUseInventoryItem] = useState(false);
     const [useOutletOffer, setUseOutletOffer] = useState(false);
     const [sowInGreenhouse, setSowInGreenhouse] = useState(() => {
@@ -464,6 +495,43 @@ export function RaisedBedPlantPickerForm({
         await removeFromCart();
     }
 
+    /**
+     * Resolves once something has landed in the basket after `landingsBefore`,
+     * or when a flight started at `startedAt` would surely have landed: a row
+     * that is not on screen has no copy to fly.
+     */
+    function waitForShoppingCartLanding(
+        landingsBefore: number,
+        startedAt: number,
+    ) {
+        return new Promise<void>((resolve) => {
+            const remainingMs =
+                flyToShoppingCartLongestFlightMs -
+                (performance.now() - startedAt);
+            if (
+                shoppingCartLandingsRef.current > landingsBefore ||
+                remainingMs <= 0
+            ) {
+                resolve();
+                return;
+            }
+            const finish = () => {
+                window.clearTimeout(timeoutId);
+                shoppingCartLandingWaitRef.current = null;
+                resolve();
+            };
+            const timeoutId = window.setTimeout(finish, remainingMs);
+            shoppingCartLandingWaitRef.current = {
+                check: () => {
+                    if (shoppingCartLandingsRef.current > landingsBefore) {
+                        finish();
+                    }
+                },
+                settle: finish,
+            };
+        });
+    }
+
     async function handleConfirm() {
         if (!selectedSortId || sowingBlocksMutation) {
             return;
@@ -561,6 +629,8 @@ export function RaisedBedPlantPickerForm({
                 : undefined,
         });
         showShoppingCartTransientHub();
+        const flightStartedAt = performance.now();
+        const landingsBeforeFlight = shoppingCartLandingsRef.current;
         setFlyToShoppingCart(true);
         try {
             await setCartItem.mutateAsync(
@@ -607,15 +677,20 @@ export function RaisedBedPlantPickerForm({
                       },
             );
             // Keep the picker open while the plant flies to the basket.
-            // Nothing flies under reduced motion, so nothing to wait for.
-            if (!readReducedMotion()) {
-                await new Promise((resolve) => setTimeout(resolve, 800));
+            // Nothing flies under reduced motion, so nothing to wait for,
+            // and an opening already closed has nothing to hold open.
+            if (!readReducedMotion() && showing()) {
+                await waitForShoppingCartLanding(
+                    landingsBeforeFlight,
+                    flightStartedAt,
+                );
             }
         } finally {
             scheduleHideShoppingCartTransientHub();
-            dismiss();
             setFlyToShoppingCart(false);
-            onClose?.();
+            // Only the opening that confirmed closes, and only once: the
+            // player may have closed it already, or opened it again.
+            if (dismiss()) onClose?.();
         }
     }
 

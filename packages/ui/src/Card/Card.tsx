@@ -2,6 +2,7 @@
 
 import { slugify } from '@gredice/js/slug';
 import {
+    type ComponentPropsWithRef,
     forwardRef,
     type HTMLAttributes,
     type KeyboardEvent,
@@ -115,7 +116,7 @@ export function CardTitle({
     className,
     id,
     ...props
-}: HTMLAttributes<HTMLHeadingElement>) {
+}: ComponentPropsWithRef<'h3'>) {
     return (
         <h3
             className={cx('text-2xl font-semibold tracking-tight', className)}

@@ -1,6 +1,8 @@
+import { Check } from '@gredice/ui/icons';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useRenameGarden } from '../../hooks/useRenameGarden';
 import { GameInput } from '../../shared-ui/game-pieces/GameInput';
+import { GameNotice } from '../../shared-ui/game-pieces/GameNotice';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import { GameSettingsCard } from '../../shared-ui/game-pieces/GameSettingsCard';
 import {
@@ -26,6 +28,12 @@ export function GardenNameCard({
 }: GardenNameCardProps) {
     const renameGarden = useRenameGarden(gardenId);
     const [name, setName] = useState(gardenName);
+    // The name a save for this garden confirmed. The notice shows only
+    // while the field still holds it, for the same garden.
+    const [savedName, setSavedName] = useState<{
+        gardenId: number;
+        name: string;
+    } | null>(null);
 
     useEffect(() => {
         setName(gardenName);
@@ -44,12 +52,17 @@ export function GardenNameCard({
             return;
         }
 
+        setSavedName(null);
         try {
             await renameGarden.mutateAsync({ name: nextName });
+            setSavedName({ gardenId, name: nextName });
         } catch (error) {
             console.error('Failed to rename garden', error);
         }
     };
+
+    const saved =
+        savedName?.gardenId === gardenId && savedName.name === trimmedName;
 
     const createdAtDisplay = gardenCreatedAt
         ? memberFormatter.format(new Date(gardenCreatedAt))
@@ -85,6 +98,15 @@ export function GardenNameCard({
                         Spremi
                     </GameCandyButton>
                 </div>
+                {saved ? (
+                    <GameNotice
+                        icon={<Check aria-hidden />}
+                        role="status"
+                        tone="grass"
+                    >
+                        Naziv vrta je spremljen.
+                    </GameNotice>
+                ) : null}
             </form>
         </GameSettingsCard>
     );

@@ -2,8 +2,10 @@ import type { OperationData } from '@gredice/client';
 import { GameWaterIcon } from '@gredice/ui/GameIcons';
 import { Stack } from '@gredice/ui/Stack';
 import { Typography } from '@gredice/ui/Typography';
+import { cx } from '@gredice/ui/utils';
 import { useState } from 'react';
 import { GameModal } from '../../shared-ui/game-modal';
+import { gameHoverHopClassName } from '../../shared-ui/game-motion';
 import { GameCandyButton } from '../../shared-ui/game-pieces/GamePieces';
 import {
     isWateringOperation,
@@ -39,7 +41,10 @@ export function RaisedBedWatering({
                     startDecorator={
                         <GameWaterIcon
                             aria-hidden
-                            className="size-7 shrink-0"
+                            className={cx(
+                                'size-7 shrink-0',
+                                gameHoverHopClassName,
+                            )}
                         />
                     }
                     tone="water"

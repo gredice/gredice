@@ -226,9 +226,20 @@ tokens in `@gredice/ui/utilities.css`.
   dialog that fades out must keep its content until the exit is over.
   Escape and the keyboard play the same exit as a press. Only a tooltip
   that follows another one, or shows for keyboard focus, appears at once.
+- A dialog or pop-up that mounts already open plays no entrance, and one
+  loaded on demand always mounts open. `GameModal` holds that first
+  opening back for one commit, before the first paint. A pop-up built on
+  `Popper` directly must do the same, as the Suncokret chat panel does.
 - A piece kept mounted for its exit is `inert` and takes no part in what
   happens next: cancel its pending requests, and give the next thing its
   own `key` so it does not inherit the leaving one's state.
+- Wait for an exit on the element's own animations (`getAnimations()` and
+  their `finished`), and unmount at once when none run. A transition
+  reversed in the frame it started never fires `transitionend`, so a piece
+  that waits for that event can stay mounted for good.
+- When a piece leaves while it holds keyboard focus, move focus to
+  something that is visible and can take it. Leave focus alone when the
+  player has already moved it.
 - State that decides whether an entrance plays (a row is new, a view was
   switched) is compared by something stable, never by a list built during
   render, and is cleared once the piece is out of view, so coming back
@@ -245,7 +256,27 @@ tokens in `@gredice/ui/utilities.css`.
   something in a dialog that has only just opened. A dialog closed before
   it has shown leaves at once, with no exit to observe. Call it between two
   presses on the same button too: a button still lifting under the pointer
-  is not stable to Playwright, and its retries scroll the page.
+  is not stable to Playwright, and its retries scroll the page. A dialog
+  that is open when the fixture mounts enters as well: settle it before
+  reading a box inside it.
+- Turn reduced motion on in a component test with
+  `page.emulateMedia({ reducedMotion: 'reduce' })`. `test.use({ reducedMotion })`
+  has no effect there.
+- A test of an entrance or exit must fail when the motion is removed.
+  Assert the running animation or transition itself, not only the settled
+  state. Read it from `getAnimations()`, not from the computed style.
+- A transition that is already running keeps the timing it started with.
+  A rule that starts to match later (the next piece mounted, a sibling
+  opened) changes the computed style and not the motion. To change an exit
+  that is under way, take it over with an animation that has its own
+  `from`.
+- A placeholder and what replaces it (the Suncokret thinking pill, then
+  the answer) are one keyed item from the start. Two list items cannot
+  hand over in place: one leaves a gap and the other enters again.
+- A step that changes a card's height eases from the height it had to its
+  own new one (`interpolate-size: allow-keywords`), in the same time, curve
+  and delay as whatever folds beside it. A card that takes the taller
+  height at once and then settles jumps, most of all when it is centred.
 - A CSS module selector needs a local class, also inside `:is()` or
   `:has()`. The production build rejects a selector made only of
   attributes; component tests do not.

@@ -2,8 +2,10 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import type { Locator, Page } from '@playwright/test';
 import {
     GameModalInitialFocusFixture,
+    GameModalMountedOpenFixture,
     GameModalTitleFixture,
 } from './GameModalFixture';
+import { settleMotion } from './motionTestSupport';
 
 type Box = { bottom: number; left: number; right: number; top: number };
 
@@ -445,4 +447,75 @@ for (const theme of themes) {
             }
         });
     }
+}
+
+const mountedOpenLayouts = [
+    { frameless: false, height: 900, name: 'desktop', width: 1280 },
+    { frameless: true, height: 900, name: 'desktop', width: 1280 },
+    { frameless: true, height: 740, name: 'phone', width: 360 },
+] as const;
+
+for (const layout of mountedOpenLayouts) {
+    const kind = layout.frameless ? 'frameless dialog' : 'dialog';
+    test(`a ${kind} that mounts open still plays its entrance on ${layout.name}`, async ({
+        mount,
+        page,
+    }) => {
+        await page.setViewportSize({
+            height: layout.height,
+            width: layout.width,
+        });
+        // Record every element that is given its starting style, from
+        // before the modal mounts.
+        await page.evaluate(() => {
+            const started = new Set<string>();
+            Reflect.set(window, '__startedModalParts', started);
+            function note(element: Element) {
+                if (
+                    !(element instanceof HTMLElement) ||
+                    !element.hasAttribute('data-starting-style')
+                ) {
+                    return;
+                }
+                if (element.dataset.modalSurface) {
+                    started.add(element.dataset.modalSurface);
+                }
+                if (element.dataset.modalBackdrop) started.add('backdrop');
+            }
+            new MutationObserver((records) => {
+                for (const record of records) {
+                    if (record.target instanceof Element) note(record.target);
+                    for (const node of record.addedNodes) {
+                        if (!(node instanceof Element)) continue;
+                        note(node);
+                        for (const element of node.querySelectorAll(
+                            '[data-starting-style]',
+                        )) {
+                            note(element);
+                        }
+                    }
+                }
+            }).observe(document.body, {
+                attributeFilter: ['data-starting-style'],
+                attributes: true,
+                childList: true,
+                subtree: true,
+            });
+        });
+        await mount(
+            <GameModalMountedOpenFixture frameless={layout.frameless} />,
+        );
+
+        const dialog = await openedDialog(page, 'Poklon iz vrta');
+        const started = await page.evaluate(() => {
+            const parts = Reflect.get(window, '__startedModalParts');
+            return parts instanceof Set ? [...parts].sort() : [];
+        });
+        // The card and the dim behind it both start from their starting
+        // style, so they grow and fade in instead of being there at once.
+        expect(started).toEqual(['backdrop', 'dialog']);
+        await settleMotion(dialog);
+        await expect(dialog).toHaveCSS('opacity', '1');
+        await expect(dialog).toHaveCSS('scale', 'none');
+    });
 }

@@ -77,3 +77,24 @@ export function GameModalTitleFixture({
         </GameModal>
     );
 }
+
+/**
+ * A game modal that mounts already open, the way a panel loaded on demand
+ * (the wooden sign, the gift box) does the first time it is asked for.
+ */
+export function GameModalMountedOpenFixture({
+    frameless = false,
+}: {
+    frameless?: boolean;
+}) {
+    return (
+        <GameModal
+            frameless={frameless}
+            headerIcon={frameless ? undefined : <GameGiftIcon />}
+            open
+            title="Poklon iz vrta"
+        >
+            <p>Vlažnost tla mjeri se svakih sat vremena.</p>
+        </GameModal>
+    );
+}

@@ -22,6 +22,7 @@ import { useShoppingCart } from '../../hooks/useShoppingCart';
 import { useIsLocalHudPreview } from '../../localPreview';
 import { ButtonGreen } from '../../shared-ui/ButtonGreen';
 import { GameModal } from '../../shared-ui/game-modal';
+import { GameCount, gameFadeInClassName } from '../../shared-ui/game-motion';
 import { isRaisedBedSensorDataStale } from './raisedBedSensorFreshness';
 import { useNeighboringRaisedBeds } from './useNeighboringRaisedBeds';
 
@@ -30,6 +31,19 @@ const RaisedBedSensorHistoryChart = dynamic(() =>
         (module) => module.RaisedBedSensorHistoryChart,
     ),
 );
+
+/**
+ * A reading on a sensor chip: it fades in when the readings first arrive
+ * and rolls to the next value when they refresh. Tabular figures keep the
+ * chip's width.
+ */
+function SensorReading({ value }: { value: string }) {
+    return (
+        <span className={cx('tabular-nums', gameFadeInClassName)}>
+            <GameCount value={value} />
+        </span>
+    );
+}
 
 function Metric({
     label,
@@ -748,16 +762,17 @@ export function RaisedBedSensorInfo({
                                             <Warning className="size-5 shrink-0 text-red-500" />
                                         )}
                                         {!isLoading && !error && (
-                                            <span>
-                                                {isRaisedBedSensorDataStale(
-                                                    group.soilMoisture
-                                                        ?.updatedAt,
-                                                )
-                                                    ? '-'
-                                                    : (group.soilMoisture
-                                                          ?.value ?? '-')}
-                                                %
-                                            </span>
+                                            <SensorReading
+                                                value={`${
+                                                    isRaisedBedSensorDataStale(
+                                                        group.soilMoisture
+                                                            ?.updatedAt,
+                                                    )
+                                                        ? '-'
+                                                        : (group.soilMoisture
+                                                              ?.value ?? '-')
+                                                }%`}
+                                            />
                                         )}
                                     </Row>
                                 </ButtonGreen>
@@ -805,16 +820,17 @@ export function RaisedBedSensorInfo({
                                             <Warning className="size-5 shrink-0 text-red-500" />
                                         )}
                                         {!isLoading && !error && (
-                                            <span>
-                                                {isRaisedBedSensorDataStale(
-                                                    group.soilTemperature
-                                                        ?.updatedAt,
-                                                )
-                                                    ? '-'
-                                                    : (group.soilTemperature
-                                                          ?.value ?? '-')}
-                                                °C
-                                            </span>
+                                            <SensorReading
+                                                value={`${
+                                                    isRaisedBedSensorDataStale(
+                                                        group.soilTemperature
+                                                            ?.updatedAt,
+                                                    )
+                                                        ? '-'
+                                                        : (group.soilTemperature
+                                                              ?.value ?? '-')
+                                                }°C`}
+                                            />
                                         )}
                                     </Row>
                                 </ButtonGreen>

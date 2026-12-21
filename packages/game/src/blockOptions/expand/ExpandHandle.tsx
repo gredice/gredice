@@ -17,9 +17,11 @@ import {
 } from 'react';
 import { Vector3 } from 'three';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
+import { gamePopCardClassName } from '../../shared-ui/game-motion';
 import { useGameState, useGameStateStore } from '../../useGameState';
 import {
     BlockOptionsBurst,
+    blockOptionsExpandKnobClassName,
     blockOptionsPopClassName,
 } from '../BlockOptionsArt';
 import type { BlockExpandEditingState } from '../blockEditingState';
@@ -730,12 +732,14 @@ export function ExpandHandle({
                     onWheel={handleWheel}
                 >
                     {/* A sunflower candy knob that pops in with a confetti
-                        burst, bounces up on hover and grows while dragged. */}
+                        burst, lifts on hover and grows, past its size,
+                        while dragged (`BlockOptionsArt.module.css`). */}
                     <span
                         aria-hidden
                         className={cx(
-                            'relative flex size-8 items-center justify-center rounded-full border-[2.5px] border-white bg-[radial-gradient(circle_at_32%_26%,#fff7cf_0_14%,#ffd31c_52%,#ffb300_100%)] text-[#4a3300] shadow-[0_3px_0_#c98500,0_4px_10px_rgb(15_23_42/0.3)] ring-[#c98500] ring-offset-2 ring-offset-white motion-safe:transition-transform group-hover:scale-[1.08] group-focus-visible:ring-2 group-data-[dragging=true]:scale-110 dark:ring-offset-neutral-950',
+                            'relative flex size-8 items-center justify-center rounded-full border-[2.5px] border-white bg-[radial-gradient(circle_at_32%_26%,#fff7cf_0_14%,#ffd31c_52%,#ffb300_100%)] text-[#4a3300] shadow-[0_3px_0_#c98500,0_4px_10px_rgb(15_23_42/0.3)] ring-[#c98500] ring-offset-2 ring-offset-white group-focus-visible:ring-2 dark:ring-offset-neutral-950',
                             blockOptionsPopClassName,
+                            blockOptionsExpandKnobClassName,
                         )}
                         data-pop-index="late"
                     >
@@ -744,9 +748,13 @@ export function ExpandHandle({
                     <BlockOptionsBurst className="top-1/2 left-1/2" />
                 </button>
                 {capHintVisible && maxSide > 0 ? (
+                    // Grows out of the knob under it: its bottom centre.
                     <span
                         aria-hidden
-                        className="pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-xl border-2 border-b-4 border-tertiary bg-background px-2 py-1 text-xs font-bold text-foreground shadow-md"
+                        className={cx(
+                            gamePopCardClassName,
+                            'pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-xl border-2 border-b-4 border-tertiary bg-background px-2 py-1 text-xs font-bold text-foreground shadow-md',
+                        )}
                         data-block-expand-cap-hint
                     >
                         {blockExpandCopy.cap(maxSide)}

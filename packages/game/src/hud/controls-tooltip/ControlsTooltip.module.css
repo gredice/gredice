@@ -3,12 +3,39 @@
  * cube standing in it, a shallow tray of input pieces under it (cream
  * keycaps, a candy mouse, fingertips and candy tracks) and an extrabold
  * label. Shapes and colours come from the shared game pieces: the keycaps
- * are small cream candies and turn grass while pressed. Under reduced
- * motion the help card does not animate, so pieces only skip transitions.
+ * are small cream candies and turn grass while pressed.
+ *
+ * The demonstration is one CSS animation: the card runs `--controls-phase`
+ * through three rounds as it opens, and every piece works out its pose
+ * from it here, so nothing re-renders while it plays. Every piece turns a
+ * whole number of times in the three rounds, so the last pose is the rest
+ * pose and nothing jumps when it ends. When it ends, and under reduced
+ * motion (also when that is switched on while the card is open), the phase
+ * stands at its rest and so does every piece.
  */
 
-/* The card: role accents, the colour of drag guides and of grooves. */
+/* The demonstration's clock, in radians; it rests at 0.75. */
+@property --controls-phase {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0.75;
+}
+
+/*
+ * The card: role accents, the colour of drag guides and of grooves, and
+ * where each part of the demonstration stands for a phase. Pan circles,
+ * zoom breathes in and out, rotate swings, and the block is picked up,
+ * turned, and let go so its actions show. A value from 0 to 1 is a
+ * progress; one that is 0 or 1 says which key is held. Each multiplier of
+ * the phase is a whole number of thirds (see the top of the file).
+ */
 .board {
+    --controls-pan-x: sin(var(--controls-phase));
+    --controls-pan-y: cos(var(--controls-phase));
+    --controls-zoom: calc(sin(var(--controls-phase) + 0.6) * 0.5 + 0.5);
+    --controls-turn: cos(var(--controls-phase) * 2 / 3);
+    --controls-pickup: calc(sin(var(--controls-phase)) * 0.5 + 0.5);
+    --controls-options: calc(sin(var(--controls-phase) + 1.6) * 0.5 + 0.5);
     --controls-accent: #4c9a1d;
     --controls-guide: color-mix(in srgb, hsl(var(--tertiary)) 75%, #5a3a1f);
     --controls-groove: color-mix(
@@ -63,13 +90,127 @@
     pointer-events: none;
 }
 
-/* The socket the cube stands in; the cube casts the socket's soft shadow. */
-.stage svg {
-    filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.22));
+@media (prefers-reduced-motion: no-preference) {
+    .board[data-controls-demo] {
+        animation: controls-demo 7854ms linear;
+    }
+
+    /* The fingertip rings ripple only while the demonstration plays. */
+    .board[data-controls-demo] .fingertipRing {
+        animation: controls-ping 1s cubic-bezier(0, 0, 0.2, 1) 3;
+    }
+
+    .board[data-controls-demo="paused"],
+    .board[data-controls-demo="paused"] .fingertipRing {
+        animation-play-state: paused;
+    }
 }
 
-:global(.dark) .stage svg {
+/*
+ * Three rounds of 2.6 s from the rest at 0.75 (about 8 s): the phase runs
+ * through 6π, one continuous timeline, so a round's end flows into the
+ * next one.
+ */
+@keyframes controls-demo {
+    from {
+        --controls-phase: 0.75;
+    }
+
+    to {
+        --controls-phase: 19.5996;
+    }
+}
+
+/*
+ * The grass block: a CSS 3D cube under the garden's isometric camera,
+ * scaled so an edge draws as long as in the flat isometric art. The
+ * top is lit and the sides are shaded by axis, as in the garden.
+ */
+.cube {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: var(--cube-size, 42px);
+    height: var(--cube-size, 42px);
+    filter: drop-shadow(0 3px 2px rgb(42 27 15 / 0.22));
+    transform: translate(var(--cube-x, 0px), var(--cube-y, 0px))
+        scale(var(--cube-scale, 1));
+}
+
+:global(.dark) .cube {
     filter: drop-shadow(0 3px 2px rgb(0 0 0 / 0.4));
+}
+
+.cubeBody {
+    --cube-edge: calc(var(--cube-size, 42px) * 0.6);
+
+    position: relative;
+    width: var(--cube-edge);
+    height: var(--cube-edge);
+    transform: scale(1.2247) rotateX(-35.264deg) rotateY(-45deg)
+        rotateY(calc(var(--cube-turn, 0deg) * -1));
+    transform-style: preserve-3d;
+}
+
+.cubeFace {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2);
+}
+
+.cubeFace[data-face="top"] {
+    background-color: #6db83e;
+    transform: rotateX(90deg) translateZ(calc(var(--cube-edge) / 2));
+}
+
+.cubeFace:is([data-face="right"], [data-face="left"]) {
+    background-color: #4d8c27;
+}
+
+.cubeFace:is([data-face="front"], [data-face="back"]) {
+    background-color: #2d5616;
+}
+
+.cubeFace[data-face="right"] {
+    transform: rotateY(90deg) translateZ(calc(var(--cube-edge) / 2));
+}
+
+.cubeFace[data-face="left"] {
+    transform: rotateY(-90deg) translateZ(calc(var(--cube-edge) / 2));
+}
+
+.cubeFace[data-face="front"] {
+    transform: translateZ(calc(var(--cube-edge) / 2));
+}
+
+.cubeFace[data-face="back"] {
+    transform: rotateY(180deg) translateZ(calc(var(--cube-edge) / 2));
+}
+
+.cube[data-demo="pan"] {
+    --cube-x: calc(var(--controls-pan-x) * 14px);
+}
+
+.cube[data-demo="zoom"] {
+    --cube-scale: calc(0.78 + var(--controls-zoom) * 0.42);
+}
+
+.cube[data-demo="rotate"] {
+    --cube-turn: calc(sin(var(--controls-phase) * 2 / 3) * 70deg);
+}
+
+.cube[data-demo="pickup"] {
+    --cube-y: calc(-2px - var(--controls-pickup) * 9px);
+    --cube-scale: calc(1 + var(--controls-pickup) * 0.08);
+}
+
+.cube[data-demo="turn"] {
+    --cube-turn: calc(sin(var(--controls-phase) * 4 / 3) * 55deg);
+}
+
+.cube[data-demo="options"] {
+    --cube-y: calc(-2px - var(--controls-options) * 4px);
 }
 
 /* A shallow tray sunk into the card that holds the input pieces. */
@@ -144,20 +285,97 @@
         inset 0 1px 0 var(--tone-gloss);
 }
 
+/*
+ * A key that is held or not: a cream cap with a pressed grass one over
+ * it. `--key-on` (0 or 1) shows one of them.
+ */
+.keySwitch {
+    display: grid;
+    flex-shrink: 0;
+}
+
+.keySwitch > .key {
+    grid-area: 1 / 1;
+}
+
+.keyUp {
+    opacity: calc(1 - var(--key-on, 0));
+}
+
+.keyDown {
+    opacity: var(--key-on, 0);
+}
+
+/* The arrow keys of the pan demonstration: the key along the way it moves. */
+.arrowKeys[data-demo="pan"] > [data-key="ArrowRight"] {
+    --key-on: clamp(
+        0,
+        (
+            var(--controls-pan-x) -
+            max(var(--controls-pan-y), var(--controls-pan-y) * -1)
+        ) *
+        1000,
+        1
+    );
+}
+
+.arrowKeys[data-demo="pan"] > [data-key="ArrowLeft"] {
+    --key-on: clamp(
+        0,
+        (
+            var(--controls-pan-x) *
+            -1 -
+            max(var(--controls-pan-y), var(--controls-pan-y) * -1)
+        ) *
+        1000,
+        1
+    );
+}
+
+.arrowKeys[data-demo="pan"] > [data-key="ArrowUp"] {
+    --key-on: clamp(
+        0,
+        (
+            var(--controls-pan-y) -
+            max(var(--controls-pan-x), var(--controls-pan-x) * -1)
+        ) *
+        1000,
+        1
+    );
+}
+
+.arrowKeys[data-demo="pan"] > [data-key="ArrowDown"] {
+    --key-on: clamp(
+        0,
+        (
+            var(--controls-pan-y) *
+            -1 -
+            max(var(--controls-pan-x), var(--controls-pan-x) * -1)
+        ) *
+        1000,
+        1
+    );
+}
+
+/* The rotate keys: one way, then the other. */
+.rotateKeys[data-demo="rotate"] > [data-rotate="cw"] {
+    --key-on: clamp(0, var(--controls-turn) * 1000, 1);
+}
+
+.rotateKeys[data-demo="rotate"] > [data-rotate="ccw"] {
+    --key-on: clamp(0, var(--controls-turn) * -1000, 1);
+}
+
 /* The letter under a keycap, like Q and W under the rotate keys. */
 .keyLegend {
     color: color-mix(
         in srgb,
-        hsl(var(--foreground)) 55%,
-        hsl(var(--background))
+        var(--controls-accent) calc(var(--key-on, 0) * 100%),
+        color-mix(in srgb, hsl(var(--foreground)) 55%, hsl(var(--background)))
     );
     font-size: 9px;
     font-weight: 800;
     line-height: 1;
-}
-
-.keyLegend[data-pressed="true"] {
-    color: var(--controls-accent);
 }
 
 /*
@@ -187,6 +405,7 @@
 
 .mouseWheel {
     fill: var(--tone-rim);
+    transform: translateY(var(--wheel-offset, 0px));
 }
 
 .mouseWheel[data-active="true"] {
@@ -219,7 +438,41 @@
     box-shadow: inset 0 -1px 0 #4c9a1d;
 }
 
-/* The `-` and `+` beside the zoom track. */
+/*
+ * The zoom with the mouse wheel: the wheel rolls, the arrow for the way it
+ * turns lights, and the track fills while the garden comes closer.
+ */
+.scrollWheel {
+    --wheel-offset: calc((var(--zoom-progress, 0.5) - 0.5) * 4px);
+}
+
+.scrollWheel[data-demo="zoom"] {
+    --zoom-progress: var(--controls-zoom);
+    --zoom-in: clamp(0, (var(--controls-zoom) - 0.5) * 1000, 1);
+}
+
+.zoomInArrow {
+    opacity: calc(0.3 + var(--zoom-in, 0) * 0.7);
+}
+
+.zoomOutArrow {
+    opacity: calc(1 - var(--zoom-in, 0) * 0.7);
+}
+
+.zoomFill {
+    width: calc(var(--zoom-progress, 0.5) * 100%);
+    height: 100%;
+}
+
+.zoomInSign {
+    --sign-on: var(--zoom-in, 0);
+}
+
+.zoomOutSign {
+    --sign-on: calc(1 - var(--zoom-in, 0));
+}
+
+/* The `-` and `+` beside the zoom track; the one in use is grass. */
 .sign {
     color: color-mix(
         in srgb,
@@ -231,8 +484,44 @@
     line-height: 1;
 }
 
-.sign[data-active="true"] {
-    color: var(--controls-accent);
+.sign:is(.zoomInSign, .zoomOutSign) {
+    color: color-mix(
+        in srgb,
+        var(--controls-accent) calc(var(--sign-on) * 100%),
+        color-mix(in srgb, hsl(var(--foreground)) 60%, hsl(var(--background)))
+    );
+}
+
+/*
+ * Two fingertips pinching: they spread with `--pinch-spread` (0 to 1) and
+ * the arrows point out while it is over a half, in while it is under.
+ */
+.pinch[data-demo="zoom"] {
+    --pinch-spread: var(--controls-zoom);
+}
+
+.pinchFinger {
+    transform: translateX(
+        calc((4px + var(--pinch-spread, 0.5) * 12px) * var(--pinch-side, 1))
+    );
+}
+
+.pinchOpening {
+    opacity: clamp(0, (var(--pinch-spread, 0.5) - 0.5) * 1000, 1);
+}
+
+.pinchClosing {
+    opacity: calc(1 - clamp(0, (var(--pinch-spread, 0.5) - 0.5) * 1000, 1));
+}
+
+/* The fingertip of the pan demonstration slides round the guides. */
+.touchPoint {
+    transform: translate(var(--touch-x, 0px), var(--touch-y, 0px));
+}
+
+.touchPoint[data-demo="pan"] {
+    --touch-x: calc(var(--controls-pan-x) * 10.5px);
+    --touch-y: calc(var(--controls-pan-y) * 5px);
 }
 
 /* A drag guide the fingertip slides along. */
@@ -284,19 +573,19 @@
     background-color: rgb(123 208 58 / 0.35);
 }
 
-/* The ring ripples out a few times as the card opens, then rests. */
-@media (prefers-reduced-motion: no-preference) {
-    .fingertipRing {
-        animation: controls-ping 1s cubic-bezier(0, 0, 0.2, 1) 3;
-    }
-}
-
+/* The ring ripples out a few times as the card opens, then rests (above). */
 @keyframes controls-ping {
     75%,
     100% {
         opacity: 0;
         transform: scale(2);
     }
+}
+
+/* Let go: the block's actions come up as it rises. */
+.actionDots {
+    opacity: calc(0.35 + var(--controls-options, 1) * 0.65);
+    transform: scale(calc(0.85 + var(--controls-options, 1) * 0.15));
 }
 
 /* The block's actions popping up: small candy dots in their menu tones. */

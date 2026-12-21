@@ -21,6 +21,7 @@ import {
     readBlockOptionsProbe,
     waitForBlockOptionsFixture,
 } from './blockOptionsTestSupport';
+import { settleMotion } from './motionTestSupport';
 import {
     expect as baseExpect,
     type ComponentFixtures,
@@ -1202,6 +1203,8 @@ test('phone: with no Expand open the bar sits above the live controls row', asyn
         const button = await bar.getByRole('button', { name }).boundingBox();
         expect(button?.height).toBeGreaterThanOrEqual(44);
     }
+    // The total swells once when it grows: read the lines once it settles.
+    await settleMotion(bar);
     expect(
         await bar.evaluate(
             (element) =>
@@ -1306,6 +1309,98 @@ test('#31 closing Expand from outside (the 2D view switch) closes the bar and th
     expect(errors).toEqual([]);
 });
 
+/**
+ * Holds the first swell of the expand total at its largest, so a test can
+ * measure what it covers there.
+ */
+async function freezeTotalBumpAtPeak(page: Page) {
+    await page.evaluate(() => {
+        const onStart = (event: AnimationEvent) => {
+            const target = event.target;
+            if (
+                !(target instanceof Element) ||
+                !event.animationName.includes('game-bump') ||
+                !target.closest('[data-block-expand-total]')
+            ) {
+                return;
+            }
+            const animation = target
+                .getAnimations()
+                .find(
+                    (candidate) =>
+                        candidate instanceof CSSAnimation &&
+                        candidate.animationName === event.animationName,
+                );
+            const duration = animation?.effect?.getComputedTiming().duration;
+            if (!animation || typeof duration !== 'number') {
+                return;
+            }
+            document.removeEventListener('animationstart', onStart, true);
+            animation.pause();
+            // `game-bump` is at its largest 35 % of the way through.
+            animation.currentTime = duration * 0.35;
+            Reflect.set(window, '__frozenTotalBump', animation);
+        };
+        document.addEventListener('animationstart', onStart, true);
+    });
+}
+
+/** Measures the held swell against the chip and the label beside it. */
+async function frozenTotalBumpLayout(page: Page) {
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                Boolean(Reflect.get(window, '__frozenTotalBump')),
+            ),
+        )
+        .toBe(true);
+    return page.evaluate(() => {
+        const animation = Reflect.get(window, '__frozenTotalBump');
+        if (!(animation instanceof CSSAnimation)) {
+            throw new Error('No held swell');
+        }
+        const target =
+            animation.effect instanceof KeyframeEffect
+                ? animation.effect.target
+                : null;
+        const chip = target?.closest('[data-block-expand-total]');
+        const label = chip?.previousElementSibling;
+        if (!target || !chip || !label) {
+            throw new Error('The swell is outside the total chip');
+        }
+        const box = target.getBoundingClientRect();
+        const chipBox = chip.getBoundingClientRect();
+        const labelBox = label.getBoundingClientRect();
+        const chipStyle = getComputedStyle(chip);
+        const result = {
+            scale:
+                Math.round(
+                    (box.width /
+                        (target instanceof HTMLElement
+                            ? target.offsetWidth
+                            : 1)) *
+                        100,
+                ) / 100,
+            labelGap: Math.round(box.left - labelBox.right),
+            insideChip:
+                target !== chip &&
+                box.left >=
+                    chipBox.left +
+                        Number.parseFloat(chipStyle.borderLeftWidth) &&
+                box.right <=
+                    chipBox.right -
+                        Number.parseFloat(chipStyle.borderRightWidth) &&
+                box.top >=
+                    chipBox.top + Number.parseFloat(chipStyle.borderTopWidth) &&
+                box.bottom <=
+                    chipBox.bottom -
+                        Number.parseFloat(chipStyle.borderBottomWidth),
+        };
+        animation.finish();
+        return result;
+    });
+}
+
 test('phone: the bar fits 360 px and keeps its buttons 44 px tall', async ({
     mount,
     page,
@@ -1315,9 +1410,22 @@ test('phone: the bar fits 360 px and keeps its buttons 44 px tall', async ({
     await page.setViewportSize(blockOptionsFixtureStageSizes.phone);
     await mount(<BlockOptionsFixture viewport="phone" />);
     await waitForBlockOptionsFixture(page, { blockId: terrainSourceId });
-    await startExpand(page, terrainSourceId, terrainCorner);
+    // Two blocks first, then six: the total grows, so it swells.
+    await startExpand(page, terrainSourceId, { x: 2, z: -3 });
     const bar = region(page);
+    await expect(bar).toContainText('2 nova bloka');
+    await freezeTotalBumpAtPeak(page);
+    await page.evaluate(
+        ({ x, z }) => window.__blockOptionsProbe?.setBlockExpandCorner(x, z),
+        terrainCorner,
+    );
     await expect(bar).toContainText('6 novih blokova');
+    // At its largest the total's sunflower stays inside the chip, clear of
+    // the label.
+    const peak = await frozenTotalBumpLayout(page);
+    expect(peak.scale).toBeGreaterThan(1.2);
+    expect(peak.insideChip).toBe(true);
+    expect(peak.labelGap).toBeGreaterThan(0);
 
     const box = await bar.boundingBox();
     expect(box?.x).toBeGreaterThanOrEqual(0);
@@ -1327,6 +1435,8 @@ test('phone: the bar fits 360 px and keeps its buttons 44 px tall', async ({
         expect(button?.height).toBeGreaterThanOrEqual(44);
     }
     // No text overflows its line.
+    // The total swells once when it grows: read the lines once it settles.
+    await settleMotion(bar);
     expect(
         await bar.evaluate(
             (element) =>

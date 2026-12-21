@@ -15,6 +15,14 @@ for (const theme of ['light', 'dark']) {
             );
         }, theme);
 
+        // The dialog is portalled in after it mounts: read it once its
+        // calendar and note are there.
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.locator('[data-event-calendar]')).toBeAttached();
+        await expect(
+            dialog.locator('textarea[name="requestNote"]'),
+        ).toBeAttached();
+
         // The calendar board and the note field are wells set into the
         // card, so neither may blend into it or into the other.
         const surfaces = await page.evaluate(() => {

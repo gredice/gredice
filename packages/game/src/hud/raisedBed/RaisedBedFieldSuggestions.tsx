@@ -28,6 +28,7 @@ import {
     findRaisedBedOccupiedField,
 } from '../../utils/raisedBedFields';
 import { RaisedBedCard } from './RaisedBedCard';
+import { RaisedBedDialogNotice } from './shared/RaisedBedDialogNotice';
 
 type QuickSeedType = 'spring' | 'summer' | 'fall' | 'winter' | 'salad';
 
@@ -446,9 +447,11 @@ export function RaisedBedFieldSuggestions({
                     ))}
                 </div>
                 {errorMessage && (
-                    <Typography level="body3" role="alert">
-                        {errorMessage}
-                    </Typography>
+                    <RaisedBedDialogNotice key={errorMessage}>
+                        <Typography level="body3" role="alert">
+                            {errorMessage}
+                        </Typography>
+                    </RaisedBedDialogNotice>
                 )}
                 {notice && (
                     <Typography level="body3" role="status">

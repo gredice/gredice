@@ -1,0 +1,23 @@
+/*
+ * Planting mode switched: each field's new content waits for its row's
+ * turn, then fades in (the fade is the shared one on an inner wrapper).
+ * While it waits it is hidden, which its buttons and badges inherit, so
+ * none takes a press before it shows, even those that set
+ * `pointer-events: auto` themselves.
+ */
+.modeWait {
+    animation: raised-bed-field-mode-wait 1ms backwards;
+    animation-delay: calc(var(--motion-index, 0) * var(--motion-stagger, 45ms));
+}
+
+@keyframes raised-bed-field-mode-wait {
+    from {
+        visibility: hidden;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modeWait {
+        animation: none;
+    }
+}

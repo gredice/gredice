@@ -4,6 +4,7 @@ import {
     ItemsHudAlignmentStory,
     ItemsHudTapPlacementStory,
 } from './ItemsHudStory';
+import { settleMotion } from './motionTestSupport';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const placeRoute = /\/api(?:\/gredice)?\/gardens\/\d+\/blocks$/u;
@@ -165,6 +166,170 @@ test.describe('phone tap-then-confirm placement', () => {
         // The entire placement is one write.
         await page.waitForTimeout(300);
         expect(requests).toHaveLength(1);
+    });
+
+    test('Odustani sinks the bars over the tray, which works at once and pops its sockets in after them', async ({
+        mount,
+        page,
+    }) => {
+        await routeGardenBlockWrites(page);
+        await mount(<ItemsHudTapPlacementStory />);
+        await tapStoneInSheet(page);
+        const bars = page.locator('[data-pending-placement-hud]');
+        await expect(bars).toHaveAttribute(
+            'data-pending-placement-hud',
+            'true',
+        );
+
+        // Every transition that starts, ends or is cut short on artwork
+        // inside a tray slot, with the slot's place in the tray.
+        await page.evaluate(() => {
+            const started: string[] = [];
+            Object.assign(window, { __trayMotion: started });
+            for (const type of [
+                'transitionrun',
+                'transitionend',
+                'transitioncancel',
+            ]) {
+                document.addEventListener(type, (event) => {
+                    if (!(event instanceof TransitionEvent)) return;
+                    const slot =
+                        event.target instanceof Element
+                            ? event.target.closest('[data-items-hud] button')
+                            : null;
+                    if (!slot) return;
+                    const slots = [
+                        ...document.querySelectorAll('[data-items-hud] button'),
+                    ];
+                    const place =
+                        slots.indexOf(slot) === slots.length - 1
+                            ? 'last'
+                            : 'other';
+                    started.push(`${type}:${event.propertyName}:${place}`);
+                });
+            }
+        });
+
+        // In the game the tray sits in a HUD region that, once revealed,
+        // sets the shared stagger to 0 so late pieces pop at once.
+        await page
+            .locator('[data-items-hud]')
+            .evaluate((tray) =>
+                tray.parentElement?.style.setProperty(
+                    '--motion-stagger',
+                    '0ms',
+                ),
+            );
+
+        // The exit lasts 140 ms: read it in the same task as the press.
+        const leaving = await page
+            .getByRole('button', { name: 'Odustani' })
+            .evaluate(async (button) => {
+                if (!(button instanceof HTMLElement))
+                    throw new Error('Not a button');
+                button.click();
+                await new Promise<void>((resolve) => {
+                    requestAnimationFrame(() =>
+                        requestAnimationFrame(() => resolve()),
+                    );
+                });
+                const frame = document.querySelector(
+                    '[data-pending-placement-hud]',
+                );
+                const tray = document.querySelector('[data-items-hud]');
+                // The leaving bars, drawn over the tray, take no press: with
+                // the category sheet Odustani brings back set aside, a
+                // press on a socket lands on its slot.
+                const slot = tray?.querySelector('button');
+                const box = slot?.getBoundingClientRect();
+                const sheets = [
+                    ...document.querySelectorAll<HTMLElement>(
+                        '[data-items-picker-content]',
+                    ),
+                ];
+                for (const sheet of sheets) sheet.style.visibility = 'hidden';
+                const hit = box
+                    ? document.elementFromPoint(
+                          box.left + box.width / 2,
+                          box.top + box.height / 2,
+                      )
+                    : null;
+                for (const sheet of sheets)
+                    sheet.style.removeProperty('visibility');
+                // The sockets pop in one after another, first to last.
+                const sockets = [
+                    ...(tray?.querySelectorAll(
+                        'button > span > span:first-child',
+                    ) ?? []),
+                ];
+                const delay = (socket: Element | undefined) =>
+                    socket
+                        ? Number.parseFloat(
+                              getComputedStyle(socket).transitionDelay,
+                          )
+                        : Number.NaN;
+                return {
+                    hitOnSlot: Boolean(hit && slot?.contains(hit)),
+                    rippleSpread:
+                        delay(sockets.at(-1)) - delay(sockets[0]) > 0.04,
+                    trayOpacity: tray ? getComputedStyle(tray).opacity : null,
+                    frame: frame?.getAttribute('data-pending-placement-hud'),
+                    inert: frame?.hasAttribute('inert'),
+                    position: frame ? getComputedStyle(frame).position : null,
+                    exit:
+                        frame
+                            ?.getAnimations()
+                            .flatMap((animation) =>
+                                animation instanceof CSSAnimation
+                                    ? [animation.animationName]
+                                    : [],
+                            ) ?? [],
+                    trayDisplay: tray ? getComputedStyle(tray).display : null,
+                    trayInert: tray?.hasAttribute('inert'),
+                };
+            });
+        expect(leaving).toEqual({
+            frame: 'leaving',
+            inert: true,
+            position: 'absolute',
+            exit: [expect.stringContaining('game-rise-out')],
+            trayDisplay: expect.not.stringMatching(/^none$/u),
+            hitOnSlot: true,
+            rippleSpread: true,
+            trayInert: false,
+            trayOpacity: '1',
+        });
+
+        await expect(bars).toHaveCount(0);
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    const started: unknown = Reflect.get(
+                        window,
+                        '__trayMotion',
+                    );
+                    return Array.isArray(started) ? started.map(String) : [];
+                }),
+            )
+            .toEqual(
+                expect.arrayContaining([
+                    'transitionrun:scale:last',
+                    'transitionrun:rotate:last',
+                    'transitionrun:opacity:last',
+                    // The last socket's pop plays to its end after the
+                    // bars are gone, nothing cut short.
+                    'transitionend:scale:last',
+                    'transitionend:rotate:last',
+                    'transitionend:opacity:last',
+                ]),
+            );
+        const motion = await page.evaluate(() => {
+            const started: unknown = Reflect.get(window, '__trayMotion');
+            return Array.isArray(started) ? started.map(String) : [];
+        });
+        expect(
+            motion.filter((entry) => entry.startsWith('transitioncancel')),
+        ).toEqual([]);
     });
 
     test('the chosen rotation is sent in one POST without a PUT', async ({
@@ -653,6 +818,9 @@ test.describe('narrow screen with a mouse', () => {
         await page.getByRole('button', { name: 'Kamen', exact: true }).click();
         const sheet = page.locator('[data-items-picker-layout="sheet"]');
         await expect(sheet).not.toHaveAttribute('data-starting-style', '');
+        // The pressed group button is gone, so the sheet takes focus back a
+        // frame later. A key pressed before that would go to the sheet.
+        await settleMotion(sheet);
         const stone = sheet.locator('[data-items-hud-entity="Block_Stone"]');
         await stone.press('Enter');
 

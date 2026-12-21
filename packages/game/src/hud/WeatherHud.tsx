@@ -23,6 +23,7 @@ import styles from './WeatherHud.module.css';
 
 const weatherPopperClassName = cx(
     gameCardClassName,
+    styles.panel,
     'w-fit max-w-[calc(100vw-1rem)] overflow-hidden p-0',
 );
 

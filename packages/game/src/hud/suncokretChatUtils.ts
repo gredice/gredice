@@ -119,18 +119,67 @@ export function toolPart(part: unknown) {
     return type.startsWith('tool-') ? part : null;
 }
 
-export function messagePartKey(part: unknown) {
-    if (!isRecord(part)) {
-        return 'part:unknown';
-    }
+/**
+ * The chat item a message is shown in. The reply to a question keeps one
+ * slot, named after the question, from the moment Suncokret starts thinking
+ * until the answer is done, so the answer takes over the thinking pill in
+ * place instead of replacing it. The rule only looks at the order of the
+ * messages, so a slot keeps its id when loading ends.
+ */
+export function suncokretChatItemIds(
+    messages: readonly Pick<UIMessage, 'id' | 'role'>[],
+) {
+    return messages.map((message, index) => {
+        const previous = messages[index - 1];
+        return message.role === 'assistant' && previous?.role === 'user'
+            ? suncokretReplySlotId(previous.id)
+            : message.id;
+    });
+}
 
-    const type = typeof part.type === 'string' ? part.type : 'part';
-    const id = typeof part.id === 'string' ? part.id : null;
-    const toolCallId =
-        typeof part.toolCallId === 'string' ? part.toolCallId : null;
-    const text = typeof part.text === 'string' ? part.text.slice(0, 80) : null;
+/**
+ * The slot the thinking pill shows in before the answer's message arrives:
+ * the one that message will take, or a slot of its own when there is no
+ * question to answer.
+ */
+export function suncokretThinkingItemId(
+    messages: readonly Pick<UIMessage, 'id' | 'role'>[],
+) {
+    const last = messages.at(-1);
+    return last?.role === 'user'
+        ? suncokretReplySlotId(last.id)
+        : 'suncokret-loading';
+}
 
-    return `${type}:${id ?? toolCallId ?? text ?? debugJson(part).slice(0, 80)}`;
+function suncokretReplySlotId(questionId: string) {
+    return `reply:${questionId}`;
+}
+
+/**
+ * React keys for a message's parts. A part with an ID or a tool call keeps
+ * it. Text and other parts without one are keyed by their place among the
+ * parts of their type, so a streamed text part keeps its key, and its
+ * element, while the text grows.
+ */
+export function messagePartKeys(parts: readonly unknown[]) {
+    const ordinals = new Map<string, number>();
+    const seen = new Map<string, number>();
+    return parts.map((part) => {
+        const record = isRecord(part) ? part : null;
+        const type = typeof record?.type === 'string' ? record.type : 'part';
+        const ordinal = ordinals.get(type) ?? 0;
+        ordinals.set(type, ordinal + 1);
+        const id =
+            typeof record?.id === 'string'
+                ? record.id
+                : typeof record?.toolCallId === 'string'
+                  ? record.toolCallId
+                  : null;
+        const key = `${type}:${id ?? `#${ordinal}`}`;
+        const duplicates = seen.get(key) ?? 0;
+        seen.set(key, duplicates + 1);
+        return duplicates === 0 ? key : `${key}:${duplicates}`;
+    });
 }
 
 export function toolName(part: Record<string, unknown>) {

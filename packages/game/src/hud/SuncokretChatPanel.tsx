@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
     DefaultChatTransport,
     lastAssistantMessageIsCompleteWithApprovalResponses,
+    type UIMessage,
 } from 'ai';
 import Image from 'next/image';
 import {
@@ -31,6 +32,7 @@ import { useGameFlags } from '../GameFlagsContext';
 import {
     gameRiseInClassName,
     gameSwapClassName,
+    useGamePresence,
 } from '../shared-ui/game-motion';
 import {
     GameCandyButton,
@@ -67,7 +69,9 @@ import {
     parseConversationListPayload,
     randomChatId,
     seedMessages,
+    suncokretChatItemIds,
     suncokretFlagParams,
+    suncokretThinkingItemId,
 } from './suncokretChatUtils';
 
 type SuncokretLimit = {
@@ -97,8 +101,9 @@ type ConversationContext = Pick<
 
 /**
  * The chat items that joined one or two at a time while the chat was in
- * view: a sent message, the thinking pill, an answer. A restored or switched
- * conversation arrives all at once, so its items are not fresh.
+ * view: a question, and the reply that shows Suncokret thinking until its
+ * answer takes over. A restored or switched conversation arrives with the
+ * chat coming into view, or all at once, so its items are not fresh.
  *
  * `fresh` items rise in. They stop being fresh once the chat leaves view
  * (closed, or showing its history), so coming back does not play them
@@ -111,12 +116,18 @@ function useFreshItemIds(ids: readonly string[], inView: boolean) {
     const [wrapped, setWrapped] = useState<ReadonlySet<string>>(
         () => new Set(),
     );
+    // Whether the chat was in view before this render: what comes along
+    // with the chat coming into view was not seen arriving.
+    const [wasInView, setWasInView] = useState(inView);
+    if (wasInView !== inView) {
+        setWasInView(inView);
+    }
     // As sets, so a repeated id cannot look like a change on every render.
     const current = new Set(ids);
     const added = [...current].filter((id) => !known.has(id));
     if (added.length > 0 || known.size + added.length !== current.size) {
         setKnown(current);
-        const arrived = inView && added.length <= 2 ? added : [];
+        const arrived = inView && wasInView && added.length <= 2 ? added : [];
         setWrapped(
             new Set([
                 ...[...wrapped].filter((id) => current.has(id)),
@@ -621,6 +632,29 @@ export function SuncokretChatPanel({
     const lastMessage = messages.at(-1);
     const pendingAssistantMessage =
         loading && lastMessage?.role === 'assistant' ? lastMessage : undefined;
+    // Until the answer's message arrives, its slot already shows Suncokret
+    // thinking: the message takes that slot over in place.
+    const showThinkingSlot = loading && !pendingAssistantMessage;
+    const thinkingItemId = suncokretThinkingItemId(messages);
+    // Loading that ends with no answer (an error, a stop) fades the slot
+    // out, unless the chat meanwhile shows another conversation.
+    const [shownThinkingItemId, setShownThinkingItemId] = useState(
+        showThinkingSlot ? thinkingItemId : null,
+    );
+    if (showThinkingSlot && shownThinkingItemId !== thinkingItemId) {
+        setShownThinkingItemId(thinkingItemId);
+    }
+    const thinkingSlot = useGamePresence(showThinkingSlot);
+    // The answer's place, empty until its message arrives.
+    const thinkingPlaceholder: UIMessage = {
+        id: thinkingItemId,
+        role: 'assistant',
+        parts: [],
+    };
+    const thinkingSlotLeaving =
+        thinkingSlot.exiting &&
+        lastMessage?.role !== 'assistant' &&
+        shownThinkingItemId === thinkingItemId;
     const thinkingIndicator = (
         <ChatMarker
             className={styles.statusPill}
@@ -679,6 +713,7 @@ export function SuncokretChatPanel({
         </GameCandyButton>
     ));
 
+    const messageItemIds = suncokretChatItemIds(messages);
     const baseScrollerItems: ChatMessageScrollerItem[] = [
         ...(preparation
             ? [
@@ -689,38 +724,61 @@ export function SuncokretChatPanel({
                   },
               ]
             : []),
-        ...groupSuncokretMessageTimestamps(messages, seed).map(
-            ({ message, timestamp }) => ({
-                id: message.id,
-                scrollAnchor:
-                    message.role === 'user' ||
-                    Boolean(photoAnalysisAttachment(message.metadata)),
-                content: (
-                    <>
-                        {timestamp && (
-                            <SuncokretMessageTimestamp timestamp={timestamp} />
-                        )}
-                        <SuncokretChatMessage
-                            addToolApprovalResponse={addToolApprovalResponse}
-                            debug={debug}
-                            isStreaming={message === pendingAssistantMessage}
-                            message={message}
-                            thinkingIndicator={
-                                message === pendingAssistantMessage
-                                    ? thinkingIndicator
-                                    : undefined
-                            }
-                            actions={
-                                message.id === `${seed?.id}-0` &&
-                                activeConversationId === conversationId
-                                    ? seedActions
-                                    : undefined
-                            }
-                        />
-                    </>
-                ),
-            }),
-        ),
+        ...[
+            ...groupSuncokretMessageTimestamps(messages, seed).map(
+                ({ message, timestamp }, index) => ({
+                    id: messageItemIds[index] ?? message.id,
+                    message,
+                    timestamp,
+                    thinking: message === pendingAssistantMessage,
+                    leaving: false,
+                }),
+            ),
+            ...(showThinkingSlot || thinkingSlotLeaving
+                ? [
+                      {
+                          id: thinkingItemId,
+                          message: thinkingPlaceholder,
+                          timestamp: undefined,
+                          thinking: true,
+                          leaving: thinkingSlotLeaving,
+                      },
+                  ]
+                : []),
+        ].map(({ id, message, timestamp, thinking, leaving }) => ({
+            id,
+            scrollAnchor:
+                message.role === 'user' ||
+                Boolean(photoAnalysisAttachment(message.metadata)),
+            // The same shape while thinking and once answered, so the
+            // answer keeps the message the thinking pill was in.
+            content: (
+                <>
+                    {timestamp && (
+                        <SuncokretMessageTimestamp timestamp={timestamp} />
+                    )}
+                    <SuncokretChatMessage
+                        addToolApprovalResponse={addToolApprovalResponse}
+                        debug={debug}
+                        isStreaming={thinking}
+                        leaving={leaving}
+                        message={message}
+                        thinking={thinking}
+                        thinkingIndicator={
+                            message.role === 'assistant'
+                                ? thinkingIndicator
+                                : undefined
+                        }
+                        actions={
+                            message.id === `${seed?.id}-0` &&
+                            activeConversationId === conversationId
+                                ? seedActions
+                                : undefined
+                        }
+                    />
+                </>
+            ),
+        })),
         ...(showSeededSuggestions
             ? [
                   {
@@ -740,18 +798,11 @@ export function SuncokretChatPanel({
                   },
               ]
             : []),
-        ...(loading && !pendingAssistantMessage
-            ? [
-                  {
-                      id: 'suncokret-loading',
-                      content: <div className="ml-10">{thinkingIndicator}</div>,
-                  },
-              ]
-            : []),
     ];
     const freshItems = useFreshItemIds(
         baseScrollerItems.map((item) => item.id),
-        open && chatView === 'chat',
+        // A conversation still being restored is not in view yet.
+        open && chatView === 'chat' && restored,
     );
     // Messages that arrive while the chat is in view rise in; a restored
     // or switched conversation is simply there.

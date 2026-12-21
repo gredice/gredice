@@ -1,5 +1,7 @@
+import { cx } from '@gredice/ui/utils';
 import { GameMedallionButton } from '../../shared-ui/game-pieces/GamePieces';
 import { GameSliderField } from '../../shared-ui/game-pieces/GameSliderField';
+import styles from './SoundSlider.module.css';
 
 interface SoundSliderProps {
     label: string;
@@ -27,9 +29,15 @@ export function SoundSlider({
     label,
 }: SoundSliderProps) {
     const effectiveVolume = muted ? 0 : value;
-
     return (
-        <div className="flex w-full min-w-0 items-center gap-3">
+        // A mute or unmute, by this channel or the master, eases the fill
+        // and thumb to their new place; drags and keys move them at once.
+        <div
+            className={cx(
+                'flex w-full min-w-0 items-center gap-3',
+                styles.muteEasing,
+            )}
+        >
             <GameMedallionButton
                 aria-pressed={pressed}
                 icon={
@@ -63,7 +71,8 @@ export function SoundSlider({
                             strokeWidth="2"
                             strokeLinecap="round"
                             strokeLinejoin="round"
-                            className={`transition-opacity duration-300 motion-reduce:transition-none ${
+                            // The outer wave follows the inner one.
+                            className={`transition-opacity delay-(--motion-stagger) duration-300 motion-reduce:transition-none ${
                                 effectiveVolume >= 67
                                     ? 'opacity-100'
                                     : 'opacity-0'
