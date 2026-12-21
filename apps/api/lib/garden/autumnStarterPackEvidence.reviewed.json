@@ -790,11 +790,11 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "ad4194b034f04c1ed4ea60d953e56722d6104a7a054c8ca44da8a2d988c363d5"
+                "sha256": "a6ab6991ce6ea526e7d7f178b19b6380147c97e7153c2d80de2c987fa8ea1c97"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "2b1d04d61a65e6237722cab7efe1e36e3cf99b25fe26c1e5133f67ee68d2bcb2"
+                "sha256": "df68b2ffe0a4fd80b3e4484760fa61cf2a79a557522370d0e09da5b26eec13d9"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -938,7 +938,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "7a27fdf90442a952b6ab0de55606c5d7462858d4ad7ff05ff8933994decfb340"
+                "sha256": "6ae8971a7810c56d15a116c3ba308f8a700325c9fe9f459a298b7165a018ccc8"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -1778,11 +1778,11 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "ad4194b034f04c1ed4ea60d953e56722d6104a7a054c8ca44da8a2d988c363d5"
+                "sha256": "a6ab6991ce6ea526e7d7f178b19b6380147c97e7153c2d80de2c987fa8ea1c97"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "2b1d04d61a65e6237722cab7efe1e36e3cf99b25fe26c1e5133f67ee68d2bcb2"
+                "sha256": "df68b2ffe0a4fd80b3e4484760fa61cf2a79a557522370d0e09da5b26eec13d9"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -1926,7 +1926,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "7a27fdf90442a952b6ab0de55606c5d7462858d4ad7ff05ff8933994decfb340"
+                "sha256": "6ae8971a7810c56d15a116c3ba308f8a700325c9fe9f459a298b7165a018ccc8"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",
@@ -2763,11 +2763,11 @@
             },
             {
                 "path": "packages/game/src/snow/SnowOverlay.tsx",
-                "sha256": "ad4194b034f04c1ed4ea60d953e56722d6104a7a054c8ca44da8a2d988c363d5"
+                "sha256": "a6ab6991ce6ea526e7d7f178b19b6380147c97e7153c2d80de2c987fa8ea1c97"
             },
             {
                 "path": "packages/game/src/snow/snowPresets.ts",
-                "sha256": "2b1d04d61a65e6237722cab7efe1e36e3cf99b25fe26c1e5133f67ee68d2bcb2"
+                "sha256": "df68b2ffe0a4fd80b3e4484760fa61cf2a79a557522370d0e09da5b26eec13d9"
             },
             {
                 "path": "packages/game/src/spatial/useCameraFrame.ts",
@@ -2915,7 +2915,7 @@
             },
             {
                 "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
-                "sha256": "7a27fdf90442a952b6ab0de55606c5d7462858d4ad7ff05ff8933994decfb340"
+                "sha256": "6ae8971a7810c56d15a116c3ba308f8a700325c9fe9f459a298b7165a018ccc8"
             },
             {
                 "path": "packages/game/src/scene/modelLod/ModelLodProvider.tsx",

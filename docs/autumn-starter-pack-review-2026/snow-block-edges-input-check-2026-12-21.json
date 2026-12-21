@@ -1,0 +1,58 @@
+{
+  "recordedAt": "2026-12-21T11:40:06.839Z",
+  "scope": "Verify the three autumn arrangements after closing gaps between snow-covered terrain blocks. The previews, layouts and publication settings stay unchanged.",
+  "sources": {
+    "base": {
+      "archive": "docs/autumn-arrangements-2026",
+      "lastCheck": "docs/autumn-starter-pack-review-2026/garden-motion-followups-input-check-2026-12-20.json"
+    },
+    "candidate": {
+      "commit": "25733f0df273c348f27764ef066d6da8ebabb2af",
+      "tree": "bf6dc68828039d45a00677f07cdf5db4ec6f511d",
+      "status": ""
+    }
+  },
+  "capture": {
+    "command": "GREDICE_GARDEN_CT_PORT=32947 pnpm run heavy --filter garden exec playwright test --config playwright.autumn-arrangements.config.ts --workers=1 --update-snapshots=all",
+    "engine": "Chromium with SwiftShader on macOS arm64",
+    "browser": "151.0.7922.34",
+    "playwright": "1.62.1",
+    "candidateTestsPassed": 6,
+    "method": "Render the 72 scenes and three public previews from the clean candidate. Compare each PNG byte for byte with Git and compare the six capture records apart from the top-level source field."
+  },
+  "summary": {
+    "imagePairs": 75,
+    "byteIdentical": 75,
+    "matchingArchivedImages": 75,
+    "matchingCaptureRecords": 6,
+    "captureRecordNote": "Only Git provenance changed in the six records. The archive retains the original records.",
+    "manifestSha256": "bfe88db20e7b11c8dcc7a95622e2bbff3379ba3d48a2d3aa51d543d64c0dbd64",
+    "manifestFormat": "Sorted UTF-8 lines of repository PNG path, a space, lowercase SHA-256 and LF."
+  },
+  "inputs": [
+    {
+      "path": "packages/game/src/scene/weatherSurfaceMaterial.ts",
+      "previousSha256": "7a27fdf90442a952b6ab0de55606c5d7462858d4ad7ff05ff8933994decfb340",
+      "currentSha256": "6ae8971a7810c56d15a116c3ba308f8a700325c9fe9f459a298b7165a018ccc8",
+      "note": "Use vertical snow displacement independently of the painted sled track tint."
+    },
+    {
+      "path": "packages/game/src/snow/SnowOverlay.tsx",
+      "previousSha256": "ad4194b034f04c1ed4ea60d953e56722d6104a7a054c8ca44da8a2d988c363d5",
+      "currentSha256": "a6ab6991ce6ea526e7d7f178b19b6380147c97e7153c2d80de2c987fa8ea1c97",
+      "note": "Add an optional verticalTop field to the material options type."
+    },
+    {
+      "path": "packages/game/src/snow/snowPresets.ts",
+      "previousSha256": "2b1d04d61a65e6237722cab7efe1e36e3cf99b25fe26c1e5133f67ee68d2bcb2",
+      "currentSha256": "df68b2ffe0a4fd80b3e4484760fa61cf2a79a557522370d0e09da5b26eec13d9",
+      "note": "Use the same vertical depth on flat snow, slopes and corners. The autumn scenes contain grass and no lying snow."
+    },
+    {
+      "path": "apps/api/lib/garden/autumnStarterPackEvidence.reviewed.json",
+      "previousSha256": "f85d10781def164977ff2b94c044329cc1857ff5aaaffa62a084b11da1eb1d79",
+      "currentSha256": "c5c291c15c41448489eccc4f047834cd5ffe56674aeab3d3d8f9ad32fadea8d2",
+      "note": "Update the three verified source hashes in each arrangement."
+    }
+  ]
+}
