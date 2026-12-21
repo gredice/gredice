@@ -217,7 +217,7 @@
     box-shadow: none;
 }
 
-.panel > [data-weather-details] {
+.panel[data-open] > [data-weather-details] {
     pointer-events: auto;
 }
 

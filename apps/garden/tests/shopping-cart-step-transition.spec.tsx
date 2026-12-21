@@ -35,6 +35,13 @@ test.describe('shopping cart step transition', () => {
         const transition = page.locator('[data-shopping-cart-step="cart"]');
         expect(await getAnimationDetails(transition)).toEqual([]);
 
+        const frame = page.locator('[data-shopping-cart-step-frame]');
+        // The cart's scroll area extends half a rem beyond each edge.
+        const margin = await frame.evaluate((node) =>
+            Number.parseFloat(getComputedStyle(node).overflowClipMargin),
+        );
+        expect(margin).toBeGreaterThanOrEqual(8);
+
         await page.getByRole('button', { name: 'Ažuriraj košaricu' }).click();
         await expect(page.getByLabel('Broj ažuriranja košarice')).toHaveText(
             '1',

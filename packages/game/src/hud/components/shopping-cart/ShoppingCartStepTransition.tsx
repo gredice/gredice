@@ -67,7 +67,12 @@ export function ShoppingCartStepTransition({
 
     return (
         <div
-            className={cx(gameSwapFrameClassName, frame.className)}
+            className={cx(
+                gameSwapFrameClassName,
+                // Leave room for the cart scroller's gutter and focus rings.
+                '[overflow-clip-margin:0.75rem]',
+                frame.className,
+            )}
             data-shopping-cart-step-frame
             ref={frame.ref}
             style={frame.style}

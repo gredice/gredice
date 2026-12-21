@@ -78,6 +78,29 @@ test('weather popover includes time of day on desktop', async ({
     expect(popoverBox?.width ?? 0).toBeGreaterThan(360);
 });
 
+test('the transparent space beside the weather card lets garden presses through', async ({
+    mount,
+    page,
+}) => {
+    await mount(<WeatherHudStory />);
+    await page.getByTitle('Vrijeme', { exact: true }).click();
+    const card = page.locator('[data-weather-details]');
+    await expect(card).toBeVisible();
+    await settleMotion(page.locator('body'));
+    const outside = await card.evaluate((element) => {
+        const { left, top } = element.getBoundingClientRect();
+        const target = document.elementFromPoint(left - 32, top + 64);
+        return {
+            x: left - 32,
+            y: top + 64,
+            intercepted: element.parentElement?.parentElement?.contains(target),
+        };
+    });
+    expect(outside.intercepted).toBe(false);
+    await page.mouse.click(outside.x, outside.y);
+    await expect(card).toHaveCount(0);
+});
+
 test('weather history loads only when the graph opens', async ({
     mount,
     page,

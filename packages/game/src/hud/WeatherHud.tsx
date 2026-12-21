@@ -109,6 +109,7 @@ export function WeatherHud({ noWeather }: { noWeather?: boolean }) {
                 alignOffset={0}
                 side="bottom"
                 sideOffset={12}
+                positionerClassName="pointer-events-none"
                 className={weatherPopperClassName}
                 trigger={
                     <button
