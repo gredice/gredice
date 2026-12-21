@@ -602,7 +602,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
+                "sha256": "5956f16a764e209a2b725c7640e7a09c8761d27737ba64ae100bcef65a05ccd3"
             },
             {
                 "path": "assets/game-assets/BlockGrass.blend",
@@ -634,7 +634,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
+                "sha256": "6548759b3a11bd81b26e0defdadbca83efaa98355832fb1b0363f5291bfb3313"
             },
             {
                 "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -642,7 +642,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
+                "sha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
             },
             {
                 "path": "packages/game/src/entities/BlockGrass.tsx",
@@ -686,7 +686,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
+                "sha256": "ba3f6f31fc907901aa8b2df4e8097a2db5f502015818aca0f2be325fc73df7ce"
             },
             {
                 "path": "packages/game/src/entities/entityNameMap.ts",
@@ -746,7 +746,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
+                "sha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -770,7 +770,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnCanopy.ts",
-                "sha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
+                "sha256": "6c27734e615700960367bda25476f7002b085c4613d2ada26d43e001407864be"
             },
             {
                 "path": "packages/game/src/scene/autumnPalette.ts",
@@ -874,7 +874,7 @@
             },
             {
                 "path": "packages/game/src/hooks/useSeasonState.ts",
-                "sha256": "236db8bb9dd38dfd8d5184edfff127583fd6a69df58d465d5f546112cf58a922"
+                "sha256": "45a2ec39bfba7a6c32afb9b6b650f6e0f28ac9e105f7365eb5eebb9753bf0c14"
             },
             {
                 "path": "packages/game/src/scene/atmosphereLighting.ts",
@@ -1582,7 +1582,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
+                "sha256": "5956f16a764e209a2b725c7640e7a09c8761d27737ba64ae100bcef65a05ccd3"
             },
             {
                 "path": "apps/garden/public/assets/models/WoodlandMushrooms.glb",
@@ -1614,7 +1614,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
+                "sha256": "6548759b3a11bd81b26e0defdadbca83efaa98355832fb1b0363f5291bfb3313"
             },
             {
                 "path": "assets/game-assets/WoodlandMushrooms.blend",
@@ -1626,7 +1626,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
+                "sha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
             },
             {
                 "path": "packages/game/src/entities/AutumnLeafPile.tsx",
@@ -1670,7 +1670,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
+                "sha256": "ba3f6f31fc907901aa8b2df4e8097a2db5f502015818aca0f2be325fc73df7ce"
             },
             {
                 "path": "packages/game/src/entities/WoodlandMushrooms.tsx",
@@ -1734,7 +1734,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
+                "sha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -1758,7 +1758,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnCanopy.ts",
-                "sha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
+                "sha256": "6c27734e615700960367bda25476f7002b085c4613d2ada26d43e001407864be"
             },
             {
                 "path": "packages/game/src/scene/autumnPalette.ts",
@@ -1862,7 +1862,7 @@
             },
             {
                 "path": "packages/game/src/hooks/useSeasonState.ts",
-                "sha256": "236db8bb9dd38dfd8d5184edfff127583fd6a69df58d465d5f546112cf58a922"
+                "sha256": "45a2ec39bfba7a6c32afb9b6b650f6e0f28ac9e105f7365eb5eebb9753bf0c14"
             },
             {
                 "path": "packages/game/src/scene/atmosphereLighting.ts",
@@ -2571,7 +2571,7 @@
             },
             {
                 "path": "apps/garden/public/assets/models/Tree.glb",
-                "sha256": "3a98882321c73948b09477f12bdd1bc36a43d3000d6c0924b7524f70008beebb"
+                "sha256": "5956f16a764e209a2b725c7640e7a09c8761d27737ba64ae100bcef65a05ccd3"
             },
             {
                 "path": "assets/game-assets/AutumnAsterPot.blend",
@@ -2603,7 +2603,7 @@
             },
             {
                 "path": "assets/game-assets/Tree.blend",
-                "sha256": "f6b1f1b0cfde8967fdab50a8a7193706ea68ea1817e1c799ecf11072198159fb"
+                "sha256": "6548759b3a11bd81b26e0defdadbca83efaa98355832fb1b0363f5291bfb3313"
             },
             {
                 "path": "packages/game/src/arrangements/autumnArrangements.ts",
@@ -2611,7 +2611,7 @@
             },
             {
                 "path": "packages/game/src/data/gameAssetModels.generated.ts",
-                "sha256": "2edb883df983d432eba5809653df6476e5e4541b9025dfb48b8c7406d56efbbc"
+                "sha256": "aa2ec84b8c146cbd1e98c16aa41f44588641ed3f072f02390d10e18b9d08b487"
             },
             {
                 "path": "packages/game/src/entities/AutumnAsterPot.tsx",
@@ -2659,7 +2659,7 @@
             },
             {
                 "path": "packages/game/src/entities/Tree.tsx",
-                "sha256": "2b3ab3c8b7f8a66fc5b7423044de9c4b8114fd12dc7a00a3c8ad1b4a606e66fe"
+                "sha256": "ba3f6f31fc907901aa8b2df4e8097a2db5f502015818aca0f2be325fc73df7ce"
             },
             {
                 "path": "packages/game/src/entities/entityNameMap.ts",
@@ -2719,7 +2719,7 @@
             },
             {
                 "path": "packages/game/src/scene/Environment.tsx",
-                "sha256": "2e714dc30e910e48fcd0308ef561b9af92bf40439e87ee0b0f0c211eee79cbf3"
+                "sha256": "492c40442c740a75cfcba25fabc5d3df5dfed55cebea44e05cbcb437d4c503ff"
             },
             {
                 "path": "packages/game/src/scene/GardenLightProvider.tsx",
@@ -2743,7 +2743,7 @@
             },
             {
                 "path": "packages/game/src/scene/autumnCanopy.ts",
-                "sha256": "302703fce33c8de82002bfd42934e2a14cdbc482ce363991d3aeeaad73cd3475"
+                "sha256": "6c27734e615700960367bda25476f7002b085c4613d2ada26d43e001407864be"
             },
             {
                 "path": "packages/game/src/scene/autumnPalette.ts",
@@ -2851,7 +2851,7 @@
             },
             {
                 "path": "packages/game/src/hooks/useSeasonState.ts",
-                "sha256": "236db8bb9dd38dfd8d5184edfff127583fd6a69df58d465d5f546112cf58a922"
+                "sha256": "45a2ec39bfba7a6c32afb9b6b650f6e0f28ac9e105f7365eb5eebb9753bf0c14"
             },
             {
                 "path": "packages/game/src/scene/atmosphereLighting.ts",
