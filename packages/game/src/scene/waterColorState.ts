@@ -71,6 +71,22 @@ export const waterAlbedoPalette = {
     }
 >;
 
+/**
+ * Night light of block water (`waterBlockMaterial.ts`). The blue night
+ * fill dims land tops but keeps water's saturated blue near full value, so
+ * undimmed water is the brightest surface on the night board and looks lit
+ * from inside (value 0.94 against about 0.65 for grass). `keep` is the
+ * share of its diffuse light that stays at night. `lift` adds a little red
+ * and green back, in linear light, so the dimmed pond does not turn a heavy
+ * royal blue. Together they put a pond about level with moonlit sand,
+ * above the lawn and well under stone. Swamp water is already darker than
+ * the land around it and keeps its light.
+ */
+export const waterNightLight = {
+    standard: { keep: [0.42, 0.44, 0.42], lift: [0.035, 0.02, 0] },
+    swamp: { keep: [1, 1, 1], lift: [0, 0, 0] },
+} satisfies Record<'standard' | 'swamp', Record<'keep' | 'lift', LinearRgb>>;
+
 /** Lit water in small props (bucket, well, watering can). */
 export const litWaterSurfaceAlbedo: LinearRgb =
     waterAlbedoPalette.standard.shallow;

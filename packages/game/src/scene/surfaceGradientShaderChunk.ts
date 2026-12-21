@@ -82,11 +82,17 @@ function shadeVeilTint(tint: readonly number[], lift: number) {
 
 /**
  * GLSL for the shade veil (GAME_ART.md: shadows tinted blue by the fill,
- * night is a light blue-violet board): faces the key does not reach get
- * their fill cooled and lifted, plus a little periwinkle light, so shaded
- * sides and cast shadows read lilac by day and blue-violet at night even on
- * green, gold and orange surfaces. It applies to the terrain too, so shadows
- * on the floor take it. Night is read from the hemisphere ground colour.
+ * night is a light blue-violet board). Faces the key does not reach get
+ * their fill cooled and lifted. By day a shaded side keeps its warm colour
+ * under a light veil, and a cast shadow on an up-facing face takes a
+ * stronger blue tint on all the light left in it. At night every shaded
+ * face takes the stronger night veil, and the faces the key reaches are
+ * graded cooler too.
+ *
+ * It applies to the terrain, so shadows on the floor take it, and to
+ * Lambert surfaces (lawn blades, ground decorations, terrain marks), so
+ * they stay the colour of the ground they sit on. Night is read from the
+ * hemisphere ground colour.
  */
 export function buildShadeVeilShaderChunk() {
     const {
@@ -99,10 +105,13 @@ export function buildShadeVeilShaderChunk() {
         keyShareEnd,
         keyShareStart,
         night,
+        upEnd,
+        upStart,
     } = gameShadeVeil;
     const veilColor = new Color(color);
+    const veilColorGlsl = glslVec3([veilColor.r, veilColor.g, veilColor.b]);
     return `
-#if defined( STANDARD ) && NUM_HEMI_LIGHTS > 0
+#if ( defined( STANDARD ) || defined( LAMBERT ) ) && NUM_HEMI_LIGHTS > 0
 {
     vec3 shadeVeilGround = hemisphereLights[ 0 ].groundColor;
     float shadeVeilBlue = ( shadeVeilGround.b -
@@ -141,23 +150,58 @@ export function buildShadeVeilShaderChunk() {
         ${glslFloat(directEnd)},
         shadeVeilDirect / max( shadeVeilTotal, 0.0001 )
     ) );
+    // Night grade of the faces the key reaches. The periwinkle is screened
+    // against the light already there, so light surfaces do not clip.
+    float shadeVeilLit = shadeVeilNight * ( 1.0 - shadeVeilShade );
+    if ( shadeVeilLit > 0.0 ) {
+        vec3 shadeVeilLitTint = mix(
+            vec3( 1.0 ),
+            ${glslVec3(shadeVeilTint(night.lit.tint, night.lit.lift))},
+            shadeVeilLit
+        );
+        reflectedLight.directDiffuse *= shadeVeilLitTint;
+        reflectedLight.indirectDiffuse *= shadeVeilLitTint;
+        reflectedLight.indirectDiffuse += ${veilColorGlsl} *
+            ( shadeVeilSky * ${glslFloat(night.lit.strength)} * shadeVeilLit ) *
+            ( 1.0 - clamp(
+                reflectedLight.directDiffuse + reflectedLight.indirectDiffuse,
+                0.0,
+                1.0
+            ) );
+    }
     if ( shadeVeilShade > 0.0 ) {
+        // By day a cast shadow on an up-facing face takes its own tint, on
+        // the key light left in it too, and no added periwinkle.
+        float shadeVeilTop = smoothstep(
+            ${glslFloat(upStart)},
+            ${glslFloat(upEnd)},
+            dot( geometryNormal, viewMatrix[ 1 ].xyz )
+        ) * ( 1.0 - shadeVeilNight );
         vec3 shadeVeilTint = mix(
-            ${glslVec3(shadeVeilTint(day.tint, day.lift))},
+            mix(
+                ${glslVec3(shadeVeilTint(day.tint, day.lift))},
+                ${glslVec3(shadeVeilTint(day.top.tint, day.top.lift))},
+                shadeVeilTop
+            ),
             ${glslVec3(shadeVeilTint(night.tint, night.lift))},
             shadeVeilNight
         );
         float shadeVeilStrength = mix(
-            ${glslFloat(day.strength)},
+            ${glslFloat(day.strength)} * ( 1.0 - shadeVeilTop ),
             ${glslFloat(night.strength)},
             shadeVeilNight
+        );
+        reflectedLight.directDiffuse *= mix(
+            vec3( 1.0 ),
+            ${glslVec3(shadeVeilTint(day.top.tint, 1))},
+            shadeVeilShade * shadeVeilTop
         );
         reflectedLight.indirectDiffuse *= mix(
             vec3( 1.0 ),
             shadeVeilTint,
             shadeVeilShade
         );
-        reflectedLight.indirectDiffuse += ${glslVec3([veilColor.r, veilColor.g, veilColor.b])} *
+        reflectedLight.indirectDiffuse += ${veilColorGlsl} *
             ( shadeVeilSky * shadeVeilStrength * shadeVeilShade );
     }
 }

@@ -676,12 +676,23 @@ Scene code owns these. Assets must not compensate for them.
   continuous. The sides of raised terrain steps take a little of it.
 - Light alone cannot turn a green or orange surface blue-violet without
   darkening it. The same chunk adds a shade veil (`gameShadeVeil`) to faces
-  the key does not reach: it cools and lifts their fill and adds a little
-  periwinkle. By day it is light, so shadows on sand read lilac grey instead
-  of olive. At night it is stronger, so shaded sides and cast shadows read
-  blue-violet while sunlit tops and emissive glow keep their colour. It
-  switches off under the even light of cloud and fog. The night key is about
-  half the midday key, so tops sit at about 0.8 of their midday value.
+  the key does not reach: it cools and lifts their fill. By day it depends
+  on which way the face points. A shaded side or underside takes a light
+  veil with a little periwinkle, so it stays warm: a soil side stays
+  red-brown and a gold canopy's underside amber. A cast shadow on an
+  up-facing face takes a stronger blue tint and no added periwinkle, so it
+  reads blue-violet on sand (about hue 250, saturation 0.17) and stays green
+  on the lawn. Sunlit faces and emissive glow keep their colour. The day
+  veil switches off under the even light of cloud and fog.
+- At night the veil is stronger, so shaded sides and cast shadows read
+  blue-violet, and it also grades the faces the key reaches
+  (`gameShadeVeil.night.lit`): less red, a little more blue and a screened
+  periwinkle. The night key is about half the midday key, so tops sit at
+  about 0.8 of their midday value; the grade makes them read as night
+  instead of a dimmer midday. Grass turns a cooler green (about hue 120),
+  sand a pale grey-beige and the path a mauve brown.
+- The veil covers lit standard and Lambert materials, so lawn blades,
+  ground decorations and terrain marks match the ground they sit on.
 - Shadows are soft, tinted blue by the fill, and never black.
 - Every standing object has a soft contact shadow, including on the quality
   tier without shadow maps. Give a group of small parts one small blob each,
@@ -709,6 +720,10 @@ look. Nothing is a muted exception.
   a dark scene. Every block, colour and silhouette still reads, and a grass
   top still looks green. Lamps, lanterns and other emissives glow clearly
   against it.
+- Water does not glow at night. Pond and stream water keeps under half of
+  its light (`waterNightLight` in `scene/waterColorState.ts`), so it sits
+  about level with moonlit sand, above the lawn and well under stone. Swamp
+  water is already darker than the land around it and keeps its light.
 - Sunrise and sunset glow warm peach, coral and gold. Dusk turns lilac.
   Morning is fresh and clear. None of them dims the scene much below midday.
 - Shadows at every time of day stay soft and tinted, never black.

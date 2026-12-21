@@ -27,7 +27,9 @@ import {
 import {
     litWaterSurfaceRoughness,
     waterGlintStrength,
+    waterNightLight,
 } from '../waterColorState';
+import { setGardenNightLight } from './opaquePreviewLighting';
 
 const waterNoise = wgsl(`
 fn grediceWaterHash(p: vec2f) -> f32 {
@@ -239,6 +241,7 @@ export function createNativeWaterMaterial(
         transparent: true,
     });
     material.name = 'GardenWaterNodeMaterial';
+    setGardenNightLight(material, waterNightLight[settings.style]);
     const shape = extras ? attribute('waterfallShape', 'vec4') : vec4(0);
     const snow = live(u.uWaterfallSnow);
     if (extras) {

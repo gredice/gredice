@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MeshStandardMaterial, ShaderLib, Vector4 } from 'three';
+import { gameShadeVeil } from '../scene/gameArtStyle';
+import { waterNightLight } from '../scene/waterColorState';
 import {
     createWaterBlockMaterial,
+    createWaterSurfaceUniforms,
     injectWaterBlockShader,
     type WaterBlockMaterialSettings,
 } from './waterBlockMaterial';
@@ -86,5 +89,48 @@ describe('injectWaterBlockShader', () => {
             'reflectedLight.directSpecular = min(',
         );
         assert.ok(lightsEnd >= 0 && sheen > lightsEnd);
+
+        // The night dimming follows, so it scales the light the shade veil
+        // has already graded. Night is read as the veil reads it.
+        const night = shader.fragmentShader.indexOf(
+            'reflectedLight.indirectDiffuse *= waterNightKeep;',
+        );
+        assert.ok(night > sheen);
+        assert.match(shader.fragmentShader, /uniform vec3 uWaterNightKeep;/);
+        assert.match(shader.fragmentShader, /uniform vec3 uWaterNightLift;/);
+        assert.match(
+            shader.fragmentShader,
+            /hemisphereLights\[ 0 \]\.groundColor/,
+        );
+        assert.match(
+            shader.fragmentShader,
+            new RegExp(
+                `smoothstep\\(\\s*${gameShadeVeil.blueStart.toFixed(4)},\\s*${gameShadeVeil.blueEnd.toFixed(4)},`,
+            ),
+        );
+    });
+});
+
+describe('createWaterSurfaceUniforms', () => {
+    it('dims standard water at night and leaves swamp water its light', () => {
+        const standard = createWaterSurfaceUniforms(settings());
+        const swamp = createWaterSurfaceUniforms(settings({ style: 'swamp' }));
+
+        assert.deepEqual(
+            standard.uWaterNightKeep.value.toArray(),
+            waterNightLight.standard.keep,
+        );
+        assert.deepEqual(
+            standard.uWaterNightLift.value.toArray(),
+            waterNightLight.standard.lift,
+        );
+        assert.deepEqual(swamp.uWaterNightKeep.value.toArray(), [1, 1, 1]);
+        assert.deepEqual(swamp.uWaterNightLift.value.toArray(), [0, 0, 0]);
+        // Dimmer, never tinted: the three channels keep about the same
+        // share, and the lift adds no blue.
+        const { keep, lift } = waterNightLight.standard;
+        assert.ok(Math.max(...keep) < 0.6 && Math.min(...keep) > 0.3);
+        assert.ok(Math.max(...keep) - Math.min(...keep) <= 0.05);
+        assert.equal(lift[2], 0);
     });
 });

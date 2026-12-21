@@ -26,6 +26,7 @@ import {
 } from './gameArtStyle';
 import { resolveEnvironmentSkyBackgroundColors } from './skyGradient';
 import { smoothstep } from './visualDayNight';
+import { waterAlbedoPalette, waterNightLight } from './waterColorState';
 
 // Albedos of three colour roles (`PALETTE` in generate-party-core.py).
 const grass = new Color().setRGB(0.085, 0.215, 0.022);
@@ -893,4 +894,253 @@ test('snow under broken cloud moves toward the clear look, never greyer or bluer
             assert.ok(blueLead(now) <= blueLead(before), name);
         }
     }
+});
+
+// Albedos of pale sand and an autumn gold canopy, from their on-screen
+// colours at midday (`#edce97` and about `#f0b030`).
+const sand = new Color().setRGB(0.264, 0.193, 0.097);
+const gold = new Color().setRGB(0.27, 0.135, 0.012);
+const down = new Vector3(0, -1, 0);
+
+/**
+ * Linear light of one face after the shade veil, as
+ * `buildShadeVeilShaderChunk` grades it.
+ */
+function veiled(
+    lighting: AtmosphereLighting,
+    albedo: Color,
+    normal: Vector3,
+    { inShadow = false }: { inShadow?: boolean } = {},
+) {
+    const veil = gameShadeVeil;
+    const keyDirection = lighting.key.position.clone().normalize();
+    const shadowKeep = inShadow
+        ? 1 - lighting.key.shadowVisibility * gameLightRig.shadowIntensity
+        : 1;
+    const direct = lighting.key.color
+        .clone()
+        .multiplyScalar(
+            lighting.key.intensity *
+                Math.max(0, normal.dot(keyDirection)) *
+                shadowKeep,
+        )
+        .multiply(albedo)
+        .multiplyScalar(1 / Math.PI);
+    const indirect = lighting.hemisphere.groundColor
+        .clone()
+        .lerp(lighting.hemisphere.color, normal.y * 0.5 + 0.5)
+        .multiplyScalar(lighting.hemisphere.intensity)
+        .add(
+            lighting.ambient.color
+                .clone()
+                .multiplyScalar(lighting.ambient.intensity),
+        )
+        .multiply(albedo)
+        .multiplyScalar(1 / Math.PI);
+    const { b, g, r } = lighting.hemisphere.groundColor;
+    const night = smoothstep(
+        veil.blueStart,
+        veil.blueEnd,
+        (b - Math.max(r, g)) / b,
+    );
+    const sky =
+        luminance(lighting.hemisphere.color) * lighting.hemisphere.intensity;
+    const amount = Math.max(
+        night,
+        smoothstep(
+            veil.keyShareStart,
+            veil.keyShareEnd,
+            (luminance(lighting.key.color) * lighting.key.intensity) / sky,
+        ),
+    );
+    const shadeAmount =
+        amount *
+        (1 -
+            smoothstep(
+                veil.directStart,
+                veil.directEnd,
+                luminance(direct) / (luminance(direct) + luminance(indirect)),
+            ));
+    const tintOf = (tint: readonly number[], lift: number, weight: number) => {
+        const [red = 1, green = 1, blue = 1] = tint;
+        const scale = lift / luminance(new Color(red, green, blue));
+        return new Color(
+            1 + (red * scale - 1) * weight,
+            1 + (green * scale - 1) * weight,
+            1 + (blue * scale - 1) * weight,
+        );
+    };
+    const periwinkle = new Color(veil.color);
+    const lit = night * (1 - shadeAmount);
+    if (lit > 0) {
+        const tint = tintOf(veil.night.lit.tint, veil.night.lit.lift, lit);
+        direct.multiply(tint);
+        indirect.multiply(tint);
+        const total = direct.clone().add(indirect);
+        indirect.add(
+            new Color(
+                periwinkle.r * (1 - Math.min(1, total.r)),
+                periwinkle.g * (1 - Math.min(1, total.g)),
+                periwinkle.b * (1 - Math.min(1, total.b)),
+            ).multiplyScalar(sky * veil.night.lit.strength * lit),
+        );
+    }
+    if (shadeAmount > 0) {
+        const top =
+            smoothstep(veil.upStart, veil.upEnd, normal.y) * (1 - night);
+        const dayTint = tintOf(veil.day.tint, veil.day.lift, 1).lerp(
+            tintOf(veil.day.top.tint, veil.day.top.lift, 1),
+            top,
+        );
+        const tint = dayTint.lerp(
+            tintOf(veil.night.tint, veil.night.lift, 1),
+            night,
+        );
+        const strength =
+            veil.day.strength * (1 - top) * (1 - night) +
+            veil.night.strength * night;
+        direct.multiply(tintOf(veil.day.top.tint, 1, shadeAmount * top));
+        indirect.multiply(new Color(1, 1, 1).lerp(tint, shadeAmount));
+        indirect.add(
+            periwinkle.clone().multiplyScalar(sky * strength * shadeAmount),
+        );
+    }
+    return direct.add(indirect);
+}
+
+/** On-screen colour: Khronos neutral tone mapping, then sRGB. */
+function onScreen(color: Color) {
+    const start = 0.8 - 0.04;
+    const lowest = Math.min(color.r, color.g, color.b);
+    const offset = lowest < 0.08 ? lowest - 6.25 * lowest * lowest : 0.04;
+    const shifted = color.clone().addScalar(-offset);
+    const peak = Math.max(shifted.r, shifted.g, shifted.b);
+    if (peak >= start) {
+        const d = 1 - start;
+        const newPeak = 1 - (d * d) / (peak + d - start);
+        const g = 1 - 1 / (0.15 * (peak - newPeak) + 1);
+        shifted
+            .multiplyScalar(newPeak / peak)
+            .lerp(new Color(newPeak, newPeak, newPeak), g);
+    }
+    return shifted.convertLinearToSRGB();
+}
+
+function hsv(color: Color) {
+    const max = Math.max(color.r, color.g, color.b);
+    const min = Math.min(color.r, color.g, color.b);
+    return {
+        h: hueDegrees(color),
+        s: max === 0 ? 0 : (max - min) / max,
+        v: max,
+    };
+}
+
+test('by day the veil turns cast shadows on pale ground blue-violet and keeps the lawn green', () => {
+    const midday = lightAt(times.midday);
+    // Light alone leaves the shadow warm; the veil gives it the target hue
+    // (230 to 260, measured `#8c88a3` in the game).
+    const unveiled = hsv(onScreen(shade(midday, sand, up, { inShadow: true })));
+    assert.ok(unveiled.h < 60, JSON.stringify(unveiled));
+    const onSand = hsv(onScreen(veiled(midday, sand, up, { inShadow: true })));
+    assert.ok(onSand.h >= 225 && onSand.h <= 265, JSON.stringify(onSand));
+    assert.ok(onSand.s >= 0.12, JSON.stringify(onSand));
+    // Added periwinkle turned shadows on the lawn teal (hue 159).
+    const onGrass = hsv(
+        onScreen(veiled(midday, grass, up, { inShadow: true })),
+    );
+    assert.ok(onGrass.h >= 90 && onGrass.h <= 145, JSON.stringify(onGrass));
+    assert.ok(onGrass.s >= 0.4, JSON.stringify(onGrass));
+    // Sunlit faces keep their own colour.
+    for (const albedo of [sand, grass, path, stone]) {
+        const sunlit = shade(midday, albedo, up);
+        const graded = veiled(midday, albedo, up);
+        assert.ok(
+            Math.abs(luminance(graded) - luminance(sunlit)) < 1e-9 &&
+                Math.abs(graded.b / graded.r - sunlit.b / sunlit.r) < 1e-9,
+            `#${graded.getHexString()}`,
+        );
+    }
+});
+
+test('by day shaded sides and undersides stay warm under the veil', () => {
+    const midday = lightAt(times.midday);
+    const keyDirection = midday.key.position.clone().normalize();
+    const [, shadedSide] = [leftSide, rightSide].sort(
+        (a, b) => b.dot(keyDirection) - a.dot(keyDirection),
+    );
+    assert.ok(shadedSide);
+    // A soil side read raspberry (`#8e4a5c`, blue above green) under the
+    // stronger veil; it stays red-brown, and still cooler than light alone.
+    const soilSide = onScreen(veiled(midday, path, shadedSide));
+    assert.ok(soilSide.b <= soilSide.g, `#${soilSide.getHexString()}`);
+    assert.ok(hsv(soilSide).h <= 25, JSON.stringify(hsv(soilSide)));
+    const unveiled = onScreen(shade(midday, path, shadedSide));
+    assert.ok(soilSide.b / soilSide.r > unveiled.b / unveiled.r);
+    // A gold canopy's underside stays amber; olive starts at about 50.
+    const underside = hsv(onScreen(veiled(midday, gold, down)));
+    assert.ok(
+        underside.h >= 22 && underside.h <= 45,
+        JSON.stringify(underside),
+    );
+    assert.ok(underside.s >= 0.5, JSON.stringify(underside));
+});
+
+test('at night the veil grades moonlit tops cooler and keeps grass green', () => {
+    const night = lightAt(times.night);
+    const lit = (albedo: Color) => hsv(onScreen(veiled(night, albedo, up)));
+    const ungraded = (albedo: Color) => hsv(onScreen(shade(night, albedo, up)));
+    // Light alone shows a dimmer midday: the grass keeps its yellow-green
+    // and the sand its warmth. The grade cools both.
+    const lawn = lit(grass);
+    assert.ok(lawn.h >= ungraded(grass).h + 12, JSON.stringify(lawn));
+    assert.ok(lawn.h <= 140, JSON.stringify(lawn));
+    assert.ok(lawn.s >= 0.35, JSON.stringify(lawn));
+    const paleSand = onScreen(veiled(night, sand, up));
+    assert.ok(
+        hsv(paleSand).s <= ungraded(sand).s * 0.7,
+        JSON.stringify(hsv(paleSand)),
+    );
+    // Less red in the tint turned moonlit sand green.
+    assert.ok(paleSand.r >= paleSand.g, `#${paleSand.getHexString()}`);
+    // The grade changes the colour of a top, not how light it is, and the
+    // screened periwinkle leaves the lightest tops below white.
+    for (const albedo of [grass, path, sand, stone]) {
+        const graded = lit(albedo);
+        assert.ok(
+            Math.abs(graded.v - ungraded(albedo).v) <= 0.08,
+            JSON.stringify({ graded, ungraded: ungraded(albedo) }),
+        );
+        assert.ok(graded.v <= 0.9, JSON.stringify(graded));
+    }
+});
+
+test('night water sits under the lightest land tops and above the lawn', () => {
+    const night = lightAt(times.night);
+    const lit = (albedo: Color) => hsv(onScreen(veiled(night, albedo, up)));
+    const [red, green, blue] = waterAlbedoPalette.standard.shallow;
+    const graded = veiled(night, new Color().setRGB(red, green, blue), up);
+    // Undimmed, the pond is the brightest surface on the night board.
+    assert.ok(hsv(onScreen(graded.clone())).v > lit(stone).v);
+    const { keep, lift } = waterNightLight.standard;
+    const water = hsv(
+        onScreen(
+            new Color(
+                graded.r * keep[0] + lift[0],
+                graded.g * keep[1] + lift[1],
+                graded.b * keep[2] + lift[2],
+            ),
+        ),
+    );
+    // Measured `#1c6bb1` in the game: value 0.69 against 0.86 for stone
+    // and 0.65 for grass.
+    assert.ok(water.v <= lit(stone).v - 0.08, JSON.stringify(water));
+    assert.ok(water.v >= lit(grass).v, JSON.stringify(water));
+    assert.ok(water.h >= 200 && water.h <= 220, JSON.stringify(water));
+    assert.ok(water.s >= 0.75 && water.s <= 0.9, JSON.stringify(water));
+    // Swamp water is already darker than the land around it.
+    assert.deepEqual(waterNightLight.swamp, {
+        keep: [1, 1, 1],
+        lift: [0, 0, 0],
+    });
 });
