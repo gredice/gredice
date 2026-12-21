@@ -1,7 +1,7 @@
 {
     "harvest-corner": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "9048ae60c24d846dc0c4f248b18077dd250971ae694b7277f06b04a0de6272e7",
+        "captureSha256": "6f39557d2b3b8950434eb07f586afb21943654de4f01df5126850658fe330610",
         "included": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -440,7 +440,7 @@
                 ]
             }
         ],
-        "previewSha256": "47ad53e5747836331f2dfcc7a6619527d61f383a34cc84b5135cc33cf390832c",
+        "previewSha256": "086fe2cfb7e201007cbf72e299fdf7fad09b30d72a6d58fbe30101e90c88a3cd",
         "models": [
             {
                 "entityName": "HarvestPumpkinGroupOrange",
@@ -882,7 +882,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameArtStyle.ts",
-                "sha256": "356d236bdbe6bd748458617e53eb8a5abf50224c0d76f2fd8d6997df3709d8a8"
+                "sha256": "10669dd3825ead359de4a3fbfe2450834c9bf8d958e2c7e2c466d9ed23e3b0e6"
             },
             {
                 "path": "packages/game/src/scene/litSurfaceShaderChunks.ts",
@@ -898,7 +898,7 @@
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
-                "sha256": "724f13f01c2376c637e58fd48caa2372c8bf21cc14f136ed36a56b837d4da836"
+                "sha256": "ba79b8bba419f9de3d20f4fa9e6725f467502e56fdbf68ed345a7e8d269e8768"
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
@@ -972,17 +972,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
-                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
+                "commit": "5c84d0829115ced4e7c04ce123ceb62f83c5630c",
+                "tree": "3476eb49e54ba53ce1d57204fd1f560991fbf00e",
                 "status": ""
             },
-            "previousCaptureSha256": "993b45ec3f5d74923a9557be60a2af163f401a7e16c2c113b89324eb98bb2e50",
-            "previousPreviewSha256": "4b8c54dc5cb484707d315a3491a2ab6940e07925680a0fec51659187b734b7bd"
+            "previousCaptureSha256": "9048ae60c24d846dc0c4f248b18077dd250971ae694b7277f06b04a0de6272e7",
+            "previousPreviewSha256": "47ad53e5747836331f2dfcc7a6619527d61f383a34cc84b5135cc33cf390832c"
         }
     },
     "woodland-path": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "310bc772fa1d4ca4cd49786e6e6b17ad2a7b4eb05c1f65cdf5ab90f9ddc125e9",
+        "captureSha256": "d2cfad7e1549b6df9ce9e6a4595c90df92465e7fff7800f2cc9356b5ae8ddf71",
         "included": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1425,7 +1425,7 @@
                 ]
             }
         ],
-        "previewSha256": "74980883c9d7b770089324a5be9054e27fcebc1732d04ea4d46100073ebe8c54",
+        "previewSha256": "b8305794461561be83816c686f3c89b767998d306bdc409abaad3366c779cdee",
         "models": [
             {
                 "entityName": "WoodlandMushrooms",
@@ -1870,7 +1870,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameArtStyle.ts",
-                "sha256": "356d236bdbe6bd748458617e53eb8a5abf50224c0d76f2fd8d6997df3709d8a8"
+                "sha256": "10669dd3825ead359de4a3fbfe2450834c9bf8d958e2c7e2c466d9ed23e3b0e6"
             },
             {
                 "path": "packages/game/src/scene/litSurfaceShaderChunks.ts",
@@ -1886,7 +1886,7 @@
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
-                "sha256": "724f13f01c2376c637e58fd48caa2372c8bf21cc14f136ed36a56b837d4da836"
+                "sha256": "ba79b8bba419f9de3d20f4fa9e6725f467502e56fdbf68ed345a7e8d269e8768"
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
@@ -1956,17 +1956,17 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
-                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
+                "commit": "5c84d0829115ced4e7c04ce123ceb62f83c5630c",
+                "tree": "3476eb49e54ba53ce1d57204fd1f560991fbf00e",
                 "status": ""
             },
-            "previousCaptureSha256": "a53ca82476387b85e2450032c5fe7ccebff1ad51a4c7dd845f34639136d7b85f",
-            "previousPreviewSha256": "cc68375e6fa7c3661055fd920f164dc0d2ca2e5162edd8f541e06ceb0b7349f1"
+            "previousCaptureSha256": "310bc772fa1d4ca4cd49786e6e6b17ad2a7b4eb05c1f65cdf5ab90f9ddc125e9",
+            "previousPreviewSha256": "74980883c9d7b770089324a5be9054e27fcebc1732d04ea4d46100073ebe8c54"
         }
     },
     "evening-seat": {
         "sourceCommit": "c48974bd2e21316ae5c3034b9d305350aa479cd4",
-        "captureSha256": "d50ae1fa9b0e8346a1051a2bcca4ce0ed6aa172bd8119b8c9d3106309d84c394",
+        "captureSha256": "2b37ee9e04b310cb13d58e6e9894c57028c93a4253ed3b639682ae26058be706",
         "included": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2409,7 +2409,7 @@
                 ]
             }
         ],
-        "previewSha256": "ae3cf7d5eda25cfe5555aa06d48c3390c9f8a8cb9aa2184049ea6e198c8c2d1b",
+        "previewSha256": "271ed2adf1ee45cc9d5cca200805f837bd4672d978af126c69557311844c6db9",
         "models": [
             {
                 "entityName": "AutumnBlanketBench",
@@ -2859,7 +2859,7 @@
             },
             {
                 "path": "packages/game/src/scene/gameArtStyle.ts",
-                "sha256": "356d236bdbe6bd748458617e53eb8a5abf50224c0d76f2fd8d6997df3709d8a8"
+                "sha256": "10669dd3825ead359de4a3fbfe2450834c9bf8d958e2c7e2c466d9ed23e3b0e6"
             },
             {
                 "path": "packages/game/src/scene/litSurfaceShaderChunks.ts",
@@ -2875,7 +2875,7 @@
             },
             {
                 "path": "packages/game/src/scene/surfaceGradientShaderChunk.ts",
-                "sha256": "724f13f01c2376c637e58fd48caa2372c8bf21cc14f136ed36a56b837d4da836"
+                "sha256": "ba79b8bba419f9de3d20f4fa9e6725f467502e56fdbf68ed345a7e8d269e8768"
             },
             {
                 "path": "packages/game/src/scene/useSceneAfterFrame.ts",
@@ -2945,12 +2945,12 @@
         "captureRecordCommit": "deca1575e69ddc52eb2f3ff89ca3333b714239fd",
         "recapture": {
             "source": {
-                "commit": "8afaa5e0a8b805187dd78dc45a94e7f2a7e6bed4",
-                "tree": "59ccc7367c72f7b4201676f0f7c7f619c78f5db2",
+                "commit": "5c84d0829115ced4e7c04ce123ceb62f83c5630c",
+                "tree": "3476eb49e54ba53ce1d57204fd1f560991fbf00e",
                 "status": ""
             },
-            "previousCaptureSha256": "6cb0b6855805cde1518484c5cd36d5e1d613566010de5d9c301673a00cd6469b",
-            "previousPreviewSha256": "d40e8f10a945976efeb5bdbdd6516c3a3daa37412cff10b4f6107de233be988b"
+            "previousCaptureSha256": "d50ae1fa9b0e8346a1051a2bcca4ce0ed6aa172bd8119b8c9d3106309d84c394",
+            "previousPreviewSha256": "ae3cf7d5eda25cfe5555aa06d48c3390c9f8a8cb9aa2184049ea6e198c8c2d1b"
         }
     }
 }
