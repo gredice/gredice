@@ -69,11 +69,14 @@
     display: grid;
     grid-template-rows: 1fr;
     transition:
-        grid-template-rows 200ms var(--motion-ease-out, ease-out)
+        grid-template-rows var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
-        margin-bottom 200ms var(--motion-ease-out, ease-out)
+        margin-bottom var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
-        opacity 200ms var(--motion-ease-out, ease-out);
+        opacity var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out);
 }
 
 .heroFrame[data-collapsed] {
@@ -90,11 +93,14 @@
     display: grid;
     grid-template-rows: 1fr;
     transition:
-        grid-template-rows 200ms var(--motion-ease-out, ease-out)
+        grid-template-rows var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
-        margin-top 200ms var(--motion-ease-out, ease-out)
+        margin-top var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
-        opacity 200ms var(--motion-ease-out, ease-out)
+        opacity var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
         visibility 0s;
 }
@@ -105,13 +111,21 @@
     opacity: 0;
     visibility: hidden;
     transition:
-        grid-template-rows 200ms var(--motion-ease-out, ease-out)
+        grid-template-rows var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
-        margin-top 200ms var(--motion-ease-out, ease-out)
+        margin-top var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
-        opacity 200ms var(--motion-ease-out, ease-out)
+        opacity var(--motion-duration-enter, 220ms)
+        var(--motion-ease-out, ease-out)
         calc(var(--motion-duration-press, 120ms) / 2),
-        visibility 0s 260ms;
+        visibility 0s
+        calc(
+            var(--motion-duration-enter, 220ms) +
+            var(--motion-duration-press, 120ms) /
+            2
+        );
 }
 
 .introFold {
@@ -131,36 +145,9 @@
     overflow: hidden;
 }
 
-/*
- * The step takes its next height smoothly: it eases from the height it had
- * (`useStepFrameHeight`) to its own new one. It takes the same time and
- * curve as the hero and the greeting line folding above it, so the card
- * changes height in one ease instead of jumping to the taller form and
- * then settling. Only where `auto` can be interpolated; elsewhere the step
- * takes its height at once. Clipped while it moves, with room for focus
- * rings and the candy rims.
- */
-@supports (interpolate-size: allow-keywords) {
-    .stepFrameResizing {
-        /* A flex item is otherwise never shorter than its content. */
-        min-height: 0;
-        interpolate-size: allow-keywords;
-        overflow: clip;
-        overflow-clip-margin: 0.75rem;
-        animation: login-step-frame-height 200ms
-            var(--motion-ease-out, ease-out)
-            calc(var(--motion-duration-press, 120ms) / 2) backwards;
-    }
-}
-
-@keyframes login-step-frame-height {
-    from {
-        height: var(--step-from-height);
-    }
-
-    to {
-        height: auto;
-    }
+/* Start resizing when the hero and greeting begin to fold. */
+.stepFrame {
+    --step-delay: calc(var(--motion-duration-press, 120ms) / 2);
 }
 
 /*
@@ -601,10 +588,6 @@
     .introFrame,
     .introFrame[data-collapsed] {
         transition: none;
-    }
-
-    .stepFrameResizing {
-        animation: none;
     }
 
     .banner:hover,

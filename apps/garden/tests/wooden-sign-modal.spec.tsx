@@ -274,6 +274,10 @@ test('saves from the keyboard and keeps focus inside the sign', async ({
     await expect(save).toHaveAttribute('aria-disabled', 'true');
     await expect(save).toBeFocused();
     await expect(dialog.getByRole('status')).toHaveText('Spremanje natpisa…');
+    const busy = save.locator('[data-game-medallion]');
+    await expect(busy).toHaveCSS('opacity', '1');
+    await expect(busy).toHaveCSS('filter', 'none');
+    await expect(busy.locator('svg')).toHaveCSS('stroke-width', '3px');
     await expect(cancel).toBeDisabled();
     await expect(editor).toHaveAttribute('readonly', '');
 

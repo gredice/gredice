@@ -55,18 +55,7 @@
         --bg-selection: hsl(137, 40%, 24%);
         --text-selection: #fff;
 
-        /*
-         * The sky the game scene starts with (scene/skyGradient.ts, default
-         * palette at noon), top to bottom. Loading surfaces paint it so the
-         * hand-off to the canvas does not flash another colour.
-         */
-        --game-sky-backdrop: linear-gradient(
-            to bottom,
-            #63c1fe 0%,
-            #86ceff 20%,
-            #ccebff 62%,
-            #ccebff 100%
-        );
+        --game-sky-target: 0%;
     }
 
     .dark {
@@ -118,14 +107,7 @@
         --bg-selection: hsl(137, 40%, 90%);
         --text-selection: #000;
 
-        /* The moonlit night sky the scene starts with after sunset. */
-        --game-sky-backdrop: linear-gradient(
-            to bottom,
-            #5d4eaa 0%,
-            #5958b5 20%,
-            #7275d2 62%,
-            #6668c2 100%
-        );
+        --game-sky-target: 100%;
     }
 
     * {
@@ -183,9 +165,31 @@
     }
 }
 
+/* The initial clock theme can differ from the scene's time of day.
+ * Blend the daylight and moonlit stops from scene/skyGradient.ts while
+ * the loader is visible. An entire gradient would switch in one frame. */
+@property --game-sky-night {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 0%;
+}
+
 @utility bg-game-sky {
+    --game-sky-night: var(--game-sky-target);
+
     background-color: #86ceff;
-    background-image: var(--game-sky-backdrop);
+    background-image: linear-gradient(
+        to bottom,
+        color-mix(in srgb, #63c1fe, #5d4eaa var(--game-sky-night)) 0%,
+        color-mix(in srgb, #86ceff, #5958b5 var(--game-sky-night)) 20%,
+        color-mix(in srgb, #ccebff, #7275d2 var(--game-sky-night)) 62%,
+        color-mix(in srgb, #ccebff, #6668c2 var(--game-sky-night)) 100%
+    );
+
+    @media (prefers-reduced-motion: no-preference) {
+        transition: --game-sky-night var(--motion-duration-enter, 220ms)
+            var(--motion-ease-out, ease-out);
+    }
 }
 
 svg.lucide {

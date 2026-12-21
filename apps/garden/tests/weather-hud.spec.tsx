@@ -108,54 +108,72 @@ test('weather history loads only when the graph opens', async ({
     expect(historyRequests).toBe(0);
 
     const details = page.locator('[data-weather-details="true"]');
-    const panelSize = () =>
-        details.evaluate((element) =>
-            element instanceof HTMLElement
-                ? { height: element.offsetHeight, width: element.offsetWidth }
-                : { height: 0, width: 0 },
-        );
-    await settleMotion(details);
-    const narrow = await panelSize();
+    await settleMotion(page.locator('body'));
+    const narrow = await details.evaluate((card) => {
+        const { width, right } = card.getBoundingClientRect();
+        return { width, right };
+    });
     await graph.press('Enter');
-    await expect(details).toHaveAttribute('data-weather-widen', 'true');
-    // The box takes the graph's width at once, so the pop-up anchors once;
-    // only a clip on it widens, which leaves the box as it is.
-    const wide = await panelSize();
-    expect(wide.width).toBeGreaterThan(narrow.width);
-    // The panel's clip widens it: an animation of its clip-path runs now,
-    // and none is left on it once it settles.
-    const panelClip = () =>
-        details.evaluate((element) => {
-            for (
-                let panel = element.parentElement;
-                panel;
-                panel = panel.parentElement
-            ) {
-                const widening = panel
-                    .getAnimations()
-                    .find(
-                        (animation) =>
-                            animation instanceof CSSAnimation &&
-                            animation.effect instanceof KeyframeEffect &&
-                            animation.effect
-                                .getKeyframes()
-                                .some((keyframe) => 'clipPath' in keyframe),
-                    );
-                if (widening || panel.getAttribute('role') === 'dialog') {
-                    return {
-                        clipPath: getComputedStyle(panel).clipPath,
-                        widening: widening?.playState ?? null,
-                    };
-                }
-            }
-            return { clipPath: null, widening: null };
+    // Freeze the actual animation to check its geometry, including the
+    // shadow and the two edges. The positioner should already be full size.
+    const frames = await details.evaluate((card) => {
+        const panel = card.parentElement;
+        const animation = card
+            .getAnimations()
+            .find(
+                (item) =>
+                    item instanceof CSSAnimation &&
+                    item.animationName.includes('weather-panel-widen'),
+            );
+        if (!panel || !animation?.effect)
+            throw new Error('Expected the graph to widen');
+        const duration = Number(animation.effect.getComputedTiming().duration);
+        animation.pause();
+        const samples = [0, 0.25, 1].map((progress) => {
+            animation.currentTime = duration * progress;
+            const rect = card.getBoundingClientRect();
+            const style = getComputedStyle(card);
+            return {
+                width: rect.width,
+                right: rect.right,
+                panelWidth: panel.offsetWidth,
+                border: style.borderLeftWidth,
+                shadow: style.boxShadow,
+                clip: getComputedStyle(panel).clipPath,
+            };
         });
-    expect((await panelClip()).widening).toBe('running');
-    await settleMotion(details.locator('xpath=..'));
-    expect(await panelClip()).toEqual({ clipPath: 'none', widening: null });
-    expect((await panelSize()).width).toBe(wide.width);
+        animation.play();
+        return samples;
+    });
+    const [start, middle, end] = frames;
+    expect(start.width).toBeCloseTo(narrow.width, 0);
+    expect(middle.width).toBeGreaterThan(start.width);
+    expect(end.width).toBeGreaterThan(middle.width);
+    for (const frame of frames) {
+        expect(frame.right).toBeCloseTo(narrow.right, 0);
+        expect(frame.panelWidth).toBeCloseTo(end.width, 0);
+        expect(frame.shadow).not.toBe('none');
+        expect(frame.border).not.toBe('0px');
+        expect(frame.clip).toBe('none');
+    }
     await expect(dateRange).toBeVisible();
     await expect.poll(() => historyRequests).toBeGreaterThan(0);
+});
+
+test('Graf takes its final width immediately under reduced motion', async ({
+    mount,
+    page,
+}) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(/\/api\/data\/weather\/history/, (route) =>
+        route.fulfill({ json: { items: [] } }),
+    );
+    await mount(<WeatherHudStory />);
+    await page.getByTitle('Vrijeme', { exact: true }).click();
+    const card = page.locator('[data-weather-details]');
+    await page.getByRole('button', { name: 'Graf' }).click();
+    await expect(card).toHaveAttribute('data-weather-view', 'graph');
+    expect(await card.evaluate((node) => node.getAnimations().length)).toBe(0);
 });
 
 test('the weather card is one button without a clock', async ({

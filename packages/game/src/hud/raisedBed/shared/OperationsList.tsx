@@ -12,11 +12,11 @@ import { memo, useState } from 'react';
 import { useFavoriteIds } from '../../../hooks/useFavorites';
 import { useOperations } from '../../../hooks/useOperations';
 import { usePlantSort } from '../../../hooks/usePlantSorts';
+import { useListReorderMotion } from '../../../shared-ui/game-motion';
 import { OperationListItemSkeleton } from '../OperationListItemSkeleton';
 import { OperationsListItem } from './OperationsListItem';
 import { sortOperationsForList } from './operationListSorting';
 import { isPlantTargetMetadataResolved } from './plantTargetMetadata';
-import { useListReorderMotion } from './useListReorderMotion';
 import { useOperationContextIndicators } from './useOperationContextIndicators';
 
 const MemoizedOperationsListItem = memo(OperationsListItem);
@@ -51,7 +51,10 @@ const OperationsListContent = memo(function OperationsListContent({
             className="overflow-hidden rounded-lg border bg-card"
             viewportClassName="max-h-96"
         >
-            <Stack className="divide-y" ref={listRef}>
+            <Stack
+                className="isolate divide-y [&>[data-operation-id]]:bg-card"
+                ref={listRef}
+            >
                 {!isLoading && operations?.length === 0 && (
                     <NoDataPlaceholder className="p-4">
                         {search.length > 0

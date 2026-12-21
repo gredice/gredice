@@ -22,6 +22,7 @@ import {
     readBlockOptionsProbe,
     waitForBlockOptionsFixture,
 } from './blockOptionsTestSupport';
+import { settleMotion } from './motionTestSupport';
 import { expect as baseExpect, test } from './webglComponentTest';
 
 // Block options pop-up, Okreni, Recikliraj/Obriši and Pomakni (spec §14.3
@@ -475,6 +476,8 @@ test('Recikliraj confirms first, shows the refund, stays put while saving and re
     // Potvrdi: one stack patch; the dialog cannot be dismissed while it runs.
     await openBlockOptions(page, bush);
     await tile(page, 'remove').click();
+    await settleMotion(dialog);
+    await page.evaluate(() => window.__blockOptionsProbe?.recordExits());
     await dialog
         .getByRole('button', { name: blockRemoveCopy.recycle.confirm })
         .click();
@@ -505,6 +508,24 @@ test('Recikliraj confirms first, shows the refund, stays put while saving and re
     await captureBlockOptionsReview(page, {
         path: test.info().outputPath('remove-dialog-pending.png'),
     });
+    // On a slow renderer the pending dialog can be visible before the
+    // scene has drawn its first frame without the original bush.
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                window.__blockOptionsProbe
+                    ?.readExits()
+                    .removal.some((scale) => scale > 0 && scale < 1),
+            ),
+        )
+        .toBe(true);
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                window.__blockOptionsProbe?.countObjects('BlockRemoval:Exit'),
+            ),
+        )
+        .toBe(0);
     saved.resolve();
     // The save refetches the garden before the dialog closes.
     await expect(dialog).toHaveCount(0, { timeout: 20_000 });
@@ -522,12 +543,27 @@ test('Recikliraj confirms first, shows the refund, stays put while saving and re
         )
         .toBe(true);
     failNext = true;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await openBlockOptions(page, bush);
     await tile(page, 'remove').click();
+    await settleMotion(dialog);
+    await page.evaluate(() => window.__blockOptionsProbe?.recordExits());
     await dialog
         .getByRole('button', { name: blockRemoveCopy.recycle.confirm })
         .click();
     await expect(dialog.getByRole('alert')).toHaveText(blockRemoveCopy.error);
+    await expect
+        .poll(async () =>
+            (await readBlockOptionsProbe(page))?.garden?.blocks.some(
+                (block) => block.id === bush,
+            ),
+        )
+        .toBe(true);
+    expect(
+        await page.evaluate(
+            () => window.__blockOptionsProbe?.readExits().removal,
+        ),
+    ).toEqual([]);
     await expect(dialog).toBeVisible();
     expect((await readBlockOptionsProbe(page))?.blockEditing).toMatchObject({
         mode: 'confirm-remove',

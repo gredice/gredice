@@ -3,38 +3,25 @@ import type { Locator } from '@playwright/test';
 import { ShoppingCartStepTransitionStory } from './ShoppingCartStepTransitionStory';
 
 async function getAnimationDetails(locator: Locator) {
-    return locator.evaluate((node) => {
-        const style = window.getComputedStyle(node);
-        const keyframes = Array.from(document.styleSheets)
-            .flatMap((styleSheet) => Array.from(styleSheet.cssRules))
-            .find(
-                (rule) =>
-                    rule instanceof CSSKeyframesRule &&
-                    rule.name === style.animationName,
-            );
-
-        return {
-            animationDuration: style.animationDuration,
-            animationName: style.animationName,
-            animationTimingFunction: style.animationTimingFunction,
-            keyframes:
-                keyframes instanceof CSSKeyframesRule
-                    ? Array.from(keyframes.cssRules).flatMap((keyframe) =>
-                          keyframe instanceof CSSKeyframeRule
-                              ? [
-                                    {
-                                        opacity:
-                                            keyframe.style.opacity || undefined,
-                                        transform:
-                                            keyframe.style.transform ||
-                                            undefined,
-                                    },
-                                ]
-                              : [],
-                      )
-                    : [],
-        };
-    });
+    return locator.evaluate((node) =>
+        node.getAnimations().flatMap((animation) => {
+            if (
+                !(animation instanceof CSSAnimation) ||
+                !(animation.effect instanceof KeyframeEffect)
+            )
+                return [];
+            const first = animation.effect.getKeyframes()[0];
+            return [
+                {
+                    name: animation.animationName,
+                    opacity: first.opacity,
+                    startX: first.transform
+                        ? new DOMMatrix(String(first.transform)).m41
+                        : null,
+                },
+            ];
+        }),
+    );
 }
 
 test.describe('shopping cart step transition', () => {
@@ -46,23 +33,13 @@ test.describe('shopping cart step transition', () => {
         await mount(<ShoppingCartStepTransitionStory />);
 
         const transition = page.locator('[data-shopping-cart-step="cart"]');
-        expect(await getAnimationDetails(transition)).toEqual({
-            animationDuration: '0s',
-            animationName: 'none',
-            animationTimingFunction: 'ease',
-            keyframes: [],
-        });
+        expect(await getAnimationDetails(transition)).toEqual([]);
 
         await page.getByRole('button', { name: 'Ažuriraj košaricu' }).click();
         await expect(page.getByLabel('Broj ažuriranja košarice')).toHaveText(
             '1',
         );
-        expect(await getAnimationDetails(transition)).toEqual({
-            animationDuration: '0s',
-            animationName: 'none',
-            animationTimingFunction: 'ease',
-            keyframes: [],
-        });
+        expect(await getAnimationDetails(transition)).toEqual([]);
     });
 
     test('uses the forward checkout motion without delaying controls', async ({
@@ -75,27 +52,24 @@ test.describe('shopping cart step transition', () => {
 
         const transition = page.locator('[data-shopping-cart-step="delivery"]');
         await expect(transition).toHaveAttribute(
-            'data-step-direction',
+            'data-motion-direction',
             'forward',
         );
-        expect(await getAnimationDetails(transition)).toEqual({
-            animationDuration: '0.26s',
-            animationName: expect.stringContaining(
-                'shopping-cart-step-forward',
-            ),
-            animationTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
-            keyframes: [
-                {
-                    opacity: '0',
-                    transform: 'translateX(26px) scale(0.985)',
-                },
-                {
-                    opacity: '1',
-                    transform: 'translateX(0px) scale(1)',
-                },
-            ],
-        });
+        expect(await getAnimationDetails(transition)).toEqual([
+            {
+                name: expect.stringContaining('game-swap'),
+                opacity: '0',
+                startX: 20,
+            },
+        ]);
 
+        expect(
+            await getAnimationDetails(
+                page.locator('[data-shopping-cart-step-frame]'),
+            ),
+        ).toMatchObject([
+            { name: expect.stringContaining('game-step-height') },
+        ]);
         const proceed = page.getByRole('button', { name: 'Nastavi' });
         await proceed.focus();
         await expect(proceed).toBeFocused();
@@ -105,7 +79,7 @@ test.describe('shopping cart step transition', () => {
             '[data-shopping-cart-step="harvest"]',
         );
         await expect(harvestTransition).toHaveAttribute(
-            'data-step-direction',
+            'data-motion-direction',
             'forward',
         );
         await page
@@ -124,26 +98,16 @@ test.describe('shopping cart step transition', () => {
 
         const transition = page.locator('[data-shopping-cart-step="cart"]');
         await expect(transition).toHaveAttribute(
-            'data-step-direction',
+            'data-motion-direction',
             'backward',
         );
-        expect(await getAnimationDetails(transition)).toEqual({
-            animationDuration: '0.26s',
-            animationName: expect.stringContaining(
-                'shopping-cart-step-backward',
-            ),
-            animationTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
-            keyframes: [
-                {
-                    opacity: '0',
-                    transform: 'translateX(-26px) scale(0.985)',
-                },
-                {
-                    opacity: '1',
-                    transform: 'translateX(0px) scale(1)',
-                },
-            ],
-        });
+        expect(await getAnimationDetails(transition)).toEqual([
+            {
+                name: expect.stringContaining('game-swap'),
+                opacity: '0',
+                startX: -20,
+            },
+        ]);
     });
 
     test('uses an opacity-only transition for reduced motion', async ({
@@ -156,15 +120,18 @@ test.describe('shopping cart step transition', () => {
         await page.getByRole('button', { name: 'Dostava' }).click();
 
         const transition = page.locator('[data-shopping-cart-step="delivery"]');
-        expect(await getAnimationDetails(transition)).toEqual({
-            animationDuration: '0.12s',
-            animationName: expect.stringContaining('shopping-cart-step-fade'),
-            animationTimingFunction: 'ease-out',
-            keyframes: [
-                { opacity: '0', transform: undefined },
-                { opacity: '1', transform: undefined },
-            ],
-        });
+        expect(await getAnimationDetails(transition)).toEqual([
+            {
+                name: expect.stringContaining('game-fade-in'),
+                opacity: '0',
+                startX: null,
+            },
+        ]);
+        expect(
+            await getAnimationDetails(
+                page.locator('[data-shopping-cart-step-frame]'),
+            ),
+        ).toEqual([]);
     });
 
     test('uses the reverse motion when returning from harvest to delivery', async ({
@@ -178,6 +145,6 @@ test.describe('shopping cart step transition', () => {
 
         await expect(
             page.locator('[data-shopping-cart-step="delivery"]'),
-        ).toHaveAttribute('data-step-direction', 'backward');
+        ).toHaveAttribute('data-motion-direction', 'backward');
     });
 });

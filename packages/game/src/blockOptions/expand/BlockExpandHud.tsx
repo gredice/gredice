@@ -14,6 +14,7 @@ import { useBlockData } from '../../hooks/useBlockData';
 import { useBlockPlaceBatch } from '../../hooks/useBlockPlaceBatch';
 import { useCurrentGarden } from '../../hooks/useCurrentGarden';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useGamePresence } from '../../shared-ui/game-motion';
 import { useGameState, useGameStateStore } from '../../useGameState';
 import { blockPlaceBatchMutationKey } from '../blockEditingState';
 import { blockExpandCopy } from '../blockOptionsCopy';
@@ -121,6 +122,18 @@ export function BlockExpandHud() {
     const userId = currentUser?.id ?? null;
     const gardenId = garden?.id ?? null;
     const editingSequence = editing?.sequence ?? null;
+    // Keep the editor's identity through its exit. A rapid reopen must
+    // start a fresh bar, and an old balance cannot follow a garden switch.
+    const [editorSession, setEditorSession] = useState({
+        gardenId,
+        editingSequence,
+    });
+    if (
+        editingSequence !== null &&
+        editingSequence !== editorSession.editingSequence
+    ) {
+        setEditorSession({ gardenId, editingSequence });
+    }
 
     // A request that never got its response survives a reload of the tab.
     // One this page is still sending is not lost (its answer decides), so
@@ -323,7 +336,16 @@ export function BlockExpandHud() {
         storedRequest !== null &&
         !confirmInFlight &&
         (!editing || editing.pending || editing.sequence === recoveryOrigin);
-    if ((editing || confirmInFlight) && !showRecovery) {
+    // On cancellation the editor keeps the last plan while the bar sinks.
+    // A receipt or a saved request takes its place immediately.
+    const editor = useGamePresence(
+        Boolean(editing || confirmInFlight) && !showRecovery,
+    );
+    if (
+        editor.present &&
+        !showRecovery &&
+        (!editor.exiting || (!notice && gardenId === editorSession.gardenId))
+    ) {
         let earlier: BlockExpandPanelEarlier | null = null;
         if (storedRequest) {
             earlier = {
@@ -346,10 +368,12 @@ export function BlockExpandHud() {
         return withAnnouncer(
             <Suspense fallback={null}>
                 <BlockExpandEditor
+                    key={editorSession.editingSequence}
                     blockedReason={
                         storedRequest ? blockExpandCopy.earlierPending : null
                     }
                     confirm={batch.confirm}
+                    exiting={editor.exiting}
                     earlier={earlier}
                     initialAlert={retryAlert}
                     onConfirmSettled={handleConfirmSettled}

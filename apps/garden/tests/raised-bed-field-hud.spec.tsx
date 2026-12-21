@@ -1504,6 +1504,70 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         ).toHaveAttribute('aria-selected', 'true');
     });
 
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+        test(`planting mode cross-fades the fields and staggers seed medallions (${reducedMotion})`, async ({
+            mount,
+            page,
+        }) => {
+            await page.emulateMedia({ reducedMotion });
+            await mount(
+                <RaisedBedCloseupHudStory scenario={emptyScenario()} />,
+            );
+            const grid = page.locator('[data-raised-bed-field-grid]');
+            await settleMotion(grid);
+            const motion = await page
+                .getByRole('button', { name: 'Dodaj biljku u polje' })
+                .evaluate(async (toggle) => {
+                    if (!(toggle instanceof HTMLElement))
+                        throw new Error('Missing planting control');
+                    toggle.click();
+                    await new Promise(requestAnimationFrame);
+                    const live =
+                        '[data-raised-bed-field-layer="planting"]:not([inert])';
+                    const leaving =
+                        '[data-raised-bed-field-layer="tending"][inert]';
+                    const delays = (selector: string, name: string) =>
+                        Array.from(
+                            document.querySelectorAll(selector),
+                            (piece) =>
+                                piece
+                                    .getAnimations()
+                                    .find(
+                                        (animation) =>
+                                            animation instanceof CSSAnimation &&
+                                            animation.animationName.includes(
+                                                name,
+                                            ),
+                                    )
+                                    ?.effect?.getTiming().delay,
+                        );
+                    return {
+                        exits: delays(leaving, 'game-fade-out'),
+                        entries: delays(live, 'game-fade-in'),
+                        seeds: delays(
+                            `${live} [data-raised-bed-seed-medallion]`,
+                            matchMedia('(prefers-reduced-motion: reduce)')
+                                .matches
+                                ? 'game-fade-in'
+                                : 'game-pop',
+                        ),
+                    };
+                });
+            const stagger = (step: number) =>
+                Array.from({ length: 18 }, (_, index) =>
+                    reducedMotion === 'reduce'
+                        ? 0
+                        : Math.floor(index / 3) * step,
+                );
+            expect(motion.exits).toEqual(stagger(0));
+            expect(motion.entries).toEqual(stagger(14));
+            expect(motion.seeds).toEqual(stagger(28));
+            await expect(
+                grid.locator('[data-raised-bed-field-layer="tending"]'),
+            ).toHaveCount(0);
+        });
+    }
+
     test('fields waiting for their row after planting mode take no press', async ({
         mount,
         page,
@@ -2738,41 +2802,53 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             if (!(row instanceof HTMLElement)) {
                 throw new Error('Operation row is not an HTML element');
             }
-            return new Promise<{ top: number; translate: boolean }>(
-                (resolve) => {
-                    const startTop = row.offsetTop;
-                    const deadline = performance.now() + 3000;
-                    const check = () => {
-                        const sliding = row
-                            .getAnimations()
-                            .some((animation) =>
-                                animation.effect instanceof KeyframeEffect
-                                    ? animation.effect
-                                          .getKeyframes()
-                                          .some(
-                                              (frame) =>
-                                                  frame.translate !== undefined,
-                                          )
-                                    : false,
-                            );
-                        if (
-                            (sliding && row.offsetTop !== startTop) ||
-                            performance.now() > deadline
-                        ) {
-                            resolve({
-                                top: row.offsetTop,
-                                translate: sliding,
-                            });
-                            return;
-                        }
-                        requestAnimationFrame(check);
-                    };
-                    check();
-                },
-            );
+            return new Promise<{
+                top: number;
+                translate: boolean;
+                surface: string;
+                zIndex: string;
+            }>((resolve) => {
+                const startTop = row.offsetTop;
+                const deadline = performance.now() + 3000;
+                const check = () => {
+                    const sliding = row
+                        .getAnimations()
+                        .some((animation) =>
+                            animation.effect instanceof KeyframeEffect
+                                ? animation.effect
+                                      .getKeyframes()
+                                      .some(
+                                          (frame) =>
+                                              frame.translate !== undefined,
+                                      )
+                                : false,
+                        );
+                    if (
+                        (sliding && row.offsetTop !== startTop) ||
+                        performance.now() > deadline
+                    ) {
+                        const style = getComputedStyle(row);
+                        resolve({
+                            top: row.offsetTop,
+                            translate: sliding,
+                            surface: style.backgroundColor,
+                            zIndex: style.zIndex,
+                        });
+                        return;
+                    }
+                    requestAnimationFrame(check);
+                };
+                check();
+            });
         });
         await moving.locator('[data-favorite-entity-id]').click();
-        expect(await slide).toEqual({ top: 0, translate: true });
+        // The labels of the row behind must not show through the moving row.
+        expect(await slide).toEqual({
+            top: 0,
+            translate: true,
+            surface: expect.not.stringContaining('rgba(0, 0, 0, 0)'),
+            zIndex: '1',
+        });
         await expect(rows.first()).toHaveAttribute(
             'data-operation-id',
             movingId,
@@ -3333,6 +3409,56 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
         );
     });
 
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+        test(`Radnje shows content from the first frame (${reducedMotion})`, async ({
+            mount,
+            page,
+        }) => {
+            await page.emulateMedia({ reducedMotion });
+            await mount(
+                <RaisedBedInfoModalStory
+                    scenario={plantedGrowingWithOperationHistoryScenario()}
+                />,
+            );
+            const dialog = page.getByRole('dialog');
+            await settleMotion(dialog);
+            const firstFrame = await dialog
+                .getByRole('tab', { name: /Radnje/ })
+                .evaluate(async (tab) => {
+                    if (!(tab instanceof HTMLElement))
+                        throw new Error('Missing tab');
+                    tab.click();
+                    await new Promise(requestAnimationFrame);
+                    const panel = document.querySelector<HTMLElement>(
+                        '[role="tabpanel"]:not([hidden], [inert])',
+                    );
+                    if (!panel) throw new Error('Empty tab panel');
+                    return {
+                        visible: panel.checkVisibility({
+                            opacityProperty: true,
+                        }),
+                        count: Array.from(
+                            document.querySelectorAll('[role="tabpanel"]'),
+                        ).filter((element) => element.checkVisibility()).length,
+                        animations: panel
+                            .getAnimations()
+                            .flatMap((animation) =>
+                                animation instanceof CSSAnimation
+                                    ? [animation.animationName]
+                                    : [],
+                            ),
+                    };
+                });
+            expect(firstFrame.visible).toBe(true);
+            expect(firstFrame.count).toBe(1);
+            expect(firstFrame.animations).toEqual(
+                reducedMotion === 'reduce'
+                    ? []
+                    : [expect.stringContaining('game-rise')],
+            );
+        });
+    }
+
     test('raised-bed detail tabs expose a contextual Suncokret trigger', async ({
         mount,
         page,
@@ -3530,12 +3656,17 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             ],
         };
 
+        const history = Promise.withResolvers<void>();
+        await page.route('https://example.com/older-watering.jpg', (route) =>
+            route.fulfill({ path: 'public/assets/blocks/BeachBall.webp' }),
+        );
         await page.route(
             '**/api/gredice/api/gardens/*/operations**',
             async (route) => {
                 const url = new URL(route.request().url());
                 const cursor = url.searchParams.get('cursor');
 
+                await history.promise;
                 await route.fulfill({
                     body: JSON.stringify({
                         items: cursor === '20' ? [olderOperationWithPhoto] : [],
@@ -3558,11 +3689,72 @@ test.describe('RaisedBedFieldItem HUD (desktop)', () => {
             />,
         );
 
+        const title = page.locator('[data-raised-bed-title-cluster]');
+        const name = title.getByText('Podignuta gredica Raised Bed 1', {
+            exact: true,
+        });
+        const medallion = title.locator('[data-raised-bed-title-medallion]');
+        await settleMotion(page.locator('[data-raised-bed-closeup-hud]'));
+        await expect(medallion).toHaveCSS('opacity', '1');
+        const nameLeft = await name.evaluate(
+            (element) => element.getBoundingClientRect().left,
+        );
+        // Hold both running opacity transitions at the hand-off, even when
+        // the next assertion runs after their normal duration.
+        await title.evaluate((element) => {
+            element.addEventListener('transitionrun', (event) => {
+                if (
+                    !(event.target instanceof HTMLElement) ||
+                    !event.target.matches(
+                        '[data-raised-bed-title-medallion], [data-raised-bed-photo-ready]',
+                    )
+                )
+                    return;
+                for (const animation of event.target.getAnimations()) {
+                    if (
+                        animation instanceof CSSTransition &&
+                        animation.transitionProperty === 'opacity'
+                    ) {
+                        animation.pause();
+                    }
+                }
+            });
+        });
+        history.resolve();
         const photoButton = page.getByRole('button', {
             name: /Fotografije gredice Raised Bed 1/u,
         });
         await expect(photoButton).toBeVisible();
         await expect(photoButton.locator('img')).toBeVisible();
+
+        const photo = title.locator('[data-raised-bed-photo-ready]');
+        await expect(photo).toBeAttached();
+        for (const piece of [medallion, photo]) {
+            const opacity = await piece.evaluate((element) =>
+                element.getAnimations().flatMap((animation) => {
+                    if (
+                        !(animation instanceof CSSTransition) ||
+                        animation.transitionProperty !== 'opacity' ||
+                        !(animation.effect instanceof KeyframeEffect)
+                    )
+                        return [];
+                    const frames = animation.effect
+                        .getKeyframes()
+                        .map((frame) => Number(frame.opacity));
+                    animation.finish();
+                    return frames;
+                }),
+            );
+            expect(opacity).toEqual(piece === medallion ? [1, 0] : [0, 1]);
+        }
+        expect(
+            await name.evaluate(
+                (element) => element.getBoundingClientRect().left,
+            ),
+        ).toBeCloseTo(nameLeft, 0);
+        expect(await photo.boundingBox()).toEqual(
+            await medallion.boundingBox(),
+        );
 
         await photoButton.click();
 

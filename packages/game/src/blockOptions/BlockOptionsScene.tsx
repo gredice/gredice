@@ -1,11 +1,12 @@
 'use client';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { holdBlockInteractions } from '../controls/blockInteractionSuppression';
 import { useGamePresence } from '../shared-ui/game-motion';
 import { useGameState, useGameStateStore } from '../useGameState';
 import { BlockMoveCarryBubble } from './BlockMoveCarryBubble';
 import { BlockOptionsPopupLayer } from './BlockOptionsPopupLayer';
+import { BlockRemovalExit } from './BlockRemovalExit';
 import { BlockExpandPreviewLayer } from './expand/BlockExpandPreviewLayer';
 import { useBlockEditingAutoClose } from './useBlockEditingAutoClose';
 
@@ -26,6 +27,12 @@ export function BlockOptionsScene() {
     const mode = useGameState((state) => state.blockEditing?.mode ?? null);
     // The pop-up stays mounted for its exit after editing closes.
     const popup = useGamePresence(mode === 'menu' || mode === 'moving');
+    // A slow renderer may draw its next frame after the DOM exit has
+    // finished. Let the scene's own spring retire the preview.
+    const [previewMounted, setPreviewMounted] = useState(mode === 'expand');
+    if (mode === 'expand' && !previewMounted) setPreviewMounted(true);
+    const clearPreview = useCallback(() => setPreviewMounted(false), []);
+    const removal = useGamePresence(mode === 'confirm-remove');
 
     useEffect(() => store.getState().registerBlockOptionsUi(), [store]);
     useEffect(
@@ -41,7 +48,13 @@ export function BlockOptionsScene() {
                 <BlockOptionsPopupLayer exiting={popup.exiting} />
             ) : null}
             {mode === 'carry' ? <BlockMoveCarryBubble /> : null}
-            {mode === 'expand' ? <BlockExpandPreviewLayer /> : null}
+            {removal.present ? <BlockRemovalExit /> : null}
+            {previewMounted ? (
+                <BlockExpandPreviewLayer
+                    exiting={mode !== 'expand'}
+                    onExited={clearPreview}
+                />
+            ) : null}
         </Suspense>
     );
 }

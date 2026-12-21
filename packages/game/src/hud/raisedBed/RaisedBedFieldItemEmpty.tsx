@@ -85,7 +85,7 @@ export function RaisedBedFieldItemEmpty({
     raisedBedId,
     positionIndex,
     isDragging,
-    showOperations = true,
+    plantingRow,
 }: {
     raisedBed: CurrentGarden['raisedBeds'][number];
     raisedBedId: number;
@@ -97,7 +97,7 @@ export function RaisedBedFieldItemEmpty({
     plantHistoryLeaving?: boolean;
     positionIndex: number;
     isDragging?: boolean;
-    showOperations?: boolean;
+    plantingRow?: number;
 }) {
     const cartPlantSortId = cartPlantItem
         ? Number(cartPlantItem.entityId)
@@ -162,7 +162,9 @@ export function RaisedBedFieldItemEmpty({
                         data-raised-bed-plant-picker-trigger="true"
                     >
                         {(isLoading || !cartPlantItem) && (
-                            <RaisedBedFieldEmptyContent />
+                            <RaisedBedFieldEmptyContent
+                                plantingRow={plantingRow}
+                            />
                         )}
                         {!isLoading && cartPlantItem && (
                             <>
@@ -198,7 +200,7 @@ export function RaisedBedFieldItemEmpty({
                 {...primaryPlantPickerProps}
             />
             <RaisedBedFieldIconStack>
-                {showOperations && raisedBed.status === 'active' && (
+                {plantingRow === undefined && raisedBed.status === 'active' && (
                     <RaisedBedFieldOperationsModal
                         gardenId={gardenId}
                         positionIndex={positionIndex}
