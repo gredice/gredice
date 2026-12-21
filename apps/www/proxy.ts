@@ -8,6 +8,7 @@ import {
     type NextRequest,
     NextResponse,
 } from 'next/server';
+import { logPageFormat } from './lib/pageFormatLog';
 import {
     flushPostHogLogs,
     getPostHogLogger,
@@ -18,16 +19,20 @@ import {
     canonicalLegacyNewsQueryPath,
     canonicalPlantArchiveQueryPath,
 } from './src/canonicalQueryRedirects';
-import {
-    negotiatedHomepageMarkdownPath,
-    negotiateHomepage,
-} from './src/homepageMarkdown';
 import { homepageMarkdownPath } from './src/landingContent';
-import { getMarkdownNotFoundResponse } from './src/markdownNotFound';
 import { canonicalLegacyNewsPathname } from './src/newsPaths';
 import { toPageAlias } from './src/pageAliases';
+import {
+    negotiatedHomepageMarkdownPath,
+    preferredPageFormat,
+    rewriteMarkdown,
+    unacceptablePageFormat,
+} from './src/pageNegotiation';
 import { canonicalLegacyPlantSortPathname } from './src/plantSortPaths';
-import { publicMarkdownRoute } from './src/publicMarkdownPath';
+import {
+    negotiatedMarkdownRoute,
+    publicMarkdownRoute,
+} from './src/publicMarkdownPath';
 
 const postHogApiKey =
     process.env.NODE_ENV === 'development'
@@ -155,6 +160,7 @@ const proxyHandler: NextProxy = async (
         pathname === homepageMarkdownPath ||
         pathname === negotiatedHomepageMarkdownPath ||
         pathname.startsWith(`${publicMarkdownRoute}/`) ||
+        pathname.startsWith(`${negotiatedMarkdownRoute}/`) ||
         pathname === '/openapi.json' ||
         pathname === '/api' ||
         pathname === '/api/v1' ||
@@ -164,22 +170,15 @@ const proxyHandler: NextProxy = async (
     }
 
     if (pathname.length > 4 && pathname.endsWith('.md')) {
-        const url = request.nextUrl.clone();
-        url.pathname = `${publicMarkdownRoute}${pathname.slice(0, -3)}`;
-        url.search = '';
-        return NextResponse.rewrite(url);
+        return rewriteMarkdown(request, 'explicit');
     }
 
-    const homepageResponse =
-        pathname === '/' ? negotiateHomepage(request) : undefined;
     const canonicalQueryPath =
         canonicalLegacyNewsQueryPath(pathname, searchParams) ??
         canonicalPlantArchiveQueryPath(pathname, searchParams);
     const canonicalPathname = getCanonicalPathname(pathname);
     let response: Response;
-    if (homepageResponse) {
-        response = homepageResponse;
-    } else if (canonicalQueryPath) {
+    if (canonicalQueryPath) {
         response = NextResponse.redirect(
             new URL(canonicalQueryPath, request.nextUrl),
             308,
@@ -191,10 +190,19 @@ const proxyHandler: NextProxy = async (
         url.pathname = canonicalPathname;
         response = NextResponse.redirect(url, 308);
     } else {
+        const format = preferredPageFormat(request);
+        if (format === 'markdown')
+            return rewriteMarkdown(request, 'negotiated');
+        if (format === 'unacceptable') {
+            const rejected = unacceptablePageFormat(request.method);
+            logPageFormat(request, pathname, 'negotiated', rejected);
+            return rejected;
+        }
         response =
             (await baseProxyHandler(request, event)) ?? NextResponse.next();
-        if (pathname !== '/' && response.headers.has('x-middleware-next')) {
-            response = (await getMarkdownNotFoundResponse(request)) ?? response;
+        if (format === 'html' && response.headers.has('x-middleware-next')) {
+            response.headers.append('Vary', 'Accept');
+            logPageFormat(request, pathname, 'negotiated');
         }
     }
     const proxyAttributes = getProxyAttributes(response);
@@ -242,8 +250,11 @@ export default proxyHandler;
 export const config = {
     matcher: [
         // Next strips Flight headers inside Proxy. Let the matcher distinguish
-        // homepage navigations before that normalization takes place.
+        // client navigations before that normalization takes place.
         { source: '/', missing: [{ type: 'header', key: 'rsc', value: '1' }] },
-        '/((?!$|_next/static|_next/image|_vercel|favicon.ico|assets|api/gredice).*)',
+        {
+            source: '/((?!$|_next/static|_next/image|_vercel|favicon.ico|assets|api/gredice).*)',
+            missing: [{ type: 'header', key: 'rsc', value: '1' }],
+        },
     ],
 };

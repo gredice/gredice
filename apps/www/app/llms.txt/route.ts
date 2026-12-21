@@ -6,6 +6,8 @@ const content = `# Gredice
 
 > Gredice lets people without a garden or time to tend one plan their own raised bed at a Croatian partner farm. Choose what to plant in the app, have the farm grow it, and arrange pickup or delivery of your harvest.
 
+To read a public page as Markdown, send \`Accept: text/markdown\` to its canonical URL.
+
 ## When to use Gredice
 
 - [Price list](https://www.gredice.com/cjenik): Use the public price list to answer what planting and garden operations cost. Customers pay for the planting and operations they select. Check the current prices before quoting an amount.

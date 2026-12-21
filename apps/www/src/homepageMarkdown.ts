@@ -1,19 +1,13 @@
-import Negotiator from 'negotiator';
-import { type NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { getDailyLandingPricing } from '../app/getLandingPricing';
 import type { LandingPricingSummary } from '../app/landingPricingSummary';
 import { formatPrice } from '../lib/formatPrice';
+import { logPageFormat } from '../lib/pageFormatLog';
 import { PUBLIC_SITE_ORIGIN } from '../lib/seo/publicMetadata';
 import { KnownPages } from './KnownPages';
-import {
-    homepageMarkdownPath,
-    landingHeroCopy,
-    landingSteps,
-} from './landingContent';
+import { landingHeroCopy, landingSteps } from './landingContent';
+import { markdownContentType } from './pageNegotiation';
 import { raisedBedBilling } from './raisedBedBilling';
-
-const htmlContentType = 'text/html; charset=utf-8';
-const markdownContentType = 'text/markdown; charset=utf-8';
-export const negotiatedHomepageMarkdownPath = `${homepageMarkdownPath}/negotiated`;
 
 function renderHomepageMarkdown(pricing: LandingPricingSummary | null) {
     const { minPlantPrice, cheapestOperation, delivery } = pricing ?? {};
@@ -65,54 +59,25 @@ Dostava na adrese u Gradu Zagrebu i osobno preuzimanje u Gredice HQ-u su besplat
 `;
 }
 
-export function getHomepageMarkdownResponse(
-    method: string,
-    pricing: LandingPricingSummary | null,
-    alternate: boolean,
+export async function getHomepageMarkdownResponse(
+    request: NextRequest,
+    delivery: 'explicit' | 'negotiated',
 ) {
-    return new Response(
-        method === 'HEAD' ? null : renderHomepageMarkdown(pricing),
+    const response = new Response(
+        request.method === 'HEAD'
+            ? null
+            : renderHomepageMarkdown(await getDailyLandingPricing()),
         {
             headers: {
                 'Content-Language': 'hr',
                 'Content-Type': markdownContentType,
                 Link: `<${PUBLIC_SITE_ORIGIN}/>; rel="canonical"`,
-                ...(alternate
+                ...(delivery === 'explicit'
                     ? { 'X-Robots-Tag': 'noindex' }
                     : { 'Cache-Control': 'no-store', Vary: 'Accept' }),
             },
         },
     );
-}
-
-export function negotiateHomepage(request: NextRequest) {
-    if (request.method !== 'GET' && request.method !== 'HEAD') return;
-
-    const accept = request.headers.get('accept') ?? undefined;
-    const preferred = new Negotiator({ headers: { accept } }).mediaType([
-        htmlContentType,
-        markdownContentType,
-    ]);
-
-    if (preferred === htmlContentType) return;
-    if (preferred === markdownContentType) {
-        const url = request.nextUrl.clone();
-        url.pathname = negotiatedHomepageMarkdownPath;
-        return NextResponse.rewrite(url);
-    }
-
-    return new Response(
-        request.method === 'HEAD'
-            ? null
-            : 'Dostupni formati: text/html, text/markdown\n',
-        {
-            status: 406,
-            headers: {
-                'Cache-Control': 'no-store',
-                'Content-Language': 'hr',
-                'Content-Type': 'text/plain; charset=utf-8',
-                Vary: 'Accept',
-            },
-        },
-    );
+    logPageFormat(request, '/', delivery, response);
+    return response;
 }

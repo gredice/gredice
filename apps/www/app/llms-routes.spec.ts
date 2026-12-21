@@ -13,6 +13,7 @@ async function assertLlmsResponse(response: Response) {
     const body = await response.text();
 
     assert.match(body, /# Gredice/);
+    assert.match(body, /Accept: text\/markdown/);
     assert.match(body, /## When to use Gredice/);
     assert.match(body, /## Core Resources/);
     assert.match(body, /## Company and Support/);

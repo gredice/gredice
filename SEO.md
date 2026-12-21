@@ -38,8 +38,33 @@ SEO usually does not apply to authenticated `garden`, `farm`, `app`, or API rout
 
 ## Markdown page URLs
 
-- The homepage is available at `/index.md`. Append `.md` to another public content path to read its main content as `text/markdown`, for example `/docs/api-versioning.md`.
-- Markdown twins use the anonymous published page, including CMS content and news. Keep the HTML URL canonical and the Markdown URL out of the page sitemap.
+- Request a public content URL with `Accept: text/markdown` to read Markdown. Anonymous GET and HEAD use the same format preferences. HTML remains the default. If neither format is acceptable, the server returns 406.
+- The homepage is also available at `/index.md`. Append `.md` to other public content paths, for example `/docs/api-versioning.md`. Keep these explicit URLs out of the sitemap and mark them `noindex`. The ordinary page URL stays canonical.
+- Both forms use anonymous published content, including CMS pages and news. Keep the rendering fetch free of credentials and query parameters. Negotiated Markdown uses `Vary: Accept` and `Cache-Control: no-store`. Next.js manages HTML and Flight cache headers.
+- API endpoints, private pages, draft previews, static assets and downloads keep their own behavior. See `apps/www/src/publicMarkdownPath.ts` for the public content policy.
+
+### Count successful Markdown requests by crawler
+
+Run this query in PostHog SQL to compare requests on ordinary page URLs (`negotiated`) with requests for Markdown URLs (`explicit`). Add `attributes['url.path']` to the selection and grouping for a page breakdown.
+
+```sql
+SELECT attributes['crawler.name'] AS crawler,
+       attributes['page.delivery'] AS delivery,
+       count() AS requests
+FROM logs
+WHERE service_name = 'gredice-www'
+  AND timestamp >= now() - INTERVAL 7 DAY
+  AND attributes['server.address'] = 'www.gredice.com'
+  AND attributes['posthog.log_type'] = 'page_format'
+  AND attributes['page.stage'] = 'response'
+  AND attributes['page.format'] = 'text/markdown'
+  AND attributes['http.method'] = 'GET'
+  AND attributes['http.response.status_code'] = '200'
+GROUP BY crawler, delivery
+ORDER BY requests DESC
+```
+
+Crawler names come from user agents and can be imitated. `Other bot` groups unrecognized bot names and `Other` includes clients without a recognized crawler identity. Counts measure requests, including repeat visits. The format logs omit raw user agents, query strings, cookies and referrers. They exclude the renderer's own HTML fetch. HTML selections for crawlers and clients mentioning Markdown have `page.stage = selection` because the proxy cannot observe the final HTML status.
 
 ## Structured data
 

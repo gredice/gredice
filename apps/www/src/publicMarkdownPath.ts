@@ -1,6 +1,7 @@
 import { isExcludedSitemapPath } from '../lib/sitemap/sitemapPolicy';
 
 export const publicMarkdownRoute = '/api/public-markdown';
+export const negotiatedMarkdownRoute = '/api/negotiated-markdown';
 
 export function isPublicMarkdownSourcePath(pathname: string) {
     if (
@@ -19,9 +20,13 @@ export function isPublicMarkdownSourcePath(pathname: string) {
     }
 
     if (
-        path.endsWith('.md') ||
+        // Static files and metadata must retain their native representations.
+        /\.(?:md|txt|xml|json|webmanifest|csv|pdf|ico|png|jpe?g|gif|webp|svg|avif|js|css|woff2?)$/.test(
+            path,
+        ) ||
+        /[?#\\]/.test(path) ||
         /(?:^|\/)\.{1,2}(?:\/|$)/.test(path) ||
-        /^\/(?:assets|ingest|_next|_vercel|novosti\/(?:api|debug|archive-filter))(?:\/|$)/.test(
+        /^\/(?:assets|ingest|_next|_vercel|novosti\/(?:api|debug|archive-filter|_next|_vercel|assets|ingest))(?:\/|$)/.test(
             path,
         )
     ) {
