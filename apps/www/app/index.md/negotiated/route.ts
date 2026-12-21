@@ -1,14 +1,8 @@
+import type { NextRequest } from 'next/server';
 import { getHomepageMarkdownResponse } from '../../../src/homepageMarkdown';
-import { getDailyLandingPricing } from '../../getLandingPricing';
 
-export async function GET() {
-    return getHomepageMarkdownResponse(
-        'GET',
-        await getDailyLandingPricing(),
-        false,
-    );
+export function GET(request: NextRequest) {
+    return getHomepageMarkdownResponse(request, 'negotiated');
 }
 
-export function HEAD() {
-    return getHomepageMarkdownResponse('HEAD', null, false);
-}
+export const HEAD = GET;

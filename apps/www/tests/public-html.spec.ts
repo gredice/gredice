@@ -63,7 +63,7 @@ test('homepage negotiates Markdown and preserves HTML and its Next.js cache head
     );
     expect(markdown.headers()['content-language']).toBe('hr');
     expect(markdown.headers()['cache-control']).toContain('no-store');
-    expect(markdown.headers().vary).toMatch(/\baccept\b/i);
+    expect(markdown.headers().vary).toMatch(/(?:^|,)\s*accept\s*(?:,|$)/i);
     expect(markdown.headers()['x-robots-tag']).toBeUndefined();
     const body = await markdown.text();
     expect(body).toMatch(/^# Tvoj vrt na pravom OPG-u\./u);
@@ -208,7 +208,9 @@ for (const [accept, contentType] of [
             contentType,
         );
         if (contentType === 'text/markdown') {
-            expect(response.headers().vary).toMatch(/\baccept\b/i);
+            expect(response.headers().vary).toMatch(
+                /(?:^|,)\s*accept\s*(?:,|$)/i,
+            );
         }
     });
 }
@@ -221,7 +223,7 @@ test('homepage returns 406 when no offered representation is acceptable', async 
             headers: { Accept: accept },
         });
         expect(response.status()).toBe(406);
-        expect(response.headers().vary).toMatch(/\baccept\b/i);
+        expect(response.headers().vary).toMatch(/(?:^|,)\s*accept\s*(?:,|$)/i);
         expect(await response.text()).toContain('text/html, text/markdown');
     }
     const head = await request.head('/', {
@@ -265,7 +267,7 @@ for (const path of [
         const markdown = await request.get(path, { headers: markdownHeaders });
         expect(markdown.status()).toBe(404);
         expect(markdown.headers()['content-type']).toMatch(/^text\/markdown\b/);
-        expect(markdown.headers().vary).toMatch(/\baccept\b/i);
+        expect(markdown.headers().vary).toMatch(/(?:^|,)\s*accept\s*(?:,|$)/i);
         const body = await markdown.text();
         expect(body).toMatch(/^# 404\b/);
         expect(body).toContain('(https://www.gredice.com/sitemap.xml)');
@@ -279,14 +281,47 @@ for (const path of [
     });
 }
 
-test('Markdown requests preserve published CMS pages and redirects', async ({
+test('Markdown negotiation preserves canonical redirects and machine-readable resources', async ({
     request,
 }) => {
-    const page = await request.get('/dostava-povrca-zagreb', {
+    for (const [path, destination] of [
+        ['/blokovi/kamene-polustube', '/blokovi/kutne-kamene-stube'],
+        ['/biljke?pregled=popis', '/biljke'],
+        ['/sto-je-novo', '/novosti/sto-je-novo'],
+        ['/?tag=biljke', '/novosti/sto-je-novo?tag=biljke'],
+    ]) {
+        const response = await request.get(path, {
+            headers: markdownHeaders,
+            maxRedirects: 0,
+        });
+        expect(response.status(), path).toBe(308);
+        expect(new URL(response.headers().location, response.url()).href).toBe(
+            new URL(destination, response.url()).href,
+        );
+    }
+    for (const path of [
+        '/llms.txt',
+        '/robots.txt',
+        '/sitemap.xml',
+        '/openapi.json',
+    ]) {
+        const resource = await request.get(path, { headers: markdownHeaders });
+        expect(resource.status(), path).toBe(200);
+        expect(resource.headers()['content-type'], path).not.toContain(
+            'text/markdown',
+        );
+    }
+    // A catalogue without a published price snapshot returns the native 503.
+    const csv = await request.get('/cjenik/cjenik.csv');
+    const download = await request.get('/cjenik/cjenik.csv', {
         headers: markdownHeaders,
     });
-    expect(page.status()).toBe(200);
-    expect(page.headers()['content-type']).toMatch(/^text\/html\b/);
+    expect([200, 503]).toContain(csv.status());
+    expect(download.status()).toBe(csv.status());
+    expect(download.headers()['content-type']).toBe(
+        csv.headers()['content-type'],
+    );
+    expect(await download.body()).toEqual(await csv.body());
 
     const redirect = await request.get('/.well-known/llms.txt', {
         headers: markdownHeaders,
@@ -318,9 +353,23 @@ for (const [path, title, content] of [
         'stubišta pod pravim kutom',
     ],
 ]) {
-    test(`${path}.md serves the public page as Markdown`, async ({
+    test(`${path} negotiates the same Markdown as its explicit URL`, async ({
         request,
     }) => {
+        const response = await request.get(`${path}?utm_source=test`, {
+            headers: markdownHeaders,
+        });
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type']).toBe(
+            'text/markdown; charset=utf-8',
+        );
+        expect(response.headers().vary).toMatch(/(?:^|,)\s*accept\s*(?:,|$)/i);
+        expect(response.headers()['cache-control']).toContain('no-store');
+        expect(response.headers()['x-robots-tag']).toBeUndefined();
+        expect(response.headers().link).toBe(
+            `<https://www.gredice.com${path}>; rel="canonical"`,
+        );
+
         const markdown = await request.get(`${path}.md`, {
             headers: { Accept: 'text/html' },
         });
@@ -333,6 +382,7 @@ for (const [path, title, content] of [
         );
         expect(markdown.headers()['x-robots-tag']).toBe('noindex');
         const body = await markdown.text();
+        expect(await response.text()).toBe(body);
         expect(body.split('\n')[0]).toBe(`# ${title}`);
         expect(body).toContain(content);
         expect(body).not.toMatch(
@@ -340,6 +390,55 @@ for (const [path, title, content] of [
         );
     });
 }
+
+test('public page negotiation respects preferences, GET, HEAD and Flight', async ({
+    request,
+}) => {
+    for (const [accept, expected] of [
+        ['text/html;q=0.4, text/markdown', 'text/markdown'],
+        ['text/markdown;q=0, */*', 'text/html'],
+        ['*/*', 'text/html'],
+        ['text/html, text/markdown', 'text/html'],
+        ['text/markdown, text/html', 'text/markdown'],
+    ]) {
+        const response = await request.get('/docs', {
+            headers: { Accept: accept },
+        });
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type']).toContain(expected);
+        if (expected === 'text/html') {
+            // Next sets its own Flight cache keys when it renders an App Page.
+            expect(response.headers().vary).toMatch(/\brsc\b/i);
+            expect(await response.text()).toMatch(/<main\b/u);
+        } else {
+            expect(response.headers().vary).toMatch(
+                /(?:^|,)\s*accept\s*(?:,|$)/i,
+            );
+            expect(response.headers()['cache-control']).toContain('no-store');
+            expect(response.headers()['x-robots-tag']).toBeUndefined();
+        }
+    }
+    const head = await request.head('/biljke/rajcica', {
+        headers: markdownHeaders,
+    });
+    expect(head.status()).toBe(200);
+    expect(head.headers()['content-type']).toContain('text/markdown');
+    expect(await head.text()).toBe('');
+    const unsupported = await request.head('/docs', {
+        headers: { Accept: 'application/pdf' },
+    });
+    expect(unsupported.status()).toBe(406);
+    expect(unsupported.headers().vary).toMatch(/(?:^|,)\s*accept\s*(?:,|$)/i);
+    expect(await unsupported.text()).toBe('');
+    const flight = await request.get('/docs', {
+        headers: { ...markdownHeaders, RSC: '1' },
+    });
+    expect(flight.headers()['content-type']).toContain('text/x-component');
+    const authenticated = await request.get('/docs', {
+        headers: { ...markdownHeaders, Authorization: 'Bearer example' },
+    });
+    expect(authenticated.headers()['content-type']).toContain('text/html');
+});
 
 test('Markdown page twins support HEAD and preserve canonical redirects', async ({
     request,
