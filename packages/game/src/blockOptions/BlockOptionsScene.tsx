@@ -27,12 +27,8 @@ export function BlockOptionsScene() {
     const mode = useGameState((state) => state.blockEditing?.mode ?? null);
     // The pop-up stays mounted for its exit after editing closes.
     const popup = useGamePresence(mode === 'menu' || mode === 'moving');
-    // A slow renderer may draw its next frame after the DOM exit has
-    // finished. Let the scene's own spring retire the preview.
-    const [previewMounted, setPreviewMounted] = useState(mode === 'expand');
-    if (mode === 'expand' && !previewMounted) setPreviewMounted(true);
-    const clearPreview = useCallback(() => setPreviewMounted(false), []);
-    const removal = useGamePresence(mode === 'confirm-remove');
+    const preview = useSceneExit(mode === 'expand');
+    const removal = useSceneExit(mode === 'confirm-remove');
 
     useEffect(() => store.getState().registerBlockOptionsUi(), [store]);
     useEffect(
@@ -48,13 +44,17 @@ export function BlockOptionsScene() {
                 <BlockOptionsPopupLayer exiting={popup.exiting} />
             ) : null}
             {mode === 'carry' ? <BlockMoveCarryBubble /> : null}
-            {removal.present ? <BlockRemovalExit /> : null}
-            {previewMounted ? (
-                <BlockExpandPreviewLayer
-                    exiting={mode !== 'expand'}
-                    onExited={clearPreview}
-                />
-            ) : null}
+            {removal.mounted ? <BlockRemovalExit {...removal} /> : null}
+            {preview.mounted ? <BlockExpandPreviewLayer {...preview} /> : null}
         </Suspense>
     );
+}
+
+// A slow renderer may draw its next frame after the DOM exit has
+// finished. Let each scene spring retire its own content.
+function useSceneExit(active: boolean) {
+    const [mounted, setMounted] = useState(active);
+    if (active && !mounted) setMounted(true);
+    const onExited = useCallback(() => setMounted(false), []);
+    return { mounted, exiting: !active, onExited };
 }

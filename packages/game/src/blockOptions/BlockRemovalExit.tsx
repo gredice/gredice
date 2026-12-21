@@ -1,11 +1,15 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { type Group, Mesh, Vector3 } from 'three';
 import { EntityFactory } from '../entities/EntityFactory';
 import { EntityPreviewContext } from '../entities/helpers/EntityPreviewContext';
 import { useBlockData } from '../hooks/useBlockData';
-import { useCurrentGarden } from '../hooks/useCurrentGarden';
+import {
+    type CurrentGarden,
+    useCurrentGardenQuery,
+} from '../hooks/useCurrentGarden';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { SceneSpringAnimationContext } from '../scene/SceneSpringContext';
 import { animated, useSpring } from '../scene/sceneSpring';
@@ -99,9 +103,19 @@ function LeavingStack({
 }
 
 /** Only an explicit confirmation starts an exit, never a cache refresh. */
-export function BlockRemovalExit() {
+export function BlockRemovalExit({
+    exiting,
+    onExited,
+}: {
+    exiting: boolean;
+    onExited: () => void;
+}) {
     const store = useGameStateStore();
-    const { data: garden } = useCurrentGarden();
+    const queryClient = useQueryClient();
+    const {
+        gardenQueryKey,
+        query: { data: garden },
+    } = useCurrentGardenQuery();
     const { data: blockData } = useBlockData();
     const reduced = usePrefersReducedMotion();
     const [removal, setRemoval] = useState<Removal | null>(null);
@@ -109,7 +123,7 @@ export function BlockRemovalExit() {
     // Capture synchronously before the optimistic write. In the local
     // sandbox the request can also settle before the next React render.
     useLayoutEffect(() => {
-        if (!garden || reduced) return;
+        if (!garden || reduced || exiting) return;
         return store.subscribe(({ blockEditing }, previous) => {
             if (
                 blockEditing === previous.blockEditing ||
@@ -143,7 +157,21 @@ export function BlockRemovalExit() {
                 started: false,
             });
         });
-    }, [blockData, garden, reduced, store]);
+    }, [blockData, exiting, garden, reduced, store]);
+
+    // The local sandbox closes the dialog before the query observer may
+    // have heard about its write. Check the cache itself so we wait for
+    // the preview's first frame, but never wait for a cancelled removal.
+    useLayoutEffect(() => {
+        if (!exiting) return;
+        const latest = queryClient.getQueryData<CurrentGarden>(gardenQueryKey);
+        if (
+            !removal ||
+            latest?.id !== removal.gardenId ||
+            findBlockEditingTarget(latest, removal.blockId)
+        )
+            onExited();
+    }, [exiting, gardenQueryKey, onExited, queryClient, removal]);
 
     if (!removal) return null;
     // Once the original returns (rollback), this snapshot must never

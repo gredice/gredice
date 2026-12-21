@@ -27,8 +27,10 @@ import {
     gameRiseEachClassName,
     gameRiseInClassName,
     gameSwapClassName,
+    gameSwapFrameClassName,
     useGameMotionReplay,
     useListReorderMotion,
+    useStepFrameHeight,
 } from '@packages/game/shared-ui/game-motion';
 import {
     GameCandyButton,
@@ -143,6 +145,7 @@ const views = ['Danas', 'Sutra', 'Tjedan'];
 
 function Swap() {
     const [view, setView] = useState({ direction: 'forward', index: 0 });
+    const frame = useStepFrameHeight(String(view.index));
     return (
         <Section title="Izmjena sadržaja u istom okviru">
             <div className="flex gap-2">
@@ -165,13 +168,27 @@ function Swap() {
                 ))}
             </div>
             <div className="overflow-hidden rounded-2xl bg-tertiary/20 p-4">
-                <p
-                    className={cx('font-bold', gameSwapClassName)}
-                    data-motion-direction={view.direction}
-                    key={view.index}
+                <div
+                    className={cx(gameSwapFrameClassName, frame.className)}
+                    ref={frame.ref}
+                    style={frame.style}
                 >
-                    {views[view.index]}: sunčano, bez oborina.
-                </p>
+                    <div
+                        className={gameSwapClassName}
+                        data-motion-direction={view.direction}
+                        key={view.index}
+                    >
+                        {view.index === 0 && <p>Danas je sunčano.</p>}
+                        {view.index === 1 && <p>Sutra je oblačno.</p>}
+                        {view.index === 2 && (
+                            <>
+                                <p>Početak tjedna je sunčan.</p>
+                                <p>U srijedu se očekuje kiša.</p>
+                                <p>Za vikend se vraća sunce.</p>
+                            </>
+                        )}
+                    </div>
+                </div>
             </div>
         </Section>
     );
@@ -434,7 +451,7 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'How game pieces move (`packages/game/src/shared-ui/game-motion`, GAME_UI.md "Motion"): entrances as class names (pop, popCard, rise, riseIn, fadeIn, swap), rows that stagger, `GamePresence` for pieces that come and go, one-shot details that replay on a change or on hover, and `GameCount` for numbers that roll. Late arrivals pop into `GameArrivalSlot` and `useListReorderMotion` slides rows into their new order. Reduced motion keeps pieces still.',
+                    'How game pieces move (`packages/game/src/shared-ui/game-motion`, GAME_UI.md "Motion"): entrances as class names (pop, popCard, rise, riseIn, fadeIn, swap), rows that stagger, `GamePresence` for pieces that come and go, one-shot details that replay on a change or on hover, and `GameCount` for numbers that roll. The frame around the swap uses `useStepFrameHeight`. Late arrivals pop into `GameArrivalSlot` and `useListReorderMotion` slides rows into their new order. Reduced motion keeps pieces still.',
             },
         },
     },
