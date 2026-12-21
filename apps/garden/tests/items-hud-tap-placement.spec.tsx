@@ -168,7 +168,83 @@ test.describe('phone tap-then-confirm placement', () => {
         expect(requests).toHaveLength(1);
     });
 
-    test('Odustani sinks the bars over the tray, which works at once and pops its sockets in after them', async ({
+    for (const reduced of [false, true]) {
+        test(
+            reduced
+                ? 'reduced motion fades the placement bars without waiting'
+                : 'placement bars wait for the sheet and take no taps while hidden',
+            async ({ mount, page }) => {
+                if (reduced)
+                    await page.emulateMedia({ reducedMotion: 'reduce' });
+                await routeGardenBlockWrites(page);
+                await mount(<ItemsHudTapPlacementStory />);
+                // The settled HUD disables its opening stagger.
+                await page.locator('[data-items-hud]').evaluate((tray) => {
+                    tray.parentElement?.style.setProperty(
+                        '--motion-stagger',
+                        '0ms',
+                    );
+                    const observer = new MutationObserver(() => {
+                        const bars = document.querySelector(
+                            '[data-pending-placement-hud]',
+                        );
+                        if (!bars) return;
+                        observer.disconnect();
+                        const entrances = [
+                            ...bars.querySelectorAll(
+                                'fieldset,[data-pending-placement-hint]',
+                            ),
+                        ].map((bar) => ({
+                            animation: bar
+                                .getAnimations()
+                                .flatMap((animation) =>
+                                    animation instanceof CSSAnimation &&
+                                    !animation.animationName.includes(
+                                        'game-wait',
+                                    )
+                                        ? [
+                                              {
+                                                  name: animation.animationName,
+                                                  delay: animation.effect?.getTiming()
+                                                      .delay,
+                                              },
+                                          ]
+                                        : [],
+                                ),
+                            opacity: getComputedStyle(bar).opacity,
+                            pointerEvents: getComputedStyle(bar).pointerEvents,
+                        }));
+                        Reflect.set(window, '__placementEntrances', entrances);
+                    });
+                    observer.observe(document.body, {
+                        childList: true,
+                        subtree: true,
+                    });
+                });
+                await tapStoneInSheet(page);
+                expect(
+                    await page.evaluate(() =>
+                        Reflect.get(window, '__placementEntrances'),
+                    ),
+                ).toEqual(
+                    [180, 135].map((delay) => ({
+                        animation: [
+                            {
+                                name: expect.stringContaining(
+                                    reduced ? 'game-fade-in' : 'game-rise-in',
+                                ),
+                                delay: reduced ? 0 : delay,
+                            },
+                        ],
+                        opacity: '0',
+                        pointerEvents: reduced ? 'auto' : 'none',
+                    })),
+                );
+                await expect(confirmButton(page)).toBeEnabled();
+            },
+        );
+    }
+    test('Odustani sinks the bars over the tray and its sockets start popping at once', async ({
         mount,
         page,
     }) => {
@@ -180,6 +256,8 @@ test.describe('phone tap-then-confirm placement', () => {
             'data-pending-placement-hud',
             'true',
         );
+
+        await settleMotion(bars);
 
         // Every transition that starts, ends or is cut short on artwork
         // inside a tray slot, with the slot's place in the tray.
@@ -264,14 +342,18 @@ test.describe('phone tap-then-confirm placement', () => {
                 ];
                 const delay = (socket: Element | undefined) =>
                     socket
-                        ? Number.parseFloat(
-                              getComputedStyle(socket).transitionDelay,
-                          )
-                        : Number.NaN;
+                        ?.getAnimations()
+                        .find(
+                            (animation) =>
+                                animation instanceof CSSTransition &&
+                                animation.transitionProperty === 'scale',
+                        )
+                        ?.effect?.getTiming().delay ?? Number.NaN;
                 return {
                     hitOnSlot: Boolean(hit && slot?.contains(hit)),
+                    firstSocketDelay: delay(sockets[0]),
                     rippleSpread:
-                        delay(sockets.at(-1)) - delay(sockets[0]) > 0.04,
+                        delay(sockets.at(-1)) - delay(sockets[0]) > 40,
                     trayOpacity: tray ? getComputedStyle(tray).opacity : null,
                     frame: frame?.getAttribute('data-pending-placement-hud'),
                     inert: frame?.hasAttribute('inert'),
@@ -295,6 +377,7 @@ test.describe('phone tap-then-confirm placement', () => {
             exit: [expect.stringContaining('game-rise-out')],
             trayDisplay: expect.not.stringMatching(/^none$/u),
             hitOnSlot: true,
+            firstSocketDelay: 0,
             rippleSpread: true,
             trayInert: false,
             trayOpacity: '1',
@@ -815,14 +898,15 @@ test.describe('narrow screen with a mouse', () => {
         await page
             .getByRole('button', { name: 'Blokovi', exact: true })
             .click();
-        await page.getByRole('button', { name: 'Kamen', exact: true }).click();
+        await page
+            .getByRole('button', { name: 'Kamen', exact: true })
+            .press('Enter');
         const sheet = page.locator('[data-items-picker-layout="sheet"]');
-        await expect(sheet).not.toHaveAttribute('data-starting-style', '');
-        // The pressed group button is gone, so the sheet takes focus back a
-        // frame later. A key pressed before that would go to the sheet.
-        await settleMotion(sheet);
         const stone = sheet.locator('[data-items-hud-entity="Block_Stone"]');
-        await stone.press('Enter');
+        await expect(stone).toBeFocused();
+        await settleMotion(sheet);
+        await expect(stone).toBeFocused();
+        await page.keyboard.press('Enter');
 
         await expect(stone).toHaveAttribute('aria-expanded', 'true');
         await expect(page.getByTestId('pending-placement-state')).toHaveText(

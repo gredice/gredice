@@ -38,7 +38,7 @@ import {
     gameFadeInClassName,
     gameMotionIndex,
     gamePopClassName,
-    gameRiseClassName,
+    gameRiseInClassName,
     gameRiseOutClassName,
     useGamePresence,
 } from '../shared-ui/game-motion';
@@ -66,19 +66,18 @@ import {
 } from './pendingHudPlacement';
 import { pendingHudPlacementCopy } from './pendingHudPlacementCopy';
 
-/*
- * The bars rise in one after another from the bottom one up, never scaled
- * or transparent: their 44 px controls must work at once. The artwork in
- * the controls pops in after them.
- */
-const cardEntranceClassName = gameRiseClassName;
+// Give the departing sheet three stagger steps to slide away before
+// revealing the controls, then pop their artwork in after each bar.
+function placementMotionIndex(index: number) {
+    return gameMotionIndex(3 + index);
+}
 
 /**
  * The frame of the bars. When tap placement ends (Postavi, Odustani,
  * Escape) the bars keep what they showed, sink and fade where they stood,
  * inert and out of the layout, over the tray that is back and working at
  * once. `data-pending-placement-hud="leaving"` tells the tray to pop its
- * sockets in once the bars are gone (`ItemsHud.module.css`).
+ * sockets in as the bars leave (`ItemsHud.module.css`).
  */
 function PendingPlacementBarsFrame({ bars }: { bars: ReactNode }) {
     const visible = bars !== null;
@@ -96,7 +95,7 @@ function PendingPlacementBarsFrame({ bars }: { bars: ReactNode }) {
         <div
             aria-hidden={exiting ? true : undefined}
             className={cx(
-                'pointer-events-auto mb-3 flex min-w-0 max-w-[26rem] flex-col gap-2 md:mb-4 md:w-[26rem] xl:mb-5',
+                'pointer-events-auto mb-3 flex min-w-0 max-w-[26rem] flex-col gap-2 [--motion-stagger:var(--motion-stagger-step,45ms)] md:mb-4 md:w-[26rem] xl:mb-5',
                 exiting
                     ? cx(
                           gameRiseOutClassName,
@@ -482,11 +481,11 @@ export function PendingPlacementHud() {
             <div
                 className={cx(
                     gameCardClassName,
-                    cardEntranceClassName,
+                    gameRiseInClassName,
                     'flex min-h-11 items-center gap-2.5 px-3 py-2 text-sm font-bold leading-5',
                 )}
                 data-pending-placement-hint={showBlocked ? 'blocked' : 'ready'}
-                style={gameMotionIndex(1)}
+                style={placementMotionIndex(1)}
             >
                 <GameBump
                     className="shrink-0"
@@ -497,7 +496,7 @@ export function PendingPlacementHud() {
                     <GameMedallion
                         className={gamePopClassName}
                         size="sm"
-                        style={gameMotionIndex(2)}
+                        style={placementMotionIndex(2)}
                         tone={showBlocked ? 'ripe' : 'carrot'}
                     >
                         <BlockImage
@@ -539,7 +538,7 @@ export function PendingPlacementHud() {
                         <GameInformationIcon
                             aria-hidden
                             className={gamePopClassName}
-                            style={gameMotionIndex(3)}
+                            style={placementMotionIndex(3)}
                         />
                     }
                     label={pendingHudPlacementCopy.details}
@@ -562,10 +561,10 @@ export function PendingPlacementHud() {
                 disabled={placement.confirming}
                 className={cx(
                     gameCardClassName,
-                    cardEntranceClassName,
+                    gameRiseInClassName,
                     'm-0 flex min-w-0 items-center gap-2 p-2',
                 )}
-                style={gameMotionIndex(0)}
+                style={placementMotionIndex(0)}
             >
                 <GameMedallionButton
                     data-pending-placement-action="cancel"
@@ -576,7 +575,7 @@ export function PendingPlacementHud() {
                             draggable={false}
                             height={40}
                             src={blockOptionsArtSrc.cancel}
-                            style={gameMotionIndex(1)}
+                            style={placementMotionIndex(1)}
                             unoptimized
                             width={40}
                         />
@@ -592,7 +591,7 @@ export function PendingPlacementHud() {
                             className={gamePopClassName}
                             direction="left"
                             spins={rotations.left}
-                            style={gameMotionIndex(2)}
+                            style={placementMotionIndex(2)}
                         />
                     }
                     label={pendingHudPlacementCopy.rotateLeft}
@@ -613,7 +612,7 @@ export function PendingPlacementHud() {
                             className={gamePopClassName}
                             direction="right"
                             spins={rotations.right}
-                            style={gameMotionIndex(3)}
+                            style={placementMotionIndex(3)}
                         />
                     }
                     label={pendingHudPlacementCopy.rotateRight}

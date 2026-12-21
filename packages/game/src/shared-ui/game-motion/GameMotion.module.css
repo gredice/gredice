@@ -133,6 +133,31 @@
     overflow-x: clip;
 }
 
+/* The frame, not the keyed content, owns the height between steps. */
+@supports (interpolate-size: allow-keywords) {
+    @media (prefers-reduced-motion: no-preference) {
+        .stepResizing {
+            min-height: 0;
+            interpolate-size: allow-keywords;
+            overflow: clip;
+            overflow-clip-margin: 0.75rem;
+            animation: game-step-height var(--motion-duration-enter, 220ms)
+                var(--motion-ease-out, ease-out) var(--step-delay, 0ms)
+                backwards;
+        }
+    }
+}
+
+@keyframes game-step-height {
+    from {
+        height: var(--step-from-height);
+    }
+
+    to {
+        height: auto;
+    }
+}
+
 /* Children arrive one after another, up to twelve; the rest come together. */
 .stagger > :nth-child(2) {
     --motion-index: 1;

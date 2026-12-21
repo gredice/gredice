@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGameAnalytics } from '../../analytics/GameAnalyticsContext';
 import { useBlockData } from '../../hooks/useBlockData';
 import type { useBlockPlaceBatch } from '../../hooks/useBlockPlaceBatch';
@@ -93,6 +93,7 @@ export function BlockExpandEditor({
     blockedReason = null,
     confirm,
     earlier = null,
+    exiting,
     initialAlert = null,
     onConfirmSettled,
     onConfirmStart,
@@ -107,6 +108,7 @@ export function BlockExpandEditor({
     confirm: ReturnType<typeof useBlockPlaceBatch>['confirm'];
     /** A stored request (or its outcome) offered above this Expand. */
     earlier?: BlockExpandPanelEarlier | null;
+    exiting: boolean;
     /**
      * An error to show when the editor opens, e.g. why checking a lost
      * request again failed. Read on mount only.
@@ -352,7 +354,16 @@ export function BlockExpandEditor({
         };
     }
 
-    return panel ? (
-        <BlockExpandPanel {...panel} onBarRectChange={setBarRect} />
+    const lastPanel = useRef<BlockExpandPanelProps | null>(null);
+    useLayoutEffect(() => {
+        if (panel) lastPanel.current = panel;
+    }, [panel]);
+    const shown = exiting ? lastPanel.current : panel;
+    return shown ? (
+        <BlockExpandPanel
+            {...shown}
+            exiting={exiting}
+            onBarRectChange={exiting ? undefined : setBarRect}
+        />
     ) : null;
 }

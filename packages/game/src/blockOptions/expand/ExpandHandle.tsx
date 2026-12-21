@@ -17,7 +17,10 @@ import {
 } from 'react';
 import { Vector3 } from 'three';
 import { useSceneRenderRequest } from '../../scene/SceneTime';
-import { gamePopCardClassName } from '../../shared-ui/game-motion';
+import {
+    gamePopCardClassName,
+    gamePopOutClassName,
+} from '../../shared-ui/game-motion';
 import { useGameState, useGameStateStore } from '../../useGameState';
 import {
     BlockOptionsBurst,
@@ -134,6 +137,7 @@ export function ExpandHandle({
     autoFocus,
     corner,
     depth,
+    exiting,
     ghostStatus,
     handleHeight,
     placeCount,
@@ -145,6 +149,7 @@ export function ExpandHandle({
     autoFocus: boolean;
     corner: ExpandCell;
     depth: number;
+    exiting: boolean;
     ghostStatus: ExpandGhostStatus;
     /** Height of the knob: the top of the copies. */
     handleHeight: number;
@@ -197,7 +202,7 @@ export function ExpandHandle({
     // it sits above the bar. Checked when the corner, the knob height or
     // the bar changes, or a drag ends; never per frame.
     useEffect(() => {
-        if (dragging || !barRect) {
+        if (exiting || dragging || !barRect) {
             return;
         }
 
@@ -249,6 +254,7 @@ export function ExpandHandle({
         corner.x,
         corner.z,
         dragging,
+        exiting,
         handleHeight,
         store,
     ]);
@@ -395,16 +401,16 @@ export function ExpandHandle({
         [stopAutopan],
     );
 
-    useEffect(
-        () => () => {
+    useLayoutEffect(() => {
+        if (exiting) return;
+        return () => {
             const drag = dragRef.current;
             if (drag) {
                 stopAutopan(drag);
                 dragRef.current = null;
             }
-        },
-        [stopAutopan],
-    );
+        };
+    }, [exiting, stopAutopan]);
 
     const handlePointerDown = useCallback(
         (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -533,6 +539,7 @@ export function ExpandHandle({
     // are passive and never stop the event: pans, pinches and wheel zoom go
     // on as usual, and only a short, still press counts.
     useEffect(() => {
+        if (exiting) return;
         let press: CanvasPress | null = null;
 
         const handleCanvasPointerDown = (event: PointerEvent) => {
@@ -628,7 +635,7 @@ export function ExpandHandle({
             window.removeEventListener('pointerup', handlePointerUp);
             window.removeEventListener('pointercancel', handlePointerCancel);
         };
-    }, [canvas, cellAt, requestCorner]);
+    }, [canvas, cellAt, exiting, requestCorner]);
 
     // The knob floats over the canvas in its own layer, so a wheel over it
     // would never reach the camera's zoom, which listens on the canvas. It
@@ -675,7 +682,12 @@ export function ExpandHandle({
             style={{ pointerEvents: 'none' }}
             zIndexRange={[70, 61]}
         >
-            <div className="relative" data-block-options-control>
+            <div
+                className={cx('relative', exiting && gamePopOutClassName)}
+                data-block-options-control
+                inert={exiting}
+                aria-hidden={exiting || undefined}
+            >
                 <button
                     ref={attachButton}
                     type="button"

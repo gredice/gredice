@@ -82,7 +82,7 @@ export function WoodenSign({
                         {saving ? (
                             <span className={gameFadeInClassName}>
                                 <Spinner
-                                    className="size-6 motion-reduce:animate-none"
+                                    className="size-8 motion-reduce:animate-none"
                                     loadingLabel="Spremanje"
                                 />
                             </span>

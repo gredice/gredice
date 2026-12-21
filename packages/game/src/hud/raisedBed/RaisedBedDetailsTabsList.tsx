@@ -10,14 +10,17 @@ import {
     gameHoverHopClassName,
     gameHoverSwingClassName,
     gameHoverWiggleClassName,
-    gameRiseInClassName,
+    gameRiseClassName,
 } from '../../shared-ui/game-motion';
 
 /**
- * On a tab panel: the chosen tab's panel rises in. It does not slide in
- * from the side, because the dialog it sits in scrolls sideways too.
+ * Base UI keeps the previous panel for its exit. Take it out of layout
+ * at once so the new panel starts in place, visible from the first frame.
  */
-export const raisedBedTabPanelClassName = gameRiseInClassName;
+export const raisedBedTabPanelClassName = cx(
+    '[&[inert]]:hidden',
+    gameRiseClassName,
+);
 
 // Each tab's artwork plays one detail when the tab is hovered or focused.
 const diary = {

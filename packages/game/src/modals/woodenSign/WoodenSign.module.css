@@ -116,6 +116,17 @@
     justify-self: start;
 }
 
+/* The busy button keeps focus and its full grass colour while saving. */
+.save[aria-busy="true"] [data-game-medallion] {
+    filter: none;
+    opacity: 1;
+}
+
+.saveIcon[data-saving] svg {
+    color: var(--tone-ink);
+    stroke-width: 3;
+}
+
 /*
  * The save medallion's face: the checkmark, and over it the spinner while
  * the sign saves. They share one cell at the medallion's artwork size; the

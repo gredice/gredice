@@ -5,6 +5,7 @@ import { type MouseEvent, useLayoutEffect, useRef } from 'react';
 import {
     GameCount,
     gameFadeInClassName,
+    gameRiseOutClassName,
     useGameMotionReplay,
 } from '../../shared-ui/game-motion';
 import { formatSunflowers } from '../../utils/sunflowerPricing';
@@ -63,6 +64,7 @@ export type BlockExpandPanelEarlier = {
 export type BlockExpandPanelProps = {
     /** Display label of the expanded block. */
     label: string;
+    exiting?: boolean;
     /** Replaces "Proširi: {label}", e.g. on the receipt. */
     title?: string;
     /** The marked rectangle; omitted for a stored request. */
@@ -230,6 +232,7 @@ export function BlockExpandPanel({
     balance,
     count,
     earlier,
+    exiting = false,
     label,
     liftAboveLiveHud = false,
     onBarRectChange,
@@ -275,6 +278,8 @@ export function BlockExpandPanel({
     return (
         <section
             ref={sectionRef}
+            aria-hidden={exiting || undefined}
+            inert={exiting}
             aria-label={blockExpandCopy.region}
             data-block-expand-hud={actions.kind}
             // The entrance only rises, with a small bounce: a fade would
@@ -286,7 +291,7 @@ export function BlockExpandPanel({
             // over the live HUD.
             className={cx(
                 'pointer-events-auto absolute bottom-[calc(var(--game-safe-area-bottom,0px)+5rem)] left-1/2 z-30 w-80 max-w-[calc(100vw-1rem)] -translate-x-1/2 space-y-2 rounded-2xl border-2 border-b-4 border-tertiary bg-background p-3 text-sm shadow-[0_6px_16px_rgb(15_23_42/0.18)] outline-hidden transition-none',
-                blockOptionsBarPopClassName,
+                exiting ? gameRiseOutClassName : blockOptionsBarPopClassName,
             )}
             style={liftedBottom !== null ? { bottom: liftedBottom } : undefined}
             // Keeps keyboard focus while a button it pressed is disabled.

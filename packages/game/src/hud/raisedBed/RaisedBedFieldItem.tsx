@@ -29,7 +29,7 @@ export function RaisedBedFieldItem({
     positionIndex,
     isDragging,
     plantingCount = 0,
-    plantingMode = false,
+    plantingRow,
     detailsHandledByOverlay = false,
 }: {
     raisedBed: CurrentGarden['raisedBeds'][number] | undefined;
@@ -42,7 +42,8 @@ export function RaisedBedFieldItem({
     positionIndex: number;
     isDragging?: boolean;
     plantingCount?: number;
-    plantingMode?: boolean;
+    /** Display row in planting mode, omitted while tending. */
+    plantingRow?: number;
     detailsHandledByOverlay?: boolean;
 }) {
     const [fieldDetailsParams, setFieldDetailsParams] =
@@ -114,6 +115,7 @@ export function RaisedBedFieldItem({
         );
     }
 
+    const plantingMode = plantingRow !== undefined;
     const plantingLimitReached =
         plantingCount >= ADVANCED_SOWING_MAX_PLANTINGS_PER_FIELD;
 
@@ -129,7 +131,7 @@ export function RaisedBedFieldItem({
                 raisedBedId={raisedBedId}
                 positionIndex={positionIndex}
                 isDragging={isDragging}
-                showOperations={false}
+                plantingRow={plantingRow}
             />
         );
     }
@@ -142,7 +144,10 @@ export function RaisedBedFieldItem({
                 positionIndex={positionIndex}
                 title="Polje već ima dvije sadnje"
             >
-                <RaisedBedFieldEmptyContent label={null} />
+                <RaisedBedFieldEmptyContent
+                    label={null}
+                    plantingRow={plantingRow}
+                />
             </RaisedBedFieldItemButton>
         );
     }
