@@ -225,6 +225,7 @@ export function getWinterSnowSurfaceGeometry(
     hiddenSides: number,
     track?: 'flat' | 'ramp',
     joins = 0,
+    includeSnowSkirts = false,
 ) {
     if (track) {
         let variants = trackSnowSources.get(source);
@@ -288,13 +289,11 @@ export function getWinterSnowSurfaceGeometry(
         }
         source = painted;
     }
-    // The full-height walls meet the raised surface themselves. Extra skirts
-    // are for open mesh edges and would double up the walls and grooves here.
+    // Closed flat blocks and tracks lift their own walls. A slope needs
+    // vertical faces where its raised edge meets a shallower snow cap.
     return createWeatherSurfaceGeometry(
         hideSnowTileSides(source, hiddenSides),
-        {
-            includeSnowSkirts: false,
-        },
+        { includeSnowSkirts },
     );
 }
 

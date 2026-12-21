@@ -1,4 +1,7 @@
+import sharp from 'sharp';
 import { MagicSnowCoverFixture } from '../../../packages/game/tests/MagicSnowCoverFixture';
+import { SnowSlopeFixture } from '../../../packages/game/tests/SnowSlopeFixture';
+import { settleWebglScene } from './webglCapture';
 import { expect as baseExpect, test } from './webglComponentTest';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
@@ -107,4 +110,27 @@ test('light weather snow stays off the ground of a magic garden below the low ti
         .poll(async () => (await cover()).beyond, { timeout: 90_000 })
         .toBeLessThan(0.15);
     expect((await cover()).near).toBeGreaterThan(0.6);
+});
+
+test('lying snow joins flat blocks, ramps and both corners without gaps', async ({
+    mount,
+    page,
+}) => {
+    const fixture = await mount(<SnowSlopeFixture />);
+    await expect(fixture).toHaveAttribute('data-ready', 'true');
+    await settleWebglScene(page);
+    const canvas = fixture.locator('canvas');
+    const png = await canvas.screenshot({ scale: 'css' });
+    // The interior spans the grass crest, both folds and the ramp toe.
+    // Deep snow shades these upward faces alike. A gap shows either a
+    // dark side wall or the blue background, even along a single pixel.
+    const interior = await sharp(png)
+        .extract({ left: 306, top: 132, width: 260, height: 248 })
+        .removeAlpha()
+        .toBuffer();
+    const { channels } = await sharp(interior).stats();
+    for (const channel of channels) {
+        expect(channel.mean).toBeGreaterThan(165);
+        expect(channel.max - channel.min).toBeLessThan(9);
+    }
 });

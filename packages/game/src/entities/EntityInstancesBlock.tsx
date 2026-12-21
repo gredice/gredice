@@ -1209,9 +1209,15 @@ function EntityInstancesGeometryRenderer(
             }
             return metadata.preparedTriangleCount;
         }
-        return countGeometryTriangles(createSnowOverlayGeometry(geometry));
+        return countGeometryTriangles(
+            createSnowOverlayGeometry(
+                geometry,
+                snow?.terrainOverlay ? 0 : undefined,
+            ),
+        );
     }, [
         activeSnowOverlay,
+        snow?.terrainOverlay,
         geometry,
         integratedStableWeather,
         integratesLocalSnowCover,
@@ -1881,8 +1887,12 @@ function InstancedSnowOverlays({
         overrideSnow: snow.overrideSnow,
     });
     const overlayGeometry = useMemo(
-        () => createSnowOverlayGeometry(geometry),
-        [geometry],
+        () =>
+            createSnowOverlayGeometry(
+                geometry,
+                snow.terrainOverlay ? 0 : undefined,
+            ),
+        [geometry, snow.terrainOverlay],
     );
     const material = useSnowMaterial({
         ...snow,

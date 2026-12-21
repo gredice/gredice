@@ -107,6 +107,8 @@ export type WeatherSurfaceMaterialOptions = {
         slopeExponent: number;
         /** Lay snow at an even vertical depth across a sculpted terrain top. */
         verticalTop?: boolean;
+        /** Only painted tracks supply the tint attribute. */
+        terrainTint?: boolean;
     };
 };
 
@@ -198,6 +200,7 @@ vGrediceWeatherWorldNormalY = normalize(
 function weatherSnowVertexDisplacement(
     useBuiltInViewNormal: boolean,
     verticalTop: boolean,
+    terrainTint: boolean,
 ) {
     const worldNormalSetup = useBuiltInViewNormal
         ? ''
@@ -352,7 +355,7 @@ vGrediceSnowSideDepth = grediceSnowDistanceForSide;
 vGrediceSnowSideFactor = grediceSnowSideFactor;
 vGrediceSnowSurface = aWeatherSurface;
 vGrediceSnowThickness = grediceSnowThickness;
-${verticalTop ? 'vGrediceSnowTerrainTint = aSnowTerrainTint;' : ''}
+${terrainTint ? 'vGrediceSnowTerrainTint = aSnowTerrainTint;' : ''}
 ${worldNormalAssignment}
 `;
 }
@@ -848,7 +851,7 @@ function injectWeatherSurfaceShader(
     const includesRain = modeIncludesRain(mode);
     const includesSnow = modeIncludesSnow(mode);
     const usesBuiltInSnowViewNormal = mode === 'snow-only' && !flatShaded;
-    const trackSnow = includesSnow && options.snow.verticalTop === true;
+    const trackSnow = includesSnow && options.snow.terrainTint === true;
     const trackTintVarying = trackSnow
         ? 'varying vec3 vGrediceSnowTerrainTint;'
         : '';
@@ -918,6 +921,7 @@ function injectWeatherSurfaceShader(
             includesSnow
                 ? weatherSnowVertexDisplacement(
                       usesBuiltInSnowViewNormal,
+                      options.snow.verticalTop === true,
                       trackSnow,
                   )
                 : mode === 'rain-only'
@@ -1040,7 +1044,7 @@ export function createIntegratedWeatherSurfaceMaterial(
         originalOnBeforeCompile.call(material, shader, renderer);
     };
     material.customProgramCacheKey = () =>
-        `${originalCustomProgramCacheKey.call(material)}|${pluginVariantKey}${options.snow.verticalTop ? ':vertical-top' : ''}`;
+        `${originalCustomProgramCacheKey.call(material)}|${pluginVariantKey}${options.snow.verticalTop ? ':vertical-top' : ''}${options.snow.terrainTint ? ':terrain-tint' : ''}`;
     material.userData = {
         ...material.userData,
         grediceWeatherSurface: true,

@@ -48,6 +48,8 @@ const defaultColor = snowCoverColor;
 
 export type SnowMaterialOptions = {
     bakedTileSpace?: boolean;
+    /** The integrated ground surface lifts snow vertically, including on slopes. */
+    verticalTop?: boolean;
     /** A terrain tile's snow cap rises straight up to meet its neighbours. */
     terrainOverlay?: boolean;
     instanced?: boolean;

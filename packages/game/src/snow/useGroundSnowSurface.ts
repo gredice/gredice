@@ -22,14 +22,14 @@ export function useGroundSnowSurface({
     minCoverage,
     localCoverReached,
     lift,
-    verticalTop,
+    terrainTint,
 }: {
     snow?: SnowMaterialOptions;
     enabled: boolean;
     minCoverage?: number;
     localCoverReached: boolean;
     lift: number;
-    verticalTop?: boolean;
+    terrainTint?: boolean;
 }): WeatherSurfaceMaterialOptions['snow'] {
     const coverageMultiplier = snow?.coverageMultiplier ?? 1;
     const overrideSnow = snow?.overrideSnow;
@@ -68,7 +68,8 @@ export function useGroundSnowSurface({
                   )
                 : undefined,
             weather: weatherActive && ready,
-            verticalTop,
+            verticalTop: snow?.verticalTop,
+            terrainTint,
         }),
         [
             amountUniform,
@@ -82,7 +83,7 @@ export function useGroundSnowSurface({
             snow,
             visible,
             weatherActive,
-            verticalTop,
+            terrainTint,
         ],
     );
 }

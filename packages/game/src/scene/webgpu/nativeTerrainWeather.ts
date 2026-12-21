@@ -230,7 +230,7 @@ export function createNativeTerrainWeather(
         ).normalize();
         const snowLit = nativeGardenSnowLight(
             normal,
-            snow.verticalTop
+            snow.terrainTint
                 ? snowAlbedo.mul(varying(attribute('aSnowTerrainTint', 'vec3')))
                 : snowAlbedo,
         );
